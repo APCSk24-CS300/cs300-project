@@ -9,6 +9,7 @@
  * - admin/users[...] | admin/faculties | admin/roles[...]   account administration (UC-29, 003)
  * - activities/landing                                landing activities
  * - profile | profile/avatar | profile/avatar/files/{name}   UC-03 (plan 006); `profile/password` above
+ * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
  */
 const EXACT = new Set([
   "auth/login",
@@ -19,6 +20,7 @@ const EXACT = new Set([
   "profile/avatar",
   "admin/faculties",
   "activities/landing",
+  "ai/chat",
 ]);
 /** One avatar file name, as the BE makes them (`{uuid}.png|jpg`): no dots-only, no separators. */
 const AVATAR_FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/;
@@ -44,6 +46,14 @@ export function isAllowedBackendPath(path: string): boolean {
  * may only export its handlers.
  */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
+
+/**
+ * How long the forwarder waits for the backend. The AI assistant gets longer: the BE allows its Gemini
+ * call 20 s (ai-chatbot-design §7.5 layer A), so a 10 s cut would turn slow answers into 502s.
+ */
+export function forwardTimeoutMs(path: string): number {
+  return path === "ai/chat" ? 25_000 : 10_000;
+}
 
 /** Sign-in and session paths: the dev fallback token is never attached to them. */
 export function isAuthPath(path: string): boolean {

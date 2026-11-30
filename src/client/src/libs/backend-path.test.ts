@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
   it("allows exactly the operations the client calls", () => {
@@ -7,7 +7,7 @@ describe("isAllowedBackendPath", () => {
       "hub/services", "hub/services/3", "admin/services", "admin/services/3",
       "auth/login", "auth/logout", "auth/me", "profile/password",
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
-      "activities/landing", "profile", "profile/avatar",
+      "activities/landing", "profile", "profile/avatar", "ai/chat",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(true);
@@ -16,7 +16,7 @@ describe("isAllowedBackendPath", () => {
 
   it("blocks everything else", () => {
     for (const p of [
-      "", "hub", "admin", "admin/servicesX", "ai/chat", "auth/register", "auth", "profilex", "profile/avatars",
+      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
@@ -36,5 +36,10 @@ describe("isAllowedBackendPath", () => {
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
     }
+  });
+
+  it("waits longer for the AI assistant than for other calls", () => {
+    expect(forwardTimeoutMs("ai/chat")).toBeGreaterThan(20_000);
+    expect(forwardTimeoutMs("hub/services")).toBe(10_000);
   });
 });

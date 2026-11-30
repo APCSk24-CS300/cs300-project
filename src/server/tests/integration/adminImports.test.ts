@@ -9,6 +9,7 @@ process.env.JWT_SECRET = 'admin-imports-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
 const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAdminRoleStore, FakeAdminAuditStore, FakeAdminImportStore } = await import('../helpers/adminWorld.ts');
+const { FakeAdminConfigStore } = await import('../helpers/adminConfigFake.ts');
 const { assertMatchesContract } = await import('../helpers/openapiContract.ts');
 
 let world: InstanceType<typeof FakeAdminWorld>;
@@ -48,6 +49,7 @@ before(() => {
 		adminUserStore: users,
 		adminRoleStore: new FakeAdminRoleStore(world),
 		adminAuditStore: new FakeAdminAuditStore(world),
+		adminConfigStore: new FakeAdminConfigStore(world),
 		adminImportStore: new FakeAdminImportStore(world, users),
 		quiet: true
 	});
@@ -111,12 +113,6 @@ test('access: 401 without a token, 403 without the permission of the resource, 4
 	const wrong = await fetch(`${base}/admin/imports`, { method: 'GET', headers: auth('admin') });
 	assert.equal(wrong.status, 405);
 	assert.equal(wrong.headers.get('allow'), 'POST');
-});
-
-test('configuration imports are not available yet and are refused for this build', async () => {
-	const res = await upload('admin', 'score-criteria', { name: 'criteria-conflict.csv', data: sample('criteria-conflict.csv') });
-	assert.equal(res.status, 400);
-	assert.equal(res.body.errors[0].field, 'resource');
 });
 
 test('get and cancel: cancel changes nothing, a cancelled import cannot be confirmed', async () => {

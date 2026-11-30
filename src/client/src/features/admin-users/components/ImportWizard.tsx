@@ -23,7 +23,6 @@ import {
   type ImportSession,
 } from "@/features/admin-users/types/admin-imports";
 
-const RESOURCE_OPTIONS = (Object.keys(IMPORT_RESOURCE_LABEL) as ImportResource[]).map((value) => ({ value, label: IMPORT_RESOURCE_LABEL[value] }));
 
 const COLUMNS: Column<ImportRow>[] = [
   { key: "row", header: "Row", cell: (r) => <span className="tabular-nums">{r.rowNumber}</span> },
@@ -36,7 +35,7 @@ const COLUMNS: Column<ImportRow>[] = [
       </Badge>
     ),
   },
-  { key: "data", header: "Row data", cell: (r) => <span className="break-all text-text-muted">{[r.proposedValues.email, r.proposedValues.fullName, r.proposedValues.role].filter(Boolean).join(" · ")}</span> },
+  { key: "data", header: "Row data", cell: (r) => <span className="break-all text-text-muted">{[r.proposedValues.email, r.proposedValues.fullName, r.proposedValues.role, r.proposedValues.code, r.proposedValues.name].filter(Boolean).join(" · ")}</span> },
   {
     key: "reasons",
     header: "Reasons",
@@ -61,9 +60,10 @@ type Step = { kind: "upload" } | { kind: "review"; session: ImportSession } | { 
  * UC-29 steps 3-8: upload a CSV or XLSX file, review each row (valid and invalid, with reasons), then confirm to apply only
  * the valid rows or cancel to change nothing. Created accounts' temporary passwords are shown once, in the result.
  */
-export function ImportWizard() {
+export function ImportWizard({ resources = ["users", "user-role"] }: { resources?: ImportResource[] }) {
   const [step, setStep] = useState<Step>({ kind: "upload" });
-  const [resource, setResource] = useState<ImportResource>("users");
+  const [resource, setResource] = useState<ImportResource>(resources[0]);
+  const resourceOptions = resources.map((value) => ({ value, label: IMPORT_RESOURCE_LABEL[value] }));
   const [fileError, setFileError] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function ImportWizard() {
           <form onSubmit={validate} noValidate aria-label="Upload a file" className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold text-heading">Upload a file</h2>
             <FormField label="What to import" required hint={IMPORT_RESOURCE_HELP[resource]}>
-              <Select options={RESOURCE_OPTIONS} value={resource} onChange={(e) => setResource(e.target.value as ImportResource)} />
+              <Select options={resourceOptions} value={resource} onChange={(e) => setResource(e.target.value as ImportResource)} />
             </FormField>
             <FormField label="File" required error={fileError} hint="CSV or XLSX, with a header row. Nothing is saved until you confirm.">
               <input ref={fileInput} type="file" accept=".csv,.xlsx" className="block w-full text-sm text-text" />
@@ -156,6 +156,12 @@ function Review({ session, pending, onConfirm, onCancel }: { session: ImportSess
         <p className="mt-1 text-[15px] text-text-muted" role="status">
           {session.totalRows} rows: {session.validRows} valid, {session.invalidRows} invalid. Invalid rows are excluded; nothing is saved yet.
         </p>
+        {session.resource === "activity-categories" || session.resource === "score-criteria" || session.impact.affectedRecords > 0 ? (
+          <p className="mt-1 text-[15px] text-text-muted" data-testid="import-impact">
+            Impact: {session.impact.affectedSemesters.length > 0 ? `semesters ${session.impact.affectedSemesters.join(", ")}; ` : ""}
+            {session.impact.affectedRecords} existing {session.impact.affectedRecords === 1 ? "record" : "records"} affected. History is never rewritten.
+          </p>
+        ) : null}
       </SurfaceCard>
       <DataTable
         caption="Import review"

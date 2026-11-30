@@ -72,6 +72,7 @@ export type OperationName =
   | "uploadImport"
   | "confirmImport"
   | "reissuePassword"
+  | "manageConfig"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"
@@ -102,6 +103,32 @@ export interface MockImport {
   result: { created: number; updated: number; skipped: number } | null;
   createdAt: string;
   expiresAt: string;
+}
+
+/** Categories, criteria and scoring policy versions of System Configuration (UC-30). */
+export interface MockConfig {
+  categories: { id: string; name: string; description: string; active: boolean; version: number }[];
+  /** Activities that use each category id. */
+  activitiesByCategory: Record<string, number>;
+  criteria: { id: string; code: string; name: string; description: string; active: boolean; version: number }[];
+  versions: {
+    id: string;
+    criterionId: string;
+    semesterId: string;
+    activationAt: string;
+    /** Null while the version is a draft. */
+    activatedAt: string | null;
+    weight: number;
+    minPoints: number;
+    maxPoints: number;
+    semesterCap: number;
+    version: number;
+  }[];
+  /** Version ids that awards were made under; they never change. */
+  usedVersions: string[];
+  awardsByCriterion: Record<string, number>;
+  semesterIds: string[];
+  seq: number;
 }
 
 /** One audit entry (BR-ADM-03): who changed what, why, and the values before and after. */
@@ -136,5 +163,6 @@ export interface MockDb {
   /** Administration (specs/006-system-admin). Older stores lack them; `readDb` migrates (see store.ts). */
   audit?: MockAudit[];
   imports?: MockImport[];
+  config?: MockConfig;
   roleVersions?: Record<string, number>;
 }

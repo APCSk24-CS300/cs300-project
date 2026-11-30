@@ -2,8 +2,9 @@ import { http } from "msw";
 import { generateTemporaryPassword } from "@/features/admin-users/lib/temporary-password";
 import { isRoleCode, type RoleCode } from "@/libs/roles";
 import { pushAudit } from "@/mocks/db/admin";
+import { ensureConfig } from "@/mocks/db/config";
 import { readDb, updateDb } from "@/mocks/db/store";
-import type { MockDb, MockImport, MockImportRow, MockUser } from "@/mocks/db/types";
+import type { MockConfig, MockDb, MockImport, MockImportRow, MockUser } from "@/mocks/db/types";
 import { fail, ok } from "@/mocks/utils/envelope";
 import { parseCsv } from "@/mocks/utils/csv";
 import { delay } from "@/mocks/utils/latency";
@@ -120,6 +121,103 @@ function validateUserRole(records: ParsedRecord[], db: MockDb, actorId: string):
   return rows;
 }
 
+const FIELD_NAME: Record<string, string> = { semesterid: "semesterId", activationat: "activationAt", weight: "weight", minpoints: "minPoints", maxpoints: "maxPoints", semestercap: "semesterCap" };
+
+function validateCategories(records: ParsedRecord[], cfg: MockConfig): MockImportRow[] {
+  const seen = new Set<string>();
+  return records.map((r, index) => {
+    const errors: ReturnType<typeof err>[] = [];
+    const name = (r.name ?? "").trim();
+    const description = (r.description ?? "").trim();
+    const activeText = (r.isactive ?? "").trim().toLowerCase();
+    const key = name.toLowerCase();
+    if (!name) errors.push(err("name", "REQUIRED", "Enter the category name"));
+    else if (name.length > 100) errors.push(err("name", "TOO_LONG", "Use at most 100 characters"));
+    else if (seen.has(key)) errors.push(err("name", "DUPLICATE_VALUE", "This name is listed more than once"));
+    let isActive = true;
+    if (activeText !== "") {
+      if (["true", "yes", "1", "active"].includes(activeText)) isActive = true;
+      else if (["false", "no", "0", "inactive"].includes(activeText)) isActive = false;
+      else errors.push(err("isActive", "INVALID_VALUE", "Use true or false"));
+    }
+    const current = cfg.categories.find((c) => c.name.trim().toLowerCase() === key);
+    const used = current ? (cfg.activitiesByCategory[current.id] ?? 0) : 0;
+    if (current && !isActive && current.active && used > 0) errors.push(err("isActive", "CATEGORY_IN_USE", `Activities use this category (${used}), so it cannot be deactivated`));
+    if (name) seen.add(key);
+    const valid = errors.length === 0;
+    return { rowNumber: index + 1, status: valid ? "valid" : "invalid", action: valid ? (current ? "update" : "create") : null, errors, proposedValues: { name, description: description || null, isActive, existing: current !== undefined } };
+  });
+}
+
+function validateCriteria(records: ParsedRecord[], cfg: MockConfig): MockImportRow[] {
+  const seen = new Set<string>();
+  return records.map((r, index) => {
+    const errors: ReturnType<typeof err>[] = [];
+    const code = (r.code ?? "").trim();
+    const name = (r.name ?? "").trim();
+    const description = (r.description ?? "").trim();
+    if (!code) errors.push(err("code", "REQUIRED", "Enter the criterion code"));
+    else if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/.test(code)) errors.push(err("code", "INVALID_FORMAT", "Use letters, digits, dots, dashes and underscores"));
+    if (!name) errors.push(err("name", "REQUIRED", "Enter the criterion name"));
+    const fields = Object.keys(FIELD_NAME);
+    const given = fields.filter((f) => (r[f] ?? "").trim() !== "");
+    let policy: Record<string, unknown> | null = null;
+    const criterion = cfg.criteria.find((c) => c.code.toLowerCase() === code.toLowerCase());
+    if (given.length > 0) {
+      for (const f of fields) if ((r[f] ?? "").trim() === "") errors.push(err(FIELD_NAME[f], "REQUIRED", "Give every policy column or none of them"));
+      const semesterId = (r.semesterid ?? "").trim();
+      if (semesterId && !cfg.semesterIds.includes(semesterId)) errors.push(err("semesterId", "UNKNOWN_SEMESTER", "This semester does not exist"));
+      const at = new Date((r.activationat ?? "").trim());
+      if ((r.activationat ?? "").trim() && Number.isNaN(at.getTime())) errors.push(err("activationAt", "INVALID_FORMAT", "Use a date and time such as 2026-12-01T00:00:00+07:00"));
+      const nums: Record<string, number> = {};
+      for (const f of ["weight", "minpoints", "maxpoints", "semestercap"]) {
+        const text = (r[f] ?? "").trim();
+        if (!text) continue;
+        const n = Number(text);
+        if (!Number.isFinite(n)) errors.push(err(FIELD_NAME[f], "INVALID_VALUE", "Use a number"));
+        else nums[f] = n;
+      }
+      if (Object.keys(nums).length === 4) {
+        if (nums.minpoints > nums.maxpoints) errors.push(err("minPoints", "RANGE_CONFLICT", "The minimum must not be above the maximum"));
+        if (nums.semestercap < 0) errors.push(err("semesterCap", "RANGE_CONFLICT", "The semester cap must not be below zero"));
+        if (nums.weight < 0) errors.push(err("weight", "RANGE_CONFLICT", "The weight must not be below zero"));
+      }
+      if (criterion && semesterId && !Number.isNaN(at.getTime())) {
+        const same = cfg.versions.find((v) => v.criterionId === criterion.id && v.semesterId === semesterId && Date.parse(v.activationAt) === at.getTime());
+        if (same) errors.push(cfg.usedVersions.includes(same.id)
+          ? err("activationAt", "POLICY_VERSION_IMMUTABLE", "A version with this time is already used by awards and cannot be changed")
+          : err("activationAt", "DUPLICATE_VALUE", "A version for this criterion, semester and time already exists"));
+      }
+      if (code && semesterId && !Number.isNaN(at.getTime())) {
+        const triple = `${code.toLowerCase()}|${semesterId}|${at.getTime()}`;
+        if (seen.has(triple)) errors.push(err("activationAt", "DUPLICATE_VALUE", "This criterion, semester and time are listed more than once"));
+        seen.add(triple);
+      }
+      policy = { semesterId, activationAt: Number.isNaN(at.getTime()) ? null : at.toISOString(), weight: nums.weight ?? null, minPoints: nums.minpoints ?? null, maxPoints: nums.maxpoints ?? null, semesterCap: nums.semestercap ?? null };
+    }
+    const valid = errors.length === 0;
+    return { rowNumber: index + 1, status: valid ? "valid" : "invalid", action: valid ? (criterion && !policy ? "none" : criterion ? "update" : "create") : null, errors, proposedValues: { code, name, description: description || null, policy, existing: criterion !== undefined } };
+  });
+}
+
+function impactOf(session: MockImport, cfg: MockConfig) {
+  const valid = session.rows.filter((r) => r.status === "valid" && r.action !== "none");
+  if (session.resource === "activity-categories") {
+    return { affectedSemesters: [] as string[], affectedRecords: valid.reduce((n, r) => n + (cfg.activitiesByCategory[cfg.categories.find((c) => c.name.trim().toLowerCase() === String(r.proposedValues.name).toLowerCase())?.id ?? ""] ?? 0), 0) };
+  }
+  if (session.resource === "score-criteria") {
+    const semesters = new Set<string>();
+    let records = 0;
+    for (const r of valid) {
+      const policy = r.proposedValues.policy as { semesterId?: string } | null;
+      if (policy?.semesterId) semesters.add(policy.semesterId);
+      records += cfg.awardsByCriterion[cfg.criteria.find((c) => c.code.toLowerCase() === String(r.proposedValues.code).toLowerCase())?.id ?? ""] ?? 0;
+    }
+    return { affectedSemesters: [...semesters].sort(), affectedRecords: records };
+  }
+  return { affectedSemesters: [] as string[], affectedRecords: valid.length };
+}
+
 function view(session: MockImport, withCredentials: boolean, credentials: unknown[] = []) {
   const expired = session.status === "validated" && Date.parse(session.expiresAt) <= Date.now();
   return {
@@ -132,7 +230,7 @@ function view(session: MockImport, withCredentials: boolean, credentials: unknow
     invalidRows: session.rows.filter((r) => r.status === "invalid").length,
     rows: session.rows,
     result: session.result ? (withCredentials ? { ...session.result, credentials } : session.result) : null,
-    impact: { affectedSemesters: [], affectedRecords: session.rows.filter((r) => r.status === "valid" && r.action !== "none").length },
+    impact: impactOf(session, ensureConfig(readDb())),
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
   };
@@ -143,6 +241,11 @@ const idOf = (record: MockUser["id"]) => record;
 function recordOfRow(session: MockImport, row: MockImportRow): ParsedRecord {
   const p = row.proposedValues;
   const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+  if (session.resource === "activity-categories") return { name: text(p.name), description: text(p.description), isactive: text(p.isActive) };
+  if (session.resource === "score-criteria") {
+    const q = (p.policy ?? {}) as Record<string, unknown>;
+    return { code: text(p.code), name: text(p.name), description: text(p.description), semesterid: text(q.semesterId), activationat: text(q.activationAt), weight: text(q.weight), minpoints: text(q.minPoints), maxpoints: text(q.maxPoints), semestercap: text(q.semesterCap) };
+  }
   return session.resource === "users"
     ? { email: text(p.email), fullname: text(p.fullName), role: text(p.role), studentnumber: text(p.studentNumber), facultyid: text(p.facultyId), phonenumber: text(p.phoneNumber) }
     : { email: text(p.email), role: text(p.role) };
@@ -168,8 +271,8 @@ export const adminImportHandlers = [
           if (!(file instanceof Blob) || !("name" in file) || !(file as File).name) {
             return fail(400, "VALIDATION_FAILED", "Validation failed", [err("file", "REQUIRED", "Choose a CSV file")]);
           }
-          if (resource !== "users" && resource !== "user-role") {
-            return fail(400, "VALIDATION_FAILED", "Validation failed", [err("resource", "INVALID_VALUE", "Use users or user-role")]);
+          if (!["users", "user-role", "activity-categories", "score-criteria"].includes(resource)) {
+            return fail(400, "VALIDATION_FAILED", "Validation failed", [err("resource", "INVALID_VALUE", "Use users, user-role, activity-categories or score-criteria")]);
           }
           const name = (file as File).name;
           if (!name.toLowerCase().endsWith(".csv")) {
@@ -178,13 +281,19 @@ export const adminImportHandlers = [
           const table = parseCsv(await file.text());
           if (!table || table.length === 0) return fail(400, "UNSUPPORTED_FILE", "The CSV file could not be read");
           const { headers, records } = recordsOf(table);
-          const required = resource === "users" ? ["email", "fullname", "role"] : ["email", "role"];
+          const REQUIRED: Record<string, string[]> = { users: ["email", "fullname", "role"], "user-role": ["email", "role"], "activity-categories": ["name"], "score-criteria": ["code", "name"] };
+          const required = REQUIRED[resource];
           if (required.some((h) => !headers.includes(h))) {
             return fail(400, "UNSUPPORTED_FILE", `The file needs these columns: ${required.join(", ")}`);
           }
           if (records.length > 5000) return fail(400, "UNSUPPORTED_FILE", "The file has more than 5000 rows");
 
-          const rows = resource === "users" ? validateUsers(records, db) : validateUserRole(records, db, actor.id);
+          const cfgForImport = ensureConfig(db);
+          const rows =
+            resource === "users" ? validateUsers(records, db)
+            : resource === "user-role" ? validateUserRole(records, db, actor.id)
+            : resource === "activity-categories" ? validateCategories(records, cfgForImport)
+            : validateCriteria(records, cfgForImport);
           const session = updateDb((d) => {
             const imports = (d.imports ??= []);
             const created: MockImport = {
@@ -254,7 +363,12 @@ export const adminImportHandlers = [
           // Re-check every valid row against the data as it is now (UC-29 A8).
           const valid = session.rows.filter((r) => r.status === "valid");
           const records = valid.map((r) => recordOfRow(session, r));
-          const again = session.resource === "users" ? validateUsers(records, db) : validateUserRole(records, db, actor.id);
+          const cfgNow = ensureConfig(db);
+          const again =
+            session.resource === "users" ? validateUsers(records, db)
+            : session.resource === "user-role" ? validateUserRole(records, db, actor.id)
+            : session.resource === "activity-categories" ? validateCategories(records, cfgNow)
+            : validateCriteria(records, cfgNow);
           const changed = again.map((r, i) => ({ r, row: valid[i] })).filter((x) => x.r.status !== "valid").map((x) => x.row.rowNumber);
           if (changed.length > 0) return fail(409, "IMPORT_EXPIRED", `The data changed since validation (rows ${changed.join(", ")}). Upload the file again`);
 
@@ -280,6 +394,38 @@ export const adminImportHandlers = [
                 credentials.push({ rowNumber: row.rowNumber, userId: id, email: String(p.email), temporaryPassword });
                 pushAudit(d, { actorId: actor.id, action: "user.create", entityType: "User", entityId: id, reason: `import ${target.id}`, after: { id, email: String(p.email), role } });
                 created += 1;
+              } else if (session.resource === "activity-categories") {
+                const cfg = ensureConfig(d);
+                const existing = cfg.categories.find((c) => c.name.trim().toLowerCase() === String(p.name).toLowerCase());
+                if (existing) {
+                  existing.description = typeof p.description === "string" ? p.description : existing.description;
+                  existing.active = p.isActive !== false;
+                  existing.version += 1;
+                  updated += 1;
+                } else {
+                  cfg.seq += 1;
+                  cfg.categories.push({ id: String(cfg.seq), name: String(p.name), description: typeof p.description === "string" ? p.description : "", active: p.isActive !== false, version: 1 });
+                  created += 1;
+                }
+                pushAudit(d, { actorId: actor.id, action: existing ? "category.update" : "category.create", entityType: "ActivityCategory", entityId: existing?.id ?? String(cfg.seq), reason: `import ${target.id}`, after: { name: String(p.name) } });
+              } else if (session.resource === "score-criteria") {
+                const cfg = ensureConfig(d);
+                let criterion = cfg.criteria.find((c) => c.code.toLowerCase() === String(p.code).toLowerCase());
+                const isNew = criterion === undefined;
+                if (!criterion) {
+                  cfg.seq += 1;
+                  criterion = { id: String(cfg.seq), code: String(p.code), name: String(p.name), description: typeof p.description === "string" ? p.description : "", active: true, version: 1 };
+                  cfg.criteria.push(criterion);
+                  pushAudit(d, { actorId: actor.id, action: "criterion.create", entityType: "ScoreCriterion", entityId: criterion.id, reason: `import ${target.id}`, after: { code: criterion.code, name: criterion.name } });
+                }
+                const q = p.policy as { semesterId: string; activationAt: string; weight: number; minPoints: number; maxPoints: number; semesterCap: number } | null;
+                if (q) {
+                  cfg.seq += 1;
+                  cfg.versions.push({ id: String(cfg.seq), criterionId: criterion.id, semesterId: q.semesterId, activationAt: new Date(q.activationAt).toISOString(), activatedAt: null, weight: q.weight, minPoints: q.minPoints, maxPoints: q.maxPoints, semesterCap: q.semesterCap, version: 1 });
+                  pushAudit(d, { actorId: actor.id, action: "policy.create", entityType: "ScoringPolicyVersion", entityId: String(cfg.seq), reason: `import ${target.id}`, after: { criterionId: criterion.id, ...q } });
+                }
+                if (isNew) created += 1;
+                else updated += 1;
               } else if (row.action === "update") {
                 const user = d.users.find((u) => u.id === idOf(String(p.userId)))!;
                 const before = { role: user.role };

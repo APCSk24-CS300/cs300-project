@@ -42,3 +42,10 @@ Source for the PR description and the team demo. Kept up to date while the featu
 ## Mock mode
 
 - The mock accepts CSV import files only (XLSX is verified by the backend tests and in real mode), spec FR-035 exception.
+
+## US3 (System Configuration)
+
+- **Database**: no new change; it uses the columns added by `admin_schema.sql` (`ActivityCategory.is_active` and identity, `ScoringPolicyVersion.activated_at` and the unique index, `version` columns).
+- **Overlap**: none outside the admin area. The Profile interests panel reads categories; `ActivityCategory.description` is now always a string.
+- **Not verified against a real database**: the SQL of `AdminConfigRepository` (categories with usage counts, criteria with versions and award counts, policy version creation and activation, preview counts) is checked only with scripted queries. Run the quickstart section 5 against Docker.
+- **Mock**: configuration state lives in the mock database under `config` and is created on first use; imports of categories and criteria work for CSV only.

@@ -9,9 +9,9 @@ Role visibility is cosmetic. The server decides (constitution IV). All screens l
 | `/admin/users/[userId]` | Account details: edit, change role, enable/disable | UC-29 | new | `GET/PATCH /admin/users/{id}`, `PUT .../role`, `PATCH .../status` |
 | `/admin/users` (panel) | Role permissions (editable) | UC-29 | extend baseline | `GET /admin/roles`, `GET/PUT .../permissions`, `GET /admin/permissions` |
 | `/admin/users/import` | Import users / roles | UC-29 | new | `POST /admin/imports`, `GET/DELETE/POST confirm` |
-| `/admin/config` | System Configuration: criteria, ranges, categories, imports | UC-30 | new | categories, criteria, policy versions, imports |
+| `/admin/configuration` | System Configuration: criteria, ranges, categories, imports | UC-30 | new | categories, criteria, policy versions, imports |
 | `/admin/reports` | System Reports (three areas, filters, breakdown) | UC-31 | new | `GET /admin/reports/*` |
-| `/admin/audit` | Audit trail | UC-29, UC-30 | new | `GET /admin/audit-logs` |
+| `/admin/audit-logs` | Audit trail | UC-29, UC-30 | new | `GET /admin/audit-logs` |
 | `/admin/dashboard` | Administrator dashboard | UC-32 | baseline | `GET /admin/reports/overview` |
 
 ## States per screen (spec FR-033)

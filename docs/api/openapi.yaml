@@ -1278,6 +1278,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ActivityCategory'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1407,6 +1409,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ScoreCriterion'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1585,6 +1589,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: 'A version for the same criterion, semester and activation time already exists (`code: DUPLICATE_VALUE`),
+            or that version is already used by awards and cannot change (`code: POLICY_VERSION_IMMUTABLE`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
   /admin/score-criteria/{criteriaId}/policy-versions/{versionId}/activate:

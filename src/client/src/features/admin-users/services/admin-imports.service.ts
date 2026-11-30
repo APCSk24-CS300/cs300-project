@@ -8,7 +8,7 @@ interface SessionResponseDTO {
   data: SessionDTO;
 }
 
-const RESOURCES: readonly string[] = ["users", "user-role"];
+const RESOURCES: readonly string[] = ["users", "user-role", "activity-categories", "score-criteria"];
 
 export function toImportSession(dto: SessionDTO): ImportSession {
   const result = dto.result;
@@ -31,6 +31,7 @@ export function toImportSession(dto: SessionDTO): ImportSession {
     result: result
       ? { created: result.created ?? 0, updated: result.updated ?? 0, skipped: result.skipped ?? 0, credentials: credentials ?? [] }
       : null,
+    impact: { affectedSemesters: dto.impact?.affectedSemesters ?? [], affectedRecords: dto.impact?.affectedRecords ?? 0 },
     createdAt: new Date(dto.createdAt ?? 0),
     expiresAt: new Date(dto.expiresAt ?? 0),
   };

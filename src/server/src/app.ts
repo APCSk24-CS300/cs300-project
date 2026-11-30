@@ -57,6 +57,11 @@ import { AdminAccessRepository } from './repositories/AdminAccessRepository.ts';
 import type { AdminAccessStore } from './repositories/AdminAccessRepository.ts';
 import { AdminUserRepository } from './repositories/AdminUserRepository.ts';
 import { AdminImportRepository } from './repositories/AdminImportRepository.ts';
+import { AdminConfigRepository } from './repositories/AdminConfigRepository.ts';
+import type { AdminConfigStore } from './types/AdminConfig.ts';
+import { AdminConfigService } from './services/AdminConfigService.ts';
+import { AdminConfigController } from './controllers/AdminConfigController.ts';
+import { createAdminCategoriesRoute, createAdminCriteriaRoute } from './routes/AdminConfigRoute.ts';
 import type { AdminImportStore } from './types/AdminImport.ts';
 import { AdminImportService } from './services/AdminImportService.ts';
 import { AdminImportController } from './controllers/AdminImportController.ts';
@@ -88,6 +93,7 @@ export interface AppOptions {
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
 	adminUserStore?: AdminUserStore,
 	adminImportStore?: AdminImportStore,
+	adminConfigStore?: AdminConfigStore,
 	adminRoleStore?: AdminRoleStore,
 	adminAuditStore?: AdminAuditStore,
 	quiet?: boolean               // tests turn off request logging
@@ -127,12 +133,16 @@ export function createApp(options: AppOptions = {}) {
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
+	const adminConfigRepository = options.adminConfigStore ? null : new AdminConfigRepository(DbConnection.pool);
+	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
+	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
 	const importConfig = config.admin.import;
 	const adminImportController = new AdminImportController(
 		new AdminImportService(
 			adminUserStore,
-			options.adminImportStore ?? new AdminImportRepository(DbConnection.pool, adminUserStore as AdminUserRepository),
-			{ limits: { maxBytes: importConfig.maxBytes, maxRows: importConfig.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: importConfig.ttlMinutes }
+			options.adminImportStore ?? new AdminImportRepository(DbConnection.pool, adminUserStore as AdminUserRepository, adminConfigStore as AdminConfigRepository),
+			{ limits: { maxBytes: importConfig.maxBytes, maxRows: importConfig.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: importConfig.ttlMinutes },
+			adminConfigStore
 		),
 		adminAccess.has,
 		importConfig.maxBytes
@@ -162,6 +172,8 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
 	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
 	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
+	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
 	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));

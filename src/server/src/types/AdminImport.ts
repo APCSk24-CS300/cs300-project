@@ -1,5 +1,6 @@
 // Two-step CSV/XLSX import for the administrator area (UC-29, UC-30), shaped like openapi.yaml ImportSession.
 import type { ChangeContext, CreateUserInput, RoleCode } from './AdminUser.ts';
+import type { PreparedCategoryRow, PreparedCriterionRow } from './AdminConfig.ts';
 
 export type ImportResource = 'users' | 'user-role' | 'score-criteria' | 'activity-categories';
 export const IMPORT_RESOURCES: readonly ImportResource[] = ['users', 'user-role', 'score-criteria', 'activity-categories'];
@@ -75,7 +76,9 @@ export interface NewImportSession {
 /** What a confirm applies, prepared by the service (passwords already hashed). One transaction, all or nothing. */
 export type PreparedImport =
 	| { kind: 'users', creates: { rowNumber: number, input: CreateUserInput }[] }
-	| { kind: 'user-role', changes: { rowNumber: number, userId: string, role: RoleCode }[] };
+	| { kind: 'user-role', changes: { rowNumber: number, userId: string, role: RoleCode }[] }
+	| { kind: 'activity-categories', rows: PreparedCategoryRow[] }
+	| { kind: 'score-criteria', rows: PreparedCriterionRow[] };
 
 export type ConfirmOutcome =
 	/** <code>applied</code> is false when the session was already confirmed and its stored result is returned again. */

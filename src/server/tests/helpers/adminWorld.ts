@@ -12,6 +12,7 @@ import { PROTECTED_ADMIN_PERMISSIONS } from '../../src/types/AdminRole.ts';
 import type {
 	AdminImportStore, CancelOutcome, ConfirmOutcome, ImportSession, NewImportSession, PreparedImport
 } from '../../src/types/AdminImport.ts';
+import type { AdminConfigStore } from '../../src/types/AdminConfig.ts';
 
 export interface FakeUserRow {
 	id: string, email: string, fullName: string, phoneNumber: string | null, active: boolean,
@@ -284,7 +285,8 @@ export class FakeAdminAuditStore implements AdminAuditStore {
 export class FakeAdminImportStore implements AdminImportStore {
 	private readonly w: FakeAdminWorld;
 	private readonly users: FakeAdminUserStore;
-	constructor(world: FakeAdminWorld, users: FakeAdminUserStore) { this.w = world; this.users = users; }
+	private readonly config: AdminConfigStore | null;
+	constructor(world: FakeAdminWorld, users: FakeAdminUserStore, config: AdminConfigStore | null = null) { this.w = world; this.users = users; this.config = config; }
 
 	private view(entry: ReturnType<FakeAdminWorld['imports']['get']> & object): ImportSession & { createdByUserId: string } {
 		const { rawStatus, expires, ...session } = entry;
@@ -324,7 +326,13 @@ export class FakeAdminImportStore implements AdminImportStore {
 		if (this.w.now() >= entry.expires) return { kind: 'expired' };
 
 		const snapshot = { users: new Map([...this.w.users].map(([k, v]) => [k, { ...v }])), audit: [...this.w.audit] };
-		const restore = () => { this.w.users = snapshot.users; this.w.audit = snapshot.audit; };
+		const configHandle = this.config as unknown as { snapshot?: () => unknown, restore?: (s: unknown) => void } | null;
+		const configSnapshot = configHandle?.snapshot?.();
+		const restore = () => {
+			this.w.users = snapshot.users;
+			this.w.audit = snapshot.audit;
+			if (configHandle?.restore && configSnapshot !== undefined) configHandle.restore(configSnapshot);
+		};
 		let created = 0, updated = 0;
 		try {
 			if (prepared.kind === 'users') {
@@ -332,6 +340,30 @@ export class FakeAdminImportStore implements AdminImportStore {
 					const r = await this.users.create(c.input, { ...ctx, reason: `import ${id}` });
 					if (r.kind !== 'ok') { restore(); return { kind: 'changed', rowNumbers: [c.rowNumber] }; }
 					created += 1;
+				}
+			} else if (prepared.kind === 'activity-categories') {
+				for (const row of prepared.rows) {
+					const found = (await this.config!.listCategories(true)).find(c => c.name.trim().toLowerCase() === row.name.trim().toLowerCase());
+					const r = found
+						? await this.config!.updateCategory(found.id, { description: row.description, isActive: row.isActive }, null, { ...ctx, reason: `import ${id}` })
+						: await this.config!.createCategory({ name: row.name, description: row.description }, { ...ctx, reason: `import ${id}` });
+					if (r.kind !== 'ok') { restore(); return { kind: 'changed', rowNumbers: [row.rowNumber] }; }
+					if (found) updated += 1; else created += 1;
+				}
+			} else if (prepared.kind === 'score-criteria') {
+				for (const row of prepared.rows) {
+					const found = (await this.config!.listCriteria(true, null)).find(c => c.code.toLowerCase() === row.code.toLowerCase());
+					let criterionId = found?.id;
+					if (!found) {
+						const made = await this.config!.createCriterion({ code: row.code, name: row.name, description: row.description }, { ...ctx, reason: `import ${id}` });
+						if (made.kind !== 'ok') { restore(); return { kind: 'changed', rowNumbers: [row.rowNumber] }; }
+						criterionId = made.criterion.id;
+					}
+					if (row.policy) {
+						const v = await this.config!.createPolicyVersion(criterionId!, row.policy, { ...ctx, reason: `import ${id}` });
+						if (v.kind !== 'ok') { restore(); return { kind: 'changed', rowNumbers: [row.rowNumber] }; }
+					}
+					if (found) updated += 1; else created += 1;
 				}
 			} else {
 				for (const c of prepared.changes) {

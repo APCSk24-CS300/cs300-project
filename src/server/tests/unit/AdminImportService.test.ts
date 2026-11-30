@@ -38,8 +38,9 @@ test('unsupported files, unknown resources and missing columns are refused', asy
 	assert.equal((await service.validate('users', 'not-a-table.pdf', sample('not-a-table.pdf'), actor)).kind, 'unsupported');
 	assert.equal((await service.validate('users', 'categories.csv', sample('categories.csv'), actor)).kind, 'unsupported');
 	assert.equal((await service.validate('activities', 'users-valid.csv', sample('users-valid.csv'), actor)).kind, 'invalid');
-	const notYet = await service.validate('score-criteria', 'criteria-conflict.csv', sample('criteria-conflict.csv'), actor);
-	assert.equal(notYet.kind, 'invalid');
+	// configuration imports need the configuration store, which this service was built without
+	const noConfig = await service.validate('score-criteria', 'criteria-conflict.csv', sample('criteria-conflict.csv'), actor);
+	assert.equal(noConfig.kind, 'invalid');
 });
 
 test('confirm applies only the valid rows, once, and shows each temporary password a single time', async () => {

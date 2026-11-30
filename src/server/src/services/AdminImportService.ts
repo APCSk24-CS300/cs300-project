@@ -6,6 +6,8 @@ import type {
 } from '../types/AdminImport.ts';
 import { IMPORT_RESOURCES } from '../types/AdminImport.ts';
 import type { AdminUserStore, ChangeContext, RoleCode } from '../types/AdminUser.ts';
+import type { AdminConfigStore, ConfigImportLookups, PreparedCategoryRow, PreparedCriterionRow } from '../types/AdminConfig.ts';
+import { validateCategoryRows, validateCriteriaRows } from './import/validators/configValidators.ts';
 import type { ParseLimits, ParsedRecord } from './import/parsers.ts';
 import { parseUpload } from './import/parsers.ts';
 import { generateTemporaryPassword, type RandomDigits, cryptoDigits } from './import/temporaryPassword.ts';
@@ -32,8 +34,8 @@ export type ConfirmResult =
 	| { kind: 'expired', message: string }
 	| { kind: 'changed', message: string };
 
-/** The resources this build can import. Configuration imports (score-criteria, activity-categories) are added with UC-30. */
-const AVAILABLE: readonly ImportResource[] = ['users', 'user-role'];
+/** The resources this build can import: accounts and roles (UC-29), categories and criteria (UC-30). */
+const AVAILABLE: readonly ImportResource[] = ['users', 'user-role', 'activity-categories', 'score-criteria'];
 
 const isResource = (value: string): value is ImportResource => (IMPORT_RESOURCES as readonly string[]).includes(value);
 
@@ -41,6 +43,14 @@ const isResource = (value: string): value is ImportResource => (IMPORT_RESOURCES
 function recordOf(resource: ImportResource, row: ImportRow): ParsedRecord {
 	const p = row.proposedValues;
 	const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+	if (resource === 'activity-categories') return { name: text(p.name), description: text(p.description), isactive: text(p.isActive) };
+	if (resource === 'score-criteria') {
+		const q = (p.policy ?? {}) as Record<string, unknown>;
+		return {
+			code: text(p.code), name: text(p.name), description: text(p.description), semesterid: text(q.semesterId), activationat: text(q.activationAt),
+			weight: text(q.weight), minpoints: text(q.minPoints), maxpoints: text(q.maxPoints), semestercap: text(q.semesterCap)
+		};
+	}
 	return resource === 'users'
 		? { email: text(p.email), fullname: text(p.fullName), role: text(p.role), studentnumber: text(p.studentNumber), facultyid: text(p.facultyId), phonenumber: text(p.phoneNumber) }
 		: { email: text(p.email), role: text(p.role) };
@@ -57,10 +67,12 @@ export class AdminImportService {
 	private readonly imports: AdminImportStore;
 	private readonly options: ImportOptions;
 	private readonly hasher: PasswordHasher;
+	private readonly config: AdminConfigStore | null;
 
-	constructor(users: AdminUserStore, imports: AdminImportStore, options: ImportOptions) {
+	constructor(users: AdminUserStore, imports: AdminImportStore, options: ImportOptions, config: AdminConfigStore | null = null) {
 		this.users = users;
 		this.imports = imports;
+		this.config = config;
 		this.options = options;
 		this.hasher = options.hasher ?? bcrypt;
 	}
@@ -85,21 +97,52 @@ export class AdminImportService {
 		}
 		const parsed = await parseUpload(fileName, buffer, this.options.limits);
 		if (parsed.kind === 'unsupported') return parsed;
-		const required = resourceName === 'users' ? ['email', 'fullname', 'role'] : ['email', 'role'];
+		const REQUIRED: Record<ImportResource, string[]> = { users: ['email', 'fullname', 'role'], 'user-role': ['email', 'role'], 'activity-categories': ['name'], 'score-criteria': ['code', 'name'] };
+		const required = REQUIRED[resourceName];
 		const missing = required.filter(h => !parsed.headers.includes(h));
 		if (missing.length > 0) return { kind: 'unsupported', message: `The file needs these columns: ${required.join(', ')}` };
 
-		const ctx = await this.context(resourceName, parsed.records, actor.actorUserId);
-		const rows = this.rows(resourceName, parsed.records, ctx);
-		const changing = rows.filter(r => r.status === 'valid' && r.action !== 'none').length;
+		let rows: ImportRow[];
+		let impact: { affectedSemesters: string[], affectedRecords: number };
+		if (resourceName === 'users' || resourceName === 'user-role') {
+			const ctx = await this.context(resourceName, parsed.records, actor.actorUserId);
+			rows = this.rows(resourceName, parsed.records, ctx);
+			impact = { affectedSemesters: [], affectedRecords: rows.filter(r => r.status === 'valid' && r.action !== 'none').length };
+		} else {
+			if (!this.config) return { kind: 'invalid', errors: [{ field: 'resource', code: 'NOT_AVAILABLE', message: 'Imports of this resource are not available' }] };
+			const lookups = await this.config.importLookups();
+			rows = this.configRows(resourceName, parsed.records, lookups);
+			impact = this.impactOf(resourceName, rows, lookups);
+		}
 		const now = (this.options.now ?? Date.now)();
 		const session = await this.imports.create({
-			resource: resourceName, fileName, rows,
-			impact: { affectedSemesters: [], affectedRecords: changing },
+			resource: resourceName, fileName, rows, impact,
 			createdByUserId: actor.actorUserId,
 			expiresAt: new Date(now + this.options.ttlMinutes * 60_000)
 		});
 		return { kind: 'ok', session };
+	}
+
+	private configRows(resource: ImportResource, records: ParsedRecord[], lookups: ConfigImportLookups): ImportRow[] {
+		return resource === 'activity-categories' ? validateCategoryRows(records, lookups) : validateCriteriaRows(records, lookups);
+	}
+
+	/** What a configuration import touches, shown before confirming (UC-30 step 5): affected semesters and existing records. */
+	private impactOf(resource: ImportResource, rows: ImportRow[], lookups: ConfigImportLookups) {
+		const valid = rows.filter(r => r.status === 'valid' && r.action !== 'none');
+		if (resource === 'activity-categories') {
+			const byName = new Map(lookups.categories.map(c => [c.name.trim().toLowerCase(), c]));
+			return { affectedSemesters: [] as string[], affectedRecords: valid.reduce((n, r) => n + (byName.get(String(r.proposedValues.name).toLowerCase())?.activityCount ?? 0), 0) };
+		}
+		const byCode = new Map(lookups.criteria.map(c => [c.code.toLowerCase(), c]));
+		const semesters = new Set<string>();
+		let records = 0;
+		for (const r of valid) {
+			const policy = r.proposedValues.policy as { semesterId?: string } | null;
+			if (policy?.semesterId) semesters.add(policy.semesterId);
+			records += byCode.get(String(r.proposedValues.code).toLowerCase())?.awardCount ?? 0;
+		}
+		return { affectedSemesters: [...semesters].sort(), affectedRecords: records };
 	}
 
 	get(id: string) {
@@ -120,8 +163,9 @@ export class AdminImportService {
 		// Re-check every valid row against the data as it is now: it may have changed since validation (UC-29 A8).
 		const valid = found.rows.filter(r => r.status === 'valid');
 		const records = valid.map(r => recordOf(found.resource, r));
-		const ctx = await this.context(found.resource, records, actor.actorUserId);
-		const again = this.rows(found.resource, records, ctx);
+		const again = found.resource === 'users' || found.resource === 'user-role'
+			? this.rows(found.resource, records, await this.context(found.resource, records, actor.actorUserId))
+			: this.configRows(found.resource, records, await this.config!.importLookups());
 		const changed = again.map((r, i) => ({ r, row: valid[i] })).filter(x => x.r.status !== 'valid').map(x => x.row.rowNumber);
 		if (changed.length > 0) return { kind: 'changed', message: `The data changed since validation (rows ${changed.join(', ')}). Upload the file again` };
 
@@ -148,6 +192,26 @@ export class AdminImportService {
 				});
 			}
 			prepared = { kind: 'users', creates };
+		} else if (found.resource === 'activity-categories') {
+			prepared = {
+				kind: 'activity-categories',
+				rows: valid.map((r): PreparedCategoryRow => ({
+					rowNumber: r.rowNumber, name: String(r.proposedValues.name),
+					description: typeof r.proposedValues.description === 'string' ? r.proposedValues.description : null, isActive: r.proposedValues.isActive !== false
+				}))
+			};
+		} else if (found.resource === 'score-criteria') {
+			prepared = {
+				kind: 'score-criteria',
+				rows: valid.map((r): PreparedCriterionRow => {
+					const q = r.proposedValues.policy as { semesterId: string, activationAt: string, weight: number, minPoints: number, maxPoints: number, semesterCap: number } | null;
+					return {
+						rowNumber: r.rowNumber, code: String(r.proposedValues.code), name: String(r.proposedValues.name),
+						description: typeof r.proposedValues.description === 'string' ? r.proposedValues.description : null,
+						policy: q ? { semesterId: q.semesterId, activationAt: new Date(q.activationAt), weight: q.weight, minPoints: q.minPoints, maxPoints: q.maxPoints, semesterCap: q.semesterCap } : null
+					};
+				})
+			};
 		} else {
 			prepared = {
 				kind: 'user-role',

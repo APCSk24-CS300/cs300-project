@@ -71,6 +71,7 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
     "This role assignment is not allowed. Student number and faculty can only be set for student accounts.",
   PASSWORD_CHANGE_REQUIRED: "Set a new password before continuing.",
   PRECONDITION_FAILED: "This item was changed by someone else. Reload and review it again.",
+  POLICY_VERSION_IMMUTABLE: "That rule version is already used by awards and cannot be changed.",
   UNSUPPORTED_FILE: "This file cannot be used. Upload a valid CSV or XLSX file with the expected columns.",
   IMPORT_EXPIRED: "This import expired or the data changed since it was checked. Upload the file again.",
   SELF_PROTECTION: "You cannot disable or demote your own account.",

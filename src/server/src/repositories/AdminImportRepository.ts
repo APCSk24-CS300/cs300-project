@@ -6,6 +6,7 @@ import type {
 import type { ChangeContext } from '../types/AdminUser.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
 import type { AdminUserRepository } from './AdminUserRepository.ts';
+import type { AdminConfigRepository } from './AdminConfigRepository.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -58,10 +59,12 @@ const WHOLE_UUID = /^[0-9a-fA-F-]{36}$/;
 export class AdminImportRepository implements AdminImportStore {
 	private readonly pool: Pool;
 	private readonly users: AdminUserRepository;
+	private readonly config: AdminConfigRepository | null;
 
-	constructor(pool: Pool, users: AdminUserRepository) {
+	constructor(pool: Pool, users: AdminUserRepository, config: AdminConfigRepository | null = null) {
 		this.pool = pool;
 		this.users = users;
+		this.config = config;
 	}
 
 	async create(input: NewImportSession): Promise<ImportSession> {
@@ -115,6 +118,20 @@ export class AdminImportRepository implements AdminImportStore {
 						const result = await this.users.createIn(client, item.input, rowCtx);
 						if (result.kind !== 'ok') throw new RowConflict([item.rowNumber]);
 						created += 1;
+					}
+				} else if (prepared.kind === 'activity-categories') {
+					for (const item of prepared.rows) {
+						const outcome = await this.config!.applyCategoryRowIn(client, item, rowCtx);
+						if (outcome === 'conflict') throw new RowConflict([item.rowNumber]);
+						if (outcome === 'created') created += 1;
+						else if (outcome === 'updated') updated += 1;
+					}
+				} else if (prepared.kind === 'score-criteria') {
+					for (const item of prepared.rows) {
+						const outcome = await this.config!.applyCriterionRowIn(client, item, rowCtx);
+						if (outcome === 'conflict') throw new RowConflict([item.rowNumber]);
+						if (outcome === 'created') created += 1;
+						else updated += 1;
 					}
 				} else {
 					for (const item of prepared.changes) {

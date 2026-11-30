@@ -1,0 +1,44 @@
+# PR notes: System Administration (UC-29, UC-30, UC-31)
+
+Source for the PR description and the team demo. Kept up to date while the feature is built. Spec: `src/specs/006-system-admin/spec.md`.
+
+## Database changes (affect every teammate's Docker DB)
+
+- New migration `src/db/admin_schema.sql`, applied by `src/db/docker-init/00-myhcmus.sh` after `hub_schema.sql` (only when the data volume is empty). Documented in `src/db/README.md`.
+- To get it on an existing volume without re-seeding: `psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/admin_schema.sql`. Do not run `docker compose down -v` without asking.
+- It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time.
+- Adds: `version` on `"User"`, `"Role"`, `"ActivityCategory"`, `"ScoreCriterion"`, `"ScoringPolicyVersion"`; `"User".must_change_password`; `"ActivityCategory".is_active` and an identity on its id; `"ScoringPolicyVersion".activated_at`; unique indexes (one role per account, category names, policy version per criterion, semester and activation time); table `"ImportSession"`; a trigger that rejects UPDATE and DELETE on `"AuditLog"`; permissions `users.manage` (920), `roles.manage` (921), `audit.read` (922), granted with `criteria.manage` and `reports.view` to the administrator role only.
+- Verified by the author on a scratch copy of myHCMUS: run twice (second run idempotent), `admin_schema_test.sql` passes and rolls back clean.
+
+## Overlap with other functional groups (check after merge)
+
+| Group | What this PR touches | Post-merge check |
+|---|---|---|
+| Auth / session | `src/server/src/app.ts` (admin routes, password store), `SessionRepository` and `SessionService` (read `must_change_password` instead of the hard-coded `false`), new `PasswordCredentialRepository` used by the password-change route (same queries as before plus clearing the flag). The legacy `/api/auth/*` routes and `AuthRepository.ts` are not changed. | Sign in as admin, manager and student; an administrator-created account signs in with its temporary password and must change it; after the change it works normally. |
+| Profile | The password-change path (see Auth). Administrators edit `User` full name and phone through the admin API; `User.version` is added. | Profile edit, avatar and password change still work. |
+| University Services Hub | Shares the permission tables and the administrator role; new codes are granted to the administrator only. | Hub list and service-link admin work for every role. |
+| Seed data | Not edited. New codes and columns come from the migration. | Seed accounts still sign in. |
+| AI assistant | Role-permission editing can change `ai.*` permissions. | Chatbot still works for all three roles after a role-permission edit and revert. |
+
+## Known gap (for the auth owner, a `fix/` branch)
+
+- **KG-01**: a disabled user, or one whose role changed, with a still-valid token can still call profile, hub and AI routes. This feature enforces status and permissions on `/api/v1/admin/*`, sign-in and the current-user context only.
+
+## Gitignored or local-only files
+
+- `CLAUDE.md` is gitignored in this repository. Its edit for this feature (the `docs/` and migrations wording, aligned with constitution v2.0.0) exists only locally; the team has to apply the same wording to their copy.
+- `src/client/gates.log` is a scratch file and is not committed.
+
+## New dependencies and environment variables
+
+- Server: `busboy` 1.6.0, `csv-parse` 7.0.3, `read-excel-file` 9.3.20 (runtime); `ajv` 8.20.0, `yaml` 2.9.1, `@types/busboy` 1.5.5 (dev). Client dev: `ajv` 8.20.0, `yaml` 2.9.1. `npm audit` lists no advisory for any of them.
+- Optional server variables (defaults apply): `ADMIN_IMPORT_MAX_BYTES` (2097152), `ADMIN_IMPORT_MAX_ROWS` (5000), `ADMIN_IMPORT_TTL_MINUTES` (60). Listed in `src/server/.env.example`.
+- No Docker or Compose file changed (the init script gained one line).
+
+## Contract
+
+- `docs/api/openapi.yaml` 1.2.0 to 1.3.0 and `openapi-changes.md` (API-GAP-ADM-01). Types regenerated with `npm run gen:api`.
+
+## Mock mode
+
+- The mock accepts CSV import files only (XLSX is verified by the backend tests and in real mode), spec FR-035 exception.

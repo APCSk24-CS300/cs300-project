@@ -28,7 +28,9 @@ import { AiRequestLogRepository } from './repositories/AiRequestLogRepository.ts
 import type { RequestLogStore } from './repositories/AiRequestLogRepository.ts';
 import { ProfileRepository } from './repositories/ProfileRepository.ts';
 import InMemoryAuthRepository from './repositories/AuthRepository.ts';
-import AuthService from './services/AuthService.ts';
+import { AuthService as PasswordAuthService } from './services/AuthService.ts';
+import { PasswordCredentialRepository } from './repositories/PasswordCredentialRepository.ts';
+import type { PasswordCredentialStore } from './repositories/AuthRepository.ts';
 import { ProfileService } from './services/ProfileService.ts';
 import { ProfileController } from './controllers/ProfileController.ts';
 import { PasswordController } from './controllers/PasswordController.ts';
@@ -49,6 +51,27 @@ import { SessionService } from './services/SessionService.ts';
 import { SessionRepository } from './repositories/SessionRepository.ts';
 import { createHubRoute, createAdminServicesRoute } from './routes/HubRoute.ts';
 
+// System Administration (specs/006-system-admin)
+import { createRequireAdminAccess } from './middleware/RequireAdminAccess.ts';
+import { AdminAccessRepository } from './repositories/AdminAccessRepository.ts';
+import type { AdminAccessStore } from './repositories/AdminAccessRepository.ts';
+import { AdminUserRepository } from './repositories/AdminUserRepository.ts';
+import { AdminImportRepository } from './repositories/AdminImportRepository.ts';
+import type { AdminImportStore } from './types/AdminImport.ts';
+import { AdminImportService } from './services/AdminImportService.ts';
+import { AdminImportController } from './controllers/AdminImportController.ts';
+import { createAdminImportsRoute } from './routes/AdminImportsRoute.ts';
+import { DEFAULT_COLUMN_LIMIT } from './services/import/parsers.ts';
+import { AdminRoleRepository, AdminAuditRepository } from './repositories/AdminRoleRepository.ts';
+import type { AdminUserStore } from './types/AdminUser.ts';
+import type { AdminAuditStore, AdminRoleStore } from './types/AdminRole.ts';
+import { AdminUserService } from './services/AdminUserService.ts';
+import { AdminRoleService, AdminAuditService } from './services/AdminRoleService.ts';
+import { AdminUserController } from './controllers/AdminUserController.ts';
+import { AdminRoleController, AdminAuditController } from './controllers/AdminRoleController.ts';
+import { createAdminUsersRoute, createAdminFacultiesRoute } from './routes/AdminUsersRoute.ts';
+import { createAdminRolesRoute, createAdminPermissionsRoute, createAdminAuditRoute } from './routes/AdminRolesRoute.ts';
+
 // callbacks
 import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
@@ -61,6 +84,12 @@ export interface AppOptions {
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
+	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
+	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
+	adminUserStore?: AdminUserStore,
+	adminImportStore?: AdminImportStore,
+	adminRoleStore?: AdminRoleStore,
+	adminAuditStore?: AdminAuditStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -86,13 +115,30 @@ export function createApp(options: AppOptions = {}) {
 		new ProfileRepository(DbConnection.pool),
 		InMemoryAuthRepository
 	));
+	// Password change clears must_change_password (accounts created by an administrator), see PasswordCredentialRepository.
 	const passwordController = new PasswordController(
-		AuthService
+		new PasswordAuthService(options.passwordCredentialStore ?? new PasswordCredentialRepository(DbConnection.pool))
 	);
 	const requirePermission = createRequirePermission(identityStore);
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
+
+	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
+	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
+	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
+	const importConfig = config.admin.import;
+	const adminImportController = new AdminImportController(
+		new AdminImportService(
+			adminUserStore,
+			options.adminImportStore ?? new AdminImportRepository(DbConnection.pool, adminUserStore as AdminUserRepository),
+			{ limits: { maxBytes: importConfig.maxBytes, maxRows: importConfig.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: importConfig.ttlMinutes }
+		),
+		adminAccess.has,
+		importConfig.maxBytes
+	);
+	const adminRoleController = new AdminRoleController(new AdminRoleService(options.adminRoleStore ?? new AdminRoleRepository(DbConnection.pool)));
+	const adminAuditController = new AdminAuditController(new AdminAuditService(options.adminAuditStore ?? new AdminAuditRepository(DbConnection.pool)));
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -114,6 +160,13 @@ export function createApp(options: AppOptions = {}) {
 	// University Services Hub (specs/004-university-service-hub); versioned paths as in docs/api/openapi.yaml
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
+	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
+	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
+	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
+	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
+	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

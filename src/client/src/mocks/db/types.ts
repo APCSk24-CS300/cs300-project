@@ -62,6 +62,16 @@ export type OperationName =
   | "listUsers"
   | "createUser"
   | "listFaculties"
+  | "getUser"
+  | "updateUser"
+  | "changeUserRole"
+  | "changeUserStatus"
+  | "listPermissions"
+  | "replaceRolePermissions"
+  | "listAuditLogs"
+  | "uploadImport"
+  | "confirmImport"
+  | "reissuePassword"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"
@@ -71,6 +81,41 @@ export type OperationName =
   | "removeAvatar";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
 export type OperationId = OperationName | `${OperationName}:network` | "uploadAvatar:conflict" | "removeAvatar:conflict";
+
+/** One row of an import session: what validation said about one line of the uploaded file. */
+export interface MockImportRow {
+  rowNumber: number;
+  status: "valid" | "invalid";
+  action: "create" | "update" | "none" | null;
+  errors: { field: string; code: string; message: string }[];
+  proposedValues: Record<string, unknown>;
+}
+
+/** A validated upload waiting for confirm (spec FR-009..FR-014). `expired` is derived from `expiresAt`. */
+export interface MockImport {
+  id: string;
+  resource: string;
+  status: "validated" | "confirmed" | "cancelled";
+  fileName: string;
+  rows: MockImportRow[];
+  createdBy: string;
+  result: { created: number; updated: number; skipped: number } | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** One audit entry (BR-ADM-03): who changed what, why, and the values before and after. */
+export interface MockAudit {
+  id: string;
+  occurredAt: string;
+  actorId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reason: string | null;
+  beforeValues: Record<string, unknown> | null;
+  afterValues: Record<string, unknown> | null;
+}
 
 export interface MockDb {
   version: 1;
@@ -88,4 +133,8 @@ export interface MockDb {
   /** Hub links (plan 005). Older stores lack them; `readDb` migrates (see store.ts). */
   serviceLinks: MockServiceLink[];
   nextServiceLinkId: number;
+  /** Administration (specs/006-system-admin). Older stores lack them; `readDb` migrates (see store.ts). */
+  audit?: MockAudit[];
+  imports?: MockImport[];
+  roleVersions?: Record<string, number>;
 }

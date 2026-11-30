@@ -28,6 +28,21 @@ export interface AccountListQuery {
   page: number;
 }
 
+/** One account with everything the details screen shows (UC-29). `version` is the ETag used as If-Match. */
+export interface AccountDetails extends AccountSummary {
+  phoneNumber: string | null;
+  faculty: Faculty | null;
+  permissions: string[];
+  version: number;
+}
+
+/** What an administrator may change on an account, with the audit reason. */
+export interface AccountEdit {
+  fullName?: string;
+  phoneNumber?: string | null;
+  reason: string;
+}
+
 /** data-model §2.6 — wizard form state. */
 export interface NewAccountDraft {
   email: string;
@@ -50,6 +65,21 @@ export interface CreatedAccount {
 export interface RolePermissions {
   role: RoleCode;
   permissions: { code: string; description: string }[];
+}
+
+/** One permission of the system (contract `Permission`). */
+export interface PermissionOption {
+  id: string;
+  code: string;
+  description: string;
+}
+
+/** A role with its permissions and `version` (the ETag used as If-Match when they are replaced). */
+export interface RolePermissionSet {
+  roleId: string;
+  role: RoleCode;
+  permissions: PermissionOption[];
+  version: number;
 }
 
 /** data-model §2.10 (analysis C3: components never see FacultySummary). */

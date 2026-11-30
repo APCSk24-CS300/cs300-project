@@ -1,6 +1,7 @@
 import { http } from "msw";
 import { fail, ok } from "@/mocks/utils/envelope";
 import { delay } from "@/mocks/utils/latency";
+import { roleVersionOf } from "@/mocks/db/admin";
 import { apiUrl } from "@/mocks/utils/shape";
 import { withAuth, withFailureSwitch } from "@/mocks/handlers/guards";
 
@@ -46,8 +47,8 @@ export const referenceHandlers = [
           return ok({
             role,
             permissions: db.permissions.filter((p) => codes.includes(p.code)),
-            version: 1,
-          });
+            version: roleVersionOf(db, role.id),
+          }, 200, { ETag: `"${roleVersionOf(db, role.id)}"` });
         },
         { requireRole: "administrator" },
       ),

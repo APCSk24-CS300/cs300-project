@@ -1,5 +1,6 @@
 import { http } from "msw";
 import { isRoleCode } from "@/libs/roles";
+import { pushAudit } from "@/mocks/db/admin";
 import { updateDb } from "@/mocks/db/store";
 import type { MockUser } from "@/mocks/db/types";
 import { fail, ok } from "@/mocks/utils/envelope";
@@ -56,7 +57,7 @@ export const adminUserHandlers = [
     withFailureSwitch(
       "createUser",
       withAuth(
-        async ({ request }, { db }) => {
+        async ({ request }, { db, user: actor }) => {
           await delay();
           let body: Record<string, unknown> = {};
           try {
@@ -131,6 +132,7 @@ export const adminUserHandlers = [
             };
             d.nextUserSeq += 1;
             d.users.push(user);
+            pushAudit(d, { actorId: actor.id, action: "user.create", entityType: "User", entityId: user.id, after: { id: user.id, email, fullName, role, facultyId: user.facultyId } });
             return { user, db: d };
           });
           return ok(toAdminUser(created.db, created.user, true), 201, { ETag: '"1"' });

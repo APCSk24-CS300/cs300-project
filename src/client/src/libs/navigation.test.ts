@@ -34,7 +34,7 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/admin/services", "/manager/dashboard", "/student/dashboard",
+        "/admin/dashboard", "/admin/users", "/admin/services", "/admin/audit-logs", "/manager/dashboard", "/student/dashboard",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

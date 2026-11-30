@@ -6,6 +6,8 @@ export type ErrorContext =
   | "logout"
   | "changePassword"
   | "createAccount"
+  /** UC-29 edits of an existing account, its role and status, and role permissions. */
+  | "manageAccount"
   | "load"
   /** University Services Hub reads (UC-07). */
   | "hub"
@@ -69,6 +71,11 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
     "This role assignment is not allowed. Student number and faculty can only be set for student accounts.",
   PASSWORD_CHANGE_REQUIRED: "Set a new password before continuing.",
   PRECONDITION_FAILED: "This item was changed by someone else. Reload and review it again.",
+  UNSUPPORTED_FILE: "This file cannot be used. Upload a valid CSV or XLSX file with the expected columns.",
+  IMPORT_EXPIRED: "This import expired or the data changed since it was checked. Upload the file again.",
+  SELF_PROTECTION: "You cannot disable or demote your own account.",
+  LAST_ADMINISTRATOR: "This is the only active administrator, so it cannot be disabled or demoted.",
+  CATEGORY_IN_USE: "This category is used by activities, so it cannot be removed.",
   NETWORK_ERROR: UNAVAILABLE,
   SERVICE_UNAVAILABLE: UNAVAILABLE,
   UNKNOWN: UNAVAILABLE,
@@ -100,6 +107,11 @@ export function toUserMessage(error: unknown, context: ErrorContext): string {
 
   if (context === "manageServiceLink" && SERVICE_LINK_MESSAGES[error.code]) {
     return SERVICE_LINK_MESSAGES[error.code]!;
+  }
+
+  // Administration changes: the server explains protected and one-role refusals itself.
+  if (context === "manageAccount" && error.code === "ROLE_POLICY_VIOLATION") {
+    return error.message && error.message !== error.code ? error.message : "This change is not allowed.";
   }
 
   if (error.code === "UNAUTHENTICATED" && context === "logout") {

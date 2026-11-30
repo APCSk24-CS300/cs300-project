@@ -1,4 +1,8 @@
 import { adminUserHandlers } from "@/mocks/handlers/admin-users";
+import { adminAuditHandlers } from "@/mocks/handlers/admin-audit";
+import { adminImportHandlers } from "@/mocks/handlers/admin-imports";
+import { adminRoleHandlers } from "@/mocks/handlers/admin-roles";
+import { adminUserWriteHandlers } from "@/mocks/handlers/admin-users-write";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { hubHandlers } from "@/mocks/handlers/hub";
 import { profileHandlers } from "@/mocks/handlers/profile";
@@ -9,6 +13,10 @@ export const handlers = [
   ...authHandlers,
   ...profileHandlers,
   ...adminUserHandlers,
+  ...adminUserWriteHandlers,
+  ...adminRoleHandlers,
+  ...adminAuditHandlers,
+  ...adminImportHandlers,
   ...referenceHandlers,
   ...hubHandlers,
 ];

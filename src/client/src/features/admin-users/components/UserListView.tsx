@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +17,15 @@ import { UserFilters } from "@/features/admin-users/components/UserFilters";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 
 const COLUMNS: Column<AccountSummary>[] = [
-  { key: "name", header: "Full name", cell: (u) => <span className="font-semibold text-heading">{u.fullName}</span> },
+  {
+    key: "name",
+    header: "Full name",
+    cell: (u) => (
+      <Link href={`/admin/users/${encodeURIComponent(u.id)}`} className="font-semibold text-heading underline-offset-2 hover:underline">
+        {u.fullName}
+      </Link>
+    ),
+  },
   { key: "email", header: "Email", cell: (u) => <span className="break-all text-text-muted">{u.email}</span> },
   {
     key: "role",

@@ -1,4 +1,4 @@
-import { createSeed, migrateHub, migrateProfile } from "@/mocks/db/seed";
+import { createSeed, migrateAdmin, migrateHub, migrateProfile } from "@/mocks/db/seed";
 import { clearAvatarFiles } from "@/mocks/db/avatar-files";
 import type { MockDb, OperationId } from "@/mocks/db/types";
 
@@ -29,7 +29,8 @@ export function readDb(): MockDb {
         // Stores written before plans 005/006 lack the hub data / avatarUrl: add it, keep everything else.
         const hub = migrateHub(parsed);
         const profile = migrateProfile(parsed);
-        if (hub || profile) {
+        const admin = migrateAdmin(parsed);
+        if (hub || profile || admin) {
           writeDb(parsed);
         }
         return parsed;

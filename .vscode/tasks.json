@@ -3,10 +3,12 @@
     "tasks": [
         {
             "label": "docker compose up",
-            "type": "shell",
-            "command": "pwsh",
+            "type": "process",
+            "command": "powershell.exe",
             "args": [
                 "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
                 "-File",
                 "${workspaceFolder}/.vscode/compose-up.ps1"
             ],
@@ -25,25 +27,6 @@
             "presentation": {
                 "reveal": "always",
                 "focus": true,
-                "panel": "dedicated"
-            }
-        },
-        {
-            "label": "code-review-graph watch",
-            "type": "process",
-            "command": "${workspaceFolder}/.venv/Scripts/code-review-graph.exe",
-            "args": ["watch"],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "isBackground": true,
-            "problemMatcher": [],
-            "runOptions": {
-                "runOn": "folderOpen"
-            },
-            "presentation": {
-                "reveal": "silent",
-                "focus": false,
                 "panel": "dedicated"
             }
         }

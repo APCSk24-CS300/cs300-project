@@ -101,7 +101,9 @@ export function createApp(options: AppOptions = {}) {
 	))));
 	app.use('/api/auth', createSessionRoute(DbConnection.pool));
 	app.use('/api/auth', AuthRoute);
-	app.use('/api/ai', createAIRoute(aiController, {
+	// One router (and one rate limiter) on both paths: /api/v1/ai is the versioned base the web client's
+	// /api/backend forwarder reaches (client specs/007 issue #6); /api/ai stays for existing callers.
+	app.use(['/api/v1/ai', '/api/ai'], createAIRoute(aiController, {
 		rateLimit: createRateLimiter(PROMPT_LIMIT, PROMPT_WINDOW_MS),
 		loadIdentity: createLoadIdentity(identityStore),
 		requirePermission

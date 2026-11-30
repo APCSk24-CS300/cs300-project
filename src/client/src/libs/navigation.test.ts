@@ -35,6 +35,7 @@ describe("navigation", () => {
     expect(available.sort()).toEqual(
       [
         "/admin/dashboard", "/admin/users", "/admin/services", "/manager/dashboard", "/student/dashboard",
+        "/student/assistant",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.2.0
+  version: 1.3.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services
     Hub (UC-07) and System Administration (UC-29, UC-30, UC-31).
 
@@ -30,7 +30,14 @@ info:
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
     - Training-score awards, adjustments, appeals and student score views belong to the Participation/Training-Score
-    and Requests contracts, not to this file.'
+    and Requests contracts, not to this file.
+
+
+    - Administration permissions are checked by the server on every request, from the database, for the account''s
+    single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage`
+    (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports).
+    A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations
+    and by sign-in for a deactivated account.'
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
@@ -601,7 +608,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserResponse'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          description: 'Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy
+            (`code: ROLE_POLICY_VIOLATION`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -661,6 +673,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -826,6 +840,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting
+            administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
   /admin/users/{userId}/status:
@@ -872,8 +893,53 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting
+            administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
+  /admin/users/{userId}/temporary-password:
+    post:
+      tags:
+      - Admin - Users
+      summary: Re-issue a temporary password
+      description: Generates a new temporary password for one account, stores only its hash, marks the account as
+        requiring a password change and returns the value once. Used to recover when an import confirmation response
+        was lost. Audited without the password.
+      operationId: reissueTemporaryPassword
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Temporary password issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemporaryPasswordResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'The account is inactive (`code: INVALID_STATE`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/roles:
     get:
       tags:
@@ -966,7 +1032,13 @@ paths:
             ETag:
               $ref: '#/components/headers/ETag'
         '400':
-          $ref: '#/components/responses/ValidationError'
+          description: 'Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for
+            administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the
+            administrator role (`code: ROLE_POLICY_VIOLATION`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1296,6 +1368,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'The category is used by existing activities (`code: CATEGORY_IN_USE`, UC-30 A6).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
   /admin/score-criteria:
@@ -1599,7 +1677,14 @@ paths:
       summary: Upload and validate an import file
       description: Step 1 of 2. Parses a CSV or XLSX file and validates every row without writing anything. Returns
         row-level results for review (UC-29 steps 4-5, UC-30 steps 4-5, NFR-COM-04). Score-criteria rows create
-        new draft policy versions and never edit a used version (UC-30 A5).
+        new draft policy versions and never edit a used version (UC-30 A5). Files are limited to 2 MB and 5,000 rows.
+        The first row is a header (names are lowercase and case-insensitive; unknown columns are ignored). Columns per
+        resource - `users` (email, fullName, role required; studentNumber, facultyId, phoneNumber), `user-role` (email,
+        role), `activity-categories` (name required; description, isActive), `score-criteria` (code, name required;
+        description, semesterId, activationAt, weight, minPoints, maxPoints, semesterCap). Row error codes include
+        REQUIRED, DUPLICATE_VALUE, INVALID_ROLE, UNKNOWN_FACULTY, UNKNOWN_USER, ROLE_POLICY_VIOLATION, CATEGORY_IN_USE,
+        RANGE_CONFLICT (minimum above maximum, cap below zero, or a second version for the same criterion, semester and
+        activation time) and POLICY_VERSION_IMMUTABLE.
       operationId: createImport
       requestBody:
         required: true
@@ -1791,7 +1876,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericReportResponse'
+                $ref: '#/components/schemas/ActivityReportResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1859,7 +1944,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericReportResponse'
+                $ref: '#/components/schemas/RegistrationReportResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2053,7 +2138,8 @@ components:
       - message
       description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND,
         VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE,
-        ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED.'
+        ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR,
+        CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED.'
       properties:
         success:
           type: boolean
@@ -2155,7 +2241,13 @@ components:
           type: object
           readOnly: true
         role:
-          $ref: '#/components/schemas/UserRole'
+          allOf:
+          - $ref: '#/components/schemas/UserRole'
+          nullable: true
+          description: Null only for an account without a valid role (UC-01 A6).
+        mustChangePassword:
+          type: boolean
+          description: True until the account sets its own password (accounts created or imported by an administrator).
         interests:
           type: array
           items:
@@ -2263,6 +2355,7 @@ components:
       - email
       - fullName
       - role
+      - initialPassword
       properties:
         email:
           type: string
@@ -2282,7 +2375,13 @@ components:
         phoneNumber:
           type: string
           nullable: true
-      description: Create one user account with one role. Password activation/invitation is a separate flow.
+        initialPassword:
+          type: string
+          minLength: 8
+          writeOnly: true
+          description: Temporary password chosen or generated by the administrator. Only its hash is stored. The account
+            must change it at first sign-in (`mustChangePassword`).
+      description: Create one user account with one role and a temporary password.
     AdminUpdateUserRequest:
       type: object
       required:
@@ -2456,6 +2555,11 @@ components:
         isActive:
           type: boolean
           example: true
+        activityCount:
+          type: integer
+          readOnly: true
+          description: Number of activities that use this category (shown before a change; a used category cannot be
+            deactivated).
         version:
           type: integer
           readOnly: true
@@ -2513,6 +2617,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScoringPolicyVersion'
+        awardCount:
+          type: integer
+          readOnly: true
+          description: Number of training-score awards recorded under this criterion (shown before a change).
         version:
           type: integer
           readOnly: true
@@ -2594,6 +2702,126 @@ components:
           additionalProperties: true
           description: Report-specific aggregation fields. Formulas and granularity are TBD in UC-31; finalize with
             the backend team.
+    RegistrationReportResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          description: Confirmed, waitlisted and cancelled registrations are separate counts and are never summed into
+            one total. Weeks start on Monday and only weeks inside the selected scope appear.
+          properties:
+            totals:
+              type: object
+              properties:
+                confirmed:
+                  type: integer
+                waitlisted:
+                  type: integer
+                cancelled:
+                  type: integer
+            weekly:
+              type: array
+              items:
+                type: object
+                properties:
+                  weekStart:
+                    type: string
+                    format: date
+                  confirmed:
+                    type: integer
+                  waitlisted:
+                    type: integer
+                  cancelled:
+                    type: integer
+    ActivityReportResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          description: Activity organization statistics. Each by* row is the breakdown opened from a chart or table row.
+          properties:
+            totals:
+              type: object
+              properties:
+                activities:
+                  type: integer
+                published:
+                  type: integer
+                completed:
+                  type: integer
+                cancelled:
+                  type: integer
+                registrationsConfirmed:
+                  type: integer
+                verifiedParticipations:
+                  type: integer
+            byStatus:
+              type: array
+              items:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  count:
+                    type: integer
+            byCategory:
+              type: array
+              items:
+                type: object
+                properties:
+                  categoryId:
+                    type: string
+                  name:
+                    type: string
+                  count:
+                    type: integer
+            byOrganization:
+              type: array
+              items:
+                type: object
+                properties:
+                  organizationId:
+                    type: string
+                  name:
+                    type: string
+                  count:
+                    type: integer
+    TemporaryPasswordResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            temporaryPassword:
+              type: string
+              description: Shown once; only its hash is stored. The account must change it at first sign-in.
+    ReasonRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Audit reason.
     TrainingScoreReportResponse:
       type: object
       required:
@@ -2616,6 +2844,7 @@ components:
               type: number
               example: 75.5
             distribution:
+              description: Always five fixed bands (0-49, 50-64, 65-79, 80-89, 90-100) on each student's total of awarded points for the semester; students with no awarded score count in the first band; unverified attendance counts as nothing.
               type: array
               items:
                 type: object
@@ -3038,6 +3267,31 @@ components:
             updated:
               type: integer
             skipped:
+              type: integer
+            credentials:
+              type: array
+              description: Temporary passwords of the accounts created by this confirm. Present only in the response
+                of the confirm call that created them and never returned again; only hashes are stored.
+              items:
+                type: object
+                properties:
+                  rowNumber:
+                    type: integer
+                  userId:
+                    type: string
+                  email:
+                    type: string
+                  temporaryPassword:
+                    type: string
+        impact:
+          type: object
+          description: Effect of confirming the valid rows, shown for review (UC-30 step 5).
+          properties:
+            affectedSemesters:
+              type: array
+              items:
+                type: string
+            affectedRecords:
               type: integer
         createdAt:
           type: string

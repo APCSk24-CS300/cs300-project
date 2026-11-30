@@ -194,6 +194,7 @@ Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission
 | 2026-11-20 | Initial gap register created during WP-0 repository/API audit. No OpenAPI YAML edit was made. |
 | 2026-11-25 | Contract 1.2.0: applied API-GAP-001, 003-009 and accepted review items; API-GAP-002 remains proposed. |
 | 2026-11-26 | Single-role model: reverted `/roles` to `/role` with `{ role, reason }`; `roles[]` -> `role`; removed multi-duty wording and BR v1.2.0 references; import resource `user-roles` -> `user-role`. |
+| 2026-11-30 | Contract 1.3.0 (System Administration, spec `src/specs/006-system-admin`): safeguard codes, category-in-use, `initialPassword`, `mustChangePassword`, import columns, credentials and impact, typed reports, temporary-password re-issue (see the section below). |
 
 ## API-GAP-HUB-01 — University Services Hub implementation notes
 
@@ -212,3 +213,21 @@ Differences between the implementation and `openapi.yaml` 1.2.0 for the hub oper
 6. **Validation:** name 1–100, URL absolute `http`/`https` without credentials and ≤ 2048, description ≤ 500, `displayOrder` 0–9999; unknown fields are rejected with `UNKNOWN_FIELD`.
 7. **Frontend access** goes through the Next.js route `/api/backend/*`, which adds the Bearer token from an httpOnly cookie.
 
+## API-GAP-ADM-01 — System Administration changes in 1.3.0
+
+| Field | Value |
+|---|---|
+| Feature | System Administration (UC-29, UC-30, UC-31), spec `src/specs/006-system-admin/` |
+| Status | `accepted` in the contract; implemented in `src/server` and `src/client` by the same feature |
+
+Changes to `openapi.yaml` (version 1.2.0 to 1.3.0):
+
+1. **Safeguards.** `PUT /admin/users/{userId}/role` and `PATCH /admin/users/{userId}/status` return `409` with `code` `SELF_PROTECTION` (the target is the acting administrator) or `LAST_ADMINISTRATOR` (the target is the only active administrator). Closes spec API-GAP-03.
+2. **Protected permissions.** `PUT /admin/roles/{roleId}/permissions` returns `400 ROLE_POLICY_VIOLATION` when the change would remove `users.manage`, `roles.manage`, `criteria.manage`, `audit.read` or `reports.view` from the administrator role.
+3. **Create account.** `POST /admin/users` requires `initialPassword` (min 8, write-only; only its hash is stored) and documents `400 ROLE_POLICY_VIOLATION` (003 GAP-C, GAP-H). `Profile.mustChangePassword` is added and `Profile.role` becomes nullable (003 GAP-M, GAP-O).
+4. **Category in use.** `DELETE /admin/activity-categories/{categoryId}` returns `409 CATEGORY_IN_USE` when activities use the category (spec API-GAP-05). `ActivityCategory.activityCount` and `ScoreCriterion.awardCount` are read-only fields used for the impact review (API-GAP-04).
+5. **Imports.** The `createImport` description lists the column template per resource, the row error codes and the limits (2 MB, 5,000 rows) (API-GAP-02). `ImportSession` gains `impact { affectedSemesters, affectedRecords }` and, in the confirm response that created accounts only, `result.credentials[]` with one-time temporary passwords.
+6. **Temporary password.** New `POST /admin/users/{userId}/temporary-password` (`users.manage`, body `{ reason }`) returns a new temporary password once, for recovery after a lost import-confirm response (API-GAP-08).
+7. **Reports.** `GET /admin/reports/registrations` and `/activities` get typed responses (`RegistrationReportResponse`, `ActivityReportResponse`); `training-scores.distribution` is defined as five fixed bands (API-GAP-01).
+8. **Error codes and permissions.** New `ErrorResponse.code` values `SELF_PROTECTION`, `LAST_ADMINISTRATOR`, `CATEGORY_IN_USE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`. `ACCOUNT_DISABLED` is documented for administration operations and sign-in only (spec KG-01). The permission codes per operation group are documented in the API description (API-GAP-07).
+9. **List filters.** `GET /admin/users` documents `400 VALIDATION_FAILED` for an invalid `role`, `status`, `sortBy`, `sortOrder`, `page` or `limit`.

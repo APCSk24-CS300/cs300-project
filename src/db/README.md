@@ -44,6 +44,25 @@ Evidence rows contain sample storage metadata; matching files are not uploaded. 
 
 For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with pgvector installed. `seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
 
+## Admin schema (System Administration)
+
+`admin_schema.sql` adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run order on a fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `admin_schema.sql`. The Docker init script applies it automatically when the data volume is empty. On an existing database apply only this file, connected to `myHCMUS`:
+
+```sh
+psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/admin_schema.sql
+```
+
+It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time. What it adds:
+
+- `version` (default 1) on `"User"`, `"Role"`, `"ActivityCategory"`, `"ScoreCriterion"` and `"ScoringPolicyVersion"`, used for `ETag` / `If-Match`.
+- `"User".must_change_password`, `"ActivityCategory".is_active` and an identity on `"ActivityCategory".category_id`, `"ScoringPolicyVersion".activated_at` (NULL means draft; existing seeded versions are marked activated once, when the column is created).
+- Unique indexes: one role per account (`"UserRole"(user_id)`), category names ignoring case and spaces, and one policy version per criterion, semester and activation time.
+- Table `"ImportSession"` for the two-step CSV/XLSX import.
+- A trigger that rejects `UPDATE` and `DELETE` on `"AuditLog"`.
+- Permissions `users.manage` (920), `roles.manage` (921) and `audit.read` (922). The administrator role gets these three plus the existing `criteria.manage` and `reports.view`; no other role gets them.
+
+`admin_schema_test.sql` checks these rules. Run it on a scratch database only (it is never run by Docker).
+
 ## Lookup table values
 
 The following tables list every lookup/reference row supplied by `seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.

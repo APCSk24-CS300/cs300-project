@@ -4,7 +4,7 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.2.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.3.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
 
 ## API-GAP-001 — Read active activity categories for interests
 
@@ -194,6 +194,7 @@ Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission
 | 2026-11-20 | Initial gap register created during WP-0 repository/API audit. No OpenAPI YAML edit was made. |
 | 2026-11-25 | Contract 1.2.0: applied API-GAP-001, 003-009 and accepted review items; API-GAP-002 remains proposed. |
 | 2026-11-26 | Single-role model: reverted `/roles` to `/role` with `{ role, reason }`; `roles[]` -> `role`; removed multi-duty wording and BR v1.2.0 references; import resource `user-roles` -> `user-role`. |
+| 2026-11-30 | Contract 1.3.0: added `POST /ai/chat` (UC-06) with the `AiChat*` and `AiServiceError` schemas; see API-GAP-AI-01. |
 
 ## API-GAP-HUB-01 — University Services Hub implementation notes
 
@@ -212,3 +213,17 @@ Differences between the implementation and `openapi.yaml` 1.2.0 for the hub oper
 6. **Validation:** name 1–100, URL absolute `http`/`https` without credentials and ≤ 2048, description ≤ 500, `displayOrder` 0–9999; unknown fields are rejected with `UNKNOWN_FIELD`.
 7. **Frontend access** goes through the Next.js route `/api/backend/*`, which adds the Bearer token from an httpOnly cookie.
 
+## API-GAP-AI-01 — AI Student Assistant implementation notes
+
+| Field | Value |
+|---|---|
+| Feature | AI Student Assistant (UC-06), specs `src/specs/002-ai-prompt-endpoint/` and `src/specs/003-ai-assistant-safety/` |
+| Status | `accepted` — implemented in `src/server` (AIRoute / AIController / AIGateway) and `src/client` (`features/assistant`) |
+
+Differences between the implementation and the conventions of `openapi.yaml`:
+
+1. **Paths.** The router is mounted at `/api/v1/ai` (this contract's base) and also at the unversioned `/api/ai`, with `/api/ai/prompt` kept as the phase 1 alias of `/chat`. Both mounts share one rate limiter. The web client calls `/api/v1/ai/chat` through the `/api/backend` forwarder, which allows only `ai/chat` and waits up to 25 s for it (the BE allows the Gemini call 20 s).
+2. **Envelope.** Like the hub (API-GAP-HUB-01), the AI endpoint uses the backend `ServiceResponse` envelope `{ success, statusCode, payload: { message, data } }`. `400` lists problems in `payload.data.details[]` as plain strings, not `{ field, code, message }`, and there is no machine-readable `code`; clients branch on the HTTP status.
+3. **snake_case.** `request_id` in the answer is snake_case, unlike the camelCase convention.
+4. **429 and 503** carry `Retry-After`; no other contract operation defines them.
+5. **Not implemented yet** (in `src/specs/003-ai-assistant-safety/contracts/ai-chat-api.md` but not served by the BE on `dev`): history `signature` checking, `flagged`, `sources`, `usage`, `428` notice acceptance, `GET /ai/me/quota`, `GET /ai/notice`, `POST /ai/notice/accept` and the `/api/admin/ai/*` endpoints. They are left out of this contract until the BE serves them.

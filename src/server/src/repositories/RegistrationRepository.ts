@@ -1,0 +1,327 @@
+import type { Pool, PoolClient } from 'pg';
+import type {
+	ActivityRecord, ActivityStatus, BookedSession, ManagedRegistrationRecord, RegistrationRecord, RegistrationStatus,
+	RegistrationStore, RegistrationTx, SessionRecord, StudentRecord
+} from '../types/Registration.ts';
+import { DuplicateRegistrationError } from '../types/Registration.ts';
+
+/** Anything that runs a query: the pool for reads, a checked-out client inside a transaction. */
+type Queryable = Pick<Pool, 'query'> | PoolClient;
+
+interface ActivityRow {
+	activity_id: string, title: string, description: string | null, eligibility_notes: string | null,
+	category: string, organization: string, status: ActivityStatus, capacity: number,
+	registration_opens_at: Date, registration_closes_at: Date, waitlist_enabled: boolean,
+	cancellation_deadline: Date | null, min_sessions_required: number | null,
+	confirmed_count: number, waitlisted_count: number, cancelled_count: number
+}
+
+interface SessionRow {
+	id: string, activity_id: string, starts_at: Date, ends_at: Date, location: string, capacity: number | null, confirmed_count: number
+}
+
+interface RegistrationRow {
+	id: string, activity_id: string, user_id: string, attempt_number: number, status: RegistrationStatus,
+	registered_at: Date, waitlisted_at: Date | null, confirmed_at: Date | null,
+	queue_sequence: string | null, queue_position: number | null, session_ids: string[]
+}
+
+interface StudentRow {
+	user_id: string, full_name: string, email: string, faculty_id: string, faculty_name: string, enrollment_year: number
+}
+
+const ACTIVITY_SELECT = `
+	SELECT a.activity_id, a.title, a.description, a.eligibility_notes, c.name AS category, o.name AS organization,
+	       a.status, a.capacity, a.registration_opens_at, a.registration_closes_at,
+	       a.waitlist_enabled, a.cancellation_deadline, a.min_sessions_required,
+	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'confirmed') AS confirmed_count,
+	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'waitlisted') AS waitlisted_count,
+	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'cancelled') AS cancelled_count
+	FROM "Activity" a
+	JOIN "ActivityCategory" c ON c.category_id = a.category_id
+	JOIN "Organization" o ON o.organization_id = a.organization_id`;
+
+const REGISTRATION_SELECT = `
+	SELECT r.registration_id::text AS id, r.activity_id, r.user_id, r.attempt_number, r.status,
+	       r.registered_at, r.waitlisted_at, r.confirmed_at, r.queue_sequence::text AS queue_sequence,
+	       CASE WHEN r.status = 'waitlisted' THEN (
+	           SELECT count(*)::int FROM "Registration" w
+	           WHERE w.activity_id = r.activity_id AND w.status = 'waitlisted' AND w.queue_sequence <= r.queue_sequence)
+	       END AS queue_position,
+	       COALESCE((SELECT array_agg(rs.schedule_id::text ORDER BY rs.schedule_id)
+	                 FROM "RegistrationSession" rs WHERE rs.registration_id = r.registration_id), '{}') AS session_ids
+	FROM "Registration" r`;
+
+const STUDENT_SELECT = `
+	SELECT s.user_id, u.full_name, u.email, s.faculty_id, f.name AS faculty_name, s.enrollment_year
+	FROM "Student" s
+	JOIN "User" u ON u.user_id = s.user_id
+	JOIN "Faculty" f ON f.faculty_id = s.faculty_id`;
+
+function toRegistration(row: RegistrationRow): RegistrationRecord {
+	return {
+		id: row.id,
+		activityId: row.activity_id,
+		userId: row.user_id,
+		attemptNumber: row.attempt_number,
+		status: row.status,
+		registeredAt: row.registered_at,
+		waitlistedAt: row.waitlisted_at,
+		confirmedAt: row.confirmed_at,
+		queueSequence: row.queue_sequence === null ? null : Number(row.queue_sequence),
+		queuePosition: row.queue_position,
+		sessionIds: row.session_ids ?? []
+	};
+}
+
+function toStudent(row: StudentRow): StudentRecord {
+	return {
+		userId: row.user_id, fullName: row.full_name, email: row.email,
+		facultyId: row.faculty_id, facultyName: row.faculty_name, enrollmentYear: row.enrollment_year
+	};
+}
+
+function isUniqueViolation(err: unknown): boolean {
+	return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === '23505';
+}
+
+/** Loads activities by a WHERE clause and attaches their sessions and eligible faculties. */
+async function loadActivities(db: Queryable, where: string, params: unknown[]): Promise<ActivityRecord[]> {
+	const { rows } = await db.query<ActivityRow>(`${ACTIVITY_SELECT} ${where}`, params);
+	if (rows.length === 0) return [];
+	const ids = rows.map((r) => r.activity_id);
+	const sessions = await db.query<SessionRow>(
+		`SELECT s.schedule_id::text AS id, s.activity_id, s.starts_at, s.ends_at, s.location, s.capacity,
+		        (SELECT count(*)::int FROM "RegistrationSession" rs
+		         JOIN "Registration" r ON r.registration_id = rs.registration_id
+		         WHERE rs.schedule_id = s.schedule_id AND r.status = 'confirmed') AS confirmed_count
+		 FROM "ActivitySchedule" s WHERE s.activity_id = ANY($1::text[])
+		 ORDER BY s.starts_at, s.schedule_id`, [ids]);
+	const faculties = await db.query<{ activity_id: string, faculty_id: string, name: string }>(
+		`SELECT e.activity_id, f.faculty_id, f.name
+		 FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id = e.faculty_id
+		 WHERE e.activity_id = ANY($1::text[]) ORDER BY f.name`, [ids]);
+
+	return rows.map((row) => ({
+		id: row.activity_id,
+		title: row.title,
+		description: row.description,
+		eligibilityNotes: row.eligibility_notes,
+		category: row.category,
+		organization: row.organization,
+		status: row.status,
+		capacity: row.capacity,
+		registrationOpensAt: row.registration_opens_at,
+		registrationClosesAt: row.registration_closes_at,
+		waitlistEnabled: row.waitlist_enabled,
+		cancellationDeadline: row.cancellation_deadline,
+		minSessionsRequired: row.min_sessions_required,
+		confirmedCount: row.confirmed_count,
+		waitlistedCount: row.waitlisted_count,
+		cancelledCount: row.cancelled_count,
+		sessions: sessions.rows.filter((s) => s.activity_id === row.activity_id).map((s): SessionRecord => ({
+			id: s.id, startsAt: s.starts_at, endsAt: s.ends_at, location: s.location, capacity: s.capacity, confirmedCount: s.confirmed_count
+		})),
+		eligibleFaculties: faculties.rows.filter((f) => f.activity_id === row.activity_id).map((f) => ({ id: f.faculty_id, name: f.name }))
+	}));
+}
+
+async function findStudent(db: Queryable, userId: string): Promise<StudentRecord | null> {
+	const { rows } = await db.query<StudentRow>(`${STUDENT_SELECT} WHERE s.user_id = $1`, [userId]);
+	return rows[0] ? toStudent(rows[0]) : null;
+}
+
+async function findRegistration(db: Queryable, registrationId: string): Promise<RegistrationRecord | null> {
+	const { rows } = await db.query<RegistrationRow>(`${REGISTRATION_SELECT} WHERE r.registration_id = $1::bigint`, [registrationId]);
+	return rows[0] ? toRegistration(rows[0]) : null;
+}
+
+/** `RegistrationTx` on one checked-out client, inside a transaction that holds the activity's row lock. */
+class PgRegistrationTx implements RegistrationTx {
+	private readonly client: PoolClient;
+	private readonly activityId: string;
+
+	constructor(client: PoolClient, activityId: string) {
+		this.client = client;
+		this.activityId = activityId;
+	}
+
+	async activity(): Promise<ActivityRecord | null> {
+		return (await loadActivities(this.client, 'WHERE a.activity_id = $1', [this.activityId]))[0] ?? null;
+	}
+
+	student(userId: string): Promise<StudentRecord | null> {
+		return findStudent(this.client, userId);
+	}
+
+	async activeRegistration(userId: string): Promise<RegistrationRecord | null> {
+		const { rows } = await this.client.query<RegistrationRow>(
+			`${REGISTRATION_SELECT} WHERE r.activity_id = $1 AND r.user_id = $2
+			 AND r.status IN ('pending_approval', 'confirmed', 'waitlisted')`, [this.activityId, userId]);
+		return rows[0] ? toRegistration(rows[0]) : null;
+	}
+
+	registration(registrationId: string): Promise<RegistrationRecord | null> {
+		return findRegistration(this.client, registrationId);
+	}
+
+	async bookedSessions(userId: string): Promise<BookedSession[]> {
+		// Sessions the student selected; an older registration without selections books all of its activity's sessions.
+		const { rows } = await this.client.query<{ activity_id: string, title: string, starts_at: Date, ends_at: Date }>(
+			`SELECT a.activity_id, a.title, s.starts_at, s.ends_at
+			 FROM "Registration" r
+			 JOIN "Activity" a ON a.activity_id = r.activity_id
+			 JOIN "ActivitySchedule" s ON s.activity_id = r.activity_id
+			 WHERE r.user_id = $1 AND r.status = 'confirmed' AND r.activity_id <> $2
+			   AND (EXISTS (SELECT 1 FROM "RegistrationSession" rs WHERE rs.registration_id = r.registration_id AND rs.schedule_id = s.schedule_id)
+			        OR NOT EXISTS (SELECT 1 FROM "RegistrationSession" rs WHERE rs.registration_id = r.registration_id))`,
+			[userId, this.activityId]);
+		return rows.map((r) => ({ activityId: r.activity_id, activityTitle: r.title, startsAt: r.starts_at, endsAt: r.ends_at }));
+	}
+
+	async insert(input: { userId: string, status: 'confirmed' | 'waitlisted', sessionIds: string[], at: Date }): Promise<RegistrationRecord> {
+		const { rows } = await this.client.query<{ id: string }>(
+			`INSERT INTO "Registration"
+			     (activity_id, user_id, attempt_number, status, registered_at, waitlisted_at, queue_sequence, confirmed_at)
+			 VALUES ($1, $2,
+			     (SELECT COALESCE(MAX(attempt_number), 0) + 1 FROM "Registration" WHERE activity_id = $1 AND user_id = $2),
+			     $3::text, $4::timestamptz,
+			     CASE WHEN $3::text = 'waitlisted' THEN $4::timestamptz END,
+			     CASE WHEN $3::text = 'waitlisted' THEN nextval('registration_queue_seq') END,
+			     CASE WHEN $3::text = 'confirmed' THEN $4::timestamptz END)
+			 RETURNING registration_id::text AS id`,
+			[this.activityId, input.userId, input.status, input.at]);
+		const id = rows[0]!.id;
+		await this.linkSessions(id, input.sessionIds);
+		return (await this.registration(id))!;
+	}
+
+	async cancel(registrationId: string, at: Date, decidedBy: string | null): Promise<RegistrationRecord> {
+		await this.client.query(
+			`UPDATE "Registration"
+			 SET status = 'cancelled',
+			     decided_at = CASE WHEN $3::text IS NULL THEN NULL ELSE $2::timestamptz END,
+			     decided_by_user_id = $3::text
+			 WHERE registration_id = $1::bigint AND status = 'confirmed'`,
+			[registrationId, at, decidedBy]);
+		return (await this.registration(registrationId))!;
+	}
+
+	async remove(registrationId: string): Promise<void> {
+		await this.client.query(`DELETE FROM "Registration" WHERE registration_id = $1::bigint AND status = 'waitlisted'`, [registrationId]);
+	}
+
+	async waitlisted(): Promise<RegistrationRecord[]> {
+		const { rows } = await this.client.query<RegistrationRow>(
+			`${REGISTRATION_SELECT} WHERE r.activity_id = $1 AND r.status = 'waitlisted' ORDER BY r.queue_sequence`, [this.activityId]);
+		return rows.map(toRegistration);
+	}
+
+	async promote(registrationId: string, sessionIds: string[], at: Date): Promise<RegistrationRecord> {
+		await this.client.query(
+			`UPDATE "Registration" SET status = 'confirmed', confirmed_at = $2::timestamptz
+			 WHERE registration_id = $1::bigint AND status = 'waitlisted'`, [registrationId, at]);
+		await this.linkSessions(registrationId, sessionIds);
+		return (await this.registration(registrationId))!;
+	}
+
+	async notify(userId: string, type: string, message: string): Promise<void> {
+		const { rows } = await this.client.query<{ notification_id: string }>(
+			`INSERT INTO "Notification" (recipient_user_id, activity_id, type, message)
+			 VALUES ($1, $2, $3, $4) RETURNING notification_id::text`, [userId, this.activityId, type, message]);
+		await this.client.query(
+			`INSERT INTO "NotificationDelivery" (notification_id, channel) VALUES ($1::bigint, 'email')`, [rows[0]!.notification_id]);
+	}
+
+	async audit(entry: { actorUserId: string, registrationId: string, action: string, reason: string,
+		before: RegistrationRecord | null, after: RegistrationRecord | null }): Promise<void> {
+		await this.client.query(
+			`INSERT INTO "AuditLog" (actor_user_id, entity_type, entity_id, action, reason, before_values, after_values)
+			 VALUES ($1, 'Registration', $2, $3, $4, $5, $6)`,
+			[entry.actorUserId, entry.registrationId, entry.action, entry.reason,
+				entry.before ? JSON.stringify(entry.before) : null, entry.after ? JSON.stringify(entry.after) : null]);
+	}
+
+	private async linkSessions(registrationId: string, sessionIds: string[]): Promise<void> {
+		if (sessionIds.length === 0) return;
+		await this.client.query(
+			`INSERT INTO "RegistrationSession" (registration_id, activity_id, schedule_id)
+			 SELECT $1::bigint, $2, unnest($3::bigint[])
+			 ON CONFLICT DO NOTHING`, [registrationId, this.activityId, sessionIds]);
+	}
+}
+
+/**
+ * `RegistrationStore` over "Activity", "ActivitySchedule", "ActivityEligibility", "ActivityManage", "Registration",
+ * "RegistrationSession", "Notification", "NotificationDelivery" and "AuditLog" (src/db/schema.sql +
+ * src/db/registration_schema.sql). Writes run in one transaction that first locks the activity row, so seat
+ * counting, duplicates and FIFO promotion are serialized per activity (BR-REG-05, BR-REG-15).
+ *
+ * @example <caption>Usage</caption>
+ * const service = new RegistrationService(new RegistrationRepository(DbConnection.pool));
+ */
+export class RegistrationRepository implements RegistrationStore {
+	private readonly pool: Pool;
+
+	constructor(pool: Pool) {
+		this.pool = pool;
+	}
+
+	listActivities(statuses: ActivityStatus[]): Promise<ActivityRecord[]> {
+		return loadActivities(this.pool, 'WHERE a.status = ANY($1::text[])', [statuses]);
+	}
+
+	listManagedActivities(managerId: string): Promise<ActivityRecord[]> {
+		return loadActivities(this.pool,
+			'WHERE EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1)', [managerId]);
+	}
+
+	async findActivity(activityId: string): Promise<ActivityRecord | null> {
+		return (await loadActivities(this.pool, 'WHERE a.activity_id = $1', [activityId]))[0] ?? null;
+	}
+
+	findStudent(userId: string): Promise<StudentRecord | null> {
+		return findStudent(this.pool, userId);
+	}
+
+	async isManager(managerId: string, activityId: string): Promise<boolean> {
+		const { rows } = await this.pool.query(
+			'SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2', [managerId, activityId]);
+		return rows.length > 0;
+	}
+
+	findRegistration(registrationId: string): Promise<RegistrationRecord | null> {
+		return findRegistration(this.pool, registrationId);
+	}
+
+	async listStudentRegistrations(userId: string): Promise<RegistrationRecord[]> {
+		const { rows } = await this.pool.query<RegistrationRow>(
+			`${REGISTRATION_SELECT} WHERE r.user_id = $1 ORDER BY r.registered_at DESC, r.registration_id DESC`, [userId]);
+		return rows.map(toRegistration);
+	}
+
+	async listActivityRegistrations(activityId: string): Promise<ManagedRegistrationRecord[]> {
+		const { rows } = await this.pool.query<RegistrationRow & StudentRow>(
+			`SELECT reg.*, st.full_name, st.email, st.faculty_id, st.faculty_name, st.enrollment_year
+			 FROM (${REGISTRATION_SELECT} WHERE r.activity_id = $1) reg
+			 JOIN (${STUDENT_SELECT}) st ON st.user_id = reg.user_id`, [activityId]);
+		return rows.map((row) => ({ ...toRegistration(row), student: toStudent(row) }));
+	}
+
+	async transaction<T>(activityId: string, work: (tx: RegistrationTx) => Promise<T>): Promise<T> {
+		const client = await this.pool.connect();
+		try {
+			await client.query('BEGIN');
+			await client.query('SELECT 1 FROM "Activity" WHERE activity_id = $1 FOR UPDATE', [activityId]);
+			const result = await work(new PgRegistrationTx(client, activityId));
+			await client.query('COMMIT');
+			return result;
+		} catch (err) {
+			await client.query('ROLLBACK').catch(() => {});
+			if (isUniqueViolation(err)) throw new DuplicateRegistrationError();
+			throw err;
+		} finally {
+			client.release();
+		}
+	}
+}

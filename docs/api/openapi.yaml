@@ -59,6 +59,10 @@ tags:
   description: Read-only audit history (NFR-SEC-06).
 - name: Admin - Reports
   description: Administrative reports and statistics (UC-31).
+- name: Activity Registration
+  description: 'Register for activities, waiting lists, cancellation and registration status (UC-10..UC-13); Activity
+    Managers manage registrations of assigned activities (UC-14). Rule failures are 409 with a machine code in the
+    error details (see API-GAP-REG-01).'
 security:
 - bearerAuth: []
 paths:
@@ -1906,6 +1910,362 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
         academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+  /activities/open:
+    get:
+      tags:
+      - Activity Registration
+      summary: List activities open for registration
+      description: Published activities whose registration has not closed (open or opening soon), soonest closing
+        first, with the caller's own active entry. Requires `registration.create` (UC-10 step 1).
+      operationId: listOpenActivities
+      responses:
+        '200':
+          description: Activities retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ActivityRegistrationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /activities/{activityId}:
+    get:
+      tags:
+      - Activity Registration
+      summary: Get an activity for registration
+      description: Sessions, capacity, eligibility, registration window, cancellation deadline and the caller's
+        entry. Drafts and cancelled activities are 404 (BR-ACT-07).
+      operationId: getActivityForRegistration
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200':
+          description: Activity retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ActivityRegistrationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /activities/{activityId}/registrations:
+    post:
+      tags:
+      - Activity Registration
+      summary: Register for an activity or join its waiting list
+      description: 'UC-10 / UC-13. Confirms immediately when every rule passes. 409 codes: REGISTRATION_CLOSED,
+        NOT_ELIGIBLE, ALREADY_REGISTERED, WAITLIST_AVAILABLE (resend with joinWaitlist), ACTIVITY_FULL, SESSION_FULL,
+        SCHEDULE_CONFLICT (resend with acknowledgeConflicts). 400 codes: SESSION_REQUIRED, INVALID_SESSION, INVALID_TYPE.'
+      operationId: registerForActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registration (confirmed or waitlisted) created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/RegisterResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /registrations/me:
+    get:
+      tags:
+      - Activity Registration
+      summary: List my registrations
+      description: The caller's registrations and waiting-list entries, newest first (UC-12).
+      operationId: listMyRegistrations
+      responses:
+        '200':
+          description: Registrations retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /registrations/{registrationId}:
+    get:
+      tags:
+      - Activity Registration
+      summary: Get one of my registrations
+      description: 403 for another student's registration (UC-12 A5).
+      operationId: getMyRegistration
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Activity Registration
+      summary: Leave a waiting list
+      description: Removes the caller's Waitlisted entry without creating a Cancelled registration (UC-13 A7,
+        BR-REG-20). 409 INVALID_STATE for other statuses.
+      operationId: leaveWaitlist
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '204':
+          description: Entry removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /registrations/{registrationId}/cancel:
+    post:
+      tags:
+      - Activity Registration
+      summary: Cancel my registration
+      description: Cancels a Confirmed registration before the cancellation deadline (default 72 hours before the
+        first session) and promotes the first eligible waiting entry (UC-11). 409 CANCELLATION_CLOSED or INVALID_STATE.
+      operationId: cancelMyRegistration
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration cancelled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /manager/activities:
+    get:
+      tags:
+      - Activity Registration
+      summary: List activities I manage
+      description: Activities assigned to the calling manager (ActivityManage) with registration counts. Requires
+        `registration.review` (UC-14 step 1).
+      operationId: listManagedActivities
+      responses:
+        '200':
+          description: Activities retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManagedActivity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /manager/activities/{activityId}/registrations:
+    get:
+      tags:
+      - Activity Registration
+      summary: List registrations of an assigned activity
+      description: Confirmed first, then the waiting list in FIFO order, then the rest (UC-14 steps 2-4). 403 when
+        the activity is not assigned to the caller.
+      operationId: listActivityRegistrations
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - confirmed
+          - waitlisted
+          - cancelled
+      - name: facultyId
+        in: query
+        schema:
+          type: string
+      - name: enrollmentYear
+        in: query
+        schema:
+          type: integer
+          example: 2024
+      - name: q
+        in: query
+        description: Name, email or student id contains (case-insensitive).
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: Registrations retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ActivityRegistrationList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /manager/registrations/{registrationId}/cancel:
+    post:
+      tags:
+      - Activity Registration
+      summary: Cancel a registration as the activity manager
+      description: Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a
+        reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list
+        (UC-14 A10, BR-REG-25).
+      operationId: cancelRegistrationAsManager
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: Registration cancelled or removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ManagerCancelResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -1927,6 +2287,20 @@ components:
       schema:
         type: string
       description: University service identifier.
+    ActivityId:
+      name: activityId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Activity identifier, e.g. ACT001.
+    RegistrationId:
+      name: registrationId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Registration identifier.
     RoleId:
       name: roleId
       in: path
@@ -3080,6 +3454,312 @@ components:
           example: true
         data:
           $ref: '#/components/schemas/UniversityService'
+    RegistrationStatus:
+      type: string
+      enum:
+      - confirmed
+      - waitlisted
+      - cancelled
+      - pending_approval
+      - rejected
+      description: pending_approval and rejected exist for older data only; this API never creates them.
+    SelectedSession:
+      type: object
+      required: [id, startsAt, endsAt, location]
+      properties:
+        id:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+    ActivitySession:
+      type: object
+      required: [id, startsAt, endsAt, location, capacity, confirmedCount]
+      properties:
+        id:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+        capacity:
+          type: integer
+          nullable: true
+          description: Null when only the activity capacity applies.
+        confirmedCount:
+          type: integer
+    ActivityRegistrationSummary:
+      type: object
+      required: [id, title, category, organization, sessionCount, capacity, confirmedCount, availableSeats,
+        waitlistEnabled, waitlistCount, registrationOpensAt, registrationClosesAt, registrationState, myRegistration]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        organization:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        sessionCount:
+          type: integer
+        capacity:
+          type: integer
+        confirmedCount:
+          type: integer
+        availableSeats:
+          type: integer
+        waitlistEnabled:
+          type: boolean
+          description: True only for single-session activities whose manager enabled the list (BR-REG-26).
+        waitlistCount:
+          type: integer
+        registrationOpensAt:
+          type: string
+          format: date-time
+        registrationClosesAt:
+          type: string
+          format: date-time
+        registrationState:
+          type: string
+          enum:
+          - upcoming
+          - open
+          - closed
+          - full
+        myRegistration:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            status:
+              $ref: '#/components/schemas/RegistrationStatus'
+            queuePosition:
+              type: integer
+              nullable: true
+    ActivityRegistrationDetail:
+      allOf:
+      - $ref: '#/components/schemas/ActivityRegistrationSummary'
+      - type: object
+        required: [eligibleFaculties, eligible, sessions, minSessionsRequired, cancellationDeadline, waitlistAvailable]
+        properties:
+          description:
+            type: string
+            nullable: true
+          eligibilityNotes:
+            type: string
+            nullable: true
+          eligibleFaculties:
+            type: array
+            description: Empty means every faculty.
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+          eligible:
+            type: boolean
+          sessions:
+            type: array
+            items:
+              $ref: '#/components/schemas/ActivitySession'
+          minSessionsRequired:
+            type: integer
+            nullable: true
+          cancellationDeadline:
+            type: string
+            format: date-time
+            nullable: true
+          waitlistAvailable:
+            type: boolean
+    RegisterRequest:
+      type: object
+      properties:
+        sessionIds:
+          type: array
+          description: Required (at least one) when the activity has more than one session.
+          items:
+            type: string
+        joinWaitlist:
+          type: boolean
+        acknowledgeConflicts:
+          type: boolean
+    MyRegistration:
+      type: object
+      required: [id, activityId, activityTitle, activityStatus, status, attemptNumber, registeredAt, sessions, canCancel,
+        canLeaveWaitlist]
+      properties:
+        id:
+          type: string
+        activityId:
+          type: string
+        activityTitle:
+          type: string
+        activityStatus:
+          type: string
+          enum: [draft, published, ongoing, completed, cancelled]
+        status:
+          $ref: '#/components/schemas/RegistrationStatus'
+        attemptNumber:
+          type: integer
+        registeredAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        waitlistedAt:
+          type: string
+          format: date-time
+          nullable: true
+        queuePosition:
+          type: integer
+          nullable: true
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedSession'
+        cancellationDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        canCancel:
+          type: boolean
+        canLeaveWaitlist:
+          type: boolean
+    RegisterResult:
+      type: object
+      required: [registration, warnings]
+      properties:
+        registration:
+          $ref: '#/components/schemas/MyRegistration'
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum: [BELOW_MIN_SESSIONS, SCHEDULE_CONFLICT]
+              message:
+                type: string
+    ManagedActivity:
+      type: object
+      required: [id, title, status, capacity, confirmedCount, waitlistedCount, cancelledCount, waitlistEnabled,
+        registrationOpensAt, registrationClosesAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [draft, published, ongoing, completed, cancelled]
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        capacity:
+          type: integer
+        confirmedCount:
+          type: integer
+        waitlistedCount:
+          type: integer
+        cancelledCount:
+          type: integer
+        waitlistEnabled:
+          type: boolean
+        registrationOpensAt:
+          type: string
+          format: date-time
+        registrationClosesAt:
+          type: string
+          format: date-time
+    ManagerRegistration:
+      type: object
+      required: [id, status, attemptNumber, registeredAt, student, sessions]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/RegistrationStatus'
+        attemptNumber:
+          type: integer
+        registeredAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        queuePosition:
+          type: integer
+          nullable: true
+        student:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+            email:
+              type: string
+            facultyId:
+              type: string
+            facultyName:
+              type: string
+            enrollmentYear:
+              type: integer
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedSession'
+    ActivityRegistrationList:
+      type: object
+      required: [activity, items]
+      properties:
+        activity:
+          $ref: '#/components/schemas/ManagedActivity'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagerRegistration'
+    ManagerCancelResult:
+      type: object
+      required: [registrationId, outcome, promotedCount]
+      properties:
+        registrationId:
+          type: string
+        outcome:
+          type: string
+          enum: [cancelled, removed]
+        promotedCount:
+          type: integer
+          description: Waiting students confirmed because of the released seat.
   responses:
     Unauthorized:
       description: Authentication is required or the access token is invalid.

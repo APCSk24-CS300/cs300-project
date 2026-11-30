@@ -49,3 +49,10 @@ Source for the PR description and the team demo. Kept up to date while the featu
 - **Overlap**: none outside the admin area. The Profile interests panel reads categories; `ActivityCategory.description` is now always a string.
 - **Not verified against a real database**: the SQL of `AdminConfigRepository` (categories with usage counts, criteria with versions and award counts, policy version creation and activation, preview counts) is checked only with scripted queries. Run the quickstart section 5 against Docker.
 - **Mock**: configuration state lives in the mock database under `config` and is created on first use; imports of categories and criteria work for CSV only.
+
+## US4 (System Reports)
+
+- **Database**: no change. Read-only SELECTs over existing tables (`Activity`, `Registration`, `Participation`, `TrainingScore`, `Recognition`, `Student`, `User`, `UserRole`, `Role`, `Organization`, `ActivityCategory`, `Semester`).
+- **Not verified against a real database**: `AdminReportRepository` SQL was written against the column names in `schema.sql` (checked by reading, not executed) and tested only with a recording pool. Run the four reports on the seeded Docker database before merging; the 3-second target (SC-003) is untested.
+- **Behaviour to review**: weeks start on Monday in Vietnam time; a student's score is the sum of all awarded points in the filter scope; students without awards are in the 0-49 band; responses carry `Cache-Control: no-store`.
+- **Overlap**: none with teammates' files. The existing `/admin/dashboard` overview is unchanged.

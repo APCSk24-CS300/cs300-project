@@ -70,3 +70,29 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 - **Decided**: the rule-version form takes the semester id as text with the known semesters as suggestions, because no semester-list endpoint exists on the server in this feature. The server rejects an unknown semester (`UNKNOWN_SEMESTER`).
 - **Alternatives**: add `GET /semesters` (the contract has it, but the server has no implementation and it is outside UC-30 scope).
 - **Files**: `CriteriaSection.tsx`, `AdminConfigRepository.ts`.
+
+## D-013 Reports client is smaller than the task list describes
+
+- **Decided**: one `ReportsView.tsx` (area buttons, filters, metrics, bar plus table, zero-data and error states) instead of separate `MetricsPanel`, `ReportChart`, `ReportTable`, `BreakdownPanel` files; no mock service/factory (the one service goes through the same client in both modes, MSW answers in mock mode); no mapper file (the service maps the one nullable DTO).
+- **Why**: the figures are read-only and the pieces are 20 lines each; splitting adds files without adding reuse. Behaviour required by T078 is covered by tests.
+- **Files**: `features/admin-reports/*`.
+
+## D-014 Breakdowns are shown inline, not opened from a row
+
+- **Decided**: by status, category and organization are three tables under the metrics, not a panel opened from a row.
+- **Why**: UC-31 only asks that a breakdown is available; an extra interaction would hide figures an administrator wants at a glance.
+
+## D-015 The mock report dataset is fixed
+
+- **Decided**: mock reports read a small static dataset (same shape as the server fake), not the mock activity or registration state, because the mock database has no activities or registrations to aggregate.
+- **Alternatives**: seed activities into the mock database (rejected: touches teammates' mock state).
+- **Files**: `mocks/handlers/admin-reports.ts`.
+
+## D-016 Academic year filter exists on the server only
+
+- **Decided**: the server and contract accept `academicYear` (August to July); the screen offers semester, dates and organization. The organization is typed as an id because no organization list endpoint exists for administrators.
+- **Files**: `AdminReportService.ts`, `ReportsView.tsx`.
+
+## D-017 Server test file names
+
+- **Decided**: report unit tests are in `tests/unit/AdminReports.test.ts` (bands, weeks, filters, read-only SQL) instead of `AdminReportService.test.ts`; the fake store implements the same definitions as the SQL.

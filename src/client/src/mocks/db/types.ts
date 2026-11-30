@@ -73,6 +73,7 @@ export type OperationName =
   | "confirmImport"
   | "reissuePassword"
   | "manageConfig"
+  | "viewReports"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"

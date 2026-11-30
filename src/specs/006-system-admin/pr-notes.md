@@ -56,3 +56,11 @@ Source for the PR description and the team demo. Kept up to date while the featu
 - **Not verified against a real database**: `AdminReportRepository` SQL was written against the column names in `schema.sql` (checked by reading, not executed) and tested only with a recording pool. Run the four reports on the seeded Docker database before merging; the 3-second target (SC-003) is untested.
 - **Behaviour to review**: weeks start on Monday in Vietnam time; a student's score is the sum of all awarded points in the filter scope; students without awards are in the 0-49 band; responses carry `Cache-Control: no-store`.
 - **Overlap**: none with teammates' files. The existing `/admin/dashboard` overview is unchanged.
+
+## Polish
+
+- **Security pass**: `tests/integration/adminAccessMatrix.test.ts` runs all 34 administration operations as no token, student, manager, disabled administrator and administrator, and fails when a route file declares a route the matrix does not list. Passwords and hashes are asserted absent from audit values and the audit response. Import permission is checked after the upload is read (D-018).
+- **Blocked, needs a human with Docker**: T080 to T082 (real-mode baseline of spec 003), T087 (real-mode quickstart, `admin_schema.sql` twice, `admin_schema_test.sql`, `samples/timing-check.ps1`).
+- **No server docs to update**: the server has no README listing routes or env vars (T084); controllers carry the JSDoc.
+
+- **Gates at the last commit**: server `npm test` 290 tests (289 pass, 1 skipped, 0 fail); client `npx eslint .` clean, `npx tsc --noEmit` clean, `npm run test` 76 files / 556 tests pass, `npm run build` compiled.

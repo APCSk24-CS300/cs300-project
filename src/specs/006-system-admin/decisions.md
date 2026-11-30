@@ -96,3 +96,17 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 ## D-017 Server test file names
 
 - **Decided**: report unit tests are in `tests/unit/AdminReports.test.ts` (bands, weeks, filters, read-only SQL) instead of `AdminReportService.test.ts`; the fake store implements the same definitions as the SQL.
+
+## D-018 Import permission is checked after the upload is read
+
+- **Decided**: `POST /admin/imports` requires a signed-in active account at the route; the permission depends on the import's resource (`users.manage` or `criteria.manage`) and is checked in the controller once the `resource` field is read. A refused caller gets 403 for a readable upload, 400 for an unreadable one and 404 for an unknown session id. Never a success, never a stored session.
+- **Why**: one endpoint serves two permissions. The access matrix test (`adminAccessMatrix.test.ts`) encodes this exception explicitly.
+- **Alternatives**: separate endpoints per resource (rejected: changes the contract).
+
+## D-019 T079 needed no change
+
+- **Decided**: the wizard's mapper already sends `temporaryPassword` as `initialPassword` and `ROLE_POLICY_VIOLATION`, `DUPLICATE_VALUE` and `ACCOUNT_DISABLED` are mapped in `error-messages.ts`; the mock and the server accept the same body (covered by US1 tests). T079 is ticked as already satisfied.
+
+## D-020 Real-mode tasks are blocked
+
+- **Decided**: T080 to T082 and the real-database parts of T087 are marked BLOCKED in tasks.md: the Docker daemon and `psql` are not available in this session. The timing script is written but unrun.

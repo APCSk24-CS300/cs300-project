@@ -58,7 +58,7 @@ Switching mock to real must change configuration only; `git status` shows no cha
 1. Open each of the three areas with a semester filter; compare totals with SQL counts on the seeded data (registrations by status per week, score bands per student).
 2. Set `to` before `from`: validation message, no request. Choose a range with no data: zero-data state.
 3. Stop the database container: error with retry and no stale values; start it and retry.
-4. Open a breakdown from a chart or table row. There is no export control.
+4. The breakdown tables (by status, category, organization) sit under the figures. There is no export control.
 
 ### Timing check (SC-003, SC-007)
 

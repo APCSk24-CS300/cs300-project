@@ -9,6 +9,9 @@
  * - admin/users[...] | admin/faculties | admin/roles[...]   account administration (UC-29, 003)
  * - activities/landing                                landing activities
  * - profile | profile/avatar | profile/avatar/files/{name}   UC-03 (plan 006); `profile/password` above
+ * - admin/permissions | admin/audit-logs | admin/imports[...]          UC-29 (spec 006-system-admin)
+ * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (spec 006-system-admin)
+ * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (spec 006-system-admin)
  */
 const EXACT = new Set([
   "auth/login",
@@ -18,11 +21,20 @@ const EXACT = new Set([
   "profile/password",
   "profile/avatar",
   "admin/faculties",
+  "admin/permissions",
+  "admin/audit-logs",
+  "admin/reports/overview",
+  "admin/reports/activities",
+  "admin/reports/registrations",
+  "admin/reports/training-scores",
   "activities/landing",
 ]);
 /** One avatar file name, as the BE makes them (`{uuid}.png|jpg`): no dots-only, no separators. */
 const AVATAR_FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/;
-const PREFIXES = [["hub", "services"], ["admin", "services"], ["admin", "users"], ["admin", "roles"]];
+const PREFIXES = [
+  ["hub", "services"], ["admin", "services"], ["admin", "users"], ["admin", "roles"],
+  ["admin", "imports"], ["admin", "activity-categories"], ["admin", "score-criteria"],
+];
 
 export function isAllowedBackendPath(path: string): boolean {
   const segments = path.split("/");

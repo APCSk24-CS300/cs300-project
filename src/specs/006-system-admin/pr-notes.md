@@ -64,3 +64,7 @@ Source for the PR description and the team demo. Kept up to date while the featu
 - **No server docs to update**: the server has no README listing routes or env vars (T084); controllers carry the JSDoc.
 
 - **Gates at the last commit**: server `npm test` 290 tests (289 pass, 1 skipped, 0 fail); client `npx eslint .` clean, `npx tsc --noEmit` clean, `npm run test` 76 files / 556 tests pass, `npm run build` compiled.
+
+## Found in the first real-mode run
+
+- **Forwarder allowlist** (`src/client/src/libs/backend-path.ts`, shared with the hub and profile groups): the new admin paths (`admin/permissions`, `admin/audit-logs`, `admin/imports/*`, `admin/activity-categories/*`, `admin/score-criteria/*`, the four `admin/reports/*`) were missing, so real mode answered 404 from Next without reaching the backend. Added, with a test that scans the admin services for every `/admin/...` path so a future endpoint cannot be forgotten. Mock mode never passes through the forwarder, which is why no earlier test caught it.

@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
 import { isApiError } from "@/libs/api-client";
@@ -72,23 +72,27 @@ export function CategoriesSection() {
     {
       key: "status",
       header: "Status",
-      cell: (c) => (
-        <Badge tone={c.isActive ? "success" : "neutral"} withDot>
-          {c.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
+      className: "whitespace-nowrap",
+      cell: (c) => <StatusBadge status={c.isActive ? "active" : "inactive"} />,
     },
-    { key: "used", header: "Activities", cell: (c) => <span className="tabular-nums">{c.activityCount}</span> },
+    { key: "used", header: "Activities", className: "text-right whitespace-nowrap tabular-nums", cell: (c) => c.activityCount },
     {
       key: "actions",
       header: "Actions",
+      className: "text-right whitespace-nowrap",
       cell: (c) => (
-        <div className="flex gap-2">
-          <Button size="sm" variant="white" onClick={() => setEditing({ ...c })}>
+        <div className="flex flex-nowrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => setEditing({ ...c })}>
             Edit
           </Button>
           {c.isActive ? (
-            <Button size="sm" variant="ghost" onClick={() => setRemoving(c)} aria-label={`Deactivate ${c.name}`}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+              onClick={() => setRemoving(c)}
+              aria-label={`Deactivate ${c.name}`}
+            >
               Deactivate
             </Button>
           ) : null}
@@ -123,13 +127,13 @@ export function CategoriesSection() {
         error={list.status === "error" ? <ErrorState className="min-h-0 border-0" title="The categories could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : undefined}
         empty={<EmptyState className="min-h-0 border-0" title="No categories" description="Add the first activity category below." />}
       />
-      <SurfaceCard>
+      <SurfaceCard className="p-6">
         <form onSubmit={add} noValidate aria-label="Add a category" className="flex flex-col gap-4">
           <h3 className="text-lg font-semibold text-heading">Add a category</h3>
-          <FormField label="Name" required error={fieldMessage(change.error, "name")}>
+          <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
             <TextInput value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Description">
+          <FormField label="Description" size="comfortable">
             <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
           <div>
@@ -141,16 +145,16 @@ export function CategoriesSection() {
       </SurfaceCard>
 
       {editing ? (
-        <SurfaceCard>
+        <SurfaceCard className="p-6">
           <form onSubmit={save} noValidate aria-label="Edit category" className="flex flex-col gap-4">
             <h3 className="text-lg font-semibold text-heading">Edit category</h3>
-            <FormField label="Name" required error={fieldMessage(change.error, "name")}>
+            <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
               <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             </FormField>
-            <FormField label="Description">
+            <FormField label="Description" size="comfortable">
               <TextInput value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
             </FormField>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button type="submit" isLoading={change.pending} disabled={!editing.name.trim()}>
                 Save category
               </Button>

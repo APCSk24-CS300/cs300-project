@@ -25,23 +25,23 @@ type DataTableProps<T> = {
 export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, empty, error, skeletonRows = 5 }: DataTableProps<T>) {
   const body = error ? (
     <tr>
-      <td colSpan={columns.length} className="p-4">
+      <td colSpan={columns.length} className="p-6">
         {error}
       </td>
     </tr>
   ) : loading ? (
     Array.from({ length: skeletonRows }, (_, i) => (
-      <tr key={`skeleton-${i}`} aria-hidden="true">
+      <tr key={`skeleton-${i}`} aria-hidden="true" className="border-t border-divider">
         {columns.map((column) => (
-          <td key={column.key} className="px-4 py-3">
-            <Skeleton className="h-4 w-full" />
+          <td key={column.key} className="px-5 py-4">
+            <Skeleton className="h-5 w-full" />
           </td>
         ))}
       </tr>
     ))
   ) : rows.length === 0 && empty ? (
     <tr>
-      <td colSpan={columns.length} className="p-4">
+      <td colSpan={columns.length} className="p-6">
         {empty}
       </td>
     </tr>
@@ -58,13 +58,17 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   );
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-divider bg-surface shadow-xs">
+    <div className="overflow-x-auto rounded-lg border border-divider bg-surface shadow-xs">
       <table className="w-full min-w-[640px] border-collapse text-left" aria-busy={loading || undefined}>
         <caption className="sr-only">{caption}</caption>
-        <thead className="bg-surface-muted/60">
+        <thead className="sticky top-0 z-10 border-b border-divider bg-surface-muted/95 backdrop-blur-xs">
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className="px-5 py-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted">
+              <th
+                key={column.key}
+                scope="col"
+                className={cn("px-5 py-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted", column.className)}
+              >
                 {column.header}
               </th>
             ))}

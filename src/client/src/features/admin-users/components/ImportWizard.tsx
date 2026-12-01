@@ -3,13 +3,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CopyField } from "@/components/ui/CopyField";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { FormField } from "@/components/ui/FormField";
 import { Select } from "@/components/ui/Select";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { toUserMessage } from "@/libs/error-messages";
 import { isForbiddenError } from "@/hooks/useForbidden";
@@ -25,14 +25,16 @@ import {
 
 
 const COLUMNS: Column<ImportRow>[] = [
-  { key: "row", header: "Row", cell: (r) => <span className="tabular-nums">{r.rowNumber}</span> },
+  { key: "row", header: "Row", className: "w-20 text-right whitespace-nowrap tabular-nums text-text-muted", cell: (r) => r.rowNumber },
   {
     key: "status",
     header: "Result",
+    className: "whitespace-nowrap",
     cell: (r) => (
-      <Badge tone={r.status === "valid" ? "success" : "warning"} withDot>
-        {r.status === "valid" ? (r.action === "none" ? "No change" : "Valid") : "Invalid"}
-      </Badge>
+      <StatusBadge
+        status={r.status === "valid" ? "approved" : "pending"}
+        label={r.status === "valid" ? (r.action === "none" ? "No change" : "Valid") : "Invalid"}
+      />
     ),
   },
   { key: "data", header: "Row data", cell: (r) => <span className="break-all text-text-muted">{[r.proposedValues.email, r.proposedValues.fullName, r.proposedValues.role, r.proposedValues.code, r.proposedValues.name].filter(Boolean).join(" · ")}</span> },
@@ -111,14 +113,19 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
       {failure ? <Alert variant="error">{failure}</Alert> : null}
 
       {step.kind === "upload" ? (
-        <SurfaceCard>
+        <SurfaceCard className="p-6">
           <form onSubmit={validate} noValidate aria-label="Upload a file" className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold text-heading">Upload a file</h2>
-            <FormField label="What to import" required hint={IMPORT_RESOURCE_HELP[resource]}>
+            <FormField label="What to import" size="comfortable" required hint={IMPORT_RESOURCE_HELP[resource]}>
               <Select options={resourceOptions} value={resource} onChange={(e) => setResource(e.target.value as ImportResource)} />
             </FormField>
-            <FormField label="File" required error={fileError} hint="CSV or XLSX, with a header row. Nothing is saved until you confirm.">
-              <input ref={fileInput} type="file" accept=".csv,.xlsx" className="block w-full text-sm text-text" />
+            <FormField label="File" size="comfortable" required error={fileError} hint="CSV or XLSX, with a header row. Nothing is saved until you confirm.">
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".csv,.xlsx"
+                className="block w-full text-sm text-text file:mr-3 file:rounded-pill file:border-0 file:bg-surface-muted file:px-4 file:py-2 file:font-semibold file:text-heading hover:file:bg-divider"
+              />
             </FormField>
             <div>
               <Button type="submit" isLoading={mutation.pending}>
@@ -151,7 +158,7 @@ function Review({ session, pending, onConfirm, onCancel }: { session: ImportSess
   const applicable = session.rows.filter((r) => r.status === "valid" && r.action !== "none").length;
   return (
     <div className="flex flex-col gap-4">
-      <SurfaceCard>
+      <SurfaceCard className="p-6">
         <h2 className="text-lg font-semibold text-heading">Review: {session.fileName}</h2>
         <p className="mt-1 text-[15px] text-text-muted" role="status">
           {session.totalRows} rows: {session.validRows} valid, {session.invalidRows} invalid. Invalid rows are excluded; nothing is saved yet.
@@ -191,7 +198,7 @@ function Result({ session, onAnother }: { session: ImportSession; onAnother: () 
         {result ? `${result.created} created, ${result.updated} updated, ${result.skipped} skipped.` : "The import was already applied."}
       </Alert>
       {result && result.credentials.length > 0 ? (
-        <SurfaceCard>
+        <SurfaceCard className="p-6">
           <h2 className="text-lg font-semibold text-heading">Temporary passwords</h2>
           <p className="mt-1 text-sm text-text-muted">
             Give each person their temporary password. They are shown only now and must be changed at first sign-in. If you lose them, issue a new one
@@ -209,7 +216,7 @@ function Result({ session, onAnother }: { session: ImportSession; onAnother: () 
         <Alert variant="info">The temporary passwords were shown when the import was applied and are not shown again.</Alert>
       ) : null}
       <div>
-        <Button variant="white" onClick={onAnother}>
+        <Button variant="outline" onClick={onAnother}>
           Import another file
         </Button>
       </div>

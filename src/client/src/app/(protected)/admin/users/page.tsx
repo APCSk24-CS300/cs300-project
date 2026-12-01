@@ -13,8 +13,8 @@ export default function UserManagementPage() {
         title="User Management"
         description="Accounts and their roles."
         actions={
-          <div className="flex gap-3">
-            <Button variant="white" href="/admin/users/import">
+          <div className="flex flex-wrap gap-3">
+            <Button variant="outline" href="/admin/users/import">
               Import from file
             </Button>
             <Button href="/admin/users/new">Create account</Button>

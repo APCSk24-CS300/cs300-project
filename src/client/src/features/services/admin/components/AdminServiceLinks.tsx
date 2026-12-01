@@ -4,13 +4,13 @@ import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ServiceLinkForm } from "@/features/services/admin/components/ServiceLinkForm";
 import { useAdminServiceLinks } from "@/features/services/admin/hooks/useAdminServiceLinks";
 import type { AdminHubService } from "@/features/services/admin/services/admin-hub.service";
@@ -102,14 +102,14 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
     {
       key: "order",
       header: "Order",
-      className: "w-20 tabular-nums text-text-muted",
+      className: "w-24 text-right whitespace-nowrap tabular-nums text-text-muted",
       cell: (link) => link.displayOrder,
     },
     {
       key: "service",
       header: "Service",
       cell: (link) => (
-        <>
+        <div className="min-w-0">
           <p className="font-semibold text-heading">{link.name}</p>
           <a
             href={link.href}
@@ -120,27 +120,24 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             {link.href}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
-        </>
+        </div>
       ),
     },
     {
       key: "status",
       header: "Status",
-      cell: (link) => (
-        <Badge tone={link.isActive ? "success" : "neutral"} withDot>
-          {link.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
+      className: "whitespace-nowrap",
+      cell: (link) => <StatusBadge status={link.isActive ? "active" : "inactive"} />,
     },
     {
       key: "actions",
       header: "Actions",
-      className: "text-right",
+      className: "text-right whitespace-nowrap",
       cell: (link) => (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-nowrap justify-end gap-2">
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={`Edit ${link.name}`}
             onClick={() => {
               setBanner(null);
@@ -150,13 +147,20 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             Edit
           </Button>
           {link.isActive ? (
-            <Button size="sm" variant="ghost" aria-label={`Deactivate ${link.name}`} isLoading={busy === link.id} onClick={() => setConfirming(link)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+              aria-label={`Deactivate ${link.name}`}
+              isLoading={busy === link.id}
+              onClick={() => setConfirming(link)}
+            >
               Deactivate
             </Button>
           ) : (
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               aria-label={`Reactivate ${link.name}`}
               isLoading={busy === link.id}
               onClick={() => run(link, () => links.reactivate(link), (l) => `“${l.name}” is back in the hub.`)}
@@ -195,7 +199,7 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             {banner.reload ? (
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={() => {
                   setBanner(null);
                   links.reload();

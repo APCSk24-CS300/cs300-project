@@ -88,7 +88,7 @@ export function ServiceLinkForm({ initial, submitLabel, onSubmit, onCancel }: Se
           {errors.root.message}
         </Alert>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
+      <div className="flex flex-wrap justify-end gap-3 border-t border-divider pt-4 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>

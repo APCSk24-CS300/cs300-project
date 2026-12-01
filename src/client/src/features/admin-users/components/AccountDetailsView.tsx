@@ -3,7 +3,6 @@
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CopyField } from "@/components/ui/CopyField";
@@ -11,6 +10,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Select } from "@/components/ui/Select";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
 import { isApiError } from "@/libs/api-client";
@@ -63,16 +63,16 @@ function EditDetailsSection({ account, onSaved, onConflict }: SectionProps) {
   }
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label="Edit details">
         <h2 className="text-lg font-semibold text-heading">Edit details</h2>
-        <FormField label="Full name" required error={nameError}>
+        <FormField label="Full name" size="comfortable" required error={nameError}>
           <TextInput value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </FormField>
-        <FormField label="Phone number">
+        <FormField label="Phone number" size="comfortable">
           <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
         </FormField>
-        <FormField label="Reason for the change" required error={reason.error}>
+        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
@@ -111,14 +111,14 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
   }
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label="Change role">
         <h2 className="text-lg font-semibold text-heading">Change role</h2>
         <p className="text-sm text-text-muted">An account has exactly one role. Use a separate account for each role.</p>
-        <FormField label="Role" required>
+        <FormField label="Role" size="comfortable" required>
           <Select options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as RoleCode)} />
         </FormField>
-        <FormField label="Reason for the change" required error={reason.error}>
+        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
@@ -160,13 +160,13 @@ function ReissueSection({ account, onConflict }: Pick<SectionProps, "account" | 
   }
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label="Issue a new temporary password">
         <h2 className="text-lg font-semibold text-heading">Issue a new temporary password</h2>
         <p className="text-sm text-text-muted">
           Use this when the password was lost. The account must change it at its next sign-in. It is shown only once.
         </p>
-        <FormField label="Reason for the change" required error={reason.error}>
+        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
@@ -177,7 +177,7 @@ function ReissueSection({ account, onConflict }: Pick<SectionProps, "account" | 
           </div>
         ) : null}
         <div>
-          <Button type="submit" variant="secondary" isLoading={change.pending} disabled={account.status !== "active"}>
+          <Button type="submit" variant="outline" isLoading={change.pending} disabled={account.status !== "active"}>
             Review: issue password
           </Button>
           {account.status !== "active" ? <p className="mt-2 text-sm text-text-muted">Enable the account first.</p> : null}
@@ -214,18 +214,18 @@ function StatusSection({ account, onSaved, onConflict }: SectionProps) {
   }
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label={disabling ? "Disable account" : "Enable account"}>
         <h2 className="text-lg font-semibold text-heading">{disabling ? "Disable account" : "Enable account"}</h2>
         <p className="text-sm text-text-muted">
           {disabling ? "A disabled account cannot sign in and its next request is refused. Nothing is deleted." : "The account can sign in again."}
         </p>
-        <FormField label="Reason for the change" required error={reason.error}>
+        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div>
-          <Button type="submit" variant={disabling ? "secondary" : "primary"} isLoading={change.pending}>
+          <Button type="submit" variant={disabling ? "danger" : "primary"} isLoading={change.pending}>
             {disabling ? "Review: disable account" : "Review: enable account"}
           </Button>
         </div>
@@ -275,12 +275,10 @@ export function AccountDetailsView({ userId }: { userId: string }) {
   return (
     <div className="flex flex-col gap-6">
       {saved ? <Alert variant="success">{saved.message}</Alert> : null}
-      <SurfaceCard>
+      <SurfaceCard className="p-6">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold text-heading">{account.fullName}</h2>
-          <Badge tone={account.status === "active" ? "success" : "neutral"} withDot>
-            {account.status === "active" ? "Active" : "Inactive"}
-          </Badge>
+          <StatusBadge status={account.status} />
         </div>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <Detail label="Email">{account.email}</Detail>

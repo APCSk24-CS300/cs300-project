@@ -27,10 +27,10 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 const show = (values: Record<string, unknown> | null) => (values ? JSON.stringify(values) : "—");
 
 const COLUMNS: Column<AuditEntry>[] = [
-  { key: "when", header: "When", cell: (e) => <span className="tabular-nums text-text-muted">{timeFormat.format(e.occurredAt)}</span> },
-  { key: "who", header: "Who", cell: (e) => <span className="font-medium text-heading">{e.actorName}</span> },
-  { key: "what", header: "What", cell: (e) => <span className="font-mono text-[13px]">{e.action}</span> },
-  { key: "entity", header: "On", cell: (e) => `${e.entityType} ${e.entityId}` },
+  { key: "when", header: "When", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (e) => timeFormat.format(e.occurredAt) },
+  { key: "who", header: "Who", className: "whitespace-nowrap", cell: (e) => <span className="font-medium text-heading">{e.actorName}</span> },
+  { key: "what", header: "What", className: "whitespace-nowrap", cell: (e) => <span className="font-mono text-[13px]">{e.action}</span> },
+  { key: "entity", header: "On", className: "whitespace-nowrap", cell: (e) => `${e.entityType} ${e.entityId}` },
   { key: "reason", header: "Reason", cell: (e) => e.reason || "—" },
   {
     key: "change",
@@ -87,11 +87,11 @@ export function AuditLogView() {
         <FormField label="To" size="comfortable" hideRequirementBadge error={rangeError}>
           <TextInput type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
         </FormField>
-        <div className="flex gap-3 sm:col-span-2 lg:col-span-4">
+        <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-4">
           <Button type="submit" disabled={Boolean(rangeError)}>
             Apply filters
           </Button>
-          <Button variant="ghost" onClick={clear}>
+          <Button variant="outline" onClick={clear}>
             Clear filters
           </Button>
         </div>

@@ -35,9 +35,9 @@ function Bar({ value, max, className = "bg-primary" }: { value: number; max: num
 
 function Metric({ label, value }: { label: string; value: number | string }) {
   return (
-    <SurfaceCard className="flex flex-col gap-1 p-4">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="text-2xl font-semibold text-heading">{value}</dd>
+    <SurfaceCard className="flex flex-col gap-1 p-5">
+      <dt className="text-sm font-medium text-text-muted">{label}</dt>
+      <dd className="text-2xl font-semibold tabular-nums text-heading">{value}</dd>
     </SurfaceCard>
   );
 }
@@ -45,27 +45,29 @@ function Metric({ label, value }: { label: string; value: number | string }) {
 function Breakdown({ title, rows }: { title: string; rows: { key: string; label: string; count: number }[] }) {
   const max = Math.max(0, ...rows.map((r) => r.count));
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
+    <section aria-label={title} className="flex flex-col gap-3 rounded-lg border border-divider bg-surface p-5 shadow-xs">
       <h3 className="text-base font-semibold text-heading">{title}</h3>
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr className="text-text-muted">
-            <th scope="col" className="py-1 pr-3 font-medium">Name</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Activities</th>
-            <th scope="col" className="w-1/3 py-1 font-medium"><span className="sr-only">Share</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-t border-border">
-              <th scope="row" className="py-1.5 pr-3 font-normal">{r.label}</th>
-              <td className="py-1.5 pr-3 text-right">{r.count}</td>
-              <td className="py-1.5"><Bar value={r.count} max={max} /></td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">{title}</caption>
+          <thead>
+            <tr className="text-text-muted">
+              <th scope="col" className="py-1.5 pr-3 font-medium">Name</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Activities</th>
+              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">Share</span></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-t border-divider">
+                <th scope="row" className="py-2 pr-3 font-normal">{r.label}</th>
+                <td className="py-2 pr-3 text-right tabular-nums">{r.count}</td>
+                <td className="py-2"><Bar value={r.count} max={max} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -102,29 +104,31 @@ function RegistrationsBody({ report }: { report: Extract<ReportData, { area: "re
         <Metric label="Cancelled" value={totals.cancelled} />
       </dl>
       <p className="text-sm text-text-muted">Confirmed, waitlisted and cancelled registrations are counted separately and are not added together.</p>
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">Registrations per week</caption>
-        <thead>
-          <tr className="text-text-muted">
-            <th scope="col" className="py-1 pr-3 font-medium">Week starting</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Confirmed</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Waitlisted</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Cancelled</th>
-            <th scope="col" className="w-1/3 py-1 font-medium"><span className="sr-only">Volume</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {weekly.map((w) => (
-            <tr key={w.weekStart} className="border-t border-border">
-              <th scope="row" className="py-1.5 pr-3 font-normal">{w.weekStart}</th>
-              <td className="py-1.5 pr-3 text-right">{w.confirmed}</td>
-              <td className="py-1.5 pr-3 text-right">{w.waitlisted}</td>
-              <td className="py-1.5 pr-3 text-right">{w.cancelled}</td>
-              <td className="py-1.5"><Bar value={w.confirmed + w.waitlisted + w.cancelled} max={max} /></td>
+      <div className="overflow-x-auto rounded-lg border border-divider bg-surface p-5 shadow-xs">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <caption className="sr-only">Registrations per week</caption>
+          <thead>
+            <tr className="text-text-muted">
+              <th scope="col" className="py-1.5 pr-3 font-medium">Week starting</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Confirmed</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Waitlisted</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Cancelled</th>
+              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">Volume</span></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weekly.map((w) => (
+              <tr key={w.weekStart} className="border-t border-divider">
+                <th scope="row" className="py-2 pr-3 font-normal tabular-nums">{w.weekStart}</th>
+                <td className="py-2 pr-3 text-right tabular-nums">{w.confirmed}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{w.waitlisted}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{w.cancelled}</td>
+                <td className="py-2"><Bar value={w.confirmed + w.waitlisted + w.cancelled} max={max} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -139,25 +143,27 @@ function ScoresBody({ report }: { report: Extract<ReportData, { area: "training-
         <Metric label="Average score" value={averageScore} />
       </dl>
       <p className="text-sm text-text-muted">Each student&apos;s score is the sum of the points awarded to them. Students with no awarded score are in the 0-49 band.</p>
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">Students per score band</caption>
-        <thead>
-          <tr className="text-text-muted">
-            <th scope="col" className="py-1 pr-3 font-medium">Score band</th>
-            <th scope="col" className="py-1 pr-3 text-right font-medium">Students</th>
-            <th scope="col" className="w-1/2 py-1 font-medium"><span className="sr-only">Share</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {distribution.map((b) => (
-            <tr key={b.range} className="border-t border-border">
-              <th scope="row" className="py-1.5 pr-3 font-normal">{b.range}</th>
-              <td className="py-1.5 pr-3 text-right">{b.studentCount}</td>
-              <td className="py-1.5"><Bar value={b.studentCount} max={max} /></td>
+      <div className="overflow-x-auto rounded-lg border border-divider bg-surface p-5 shadow-xs">
+        <table className="w-full min-w-[420px] text-left text-sm">
+          <caption className="sr-only">Students per score band</caption>
+          <thead>
+            <tr className="text-text-muted">
+              <th scope="col" className="py-1.5 pr-3 font-medium">Score band</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Students</th>
+              <th scope="col" className="w-1/2 py-1.5 font-medium"><span className="sr-only">Share</span></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {distribution.map((b) => (
+              <tr key={b.range} className="border-t border-divider">
+                <th scope="row" className="py-2 pr-3 font-normal tabular-nums">{b.range}</th>
+                <td className="py-2 pr-3 text-right tabular-nums">{b.studentCount}</td>
+                <td className="py-2"><Bar value={b.studentCount} max={max} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -196,28 +202,28 @@ export function ReportsView() {
     <div className="flex flex-col gap-6">
       <div role="group" aria-label="Report area" className="flex flex-wrap gap-2">
         {AREAS.map((a) => (
-          <Button key={a} type="button" variant={a === area ? "primary" : "secondary"} aria-pressed={a === area} onClick={() => setArea(a)}>
+          <Button key={a} type="button" variant={a === area ? "primary" : "outline"} aria-pressed={a === area} onClick={() => setArea(a)}>
             {REPORT_AREA_LABEL[a]}
           </Button>
         ))}
       </div>
 
-      <form aria-label="Report filters" onSubmit={apply} noValidate className="grid items-start gap-4 md:grid-cols-4">
-        <FormField label="Semester" hideRequirementBadge hint="For example 20261">
+      <form aria-label="Report filters" onSubmit={apply} noValidate className="grid items-start gap-4 rounded-2xl border border-divider bg-surface p-4 shadow-xs md:grid-cols-4">
+        <FormField label="Semester" size="comfortable" hideRequirementBadge hint="For example 20261">
           <TextInput value={draft.semesterId} onChange={set("semesterId")} inputMode="numeric" />
         </FormField>
-        <FormField label="From" hideRequirementBadge>
+        <FormField label="From" size="comfortable" hideRequirementBadge>
           <TextInput type="date" value={draft.from} onChange={set("from")} />
         </FormField>
-        <FormField label="To" hideRequirementBadge error={submitted ? rangeError : undefined}>
+        <FormField label="To" size="comfortable" hideRequirementBadge error={submitted ? rangeError : undefined}>
           <TextInput type="date" value={draft.to} onChange={set("to")} />
         </FormField>
-        <FormField label="Organization" hideRequirementBadge hint="Organization id">
+        <FormField label="Organization" size="comfortable" hideRequirementBadge hint="Organization id">
           <TextInput value={draft.organizationId} onChange={set("organizationId")} inputMode="numeric" />
         </FormField>
-        <div className="flex gap-2 md:col-span-4">
+        <div className="flex flex-wrap gap-3 md:col-span-4">
           <Button type="submit">Apply filters</Button>
-          <Button type="button" variant="secondary" onClick={clear}>Clear filters</Button>
+          <Button type="button" variant="outline" onClick={clear}>Clear filters</Button>
         </div>
       </form>
 

@@ -47,10 +47,10 @@ function VersionRow({ v, onPreview, onActivate, busy }: { v: PolicyVersion; onPr
         {v.isUsed ? <span className="ml-2 text-xs text-text-muted">used by awards, never changes</span> : null}
         {v.status === "scheduled" ? <p className="mt-1 text-xs text-text-muted">Takes effect on this date. The current rules stay active until then.</p> : null}
       </td>
-      <td className="px-3 py-2">
+      <td className="px-3 py-3">
         {v.status === "draft" ? (
-          <div className="flex gap-2">
-            <Button size="sm" variant="white" onClick={onPreview} disabled={busy} aria-label={`Preview impact of the ${v.semesterId} rule`}>
+          <div className="flex flex-nowrap justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={onPreview} disabled={busy} aria-label={`Preview impact of the ${v.semesterId} rule`}>
               Preview impact
             </Button>
             <Button size="sm" onClick={onActivate} disabled={busy} aria-label={`Activate the ${v.semesterId} rule`}>
@@ -135,7 +135,7 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
   const set = (key: keyof PolicyForm) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -149,7 +149,13 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
               {criterion.isActive ? "Active" : "Inactive"}
             </Badge>
             {criterion.isActive ? (
-              <Button size="sm" variant="ghost" onClick={() => setRemoving(true)} aria-label={`Deactivate ${criterion.name}`}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+                onClick={() => setRemoving(true)}
+                aria-label={`Deactivate ${criterion.name}`}
+              >
                 Deactivate
               </Button>
             ) : null}
@@ -213,7 +219,7 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
           </form>
         ) : (
           <div>
-            <Button variant="white" size="sm" onClick={() => setAdding(true)}>
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
               Add a rule version
             </Button>
           </div>
@@ -266,17 +272,17 @@ export function CriteriaSection() {
       {list.status === "error" ? <ErrorState title="The criteria could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : null}
       {list.data && list.data.length === 0 ? <EmptyState title="No criteria" description="Add the first training-score criterion below." /> : null}
       {list.data ? list.data.map((c) => <CriterionCard key={c.id} criterion={c} onChanged={list.retry} />) : null}
-      <SurfaceCard>
+      <SurfaceCard className="p-6">
         <form onSubmit={add} noValidate aria-label="Add a criterion" className="flex flex-col gap-4">
           <h3 className="text-lg font-semibold text-heading">Add a criterion</h3>
           <ChangeErrors change={change} />
-          <FormField label="Code" required error={fieldMessage(change.error, "code")}>
+          <FormField label="Code" size="comfortable" required error={fieldMessage(change.error, "code")}>
             <TextInput value={code} onChange={(e) => setCode(e.target.value)} />
           </FormField>
-          <FormField label="Name" required error={fieldMessage(change.error, "name")}>
+          <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
             <TextInput value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Description">
+          <FormField label="Description" size="comfortable">
             <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
           <div>

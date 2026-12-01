@@ -16,7 +16,7 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
   const actions =
     user.role === "administrator" ? (
       <>
-        <Button variant="white" size="sm" href="/admin/users">
+        <Button variant="outline" size="sm" href="/admin/users">
           Manage users
         </Button>
         <Button size="sm" href="/admin/users/new">

@@ -62,14 +62,14 @@ function RoleCard({ set, all, onSaved, onConflict }: RoleCardProps) {
   }
 
   return (
-    <SurfaceCard>
+    <SurfaceCard className="p-6">
       <form onSubmit={review} noValidate aria-label={`Permissions of ${label}`} className="flex flex-col gap-4">
         <h3 className="text-lg font-semibold text-heading">{label}</h3>
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex flex-col gap-2.5">
           <legend className="sr-only">Permissions granted to {label}</legend>
           {all.map((p) => (
-            <label key={p.id} className="flex items-start gap-3 text-[15px] text-text">
-              <input type="checkbox" className="mt-1 size-4" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
+            <label key={p.id} className="flex cursor-pointer items-start gap-3 text-[15px] text-text">
+              <input type="checkbox" className="mt-1 size-4 accent-primary" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />
               <span>
                 {p.description || p.code} <span className="font-mono text-[13px] text-text-muted">({p.code})</span>
               </span>
@@ -82,7 +82,7 @@ function RoleCard({ set, all, onSaved, onConflict }: RoleCardProps) {
             {removed.length > 0 ? `Removes: ${removed.map((p) => p.code).join(", ")}.` : ""}
           </p>
         ) : null}
-        <FormField label="Reason for the change" required error={reason.error}>
+        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />

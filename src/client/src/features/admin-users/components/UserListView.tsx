@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { toUserMessage } from "@/libs/error-messages";
 import { ROLE_LABEL } from "@/libs/roles";
 import { useAccountList } from "@/features/admin-users/hooks/useAccountList";
@@ -30,6 +30,7 @@ const COLUMNS: Column<AccountSummary>[] = [
   {
     key: "role",
     header: "Role",
+    className: "whitespace-nowrap",
     cell: (u) =>
       u.role ? (
         <span className="inline-flex rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
@@ -42,16 +43,14 @@ const COLUMNS: Column<AccountSummary>[] = [
   {
     key: "status",
     header: "Status",
-    cell: (u) => (
-      <Badge tone={u.status === "active" ? "success" : "neutral"} withDot>
-        {u.status === "active" ? "Active" : "Inactive"}
-      </Badge>
-    ),
+    className: "whitespace-nowrap",
+    cell: (u) => <StatusBadge status={u.status} />,
   },
   {
     key: "created",
     header: "Created",
-    cell: (u) => <span className="tabular-nums text-text-muted">{dateFormat.format(u.createdAt)}</span>,
+    className: "text-right whitespace-nowrap tabular-nums text-text-muted",
+    cell: (u) => dateFormat.format(u.createdAt),
   },
 ];
 

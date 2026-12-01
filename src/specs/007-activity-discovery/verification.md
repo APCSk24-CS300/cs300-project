@@ -7,7 +7,7 @@ Date: 2026-12-01. Integration baseline: `origin/feat/activity-registration` reco
 - Backend full suite in a temporary dependency copy: **200 passed, 1 skipped, 0 failed**. The skipped `profilePersistence` case requires its separate `PROFILE_TEST_DATABASE_URL` and is unrelated to Discovery. The run set `DISCOVERY_TEST_DATABASE_URL` to the isolated PostgreSQL fixture.
 - Focused Discovery/Registration HTTP, repository, recipient and year-eligibility tests: **46 passed** before the final HTTP-to-PostgreSQL case; that added case passed separately and in the full suite.
 - Client full Vitest suite: **498 passed, 0 failed**. The final Discovery follow-reload assertion was also rerun in its focused suite.
-- Client `tsc --noEmit` and `npm run lint -- --quiet`: **passed**.
+- Client `tsc --noEmit`, `npm run lint -- --quiet`, and production `npm run build`: **passed**. The build emitted static catalog pages and dynamic detail pages for Student and Activity Manager.
 - `db/activity_discovery_schema.sql` applied twice to an isolated PostgreSQL 18 fixture: **passed**. The fixture verified combined filters, Vietnamese accent folding, score, hybrid/online sessions, announcement order, unique Follow, Unfollow, unchanged Registration rows, and invalid session-access rejection.
 - OpenAPI YAML parsed; `git diff --check` passed.
 
@@ -22,4 +22,9 @@ Date: 2026-12-01. Integration baseline: `origin/feat/activity-registration` reco
 
 ## Environment limits
 
-The local PostgreSQL installation lacks the optional `vector` extension used by the repository's AI schema, so the database test used an isolated activity fixture with the Registration-compatible columns plus the Discovery migration. The production Docker first-start script applies the full schema, Registration migration, then Discovery migration. A Next.js production build reached font loading and stopped because this environment could not fetch the existing Geist fonts from Google; client type checking, lint and all Vitest tests passed. No existing font configuration was changed.
+The local PostgreSQL installation lacks the optional `vector` extension used by the repository's AI schema, so the database test used an isolated activity fixture with the Registration-compatible columns plus the Discovery migration. The production Docker first-start script applies the full schema, Registration migration, then Discovery migration. The first Next.js production build attempt could not fetch the existing Geist fonts under the default network sandbox; a second build with network access completed successfully. No existing font configuration was changed.
+
+## Convergence pass
+
+- Added the UC-17 event-producer seam in `ActivityDiscoveryService.publishFollowerUpdate` for activity changes, announcements, and deadlines. It reads live follow membership, deduplicates recipient IDs per event, and sends a batch to the injected UC-17 publisher; notification persistence and delivery remain with the UC-17 owner.
+- Event handoff tests: **2 passed**; PostgreSQL recipient/persistence tests: **1 passed**. Existing Discovery and Registration focused HTTP regressions passed (18 passed; 2 database tests skipped in that invocation because the fixture URL was not set, then the PostgreSQL persistence tests were rerun with the fixture and passed).

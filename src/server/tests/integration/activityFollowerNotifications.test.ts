@@ -1,19 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Pool} from 'pg';
-import {ActivityDiscoveryRepository} from '../../src/repositories/ActivityDiscoveryRepository.ts';
 import {ActivityDiscoveryService} from '../../src/services/ActivityDiscoveryService.ts';
-const url=process.env.DISCOVERY_TEST_DATABASE_URL;
-test('UC-17 event handoff selects only current followers once',{skip:!url},async()=>{
- const pool=new Pool({connectionString:url});
- try{
-  await pool.query(`INSERT INTO "Student" (user_id,faculty_id) VALUES ('student-follow','F1') ON CONFLICT DO NOTHING`);
-  await pool.query(`INSERT INTO "Activity" (activity_id,organization_id,title,category_id,semester_id,capacity,registration_opens_at,registration_closes_at,status) SELECT 'ACTFOLLOW',organization_id,'Follower event',category_id,semester_id,10,now()-interval '1 day',now()+interval '7 days','published' FROM "Activity" WHERE activity_id='ACTDB1' ON CONFLICT (activity_id) DO NOTHING`);
-  const repo=new ActivityDiscoveryRepository(pool);const service=new ActivityDiscoveryService(repo);
-  await repo.setFollow('student-db','ACTFOLLOW',true);await repo.setFollow('student-follow','ACTFOLLOW',true);
-  await repo.setFollow('student-follow','ACTFOLLOW',false);
-  assert.deepEqual(await service.followerIds('ACTFOLLOW'),['student-db']);
-  await repo.setFollow('student-db','ACTFOLLOW',true);
-  assert.deepEqual(await service.followerIds('ACTFOLLOW'),['student-db']);
- }finally{await pool.end();}
+import type {ActivityDiscoveryStore} from '../../src/types/ActivityDiscovery.ts';
+
+test('UC-17 change, announcement and deadline producers publish one intent per current follower',async()=>{
+ const active=['student-a','student-a','student-b'];
+ const store={followerIds:async()=>active} as unknown as ActivityDiscoveryStore;
+ const discovery=new ActivityDiscoveryService(store);
+ const received:{recipientUserId:string;eventId:string;activityId:string;type:string;message:string}[][]=[];
+ const publisher={publish:async(intents:typeof received[number])=>{received.push(intents)}};
+ for(const [kind,eventId] of [['activity.changed','change-1'],['activity.announcement','announcement-1'],['activity.deadline','deadline-1']] as const){
+  await discovery.publishFollowerUpdate({kind,eventId,activityId:'ACT-1',type:kind,message:`Update: ${kind}`},publisher);
+ }
+ assert.equal(received.length,3);
+ for(const batch of received){assert.deepEqual(batch.map(i=>i.recipientUserId),['student-a','student-b']);assert.equal(new Set(batch.map(i=>i.recipientUserId)).size,2);}
+ assert.deepEqual(received.map(batch=>batch[0]?.eventId),['change-1','announcement-1','deadline-1']);
+});
+
+test('UC-17 handoff sends no batch after every student unfollows',async()=>{
+ const store={followerIds:async()=>[]} as unknown as ActivityDiscoveryStore;
+ const discovery=new ActivityDiscoveryService(store);let calls=0;
+ await discovery.publishFollowerUpdate({kind:'activity.changed',eventId:'empty-1',activityId:'ACT-1',type:'activity.changed',message:'Changed'}, {publish:async()=>{calls++;}});
+ assert.equal(calls,0);
 });

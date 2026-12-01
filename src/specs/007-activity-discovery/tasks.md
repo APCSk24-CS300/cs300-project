@@ -176,3 +176,7 @@ T027: Add UC-17 follower-recipient case in server/tests/integration/activityFoll
 - Existing Discovery code is partial and intentionally remains unchecked until it meets the corrected UC-04/UC-05 acceptance criteria.
 - `[P]` is reserved for work in separate files with no incomplete dependency.
 - Do not duplicate Khoi's `/activities/open`, detail handler, Register panel, registration mutations, My Registrations, or manager registration tools.
+
+## Phase 7: Convergence
+
+- [X] T037 Add `ActivityDiscoveryService.publishFollowerUpdate` as the UC-17 event-producer handoff for activity changes, announcements, and deadlines. It selects current followers, deduplicates recipients per event, and calls the injected UC-17 publisher; integration tests cover all event types and the empty-follower case. Notification persistence/delivery remain with UC-17 (FR-013, SC-007, plan: UC-17 handoff; partial).

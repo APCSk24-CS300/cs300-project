@@ -9,6 +9,7 @@ All changes are in `src/db/activity_schema.sql`: additive and idempotent (`IF NO
 | Column | Change | Notes |
 |---|---|---|
 | `capacity` | drop `NOT NULL` | NULL = unlimited; a limited value stays positive (existing check) |
+| `category_id`, `semester_id`, `registration_opens_at`, `registration_closes_at` | drop `NOT NULL` | a draft may be saved before it is complete; the new check `activity_complete_unless_draft_check` keeps all four required for every status except `draft` and `cancelled` (D-033) |
 | `second_semester_id` | add `INT NULL REFERENCES "Semester"` | the next consecutive semester, or NULL |
 | `scoring_semester_id` | add `INT NULL REFERENCES "Semester"` | must equal `semester_id` or `second_semester_id`; backfilled from `semester_id` |
 | `topic` | add `TEXT NOT NULL DEFAULT 'neither'` | `a`, `b`, `neither` |

@@ -242,3 +242,23 @@ Spec `src/specs/006-system-admin`, decision D-021. The reports filters and the s
 1. **`GET /admin/semesters`** (new, read-only, `listAdminSemesters`): `AdminSemester { semesterId, code, name, startDate, endDate, isCurrent }`, newest first. Permission `criteria.manage` or `reports.view`.
 2. **`GET /admin/organizations`** (existing, implemented now, read-only): permission `users.manage` or `reports.view`; `400 VALIDATION_FAILED` documented for invalid `page`, `limit`, `type` or `isActive`. The database stores the faculty type as `faculty`; the response maps it to the contract value `faculty_unit`. Write and membership operations stay out of scope.
 3. The older `GET /semesters` (Reference Data, any signed-in user) is unchanged and still has no server implementation.
+
+## API-GAP-ACT-01 to 07 — Activity Management in 1.5.0
+
+| | |
+|---|---|
+| Feature | Activity Management for managers (`src/specs/007-activity-management`): UC-18 manage activities, UC-19 announcements, UC-20 reports |
+| Version | 1.4.0 to 1.5.0 (minor, additive; no existing operation changes) |
+| Status | `accepted` in this feature, applied in 1.5.0 |
+
+Gaps closed (numbering follows the spec; old gaps 08 and 09 were merged into 05 and 02):
+
+- **ACT-01** manager activities: `GET`/`POST /manager/activities`, `GET`/`PATCH /manager/activities/{activityId}`, `POST .../publish`, `POST .../transitions`. `ETag` and required `If-Match` on writes. The cancellation deadline is calculated by the server and is not in any request schema. Errors: `NOT_PUBLISHABLE` (422), `INVALID_TRANSITION`, `CAPACITY_CONFIRMATION_REQUIRED`, `ACTIVITY_CLOSED` (409), `PRECONDITION_FAILED` (412), 428.
+- **ACT-02** activity import: `/manager/imports` (create, get, cancel, confirm) and `/manager/imports/templates/activities`. A separate family: the admin `ImportResource` enum and `/admin/imports` operations are unchanged except that their descriptions say manager sessions are refused there with 403.
+- **ACT-03** announcements: list, create, notification retry. The create response carries `notifications` (`queued` or `failed`) because the notice step runs after the announcement is committed.
+- **ACT-04** reports: `GET /manager/reports/activities`, `/registrations`, `/training-scores` (typed responses).
+- **ACT-05** export: `GET /manager/reports/{area}/export?format=csv|pdf` for the three areas (documented as three paths). `text/csv; charset=utf-8` with a byte order mark, or `application/pdf`; `Cache-Control: no-store`; `Content-Disposition: attachment`.
+- **ACT-06** lookups: `GET /manager/organizations`, `GET /manager/faculties`.
+- **ACT-07** student read: `GET /activities/{activityId}` with embedded announcements (drafts and ineligible activities are 404). The list and landing views stay with the registration group.
+
+New permission `activity.reports.view` (manager only). Not supported by design: editing an announcement, setting the cancellation deadline by hand.

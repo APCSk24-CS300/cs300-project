@@ -1,83 +1,632 @@
 {
   "version": 1,
-  "notes": "Shared by the server rule tests (S/tests/unit/ActivityRules.test.ts, ActivityImportValidators.test.ts) and the client mock and form tests (C/src/mocks/handlers/manager-activities.test.ts, manager-imports.test.ts). A case applies `patch` on top of `base` (a null value removes a field). Error codes are the same ones the import review uses: REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION. All times are Vietnam time (+07:00).",
+  "notes": "Shared by the server rule tests (S/tests/unit/ActivityRules.test.ts, ActivityImportValidators.test.ts) and the client mock and form tests (C/src/mocks/handlers/manager-activities.test.ts, manager-imports.test.ts). A case applies `patch` on top of `base` (a null value removes a field). Error codes are the same ones the import review uses: REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION. All times are Vietnam time (+07:00). Ids are strings, as in the contract.",
   "semesters": [
-    { "id": 20261, "startsAt": "2026-09-01", "endsAt": "2027-01-15" },
-    { "id": 20262, "startsAt": "2027-02-15", "endsAt": "2027-06-30" },
-    { "id": 20263, "startsAt": "2027-09-01", "endsAt": "2028-01-15" }
+    {
+      "id": "20261",
+      "startsAt": "2026-09-01",
+      "endsAt": "2027-01-15"
+    },
+    {
+      "id": "20262",
+      "startsAt": "2027-02-15",
+      "endsAt": "2027-06-30"
+    },
+    {
+      "id": "20263",
+      "startsAt": "2027-09-01",
+      "endsAt": "2028-01-15"
+    }
   ],
   "base": {
     "title": "Open Day",
-    "organizationId": 1,
-    "categoryId": 1,
+    "organizationId": "1",
+    "categoryId": "1",
     "topic": "neither",
-    "semesterId": 20261,
+    "semesterId": "20261",
     "secondSemesterId": null,
-    "scoringSemesterId": 20261,
+    "scoringSemesterId": "20261",
     "registrationOpensAt": "2026-12-01T08:00:00+07:00",
     "registrationClosesAt": "2026-12-10T08:00:00+07:00",
     "capacity": 30,
     "waitlistEnabled": false,
     "minAttendedSessions": null,
     "sessions": [
-      { "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00", "accessMode": "offline", "location": "Hall A", "accessLink": null, "capacity": null }
+      {
+        "startsAt": "2026-12-15T09:00:00+07:00",
+        "endsAt": "2026-12-15T12:00:00+07:00",
+        "accessMode": "offline",
+        "location": "Hall A",
+        "accessLink": null,
+        "capacity": null
+      }
     ]
   },
   "draftCases": [
-    { "id": "valid-base", "patch": {}, "expect": { "valid": true } },
-    { "id": "unlimited-capacity", "patch": { "capacity": null }, "expect": { "valid": true } },
-    { "id": "blank-title", "patch": { "title": "   " }, "expect": { "valid": false, "errors": [{ "field": "title", "code": "REQUIRED" }] } },
-    { "id": "session-end-before-start", "patch": { "sessions": [{ "startsAt": "2026-12-15T12:00:00+07:00", "endsAt": "2026-12-15T09:00:00+07:00", "accessMode": "offline", "location": "Hall A" }] }, "expect": { "valid": false, "errors": [{ "field": "sessions[0].endsAt", "code": "INVALID_RANGE" }] } },
-    { "id": "registration-closes-before-opens", "patch": { "registrationClosesAt": "2026-11-30T08:00:00+07:00" }, "expect": { "valid": false, "errors": [{ "field": "registrationClosesAt", "code": "INVALID_RANGE" }] } },
-    { "id": "capacity-zero", "patch": { "capacity": 0 }, "expect": { "valid": false, "errors": [{ "field": "capacity", "code": "INVALID_VALUE" }] } },
-    { "id": "waitlist-with-two-sessions", "patch": { "waitlistEnabled": true, "sessions": [{ "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00", "accessMode": "offline", "location": "Hall A" }, { "startsAt": "2026-12-16T09:00:00+07:00", "endsAt": "2026-12-16T12:00:00+07:00", "accessMode": "offline", "location": "Hall A" }] }, "expect": { "valid": false, "errors": [{ "field": "waitlistEnabled", "code": "RULE_VIOLATION" }] } },
-    { "id": "waitlist-with-one-session", "patch": { "waitlistEnabled": true }, "expect": { "valid": true } },
-    { "id": "min-sessions-above-count", "patch": { "minAttendedSessions": 3 }, "expect": { "valid": false, "errors": [{ "field": "minAttendedSessions", "code": "RULE_VIOLATION" }] } },
-    { "id": "min-sessions-zero", "patch": { "minAttendedSessions": 0 }, "expect": { "valid": false, "errors": [{ "field": "minAttendedSessions", "code": "RULE_VIOLATION" }] } },
-    { "id": "online-without-link", "patch": { "sessions": [{ "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00", "accessMode": "online", "location": null, "accessLink": null }] }, "expect": { "valid": false, "errors": [{ "field": "sessions[0].accessLink", "code": "RULE_VIOLATION" }] } },
-    { "id": "offline-without-location", "patch": { "sessions": [{ "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00", "accessMode": "offline", "location": null }] }, "expect": { "valid": false, "errors": [{ "field": "sessions[0].location", "code": "RULE_VIOLATION" }] } },
-    { "id": "hybrid-needs-both", "patch": { "sessions": [{ "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00", "accessMode": "hybrid", "location": "Hall A", "accessLink": null }] }, "expect": { "valid": false, "errors": [{ "field": "sessions[0].accessLink", "code": "RULE_VIOLATION" }] } },
-    { "id": "two-consecutive-semesters", "patch": { "secondSemesterId": 20262, "scoringSemesterId": 20262 }, "expect": { "valid": true } },
-    { "id": "non-consecutive-semesters", "patch": { "secondSemesterId": 20263 }, "expect": { "valid": false, "errors": [{ "field": "secondSemesterId", "code": "RULE_VIOLATION" }] } },
-    { "id": "scoring-semester-outside", "patch": { "scoringSemesterId": 20262 }, "expect": { "valid": false, "errors": [{ "field": "scoringSemesterId", "code": "RULE_VIOLATION" }] } },
-    { "id": "unknown-topic", "patch": { "topic": "c" }, "expect": { "valid": false, "errors": [{ "field": "topic", "code": "INVALID_VALUE" }] } }
+    {
+      "id": "valid-base",
+      "patch": {},
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "id": "unlimited-capacity",
+      "patch": {
+        "capacity": null
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "id": "blank-title",
+      "patch": {
+        "title": "   "
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "title",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "id": "session-end-before-start",
+      "patch": {
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T12:00:00+07:00",
+            "endsAt": "2026-12-15T09:00:00+07:00",
+            "accessMode": "offline",
+            "location": "Hall A"
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "sessions[0].endsAt",
+            "code": "INVALID_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "registration-closes-before-opens",
+      "patch": {
+        "registrationClosesAt": "2026-11-30T08:00:00+07:00"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "registrationClosesAt",
+            "code": "INVALID_RANGE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "capacity-zero",
+      "patch": {
+        "capacity": 0
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "capacity",
+            "code": "INVALID_VALUE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "waitlist-with-two-sessions",
+      "patch": {
+        "waitlistEnabled": true,
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T09:00:00+07:00",
+            "endsAt": "2026-12-15T12:00:00+07:00",
+            "accessMode": "offline",
+            "location": "Hall A"
+          },
+          {
+            "startsAt": "2026-12-16T09:00:00+07:00",
+            "endsAt": "2026-12-16T12:00:00+07:00",
+            "accessMode": "offline",
+            "location": "Hall A"
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "waitlistEnabled",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "waitlist-with-one-session",
+      "patch": {
+        "waitlistEnabled": true
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "id": "min-sessions-above-count",
+      "patch": {
+        "minAttendedSessions": 3
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "minAttendedSessions",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "min-sessions-zero",
+      "patch": {
+        "minAttendedSessions": 0
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "minAttendedSessions",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "online-without-link",
+      "patch": {
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T09:00:00+07:00",
+            "endsAt": "2026-12-15T12:00:00+07:00",
+            "accessMode": "online",
+            "location": null,
+            "accessLink": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "sessions[0].accessLink",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "offline-without-location",
+      "patch": {
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T09:00:00+07:00",
+            "endsAt": "2026-12-15T12:00:00+07:00",
+            "accessMode": "offline",
+            "location": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "sessions[0].location",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hybrid-needs-both",
+      "patch": {
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T09:00:00+07:00",
+            "endsAt": "2026-12-15T12:00:00+07:00",
+            "accessMode": "hybrid",
+            "location": "Hall A",
+            "accessLink": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "sessions[0].accessLink",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-consecutive-semesters",
+      "patch": {
+        "secondSemesterId": "20262",
+        "scoringSemesterId": "20262"
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "id": "non-consecutive-semesters",
+      "patch": {
+        "secondSemesterId": "20263"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "secondSemesterId",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scoring-semester-outside",
+      "patch": {
+        "scoringSemesterId": "20262"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "scoringSemesterId",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-topic",
+      "patch": {
+        "topic": "c"
+      },
+      "expect": {
+        "valid": false,
+        "errors": [
+          {
+            "field": "topic",
+            "code": "INVALID_VALUE"
+          }
+        ]
+      }
+    }
   ],
   "transitionCases": [
-    { "from": "draft", "to": "published", "allowed": true },
-    { "from": "draft", "to": "ongoing", "allowed": false },
-    { "from": "draft", "to": "completed", "allowed": false },
-    { "from": "draft", "to": "cancelled", "allowed": true },
-    { "from": "published", "to": "ongoing", "allowed": true },
-    { "from": "published", "to": "completed", "allowed": false },
-    { "from": "published", "to": "draft", "allowed": false },
-    { "from": "published", "to": "cancelled", "allowed": true },
-    { "from": "ongoing", "to": "completed", "allowed": true },
-    { "from": "ongoing", "to": "published", "allowed": false },
-    { "from": "ongoing", "to": "cancelled", "allowed": true },
-    { "from": "completed", "to": "cancelled", "allowed": false },
-    { "from": "completed", "to": "ongoing", "allowed": false },
-    { "from": "cancelled", "to": "published", "allowed": false }
+    {
+      "from": "draft",
+      "to": "published",
+      "allowed": true
+    },
+    {
+      "from": "draft",
+      "to": "ongoing",
+      "allowed": false
+    },
+    {
+      "from": "draft",
+      "to": "completed",
+      "allowed": false
+    },
+    {
+      "from": "draft",
+      "to": "cancelled",
+      "allowed": true
+    },
+    {
+      "from": "published",
+      "to": "ongoing",
+      "allowed": true
+    },
+    {
+      "from": "published",
+      "to": "completed",
+      "allowed": false
+    },
+    {
+      "from": "published",
+      "to": "draft",
+      "allowed": false
+    },
+    {
+      "from": "published",
+      "to": "cancelled",
+      "allowed": true
+    },
+    {
+      "from": "ongoing",
+      "to": "completed",
+      "allowed": true
+    },
+    {
+      "from": "ongoing",
+      "to": "published",
+      "allowed": false
+    },
+    {
+      "from": "ongoing",
+      "to": "cancelled",
+      "allowed": true
+    },
+    {
+      "from": "completed",
+      "to": "cancelled",
+      "allowed": false
+    },
+    {
+      "from": "completed",
+      "to": "ongoing",
+      "allowed": false
+    },
+    {
+      "from": "cancelled",
+      "to": "published",
+      "allowed": false
+    }
   ],
   "deadlineCases": [
-    { "id": "default-72h", "sessions": [{ "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00" }], "expect": "2026-12-12T09:00:00+07:00" },
-    { "id": "start-only-change", "sessions": [{ "startsAt": "2026-12-20T09:00:00+07:00", "endsAt": "2026-12-20T12:00:00+07:00" }], "expect": "2026-12-17T09:00:00+07:00" },
-    { "id": "earliest-session-counts", "sessions": [{ "startsAt": "2026-12-18T09:00:00+07:00", "endsAt": "2026-12-18T12:00:00+07:00" }, { "startsAt": "2026-12-15T09:00:00+07:00", "endsAt": "2026-12-15T12:00:00+07:00" }], "expect": "2026-12-12T09:00:00+07:00" },
-    { "id": "no-sessions", "sessions": [], "expect": null }
+    {
+      "id": "default-72h",
+      "sessions": [
+        {
+          "startsAt": "2026-12-15T09:00:00+07:00",
+          "endsAt": "2026-12-15T12:00:00+07:00"
+        }
+      ],
+      "expect": "2026-12-12T09:00:00+07:00"
+    },
+    {
+      "id": "start-only-change",
+      "sessions": [
+        {
+          "startsAt": "2026-12-20T09:00:00+07:00",
+          "endsAt": "2026-12-20T12:00:00+07:00"
+        }
+      ],
+      "expect": "2026-12-17T09:00:00+07:00"
+    },
+    {
+      "id": "earliest-session-counts",
+      "sessions": [
+        {
+          "startsAt": "2026-12-18T09:00:00+07:00",
+          "endsAt": "2026-12-18T12:00:00+07:00"
+        },
+        {
+          "startsAt": "2026-12-15T09:00:00+07:00",
+          "endsAt": "2026-12-15T12:00:00+07:00"
+        }
+      ],
+      "expect": "2026-12-12T09:00:00+07:00"
+    },
+    {
+      "id": "no-sessions",
+      "sessions": [],
+      "expect": null
+    }
   ],
   "importVectors": {
     "file": "import-vectors.csv",
-    "memberOrganizationIds": [1],
-    "knownCategoryIds": [1, 2],
-    "rowNumbering": "the header is row 1, the first data row is row 2",
+    "memberOrganizationIds": [
+      "1"
+    ],
+    "knownCategoryIds": [
+      "1",
+      "2"
+    ],
+    "rowNumbering": "1-based, excluding the header row (the first data row is row 1), as in the admin import",
     "expectations": [
-      { "row": 2, "status": "valid" },
-      { "row": 3, "status": "valid", "note": "Vietnamese text, hybrid session, unlimited capacity, two consecutive semesters" },
-      { "row": 4, "status": "valid", "note": "online session, quoted comma in the title" },
-      { "row": 5, "status": "invalid", "errors": [{ "field": "categoryId", "code": "UNKNOWN_CATEGORY" }] },
-      { "row": 6, "status": "invalid", "errors": [{ "field": "organizationId", "code": "ORGANIZATION_NOT_ALLOWED" }] },
-      { "row": 7, "status": "invalid", "errors": [{ "field": "sessionEndsAt", "code": "INVALID_RANGE" }] },
-      { "row": 8, "status": "invalid", "errors": [{ "field": "title", "code": "REQUIRED" }] },
-      { "row": 9, "status": "invalid", "errors": [{ "field": "title", "code": "DUPLICATE_ROW" }] }
+      {
+        "row": 1,
+        "status": "valid"
+      },
+      {
+        "row": 2,
+        "status": "valid",
+        "note": "Vietnamese text, hybrid session, unlimited capacity, two consecutive semesters"
+      },
+      {
+        "row": 3,
+        "status": "valid",
+        "note": "online session, quoted comma in the title"
+      },
+      {
+        "row": 4,
+        "status": "invalid",
+        "errors": [
+          {
+            "field": "categoryId",
+            "code": "UNKNOWN_CATEGORY"
+          }
+        ]
+      },
+      {
+        "row": 5,
+        "status": "invalid",
+        "errors": [
+          {
+            "field": "organizationId",
+            "code": "ORGANIZATION_NOT_ALLOWED"
+          }
+        ]
+      },
+      {
+        "row": 6,
+        "status": "invalid",
+        "errors": [
+          {
+            "field": "sessionEndsAt",
+            "code": "INVALID_RANGE"
+          }
+        ]
+      },
+      {
+        "row": 7,
+        "status": "invalid",
+        "errors": [
+          {
+            "field": "title",
+            "code": "REQUIRED"
+          }
+        ]
+      },
+      {
+        "row": 8,
+        "status": "invalid",
+        "errors": [
+          {
+            "field": "title",
+            "code": "DUPLICATE_ROW"
+          }
+        ]
+      }
     ]
-  }
+  },
+  "publishCases": [
+    {
+      "id": "publishable-base",
+      "patch": {
+        "description": "Open day for new students",
+        "eligibility": {
+          "enrollmentYears": [
+            2025
+          ],
+          "facultyIds": []
+        }
+      },
+      "expect": {
+        "publishable": true
+      }
+    },
+    {
+      "id": "missing-description",
+      "patch": {
+        "description": null
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "description",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-sessions",
+      "patch": {
+        "description": "x",
+        "sessions": []
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "sessions",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-category",
+      "patch": {
+        "description": "x",
+        "categoryId": null
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "categoryId",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "id": "scoring-semester-missing",
+      "patch": {
+        "description": "x",
+        "scoringSemesterId": null
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "scoringSemesterId",
+            "code": "REQUIRED"
+          }
+        ]
+      }
+    },
+    {
+      "id": "three-semesters-not-expressible",
+      "note": "the model has at most two semesters; a request carrying a third is a validation error",
+      "patch": {
+        "description": "x",
+        "secondSemesterId": "20262",
+        "thirdSemesterId": "20263"
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "thirdSemesterId",
+            "code": "INVALID_VALUE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "offline-session-without-location",
+      "patch": {
+        "description": "x",
+        "sessions": [
+          {
+            "startsAt": "2026-12-15T09:00:00+07:00",
+            "endsAt": "2026-12-15T12:00:00+07:00",
+            "accessMode": "offline",
+            "location": null
+          }
+        ]
+      },
+      "expect": {
+        "publishable": false,
+        "errors": [
+          {
+            "field": "sessions[0].location",
+            "code": "RULE_VIOLATION"
+          }
+        ]
+      }
+    }
+  ]
 }

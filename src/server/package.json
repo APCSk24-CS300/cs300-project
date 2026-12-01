@@ -34,6 +34,7 @@
     "http": "^0.0.1-security",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
+    "pdfkit": "0.21.0",
     "pg": "^8.23.1",
     "read-excel-file": "9.3.20",
     "sharp": "^0.35.5"

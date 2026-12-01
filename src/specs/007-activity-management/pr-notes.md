@@ -4,7 +4,7 @@ Kept current while the feature is built. Source for the PR description.
 
 ## Branch
 
-Not created yet. Start it from the latest `dev` once the system-admin PR is merged, or from `feat/system-admin` if it is not; state which here when the branch is made.
+`feat/activity-management`, created 2026-12-01 **from `feat/system-admin`**: after a fresh fetch `origin/dev` does not contain the admin routes or specs, so the system-admin PR is not merged (D-030). Rebase onto `dev` once that PR is merged.
 
 ## DB changes (affect every teammate's Docker database)
 
@@ -47,3 +47,11 @@ Nothing is pushed until **T013** (migration applied twice and the SQL test run a
 ## Notification text
 
 Student-facing notices are Vietnamese (D-018). The existing seed notifications are English and are left as they are. Type codes: `activity_schedule_changed`, `activity_cancelled`, `activity_capacity_waitlisted`, `activity_capacity_cancelled`, `activity_announcement`.
+
+## Phase 1 results (contract, dependency, database)
+
+- **Contract**: `docs/api/openapi.yaml` 1.4.0 to 1.5.0 with 23 operations (22 manager, 1 student read), all `$ref`s resolve; `docs/api/openapi-changes.md` has the API-GAP-ACT-01 to 07 entry; client types regenerated.
+- **pdfkit 0.21.0** installed with `--save-exact`. `npm audit` on `src/server` (2026-12-01) reports 4 findings, **none in pdfkit or its dependencies**: `body-parser` (high), `qs`, `minimatch`, `typedoc` (moderate). They exist without this feature and are not fixed here. The lockfile adds no install-script package (only the existing `bcrypt` has one).
+- **Font**: Noto Sans Regular and Bold from `github.com/notofonts/notofonts.github.io` (`fonts/NotoSans/hinted/ttf/`), `OFL.txt` from `github.com/notofonts/latin-greek-cyrillic` (checked: SIL Open Font License, Version 1.1, Copyright 2022 The Noto Project Authors). Vietnamese coverage is verified by the PDF test in Phase 6.
+- **Database (T013)**: `activity_schema.sql` applied twice to the local Docker database (`myHCMUS-db`), both runs succeeded; `activity_schema_test.sql` passes all six checks (it ends with `ROLLBACK`). The local database now has the migration applied, so teammates who run `docker compose up` on an existing volume must apply it once by hand.
+- **Registration queue note (R7)**: `Registration.queue_sequence` is unique across the whole table, not per activity, so moving registrants to the front of one activity's queue uses numbers below the table-wide minimum (`min - 1`, `min - 2`, ...), earliest-registered displaced person first (D-031).

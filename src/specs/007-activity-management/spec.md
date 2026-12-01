@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft (clarified 2026-12-01, scope amended by D-012, planned)
+**Status**: Draft (clarified 2026-12-01, scope amended by D-012, in implementation)
 
 **Use cases**: UC-18 (Manage activities), UC-19 (Publish activity announcements), UC-20 (View activity statistics and reports)
 
@@ -154,7 +154,7 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - **FR-014**: Managers MUST be able to import activities from a CSV or XLSX file (UC-18 A11, NFR-COM-04) in two steps: upload and validate, then review and confirm. Every row MUST pass the same rules as a manual create (FR-011, FR-012) and the scope rules (FR-002); invalid rows MUST be rejected with a reason per row; valid rows MUST be created as drafts together in one transaction with one audit entry per row (FR-020). Import never publishes. The administrator import screens keep working unchanged (UC-29, UC-30).
 - **FR-015**: Lifecycle changes MUST follow BR-ACT-06 exactly: Draft to Published to Ongoing to Completed, and Cancelled from Draft, Published or Ongoing; Completed and Cancelled are terminal.
 - **FR-016**: Reducing capacity below the confirmed count MUST require explicit confirmation from the manager. On confirmation, the excess confirmed participants (the most recently registered first) MUST be moved to the front of the waiting list and notified when the waiting list is enabled (BR-ACT-13); when the waiting list is off, they MUST be cancelled and notified (D-016), so confirmed never exceeds capacity.
-- **FR-017**: A change to schedule, location, capacity or status of a published activity MUST queue notices to its registrants and followers, and MUST be saved even if queuing a notice fails (reported separately).
+- **FR-017**: A change to the schedule or location, a cancellation, or a capacity reduction of a published or ongoing activity MUST queue notices (the types in the data-model notification table), and MUST be saved even if queuing a notice fails (reported separately). Moving an activity to Ongoing or Completed, and raising its capacity, send no notice (D-028).
 - **FR-018**: When the schedule changes (start, end, or both), the cancellation deadline MUST be recalculated per BR-REG-19 (default 72 hours before the start, never after the end) and affected registrants MUST be notified. The deadline is calculated by the server; managers cannot set or override it in this release.
 - **FR-019**: Concurrent edits MUST be detected; a stale save MUST be refused and the latest state shown.
 - **FR-020**: Every activity create, edit, publish, lifecycle change and capacity confirmation MUST write an audit entry with who, what, when, and the before and after values.
@@ -244,5 +244,5 @@ The contract (v1.4.0) has **no** operation for any of this feature: no manager a
 
 - **Branch**: not created by this step. Per the request, start it from the latest `dev` once the system-admin PR is merged, or from `feat/system-admin` if it is not; say which in `pr-notes.md`.
 - **DB**: new migration and a new permission code (affects every teammate's Docker database).
-- **Overlaps to verify after merge**: the activities list and detail pages and `GET /activities/landing` (which returns 404 today) belong to the landing/registration work; the "published is visible to eligible students" and "announcement appears on the detail page" checks depend on them. Navigation already lists "Activity Management" for managers as coming soon. The admin reports layout is reused, not changed; the admin import engine is not used. The registration group's endpoints are reused for waiting-list moves and notices.
+- **Overlaps to verify after merge**: the activities list and detail pages and `GET /activities/landing` (which returns 404 today) belong to the landing/registration work; the "published is visible to eligible students" and "announcement appears on the detail page" checks depend on them. Navigation already lists "Activity Management" for managers as coming soon. The admin reports layout is reused, not changed; the admin import code is changed only by one guard (D-015). The registration group's endpoints are reused for waiting-list moves and notices.
 - **Known gap carried over**: disabled accounts with a valid token can still reach some non-admin routes (KG-01 from the system-admin work); manager operations here re-check the account on every call.

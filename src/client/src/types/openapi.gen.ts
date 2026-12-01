@@ -706,13 +706,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an import session */
+        /**
+         * Get an import session
+         * @description Manager activity-import sessions are refused here with 403 FORBIDDEN (they belong to `/manager/imports`).
+         */
         get: operations["getImport"];
         put?: never;
         post?: never;
         /**
          * Cancel an import session
-         * @description Discards a validated session; nothing is saved (UC-29 A2/A7, UC-30 A1/A8).
+         * @description Discards a validated session; nothing is saved (UC-29 A2/A7, UC-30 A1/A8). Manager activity-import sessions are refused here with 403 FORBIDDEN.
          */
         delete: operations["cancelImport"];
         options?: never;
@@ -840,6 +843,402 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the activities of the managers organizations
+         * @description UC-18. Requires `activity.manage`. Returns activities of every organization where the caller has an active membership, newest first; `canManage` is true when the caller is linked to the activity through ActivityManage. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        get: operations["listManagerActivities"];
+        put?: never;
+        /**
+         * Create an activity draft
+         * @description UC-18 steps 2-4. Requires `activity.manage`. Creates a Draft in an organization where the caller has an active membership and links the caller in ActivityManage, in one transaction, with an audit entry. The cancellation deadline is calculated by the server (BR-REG-19) and cannot be sent. Draft fields are validated (UC-18 A3); publication readiness is checked later. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        post: operations["createManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an activity
+         * @description UC-18. Requires `activity.manage`. Any member of the activity's organization may read it; Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        get: operations["getManagerActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an activity
+         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage. Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        patch: operations["updateManagerActivity"];
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish an activity
+         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage. Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        post: operations["publishManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an activity to another lifecycle state
+         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage. Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        post: operations["transitionManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the announcements of an activity
+         * @description UC-19. Requires `activity.manage`; members of the organization may read. Newest first. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        get: operations["listManagerAnnouncements"];
+        put?: never;
+        /**
+         * Publish an announcement
+         * @description UC-19. Requires `activity.manage` and a link through ActivityManage (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        post: operations["createManagerAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/announcements/{announcementId}/notifications/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry the notifications of an announcement
+         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage. Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         */
+        post: operations["retryManagerAnnouncementNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activities report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerActivitiesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registrations, attendance and participation report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerRegistrationsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/training-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training-score distribution report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerTrainingScoresReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/activities/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the activities report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/activities`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerActivitiesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/registrations/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the registrations report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/registrations`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerRegistrationsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/training-scores/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the training-scores report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/training-scores`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerTrainingScoresReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the manager's organizations
+         * @description UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Only organizations where the caller has an active membership; a manager with none gets an empty list.
+         */
+        get: operations["listManagerOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/faculties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List faculties for eligibility
+         * @description UC-18. Requires `activity.manage`. Read-only list of faculties for the eligibility selector.
+         */
+        get: operations["listManagerFaculties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an activity as a student
+         * @description UC-18, UC-19 (BR-ACT-07, BR-ACT-15). Any signed-in account. Returns the activity only when its status is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible (faculty and enrollment year; no eligibility rows means everyone). Drafts, ineligible activities and unknown ids return 404. Published announcements are embedded, newest first. Read only; the list and landing views belong to the registration group.
+         */
+        get: operations["getStudentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload and validate an activity import file
+         * @description UC-18 A11. Step 1 of 2; requires `activity.manage`. Parses a CSV or XLSX file and validates every row with the same rules as a manual create, without writing any activity. The form field `resource` must equal `activities`. Columns (lowercase, case-insensitive, unknown columns ignored; list values separated by semicolons): title, organizationId, categoryId, topic, semesterId, secondSemesterId, scoringSemesterId, registrationOpensAt, registrationClosesAt, capacity (empty is unlimited), waitlistEnabled, sessionStartsAt, sessionEndsAt, accessMode, location, accessLink, description, eligibleEnrollmentYears, eligibleFacultyIds, minAttendedSessions. Dates are ISO 8601 or `YYYY-MM-DD HH:mm` read as Vietnam time. One row is one activity with one session; imports create Drafts and never publish. Row error codes: REQUIRED, INVALID_VALUE, UNKNOWN_CATEGORY, UNKNOWN_SEMESTER, UNKNOWN_ORGANIZATION, ORGANIZATION_NOT_ALLOWED, INVALID_RANGE, RULE_VIOLATION, DUPLICATE_ROW. Files are limited to 2 MB and 5,000 rows. This family is separate from `/admin/imports`; administrators cannot use it and the admin import operations refuse these sessions with 403.
+         */
+        post: operations["createManagerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an activity import session
+         * @description UC-18 A11. Requires `activity.manage`. Visible only to the manager who created it; any other caller gets 404.
+         */
+        get: operations["getManagerImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an activity import session
+         * @description UC-18 A11. Discards a validated session; nothing is created. Creator only (404 for others).
+         */
+        delete: operations["cancelManagerImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an activity import
+         * @description UC-18 A11. Step 2 of 2; requires `activity.manage`; creator only. Re-validates, then creates every valid row as a Draft in one transaction, all or none, linking the manager in ActivityManage and writing one audit entry per created activity. Rejected rows are not created. Confirming twice returns 409 ALREADY_CONFIRMED and creates nothing.
+         */
+        post: operations["confirmManagerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/templates/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the activity import template
+         * @description UC-18 A11. Requires `activity.manage`. A CSV with the header row and one example row, UTF-8 with a byte order mark. `format` is `csv` (an XLSX template is not offered).
+         */
+        get: operations["getManagerImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -854,7 +1253,7 @@ export interface components {
             /** @example Operation completed successfully */
             message: string;
         };
-        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED. */
+        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
         ErrorResponse: {
             /** @example false */
             success: boolean;
@@ -1489,6 +1888,368 @@ export interface components {
             success: boolean;
             data: components["schemas"]["UniversityService"];
         };
+        /** @description One scheduled session. `sessionId` is assigned by the server. */
+        ActivitySession: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            accessMode: "online" | "offline" | "hybrid";
+            location?: string | null;
+            accessLink?: string | null;
+            capacity?: number | null;
+        };
+        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. */
+        ActivitySessionInput: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            accessMode: "online" | "offline" | "hybrid";
+            location?: string | null;
+            accessLink?: string | null;
+            capacity?: number | null;
+        };
+        /** @description Empty arrays mean every enrollment year and every faculty. `enrollmentYears` holds enrollment years such as 2024, not years of study. */
+        ActivityEligibility: {
+            enrollmentYears: number[];
+            facultyIds: string[];
+        };
+        ManagerActivitySummary: {
+            activityId: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationId: string;
+            organizationName: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            registrationOpensAt: string | null;
+            /** Format: date-time */
+            registrationClosesAt: string | null;
+            capacity: number | null;
+            confirmedCount: number;
+            canManage: boolean;
+            version: number;
+        };
+        /** @description Full activity. `cancellationDeadline` is calculated by the server (BR-REG-19) and read-only; `capacity` null means unlimited. A Draft (or an activity cancelled before it was published) may still lack the category, semesters and registration period, so those are null until they are filled in; every other status has them. */
+        ManagerActivity: {
+            activityId: string;
+            title: string;
+            description?: string | null;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationId: string;
+            categoryId: string | null;
+            /** @enum {string} */
+            topic: "a" | "b" | "neither";
+            semesterId: string | null;
+            secondSemesterId?: string | null;
+            scoringSemesterId: string | null;
+            eligibility: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt: string | null;
+            /** Format: date-time */
+            registrationClosesAt: string | null;
+            /** Format: date-time */
+            cancellationDeadline: string | null;
+            waitlistEnabled: boolean;
+            capacity: number | null;
+            minAttendedSessions?: number | null;
+            sessions: components["schemas"]["ActivitySession"][];
+            confirmedCount: number;
+            canManage: boolean;
+            allowedTransitions: string[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            notifications?: components["schemas"]["NotificationOutcome"] | null;
+        };
+        /** @description Create a draft. Only `title` and `organizationId` are required to save a draft; everything else is checked when the draft is published. There is no field for the cancellation deadline. */
+        ManagerActivityInput: {
+            title: string;
+            description?: string | null;
+            organizationId: string;
+            categoryId?: string;
+            /** @enum {string} */
+            topic?: "a" | "b" | "neither";
+            semesterId?: string;
+            secondSemesterId?: string | null;
+            scoringSemesterId?: string;
+            eligibility?: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt?: string;
+            /** Format: date-time */
+            registrationClosesAt?: string;
+            waitlistEnabled?: boolean;
+            capacity?: number | null;
+            minAttendedSessions?: number | null;
+            sessions?: components["schemas"]["ActivitySessionInput"][];
+        };
+        /** @description Partial update. `organizationId` cannot be changed. Send `confirmCapacityReduction: true` to confirm a capacity below the confirmed count. */
+        ManagerActivityPatch: {
+            title?: string;
+            description?: string | null;
+            categoryId?: string;
+            /** @enum {string} */
+            topic?: "a" | "b" | "neither";
+            semesterId?: string;
+            secondSemesterId?: string | null;
+            scoringSemesterId?: string;
+            eligibility?: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt?: string;
+            /** Format: date-time */
+            registrationClosesAt?: string;
+            waitlistEnabled?: boolean;
+            capacity?: number | null;
+            minAttendedSessions?: number | null;
+            sessions?: components["schemas"]["ActivitySessionInput"][];
+            confirmCapacityReduction?: boolean;
+        };
+        ActivityTransitionRequest: {
+            /** @enum {string} */
+            to: "ongoing" | "completed" | "cancelled";
+        };
+        /** @description Result of the notice step, which runs after the change is committed. */
+        NotificationOutcome: {
+            /** @enum {string} */
+            status: "queued" | "failed";
+            recipientCount: number;
+            failedReason?: string | null;
+        };
+        ManagerActivityResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerActivity"];
+        };
+        ManagerActivityListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerActivitySummary"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ActivityAnnouncement: {
+            announcementId: string;
+            activityId: string;
+            title: string;
+            message: string;
+            /** Format: date-time */
+            publishedAt: string;
+            authorName?: string | null;
+        };
+        /** @description Both fields are required and must not be blank. */
+        ActivityAnnouncementInput: {
+            title: string;
+            message: string;
+        };
+        ActivityAnnouncementListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ActivityAnnouncement"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ActivityAnnouncementCreatedResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                announcement: components["schemas"]["ActivityAnnouncement"];
+                notifications: components["schemas"]["NotificationOutcome"];
+            };
+        };
+        NotificationOutcomeResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["NotificationOutcome"];
+        };
+        ManagerOrganization: {
+            organizationId: string;
+            name: string;
+            /** @enum {string} */
+            type: "club" | "faculty_unit" | "department" | "student_affairs_office";
+        };
+        ManagerOrganizationListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerOrganization"][];
+            };
+        };
+        ManagerFaculty: {
+            facultyId: string;
+            code: string;
+            name: string;
+        };
+        ManagerFacultyListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerFaculty"][];
+            };
+        };
+        /** @description What a student sees (UC-18, UC-19). No manager-only fields. */
+        StudentActivityDetail: {
+            activityId: string;
+            title: string;
+            description?: string | null;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationName: string;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+            /** Format: date-time */
+            cancellationDeadline?: string | null;
+            capacity: number | null;
+            sessions: components["schemas"]["ActivitySession"][];
+            announcements: components["schemas"]["ActivityAnnouncement"][];
+        };
+        StudentActivityDetailResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["StudentActivityDetail"];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerActivitiesReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            totals: {
+                activities: number;
+                sessions: number;
+            };
+            /** @description Counts by status (draft, published, ongoing, completed, cancelled). */
+            byStatus: {
+                [key: string]: number;
+            };
+            breakdown: {
+                activityId: string;
+                title: string;
+                status: string;
+            }[];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerRegistrationsReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            /** @description Separate counts, never summed. */
+            registrations: {
+                confirmed: number;
+                waitlisted: number;
+                cancelled: number;
+                pendingApproval: number;
+                rejected: number;
+            };
+            attendance: {
+                attended: number;
+                absent: number;
+            };
+            participation: {
+                verified: number;
+            };
+            breakdown: {
+                activityId: string;
+                title: string;
+                confirmed: number;
+                waitlisted: number;
+                cancelled: number;
+            }[];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerTrainingScoresReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            verifiedAwards: number;
+            distribution: {
+                /** @enum {string} */
+                band: "0-49" | "50-64" | "65-79" | "80-89" | "90-100";
+                students: number;
+            }[];
+        };
+        ManagerActivitiesReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerActivitiesReport"];
+        };
+        ManagerRegistrationsReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerRegistrationsReport"];
+        };
+        ManagerTrainingScoresReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerTrainingScoresReport"];
+        };
+        /** @description `rowNumber` is 1-based and excludes the header row, as in the admin import. */
+        ManagerImportRow: {
+            rowNumber: number;
+            /** @enum {string} */
+            status: "valid" | "invalid";
+            errors: {
+                field: string;
+                code: string;
+                message: string;
+            }[];
+            proposedValues?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Review of an activity import. Nothing is created until confirm; rejected rows are never created. */
+        ManagerImportSession: {
+            id: string;
+            /** @enum {string} */
+            status: "validated" | "confirmed" | "cancelled" | "expired";
+            fileName: string;
+            totalRows: number;
+            validRows: number;
+            invalidRows: number;
+            rows: components["schemas"]["ManagerImportRow"][];
+            /** @description Present after confirm. */
+            result?: {
+                created?: number;
+                skipped?: number;
+            } | null;
+        };
+        ManagerImportSessionResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerImportSession"];
+        };
     };
     responses: {
         /** @description Authentication is required or the access token is invalid. */
@@ -1582,6 +2343,23 @@ export interface components {
         From: string;
         /** @description Inclusive end date; must not be earlier than `from`. */
         To: string;
+        ActivityId: string;
+        AnnouncementId: string;
+        ManagerActivityStatus: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+        /** @description Limit the list to one of the caller's organizations. */
+        ManagerOrganizationQuery: string;
+        /** @description Case-insensitive match on the activity title. */
+        ManagerSearch: string;
+        ManagerReportScope: "activity" | "department";
+        /** @description Required when `scope=activity`. */
+        ManagerReportActivityId: string;
+        /** @description Required when `scope=department`. */
+        ManagerReportOrganizationId: string;
+        ManagerFrom: string;
+        /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+        ManagerTo: string;
+        ExportFormat: "csv" | "pdf";
+        ManagerTemplateFormat: "csv";
     };
     requestBodies: never;
     headers: {
@@ -3523,6 +4301,955 @@ export interface operations {
                 };
             };
             /** @description Invalid filter or date range, e.g. `to` earlier than `from` (UC-31 A2). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerActivities: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                status?: components["parameters"]["ManagerActivityStatus"];
+                /** @description Limit the list to one of the caller's organizations. */
+                organizationId?: components["parameters"]["ManagerOrganizationQuery"];
+                /** @description Case-insensitive match on the activity title. */
+                q?: components["parameters"]["ManagerSearch"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityListResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Draft created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity retrieved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerActivityPatch"];
+            };
+        };
+        responses: {
+            /** @description Activity updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), or a session that already has attendance would be removed (`INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publishManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity published. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is not a draft (`INVALID_TRANSITION`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The activity cannot be published (`NOT_PUBLISHABLE`); `errors[]` explains each reason. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transitionManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description State changed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The transition is not allowed (`INVALID_TRANSITION`, with `allowed[]`) or the activity is closed (`ACTIVITY_CLOSED`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerAnnouncements: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcements retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAnnouncementListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createManagerAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityAnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Announcement published. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAnnouncementCreatedResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is unavailable or in a state that forbids announcements (`ACTIVITY_UNAVAILABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retryManagerAnnouncementNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications created or already present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOutcomeResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getManagerActivitiesReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivitiesReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerRegistrationsReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerRegistrationsReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerTrainingScoresReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerTrainingScoresReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerActivitiesReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerRegistrationsReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerTrainingScoresReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerOrganizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organizations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOrganizationListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerFaculties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Faculties retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerFacultyListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getStudentActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentActivityDetailResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    resource: "activities";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description File validated; review session created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            /** @description The file is unreadable or not CSV/XLSX (`UNSUPPORTED_FILE`), or `resource` is not `activities` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import session retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MessageSuccess"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The session is already confirmed (`INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The session was already confirmed (`ALREADY_CONFIRMED`), is cancelled or expired (`IMPORT_EXPIRED`), or the data changed since validation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerImportTemplate: {
+        parameters: {
+            query?: {
+                format?: components["parameters"]["ManagerTemplateFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
             400: {
                 headers: {
                     [name: string]: unknown;

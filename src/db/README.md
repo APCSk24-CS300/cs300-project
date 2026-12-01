@@ -63,6 +63,25 @@ It stops before changing anything if an account has more than one role, two cate
 
 `admin_schema_test.sql` checks these rules. Run it on a scratch database only (it is never run by Docker).
 
+## Activity schema (Activity Management)
+
+`activity_schema.sql` adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once. Run it after `admin_schema.sql`:
+
+```sh
+psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/activity_schema.sql
+```
+
+It stops before changing anything if `"ImportSession"` does not exist, an activity has a non-positive capacity, or a person has two notifications for one announcement. What it adds:
+
+- `"Activity"`: `second_semester_id`, `scoring_semester_id` (backfilled from `semester_id`), `topic` (`a`, `b`, `neither`), `cancellation_deadline` (backfilled: 72 hours before the first session), `waitlist_enabled`, `min_attended_sessions`, `version` (for `ETag` / `If-Match`) and `updated_at`. `capacity` may now be NULL, which means unlimited; code that reads `capacity` must treat NULL as unlimited.
+- `"ActivitySchedule"`: `access_mode` (`online`, `offline`, `hybrid`), `access_link`, optional `capacity`; `location` may be NULL for online sessions.
+- Table `"ActivityEligibleYear"` (enrollment years; no rows means every year). `"ActivityEligibility"` (faculties) is unchanged.
+- A unique index so a person gets one notification per announcement, and indexes for the reports and the announcement list.
+- The `"ImportSession"` resource check also accepts `activities` (manager activity import; the administration code does not use it).
+- Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
+
+`activity_schema_test.sql` checks these rules and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+
 ## Lookup table values
 
 The following tables list every lookup/reference row supplied by `seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.

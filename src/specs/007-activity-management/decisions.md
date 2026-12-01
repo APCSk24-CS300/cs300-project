@@ -142,3 +142,32 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 ## D-027 Smaller fixes
 
 - **Decision**: task references corrected (T018 interfaces written in T030, T046, T055, T061; T033 embeds announcements in T055); "eligibility with no matching student still publishes" added to T025; the reports extraction recorded as an overlap and the existing admin report tests required to stay green (T065, T075); the import confirm button's pending and double-submit cases added to T049; the plan's "5 screens" aligned with the 7 UI-contract rows; the spec's eligibility sentence fixed to name `ActivityEligibleYear`.
+
+## Implementation start (2026-12-01)
+
+## D-028 Which changes send notices (analysis N1)
+
+- **Decision**: notices are sent for a schedule or location change, a cancellation and a capacity reduction (the types in the data-model table) plus announcements. Moving an activity to Ongoing or Completed and raising capacity send none. FR-017 now says so.
+- **Why**: the notification table was authoritative and FR-017 listed more events than it defined. Narrowing the requirement avoids inventing text for events nobody asked for.
+
+## D-029 Timing and SQL checks are part of the real-mode gate (analysis N2)
+
+- **Decision**: T069 (timing) and T071 (SQL counts) run inside the T070 session and their results are part of T070's pass criteria, so T070 cannot pass without them.
+
+## D-030 Branch base
+
+- **Decision**: the branch `feat/activity-management` starts from `feat/system-admin`. After a fresh fetch (2026-12-01) `origin/dev` does not contain the admin routes or specs, so the system-admin PR is not merged.
+
+## D-031 Front of the waiting list uses numbers below the table-wide minimum
+
+- **Decision**: `Registration.queue_sequence` is `UNIQUE` over the whole table, so a displaced registrant is placed in front of an activity's queue with `(SELECT COALESCE(MIN(queue_sequence), 1) FROM "Registration") - n`, where `n` counts 1, 2, ... in order of original registration (the earliest-registered displaced person gets the smallest number and is first). No renumbering of other rows is ever needed. This replaces the "renumber the queue" wording in research R7.
+
+## D-033 Drafts may be saved incomplete (database)
+
+- **Decision**: the contract and spec say a draft needs only a title and an organization, but `Activity.category_id`, `semester_id`, `registration_opens_at` and `registration_closes_at` were `NOT NULL`. The migration drops those four `NOT NULL`s and adds `activity_complete_unless_draft_check`: every status other than `draft` and `cancelled` must still have all four. Publishing is also refused by the service with the reasons (422), so the check is the database's last line of defence.
+- **Why**: without it a draft with a blank field could not be stored, which contradicts UC-18 A3/A5/A6 and the edge case "blank or invalid draft fields preserved". Rows other groups read (published, ongoing, completed) are exactly as complete as before.
+- **Risk**: another group's code that reads drafts and assumes a category exists. Students never see drafts; T072 checks the read queries.
+
+## D-034 `activities/landing` stays allowed
+
+- **Decision**: the client allowlist keeps the existing exact entry for `activities/landing`; the new `activities/<id>` pattern simply never matches the word `landing` (D-025). The tasks said "landing refused"; the existing entry is another group's and is not removed.

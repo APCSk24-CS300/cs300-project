@@ -17,7 +17,7 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-02 | Open points closed, rework phase and release-1 task list: appended Phases 8 to 13 for the D-055 rework (first), scope on screen and admin memberships, rich content, attachments, import and export under the new rules, and the final checks; added the cut order for the Friday deadline. | D-046 to D-070 | tasks.md (Change Log; Cut order; Phases 8 to 13, T078 to T135; Dependencies, Parallel examples, Implementation strategy extended) | 58 tasks added (T078 to T135); T001 to T077 kept unchanged as history; T070 still open, repeated by T094 and T132 | pending |
+| 2026-12-02 | Open points closed, rework phase and release-1 task list: appended Phases 8 to 13 for the D-055 rework (first), scope on screen and admin memberships, rich content, attachments, import and export under the new rules, and the final checks; added the cut order for the Friday deadline. | D-046 to D-070 | tasks.md (Change Log; Cut order; Phases 8 to 13, T078 to T135; Dependencies, Parallel examples, Implementation strategy extended) | 58 tasks added (T078 to T135); T001 to T077 kept unchanged as history; T070 still open, repeated by T094 and T132 | 0b1ad73 |
 
 ## Cut order (deadline, D-069)
 

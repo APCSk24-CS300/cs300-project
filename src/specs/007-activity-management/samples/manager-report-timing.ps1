@@ -18,8 +18,8 @@ $ErrorActionPreference = 'Stop'
 $failed = $false
 
 $login = Invoke-RestMethod -Method Post -Uri "$BaseUrl/auth/login" -ContentType 'application/json' -Body (@{ email = $Email; password = $Password } | ConvertTo-Json)
-$token = $login.data.accessToken
-if (-not $token) { throw 'Sign-in did not return an access token. Check the email and password, and that the server is running.' }
+$token = $login.data.token
+if (-not $token) { throw 'Sign-in did not return a token. Check the email and password, and that the server is running.' }
 $headers = @{ Authorization = "Bearer $token" }
 
 $orgs = (Invoke-RestMethod -Uri "$BaseUrl/manager/organizations" -Headers $headers).data.items

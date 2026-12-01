@@ -206,3 +206,7 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 ## D-042 The breakdown of the registrations report also carries attendance and verified counts
 
 - **Decision**: each per-activity row has `attended`, `absent` and `verified` besides the three registration counts (optional integers in the contract), because the CSV and PDF of that area show them and must equal the screen. The department and activity scopes both return one row per activity (a single row for one activity), so an export is never empty for a valid activity.
+
+## D-043 The shared database pool gets an error listener (change to shared code)
+
+- **Decision**: `src/server/src/connections/db.ts` registers `pool.on('error', ...)` that logs the message. Found in the real-mode run (T070): stopping the database ended the whole server process, because an idle pooled client that loses its connection emits `error` on the pool and nobody listened. The export-failure check (UC-20 A7: "stop the database and export again") needs a server that survives, and the same crash would hit every group on any database restart. Three lines plus one unit test (`tests/unit/DbConnection.test.ts`); no other behaviour changes. Listed in `pr-notes.md` under changes to shared code. The AI pool (`aiDb.ts`, another group, created lazily) has the same gap and was left alone.

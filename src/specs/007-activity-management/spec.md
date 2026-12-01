@@ -33,6 +33,10 @@
 | 2026-12-02 | Analyze fix D1: The "Total new operations: 23" line of the contract plan marked superseded. | - | contracts/manager-api.md | None | 63eab54 |
 | 2026-12-02 | Analyze fix A1: summary.label format defined in T095. | D-081 | tasks.md (T095); decisions.md (D-081) | T095 changed | 63eab54 |
 | 2026-12-02 | Analyze fix P1: Plan notes that T094 and T132 need the user present. | - | plan.md (Amendment) | None | 63eab54 |
+| 2026-12-02 | Analyze re-run fix N1: Contract task T115 now also documents 409 `ATTACHMENT_IN_USE`, 409 `INVALID_STATE` on upload and delete, and inline images on the student download. | D-073, D-077, D-079 | tasks.md (T115) | T115 changed | pending |
+| 2026-12-02 | Analyze re-run fix N2: Implementation tasks carry the attachment rules: T122 (status rule, in-use refusal, inline images for students), T123 (inline images out of `files`), T125 (MSW handlers mirror the rules). | D-073, D-077, D-079 | tasks.md (T122, T123, T125) | T122, T123, T125 changed | pending |
+| 2026-12-02 | Analyze re-run fix N4: Rich-document vectors include an image that references a deleted attachment (refused on save). | D-079 | tasks.md (T105) | T105 changed | pending |
+| 2026-12-02 | Analyze re-run fix N5: Checklist note records the open [NEEDS INPUT] marker of D-075 in the spec assumptions. | D-075 | checklists/requirements.md (Notes) | None | pending |
 
 ## Overview
 

@@ -258,7 +258,7 @@ The already-built user list, create-account wizard, role-permissions panel and f
 
 ## API Gaps
 
-Contract: `docs/api/openapi.yaml` v1.2.0 already defines every `/admin/*` operation used here (users, roles, permissions, faculties, activity-categories, score-criteria with policy versions, imports, audit-logs, reports). Per the constitution, each entry below is resolved by updating `openapi.yaml` and `openapi-changes.md` FIRST (with a version bump), then the server, then the client, and becomes a backend task in this feature. Entries marked *verify* are suspected from reading the contract and MUST be confirmed during planning.
+Contract: `docs/api/openapi.yaml` v1.2.0 already defined the `/admin/*` operations used here, and this feature raises it to 1.4.0 (see `openapi-changes.md`; the only new operation is `GET /admin/semesters`) (users, roles, permissions, faculties, activity-categories, score-criteria with policy versions, imports, audit-logs, reports). Per the constitution, each entry below is resolved by updating `openapi.yaml` and `openapi-changes.md` FIRST (with a version bump), then the server, then the client, and becomes a backend task in this feature. Entries marked *verify* are suspected from reading the contract and MUST be confirmed during planning.
 
 | ID | Gap | Proposed handling |
 |---|---|---|

@@ -54,6 +54,8 @@ All Technical Context unknowns are resolved below. Each entry: Decision, Rationa
 | `/admin/activity-categories*`, `/admin/score-criteria*`, imports for `score-criteria` and `activity-categories` | `criteria.manage` |
 | `/admin/audit-logs` | `audit.read` |
 | `/admin/reports/*` | `reports.view` |
+| `/admin/semesters` (read-only lookup) | `criteria.manage` or `reports.view` |
+| `/admin/organizations` (read-only list) | `users.manage` or `reports.view` |
 
 An import is authorized by the permission of its `resource`. All five codes are protected from removal on the administrator role (spec FR-005).
 

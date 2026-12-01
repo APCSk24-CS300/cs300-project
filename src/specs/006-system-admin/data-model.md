@@ -89,3 +89,7 @@ Computed on request from `Activity`, `Registration`, `Participation`/`Attendance
 ## Migration pre-flight and idempotency
 
 `admin_schema.sql` runs in one transaction. Before changing anything it checks and stops with a readable list if: any user has more than one role; any category name differs only by case or spaces; any two existing `"ScoringPolicyVersion"` rows share the same `(criterion_id, semester_id, activation_at)` (the seeded versions are checked, so the new unique constraint cannot fail half-way). Every `ALTER`/`CREATE` uses `IF NOT EXISTS` or a `pg_constraint`/`pg_trigger` existence check, so running it twice changes nothing. It inserts new permission codes with `ON CONFLICT DO NOTHING` and grants them with an existence check. `admin_schema_test.sql` (manual, never run by Docker) checks: single-role index, versions default to 1, audit update/delete is rejected, the administrator role has all five protected codes and student/manager have none.
+
+## Read-only lookups (D-021)
+
+`"Semester"` (`semester_id`, `quarter_academic_year`, `starts_at`, `ends_at`) and `"Organization"` (`organization_id`, `name`, `type`, `is_active`) are only read, for the semester and organization selects. No column or migration changes; the database type `faculty` is exposed as `faculty_unit`.

@@ -6,7 +6,7 @@
 
 ## Summary
 
-Build the full administrator area end to end. `docs/api/openapi.yaml` v1.2.0 already defines every `/admin/*` operation, so the work is mostly (1) a small contract update first, (2) one additive database migration, (3) a new `/api/v1/admin/*` surface in `src/server` that does not exist yet, and (4) extending the existing client `admin-users` feature plus two new screens (System Configuration, System Reports) and a small audit-trail view.
+Build the full administrator area end to end. `docs/api/openapi.yaml` v1.2.0 already defined the `/admin/*` operations (this feature raises it to 1.4.0 with `GET /admin/semesters`), so the work is mostly (1) a small contract update first, (2) one additive database migration, (3) a new `/api/v1/admin/*` surface in `src/server` that does not exist yet, and (4) extending the existing client `admin-users` feature plus two new screens (System Configuration, System Reports) and a small audit-trail view.
 
 Approach, in this order (constitution Principle II):
 
@@ -29,6 +29,8 @@ Approach, in this order (constitution Principle II):
 **Target Platform**: Docker Compose (server :8080, pgvector Postgres :5432) and a Next.js client calling it through the same-origin `/api/backend/[...path]` forwarder.
 
 **Project Type**: Web application (client + server + database) in one repository.
+
+**Lookups (D-021)**: read-only `AdminLookup*` repository, service, controller and routes serve `GET /admin/semesters` and `GET /admin/organizations`; either of two permissions opens each (`anyPermission` in `RequireAdminAccess`), and the client selects use them instead of typed ids.
 
 **Forwarder allowlist**: every new endpoint the client calls in real mode MUST be added to `C/src/libs/backend-path.ts` (the `/api/backend` forwarder refuses anything else with 404); a test scans the admin services for every `/admin/...` path.
 

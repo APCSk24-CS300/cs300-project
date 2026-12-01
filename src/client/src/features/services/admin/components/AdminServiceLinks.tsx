@@ -28,7 +28,7 @@ type Banner = { tone: "success" | "error"; text: string; reload?: boolean } | nu
 
 export const ADMIN_CONTENT = {
   title: "Service Links",
-  description: "Links shown in University Services. Deactivated links are hidden from users but kept here.",
+  description: "Links shown in University Links. Deactivated links are hidden from users but kept here.",
   add: "Add service",
   stale: toUserMessage(new ApiError({ status: 412, code: "PRECONDITION_FAILED" }), "manageServiceLink"),
   reload: "Reload",
@@ -57,7 +57,7 @@ function bannerFor(error: unknown): Banner {
  * Service-link administration (BR-ADM-01, spec 004 US3): every link with its status; add and edit in a
  * dialog, deactivate after confirmation (FR-015), reactivate.
  */
-export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
+export function AdminServiceLinks({ service, embedded = false }: { service?: AdminHubService; embedded?: boolean }) {
   const links = useAdminServiceLinks(service);
   const { user } = useAuth();
   // Wiring rule: the component that runs mutations owns useForbidden; the read hook reports "forbidden".
@@ -173,24 +173,28 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
     },
   ];
 
+  const addButton =
+    links.status === "ready" ? (
+      <Button
+        onClick={() => {
+          setBanner(null);
+          setMode({ kind: "add" });
+        }}
+      >
+        {ADMIN_CONTENT.add}
+      </Button>
+    ) : undefined;
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={ADMIN_CONTENT.title}
-        description={ADMIN_CONTENT.description}
-        actions={
-          links.status === "ready" ? (
-            <Button
-              onClick={() => {
-                setBanner(null);
-                setMode({ kind: "add" });
-              }}
-            >
-              {ADMIN_CONTENT.add}
-            </Button>
-          ) : undefined
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-text-muted">{ADMIN_CONTENT.description}</p>
+          {addButton}
+        </div>
+      ) : (
+        <PageHeader title={ADMIN_CONTENT.title} description={ADMIN_CONTENT.description} actions={addButton} />
+      )}
 
       {banner ? (
         <Alert variant={banner.tone}>
@@ -257,7 +261,7 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
           if (link) void run(link, () => links.deactivate(link), (l) => `“${l.name}” is now hidden from the hub.`);
         }}
       >
-        It disappears from University Services for every user. The link is kept here and can be reactivated.
+        It disappears from University Links for every user. The link is kept here and can be reactivated.
       </ConfirmDialog>
     </div>
   );

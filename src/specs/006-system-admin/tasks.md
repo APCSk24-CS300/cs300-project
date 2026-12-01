@@ -256,6 +256,7 @@ description: "Task list for System Administration (UC-29, UC-30, UC-31)"
 - [X] T093 Replace the typed inputs in the reports filters (`ReportsView`) and the rule-version form (`CriteriaSection`); the user list filters have no semester or organization input and the `listUsers` contract has none, so they are unchanged
 - [X] T094 Tests for each select: loading, empty, error with retry, `403`, `401` and `axe` (`LookupSelect.test.tsx`), contract-validated handler tests (`admin-lookups.test.ts`), and the screens' tests updated to pick from the selects
 - [X] T095 Open the category and criterion edit forms in a modal pop-up, and add the missing criterion edit (name and description), with tests (D-022)
+- [X] T096 Merge the "Service Links" and "University Services" navigation items into one "University Links" page with in-page management for administrators (D-023)
 
 ---
 

@@ -18,15 +18,15 @@ describe("navigation", () => {
   it("lists exactly the FR-024 items, with only built pages available", () => {
     expect(NAVIGATION.student.map((i) => i.label)).toEqual([
       "Dashboard", "Activities", "DRS Management", "My Registrations",
-      "Calendar", "AI Student Assistant", "University Services", "Profile",
+      "Calendar", "AI Student Assistant", "University Links", "Profile",
     ]);
     expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
       "Dashboard", "Activity Management", "Registration Management",
-      "Attendance and Results", "Appeals", "Reports", "University Services", "Profile",
+      "Attendance and Results", "Appeals", "Reports", "University Links", "Profile",
     ]);
     expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
-      "Dashboard", "User Management", "Service Links", "Activity Categories",
-      "System Configuration", "Reports and Analytics", "Audit Logs", "University Services", "Profile",
+      "Dashboard", "User Management", "Activity Categories",
+      "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile",
     ]);
     const available = Object.values(NAVIGATION)
       .flat()
@@ -34,7 +34,7 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/admin/services", "/admin/audit-logs", "/admin/configuration", "/admin/reports", "/manager/dashboard", "/student/dashboard",
+        "/admin/dashboard", "/admin/users", "/admin/audit-logs", "/admin/configuration", "/admin/reports", "/manager/dashboard", "/student/dashboard",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

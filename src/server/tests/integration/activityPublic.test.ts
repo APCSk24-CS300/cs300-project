@@ -76,3 +76,8 @@ test('the word landing is never read as an activity id', async () => {
 	const res = await fetch(`${base}/activities/landing`, { headers: auth('S1') });
 	assert.equal(res.status, 404);
 });
+
+test('a visitor without a token is not given a 401 for the landing path (it stays another group\'s public route)', async () => {
+	const res = await fetch(`${base}/activities/landing`);
+	assert.equal(res.status, 404);
+});

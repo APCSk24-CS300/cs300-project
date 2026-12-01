@@ -11,9 +11,8 @@ import { HTTPMethod } from '../enums/HTTPMethod.ts';
  */
 export function createActivityPublicRoute(controller: ActivityPublicController, access: AdminAccess): Router {
 	const router: Router = Router();
-	router.all('/:activityId', access.method([HTTPMethod.GET]), ...access.authenticated, (req: Request, res: Response, next) => {
-		if (req.params.activityId === 'landing') return next('route');
-		return controller.get(req, res);
-	});
+	// `landing` is skipped before any auth check, so a public visitor never gets a 401 from this route.
+	router.all('/:activityId', (req: Request, _res: Response, next) => (req.params.activityId === 'landing' ? next('router') : next()));
+	router.all('/:activityId', access.method([HTTPMethod.GET]), ...access.authenticated, (req: Request, res: Response) => controller.get(req, res));
 	return router;
 }

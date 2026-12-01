@@ -11,7 +11,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Analyze fixes applied (C1, C2, I1, U1 to U6, I2, I3, I4, D1, A1, P1). | D-071 to D-081 | decisions.md (D-071 to D-081; D-046, D-052, D-064 headings marked) | See the spec.md rows "Analyze fix ..." | 63eab54 |
 | 2026-12-02 | Correction: D-062 cites T089 for its audit test; the right references are T082 and T083 (see D-080). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-080 | decisions.md (D-080) | None | 63eab54 |
 | 2026-12-02 | Final analyze fixes: provisional parent mapping (D-082) and parent shown on the admin screen (D-083). | D-082, D-083 | decisions.md (D-082, D-083; D-075 heading marked) | See the spec.md rows "Final analyze fix ..." | 08a94e9 |
-| 2026-12-03 | Correction: D-062 says the audit marker is in `details.actorScope`; `AuditLog` has no such column, so it is in `after_values.actorScope` (see D-084). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-084 | decisions.md (D-084) | None | pending |
+| 2026-12-03 | Correction: D-062 says the audit marker is in `details.actorScope`; `AuditLog` has no such column, so it is in `after_values.actorScope` (see D-084). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-084 | decisions.md (D-084) | None | 5bf2f23 |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 

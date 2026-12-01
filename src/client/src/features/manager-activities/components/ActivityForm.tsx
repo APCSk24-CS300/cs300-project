@@ -12,7 +12,9 @@ import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Select } from "@/components/ui/Select";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { UnsavedChangesDialog } from "@/components/ui/UnsavedChangesDialog";
 import { inputClasses, TextInput } from "@/components/ui/TextInput";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
@@ -58,7 +60,8 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
     defaultValues: activity ? toFormValues(activity.activity) : emptyForm(),
     resolver: zodResolver(activityFormSchema) as unknown as Resolver<ActivityFormValues>,
   });
-  const { register, control, handleSubmit, setError, setValue, getValues, formState: { errors } } = form;
+  const { register, control, handleSubmit, setError, setValue, getValues, reset, formState: { errors, isDirty } } = form;
+  const guard = useUnsavedChangesGuard(isDirty && !readOnly);
   const knownOrganizations = lookups.data?.organizations;
   // A manager of one organization does not have to choose it.
   useEffect(() => {
@@ -77,6 +80,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
         ? await managerActivityService.update(activity.activity.activityId, { ...toPayload(values), ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, activity.version)
         : await managerActivityService.create(toCreateInput(values));
       setAsk(null);
+      reset(values); // saved: nothing is unsaved any more, so leaving is not blocked
       onSaved(saved, !activity);
     } catch (error) {
       setAsk(null);
@@ -124,6 +128,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
           ) : null}
         </Alert>
       ) : null}
+      <UnsavedChangesDialog open={guard.open} onStay={guard.stay} onLeave={guard.leave} />
       {readOnly ? <Alert variant="info">This activity is shown read-only: you cannot change it.</Alert> : null}
 
       <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">

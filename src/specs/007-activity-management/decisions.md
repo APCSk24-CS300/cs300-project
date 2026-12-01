@@ -230,3 +230,7 @@ The tasks name phases and user stories, not FR numbers, so the map is recorded h
 | SC-009 | `NEXT_PUBLIC_API_MODE` only; MSW handlers mirror the server | `backend-path.test.ts` scan, contract-validated handler tests; the manual run is T070 (open for the browser part) |
 
 Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` and `GET /activities/{activityId}` are all in the server routes (route-coverage scan), in the MSW handlers (path check) and in the matrix. No gap found.
+
+## D-045 Unsaved-changes warning on the activity form
+
+- **Decision** (user request, 2026-12-02): while the activity form (create or edit) has unsaved changes, leaving the page shows a dialog "Unsaved changes" with **Continue editing** (default, also Escape) and **Cancel changes and leave**. It covers clicks on in-app links, the browser back button and closing or reloading the tab (the browser's own prompt). It is a shared hook `hooks/useUnsavedChangesGuard.ts` plus `components/ui/UnsavedChangesDialog.tsx`, so other forms can adopt it later; only `ActivityForm` uses it now. After a successful save the form is reset, so a save that navigates is never blocked. Buttons and `router.push` calls the page makes itself are not intercepted.

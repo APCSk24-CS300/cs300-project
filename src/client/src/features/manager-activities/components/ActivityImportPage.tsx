@@ -108,17 +108,22 @@ export function ActivityImportPage() {
       {step.kind === "upload" ? (
         <SurfaceCard className="p-6">
           <form onSubmit={upload} noValidate aria-label="Upload an activity file" className="flex flex-col gap-4">
-            <p className="text-sm text-text-muted">
+            <p className="text-[15px] leading-relaxed text-text-muted">
               One row is one activity with one session. Every row is checked with the same rules as a new activity, and you review the result before anything is created. Imported activities are drafts.
             </p>
-            <FormField label="File (CSV or XLSX)" required error={fileError} hint="Up to 2 MB and 5,000 rows. List values are separated by semicolons.">
-              <TextInput ref={fileInput} type="file" accept=".csv,.xlsx" className="h-auto py-2" />
+            <FormField label="File (CSV or XLSX)" size="comfortable" required error={fileError} hint="Up to 2 MB and 5,000 rows. List values are separated by semicolons.">
+              <TextInput
+                ref={fileInput}
+                type="file"
+                accept=".csv,.xlsx"
+                className="h-auto py-2.5 file:mr-3 file:rounded-pill file:border-0 file:bg-surface-muted file:px-4 file:py-2 file:text-sm file:font-semibold file:text-heading hover:file:bg-divider"
+              />
             </FormField>
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={pending !== null}>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button type="submit" isLoading={pending === "upload"} disabled={pending !== null}>
                 {pending === "upload" ? "Checking the file…" : "Check the file"}
               </Button>
-              <Button type="button" variant="outline" disabled={pending !== null} onClick={() => void template()}>
+              <Button type="button" variant="outline" isLoading={pending === "template"} disabled={pending !== null} onClick={() => void template()}>
                 {pending === "template" ? "Preparing…" : "Download the template"}
               </Button>
               <Button href="/manager/activities" variant="ghost">
@@ -131,15 +136,17 @@ export function ActivityImportPage() {
 
       {step.kind === "review" ? (
         <section aria-label="Review" className="flex flex-col gap-4">
-          <p role="status" className="text-sm font-medium text-heading">
-            {step.session.fileName}: {step.session.totalRows} rows, {step.session.validRows} valid, {step.session.invalidRows} rejected. Rejected rows are not created.
-          </p>
+          <SurfaceCard className="p-5">
+            <p role="status" className="text-[15px] font-medium text-heading">
+              {step.session.fileName}: {step.session.totalRows} rows, {step.session.validRows} valid, {step.session.invalidRows} rejected. Rejected rows are not created.
+            </p>
+          </SurfaceCard>
           <DataTable caption="Rows of the file" columns={COLUMNS} rows={step.session.rows} rowKey={(r) => String(r.rowNumber)} empty={<p className="p-4 text-sm">The file has no rows.</p>} />
           <div className="flex flex-wrap gap-3">
-            <Button type="button" disabled={pending !== null || step.session.validRows === 0} onClick={() => setConfirming(true)}>
+            <Button type="button" isLoading={pending === "confirm"} disabled={pending !== null || step.session.validRows === 0} onClick={() => setConfirming(true)}>
               {pending === "confirm" ? "Creating…" : `Create ${step.session.validRows} drafts`}
             </Button>
-            <Button type="button" variant="outline" disabled={pending !== null} onClick={() => void cancel()}>
+            <Button type="button" variant="outline" isLoading={pending === "cancel"} disabled={pending !== null} onClick={() => void cancel()}>
               Cancel import
             </Button>
           </div>

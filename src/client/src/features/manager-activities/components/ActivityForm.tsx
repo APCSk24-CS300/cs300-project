@@ -134,20 +134,20 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
       <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Basics</h2>
-          <FormField label="Title" required error={err("title")}>
+          <FormField label="Title" size="comfortable" required error={err("title")}>
             <TextInput {...register("title")} maxLength={200} />
           </FormField>
-          <FormField label="Description" hint="Required before the activity is published." error={err("description")}>
+          <FormField label="Description" size="comfortable" hint="Required before the activity is published." error={err("description")}>
             <textarea {...register("description")} rows={4} className={`${inputClasses} h-auto py-3`} />
           </FormField>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Organization" required error={err("organizationId")}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Organization" size="comfortable" required error={err("organizationId")}>
               <Select {...register("organizationId")} disabled={editing || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: o.name }))} placeholder="Choose" />
             </FormField>
-            <FormField label="Category" error={err("categoryId")}>
+            <FormField label="Category" size="comfortable" error={err("categoryId")}>
               <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder="Choose" />
             </FormField>
-            <FormField label="Specialized topic" error={err("topic")}>
+            <FormField label="Specialized topic" size="comfortable" error={err("topic")} className="sm:col-start-1">
               <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: TOPIC_LABEL[v] }))} />
             </FormField>
           </div>
@@ -156,14 +156,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Semesters and scoring</h2>
           <p className="text-sm text-text-muted">An activity may span one or two consecutive semesters; training scores are awarded in one of them.</p>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <FormField label="Semester" error={err("semesterId")}>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <FormField label="Semester" size="comfortable" error={err("semesterId")}>
               <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
             </FormField>
-            <FormField label="Second semester" hint="Optional, the next one." error={err("secondSemesterId")}>
+            <FormField label="Second semester" size="comfortable" hint="Optional, the next one." error={err("secondSemesterId")}>
               <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="None" />
             </FormField>
-            <FormField label="Scoring semester" error={err("scoringSemesterId")}>
+            <FormField label="Scoring semester" size="comfortable" error={err("scoringSemesterId")}>
               <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
             </FormField>
           </div>
@@ -171,16 +171,16 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Who can take part</h2>
-          <FormField label="Enrollment year" hint="Years such as 2024, separated by commas. Empty means every year." error={err("enrollmentYears")}>
+          <FormField label="Enrollment year" size="comfortable" hint="Years such as 2024, separated by commas. Empty means every year." error={err("enrollmentYears")}>
             <TextInput {...register("enrollmentYears")} inputMode="numeric" placeholder="2024, 2025" />
           </FormField>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-heading">Faculties</legend>
+            <legend className="text-[15px] font-semibold text-heading">Faculties</legend>
             <p className="text-sm text-text-muted">None selected means every faculty.</p>
             <div className="flex flex-wrap gap-4">
               {faculties.map((f) => (
-                <label key={f.facultyId} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" value={f.facultyId} {...register("facultyIds")} />
+                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+                  <input type="checkbox" className="size-4 accent-primary" value={f.facultyId} {...register("facultyIds")} />
                   {f.name}
                 </label>
               ))}
@@ -192,10 +192,10 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Registration and capacity</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Registration opens (Vietnam time)" error={err("registrationOpensAt")}>
+            <FormField label="Registration opens (Vietnam time)" size="comfortable" error={err("registrationOpensAt")}>
               <TextInput type="datetime-local" {...register("registrationOpensAt")} />
             </FormField>
-            <FormField label="Registration closes (Vietnam time)" error={err("registrationClosesAt")}>
+            <FormField label="Registration closes (Vietnam time)" size="comfortable" error={err("registrationClosesAt")}>
               <TextInput type="datetime-local" {...register("registrationClosesAt")} />
             </FormField>
           </div>
@@ -204,16 +204,16 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
             <strong className="text-heading">{activity ? vnDateTime(activity.activity.cancellationDeadline) : "calculated after you add a session"}</strong>. It is set by the system 72 hours before the first session and cannot be edited.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Capacity" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
+            <FormField label="Capacity" size="comfortable" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
               <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
             </FormField>
-            <label className="flex items-center gap-2 self-end pb-3 text-sm">
-              <input type="checkbox" {...register("unlimited")} />
+            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[15px] text-text">
+              <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
               Unlimited capacity
             </label>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
+          <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
             Enable a waiting list {sessionCount > 1 ? "(only available with one session)" : ""}
           </label>
           {err("waitlistEnabled") ? <p className="text-sm text-danger">{err("waitlistEnabled")}</p> : null}
@@ -229,44 +229,51 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
           {err("sessions") ? <p className="text-sm text-danger">{err("sessions")}</p> : null}
           {sessions.fields.length === 0 ? <p className="text-sm text-text-muted">No sessions yet. Add a session to set when and where the activity takes place.</p> : null}
           {sessions.fields.map((field, i) => (
-            <fieldset key={field.id} className="flex flex-col gap-3 rounded-xl border border-divider p-4">
+            <fieldset key={field.id} className="flex flex-col gap-3 rounded-xl border border-divider bg-surface-muted/30 p-4">
               <legend className="px-1 text-sm font-semibold text-heading">Session {i + 1}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label="Starts (Vietnam time)" error={sessionErr(i, "startsAt")}>
+                <FormField label="Starts (Vietnam time)" size="comfortable" error={sessionErr(i, "startsAt")}>
                   <TextInput type="datetime-local" {...register(`sessions.${i}.startsAt` as const)} />
                 </FormField>
-                <FormField label="Ends (Vietnam time)" error={sessionErr(i, "endsAt")}>
+                <FormField label="Ends (Vietnam time)" size="comfortable" error={sessionErr(i, "endsAt")}>
                   <TextInput type="datetime-local" {...register(`sessions.${i}.endsAt` as const)} />
                 </FormField>
-                <FormField label="Access" error={sessionErr(i, "accessMode")}>
+                <FormField label="Access" size="comfortable" error={sessionErr(i, "accessMode")}>
                   <Select {...register(`sessions.${i}.accessMode` as const)} options={(Object.keys(ACCESS_LABEL) as AccessMode[]).map((v) => ({ value: v, label: ACCESS_LABEL[v] }))} />
                 </FormField>
-                <FormField label="Session capacity" hint="Optional." error={sessionErr(i, "capacity")}>
+                <FormField label="Session capacity" size="comfortable" hint="Optional." error={sessionErr(i, "capacity")}>
                   <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
                 </FormField>
-                <FormField label="Location" hint="Needed for offline and hybrid sessions." error={sessionErr(i, "location")}>
+                <FormField label="Location" size="comfortable" hint="Needed for offline and hybrid sessions." error={sessionErr(i, "location")}>
                   <TextInput {...register(`sessions.${i}.location` as const)} />
                 </FormField>
-                <FormField label="Access link" hint="Needed for online and hybrid sessions." error={sessionErr(i, "accessLink")}>
+                <FormField label="Access link" size="comfortable" hint="Needed for online and hybrid sessions." error={sessionErr(i, "accessLink")}>
                   <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
                 </FormField>
               </div>
               <div>
-                <Button type="button" variant="outline" size="sm" onClick={() => sessions.remove(i)} aria-label={`Remove session ${i + 1}`}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+                  onClick={() => sessions.remove(i)}
+                  aria-label={`Remove session ${i + 1}`}
+                >
                   Remove session
                 </Button>
               </div>
             </fieldset>
           ))}
-          <FormField label="Minimum attended sessions" hint="Between 1 and the number of sessions; needed for the training score." error={err("minAttendedSessions")}>
+          <FormField label="Minimum attended sessions" size="comfortable" hint="Between 1 and the number of sessions; needed for the training score." error={err("minAttendedSessions")}>
             <TextInput {...register("minAttendedSessions")} inputMode="numeric" className="max-w-40" />
           </FormField>
         </SurfaceCard>
       </fieldset>
 
       {readOnly ? null : (
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={pending}>
+        <div className="flex flex-wrap gap-3 border-t border-divider pt-4">
+          <Button type="submit" isLoading={pending} disabled={pending}>
             {pending ? "Saving…" : editing ? "Save changes" : "Save draft"}
           </Button>
           <Button href="/manager/activities" variant="outline">

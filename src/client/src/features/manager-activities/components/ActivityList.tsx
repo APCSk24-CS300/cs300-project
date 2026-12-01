@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { FormField } from "@/components/ui/FormField";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -40,9 +42,9 @@ export function ActivityList() {
     },
     { key: "organization", header: "Organization", cell: (a) => a.organizationName },
     { key: "status", header: "Status", className: "whitespace-nowrap", cell: (a) => <StatusBadge status={a.status} /> },
-    { key: "starts", header: "First session", className: "whitespace-nowrap", cell: (a) => vnDateTime(a.startsAt) },
-    { key: "seats", header: "Confirmed / capacity", className: "whitespace-nowrap tabular-nums", cell: (a) => seats(a.confirmedCount, a.capacity) },
-    { key: "access", header: "Your access", className: "whitespace-nowrap", cell: (a) => (a.canManage ? "You manage this" : "View only") },
+    { key: "starts", header: "First session", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (a) => vnDateTime(a.startsAt) },
+    { key: "seats", header: "Confirmed / capacity", className: "text-right whitespace-nowrap tabular-nums", cell: (a) => seats(a.confirmedCount, a.capacity) },
+    { key: "access", header: "Your access", className: "whitespace-nowrap text-text-muted", cell: (a) => (a.canManage ? "You manage this" : "View only") },
   ];
 
   const filtered = status !== "" || search !== "";
@@ -50,37 +52,38 @@ export function ActivityList() {
 
   return (
     <section aria-label="Activities" className="flex flex-col gap-4">
-      <form
-        role="search"
-        aria-label="Filter activities"
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setPage(1);
-          setSearch(typed.trim());
-        }}
-      >
-        <label className="flex flex-col gap-1 text-sm font-medium text-heading">
-          Search by title
-          <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} className="h-10 w-64" maxLength={100} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-heading">
-          Status
-          <Select
-            value={status}
-            onChange={(e) => {
-              setPage(1);
-              setStatus(e.target.value as ActivityStatus | "");
-            }}
-            options={STATUS_OPTIONS}
-            placeholder="All statuses"
-            className="h-10 w-48"
-          />
-        </label>
-        <Button type="submit" variant="outline" size="sm">
-          Search
-        </Button>
-      </form>
+      <FilterBar className="sm:items-end">
+        <form
+          role="search"
+          aria-label="Filter activities"
+          className="flex w-full flex-col gap-4 sm:flex-row sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setSearch(typed.trim());
+          }}
+        >
+          <div className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr]">
+            <FormField label="Search by title" size="comfortable" hideRequirementBadge>
+              <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search activities…" maxLength={100} />
+            </FormField>
+            <FormField label="Status" size="comfortable" hideRequirementBadge>
+              <Select
+                value={status}
+                onChange={(e) => {
+                  setPage(1);
+                  setStatus(e.target.value as ActivityStatus | "");
+                }}
+                options={STATUS_OPTIONS}
+                placeholder="All statuses"
+              />
+            </FormField>
+          </div>
+          <Button type="submit" variant="outline" size="sm" className="shrink-0 self-start sm:self-end">
+            Search
+          </Button>
+        </form>
+      </FilterBar>
       <DataTable
         caption="Activities"
         columns={columns}

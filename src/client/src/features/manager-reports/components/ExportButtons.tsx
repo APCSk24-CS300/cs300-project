@@ -43,10 +43,10 @@ export function ExportButtons({ area, query }: Props) {
   return (
     <div className="flex flex-col gap-2" aria-label="Export this report" role="group">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" disabled={pending !== null} onClick={() => void run("csv")}>
+        <Button type="button" variant="outline" size="sm" isLoading={pending === "csv"} disabled={pending !== null} onClick={() => void run("csv")}>
           {pending === "csv" ? "Preparing CSV…" : "Download CSV"}
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={pending !== null} onClick={() => void run("pdf")}>
+        <Button type="button" variant="outline" size="sm" isLoading={pending === "pdf"} disabled={pending !== null} onClick={() => void run("pdf")}>
           {pending === "pdf" ? "Preparing PDF…" : "Download PDF"}
         </Button>
       </div>

@@ -98,14 +98,14 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
         <SurfaceCard className="p-6">
           <form onSubmit={submit} noValidate aria-label="New announcement" className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold text-heading">New announcement</h2>
-            <FormField label="Title" required error={errors.title}>
+            <FormField label="Title" size="comfortable" required error={errors.title}>
               <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} />
             </FormField>
-            <FormField label="Message" required error={errors.message}>
+            <FormField label="Message" size="comfortable" required error={errors.message}>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={5000} disabled={pending} className={`${inputClasses} h-auto py-3`} />
             </FormField>
             <div>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" isLoading={pending} disabled={pending}>
                 {pending ? "Publishing…" : "Publish announcement"}
               </Button>
             </div>
@@ -140,13 +140,13 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
           <>
             <ul className="flex flex-col gap-3">
               {list.data.items.map((a) => (
-                <li key={a.announcementId} className="rounded-xl border border-divider bg-surface p-4">
-                  <h3 className="font-semibold text-heading">{a.title}</h3>
-                  <p className="text-xs text-text-muted">
+                <li key={a.announcementId} className="rounded-lg border border-divider bg-surface p-5 shadow-xs">
+                  <h3 className="text-base font-semibold text-heading">{a.title}</h3>
+                  <p className="mt-0.5 text-[13px] text-text-muted tabular-nums">
                     {vnDateTime(a.publishedAt)}
                     {a.authorName ? ` · ${a.authorName}` : ""}
                   </p>
-                  <p className="mt-2 whitespace-pre-wrap text-sm">{a.message}</p>
+                  <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-text">{a.message}</p>
                 </li>
               ))}
             </ul>

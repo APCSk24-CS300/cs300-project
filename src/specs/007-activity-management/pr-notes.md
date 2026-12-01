@@ -93,3 +93,17 @@ Setup: `docker compose stop server`, `rm`, removed only the `myhcmus_node_module
 **Test data left in the local database**: 6 activities titled `E2E ...` (3 imported drafts, 3 created through the API, of which one is completed and one cancelled) and their audit rows, and two deactivated temporary managers `TMP-M2` and `TMP-M3` (audit rows reference them, so they were deactivated, not deleted).
 
 **What is NOT done, so T070 stays open**: the screen walk-through in a browser in real mode (UC-18, UC-19, UC-20 pages, the CSV opened in a spreadsheet, the PDF read by eye) and the two stopwatch measurements, SC-001 (create, save and publish a valid activity in under 5 minutes) and SC-010 (review and confirm 100 valid import rows in under 3 minutes), which need a person at the screen. No push until the user records those results or a written exception in `decisions.md` (D-020).
+
+## PR summary (T075)
+
+**What was done**: manager area for activities (UC-18 including CSV/XLSX import, UC-19 announcements, UC-20 reports with CSV and PDF export), full stack: contract 1.5.0 (25 operations), migration, server, client (real and MSW mock), specs.
+
+**DB changes** (`src/db/activity_schema.sql`, idempotent, run last by `docker-init/00-myhcmus.sh`): new Activity and ActivitySchedule columns, nullable capacity and draft fields (conditional CHECK), `ActivityEligibleYear`, a unique index on notifications (one notice per person per announcement), the widened ImportSession check, report indexes, and the permission `activity.reports.view` granted to `manager` only. Applied twice to the Docker database with `activity_schema_test.sql` passing.
+
+**New dependency**: `pdfkit` 0.21.0 and the Noto Sans font files with the OFL licence in `src/server/assets/fonts`. **Docker**: remove the `myhcmus_node_modules` volume once (`docker volume rm`, never `down -v`) and run `docker compose up --build`. No new environment variables.
+
+**Changes to other groups' code (minimal)**: `RequireAdminAccess.ts` exports an alias; `AdminImportController.ts` refuses manager `activities` import sessions with 403 on GET, confirm and cancel (D-015, D-036); `connections/db.ts` gets a pool `error` listener so a lost database connection no longer ends the process (D-043); client `libs/api-client.ts` (new error codes, `body` on `ApiError`), the backend forwarder (`content-disposition`) and `libs/navigation.ts`. The admin reports view and the registration and landing code were not edited.
+
+**Known limits**: mock-mode PDF is one fixed sample page; the one-activity scope report returns one row for that activity; disabled users with a still-valid token (KG-01 from 006) is unchanged; `GET /activities/landing` stays another group's route (404 until they add it); the AI pool (`aiDb.ts`) has no error listener either.
+
+**Open before any push (D-020)**: T070 browser walk-through and the SC-001 and SC-010 stopwatch measurements. The branch has not been pushed.

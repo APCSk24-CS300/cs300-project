@@ -210,3 +210,23 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 ## D-043 The shared database pool gets an error listener (change to shared code)
 
 - **Decision**: `src/server/src/connections/db.ts` registers `pool.on('error', ...)` that logs the message. Found in the real-mode run (T070): stopping the database ended the whole server process, because an idle pooled client that loses its connection emits `error` on the pool and nobody listened. The export-failure check (UC-20 A7: "stop the database and export again") needs a server that survives, and the same crash would hit every group on any database restart. Three lines plus one unit test (`tests/unit/DbConnection.test.ts`); no other behaviour changes. Listed in `pr-notes.md` under changes to shared code. The AI pool (`aiDb.ts`, another group, created lazily) has the same gap and was left alone.
+
+## D-044 Hand consistency pass (T076): requirement to task and test map
+
+The tasks name phases and user stories, not FR numbers, so the map is recorded here.
+
+| Requirement | Where it is built | Where it is tested |
+|---|---|---|
+| FR-001 to FR-004, SC-003 | access chain and scope in `ManagerActivityService`, `ManagerReportService`, routes | `managerAccessMatrix.test.ts` (every operation, seven callers, route-coverage scan, permission separation) |
+| FR-005, FR-006, SC-008 | every client screen (Phases 3 to 6) | component tests: loading, empty, error with retry, 401, 403, axe, pending and no double submit |
+| FR-010 to FR-013, FR-015, FR-019 | `ManagerActivityService`, `activityRules.ts`, `ActivityForm`, `LifecycleControls` | `ActivityRules`, `managerActivities`, `ActivityDetailView.test.tsx`, shared `rule-cases.json` |
+| FR-014, SC-010 | `ManagerImportService`, `ActivityImportPage` | `ActivityImportValidators`, `managerImports`, `adminImportGuard`, client import tests; the 100-row stopwatch is part of T070 (open) |
+| FR-016 to FR-018 | capacity reduction under `FOR UPDATE`, `activityNotices.ts`, deadline recalculation | `managerActivities`, `ManagerActivityRepository` (SQL), client tests, real-mode run (deadline moved 12-18 to 12-20) |
+| FR-020, FR-034, SC-007 | audit in the same transaction as the write | `managerActivities`, `managerAnnouncements`, `managerAudit` (no secrets, only changed fields), real-mode audit counts |
+| FR-030 to FR-033, SC-006 | `ManagerAnnouncementService`, `AnnouncementsTab` | `managerAnnouncements`, `AnnouncementsTab.test.tsx`, `manager-announcements.test.ts`, real-mode run |
+| FR-050 to FR-055, SC-004, SC-005, SC-011 | `ManagerReportService`, `ManagerExportService`, `csvWriter`, `pdfReport`, `ManagerReportsView`, `ExportButtons` | `managerReports`, `managerExport`, `CsvWriter`, `PdfReport`, client report tests, real-mode SQL cross-check and timing |
+| SC-001 | create and publish flow | stopwatch in T070 (open) |
+| SC-002 | validation on create, edit and publish | `managerActivities`, client "keeps every typed value" tests |
+| SC-009 | `NEXT_PUBLIC_API_MODE` only; MSW handlers mirror the server | `backend-path.test.ts` scan, contract-validated handler tests; the manual run is T070 (open for the browser part) |
+
+Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` and `GET /activities/{activityId}` are all in the server routes (route-coverage scan), in the MSW handlers (path check) and in the matrix. No gap found.

@@ -3,6 +3,8 @@
 // capacity reduction with the displaced registrants, notices created after the change, one notification per person per
 // announcement, and an audit entry with every write.
 import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
+import { bandOf, SCORE_BANDS } from '../../src/helper/reportBands.ts';
+import type { ManagerReportStore, ReportQuery } from '../../src/types/ManagerReport.ts';
 import type {
 	Activity, ActivityDraft, ActivityPublicStore, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, Displaced, FieldError, ListQuery,
 	ImportLookups, ManagerActivityStore, ManagerFaculty, ManagerImportConfirm, ManagerImportRow, ManagerImportSession, ManagerImportStore, ManagerLookupStore,
@@ -11,7 +13,7 @@ import type {
 } from '../../src/types/ManagerActivity.ts';
 import { FakeAdminAccessStore } from './adminFakes.ts';
 
-export interface WorldRegistration { id: string, activityId: string, userId: string, status: 'confirmed' | 'waitlisted' | 'cancelled' | 'pending_approval' | 'rejected', registeredAt: number, queue: number | null }
+export interface WorldRegistration { id: string, activityId: string, userId: string, status: 'confirmed' | 'waitlisted' | 'cancelled' | 'pending_approval' | 'rejected', registeredAt: number, queue: number | null, attendance?: 'attended' | 'absent', verified?: boolean, points?: number }
 export interface WorldNotification { userId: string, activityId: string, announcementId: string | null, type: string, message: string }
 export interface WorldAudit { actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown, at: string }
 interface Rec extends Omit<Activity, 'canManage' | 'confirmedCount' | 'allowedTransitions'> { wasPublished: boolean }
@@ -72,7 +74,10 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		mk('ACT-CANCELLED-DRAFT', '1', 'Dropped draft', 'cancelled', { wasPublished: false });
 		let t = 0;
 		const reg = (activityId: string, userId: string, status: WorldRegistration['status']) => w.registrations.push({ id: `R${w.registrations.length + 1}`, activityId, userId, status, registeredAt: ++t, queue: status === 'waitlisted' ? 10 + t : null });
-		reg('ACT-1', 'S1', 'confirmed'); reg('ACT-1', 'S2', 'confirmed'); reg('ACT-1', 'S3', 'confirmed'); reg('ACT-1', 'S4', 'waitlisted'); reg('ACT-1', 'S5', 'cancelled'); reg('ACT-1', 'S6', 'rejected');
+		reg('ACT-1', 'S1', 'confirmed'); reg('ACT-1', 'S2', 'confirmed'); reg('ACT-1', 'S3', 'confirmed');
+		Object.assign(w.registrations[0]!, { attendance: 'attended', verified: true, points: 85 });
+		Object.assign(w.registrations[1]!, { attendance: 'attended' });
+		Object.assign(w.registrations[2]!, { attendance: 'absent' }); reg('ACT-1', 'S4', 'waitlisted'); reg('ACT-1', 'S5', 'cancelled'); reg('ACT-1', 'S6', 'rejected');
 		reg('ACT-2', 'S1', 'confirmed'); reg('ACT-2', 'S2', 'confirmed');
 		return w;
 	}
@@ -347,5 +352,65 @@ export class ManagerImportFake implements ManagerImportStore {
 		}
 		e.session = { ...e.session, status: 'confirmed', result: { created: drafts.length, skipped: e.session.totalRows - drafts.length } };
 		return { kind: 'ok', session: structuredClone(e.session) };
+	}
+}
+
+/**
+ * In-memory report aggregates over the same world (spec 007 UC-20): the same definitions as the SQL (period by the first session start in
+ * Vietnam time, activities without a session by their registration opening, separate status counts, verified rows only).
+ */
+export class ManagerReportFake implements ManagerReportStore {
+	/** Make the next aggregation fail, to prove an error is shown and never stale or zero values. */
+	fail = false;
+	calls = 0;
+	private readonly world: ManagerWorld;
+
+	constructor(world: ManagerWorld) {
+		this.world = world;
+	}
+
+	private inPeriod(q: ReportQuery) {
+		if (this.fail) throw new Error('aggregation failed');
+		this.calls += 1;
+		const from = Date.parse(`${q.from}T00:00:00+07:00`);
+		const to = Date.parse(`${q.to}T00:00:00+07:00`) + 24 * 3_600_000;
+		return [...this.world.activities.values()].filter(a => {
+			if (q.scope === 'department' ? a.organizationId !== q.organizationId : a.activityId !== q.activityId) return false;
+			const anchor = a.sessions.length > 0 ? Math.min(...a.sessions.map(s => Date.parse(s.startsAt))) : a.registrationOpensAt ? Date.parse(a.registrationOpensAt) : Number.NaN;
+			return anchor >= from && anchor < to;
+		}).sort((x, y) => x.title.localeCompare(y.title) || x.activityId.localeCompare(y.activityId));
+	}
+
+	async activities(q: ReportQuery) {
+		const list = this.inPeriod(q);
+		const byStatus: Record<string, number> = {};
+		for (const a of list) byStatus[a.status] = (byStatus[a.status] ?? 0) + 1;
+		return { totals: { activities: list.length, sessions: list.reduce((n, a) => n + a.sessions.length, 0) }, byStatus, breakdown: list.map(a => ({ activityId: a.activityId, title: a.title, status: a.status })) };
+	}
+
+	async registrations(q: ReportQuery) {
+		const list = this.inPeriod(q);
+		const regs = (id: string) => this.world.registrations.filter(r => r.activityId === id);
+		const breakdown = list.map(a => ({
+			activityId: a.activityId, title: a.title, confirmed: regs(a.activityId).filter(r => r.status === 'confirmed').length, waitlisted: regs(a.activityId).filter(r => r.status === 'waitlisted').length,
+			cancelled: regs(a.activityId).filter(r => r.status === 'cancelled').length, attended: regs(a.activityId).filter(r => r.attendance === 'attended').length,
+			absent: regs(a.activityId).filter(r => r.attendance === 'absent').length, verified: regs(a.activityId).filter(r => r.verified).length
+		}));
+		const all = list.flatMap(a => regs(a.activityId));
+		const total = (f: (b: typeof breakdown[number]) => number) => breakdown.reduce((n, b) => n + f(b), 0);
+		return {
+			registrations: { confirmed: total(b => b.confirmed), waitlisted: total(b => b.waitlisted), cancelled: total(b => b.cancelled), pendingApproval: all.filter(r => r.status === 'pending_approval').length, rejected: all.filter(r => r.status === 'rejected').length },
+			attendance: { attended: total(b => b.attended), absent: total(b => b.absent) }, participation: { verified: total(b => b.verified) }, breakdown
+		};
+	}
+
+	async trainingScores(q: ReportQuery) {
+		const list = this.inPeriod(q);
+		const regs = list.flatMap(a => this.world.registrations.filter(r => r.activityId === a.activityId && r.status === 'confirmed'));
+		const byStudent = new Map<string, number>();
+		for (const r of regs) byStudent.set(r.userId, (byStudent.get(r.userId) ?? 0) + (r.verified ? r.points ?? 0 : 0));
+		const counts = new Map<string, number>();
+		for (const total of byStudent.values()) counts.set(bandOf(total), (counts.get(bandOf(total)) ?? 0) + 1);
+		return { verifiedAwards: regs.filter(r => r.verified && (r.points ?? 0) > 0).length, distribution: SCORE_BANDS.map(b => ({ band: b.range, students: counts.get(b.range) ?? 0 })) };
 	}
 }

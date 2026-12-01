@@ -77,6 +77,8 @@ export interface MockManager {
   announcements: MockAnnouncement[];
   notices: MockNotice[];
   follows: { userId: string; activityId: string }[];
+  /** Test switch: the notice step of an announcement fails (the announcement itself is still published). */
+  failNotices?: boolean;
   /** Enrollment year of each student, for the eligibility rule of the student read. */
   enrollmentYears: Record<string, number>;
   seq: number;

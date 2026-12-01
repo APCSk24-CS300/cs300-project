@@ -2310,6 +2310,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActivityAnnouncementListResponse'
+        '400':
+          description: Invalid `page` or `limit` (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5092,6 +5098,12 @@ components:
               waitlisted:
                 type: integer
               cancelled:
+                type: integer
+              attended:
+                type: integer
+              absent:
+                type: integer
+              verified:
                 type: integer
     ManagerTrainingScoresReport:
       type: object

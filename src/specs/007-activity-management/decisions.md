@@ -198,3 +198,11 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 
 - **Decision**: `ImportWizard` is tied to the administration import (its service, resource labels, row columns and the temporary-password result), so extending it with props would have changed another group's component and its tests. `ActivityImportPage` is a small screen of its own (upload, review, result) built from the same shared UI parts and the same flow. T050 ("edit `ImportWizard`") is therefore done by NOT editing it; the plan's overlap row for `ImportWizard` becomes "not edited".
 - **Effect**: one fewer overlap with the system-admin work; the cost is one more screen to keep consistent with the wizard's wording.
+
+## D-041 Phase 5 carries the whole server side of Phase 6
+
+- **Decision**: `app.ts`, the shared world fake and the access matrix hold the announcements and the reports wiring together, and `app.ts` imports the report and export classes, so the server half of Phase 6 (tasks T058 to T062) is committed with Phase 5. The Phase 6 client tasks (T063 to T066) follow in their own commit. Same reason as D-038.
+
+## D-042 The breakdown of the registrations report also carries attendance and verified counts
+
+- **Decision**: each per-activity row has `attended`, `absent` and `verified` besides the three registration counts (optional integers in the contract), because the CSV and PDF of that area show them and must equal the screen. The department and activity scopes both return one row per activity (a single row for one activity), so an export is never empty for a valid activity.

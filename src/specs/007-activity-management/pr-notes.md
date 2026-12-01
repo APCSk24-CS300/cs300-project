@@ -62,3 +62,10 @@ Student-facing notices are Vietnamese (D-018). The existing seed notifications a
 - **Gates**: server 372 tests (371 pass, 1 skipped). Client eslint and tsc clean, build compiles; 626 of 627 tests passed in the full run, the one failure (`RolePermissionsEditor`, an existing test) passed on its own straight after, a timing flake under load.
 - **Contract**: 25 new operations (D-035). `ManagerActivity` fields for a draft are nullable (D-039).
 - **Admin code touched**: only the three-line guard in `AdminImportController.ts` (D-015, D-036).
+
+## Phase 5 and the server of Phase 6 (results)
+
+- **Announcements**: published, listed newest first, embedded in the student read, one notification per distinct confirmed or waitlisted registrant and follower (4 on the fixture), none for cancelled or rejected registrants; a notice failure keeps the announcement and a retry never notifies twice (unique index; the notice step was also exercised on the real database in the earlier clone run).
+- **Reports and export**: three areas as JSON, CSV (UTF-8 with a byte order mark, English headers, formula guard, `TOTAL` row) and PDF (pdfkit 0.21.0 with Noto Sans embedded; the font covers every Vietnamese letter and tone mark, checked with fontkit). A failed query is `503 EXPORT_FAILED` JSON and no file.
+- **Real SQL checked** on a clone of the Docker database: the department report of the organization with the most registrations equals direct SQL counts for confirmed, waitlisted, cancelled, pending, rejected, attended and absent; the one-activity scope equals its registration counts; an empty period is zeros; every query answered in under 25 ms on the seed data (limit 3 s).
+- **Server tests**: 402 tests, 401 pass, 1 skipped.

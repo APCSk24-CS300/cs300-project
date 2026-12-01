@@ -2219,6 +2219,9 @@ export interface components {
                 confirmed: number;
                 waitlisted: number;
                 cancelled: number;
+                attended?: number;
+                absent?: number;
+                verified?: number;
             }[];
         };
         /** @description All counts are integers; no value is estimated. */
@@ -4709,6 +4712,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityAnnouncementListResponse"];
+                };
+            };
+            /** @description Invalid `page` or `limit` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];

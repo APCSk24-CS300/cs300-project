@@ -109,6 +109,17 @@ import { ManagerImportRepository } from './repositories/ManagerImportRepository.
 import { ManagerImportService } from './services/ManagerImportService.ts';
 import { ManagerImportController } from './controllers/ManagerImportController.ts';
 import { createManagerImportRoute } from './routes/ManagerImportRoute.ts';
+import { ManagerAnnouncementService } from './services/ManagerAnnouncementService.ts';
+import { ManagerAnnouncementController } from './controllers/ManagerAnnouncementController.ts';
+import { createManagerAnnouncementsRoute } from './routes/ManagerAnnouncementsRoute.ts';
+import type { ManagerReportStore } from './types/ManagerReport.ts';
+import { ManagerReportRepository } from './repositories/ManagerReportRepository.ts';
+import { ManagerReportService } from './services/ManagerReportService.ts';
+import { ManagerExportService } from './services/ManagerExportService.ts';
+import { ManagerReportController } from './controllers/ManagerReportController.ts';
+import { ManagerExportController } from './controllers/ManagerExportController.ts';
+import { createManagerReportsRoute } from './routes/ManagerReportsRoute.ts';
+import { createManagerExportRoute } from './routes/ManagerExportRoute.ts';
 import { nonexistentRouteCallback } from './middleware/nonexistentRouteCallback.ts';
 
 export interface AppOptions {
@@ -130,6 +141,7 @@ export interface AppOptions {
 	managerLookupStore?: ManagerLookupStore,
 	activityPublicStore?: ActivityPublicStore,
 	managerImportStore?: ManagerImportStore,
+	managerReportStore?: ManagerReportStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -190,6 +202,10 @@ export function createApp(options: AppOptions = {}) {
 	const managerActivityRepository = options.managerActivityStore ? null : new ManagerActivityRepository(DbConnection.pool);
 	const managerActivityStore = options.managerActivityStore ?? managerActivityRepository!;
 	const managerActivityController = new ManagerActivityController(new ManagerActivityService(managerActivityStore));
+	const managerAnnouncementController = new ManagerAnnouncementController(new ManagerAnnouncementService(managerActivityStore));
+	const managerReportService = new ManagerReportService(options.managerReportStore ?? new ManagerReportRepository(DbConnection.pool), managerActivityStore);
+	const managerReportController = new ManagerReportController(managerReportService);
+	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
@@ -231,12 +247,15 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
 	// Activity Management (specs/007-activity-management)
+	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));
 	app.use('/api/v1/manager/activities', createManagerActivitiesRoute(managerActivityController, adminAccess));
 	app.use('/api/v1/manager/organizations', createManagerOrganizationsRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/faculties', createManagerFacultiesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/categories', createManagerCategoriesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/semesters', createManagerSemestersRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
+	app.use('/api/v1/manager/reports', createManagerExportRoute(managerExportController, adminAccess));
+	app.use('/api/v1/manager/reports', createManagerReportsRoute(managerReportController, adminAccess));
 	app.use('/api/v1/activities', createActivityPublicRoute(activityPublicController, adminAccess));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);

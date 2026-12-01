@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'manager-matrix-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { ManagerWorld, ManagerImportFake } = await import('../helpers/managerWorld.ts');
+const { ManagerWorld, ManagerImportFake, ManagerReportFake } = await import('../helpers/managerWorld.ts');
 
 let world: InstanceType<typeof ManagerWorld>;
 let access: ReturnType<InstanceType<typeof ManagerWorld>['accessStore']>;
@@ -21,7 +21,7 @@ before(() => {
 	console.error = () => {};
 	world = ManagerWorld.default();
 	access = world.accessStore();
-	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, managerImportStore: new ManagerImportFake(world), quiet: true });
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), quiet: true });
 	server = app.listen(0);
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
 });
@@ -32,6 +32,7 @@ interface Op { key: string, method: string, path: string, body?: unknown, ifMatc
 
 const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200 };
 const NOT_MANAGER = { anon: 401, S1: 403, ADMIN: 403 };
+const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403 };
 
 // `key` is the route as the routers declare it, so the coverage scan below can tell when an operation is missing here.
 const OPS: Op[] = [
@@ -45,6 +46,16 @@ const OPS: Op[] = [
 	{ key: 'GET /manager/faculties', method: 'GET', path: '/manager/faculties', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'GET /manager/categories', method: 'GET', path: '/manager/categories', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'GET /manager/semesters', method: 'GET', path: '/manager/semesters', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
+	{ key: 'GET /manager/activities/{activityId}/announcements', method: 'GET', path: '/manager/activities/ACT-1/announcements', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
+	{ key: 'POST /manager/activities/{activityId}/announcements', method: 'POST', path: '/manager/activities/ACT-1/announcements', body: { title: 'Matrix', message: 'Hello' }, expect: { ...NOT_MANAGER, M1: 201, M2: 403, M3: 404, M4: 404 } },
+	{ key: 'POST /manager/activities/{activityId}/announcements/{announcementId}/notifications/retry', method: 'POST', path: '/manager/activities/ACT-1/announcements/1/notifications/retry', expect: { ...NOT_MANAGER, M1: 404, M2: 403, M3: 404, M4: 404 } },
+	// reports and export (UC-20): the department report needs an active membership of that department, not a link to an activity
+	{ key: 'GET /manager/reports/activities', method: 'GET', path: '/manager/reports/activities?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	{ key: 'GET /manager/reports/activities/export', method: 'GET', path: '/manager/reports/activities/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	{ key: 'GET /manager/reports/registrations', method: 'GET', path: '/manager/reports/registrations?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	{ key: 'GET /manager/reports/registrations/export', method: 'GET', path: '/manager/reports/registrations/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	{ key: 'GET /manager/reports/training-scores', method: 'GET', path: '/manager/reports/training-scores?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	{ key: 'GET /manager/reports/training-scores/export', method: 'GET', path: '/manager/reports/training-scores/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	// the activity import (D-015): a session is only visible to its creator, so every manager gets 404 for an id that is not theirs
 	{ key: 'POST /manager/imports', method: 'POST', path: '/manager/imports', expect: { ...NOT_MANAGER } },
 	{ key: 'GET /manager/imports/{importId}', method: 'GET', path: '/manager/imports/00000000-0000-4000-8000-000000000001', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404 } },
@@ -108,8 +119,11 @@ test('the permission and the account state are read on every request: removing t
 test('coverage: every operation of every Manager*Route.ts router is in the matrix', () => {
 	const prefixes: Record<string, string> = {
 		'ManagerActivitiesRoute.ts': '/manager/activities',
+		'ManagerAnnouncementsRoute.ts': '/manager/activities/:activityId/announcements',
 		'ManagerLookupsRoute.ts': '/manager',
 		'ManagerImportRoute.ts': '/manager/imports',
+		'ManagerReportsRoute.ts': '/manager/reports',
+		'ManagerExportRoute.ts': '/manager/reports',
 		'ActivityPublicRoute.ts': '/activities'
 	};
 	const lookupPaths: Record<string, string> = { createManagerOrganizationsRoute: '/organizations', createManagerFacultiesRoute: '/faculties', createManagerCategoriesRoute: '/categories', createManagerSemestersRoute: '/semesters' };
@@ -130,7 +144,7 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 			}
 		}
 	}
-	assert.ok(found.size >= 16, `found ${found.size} operations`);
+	assert.ok(found.size >= 25, `found ${found.size} operations`);
 	const tested = new Set(OPS.map(o => o.key));
 	const missing = [...found].filter(k => !tested.has(k));
 	assert.deepEqual(missing, [], 'add every new operation to the matrix');

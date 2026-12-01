@@ -1,0 +1,130 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+process.env.JWT_SECRET = 'manager-export-test-secret';
+const jwt = (await import('jsonwebtoken')).default;
+const { createApp } = await import('../../src/app.ts');
+const { ManagerWorld, ManagerReportFake } = await import('../helpers/managerWorld.ts');
+const { assertMatchesContract, assertFileResponse } = await import('../helpers/openapiContract.ts');
+
+let world: InstanceType<typeof ManagerWorld>;
+let reports: InstanceType<typeof ManagerReportFake>;
+let server: Server, base: string;
+const realError = console.error;
+const auth = (sub: string) => ({ Authorization: `Bearer ${jwt.sign({ sub }, 'manager-export-test-secret')}` });
+
+const DEPT = 'scope=department&organizationId=1&from=2026-12-01&to=2026-12-31';
+const AREAS = ['activities', 'registrations', 'training-scores'];
+
+async function file(path: string, sub: string | null) {
+	const res = await fetch(base + path, { headers: sub ? auth(sub) : {} });
+	const bytes = new Uint8Array(await res.arrayBuffer());
+	return { res, bytes };
+}
+const json = (bytes: Uint8Array) => JSON.parse(Buffer.from(bytes).toString('utf8'));
+const csvLines = (bytes: Uint8Array) => Buffer.from(bytes).toString('utf8').replace(/^﻿/, '').trimEnd().split('\r\n');
+
+before(() => { console.error = () => {}; });
+beforeEach(() => {
+	world = ManagerWorld.default();
+	reports = new ManagerReportFake(world);
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: world.accessStore(), managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, managerReportStore: reports, quiet: true });
+	server?.close();
+	server = app.listen(0);
+	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
+});
+after(() => { console.error = realError; server.close(); });
+
+test('every area exports as CSV and as PDF with the download headers (no-store, attachment, nosniff)', async () => {
+	for (const area of AREAS) {
+		const csv = await file(`/manager/reports/${area}/export?${DEPT}&format=csv`, 'M1');
+		assertFileResponse(csv.res, csv.bytes, 'csv');
+		assert.match(csv.res.headers.get('content-disposition') ?? '', new RegExp(`filename="activity-report-${area}-department-2026-12-01_2026-12-31.csv"`));
+		const pdf = await file(`/manager/reports/${area}/export?${DEPT}&format=pdf`, 'M1');
+		assertFileResponse(pdf.res, pdf.bytes, 'pdf');
+		assert.match(pdf.res.headers.get('content-disposition') ?? '', /\.pdf"$/);
+		assert.ok(pdf.bytes.length > 1000);
+	}
+});
+
+test('the registrations CSV has English headers, one row per activity and a TOTAL row equal to the screen', async () => {
+	const screen = (await (await fetch(`${base}/manager/reports/registrations?${DEPT}`, { headers: auth('M1') })).json() as any).data;
+	const lines = csvLines((await file(`/manager/reports/registrations/export?${DEPT}&format=csv`, 'M1')).bytes);
+	assert.equal(lines[0], 'activity_id,title,confirmed,waitlisted,cancelled,attended,absent,verified_participation');
+	assert.equal(lines.length, 1 + screen.breakdown.length + 1);
+	const total = lines[lines.length - 1]!.split(',');
+	assert.deepEqual(total.slice(0, 1).concat(total.slice(2)), ['TOTAL', String(screen.registrations.confirmed), String(screen.registrations.waitlisted), String(screen.registrations.cancelled), String(screen.participation.verified === 0 ? 0 : screen.attendance.attended), String(screen.attendance.absent), String(screen.participation.verified)]);
+});
+
+test('the activities and training-score CSVs match the screen too', async () => {
+	const activities = csvLines((await file(`/manager/reports/activities/export?${DEPT}&format=csv`, 'M1')).bytes);
+	assert.equal(activities[0], 'activity_id,title,status');
+	assert.equal(activities.length, 1 + 6 + 1);
+	assert.equal(activities[activities.length - 1], 'TOTAL,"6 activities, 6 sessions",');
+	const scores = csvLines((await file(`/manager/reports/training-scores/export?${DEPT}&format=csv`, 'M1')).bytes);
+	assert.deepEqual(scores, ['band,students', '0-49,2', '50-64,0', '65-79,0', '80-89,1', '90-100,0', 'TOTAL,3']);
+});
+
+test('Vietnamese text survives, and a cell that would be a formula is written as text', async () => {
+	world.activities.get('ACT-2')!.title = 'Hội thảo Kỹ năng mềm';
+	world.activities.get('ACT-1')!.title = '=HYPERLINK("http://example.invalid","click")';
+	const text = Buffer.from((await file(`/manager/reports/activities/export?${DEPT}&format=csv`, 'M1')).bytes).toString('utf8');
+	assert.ok(text.includes('Hội thảo Kỹ năng mềm'));
+	assert.ok(text.includes(`"'=HYPERLINK(""http://example.invalid"",""click"")"`), 'prefixed with an apostrophe and quoted');
+	assert.ok(!/(^|,)=HYPERLINK/m.test(text));
+});
+
+test('an empty period exports an empty table with a zero total, not an error', async () => {
+	const q = 'scope=department&organizationId=1&from=2025-01-01&to=2025-01-31';
+	const lines = csvLines((await file(`/manager/reports/registrations/export?${q}&format=csv`, 'M1')).bytes);
+	assert.deepEqual(lines, ['activity_id,title,confirmed,waitlisted,cancelled,attended,absent,verified_participation', 'TOTAL,,0,0,0,0,0,0']);
+	const pdf = await file(`/manager/reports/registrations/export?${q}&format=pdf`, 'M1');
+	assertFileResponse(pdf.res, pdf.bytes, 'pdf');
+});
+
+test('the same permission and scope checks as the screen: 401, 403, 404 and bad requests are JSON errors, never a file', async () => {
+	const bad = async (path: string, sub: string | null, status: number, code?: string) => {
+		const { res, bytes } = await file(path, sub);
+		assert.equal(res.status, status, path);
+		assert.match(res.headers.get('content-type') ?? '', /application\/json/);
+		const body = json(bytes);
+		assertMatchesContract('GET', path, status, body);
+		if (code) assert.equal(body.code, code);
+	};
+	await bad(`/manager/reports/activities/export?${DEPT}&format=csv`, null, 401);
+	await bad(`/manager/reports/activities/export?${DEPT}&format=csv`, 'S1', 403, 'FORBIDDEN');
+	await bad(`/manager/reports/activities/export?${DEPT}&format=pdf`, 'ADMIN', 403);
+	await bad('/manager/reports/activities/export?scope=department&organizationId=2&from=2026-12-01&to=2026-12-31&format=csv', 'M1', 403);
+	await bad(`/manager/reports/registrations/export?${DEPT}&format=csv`, 'M3', 403);
+	await bad('/manager/reports/registrations/export?scope=activity&activityId=ACT-1&from=2026-12-01&to=2026-12-31&format=pdf', 'M4', 404);
+	await bad(`/manager/reports/activities/export?${DEPT}`, 'M1', 400, 'VALIDATION_FAILED');
+	await bad(`/manager/reports/activities/export?${DEPT}&format=docx`, 'M1', 400);
+	await bad('/manager/reports/activities/export?scope=department&organizationId=1&from=2026-12-31&to=2026-12-01&format=csv', 'M1', 400);
+});
+
+test('a failed query is an error with no file, in both formats, and never stale data (UC-20 A7)', async () => {
+	const ok = await file(`/manager/reports/registrations/export?${DEPT}&format=csv`, 'M1');
+	assert.equal(ok.res.status, 200);
+	reports.fail = true;
+	for (const format of ['csv', 'pdf']) {
+		const { res, bytes } = await file(`/manager/reports/registrations/export?${DEPT}&format=${format}`, 'M1');
+		assert.equal(res.status, 503, format);
+		assert.match(res.headers.get('content-type') ?? '', /application\/json/);
+		assert.ok(!res.headers.get('content-disposition'));
+		const body = json(bytes);
+		assert.equal(body.code, 'EXPORT_FAILED');
+		assertMatchesContract('GET', `/manager/reports/registrations/export?${DEPT}&format=${format}`, 503, body);
+	}
+	reports.fail = false;
+	assert.equal((await file(`/manager/reports/registrations/export?${DEPT}&format=csv`, 'M1')).res.status, 200);
+});
+
+test('an export changes nothing and writes no audit entry', async () => {
+	const before = JSON.stringify([...world.activities.values()]) + JSON.stringify(world.registrations);
+	const auditBefore = world.audit.length;
+	for (const area of AREAS) for (const format of ['csv', 'pdf']) await file(`/manager/reports/${area}/export?${DEPT}&format=${format}`, 'M1');
+	assert.equal(JSON.stringify([...world.activities.values()]) + JSON.stringify(world.registrations), before);
+	assert.equal(world.audit.length, auditBefore);
+});

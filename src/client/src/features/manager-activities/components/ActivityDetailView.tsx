@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AnnouncementsTab } from "@/features/manager-activities/components/AnnouncementsTab";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -17,6 +18,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const resource = useActivity(activityId);
   const [override, setOverride] = useState<{ source: VersionedActivity; next: VersionedActivity } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<"details" | "announcements">("details");
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
   if (resource.status === "loading") return <LoadingState variant="page" label="Loading the activity" />;
@@ -51,17 +53,38 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           {notice}
         </p>
       ) : null}
-      <ActivityForm
-        key={`${activity.activityId}-${version}`}
-        activity={current}
-        readOnly={!activity.canManage || closed}
-        onSaved={(saved) => {
-          apply(saved);
-          const n = saved.activity.notifications;
-          setNotice(n ? (n.status === "failed" ? "Saved. The change is stored, but the notices to participants could not be created." : `Saved. ${n.recipientCount} notices were queued.`) : "Saved.");
-        }}
-        onReload={resource.retry}
-      />
+      <div role="tablist" aria-label="Activity sections" className="flex gap-2 border-b border-divider">
+        {(["details", "announcements"] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            onClick={() => setTab(id)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === id ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
+          >
+            {id === "details" ? "Details" : "Announcements"}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="panel-details" aria-labelledby="tab-details" hidden={tab !== "details"}>
+        <ActivityForm
+          key={`${activity.activityId}-${version}`}
+          activity={current}
+          readOnly={!activity.canManage || closed}
+          onSaved={(saved) => {
+            apply(saved);
+            const n = saved.activity.notifications;
+            setNotice(n ? (n.status === "failed" ? "Saved. The change is stored, but the notices to participants could not be created." : `Saved. ${n.recipientCount} notices were queued.`) : "Saved.");
+          }}
+          onReload={resource.retry}
+        />
+      </div>
+      <div role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" hidden={tab !== "announcements"}>
+        {tab === "announcements" ? <AnnouncementsTab activityId={activity.activityId} canPublish={activity.canManage && (activity.status === "published" || activity.status === "ongoing")} /> : null}
+      </div>
     </div>
   );
 }

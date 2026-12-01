@@ -8,6 +8,8 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 |---|---|---|---|---|---|
 | 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 (D-055 supersedes D-005) | decisions.md (D-046 to D-061 added; D-005 heading marked superseded) | See the spec.md row of the same date | 1f1f94d |
 | 2026-12-02 | Open points closed, rework phase and release-1 task list. | D-062 to D-070 | decisions.md (D-062 to D-070 added; D-050, D-051, D-057 marked superseded in part, D-052 marked confirmed) | See the spec.md row of the same title | 0b1ad73 |
+| 2026-12-02 | Analyze fixes applied (C1, C2, I1, U1 to U6, I2, I3, I4, D1, A1, P1). | D-071 to D-081 | decisions.md (D-071 to D-081; D-046, D-052, D-064 headings marked) | See the spec.md rows "Analyze fix ..." | pending |
+| 2026-12-02 | Correction: D-062 cites T089 for its audit test; the right references are T082 and T083 (see D-080). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-080 | decisions.md (D-080) | None | pending |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -246,7 +248,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 
 ## Rich content, attachments and scope hierarchy (2026-12-02, product owner, final for release 1)
 
-## D-046 Rich content is a Tiptap JSON document stored as JSONB
+## D-046 Rich content is a Tiptap JSON document stored as JSONB (StarterKit list completed by D-076)
 - **Decision**: the activity description and the announcement message are stored as a Tiptap (ProseMirror) JSON document in a JSONB column, never as HTML or Markdown. The server checks the whole document against an allowlist: nodes `doc`, `paragraph`, `heading` (levels 2 and 3 only), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image`; marks `bold`, `italic`, `link`. Any other node, mark, attribute or level is refused with 400 `VALIDATION_FAILED` naming the path, and nothing is stored (no partial document, no silent stripping). The server also writes a plain-text copy into the existing TEXT columns (`Activity.description`, `ActivityAnnouncement.body`) so notifications, search, the CSV import and the AI view (`ai_activity_public_v`, another group) keep working unchanged.
 - **Judgment calls inside the decision**: `doc`, `text`, `listItem` and `hardBreak` are not in the request's list, but every document with lists or line breaks needs them. Size limits are 100 KB of JSON and a nesting depth of 10 (my numbers, to bound validation cost). The server validates with its own code and takes no Tiptap dependency.
 - **Deferred**: video or embed nodes, tables, custom blocks.
@@ -275,7 +277,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: new table with `attachment_id`, `activity_id`, `file_name`, `mime_type`, `size_bytes`, `storage_key`, `is_inline` (BOOLEAN, added because inline images must be "marked"), `uploaded_by`, `created_at`, `deleted_at`. Delete is a soft delete (`deleted_at` set, file kept on disk) and writes an audit row; upload writes an audit row too. Deleted attachments are never served.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
-## D-052 Student download rule (CONFIRMED by D-064)
+## D-052 Student download rule (CONFIRMED by D-064; inline images: D-073)
 - **Decision**: `GET /activities/{activityId}/attachments/{attachmentId}` returns the file only when the activity is in a student-visible status (Published, Ongoing, Completed: the same set as the student detail read of D-007) and the student is eligible (same rule as the detail read); otherwise 404, so drafts and other activities are not revealed. Headers: `Content-Disposition: attachment` with the original name, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. The manager has a separate read for any status (needed to show inline images and files on drafts). Detail responses list downloadable files (`is_inline=false`) apart from inline images.
 - **Judgment call**: the request says "Published"; I used the detail read's visible statuses so a student who can see an ongoing activity can also open its files. Flagged in the report.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
@@ -330,7 +332,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: inline images do not count toward the 10 downloadable files. Caps per activity, non-deleted rows only: 10 with `is_inline = false`, 20 with `is_inline = true`; both checked under a lock on the activity row and answered with 409 `ATTACHMENT_LIMIT` naming which cap. The 10 MB per file limit and the allowed types are unchanged. FR-024, SC-013, data-model.md and contracts/manager-api.md updated; tests in T118.
 - **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
 
-## D-064 Student download statuses confirmed (confirms D-052)
+## D-064 Student download statuses confirmed (confirms D-052; inline images: D-073)
 - **Decision**: a student downloads an attachment only for Published, Ongoing or Completed activities and only when eligible. Cancelled and Draft are hidden (404), matching the student detail read. Tests in T119.
 - **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
 
@@ -359,3 +361,49 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 ## D-070 Tasks are appended, not regenerated
 - **Decision**: `/speckit-tasks` appended Phases 8 to 13 (T078 to T135) to the existing tasks.md. T001 to T077 and their ticks are kept as history; T070 stays open and is repeated by T094 (after the rework) and T132 (final).
 - **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## Analyze fixes (2026-12-02, product owner)
+
+## D-071 Contract descriptions follow the organization-tree rule (analyze C1)
+- **Decision**: task T083a, before T084, rewrites the descriptions of the manager operations in `docs/api/openapi.yaml` that say "a link through ActivityManage", "a member of its organization" or "organizations where the caller has an active membership" (list, create, update, publish, transitions, announcements, notification retry, the one-activity report scope, `GET /manager/organizations`) to the D-055 rule and the office override (D-062), sets `info.version` to 1.6.0 and adds the 1.6.0 entry to `openapi-changes.md`. T090 adds the `faculty` correction to the same 1.6.0 entry. Contract first (Principle II).
+- **Link**: Change log: 2026-12-02, "Analyze fix C1".
+
+## D-072 Design-doc issue for the new schema (analyze C2)
+- **Decision**: task T079a files one issue against `docs/analysis-and-design/db/` (read-only, Principles I and VII) covering `OrganizationMember.scope_level`, `Organization.parent_organization_id`, `ActivityAttachment` and the JSONB columns `Activity.description_doc` and `ActivityAnnouncement.body_doc`. The issue link goes into pr-notes.md.
+- **Link**: Change log: 2026-12-02, "Analyze fix C2".
+
+## D-073 Inline images are served to students (analyze I1; amends D-052 and D-064 for inline images)
+- **Decision**: `GET /activities/{activityId}/attachments/{attachmentId}` also serves inline images, under the same rule as files: activity Published, Ongoing or Completed and the student eligible; otherwise 404. Inline images stay out of the downloadable `files` list of the student read (FR-027). Tests: an inline image loads for an eligible student; the list excludes it.
+- **Link**: Change log: 2026-12-02, "Analyze fix I1".
+
+## D-074 Files and images are fetched with the token and shown through blob URLs (analyze U1)
+- **Decision**: the client keeps the bearer token in the browser (decision 003), so `<img src>` and plain links cannot reach protected files. Every attachment download and inline image is fetched through `api-client` (token, error mapping), turned into a blob URL with `URL.createObjectURL`, and the URL is revoked with `URL.revokeObjectURL` on unmount or when it changes. A test renders an image in `RichTextView` through a blob URL.
+- **Link**: Change log: 2026-12-02, "Analyze fix U1".
+
+## D-075 Seed organization parents [NEEDS INPUT]
+- **Decision**: the parent of each seeded organization is fixed in the table "Seed organization parents" of data-model.md (ids 1 to 16 in name order on a fresh seed). Decided: Student Affairs Office has no parent; the Faculty of Mathematics and Computer Science is under the office (D-053). **Open [NEEDS INPUT]**: the parent of Career Services Center and of each of the 13 clubs (the faculty or the office). T078 is blocked until the table is complete; no other task is blocked. The spec assumption now allows a club or department directly under the office.
+- **Link**: Change log: 2026-12-02, "Analyze fix U2".
+
+## D-076 StarterKit configuration (analyze U3; completes D-046)
+- **Decision**: StarterKit 3.35.1 is used with `link`, `underline`, `codeBlock`, `blockquote` and `strike` disabled (Tiptap 3's StarterKit includes Link and Underline). `@tiptap/extension-link` is registered once, https only. Underline is outside the allowlist of D-046 and stays off.
+- **Link**: Change log: 2026-12-02, "Analyze fix U3".
+
+## D-077 Attachment changes by activity status (analyze U4)
+- **Decision**: attachments can be uploaded, removed or replaced (replace = remove plus upload; versioning stays deferred) only while the activity is Draft, Published or Ongoing. Completed and Cancelled activities are read-only for attachments: 409 `INVALID_STATE` (the existing code). No notices are sent for file changes in release 1 (D-028 is unchanged). One test per status.
+- **Link**: Change log: 2026-12-02, "Analyze fix U4".
+
+## D-078 Student pages belong to the landing and registration group (analyze U5)
+- **Decision**: release 1 of this feature delivers the student API (the read with `descriptionDoc`, `files` and announcement `bodyDoc`, and the download) and the exported `RichTextView` component only. Rendering them on the student activity pages is the landing and registration group's work; recorded in the plan overlap table and pr-notes.md.
+- **Link**: Change log: 2026-12-02, "Analyze fix U5".
+
+## D-079 An inline image in use cannot be deleted (analyze U6)
+- **Decision**: deleting an inline image referenced by the description of a Published, Ongoing or Completed activity, or by any announcement (announcements are published when created and cannot be edited, D-004), is refused with 409 `ATTACHMENT_IN_USE` naming where it is used. An inline image used only by a Draft description can be deleted; a later save that still references it is refused by the rich-document check (unknown or deleted attachment). Tested in T118.
+- **Link**: Change log: 2026-12-02, "Analyze fix U6".
+
+## D-080 Correction of the test references in D-062 (analyze I2)
+- **Correction**: D-062 says it is tested in "(T082, T089)". The correct references are **T082** (access matrix) and **T083** (audit test). T089 is the lookup repository. The meaning of D-062 is unchanged; its text is not edited.
+- **Link**: Change log: 2026-12-02, "Analyze fix I2".
+
+## D-081 Format of the scope summary label (analyze A1)
+- **Decision**: `summary.label` on `GET /manager/organizations`: a faculty manager sees "Managing: <faculty name> (includes N clubs)"; a club manager sees "Managing: <club name> (1 club)"; an office manager sees "Managing: all organizations". N counts the clubs in scope; departments are not counted. A manager with several memberships gets the parts joined with "; ".
+- **Link**: Change log: 2026-12-02, "Analyze fix A1".

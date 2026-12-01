@@ -34,7 +34,7 @@ Already in the contract and reused unchanged: `GET /activity-categories`, `GET /
 
 Not in this release (no operation, no control): announcement edit and manual cancellation deadline. Activity import and report export (CSV and PDF) are in (D-012). The admin operations under `/admin/imports` and the `ImportResource` enum are not changed; the manager import is a separate family and its sessions are refused on every `/admin/imports/*` operation with 403 `FORBIDDEN` (not 404). On `/manager/imports/*` a session is visible only to its creator (404 for any other manager, including one in the same department).
 
-Total new operations: 23 (22 manager: 6 activity, 3 announcement, 3 report, 3 export, 2 lookup, 5 import; plus 1 student read).
+(Superseded, see the 1.6.0 additions below.) Total new operations: 23 (22 manager: 6 activity, 3 announcement, 3 report, 3 export, 2 lookup, 5 import; plus 1 student read).
 
 ## Schemas (names)
 
@@ -72,9 +72,9 @@ Every mutation shows pending state, disables its button, and shows success or er
 | 27 | `POST /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 201 | multipart `file` and `inline`; 400 `VALIDATION_FAILED` (type, signature mismatch), 413 over 10 MB, 409 `ATTACHMENT_LIMIT` over 10 downloadable files or 20 inline images (D-063); write scope |
 | 28 | `GET /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 200 binary | any status; `Content-Disposition`, `nosniff`, `no-store` |
 | 29 | `DELETE /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 204 | soft delete, audited; write scope |
-| 30 | `GET /activities/{activityId}/attachments/{attachmentId}` | signed-in, no permission | UC-18 | 200 binary | visible status and eligible, else 404; `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` |
+| 30 | `GET /activities/{activityId}/attachments/{attachmentId}` | signed-in, no permission | UC-18 | 200 binary | visible status and eligible, else 404; serves files and inline images alike (D-073); `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` |
 | (existing) | `GET`, `POST /admin/organizations/{organizationId}/members`, `DELETE /admin/organizations/{organizationId}/members/{membershipId}` | `users.manage` | UC-29 | 200, 201, 200 | implemented by this feature; `scopeLevel` required on assign, 400 when it does not match the organization type |
 
-Changed (no new operation): manager activity create, update and read and the student read carry `descriptionDoc` (`RichDocument`); announcement create and reads carry `bodyDoc`; `description` and `body` in responses are the plain-text copies. `GET /manager/organizations` returns every organization in scope with `scopeLevel`, `parentOrganizationId`, `via`, and a `summary`. New schemas: `RichDocument`, `ActivityAttachment`, `ActivityAttachmentListResponse`. New error code: `ATTACHMENT_LIMIT`.
+Changed (no new operation): manager activity create, update and read and the student read carry `descriptionDoc` (`RichDocument`); announcement create and reads carry `bodyDoc`; `description` and `body` in responses are the plain-text copies. `GET /manager/organizations` returns every organization in scope with `scopeLevel`, `parentOrganizationId`, `via`, and a `summary`. New schemas: `RichDocument`, `ActivityAttachment`, `ActivityAttachmentListResponse`. New error codes: `ATTACHMENT_LIMIT`, `ATTACHMENT_IN_USE` (409, deleting an inline image used by a published description or an announcement, D-079). Upload and delete on a Completed or Cancelled activity give 409 `INVALID_STATE` (D-077).
 
 Total in this feature after 1.6.0: 30 operations (25 plus 5), plus the 3 admin membership operations implemented.

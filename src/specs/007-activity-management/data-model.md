@@ -151,3 +151,34 @@ Index on (`activity_id`) WHERE `deleted_at IS NULL`. Caps per activity, non-dele
 ### Audit additions
 
 `activity.attachment_upload`, `activity.attachment_delete` (entity `Activity`, details: attachment id, name, type, size, inline). Admin: `organization.member_assign`, `organization.member_end` (details: user id, scope level).
+
+## Seed organization parents (D-075) [NEEDS INPUT]
+
+Ids assume a fresh seed: `seed_lookups_and_junctions.sql` inserts the 16 organizations in name order, so the identity gives 1 to 16. T078 matches by name, not by id.
+
+| organization_id | name | type | parent (or none) |
+|---|---|---|---|
+| 1 | Academic Skills Club | club | [NEEDS INPUT] |
+| 2 | Arts and Culture Club | club | [NEEDS INPUT] |
+| 3 | Business and Economics Club | club | [NEEDS INPUT] |
+| 4 | Career Services Center | department | [NEEDS INPUT] |
+| 5 | Computer Science Club | club | [NEEDS INPUT] |
+| 6 | English Speaking Club | club | [NEEDS INPUT] |
+| 7 | Environmental Research Group | club | [NEEDS INPUT] |
+| 8 | Faculty of Mathematics and Computer Science | faculty | 13 Student Affairs Office (D-053) |
+| 9 | Green Campus Club | club | [NEEDS INPUT] |
+| 10 | International Student Club | club | [NEEDS INPUT] |
+| 11 | Photography Club | club | [NEEDS INPUT] |
+| 12 | Robotics and AI Club | club | [NEEDS INPUT] |
+| 13 | Student Affairs Office | student_affairs_office | none |
+| 14 | Student Union | club | [NEEDS INPUT] |
+| 15 | Student Volunteer Network | club | [NEEDS INPUT] |
+| 16 | University Sports Club | club | [NEEDS INPUT] |
+
+Each [NEEDS INPUT] cell is either "8 Faculty of Mathematics and Computer Science" or "13 Student Affairs Office".
+
+## Attachment rules added by the analyze fixes (D-073, D-077, D-079)
+
+- Upload and delete only while the activity is `draft`, `published` or `ongoing`; otherwise 409 `INVALID_STATE`. No notification rows for file changes.
+- Deleting an inline image is refused with 409 `ATTACHMENT_IN_USE` when its id appears in the `description_doc` of a `published`, `ongoing` or `completed` activity or in any `body_doc` of the activity's announcements.
+- The student download serves files and inline images under the same visibility rule; the student read lists only `is_inline = false` rows in `files`.

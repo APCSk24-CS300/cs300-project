@@ -1,0 +1,245 @@
+// Types of the manager's Activity Management area (UC-18, UC-19), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
+
+export type ActivityStatus = 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
+export type AccessMode = 'online' | 'offline' | 'hybrid';
+export type ActivityTopic = 'a' | 'b' | 'neither';
+
+export interface FieldError {
+	field: string,
+	code: 'REQUIRED' | 'INVALID_VALUE' | 'INVALID_RANGE' | 'RULE_VIOLATION' | string,
+	message: string
+}
+
+export interface SessionInput {
+	startsAt: string,
+	endsAt: string,
+	accessMode: AccessMode,
+	location?: string | null,
+	accessLink?: string | null,
+	capacity?: number | null
+}
+
+export interface Session extends SessionInput {
+	sessionId: string,
+	location: string | null,
+	accessLink: string | null,
+	capacity: number | null
+}
+
+export interface Eligibility {
+	enrollmentYears: number[],
+	facultyIds: string[]
+}
+
+/** A draft as the rules see it: every field optional, because a draft may be saved incomplete. Ids are strings, as in the contract. */
+export interface ActivityDraft {
+	title?: string,
+	description?: string | null,
+	organizationId?: string,
+	categoryId?: string | null,
+	topic?: ActivityTopic,
+	semesterId?: string | null,
+	secondSemesterId?: string | null,
+	scoringSemesterId?: string | null,
+	eligibility?: Eligibility,
+	registrationOpensAt?: string,
+	registrationClosesAt?: string,
+	waitlistEnabled?: boolean,
+	capacity?: number | null,
+	minAttendedSessions?: number | null,
+	sessions?: SessionInput[]
+}
+
+export interface SemesterRef {
+	id: string,
+	startsAt: string
+}
+
+export interface RuleContext {
+	semesters: SemesterRef[]
+}
+
+/** The editable fields. Anything else in a request body is refused (the cancellation deadline in particular). */
+export const DRAFT_FIELDS: readonly string[] = [
+	'title', 'description', 'organizationId', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId',
+	'eligibility', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'sessions'
+];
+
+export interface ActivitySummary {
+	activityId: string,
+	title: string,
+	status: ActivityStatus,
+	organizationId: string,
+	organizationName: string,
+	startsAt: string | null,
+	registrationOpensAt: string | null,
+	registrationClosesAt: string | null,
+	capacity: number | null,
+	confirmedCount: number,
+	canManage: boolean,
+	version: number
+}
+
+export interface NotificationOutcome {
+	status: 'queued' | 'failed',
+	recipientCount: number,
+	failedReason?: string | null
+}
+
+export interface Activity {
+	activityId: string,
+	title: string,
+	description: string | null,
+	status: ActivityStatus,
+	organizationId: string,
+	/** Null only while the activity is a draft (or was cancelled before publication), see D-033. */
+	categoryId: string | null,
+	topic: ActivityTopic,
+	semesterId: string | null,
+	secondSemesterId: string | null,
+	scoringSemesterId: string | null,
+	eligibility: Eligibility,
+	registrationOpensAt: string | null,
+	registrationClosesAt: string | null,
+	cancellationDeadline: string | null,
+	waitlistEnabled: boolean,
+	capacity: number | null,
+	minAttendedSessions: number | null,
+	sessions: Session[],
+	confirmedCount: number,
+	canManage: boolean,
+	allowedTransitions: ActivityStatus[],
+	version: number,
+	createdAt: string,
+	updatedAt: string,
+	notifications?: NotificationOutcome | null
+}
+
+export interface Announcement {
+	announcementId: string,
+	activityId: string,
+	title: string,
+	message: string,
+	publishedAt: string,
+	authorName: string | null
+}
+
+// ---- Store contract (the repository and the in-memory fake implement it) ----
+
+export interface ListQuery {
+	page: number,
+	limit: number,
+	status?: ActivityStatus,
+	organizationId?: string,
+	q?: string
+}
+
+export interface Displaced {
+	userId: string,
+	registrationId: string,
+	to: 'waitlisted' | 'cancelled'
+}
+
+export type CreateOutcome = { kind: 'ok', activity: Activity };
+
+export type UpdateOutcome =
+	| { kind: 'ok', activity: Activity, displaced: Displaced[], changed: string[], scheduleChanged: boolean }
+	| { kind: 'not_found' }
+	| { kind: 'precondition_failed', current: Activity }
+	| { kind: 'closed', status: ActivityStatus }
+	| { kind: 'session_in_use' }
+	| { kind: 'capacity_confirmation_required', confirmedCount: number, excessCount: number };
+
+export type TransitionOutcome =
+	| { kind: 'ok', activity: Activity, previous: ActivityStatus }
+	| { kind: 'not_found' }
+	| { kind: 'precondition_failed', current: Activity }
+	| { kind: 'invalid_transition', status: ActivityStatus };
+
+export interface UpdateInput {
+	activityId: string,
+	expectedVersion: number | null,
+	actorUserId: string,
+	/** The merged, validated activity the row becomes (everything except status and version). */
+	next: ActivityDraft,
+	deadline: string | null,
+	confirmCapacityReduction: boolean
+}
+
+export interface NoticeInput {
+	activityId: string,
+	type: string,
+	message: string,
+	/** Only these people, or everyone attached to the activity (confirmed, waitlisted, followers) when absent. */
+	userIds?: string[],
+	announcementId?: string
+}
+
+export interface AnnouncementInput {
+	activityId: string,
+	actorUserId: string,
+	title: string,
+	message: string
+}
+
+export interface ManagerActivityStore {
+	semesters(): Promise<SemesterRef[]>,
+	/** Unknown category, semester or faculty ids in a draft, as field errors. */
+	unknownReferences(draft: ActivityDraft): Promise<FieldError[]>,
+	/** Organizations where the person has an active membership. */
+	memberOrganizationIds(userId: string): Promise<string[]>,
+	isLinked(userId: string, activityId: string): Promise<boolean>,
+	list(viewerId: string, organizationIds: string[], query: ListQuery): Promise<{ items: ActivitySummary[], total: number }>,
+	find(activityId: string, viewerId: string): Promise<Activity | null>,
+	create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity>,
+	update(input: UpdateInput): Promise<UpdateOutcome>,
+	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome>,
+	/** Creates the notifications after the business change is committed; returns how many recipients got one. */
+	queueNotices(input: NoticeInput): Promise<number>,
+	/** Audit entry for a refused attempt (UC-18 A4, FR-003). Never throws for the caller's flow. */
+	recordDenied(actorUserId: string, entityType: string, entityId: string, action: string): Promise<void>,
+	listAnnouncements(activityId: string, page: number, limit: number): Promise<{ items: Announcement[], total: number }>,
+	createAnnouncement(input: AnnouncementInput): Promise<Announcement>,
+	/** Everyone who would be notified for an activity: confirmed and waitlisted registrants plus followers, each once. */
+	recipients(activityId: string): Promise<string[]>,
+	announcement(activityId: string, announcementId: string): Promise<Announcement | null>
+}
+
+// ---- Lookups and the student read ----
+
+export interface ManagerOrganization {
+	organizationId: string,
+	name: string,
+	type: 'club' | 'faculty_unit' | 'department' | 'student_affairs_office'
+}
+
+export interface ManagerFaculty {
+	facultyId: string,
+	code: string,
+	name: string
+}
+
+export interface ManagerLookupStore {
+	/** Only organizations where the person has an active membership. */
+	organizations(userId: string): Promise<ManagerOrganization[]>,
+	faculties(): Promise<ManagerFaculty[]>
+}
+
+export interface StudentActivityDetail {
+	activityId: string,
+	title: string,
+	description: string | null,
+	status: ActivityStatus,
+	organizationName: string,
+	registrationOpensAt: string | null,
+	registrationClosesAt: string | null,
+	cancellationDeadline: string | null,
+	capacity: number | null,
+	sessions: Session[],
+	announcements: Announcement[]
+}
+
+export interface ActivityPublicStore {
+	/** The activity as this account may see it, or null (draft, never-published cancelled, not eligible, unknown). */
+	visible(activityId: string, userId: string): Promise<StudentActivityDetail | null>
+}

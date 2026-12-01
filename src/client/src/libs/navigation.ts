@@ -32,11 +32,11 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   ],
   manager: [
     { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
-    { id: "activities", label: "Activity Management", href: "/manager/activities", status: "coming-soon", ucId: "UC-18" },
+    { id: "activities", label: "Activity Management", href: "/manager/activities", status: "available", ucId: "UC-18" },
     { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "coming-soon", ucId: "UC-14" },
     { id: "attendance", label: "Attendance and Results", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
     { id: "appeals", label: "Appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
-    { id: "reports", label: "Reports", href: "/manager/reports", status: "coming-soon", ucId: "UC-20" },
+    { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
   ],

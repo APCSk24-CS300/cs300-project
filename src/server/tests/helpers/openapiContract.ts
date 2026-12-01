@@ -72,3 +72,21 @@ export function assertMatchesContract(method: string, path: string, status: numb
 		throw new Error(`${method} ${path} ${status} does not match openapi.yaml: ${first?.instancePath || '(root)'} ${first?.message}. Body: ${JSON.stringify(body).slice(0, 300)}`);
 	}
 }
+
+/**
+ * Asserts the headers and the first bytes of a file response (report export, import template): status 200, the content type, an
+ * attachment, no caching, and the signature of the format (`EF BB BF` for a CSV with a byte order mark, `%PDF-` for a PDF).
+ */
+export function assertFileResponse(res: { status: number, headers: { get(name: string): string | null } }, bytes: Uint8Array, kind: 'csv' | 'pdf'): void {
+	if (res.status !== 200) throw new Error(`Expected a file (200) but got ${res.status}`);
+	const type = res.headers.get('content-type') ?? '';
+	const expected = kind === 'csv' ? 'text/csv' : 'application/pdf';
+	if (!type.startsWith(expected)) throw new Error(`Content-Type is ${type}, expected ${expected}`);
+	if (kind === 'csv' && !type.toLowerCase().includes('utf-8')) throw new Error('A CSV must declare charset=utf-8');
+	if (!/^attachment;/i.test(res.headers.get('content-disposition') ?? '')) throw new Error('Content-Disposition must be an attachment');
+	if ((res.headers.get('cache-control') ?? '').toLowerCase() !== 'no-store') throw new Error('Cache-Control must be no-store');
+	if (res.headers.get('x-content-type-options')?.toLowerCase() !== 'nosniff') throw new Error('X-Content-Type-Options must be nosniff');
+	const head = Buffer.from(bytes.subarray(0, 5));
+	if (kind === 'csv' && !(head[0] === 0xEF && head[1] === 0xBB && head[2] === 0xBF)) throw new Error('A CSV must start with a UTF-8 byte order mark');
+	if (kind === 'pdf' && head.toString('latin1') !== '%PDF-') throw new Error('A PDF must start with %PDF-');
+}

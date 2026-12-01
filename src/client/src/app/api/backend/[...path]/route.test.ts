@@ -277,4 +277,32 @@ describe("/api/backend forwarder: profile, multipart and binary (plan 006 step 7
       ["http://backend:8080/api/v1/profile/avatar", "DELETE", undefined],
     ]);
   });
+  it("passes a report file through byte for byte with its download headers (spec 007, UC-20 A6)", async () => {
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0x2c, 0x62, 0x0d, 0x0a, 0xff, 0x00, 0x80]);
+    fetchMock.mockResolvedValueOnce(
+      new Response(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="activity-report-registrations-department-2026-09-01_2026-12-01.csv"',
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Secret": "no",
+        },
+      }),
+    );
+    const res = await GET(
+      request("manager/reports/registrations/export?scope=department&organizationId=1&from=2026-09-01&to=2026-12-01&format=csv", { headers: { Authorization: "Bearer m" } }),
+      ctx("manager", "reports", "registrations", "export"),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toContain('attachment; filename="activity-report-registrations');
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(res.headers.get("x-secret")).toBeNull();
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([...bytes]);
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      "http://backend:8080/api/v1/manager/reports/registrations/export?scope=department&organizationId=1&from=2026-09-01&to=2026-12-01&format=csv",
+    );
+  });
 });

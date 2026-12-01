@@ -100,3 +100,6 @@ export function createRequireAdminAccess(store: AdminAccessStore): AdminAccess {
 		anyPermission: (codes: string[]) => requireAny(codes)
 	};
 }
+
+/** The same access chain under a neutral name: the manager routes of `/api/v1/manager/*` use it (spec 007 T017). */
+export const createRequireAccess = createRequireAdminAccess;

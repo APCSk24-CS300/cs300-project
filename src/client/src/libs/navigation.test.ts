@@ -22,7 +22,7 @@ describe("navigation", () => {
     ]);
     expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
       "Dashboard", "Activity Management", "Registration Management",
-      "Attendance and Results", "Appeals", "Reports", "University Links", "Profile",
+      "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile",
     ]);
     expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
       "Dashboard", "User Management", "Activity Categories",
@@ -34,7 +34,7 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/admin/audit-logs", "/admin/configuration", "/admin/reports", "/manager/dashboard", "/student/dashboard",
+        "/admin/dashboard", "/admin/users", "/admin/audit-logs", "/admin/configuration", "/admin/reports", "/manager/dashboard", "/manager/activities", "/manager/reports", "/student/dashboard",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

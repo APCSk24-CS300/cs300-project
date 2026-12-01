@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 process.env.JWT_SECRET = 'admin-access-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
-const { createRequireAdminAccess } = await import('../../src/middleware/RequireAdminAccess.ts');
+const { createRequireAdminAccess, createRequireAccess } = await import('../../src/middleware/RequireAdminAccess.ts');
 const { FakeAdminAccessStore } = await import('../helpers/adminFakes.ts');
 const { captureErrors } = await import('../helpers/fakes.ts');
 
@@ -100,4 +100,14 @@ test('a lookup failure is 503 and is logged without the token', async () => {
 	assert.equal(result.body.code, 'SERVICE_UNAVAILABLE');
 	assert.ok(logs.join(' ').includes('access_lookup_failed'));
 	assert.ok(!logs.join(' ').includes(token('admin')));
+});
+
+test('manager routes use the same chain under createRequireAccess: a manager token passes activity.manage and is refused users.manage', async () => {
+	const access = createRequireAccess(new FakeAdminAccessStore({ manager: { roles: ['manager'], permissions: ['activity.manage'] } }));
+	assert.equal(createRequireAccess, createRequireAdminAccess);
+	const allowed = await run(access.permission('activity.manage'), { headers: bearer('manager') });
+	assert.equal(allowed.reached, true);
+	const refused = await run(access.permission('users.manage'), { headers: bearer('manager') });
+	assert.equal(refused.status, 403);
+	assert.equal(refused.body.code, 'FORBIDDEN');
 });

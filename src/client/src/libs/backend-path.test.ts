@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { isActivityIdSegment, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
   it("allows exactly the operations the client calls", () => {
@@ -14,8 +14,39 @@ describe("isAllowedBackendPath", () => {
       "admin/score-criteria/1/policy-versions", "admin/score-criteria/1/policy-versions/3/activate",
       "admin/score-criteria/1/policy-versions/3/preview", "admin/reports/overview", "admin/reports/activities",
       "admin/reports/registrations", "admin/reports/training-scores",
+      "manager/activities", "manager/activities/ACT001", "manager/activities/ACT001/publish", "manager/activities/ACT001/transitions",
+      "manager/activities/ACT001/announcements", "manager/activities/ACT001/announcements/7/notifications/retry",
+      "manager/organizations", "manager/faculties", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
+      "manager/imports/templates/activities",
+      "manager/reports/activities", "manager/reports/registrations", "manager/reports/training-scores",
+      "manager/reports/activities/export", "manager/reports/registrations/export", "manager/reports/training-scores/export",
+      "activities/ACT001", "activities/SEED-ACT-COMPLETED",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(true);
+    }
+  });
+
+  it("keeps the student activity id apart from the landing operation (D-025)", () => {
+    expect(isActivityIdSegment("ACT001")).toBe(true);
+    expect(isActivityIdSegment("SEED-ACT-COMPLETED")).toBe(true);
+    expect(isActivityIdSegment("landing")).toBe(false);
+    expect(isActivityIdSegment("")).toBe(false);
+    expect(isActivityIdSegment("a b")).toBe(false);
+    expect(isActivityIdSegment("-x")).toBe(false);
+    expect(isActivityIdSegment("a".repeat(65))).toBe(false);
+    // the landing operation itself stays allowed through its own exact entry
+    expect(isAllowedBackendPath("activities/landing")).toBe(true);
+  });
+
+  it("allows every /manager and /activities path the manager feature services call", () => {
+    const sources = import.meta.glob("/src/features/manager-*/services/*.service.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const paths = new Set<string>();
+    for (const source of Object.values(sources)) {
+      for (const m of source.matchAll(/["`]\/((?:manager|activities)\/[^"`?$]*)/g)) paths.add(m[1]!.replace(/\/$/, ""));
+    }
+    for (const p of paths) {
+      // a template such as `/manager/activities/${id}/publish` is checked with a concrete id
+      expect(isAllowedBackendPath(p.replace(/\$\{[^}]*\}/g, "ACT001")), p).toBe(true);
     }
   });
 
@@ -38,6 +69,8 @@ describe("isAllowedBackendPath", () => {
       "", "hub", "admin", "admin/servicesX", "ai/chat", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
       "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/members", "admin/imports/../users",
+      "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
+      "manager/organizations/1", "activities", "activities/ACT001/extra", "activities/a b",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
     }

@@ -13,6 +13,10 @@
  * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (spec 006-system-admin)
  * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (spec 006-system-admin)
  * - admin/semesters | admin/organizations (read-only)                  select lookups (D-021)
+ * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
+ * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
+ * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
+ * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  */
 const EXACT = new Set([
   "auth/login",
@@ -31,12 +35,27 @@ const EXACT = new Set([
   "admin/reports/registrations",
   "admin/reports/training-scores",
   "activities/landing",
+  "manager/organizations",
+  "manager/faculties",
+  "manager/reports/activities",
+  "manager/reports/registrations",
+  "manager/reports/training-scores",
+  "manager/reports/activities/export",
+  "manager/reports/registrations/export",
+  "manager/reports/training-scores/export",
 ]);
+/**
+ * One activity id (`ACT001`, `SEED-ACT-COMPLETED`) in `activities/{id}`: letters, digits, `_` and `-`, at most 64, and never the
+ * word `landing`, which is its own operation and must not be read as an id (D-025).
+ */
+const ACTIVITY_ID = /^(?!landing$)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const isActivityIdSegment = (segment: string): boolean => ACTIVITY_ID.test(segment);
 /** One avatar file name, as the BE makes them (`{uuid}.png|jpg`): no dots-only, no separators. */
 const AVATAR_FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/;
 const PREFIXES = [
   ["hub", "services"], ["admin", "services"], ["admin", "users"], ["admin", "roles"],
   ["admin", "imports"], ["admin", "activity-categories"], ["admin", "score-criteria"],
+  ["manager", "activities"], ["manager", "imports"],
 ];
 
 export function isAllowedBackendPath(path: string): boolean {
@@ -45,6 +64,7 @@ export function isAllowedBackendPath(path: string): boolean {
     return false;
   }
   if (EXACT.has(path)) return true;
+  if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
   if (segments.length === 4 && segments[0] === "profile" && segments[1] === "avatar" && segments[2] === "files") {
     return AVATAR_FILE.test(segments[3]!);
   }

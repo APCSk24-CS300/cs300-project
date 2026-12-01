@@ -2,7 +2,7 @@
 
 This is the plan for the change to `docs/api/openapi.yaml` (1.4.0 to **1.5.0**, minor, additive) and `docs/api/openapi-changes.md`. The YAML is the source of truth; this file lists what goes into it. Base path `/api/v1`, envelope `{ success, data }`, errors `ErrorResponse { success, code, message, errors[] }`, bearer token.
 
-Check order on every `/manager/*` operation: method (405) → token (401) → account (403 `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`) → permission (403 `FORBIDDEN`) → organization or activity scope (404 or 403) → content type (415) → validation (400) → state (409/412/422).
+Check order on every `/manager/*` operation: method (405) → token (401) → account (403 `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`) → permission (403 `FORBIDDEN`) → content type (415, middleware) → organization or activity scope (404 or 403, service) → validation (400) → state (409/412/422).
 
 ## Operations
 
@@ -24,7 +24,7 @@ Check order on every `/manager/*` operation: method (405) → token (401) → ac
 | 11 | `GET /manager/organizations` | `activity.manage` or `activity.reports.view` | UC-18, UC-20 | 200 | the manager's own active organizations only |
 | 12 | `GET /manager/faculties` | `activity.manage` | UC-18 | 200 | read-only list for the eligibility select |
 | 13 | `GET /activities/{activityId}` | any signed-in student | UC-18, UC-19 | 200 | student read (D-007): visible statuses only, eligible only, announcements embedded; 404 otherwise |
-| 14 | `POST /manager/imports` | `activity.manage` | UC-18 A11 | 201 | multipart `file` (CSV or XLSX, 2 MB, 5,000 rows); `resource` is fixed to `activities`; validates, stores a review session, creates nothing |
+| 14 | `POST /manager/imports` | `activity.manage` | UC-18 A11 | 201 | multipart `file` (CSV or XLSX, 2 MB, 5,000 rows); form field `resource` must equal `activities` (any other value is 400 `VALIDATION_FAILED`); validates, stores a review session, creates nothing |
 | 15 | `GET /manager/imports/{importId}` | `activity.manage` | UC-18 A11 | 200 | review: valid and invalid rows with reasons; creator only |
 | 16 | `POST /manager/imports/{importId}/confirm` | `activity.manage` | UC-18 A11 | 200 | creates all valid rows as drafts in one transaction, one audit row each; 409 `ALREADY_CONFIRMED` on repeat |
 | 17 | `DELETE /manager/imports/{importId}` | `activity.manage` | UC-18 A11 | 204 | cancels the review session; creates nothing |
@@ -32,13 +32,13 @@ Check order on every `/manager/*` operation: method (405) → token (401) → ac
 
 Already in the contract and reused unchanged: `GET /activity-categories`, `GET /semesters`.
 
-Not in this release (no operation, no control): announcement edit and manual cancellation deadline. Activity import and report export (CSV and PDF) are in (D-012). The admin operations under `/admin/imports` are unchanged and keep refusing the `activities` resource; `ImportResource` gains `activities` for the manager family only.
+Not in this release (no operation, no control): announcement edit and manual cancellation deadline. Activity import and report export (CSV and PDF) are in (D-012). The admin operations under `/admin/imports` and the `ImportResource` enum are not changed; the manager import is a separate family and its sessions are refused on every `/admin/imports/*` operation with 403 `FORBIDDEN` (not 404). On `/manager/imports/*` a session is visible only to its creator (404 for any other manager, including one in the same department).
 
 Total new operations: 23 (22 manager: 6 activity, 3 announcement, 3 report, 3 export, 2 lookup, 5 import; plus 1 student read).
 
 ## Schemas (names)
 
-`ManagerActivitySummary`, `ManagerActivity`, `ManagerActivityInput` (create), `ManagerActivityPatch`, `ActivitySession`, `ActivitySessionInput`, `ActivityEligibility { years[], facultyIds[] }`, `ActivityTransitionRequest`, `ActivityAnnouncement`, `ActivityAnnouncementInput`, `NotificationOutcome { status, recipientCount, failedReason? }`, `ManagerActivitiesReport`, `ManagerRegistrationsReport`, `ManagerTrainingScoresReport`, `ReportScopeQuery`, `ManagerImportSession`, `ManagerImportRow`, `ManagerOrganization`, `ManagerFaculty`, `StudentActivityDetail`.
+`ManagerActivitySummary`, `ManagerActivity`, `ManagerActivityInput` (create), `ManagerActivityPatch`, `ActivitySession`, `ActivitySessionInput`, `ActivityEligibility { enrollmentYears[], facultyIds[] }`, `ActivityTransitionRequest`, `ActivityAnnouncement`, `ActivityAnnouncementInput`, `NotificationOutcome { status, recipientCount, failedReason? }`, `ManagerActivitiesReport`, `ManagerRegistrationsReport`, `ManagerTrainingScoresReport`, `ReportScopeQuery`, `ManagerImportSession`, `ManagerImportRow`, `ManagerOrganization`, `ManagerFaculty`, `StudentActivityDetail`.
 
 Key fields of `ManagerActivity`: `activityId`, `organizationId`, `title`, `description`, `categoryId`, `topic` (`a|b|neither`), `semesterId`, `secondSemesterId?`, `scoringSemesterId`, `eligibility`, `registrationOpensAt`, `registrationClosesAt`, `cancellationDeadline` (read-only, calculated), `waitlistEnabled`, `capacity` (`null` = unlimited), `minAttendedSessions?`, `sessions[]`, `status`, `confirmedCount`, `canManage`, `version`, `createdAt`, `updatedAt`. A session has `sessionId?`, `startsAt`, `endsAt`, `accessMode`, `location?`, `accessLink?`, `capacity?`.
 

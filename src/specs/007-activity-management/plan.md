@@ -9,12 +9,12 @@
 Give the Activity Manager one working area: manage activities (UC-18), publish announcements (UC-19), and see on-screen statistics (UC-20). The contract (v1.4.0) has no operation for any of it, and the schema cannot hold several UC-18 fields, so the order is (constitution II and VII):
 
 1. **Contract** (`docs/api/`): bump to 1.5.0 with the `/manager/*` operations and one student read, update `openapi-changes.md`, regenerate client types.
-2. **Database** (`src/db/activity_schema.sql`): one additive, idempotent migration: activity fields, session fields, eligible years, the `activity.reports.view` permission, notification de-duplication.
+2. **Database** (`src/db/activity_schema.sql`): one additive, idempotent migration: activity fields, session fields, eligible enrollment years, the `activity.reports.view` permission, notification de-duplication.
 3. **Server**: routes, controllers, services and repositories for manager activities, announcements, reports, lookups, activity import (UC-18 A11) and report export as CSV and PDF (UC-20 A6/A7); scope checks by `ActivityManage` and `OrganizationMember`; audit entries; notices queued after commit.
 4. **Client**: new features `manager-activities` (list, form, detail, lifecycle, announcements, import through the existing `ImportWizard`) and `manager-reports` (three areas, export buttons), MSW handlers that mirror the server, navigation and forwarder allowlist.
 5. **Verification**: access matrix (including the two fixture managers), contract tests on server and mock, SQL-count checks on the seed data, then a real-mode run against Docker.
 
-Reuse (not rebuilt): the admin import session engine and `ImportWizard` (additive: new `activities` resource), `RequireAdminAccess` (token, account, permission; used as is), `adminResponses`, ETag/If-Match helpers, `reportBands` and the admin reports layout/charts, `AdminAudit` repository, `GET /activity-categories` and `GET /semesters` (both already non-admin), shared UI, `useAsyncResource`.
+Reuse (not rebuilt): the shared CSV/XLSX parsers and the `ImportWizard` screen (additive props only; the manager import has its own resource, routes, controller, service and repository, D-015), `RequireAdminAccess` (token, account, permission; used as is), `adminResponses`, ETag/If-Match helpers, `reportBands` and the admin reports layout/charts, `AdminAudit` repository, `GET /activity-categories` and `GET /semesters` (both already non-admin), shared UI, `useAsyncResource`.
 
 ## Technical Context
 
@@ -45,9 +45,9 @@ Constitution rule "new runtime dependencies MUST be justified in the feature pla
 
 **Performance Goals**: report responses under 3 seconds on the seed data (SC-005); list endpoints paginated.
 
-**Constraints**: the server image runs `npm i` only at build time and `node_modules` is a named volume, so after the new package is added each teammate must remove that volume once (`docker compose down`, `docker volume rm <project>_node_modules`, then `docker compose up --build`, never `down -v`); this goes in `pr-notes.md`. The forwarder must pass `content-disposition` and binary bodies. The server is the only authorization boundary; permissions and account state are read from the database on every request. Check order: method, token, account active, permission, organization/activity scope, validation, state. Every new client path is added to `libs/backend-path.ts` (the forwarder refuses anything else) and the existing scan test covers the new services.
+**Constraints**: the server image runs `npm i` only at build time and `node_modules` is a named volume, so after the new package is added each teammate must remove that volume once (`docker compose down`, `docker volume rm <project>_node_modules`, then `docker compose up --build`, never `down -v`); this goes in `pr-notes.md`. The forwarder must pass `content-disposition` and binary bodies. The server is the only authorization boundary; permissions and account state are read from the database on every request. Check order: method, token, account active, permission, content type (middleware), organization or activity scope (service), validation, state. Every new client path is added to `libs/backend-path.ts` (the forwarder refuses anything else) and the existing scan test covers the new services.
 
-**Scale/Scope**: about 100 seeded activities, 1 manager today; design for tens of units. 23 new contract operations (22 manager, 1 student read; list below), 5 screens, 3 of them report areas.
+**Scale/Scope**: about 100 seeded activities, 1 manager today; design for tens of units. 23 new contract operations (22 manager, 1 student read; list below), 7 screen rows in the UI contract (activity list, activity form, lifecycle controls, capacity confirmation, announcements, import, reports with three area tabs).
 
 ## Constitution Check
 
@@ -65,24 +65,28 @@ Constitution rule "new runtime dependencies MUST be justified in the feature pla
 | VIII. Contract-Tested Backend | Server responses and MSW handlers validated against `openapi.yaml`; unit and integration tests for every change, including the CSV bytes, the PDF header and text, and the import review. Export responses are binary, so the contract tests check status, headers and the documented content types instead of a JSON schema. | PASS |
 | Technology and Contract Constraints | New runtime dependency `pdfkit`: justified above (version, audit, licence, alternatives). | PASS |
 
-**Re-run after D-012 (2026-12-01)**: all PASS. The import work touches the admin import and audit code, which is another group's area of this repository (the system-admin work); it is judged against the "additive only" rule in the overlap table below and passes only because every change is additive.
+**Re-run after D-012 (2026-12-01)**: all PASS. The import work touches the admin import and audit code, which is another group's area of this repository (the system-admin work); it is judged against the "additive only" rule in the overlap table below. After D-015 the manager import does not use the admin import types, repository or routes; the only edit to admin import code is a guard in `AdminImportController.ts`, so the gate passes.
 
 **Post-design re-check**: unchanged, all PASS. The migration alters `Activity` (`capacity` becomes nullable), which touches the schema the registration group reads; this is a risk, not a violation, and is handled in research R5 and the PR notes.
 
-### Overlap with the admin import and audit code (additive check)
+### Overlap with admin code (additive check, after D-015)
 
 | Existing code | What this feature changes | Additive? |
 |---|---|---|
-| `ImportSession` table | Widens the `resource` check to include `activities` (constraint dropped and re-added in the migration); no column change, no row change | Yes |
-| `AdminImportService` and parsers | Called as a library by the new manager import service; a new `activities` branch and a new validator file; the existing `users`, `user-role`, `activity-categories` and `score-criteria` branches are not edited | Yes |
-| `AdminImportController` and `/admin/imports` routes | Unchanged. They keep answering `NOT_AVAILABLE` for `activities` so administrators are not changed | Yes (no edit) |
-| `ImportResource` enum in `openapi.yaml` | Gains `activities`; the admin operations list it as not available to them | Yes |
-| `ImportWizard` (client) | Reused with a new `resource` prop value and a column template link; existing props and behavior keep their defaults | Yes, verified by its existing tests staying green |
+| `src/server/src/controllers/AdminImportController.ts` | **The only admin import file edited**: a guard in `get`, `confirm` and `cancel` (and in `create` for a `resource` of `activities`) that answers 403 `FORBIDDEN` for any session whose resource is `activities`; no other line changes | Yes (guard only) |
+| `src/server/src/types/AdminImport.ts` (`ImportResource`, `IMPORT_RESOURCES`, `IMPORT_PERMISSION`) | **Not edited.** `activities` is not added | Yes (no edit) |
+| `AdminImportService`, `AdminImportRepository`, admin validators | **Not edited.** The manager import has its own `ManagerImportService` and `ManagerImportRepository` (own SQL on the shared table, resource always `activities`, creator-scoped) | Yes (no edit) |
+| `S/src/services/import/parsers.ts` and `S/src/middleware/ImportUpload.ts` | Imported as libraries, not edited (the upload still carries a `resource` field; the manager route requires it to equal `activities`) | Yes (no edit) |
+| `ImportSession` table | The resource check is widened in `activity_schema.sql` (constraint dropped and re-added, idempotent) so manager sessions can be stored; no column or row change | Yes |
+| `ImportResource` enum in `openapi.yaml` | **Not changed.** The manager family has its own request and response schemas | Yes (no edit) |
+| `ImportWizard` (client) | Reused with new optional props (resource, endpoint base, template link, help text); defaults keep today's behavior | Yes, verified by its existing tests staying green |
+| `C/src/features/admin-reports/components/ReportsView.tsx` and its chart and table parts (T065) | Shared parts may be extracted so the manager reports reuse them; no visual or behavior change; the existing admin report tests must stay green (checked in T065 and T075) | Yes if extracted without change; otherwise stop and record |
 | `AdminAudit` repository and `AuditLog` | New `entity_type` and `action` values only | Yes |
 | `RequireAdminAccess` | Reused as is (alias export only) | Yes |
 | `reportBands` | Reused as is | Yes |
 | `ActivityCategory`, `Semester`, `Faculty` reads | Existing `GET /activity-categories` and `GET /semesters` reused; new manager faculty read | Yes |
 | `Activity.capacity` (registration group reads it) | Becomes nullable (unlimited) | Additive for the schema; a risk for readers, covered in R4 |
+| Registration code path that creates registrations | Read only: T072 checks that it locks the activity row (`SELECT ... FOR UPDATE`) like our capacity change (D-019); if it does not, record it as an overlap issue for its owner, do not edit | No edit |
 
 If any item turns out not to be additive during implementation, stop and record it in `decisions.md` before changing it.
 
@@ -99,7 +103,7 @@ Version 1.4.0 to 1.5.0 in `docs/api/openapi.yaml` and `openapi-changes.md`, then
 | C-16..C-17 | `GET /manager/organizations`, `GET /manager/faculties` | UC-18, UC-20 | 06 |
 | C-18 | `GET /activities/{activityId}` (student read) | UC-18, UC-19 | 07 |
 | C-19..C-23 | `POST /manager/imports` (upload and validate), `GET /manager/imports/{importId}`, `POST /manager/imports/{importId}/confirm`, `DELETE /manager/imports/{importId}` (cancel), `GET /manager/imports/templates/activities?format=csv` (column template) | UC-18 A11 | 02, 09 |
-| C-24 | Schema `ImportResource` gains `activities`; new schemas `ManagerImportSession`, `ImportRowResult` reuse | UC-18 A11 | 02 |
+| C-24 | New schemas `ManagerImportSession`, `ManagerImportRow`; the `ImportResource` enum is **not** changed; the admin import descriptions state that manager import sessions are refused with 403 | UC-18 A11 | 02 |
 
 Total: 23 operations (6 activity, 3 announcement, 3 report, 3 export, 2 lookup, 1 student read, 5 import including the template), plus the schema change C-24.
 
@@ -115,6 +119,7 @@ src/specs/007-activity-management/
 ├── quickstart.md      # Phase 1
 ├── contracts/
 │   └── manager-api.md # Phase 1: operations, rules, errors, UI contract
+├── samples/rule-cases.json, import-vectors.csv   # shared by server and client tests (D-021)
 ├── checklists/requirements.md
 └── tasks.md           # /speckit-tasks (not created here)
 ```
@@ -147,7 +152,7 @@ src/server/src/
 ├── services/export/csvWriter.ts, pdfReport.ts         # CSV bytes (BOM, escaping, formula guard); PDF renderer helper (pdfkit + embedded font)
 ├── repositories/ManagerActivityRepository.ts, ManagerAnnouncementRepository.ts,
 │                ManagerReportRepository.ts, ManagerLookupRepository.ts, ActivityPublicRepository.ts
-│                (import sessions reuse the existing ImportSession repository)
+│                ManagerImportRepository.ts (own SQL on the shared ImportSession table)
 ├── helper/activityRules.ts      # validation, publish readiness, transitions, deadline (BR-REG-19)
 ├── types/ManagerActivity.ts, ManagerReport.ts
 └── app.ts                       # options managerActivityStore, ... ; mounts
@@ -177,4 +182,4 @@ src/client/src/
 
 ## Complexity Tracking
 
-No constitution violations. Judgment calls are recorded in `decisions.md` instead of being hidden here: D-007 student read, D-008 notice transactions, D-009 capacity reduction without a waiting list, D-012 scope change, D-013 import row shape, D-014 manager import and export routes.
+No constitution violations. Judgment calls are recorded in `decisions.md` instead of being hidden here: D-007 student read, D-008 notice transactions, D-009 capacity reduction without a waiting list, D-012 scope change, D-013 import row shape, D-014 manager import and export routes (amended by D-015), D-015 to D-027 analysis remediation.

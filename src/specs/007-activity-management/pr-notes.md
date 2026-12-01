@@ -38,4 +38,12 @@ The MSW mock returns a CSV built from the mock figures and a **fixed sample PDF*
 
 ## Overlap with the admin group (import and audit)
 
-Activity import reuses the admin `ImportSession` table, parsers and `ImportWizard`. Changes are additive only (widened `resource` check, a new `activities` branch and validator file, new audit values, a new `ImportResource` value, a wizard prop). Admin import routes and screens are unchanged and still refuse the `activities` resource. After merge, check: admin user import and category/criteria import still work; an administrator cannot import activities.
+Activity import reuses the shared CSV/XLSX parsers, the `ImportSession` table (through its own manager repository) and the `ImportWizard` screen. The manager import has its own resource, routes, controller, service and repository (D-015). The only admin import file edited is `src/server/src/controllers/AdminImportController.ts`, with a guard that refuses manager import sessions with 403. `types/AdminImport.ts`, the admin service and repository, and the `ImportResource` contract enum are not changed. The reports extraction (shared chart and table code from the admin `ReportsView`) is listed as an overlap, and the existing admin report tests must stay green. After merge, check: admin user import and category/criteria import still work; an administrator cannot read or confirm a manager import session; the admin reports screen looks and behaves the same.
+
+## Push gates (D-020)
+
+Nothing is pushed until **T013** (migration applied twice and the SQL test run against the Docker database) and **T070** (real-mode run, with the stopwatch times for SC-001 and SC-010) have passed. A blocked result is not accepted. The only way around a gate is an explicit written decision by the user recorded in `decisions.md`.
+
+## Notification text
+
+Student-facing notices are Vietnamese (D-018). The existing seed notifications are English and are left as they are. Type codes: `activity_schedule_changed`, `activity_cancelled`, `activity_capacity_waitlisted`, `activity_capacity_cancelled`, `activity_announcement`.

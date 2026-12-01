@@ -41,7 +41,21 @@ Add a partial unique index `(recipient_user_id, announcement_id) WHERE announcem
 
 ### `ImportSession` (existing, admin migration)
 
-The `resource` check currently lists `users`, `user-role`, `score-criteria`, `activity-categories`. The migration drops that constraint by name and re-adds it with `activities` included (inside a `DO` block that skips the work if `activities` is already allowed). No column, index or row change. Review rows for activities are stored in the existing `rows` JSON (one entry per file row with `status`, `errors[]` and the parsed values).
+The manager import stores its sessions here through its own repository; the admin application code does not know the new value and refuses such sessions (D-015). The `resource` check currently lists `users`, `user-role`, `score-criteria`, `activity-categories`. The migration drops that constraint by name and re-adds it with `activities` included (inside a `DO` block that skips the work if `activities` is already allowed). No column, index or row change. Review rows for activities are stored in the existing `rows` JSON (one entry per file row with `status`, `errors[]` and the parsed values).
+
+## Notifications created by this feature (D-018)
+
+Student-facing text is Vietnamese. (The current seed notifications are English; D-018 is a product decision to use Vietnamese, and the English seed rows are not touched.) Tests assert the type code, the recipient set and that the message contains the activity title; they do not assert the full sentence.
+
+| Event | `Notification.type` | Message template (Vietnamese) | Recipients |
+|---|---|---|---|
+| Schedule or location change of a published or ongoing activity | `activity_schedule_changed` | `Hoạt động “{title}” đã thay đổi lịch hoặc địa điểm. Vui lòng xem thông tin mới.` | Confirmed, waitlisted, followers |
+| Cancellation of the activity | `activity_cancelled` | `Hoạt động “{title}” đã bị hủy.` | Confirmed, waitlisted, followers |
+| Capacity reduction, moved to the waiting list | `activity_capacity_waitlisted` | `Do hoạt động “{title}” giảm số lượng chỗ, đăng ký của bạn được chuyển sang danh sách chờ.` | The affected registrants only |
+| Capacity reduction, cancelled (waiting list off) | `activity_capacity_cancelled` | `Do hoạt động “{title}” giảm số lượng chỗ, đăng ký của bạn đã bị hủy.` | The affected registrants only |
+| Announcement published | `activity_announcement` (the code the seed already uses) | `Thông báo mới từ hoạt động “{title}”: {announcementTitle}` | Confirmed, waitlisted, followers |
+
+Each notification also gets a pending email `NotificationDelivery` row. `activity_id` is set on all of them and `announcement_id` on the announcement type. A person who is both registered and a follower gets one notification per event.
 
 ## New table
 
@@ -53,7 +67,7 @@ The `resource` check currently lists `users`, `user-role`, `score-criteria`, `ac
 | `enrollment_year` | `INT NOT NULL CHECK (enrollment_year > 0)` |
 | | `PRIMARY KEY (activity_id, enrollment_year)` |
 
-No rows means every year is eligible. `ActivityEligibility` (faculties) is unchanged: no rows means every faculty.
+The column holds the enrollment year (for example 2024), not the year of study (D-017). No rows means every year is eligible. `ActivityEligibility` (faculties) is unchanged: no rows means every faculty.
 
 ## Permission
 

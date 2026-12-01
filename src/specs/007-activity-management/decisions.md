@@ -81,3 +81,64 @@ D-010 and D-011 are not used (numbers skipped on purpose, so the identifiers in 
 
 - **Decision**: `/manager/imports` (create, read, confirm, cancel, template) and `/manager/reports/{area}/export`. The shared engine is reused through its service and repository; the admin routes keep refusing the `activities` resource, so administrators and their screens are unchanged. A session may only be read or confirmed by the manager who created it.
 - **Why**: separate access chains and allowlist prefix, and the admin contract already says activity imports "belong to the manager contracts".
+
+## Analysis remediation (2026-12-01, product owner; final decisions)
+
+D-013 and D-014 already exist (import row shape; manager routes), so these decisions continue from D-015.
+
+## D-015 Manager import is separate from the admin import code (amends D-012 and D-014)
+
+- **Decision**: the manager import has its own resource, routes (`/manager/imports`, `/manager/imports/{importId}`), `ManagerImportRoute`, controller, service and repository. `activities` is NOT added to the admin `ImportResource` or `IMPORT_PERMISSION`. A defensive guard in `AdminImportController.ts` makes every `/admin/imports/*` operation refuse a session whose resource is `activities` with 403 `FORBIDDEN` (not 404). Tests: an administrator is refused on GET, confirm and DELETE of an activities session through `/admin/imports/*`; a different manager (M2) is refused on `/manager/imports/*` for M1's session; the owner can read, confirm and cancel.
+- **Why**: the analysis found that the admin controller checks permission by the session's resource only and has no creator check, so mapping `activities` to `activity.manage` would let any manager read or confirm another manager's session.
+- **Effect**: plan overlap table names the one admin file edited (`src/server/src/controllers/AdminImportController.ts`, the guard only); tasks T004, T044, T046, T047 rewritten; the contract does not change `ImportResource`.
+
+## D-016 Capacity reduction with the waiting list off (confirms D-009)
+
+- **Decision**: when the waiting list is off and capacity drops below the confirmed count, the excess registrants are cancelled and notified. With the waiting list on, they move to the front of the waiting list and are notified.
+- **Effect**: FR-016 and US1 scenario 7 state it; T025 tests both cases.
+
+## D-017 Eligibility is by enrollment year
+
+- **Decision**: eligibility by enrollment year (for example 2024), not year of study. Import column `eligibleEnrollmentYears`; UI label "Enrollment year"; contract field `enrollmentYears[]`.
+- **Effect**: FR-011, data-model, research R4 and R16, T040 and T045 updated.
+
+## D-018 Notifications: type codes and Vietnamese text
+
+- **Decision**: a notification table in `data-model.md` lists type code, template, language and recipients for schedule change, cancellation, capacity move (two outcomes) and announcement. Student-facing text is Vietnamese. Tests assert type codes.
+- **Note**: the existing seed notification copy is English; this decision does not change the seed. Reusing the existing code `activity_announcement` for announcements.
+
+## D-019 Locking rule for capacity changes and registrations
+
+- **Decision**: capacity changes and registrations take `SELECT ... FOR UPDATE` on the activity row inside one transaction. This feature implements and tests its side (repository test asserting the SQL, a manual two-session scenario in `activity_schema_test.sql`). The registration code is another group's: T072 reads it and reports; it is not edited here.
+
+## D-020 Push gates
+
+- **Decision**: T013 (migration run twice plus the SQL test) and T070 (real-mode run) must pass before any push. A blocked result is not accepted. An exception requires the user's explicit written decision recorded here; there is none yet, so nothing is pushed.
+
+## D-021 Shared test fixtures
+
+- **Decision**: `SPEC/samples/rule-cases.json` (rules, transitions, deadline cases, import expectations) and `SPEC/samples/import-vectors.csv` are read by both the server and the client test suites.
+
+## D-022 Report indexes in the migration
+
+- **Decision**: the two report indexes (`Registration(activity_id, status)` and `Attendance(activity_id, status)`) are added to `activity_schema.sql` in T009, not conditionally in T061.
+
+## D-023 Check order stated once
+
+- **Decision**: method, token, account, permission, content type (middleware), scope (service), validation, state. Conventions, T034, the contract file, the plan and FR-001 now say the same.
+
+## D-024 Gap table merged and sorted
+
+- **Decision**: API-GAP-ACT-02 covers import including review and confirm (old 09 merged in); API-GAP-ACT-05 covers CSV and PDF export (old 08 merged in). The table is in numeric order. D-012's references to 08 and 09 read as 05 and 02.
+
+## D-025 Student read path pattern
+
+- **Decision**: the client allowlist for the student read matches `activities/<id>` with `<id>` of the form `^(?!landing$)[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`, so it never matches `activities/landing`. (The instruction that set this was cut off after "restrict the id segment to the id"; I read it as the activity id format. Say if you meant something else.)
+
+## D-026 Success-criteria measurements
+
+- **Decision**: SC-001 and SC-010 are timed with a stopwatch in the T070 manual run; SC-006 gets a timing assertion in T053.
+
+## D-027 Smaller fixes
+
+- **Decision**: task references corrected (T018 interfaces written in T030, T046, T055, T061; T033 embeds announcements in T055); "eligibility with no matching student still publishes" added to T025; the reports extraction recorded as an overlap and the existing admin report tests required to stay green (T065, T075); the import confirm button's pending and double-submit cases added to T049; the plan's "5 screens" aligned with the 7 UI-contract rows; the spec's eligibility sentence fixed to name `ActivityEligibleYear`.

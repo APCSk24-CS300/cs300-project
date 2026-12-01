@@ -1,0 +1,97 @@
+# Data Model: Activity Management (007)
+
+All changes are in `src/db/activity_schema.sql`: additive and idempotent (`IF NOT EXISTS`, `ON CONFLICT DO NOTHING`), run after `admin_schema.sql`, safe to run twice. No existing schema or seed file is rewritten. A pre-flight block stops with a clear message if existing rows would break a new rule.
+
+## Changed tables
+
+### `Activity` (existing)
+
+| Column | Change | Notes |
+|---|---|---|
+| `capacity` | drop `NOT NULL` | NULL = unlimited; a limited value stays positive (existing check) |
+| `second_semester_id` | add `INT NULL REFERENCES "Semester"` | the next consecutive semester, or NULL |
+| `scoring_semester_id` | add `INT NULL REFERENCES "Semester"` | must equal `semester_id` or `second_semester_id`; backfilled from `semester_id` |
+| `topic` | add `TEXT NOT NULL DEFAULT 'neither'` | `a`, `b`, `neither` |
+| `cancellation_deadline` | add `TIMESTAMPTZ NULL` | calculated by the server only (D-001); backfilled |
+| `waitlist_enabled` | add `BOOLEAN NOT NULL DEFAULT FALSE` | single-session activities only (service rule) |
+| `min_attended_sessions` | add `INT NULL` | 1 to session count (service rule) |
+| `version` | add `INT NOT NULL DEFAULT 1` | ETag |
+| `updated_at` | add `TIMESTAMPTZ NOT NULL DEFAULT now()` | |
+
+`semester_id` stays the first semester, so existing queries keep working. Cross-row rules (consecutive semesters, scoring semester in range, waitlist only for one session, minimum attended sessions, schedule containment) cannot be column checks; the service enforces them, as `schema.sql` already says for publication readiness.
+
+### `ActivitySchedule` (existing, called a session in the UI)
+
+| Column | Change | Notes |
+|---|---|---|
+| `location` | drop `NOT NULL` (keep the non-blank check when present) | online sessions have no place |
+| `access_mode` | add `TEXT NOT NULL DEFAULT 'offline'` | `online`, `offline`, `hybrid` |
+| `access_link` | add `TEXT NULL` | required for online and hybrid (service rule) |
+| `capacity` | add `INT NULL` | optional session capacity, positive when set |
+
+Rule: online has a link and no location requirement; offline has a location; hybrid has both (BR-ACT-18). Index on `(activity_id, starts_at)` added if missing.
+
+### `ActivityAnnouncement` (existing)
+
+No column change (no editing, D-004). Indexed on `(activity_id, published_at DESC)` if missing.
+
+### `Notification` (existing)
+
+Add a partial unique index `(recipient_user_id, announcement_id) WHERE announcement_id IS NOT NULL` so a retry cannot double-notify. The migration first checks that no duplicates exist.
+
+### `ImportSession` (existing, admin migration)
+
+The `resource` check currently lists `users`, `user-role`, `score-criteria`, `activity-categories`. The migration drops that constraint by name and re-adds it with `activities` included (inside a `DO` block that skips the work if `activities` is already allowed). No column, index or row change. Review rows for activities are stored in the existing `rows` JSON (one entry per file row with `status`, `errors[]` and the parsed values).
+
+## New table
+
+### `ActivityEligibleYear`
+
+| Column | Type |
+|---|---|
+| `activity_id` | `TEXT NOT NULL REFERENCES "Activity"` |
+| `enrollment_year` | `INT NOT NULL CHECK (enrollment_year > 0)` |
+| | `PRIMARY KEY (activity_id, enrollment_year)` |
+
+No rows means every year is eligible. `ActivityEligibility` (faculties) is unchanged: no rows means every faculty.
+
+## Permission
+
+`INSERT` into `"Permission"` the code `activity.reports.view` ("View activity reports for the manager's department"), `permission_id` = next free id, then grant it to the `manager` role in `"RolePermission"`. Not granted to students or administrators. No other permission changes.
+
+## Relationships used by scope checks
+
+- Activity write: `ActivityManage(activity_id, user_id)` for the manager, and an active `OrganizationMember` (`ends_at IS NULL OR ends_at > now()`) for the activity's `organization_id`.
+- Department report: active `OrganizationMember` for the requested `organization_id`.
+- Recipients: `Registration` with `status IN ('confirmed','waitlisted')` plus `ActivityFollow`, distinct by user.
+
+## Audit
+
+Rows go to the existing `AuditLog` through the existing audit repository: `entity_type` `activity` or `activity_announcement`, `entity_id` the id, `action` one of `create`, `update`, `publish`, `transition`, `capacity_reduction_confirmed`, `announcement_publish`, `access_denied`, `reason` a short text (required by the table), `before_values` and `after_values` JSON of the changed fields only (never tokens or personal data beyond ids).
+
+## State transitions (BR-ACT-06)
+
+```text
+draft -> published -> ongoing -> completed
+draft | published | ongoing -> cancelled
+completed, cancelled: terminal (no edits, no transitions)
+```
+
+Visible to students: `published`, `ongoing`, `completed`, subject to eligibility. A cancelled activity that was never published is not visible; a cancelled activity that was published stays readable with a cancelled badge.
+
+## Validation summary (server)
+
+| Rule | When | Error |
+|---|---|---|
+| title, category, organization required | save | 400 `VALIDATION_FAILED` |
+| each session start < end | save | 400 |
+| registration opens < closes | save | 400 |
+| limited capacity positive; unlimited has none | save | 400 |
+| semesters: at most two, consecutive; scoring semester is one of them | save and publish | 400 on save of a bad id, 422 on publish |
+| waitlist only with exactly one session | save | 400 |
+| min attended sessions 1..session count (revalidated when sessions change) | save | 400 |
+| online link, offline location, hybrid both | save | 400 |
+| BR-ACT-02 completeness | publish | 422 `NOT_PUBLISHABLE` |
+| transition allowed | transition | 409 `INVALID_TRANSITION` |
+| capacity below confirmed | patch | 409 `CAPACITY_CONFIRMATION_REQUIRED` unless confirmed |
+| stale version | patch, publish, transition | 412 |

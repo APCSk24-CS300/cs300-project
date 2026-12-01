@@ -34,3 +34,4 @@
 - The five open markers were resolved on 2026-12-01 (see spec Clarifications and decisions.md D-001 to D-006).
 - Constitution-required sections present: UC-IDs, endpoints (as API gaps, since the contract has none), role visibility, states, API gaps.
 - Finding: the contract has no activity operations at all, and the schema lacks fields UC-18 needs (second and scoring semester, cancellation deadline, waiting-list flag, session access mode, unlimited capacity, eligible years). `reports.view` is administrator-only, so a new manager reports permission is needed.
+- Re-checked after the D-012 scope change (import and CSV/PDF export are in): no `[NEEDS CLARIFICATION]` markers remain, and each new or changed requirement cites a UC-ID: FR-014 (UC-18 A11), FR-052 (UC-20 A6), FR-054 (UC-20 A6/A7), FR-055 (UC-20 A7), SC-010 (UC-18 A11), SC-011 (UC-20 A6/A7).

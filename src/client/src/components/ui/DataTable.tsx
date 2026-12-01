@@ -19,10 +19,12 @@ type DataTableProps<T> = {
   empty?: ReactNode;
   error?: ReactNode;
   skeletonRows?: number;
+  /** Makes the whole row clickable. Keep a real link in one cell for keyboard users; clicks on links and buttons inside the row are left alone. */
+  onRowClick?: (row: T) => void;
 };
 
 /** Semantic table with the shared loading / empty / error presentations (FR-026). */
-export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, empty, error, skeletonRows = 5 }: DataTableProps<T>) {
+export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, empty, error, skeletonRows = 5, onRowClick }: DataTableProps<T>) {
   const body = error ? (
     <tr>
       <td colSpan={columns.length} className="p-6">
@@ -47,7 +49,18 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
     </tr>
   ) : (
     rows.map((row) => (
-      <tr key={rowKey(row)} className="border-t border-divider transition-colors hover:bg-surface-muted/40">
+      <tr
+        key={rowKey(row)}
+        className={cn("border-t border-divider transition-colors hover:bg-surface-muted/40", onRowClick && "cursor-pointer")}
+        onClick={
+          onRowClick
+            ? (e) => {
+                if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label")) return;
+                onRowClick(row);
+              }
+            : undefined
+        }
+      >
         {columns.map((column) => (
           <td key={column.key} className={cn("px-5 py-4 align-middle text-[15px] text-heading", column.className)}>
             {column.cell(row)}

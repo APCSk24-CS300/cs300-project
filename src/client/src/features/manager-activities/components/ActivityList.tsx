@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,7 @@ const STATUS_OPTIONS = (Object.keys(STATUS_LABEL) as ActivityStatus[]).map((valu
 
 /** Manage Activities (UC-18 steps 1 and 7): the activities of the manager's organizations, with loading, empty, error and forbidden states. */
 export function ActivityList() {
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<ActivityStatus | "">("");
   const [typed, setTyped] = useState("");
@@ -89,6 +91,7 @@ export function ActivityList() {
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(a) => a.activityId}
+        onRowClick={(a) => router.push(`/manager/activities/${encodeURIComponent(a.activityId)}`)}
         loading={list.status === "loading"}
         error={
           list.status === "error" ? (

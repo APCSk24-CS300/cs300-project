@@ -26,6 +26,13 @@ describe("ActivityList (UC-18)", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("clicking anywhere on a row opens the activity", async () => {
+    setup();
+    const row = (await screen.findByText("Open Day")).closest("tr")!;
+    await userEvent.click(within(row).getByText("You manage this"));
+    expect(mockRouter.push).toHaveBeenCalledWith("/manager/activities/ACT-1");
+  });
+
   it("filters by status and by title, and says so when nothing matches", async () => {
     setup();
     await screen.findByText("Open Day");

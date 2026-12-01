@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {ActivityDiscoveryRepository} from '../../src/repositories/ActivityDiscoveryRepository.ts';
+const url=process.env.DISCOVERY_TEST_DATABASE_URL;
+test('PostgreSQL catalog, detail and Follow persist together',{skip:!url},async()=>{
+ const pool=new Pool({connectionString:url});
+ try{
+  await pool.query(`INSERT INTO "Faculty" (faculty_id,name) VALUES ('F2','Second faculty') ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO "ActivityEligibility" (activity_id,faculty_id) SELECT 'ACTDB1','F1' WHERE NOT EXISTS (SELECT 1 FROM "ActivityEligibility" WHERE activity_id='ACTDB1' AND faculty_id='F1')`);
+  await pool.query(`UPDATE "Activity" SET title='Ngày hội Tình nguyện',topic='A',eligible_year_from=2023,eligible_year_through=2026 WHERE activity_id='ACTDB1'`);
+  await pool.query(`UPDATE "ActivitySchedule" SET format='hybrid',campus='Main campus',room='B201',online_access_url='https://example.edu/meet' WHERE activity_id='ACTDB1'`);
+  await pool.query(`INSERT INTO "ScoreCriterion" (criterion_id,name) VALUES (99,'Volunteer') ON CONFLICT (criterion_id) DO NOTHING`);
+  await pool.query(`INSERT INTO "ScoringPolicyVersion" (policy_version_id,criterion_id,activation_at) VALUES (99,99,now()) ON CONFLICT (policy_version_id) DO NOTHING`);
+  await pool.query(`INSERT INTO "ActivityScore" (activity_id,policy_version_id,base_points) VALUES ('ACTDB1',99,5) ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO "ActivitySchedule" (activity_id,starts_at,ends_at,location,format,online_access_url) SELECT 'ACTDB1',starts_at+interval '1 day',ends_at+interval '1 day','Online','online','https://example.edu/live' FROM "ActivitySchedule" WHERE activity_id='ACTDB1' AND format='hybrid' AND NOT EXISTS (SELECT 1 FROM "ActivitySchedule" WHERE activity_id='ACTDB1' AND format='online' AND location='Online') LIMIT 1`);
+  await pool.query(`DELETE FROM "ActivityAnnouncement" WHERE activity_id='ACTDB1' AND title IN ('Update','Latest')`);
+  await pool.query(`INSERT INTO "ActivityAnnouncement" (activity_id,author_user_id,title,body,published_at) VALUES ('ACTDB1','manager-db','Update','Meet in B201',now()-interval '1 hour'),('ACTDB1','manager-db','Latest','Join the meeting',now())`);
+  const date=(await pool.query<{date:string}>(`SELECT to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS date FROM "ActivitySchedule" WHERE activity_id='ACTDB1' LIMIT 1`)).rows[0]!.date;
+  const repo=new ActivityDiscoveryRepository(pool);
+  const registrationsBefore=(await pool.query(`SELECT count(*)::int AS n FROM "Registration" WHERE activity_id='ACTDB1'`)).rows[0].n;
+  const found=await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F1',date,location:'Main campus',topic:'A',scoreCriterionId:'99',registrationStatus:'open'});
+  assert.deepEqual(found.map(a=>a.id),['ACTDB1']);
+  assert.deepEqual(await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F2'}),[]);
+  assert.equal(found[0]!.score?.basePoints,5);
+  await assert.rejects(repo.list('student-db',{facultyId:'UNKNOWN'}),{field:'facultyId'});
+  await assert.rejects(repo.list('student-db',{scoreCriterionId:'999'}),{field:'scoreCriterionId'});
+  const detail=await repo.get('student-db','ACTDB1');
+  assert.ok(detail?.sessions.some(s=>s.format==='hybrid'));
+  assert.ok(detail?.sessions.some(s=>s.format==='online'&&s.onlineAccessUrl==='https://example.edu/live'));
+  assert.equal(detail?.announcements[0]?.title,'Latest');
+  assert.deepEqual(detail?.eligibilityYears,{from:2023,through:2026});
+  await pool.query(`INSERT INTO "Activity" (activity_id,organization_id,title,category_id,semester_id,capacity,registration_opens_at,registration_closes_at,status) SELECT 'ACTNOSCORE',organization_id,'No score activity',category_id,semester_id,10,now()-interval '1 day',now()+interval '7 days','published' FROM "Activity" WHERE activity_id='ACTDB1' ON CONFLICT (activity_id) DO NOTHING`);
+  const absent=await repo.get('student-db','ACTNOSCORE');assert.equal(absent?.score,null);assert.deepEqual(absent?.announcements,[]);
+  await repo.setFollow('student-db','ACTDB1',true);await repo.setFollow('student-db','ACTDB1',true);
+  assert.deepEqual(await repo.followerIds('ACTDB1'),['student-db']);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "ActivityFollow" WHERE activity_id='ACTDB1' AND user_id='student-db'`)).rows[0].n,1);
+  await repo.setFollow('student-db','ACTDB1',false);assert.deepEqual(await repo.followerIds('ACTDB1'),[]);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "Registration" WHERE activity_id='ACTDB1'`)).rows[0].n,registrationsBefore);
+  await assert.rejects(pool.query(`UPDATE "ActivitySchedule" SET format='online',online_access_url=NULL WHERE activity_id='ACTDB1'`),{code:'23514'});
+ }finally{await pool.end();}
+});

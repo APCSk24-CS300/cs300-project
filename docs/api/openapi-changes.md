@@ -212,3 +212,23 @@ Differences between the implementation and `openapi.yaml` 1.2.0 for the hub oper
 6. **Validation:** name 1–100, URL absolute `http`/`https` without credentials and ≤ 2048, description ≤ 500, `displayOrder` 0–9999; unknown fields are rejected with `UNKNOWN_FIELD`.
 7. **Frontend access** goes through the Next.js route `/api/backend/*`, which adds the Bearer token from an httpOnly cookie.
 
+## API-GAP-REG-01 — Activity Registration implementation notes
+
+| Field | Value |
+|---|---|
+| Feature | Activity Registration (UC-10..UC-14), spec `src/specs/006-activity-registration/` |
+| Status | `accepted` — implemented in `src/server` (RegistrationRoute / RegistrationController) |
+
+Notes on the registration operations added to `openapi.yaml` (tag `Activity Registration`):
+
+1. **Envelope.** Like API-GAP-HUB-01, these endpoints use the backend's `ServiceResponse` envelope `{ success, statusCode, payload: { message, data } }`, not the YAML's `{ success, data }`. Field and rule errors are in `payload.data.details[]` as `{ field, code, message }`.
+2. **Rule failures are 409 with a machine code** (`REGISTRATION_CLOSED`, `NOT_ELIGIBLE`, `ALREADY_REGISTERED`, `WAITLIST_AVAILABLE`, `ACTIVITY_FULL`, `SESSION_FULL`, `SCHEDULE_CONFLICT`, `CANCELLATION_CLOSED`, `INVALID_STATE`). The full table is in `src/specs/006-activity-registration/contracts/registration-api.md`.
+3. **Two-step confirmations are resends.** `WAITLIST_AVAILABLE` is answered by resending with `joinWaitlist: true`; `SCHEDULE_CONFLICT` by resending with `acknowledgeConflicts: true`.
+4. **Leaving a waiting list** is `DELETE /registrations/{registrationId}` (204) and keeps no Cancelled row (BR-REG-20); cancelling a Confirmed registration is `POST /registrations/{registrationId}/cancel`.
+5. **Schema additions** (`src/db/registration_schema.sql`): `Activity.waitlist_enabled`, `Activity.cancellation_deadline`, `Activity.min_sessions_required`, `ActivitySchedule.capacity`, table `RegistrationSession`, sequence `registration_queue_seq`.
+6. **Contract version** is not bumped here, to avoid clashing with the 1.3.0 bump on `feat/ai-assistant-ui`; bump it when both are merged.
+
+
+## API-GAP-DISC-01 — Activity Discovery integration
+
+`GET /activities` combines UC-04 filters and accent-insensitive text search for Students and Activity Managers. `GET /activities/{activityId}` is one shared response with Activity Registration; its registration fields and mutations remain authoritative. `POST|DELETE /activities/{activityId}/follow` are student-only, idempotent, and do not reserve a place. The additive `src/db/activity_discovery_schema.sql` migration grants `activity.discovery.read` to both read roles and adds topic, year eligibility and session access fields. UC-17 event producers use current `ActivityFollow` membership via `ActivityDiscoveryRepository.followerIds(activityId)`; notification creation and delivery remain with UC-17. All implemented responses use `ServiceResponse`, with filter errors in `payload.data.details[]`.

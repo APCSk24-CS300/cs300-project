@@ -38,6 +38,10 @@ import type { ServiceLinkStore } from './types/ServiceLink.ts';
 import { ServiceLinkRepository } from './repositories/ServiceLinkRepository.ts';
 import { HubService } from './services/HubService.ts';
 import { HubController } from './controllers/HubController.ts';
+import type { RegistrationStore } from './types/Registration.ts';
+import { RegistrationRepository } from './repositories/RegistrationRepository.ts';
+import { RegistrationService } from './services/RegistrationService.ts';
+import { RegistrationController } from './controllers/RegistrationController.ts';
 
 // routes
 import AuthRoute from './routes/AuthRoute.ts';
@@ -48,12 +52,19 @@ import { SessionController } from './controllers/SessionController.ts';
 import { SessionService } from './services/SessionService.ts';
 import { SessionRepository } from './repositories/SessionRepository.ts';
 import { createHubRoute, createAdminServicesRoute } from './routes/HubRoute.ts';
+import {
+	createActivityRegistrationRoute, createMyRegistrationsRoute, createManagerRegistrationRoute
+} from './routes/RegistrationRoute.ts';
 
 // callbacks
 import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
 import { nonexistentRouteCallback } from './middleware/nonexistentRouteCallback.ts';
+import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryController.ts';
+import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
+import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
+import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -61,6 +72,8 @@ export interface AppOptions {
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
+	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
+	activityDiscoveryStore?: ActivityDiscoveryStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -93,6 +106,10 @@ export function createApp(options: AppOptions = {}) {
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
+	const discoveryStore = options.activityDiscoveryStore ?? new ActivityDiscoveryRepository(DbConnection.pool);
+    const registrationController = new RegistrationController(
+        new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool)), options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore
+    );
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -114,6 +131,14 @@ export function createApp(options: AppOptions = {}) {
 	// University Services Hub (specs/004-university-service-hub); versioned paths as in docs/api/openapi.yaml
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
+	// Discovery routes precede Registration so the catalog and follow paths have one owner.
+	app.use('/api/v1/activities', createActivityDiscoveryRoute(
+		new ActivityDiscoveryController(discoveryStore),
+		{ requirePermission }
+	));
+	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

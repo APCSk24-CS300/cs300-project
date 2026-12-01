@@ -54,6 +54,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number;
   /** Raw field problems as sent (`errors[]` or the hub's `payload.data.details[]`), incl. per-field codes. */
   readonly details: ReadonlyArray<{ field: string; code?: string; message: string }>;
+  /** The parsed error body, for the members a code carries (counts, the allowed states, the latest copy; spec 007). */
+  readonly body: Record<string, unknown>;
 
   constructor(init: {
     status: number;
@@ -62,6 +64,7 @@ export class ApiError extends Error {
     fieldErrors?: Record<string, string>;
     retryAfterSeconds?: number;
     details?: ReadonlyArray<{ field: string; code?: string; message: string }>;
+    body?: Record<string, unknown>;
   }) {
     super(init.message ?? init.code);
     this.name = "ApiError";
@@ -70,6 +73,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.details = init.details ?? [];
+    this.body = init.body ?? {};
   }
 }
 
@@ -190,6 +194,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     message,
     fieldErrors,
     details,
+    body: typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {},
     retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : undefined,
   });
 }

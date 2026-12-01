@@ -219,10 +219,28 @@ export interface ManagerFaculty {
 	name: string
 }
 
+export interface ManagerCategory {
+	categoryId: string,
+	name: string
+}
+
+export interface ManagerSemester {
+	semesterId: string,
+	code: string,
+	name: string,
+	startDate: string,
+	endDate: string,
+	isCurrent: boolean
+}
+
 export interface ManagerLookupStore {
 	/** Only organizations where the person has an active membership. */
 	organizations(userId: string): Promise<ManagerOrganization[]>,
-	faculties(): Promise<ManagerFaculty[]>
+	faculties(): Promise<ManagerFaculty[]>,
+	/** Active categories only, by name. */
+	categories(): Promise<ManagerCategory[]>,
+	/** Every semester, newest first. */
+	semesterList(): Promise<ManagerSemester[]>
 }
 
 export interface StudentActivityDetail {
@@ -242,4 +260,58 @@ export interface StudentActivityDetail {
 export interface ActivityPublicStore {
 	/** The activity as this account may see it, or null (draft, never-published cancelled, not eligible, unknown). */
 	visible(activityId: string, userId: string): Promise<StudentActivityDetail | null>
+}
+
+// ---- Activity import (UC-18 A11, D-012, D-013, D-015) ----
+
+export interface ImportRowProblem {
+	field: string,
+	code: string,
+	message: string
+}
+
+export interface ManagerImportRow {
+	rowNumber: number,
+	status: 'valid' | 'invalid',
+	errors: ImportRowProblem[],
+	proposedValues: Record<string, unknown>
+}
+
+export interface ManagerImportSession {
+	id: string,
+	status: 'validated' | 'confirmed' | 'cancelled' | 'expired',
+	fileName: string,
+	totalRows: number,
+	validRows: number,
+	invalidRows: number,
+	rows: ManagerImportRow[],
+	result: { created: number, skipped: number } | null
+}
+
+/** What the row validator needs to know, loaded once per file. */
+export interface ImportLookups {
+	/** Organizations where the importing manager has an active membership. */
+	memberOrganizationIds: string[],
+	/** Every organization that exists. */
+	organizationIds: string[],
+	categoryIds: string[],
+	facultyIds: string[],
+	semesters: SemesterRef[]
+}
+
+export type ManagerImportConfirm =
+	| { kind: 'ok', session: ManagerImportSession }
+	| { kind: 'not_found' }
+	| { kind: 'already_confirmed' }
+	| { kind: 'cancelled' }
+	| { kind: 'expired' };
+
+export interface ManagerImportStore {
+	lookups(managerId: string): Promise<ImportLookups>,
+	create(input: { fileName: string, rows: ManagerImportRow[], createdByUserId: string, expiresAt: Date }): Promise<ManagerImportSession>,
+	/** Only the manager who created the session can read it. */
+	get(id: string, createdByUserId: string): Promise<ManagerImportSession | null>,
+	cancel(id: string, createdByUserId: string): Promise<'ok' | 'not_found' | 'confirmed'>,
+	/** Creates every draft in one transaction (all or none), one audit entry each, and marks the session confirmed. */
+	confirm(id: string, createdByUserId: string, drafts: { rowNumber: number, draft: ActivityDraft, deadline: string | null }[]): Promise<ManagerImportConfirm>
 }

@@ -91,6 +91,24 @@ import { createAdminRolesRoute, createAdminPermissionsRoute, createAdminAuditRou
 import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
+import type { ActivityPublicStore, ManagerActivityStore, ManagerLookupStore } from './types/ManagerActivity.ts';
+import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
+import { ManagerActivityService } from './services/ManagerActivityService.ts';
+import { ManagerActivityController } from './controllers/ManagerActivityController.ts';
+import { createManagerActivitiesRoute } from './routes/ManagerActivitiesRoute.ts';
+import { ManagerLookupRepository } from './repositories/ManagerLookupRepository.ts';
+import { ManagerLookupService } from './services/ManagerLookupService.ts';
+import { ManagerLookupController } from './controllers/ManagerLookupController.ts';
+import { createManagerCategoriesRoute, createManagerFacultiesRoute, createManagerOrganizationsRoute, createManagerSemestersRoute } from './routes/ManagerLookupsRoute.ts';
+import { ActivityPublicRepository } from './repositories/ActivityPublicRepository.ts';
+import { ActivityPublicService } from './services/ActivityPublicService.ts';
+import { ActivityPublicController } from './controllers/ActivityPublicController.ts';
+import { createActivityPublicRoute } from './routes/ActivityPublicRoute.ts';
+import type { ManagerImportStore } from './types/ManagerActivity.ts';
+import { ManagerImportRepository } from './repositories/ManagerImportRepository.ts';
+import { ManagerImportService } from './services/ManagerImportService.ts';
+import { ManagerImportController } from './controllers/ManagerImportController.ts';
+import { createManagerImportRoute } from './routes/ManagerImportRoute.ts';
 import { nonexistentRouteCallback } from './middleware/nonexistentRouteCallback.ts';
 
 export interface AppOptions {
@@ -108,6 +126,10 @@ export interface AppOptions {
 	adminLookupStore?: AdminLookupStore,
 	adminRoleStore?: AdminRoleStore,
 	adminAuditStore?: AdminAuditStore,
+	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/007-activity-management)
+	managerLookupStore?: ManagerLookupStore,
+	activityPublicStore?: ActivityPublicStore,
+	managerImportStore?: ManagerImportStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -164,6 +186,18 @@ export function createApp(options: AppOptions = {}) {
 	const adminRoleController = new AdminRoleController(new AdminRoleService(options.adminRoleStore ?? new AdminRoleRepository(DbConnection.pool)));
 	const adminAuditController = new AdminAuditController(new AdminAuditService(options.adminAuditStore ?? new AdminAuditRepository(DbConnection.pool)));
 
+	// Activity Management for managers (specs/007-activity-management): same access chain, scope checked in the service
+	const managerActivityRepository = options.managerActivityStore ? null : new ManagerActivityRepository(DbConnection.pool);
+	const managerActivityStore = options.managerActivityStore ?? managerActivityRepository!;
+	const managerActivityController = new ManagerActivityController(new ManagerActivityService(managerActivityStore));
+	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
+	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
+	const managerImportController = new ManagerImportController(
+		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
+		config.admin.import.maxBytes
+	);
+	const activityPublicController = new ActivityPublicController(new ActivityPublicService(options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool)));
+
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
 		new SessionRepository(DbConnection.pool),
@@ -196,6 +230,14 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
+	// Activity Management (specs/007-activity-management)
+	app.use('/api/v1/manager/activities', createManagerActivitiesRoute(managerActivityController, adminAccess));
+	app.use('/api/v1/manager/organizations', createManagerOrganizationsRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/faculties', createManagerFacultiesRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/categories', createManagerCategoriesRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/semesters', createManagerSemestersRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
+	app.use('/api/v1/activities', createActivityPublicRoute(activityPublicController, adminAccess));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

@@ -262,3 +262,5 @@ Gaps closed (numbering follows the spec; old gaps 08 and 09 were merged into 05 
 - **ACT-07** student read: `GET /activities/{activityId}` with embedded announcements (drafts and ineligible activities are 404). The list and landing views stay with the registration group.
 
 New permission `activity.reports.view` (manager only). Not supported by design: editing an announcement, setting the cancellation deadline by hand.
+
+Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /manager/semesters`. The non-admin `GET /activity-categories` and `GET /semesters` are in the contract (1.2.0) but this backend does not serve them (only the `/admin/*` variants exist), and implementing them would collide with the profile group's work, so the manager form gets its own read-only lookups (spec 007 D-035). Total new operations in 1.5.0: 25.

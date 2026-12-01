@@ -1135,6 +1135,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active activity categories for the activity form
+         * @description UC-18. Requires `activity.manage`. Active categories only, by name. A manager-scoped read, because the non-admin `GET /activity-categories` of the profile group is not served by this backend.
+         */
+        get: operations["listManagerCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List semesters for the activity form
+         * @description UC-18. Requires `activity.manage`. All semesters, newest first, with `isCurrent` by Vietnam date.
+         */
+        get: operations["listManagerSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/{activityId}": {
         parameters: {
             query?: never;
@@ -2249,6 +2289,34 @@ export interface components {
             /** @example true */
             success: boolean;
             data: components["schemas"]["ManagerImportSession"];
+        };
+        ManagerCategory: {
+            categoryId: string;
+            name: string;
+        };
+        ManagerCategoryListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerCategory"][];
+            };
+        };
+        ManagerSemester: {
+            semesterId: string;
+            code: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            isCurrent: boolean;
+        };
+        ManagerSemesterListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerSemester"][];
+            };
         };
     };
     responses: {
@@ -5074,6 +5142,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagerFacultyListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categories retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerCategoryListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerSemesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Semesters retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerSemesterListResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];

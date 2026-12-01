@@ -1,3 +1,4 @@
+import type { MockManager } from "@/mocks/db/manager-activities";
 import type { RoleCode } from "@/libs/roles";
 
 export type AccountStatus = "active" | "inactive";
@@ -75,6 +76,15 @@ export type OperationName =
   | "manageConfig"
   | "viewReports"
   | "listLookups"
+  | "listManagerActivities"
+  | "saveManagerActivity"
+  | "publishManagerActivity"
+  | "transitionManagerActivity"
+  | "listAnnouncements"
+  | "publishAnnouncement"
+  | "viewManagerReport"
+  | "exportManagerReport"
+  | "importActivities"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"
@@ -167,4 +177,6 @@ export interface MockDb {
   imports?: MockImport[];
   config?: MockConfig;
   roleVersions?: Record<string, number>;
+  /** Activity Management (specs/007-activity-management). Older stores lack it; `ensureManager` adds it. */
+  manager?: MockManager;
 }

@@ -1,0 +1,351 @@
+// In-memory stand-in for the Activity Management stores (specs/007-activity-management), so unit and integration tests run without
+// PostgreSQL. It follows the same rules as the SQL: scope by membership and ActivityManage link, versions, the closed states, the
+// capacity reduction with the displaced registrants, notices created after the change, one notification per person per
+// announcement, and an audit entry with every write.
+import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
+import type {
+	Activity, ActivityDraft, ActivityPublicStore, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, Displaced, FieldError, ListQuery,
+	ImportLookups, ManagerActivityStore, ManagerFaculty, ManagerImportConfirm, ManagerImportRow, ManagerImportSession, ManagerImportStore, ManagerLookupStore,
+	ManagerOrganization, NoticeInput, SemesterRef, Session, StudentActivityDetail,
+	TransitionOutcome, UpdateInput, UpdateOutcome
+} from '../../src/types/ManagerActivity.ts';
+import { FakeAdminAccessStore } from './adminFakes.ts';
+
+export interface WorldRegistration { id: string, activityId: string, userId: string, status: 'confirmed' | 'waitlisted' | 'cancelled' | 'pending_approval' | 'rejected', registeredAt: number, queue: number | null }
+export interface WorldNotification { userId: string, activityId: string, announcementId: string | null, type: string, message: string }
+export interface WorldAudit { actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown, at: string }
+interface Rec extends Omit<Activity, 'canManage' | 'confirmedCount' | 'allowedTransitions'> { wasPublished: boolean }
+
+const SEMESTERS: SemesterRef[] = [
+	{ id: '20261', startsAt: '2026-09-01' }, { id: '20262', startsAt: '2027-02-15' }, { id: '20263', startsAt: '2027-09-01' }
+];
+const ORGS: Record<string, ManagerOrganization> = {
+	'1': { organizationId: '1', name: 'Faculty of Information Technology', type: 'faculty_unit' },
+	'2': { organizationId: '2', name: 'Student Volunteer Network', type: 'club' }
+};
+const FACULTIES: ManagerFaculty[] = [
+	{ facultyId: 'SEED-FAC-IT', code: 'IT', name: 'Faculty of Information Technology' },
+	{ facultyId: 'SEED-FAC-MCS', code: 'MCS', name: 'Faculty of Mathematics and Computer Science' }
+];
+
+/** Account ids of the fixture (D-005): M1 linked to ACT-1, M2 in the same department but not linked, M3 with neither, M4 of another department. */
+export const WHO = { m1: 'M1', m2: 'M2', m3: 'M3', m4: 'M4', student: 'S1', otherStudent: 'S2', admin: 'ADMIN' } as const;
+
+const iso = (s: string) => new Date(s).toISOString();
+
+export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, ActivityPublicStore {
+	activities = new Map<string, Rec>();
+	members: { userId: string, orgId: string }[] = [
+		{ userId: 'M1', orgId: '1' }, { userId: 'M2', orgId: '1' }, { userId: 'M4', orgId: '2' }
+	];
+	links = new Set<string>(['M1|ACT-1', 'M1|ACT-2', 'M1|ACT-DRAFT', 'M4|ACT-OTHER']);
+	registrations: WorldRegistration[] = [];
+	follows: { userId: string, activityId: string }[] = [{ userId: 'S1', activityId: 'ACT-1' }];
+	notifications: WorldNotification[] = [];
+	announcements: (Announcement & { author: string })[] = [];
+	audit: WorldAudit[] = [];
+	students: Record<string, { facultyId: string, enrollmentYear: number }> = { S1: { facultyId: 'SEED-FAC-IT', enrollmentYear: 2024 }, S2: { facultyId: 'SEED-FAC-MCS', enrollmentYear: 2022 } };
+	failNotices = false;
+	failStore = false;
+	private nextId = 100;
+	private nextSession = 1;
+	private clock = 0;
+
+	static default(): ManagerWorld {
+		const w = new ManagerWorld();
+		const base = {
+			description: 'Open day', categoryId: '1', topic: 'neither' as const, semesterId: '20261', secondSemesterId: null, scoringSemesterId: '20261',
+			eligibility: { enrollmentYears: [], facultyIds: [] }, registrationOpensAt: iso('2026-12-01T08:00:00+07:00'), registrationClosesAt: iso('2026-12-10T08:00:00+07:00'),
+			waitlistEnabled: true, capacity: 3, minAttendedSessions: null, version: 1, createdAt: iso('2026-11-20T08:00:00+07:00'), updatedAt: iso('2026-11-20T08:00:00+07:00')
+		};
+		const session = (n: number): Session => ({ sessionId: String(w.nextSession++), startsAt: iso(`2026-12-${15 + n}T09:00:00+07:00`), endsAt: iso(`2026-12-${15 + n}T12:00:00+07:00`), accessMode: 'offline', location: 'Hall A', accessLink: null, capacity: null });
+		const mk = (id: string, org: string, title: string, status: ActivityStatus, extra: Partial<Rec> = {}): void => {
+			w.activities.set(id, { ...base, activityId: id, organizationId: org, title, status, sessions: [session(0)], cancellationDeadline: iso('2026-12-12T09:00:00+07:00'), wasPublished: status !== 'draft', ...extra });
+		};
+		mk('ACT-1', '1', 'Open Day', 'published');
+		mk('ACT-2', '1', 'Research Skills Bootcamp', 'published', { waitlistEnabled: false, capacity: 2 });
+		mk('ACT-DRAFT', '1', 'Draft workshop', 'draft', { description: null, categoryId: null, semesterId: null, scoringSemesterId: null, registrationOpensAt: null, registrationClosesAt: null, sessions: [], cancellationDeadline: null });
+		mk('ACT-DONE', '1', 'Finished event', 'completed');
+		mk('ACT-ONGOING', '1', 'Running event', 'ongoing');
+		mk('ACT-RESTRICTED', '1', 'IT year 2024 only', 'published', { eligibility: { enrollmentYears: [2024], facultyIds: ['SEED-FAC-IT'] } });
+		mk('ACT-OTHER', '2', 'Other department event', 'published');
+		mk('ACT-CANCELLED-DRAFT', '1', 'Dropped draft', 'cancelled', { wasPublished: false });
+		let t = 0;
+		const reg = (activityId: string, userId: string, status: WorldRegistration['status']) => w.registrations.push({ id: `R${w.registrations.length + 1}`, activityId, userId, status, registeredAt: ++t, queue: status === 'waitlisted' ? 10 + t : null });
+		reg('ACT-1', 'S1', 'confirmed'); reg('ACT-1', 'S2', 'confirmed'); reg('ACT-1', 'S3', 'confirmed'); reg('ACT-1', 'S4', 'waitlisted'); reg('ACT-1', 'S5', 'cancelled'); reg('ACT-1', 'S6', 'rejected');
+		reg('ACT-2', 'S1', 'confirmed'); reg('ACT-2', 'S2', 'confirmed');
+		return w;
+	}
+
+	/** Permission and account state for the access chain: managers hold both manager permissions, students none, the administrator the admin ones. */
+	accessStore(): FakeAdminAccessStore {
+		const manager = { roles: ['manager' as const], permissions: ['activity.manage', 'activity.reports.view'] };
+		return new FakeAdminAccessStore({
+			M1: manager, M2: manager, M3: manager, M4: manager,
+			S1: { roles: ['student'], permissions: ['registration.create'] }, S2: { roles: ['student'], permissions: ['registration.create'] },
+			ADMIN: { roles: ['administrator'], permissions: ['users.manage', 'roles.manage', 'audit.read', 'criteria.manage', 'reports.view'] }
+		});
+	}
+
+	private guard() { if (this.failStore) throw new Error('db down'); }
+	private count(activityId: string, status: WorldRegistration['status']) { return this.registrations.filter(r => r.activityId === activityId && r.status === status).length; }
+	private tick() { return new Date(Date.UTC(2026, 11, 1, 0, 0, ++this.clock)).toISOString(); }
+	private view(r: Rec, viewer: string): Activity {
+		const { wasPublished: _w, ...rest } = r;
+		return { ...structuredClone(rest), canManage: this.links.has(`${viewer}|${r.activityId}`), confirmedCount: this.count(r.activityId, 'confirmed'), allowedTransitions: allowedTransitions(r.status) };
+	}
+	private log(actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown) {
+		this.audit.push({ actorUserId, entityType, entityId, action, reason, before, after, at: this.tick() });
+	}
+
+	async semesters() { this.guard(); return SEMESTERS.map(s => ({ ...s })); }
+	async unknownReferences(draft: ActivityDraft): Promise<FieldError[]> {
+		this.guard();
+		const out: FieldError[] = [];
+		if (draft.categoryId && !['1', '2'].includes(draft.categoryId)) out.push({ field: 'categoryId', code: 'INVALID_VALUE', message: 'This category does not exist' });
+		for (const f of ['semesterId', 'secondSemesterId', 'scoringSemesterId'] as const) {
+			const v = draft[f];
+			if (v && !SEMESTERS.some(s => s.id === v)) out.push({ field: f, code: 'INVALID_VALUE', message: 'This semester does not exist' });
+		}
+		(draft.eligibility?.facultyIds ?? []).forEach((f, i) => { if (!FACULTIES.some(x => x.facultyId === f)) out.push({ field: `eligibility.facultyIds[${i}]`, code: 'INVALID_VALUE', message: 'This faculty does not exist' }); });
+		return out;
+	}
+	async memberOrganizationIds(userId: string) { this.guard(); return [...new Set(this.members.filter(m => m.userId === userId).map(m => m.orgId))]; }
+	async isLinked(userId: string, activityId: string) { this.guard(); return this.links.has(`${userId}|${activityId}`); }
+
+	async list(viewerId: string, organizationIds: string[], q: ListQuery): Promise<{ items: ActivitySummary[], total: number }> {
+		this.guard();
+		const all = [...this.activities.values()].filter(a => organizationIds.includes(a.organizationId) && (!q.status || a.status === q.status)
+			&& (!q.organizationId || a.organizationId === q.organizationId) && (!q.q || a.title.toLowerCase().includes(q.q.toLowerCase())));
+		const items = all.slice((q.page - 1) * q.limit, q.page * q.limit).map(a => ({
+			activityId: a.activityId, title: a.title, status: a.status, organizationId: a.organizationId, organizationName: ORGS[a.organizationId]!.name,
+			startsAt: a.sessions[0]?.startsAt ?? null, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt, capacity: a.capacity,
+			confirmedCount: this.count(a.activityId, 'confirmed'), canManage: this.links.has(`${viewerId}|${a.activityId}`), version: a.version
+		}));
+		return { items, total: all.length };
+	}
+
+	async find(activityId: string, viewerId: string) { this.guard(); const r = this.activities.get(activityId); return r ? this.view(r, viewerId) : null; }
+
+	private applySessions(rec: Rec, sessions: NonNullable<ActivityDraft['sessions']>) {
+		const old = new Map(rec.sessions.map(s => [s.sessionId, s]));
+		rec.sessions = sessions.map(s => {
+			const id = (s as { sessionId?: string }).sessionId;
+			return { sessionId: id && old.has(id) ? id : String(this.nextSession++), startsAt: iso(s.startsAt), endsAt: iso(s.endsAt), accessMode: s.accessMode, location: s.location?.trim() || null, accessLink: s.accessLink?.trim() || null, capacity: s.capacity ?? null };
+		});
+	}
+
+	async create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity> {
+		this.guard();
+		const id = `ACT-NEW-${this.nextId++}`;
+		const rec: Rec = {
+			activityId: id, title: draft.title!.trim(), description: draft.description?.trim() || null, status: 'draft', organizationId: draft.organizationId!, categoryId: draft.categoryId ?? null,
+			topic: draft.topic ?? 'neither', semesterId: draft.semesterId ?? null, secondSemesterId: draft.secondSemesterId ?? null, scoringSemesterId: draft.scoringSemesterId ?? null,
+			eligibility: { enrollmentYears: [...(draft.eligibility?.enrollmentYears ?? [])], facultyIds: [...(draft.eligibility?.facultyIds ?? [])] },
+			registrationOpensAt: draft.registrationOpensAt ? iso(draft.registrationOpensAt) : null, registrationClosesAt: draft.registrationClosesAt ? iso(draft.registrationClosesAt) : null,
+			cancellationDeadline: deadline, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
+			sessions: [], version: 1, createdAt: this.tick(), updatedAt: this.tick(), wasPublished: false
+		};
+		this.applySessions(rec, draft.sessions ?? []);
+		this.activities.set(id, rec);
+		this.links.add(`${actorUserId}|${id}`);
+		this.log(actorUserId, 'Activity', id, 'activity.create', 'Draft created', undefined, { title: rec.title });
+		return this.view(rec, actorUserId);
+	}
+
+	async update(input: UpdateInput): Promise<UpdateOutcome> {
+		this.guard();
+		const rec = this.activities.get(input.activityId);
+		if (!rec) return { kind: 'not_found' };
+		const viewer = input.actorUserId;
+		if (input.expectedVersion !== null && input.expectedVersion !== rec.version) return { kind: 'precondition_failed', current: this.view(rec, viewer) };
+		if (rec.status === 'completed' || rec.status === 'cancelled') return { kind: 'closed', status: rec.status };
+		const next = input.next;
+		const capacity = next.capacity === undefined ? rec.capacity : next.capacity;
+		const confirmed = this.count(rec.activityId, 'confirmed');
+		const excess = capacity !== null && confirmed > capacity ? confirmed - capacity : 0;
+		if (excess > 0 && !input.confirmCapacityReduction) return { kind: 'capacity_confirmation_required', confirmedCount: confirmed, excessCount: excess };
+
+		const before = this.view(rec, viewer);
+		const beforeSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
+		if (next.title !== undefined) rec.title = next.title.trim();
+		if (next.description !== undefined) rec.description = next.description?.trim() || null;
+		if (next.categoryId !== undefined) rec.categoryId = next.categoryId;
+		if (next.topic !== undefined) rec.topic = next.topic;
+		if (next.semesterId !== undefined) rec.semesterId = next.semesterId;
+		if (next.secondSemesterId !== undefined) rec.secondSemesterId = next.secondSemesterId;
+		if (next.scoringSemesterId !== undefined) rec.scoringSemesterId = next.scoringSemesterId;
+		if (next.registrationOpensAt !== undefined) rec.registrationOpensAt = next.registrationOpensAt ? iso(next.registrationOpensAt) : null;
+		if (next.registrationClosesAt !== undefined) rec.registrationClosesAt = next.registrationClosesAt ? iso(next.registrationClosesAt) : null;
+		if (next.waitlistEnabled !== undefined) rec.waitlistEnabled = next.waitlistEnabled;
+		if (next.minAttendedSessions !== undefined) rec.minAttendedSessions = next.minAttendedSessions;
+		if (next.eligibility !== undefined) rec.eligibility = { enrollmentYears: [...next.eligibility.enrollmentYears], facultyIds: [...next.eligibility.facultyIds] };
+		rec.capacity = capacity;
+		if (next.sessions !== undefined) this.applySessions(rec, next.sessions);
+		rec.cancellationDeadline = input.deadline;
+		rec.version += 1;
+		rec.updatedAt = this.tick();
+
+		const displaced: Displaced[] = [];
+		if (excess > 0) {
+			const confirmedRows = this.registrations.filter(r => r.activityId === rec.activityId && r.status === 'confirmed').sort((a, b) => b.registeredAt - a.registeredAt).slice(0, excess).reverse();
+			const base = Math.min(1, ...this.registrations.map(r => r.queue ?? Infinity).filter(Number.isFinite));
+			confirmedRows.forEach((r, i) => {
+				if (rec.waitlistEnabled) { r.status = 'waitlisted'; r.queue = base - (confirmedRows.length - i); displaced.push({ userId: r.userId, registrationId: r.id, to: 'waitlisted' }); }
+				else { r.status = 'cancelled'; displaced.push({ userId: r.userId, registrationId: r.id, to: 'cancelled' }); }
+			});
+		}
+		const after = this.view(rec, viewer);
+		const changed = ['title', 'description', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'eligibility', 'sessions']
+			.filter(k => JSON.stringify((before as any)[k]) !== JSON.stringify((after as any)[k]));
+		this.log(viewer, 'Activity', rec.activityId, 'activity.update', 'Activity edited', Object.fromEntries(changed.map(k => [k, (before as any)[k]])), Object.fromEntries(changed.map(k => [k, (after as any)[k]])));
+		if (displaced.length > 0) this.log(viewer, 'Activity', rec.activityId, 'activity.capacity_reduction_confirmed', 'Capacity reduced below the confirmed count', { capacity: before.capacity, confirmed }, { capacity, displaced });
+		const afterSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
+		return { kind: 'ok', activity: after, displaced, changed, scheduleChanged: beforeSchedule !== afterSchedule };
+	}
+
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+		this.guard();
+		const rec = this.activities.get(activityId);
+		if (!rec) return { kind: 'not_found' };
+		if (expectedVersion !== null && expectedVersion !== rec.version) return { kind: 'precondition_failed', current: this.view(rec, actorUserId) };
+		if (!canTransition(rec.status, to)) return { kind: 'invalid_transition', status: rec.status };
+		const previous = rec.status;
+		rec.status = to; rec.version += 1; rec.updatedAt = this.tick();
+		if (to === 'published') rec.wasPublished = true;
+		this.log(actorUserId, 'Activity', activityId, to === 'published' ? 'activity.publish' : 'activity.transition', `Status ${previous} to ${to}`, { status: previous }, { status: to });
+		return { kind: 'ok', activity: this.view(rec, actorUserId), previous };
+	}
+
+	async recipients(activityId: string) {
+		this.guard();
+		return [...new Set([...this.registrations.filter(r => r.activityId === activityId && (r.status === 'confirmed' || r.status === 'waitlisted')).map(r => r.userId), ...this.follows.filter(f => f.activityId === activityId).map(f => f.userId)])].sort();
+	}
+
+	async queueNotices(input: NoticeInput): Promise<number> {
+		if (this.failNotices) throw new Error('notification service down');
+		const people = input.userIds ?? await this.recipients(input.activityId);
+		for (const userId of people) {
+			if (input.announcementId && this.notifications.some(n => n.userId === userId && n.announcementId === input.announcementId)) continue;
+			this.notifications.push({ userId, activityId: input.activityId, announcementId: input.announcementId ?? null, type: input.type, message: input.message });
+		}
+		return people.length;
+	}
+
+	async recordDenied(actorUserId: string, entityType: string, entityId: string, action: string) { this.log(actorUserId, entityType, entityId, 'access_denied', `Refused: ${action}`); }
+
+	async listAnnouncements(activityId: string, page: number, limit: number) {
+		this.guard();
+		const all = this.announcements.filter(a => a.activityId === activityId).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || Number(b.announcementId) - Number(a.announcementId));
+		return { items: all.slice((page - 1) * limit, page * limit).map(({ author: _a, ...a }) => a), total: all.length };
+	}
+	async announcement(activityId: string, announcementId: string) {
+		const a = this.announcements.find(x => x.activityId === activityId && x.announcementId === announcementId);
+		if (!a) return null;
+		const { author: _a, ...rest } = a;
+		return rest;
+	}
+	async createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
+		this.guard();
+		const a = { announcementId: String(this.announcements.length + 1), activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), publishedAt: this.tick(), authorName: 'Test manager', author: input.actorUserId };
+		this.announcements.push(a);
+		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title });
+		const { author: _a, ...rest } = a;
+		return rest;
+	}
+
+	async organizations(userId: string) { this.guard(); return [...new Set(this.members.filter(m => m.userId === userId).map(m => m.orgId))].map(id => ORGS[id]!).sort((a, b) => a.name.localeCompare(b.name)); }
+	async faculties() { this.guard(); return FACULTIES.map(f => ({ ...f })); }
+	async categories() { this.guard(); return [{ categoryId: '1', name: 'Academic Workshop' }, { categoryId: '2', name: 'Community Service' }]; }
+	async semesterList() {
+		this.guard();
+		return [...SEMESTERS].reverse().map(s => ({ semesterId: s.id, code: `${s.id.slice(-1)}${s.id.slice(0, 4)}`, name: `Semester ${s.id.slice(-1)}, ${s.id.slice(0, 4)}-${Number(s.id.slice(0, 4)) + 1}`, startDate: s.startsAt, endDate: s.startsAt, isCurrent: s.id === '20261' }));
+	}
+
+	async visible(activityId: string, userId: string): Promise<StudentActivityDetail | null> {
+		this.guard();
+		const r = this.activities.get(activityId);
+		if (!r || r.status === 'draft' || (r.status === 'cancelled' && !r.wasPublished)) return null;
+		const s = this.students[userId];
+		if (r.eligibility.facultyIds.length > 0 && !(s && r.eligibility.facultyIds.includes(s.facultyId))) return null;
+		if (r.eligibility.enrollmentYears.length > 0 && !(s && r.eligibility.enrollmentYears.includes(s.enrollmentYear))) return null;
+		return {
+			activityId, title: r.title, description: r.description, status: r.status, organizationName: ORGS[r.organizationId]!.name, registrationOpensAt: r.registrationOpensAt,
+			registrationClosesAt: r.registrationClosesAt, cancellationDeadline: r.cancellationDeadline, capacity: r.capacity, sessions: structuredClone(r.sessions),
+			announcements: (await this.listAnnouncements(activityId, 1, 1000)).items
+		};
+	}
+}
+
+/**
+ * In-memory stand-in for the manager's activity import store (spec 007 D-015): its own sessions, creator-scoped, and a confirm that creates
+ * every draft through the world or none (the world is restored when a row fails).
+ */
+export class ManagerImportFake implements ManagerImportStore {
+	imports = new Map<string, { session: ManagerImportSession, createdBy: string, expiresAt: number }>();
+	/** Make the n-th draft of a confirm fail (1-based), to prove the import is all or nothing. */
+	failAt = 0;
+	private readonly world: ManagerWorld;
+	private next = 1;
+
+	constructor(world: ManagerWorld) {
+		this.world = world;
+	}
+
+	async lookups(managerId: string): Promise<ImportLookups> {
+		return {
+			memberOrganizationIds: await this.world.memberOrganizationIds(managerId), organizationIds: Object.keys(ORGS), categoryIds: ['1', '2'],
+			facultyIds: FACULTIES.map(f => f.facultyId), semesters: await this.world.semesters()
+		};
+	}
+
+	async create(input: { fileName: string, rows: ManagerImportRow[], createdByUserId: string, expiresAt: Date }): Promise<ManagerImportSession> {
+		const valid = input.rows.filter(r => r.status === 'valid').length;
+		const session: ManagerImportSession = {
+			id: `00000000-0000-4000-8000-${String(this.next++).padStart(12, '0')}`, status: 'validated', fileName: input.fileName, totalRows: input.rows.length,
+			validRows: valid, invalidRows: input.rows.length - valid, rows: input.rows, result: null
+		};
+		this.imports.set(session.id, { session, createdBy: input.createdByUserId, expiresAt: input.expiresAt.getTime() });
+		return structuredClone(session);
+	}
+
+	async get(id: string, createdByUserId: string): Promise<ManagerImportSession | null> {
+		const e = this.imports.get(id);
+		if (!e || e.createdBy !== createdByUserId) return null;
+		return structuredClone({ ...e.session, status: e.session.status === 'validated' && Date.now() >= e.expiresAt ? 'expired' as const : e.session.status });
+	}
+
+	async cancel(id: string, createdByUserId: string): Promise<'ok' | 'not_found' | 'confirmed'> {
+		const e = this.imports.get(id);
+		if (!e || e.createdBy !== createdByUserId) return 'not_found';
+		if (e.session.status === 'confirmed') return 'confirmed';
+		e.session.status = 'cancelled';
+		return 'ok';
+	}
+
+	async confirm(id: string, createdByUserId: string, drafts: { rowNumber: number, draft: ActivityDraft, deadline: string | null }[]): Promise<ManagerImportConfirm> {
+		const e = this.imports.get(id);
+		if (!e || e.createdBy !== createdByUserId) return { kind: 'not_found' };
+		if (e.session.status === 'confirmed') return { kind: 'already_confirmed' };
+		if (e.session.status === 'cancelled') return { kind: 'cancelled' };
+		if (Date.now() >= e.expiresAt) return { kind: 'expired' };
+		const w = this.world;
+		const snapshot = { activities: new Map([...w.activities].map(([k, v]) => [k, structuredClone(v)])), links: new Set(w.links), audit: [...w.audit] };
+		try {
+			let n = 0;
+			for (const row of drafts) {
+				n += 1;
+				if (this.failAt === n) throw new Error('insert failed');
+				await w.create(createdByUserId, row.draft, row.deadline);
+				const last = w.audit[w.audit.length - 1]!;
+				last.action = 'activity.import_create';
+				last.reason = `Imported from ${e.session.fileName} (import ${id}, row ${row.rowNumber})`;
+			}
+		} catch (err) {
+			w.activities = snapshot.activities; w.links = snapshot.links; w.audit = snapshot.audit;
+			throw err;
+		}
+		e.session = { ...e.session, status: 'confirmed', result: { created: drafts.length, skipped: e.session.totalRows - drafts.length } };
+		return { kind: 'ok', session: structuredClone(e.session) };
+	}
+}

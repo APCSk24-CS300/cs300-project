@@ -37,6 +37,8 @@ const EXACT = new Set([
   "activities/landing",
   "manager/organizations",
   "manager/faculties",
+  "manager/categories",
+  "manager/semesters",
   "manager/reports/activities",
   "manager/reports/registrations",
   "manager/reports/training-scores",

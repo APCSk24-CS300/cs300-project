@@ -2663,6 +2663,42 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /manager/categories:
+    get:
+      tags:
+      - Manager - Lookups
+      summary: List active activity categories for the activity form
+      operationId: listManagerCategories
+      description: 'UC-18. Requires `activity.manage`. Active categories only, by name. A manager-scoped read, because the non-admin `GET /activity-categories` of the profile group is not served by this backend.'
+      responses:
+        '200':
+          description: Categories retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerCategoryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /manager/semesters:
+    get:
+      tags:
+      - Manager - Lookups
+      summary: List semesters for the activity form
+      operationId: listManagerSemesters
+      description: 'UC-18. Requires `activity.manage`. All semesters, newest first, with `isCurrent` by Vietnam date.'
+      responses:
+        '200':
+          description: Semesters retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerSemesterListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /activities/{activityId}:
     get:
       tags:
@@ -5228,6 +5264,76 @@ components:
           example: true
         data:
           $ref: '#/components/schemas/ManagerImportSession'
+    ManagerCategory:
+      type: object
+      required:
+      - categoryId
+      - name
+      properties:
+        categoryId:
+          type: string
+        name:
+          type: string
+    ManagerCategoryListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ManagerCategory'
+    ManagerSemester:
+      type: object
+      required:
+      - semesterId
+      - code
+      - name
+      - startDate
+      - endDate
+      - isCurrent
+      properties:
+        semesterId:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        isCurrent:
+          type: boolean
+    ManagerSemesterListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - items
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ManagerSemester'
   responses:
     Unauthorized:
       description: Authentication is required or the access token is invalid.

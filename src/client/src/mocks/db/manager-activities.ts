@@ -1,0 +1,135 @@
+import type { MockDb } from "@/mocks/db/types";
+
+/** Activity Management data of the mock (specs/007-activity-management): the manager's activities, registrations, memberships and notices. */
+
+export interface MockSession {
+  sessionId: string;
+  startsAt: string;
+  endsAt: string;
+  accessMode: "online" | "offline" | "hybrid";
+  location: string | null;
+  accessLink: string | null;
+  capacity: number | null;
+}
+
+export interface MockActivity {
+  activityId: string;
+  title: string;
+  description: string | null;
+  status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+  organizationId: string;
+  categoryId: string | null;
+  topic: "a" | "b" | "neither";
+  semesterId: string | null;
+  secondSemesterId: string | null;
+  scoringSemesterId: string | null;
+  eligibility: { enrollmentYears: number[]; facultyIds: string[] };
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
+  cancellationDeadline: string | null;
+  waitlistEnabled: boolean;
+  capacity: number | null;
+  minAttendedSessions: number | null;
+  sessions: MockSession[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  /** True once the activity was published; a cancelled activity that never was stays hidden from students. */
+  wasPublished: boolean;
+}
+
+export interface MockRegistration {
+  id: string;
+  activityId: string;
+  userId: string;
+  status: "confirmed" | "waitlisted" | "cancelled" | "pending_approval" | "rejected";
+  registeredAt: number;
+  queue: number | null;
+  /** Set when the registrant attended or was verified (reports, spec 007 US3). */
+  attended?: boolean;
+  verified?: boolean;
+}
+
+export interface MockAnnouncement {
+  announcementId: string;
+  activityId: string;
+  title: string;
+  message: string;
+  publishedAt: string;
+  authorId: string;
+}
+
+export interface MockNotice {
+  userId: string;
+  activityId: string;
+  announcementId: string | null;
+  type: string;
+  message: string;
+}
+
+export interface MockManager {
+  activities: MockActivity[];
+  registrations: MockRegistration[];
+  /** Active memberships: the department boundary (OrganizationMember). */
+  members: { userId: string; organizationId: string }[];
+  /** `userId|activityId`: the write grant (ActivityManage). */
+  links: string[];
+  announcements: MockAnnouncement[];
+  notices: MockNotice[];
+  follows: { userId: string; activityId: string }[];
+  /** Enrollment year of each student, for the eligibility rule of the student read. */
+  enrollmentYears: Record<string, number>;
+  seq: number;
+}
+
+const at = (day: number, hour = 9) => `2026-12-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00:00+07:00`;
+const iso = (s: string) => new Date(s).toISOString();
+
+function session(id: string, day: number): MockSession {
+  return { sessionId: id, startsAt: iso(at(day)), endsAt: iso(at(day, 12)), accessMode: "offline", location: "Hall A", accessLink: null, capacity: null };
+}
+
+/** The mock starts with `manager1` in organization 1 and linked to the first activities; `user-001` (student1) is registered. */
+export function createManagerSeed(): MockManager {
+  const base = {
+    description: "Open to every student", categoryId: "1", topic: "neither" as const, semesterId: "20261", secondSemesterId: null, scoringSemesterId: "20261",
+    eligibility: { enrollmentYears: [], facultyIds: [] }, registrationOpensAt: iso(at(1, 8)), registrationClosesAt: iso(at(10, 8)), waitlistEnabled: true, capacity: 3,
+    minAttendedSessions: null, version: 1, createdAt: iso("2026-11-20T08:00:00+07:00"), updatedAt: iso("2026-11-20T08:00:00+07:00"),
+  };
+  const mk = (activityId: string, organizationId: string, title: string, status: MockActivity["status"], extra: Partial<MockActivity> = {}): MockActivity => ({
+    ...base, activityId, organizationId, title, status, sessions: [session(`s-${activityId}`, 15)], cancellationDeadline: iso(at(12)), wasPublished: status !== "draft", ...extra,
+  });
+  let n = 0;
+  const reg = (activityId: string, userId: string, status: MockRegistration["status"], extra: Partial<MockRegistration> = {}): MockRegistration => {
+    n += 1;
+    return { id: `R${n}`, activityId, userId, status, registeredAt: n, queue: status === "waitlisted" ? 10 + n : null, ...extra };
+  };
+  return {
+    activities: [
+      mk("ACT-1", "1", "Open Day", "published"),
+      mk("ACT-2", "1", "Research Skills Bootcamp", "published", { waitlistEnabled: false, capacity: 2 }),
+      mk("ACT-DRAFT", "1", "Draft workshop", "draft", { description: null, categoryId: null, semesterId: null, scoringSemesterId: null, registrationOpensAt: null, registrationClosesAt: null, sessions: [], cancellationDeadline: null }),
+      mk("ACT-DONE", "1", "Finished event", "completed"),
+      mk("ACT-RESTRICTED", "1", "IT year 2024 only", "published", { eligibility: { enrollmentYears: [2024], facultyIds: ["120"] } }),
+      mk("ACT-OTHER", "2", "Other department event", "published"),
+    ],
+    registrations: [
+      reg("ACT-1", "user-001", "confirmed", { attended: true, verified: true }), reg("ACT-1", "user-s2", "confirmed", { attended: true }), reg("ACT-1", "user-s3", "confirmed"),
+      reg("ACT-1", "user-s4", "waitlisted"), reg("ACT-1", "user-s5", "cancelled"),
+      reg("ACT-2", "user-001", "confirmed"), reg("ACT-2", "user-s2", "confirmed"),
+    ],
+    members: [{ userId: "user-002", organizationId: "1" }],
+    links: ["user-002|ACT-1", "user-002|ACT-2", "user-002|ACT-DRAFT", "user-002|ACT-RESTRICTED"],
+    announcements: [],
+    notices: [],
+    follows: [{ userId: "user-001", activityId: "ACT-1" }],
+    enrollmentYears: { "user-001": 2024 },
+    seq: 100,
+  };
+}
+
+/** Stores written before this feature have no manager data: add it once. */
+export function ensureManager(db: MockDb): MockManager {
+  db.manager ??= createManagerSeed();
+  return db.manager;
+}

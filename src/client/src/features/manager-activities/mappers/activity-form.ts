@@ -1,0 +1,132 @@
+import { z } from "zod";
+import type { ManagerActivity, ManagerActivityInput, ManagerActivityPatch } from "@/features/manager-activities/types/manager-activities";
+
+/** What the manager types, as strings the inputs hold. Times are Vietnam time in the `datetime-local` format `YYYY-MM-DDTHH:mm`. */
+export interface SessionValues {
+  sessionId?: string;
+  startsAt: string;
+  endsAt: string;
+  accessMode: "online" | "offline" | "hybrid";
+  location: string;
+  accessLink: string;
+  capacity: string;
+}
+
+export interface ActivityFormValues {
+  title: string;
+  description: string;
+  organizationId: string;
+  categoryId: string;
+  topic: "a" | "b" | "neither";
+  semesterId: string;
+  secondSemesterId: string;
+  scoringSemesterId: string;
+  /** Enrollment years, comma separated, for example `2024, 2025` (D-017). */
+  enrollmentYears: string;
+  facultyIds: string[];
+  registrationOpensAt: string;
+  registrationClosesAt: string;
+  waitlistEnabled: boolean;
+  unlimited: boolean;
+  capacity: string;
+  minAttendedSessions: string;
+  sessions: SessionValues[];
+}
+
+const VN_OFFSET_MS = 7 * 3_600_000;
+
+/** An ISO instant as Vietnam wall time for a `datetime-local` input. */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "" : new Date(t + VN_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** A `datetime-local` value read as Vietnam time, as an ISO string with the offset; empty stays empty. */
+export function fromLocalInput(value: string): string | null {
+  const v = value.trim();
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+07:00` : null;
+}
+
+export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", accessLink: "", capacity: "" };
+
+export function emptyForm(organizationId = ""): ActivityFormValues {
+  return {
+    title: "", description: "", organizationId, categoryId: "", topic: "neither", semesterId: "", secondSemesterId: "", scoringSemesterId: "", enrollmentYears: "",
+    facultyIds: [], registrationOpensAt: "", registrationClosesAt: "", waitlistEnabled: false, unlimited: false, capacity: "", minAttendedSessions: "", sessions: [],
+  };
+}
+
+export function toFormValues(a: ManagerActivity): ActivityFormValues {
+  return {
+    title: a.title, description: a.description ?? "", organizationId: a.organizationId, categoryId: a.categoryId ?? "", topic: a.topic, semesterId: a.semesterId ?? "",
+    secondSemesterId: a.secondSemesterId ?? "", scoringSemesterId: a.scoringSemesterId ?? "", enrollmentYears: a.eligibility.enrollmentYears.join(", "),
+    facultyIds: [...a.eligibility.facultyIds], registrationOpensAt: toLocalInput(a.registrationOpensAt), registrationClosesAt: toLocalInput(a.registrationClosesAt),
+    waitlistEnabled: a.waitlistEnabled, unlimited: a.capacity === null, capacity: a.capacity === null ? "" : String(a.capacity),
+    minAttendedSessions: a.minAttendedSessions === null || a.minAttendedSessions === undefined ? "" : String(a.minAttendedSessions),
+    sessions: a.sessions.map((s) => ({
+      sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "",
+      accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
+    })),
+  };
+}
+
+const whole = (text: string): number | null => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
+const orNull = (text: string): string | null => (text.trim() === "" ? null : text.trim());
+
+/**
+ * The request body for a draft. Unlimited capacity sends `null` and drops any number typed (a note on screen says so); values the
+ * server should judge (a bad number, an end before a start) are sent as typed where they can be, so the server's field errors come back.
+ */
+export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "confirmCapacityReduction"> {
+  const years = v.enrollmentYears.split(",").map((y) => y.trim()).filter(Boolean).map((y) => whole(y) ?? Number.NaN);
+  return {
+    title: v.title,
+    description: orNull(v.description),
+    categoryId: v.categoryId || undefined,
+    topic: v.topic,
+    semesterId: v.semesterId || undefined,
+    secondSemesterId: orNull(v.secondSemesterId),
+    scoringSemesterId: v.scoringSemesterId || undefined,
+    eligibility: { enrollmentYears: years, facultyIds: v.facultyIds },
+    registrationOpensAt: fromLocalInput(v.registrationOpensAt) ?? undefined,
+    registrationClosesAt: fromLocalInput(v.registrationClosesAt) ?? undefined,
+    waitlistEnabled: v.waitlistEnabled,
+    capacity: v.unlimited ? null : whole(v.capacity) ?? (v.capacity.trim() === "" ? null : Number.NaN),
+    minAttendedSessions: v.minAttendedSessions.trim() === "" ? null : whole(v.minAttendedSessions) ?? Number.NaN,
+    sessions: v.sessions.map((s) => ({
+      ...(s.sessionId ? { sessionId: s.sessionId } : {}),
+      startsAt: fromLocalInput(s.startsAt) ?? s.startsAt,
+      endsAt: fromLocalInput(s.endsAt) ?? s.endsAt,
+      accessMode: s.accessMode,
+      location: orNull(s.location),
+      accessLink: orNull(s.accessLink),
+      capacity: s.capacity.trim() === "" ? null : whole(s.capacity) ?? Number.NaN,
+    })),
+  } as Omit<ManagerActivityPatch, "confirmCapacityReduction">;
+}
+
+export function toCreateInput(v: ActivityFormValues): ManagerActivityInput {
+  return { ...toPayload(v), organizationId: v.organizationId } as ManagerActivityInput;
+}
+
+/**
+ * Light checks done before a request is sent; the server stays the authority and its field errors are shown for everything else.
+ * Only what cannot be sent at all is caught here (a title, numbers that are not numbers, dates that are not dates).
+ */
+export const activityFormSchema = z
+  .object({
+    title: z.string().trim().min(1, "Enter a title"),
+    organizationId: z.string().min(1, "Choose the organization"),
+    enrollmentYears: z.string().refine((s) => s.split(",").map((y) => y.trim()).filter(Boolean).every((y) => /^\d{4}$/.test(y)), "Use four-digit years such as 2024, separated by commas"),
+    capacity: z.string(),
+    unlimited: z.boolean(),
+    minAttendedSessions: z.string().refine((s) => s.trim() === "" || /^\d+$/.test(s.trim()), "Enter a whole number"),
+  })
+  .passthrough()
+  .superRefine((v, ctx) => {
+    if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: "Enter a whole number, or choose unlimited" });
+  });
+
+/** A server problem path such as `sessions[1].endsAt` as the form's field name. */
+export const fieldNameOf = (path: string): string => path.replace(/^eligibility\.facultyIds.*$/, "facultyIds").replace(/^eligibility.*$/, "enrollmentYears");

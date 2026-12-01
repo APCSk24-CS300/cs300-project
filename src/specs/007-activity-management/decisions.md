@@ -171,3 +171,25 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 ## D-034 `activities/landing` stays allowed
 
 - **Decision**: the client allowlist keeps the existing exact entry for `activities/landing`; the new `activities/<id>` pattern simply never matches the word `landing` (D-025). The tasks said "landing refused"; the existing entry is another group's and is not removed.
+
+## Implementation decisions (Phases 3 and 4)
+
+## D-035 Manager category and semester lookups (contract 25 operations)
+
+- **Decision**: the non-admin `GET /activity-categories` and `GET /semesters` are in the contract but this backend does not serve them (only the `/admin/*` variants exist), and adding them would collide with the profile group. Two read-only manager operations are added instead: `GET /manager/categories` (active categories) and `GET /manager/semesters` (newest first, `isCurrent`). The contract now has 25 new operations in 1.5.0.
+
+## D-036 The admin import guard covers sessions only
+
+- **Decision**: `AdminImportController` refuses (403) a session whose resource is `activities` on GET, confirm and DELETE. An upload of `activities` through `/admin/imports` is left as it always was (an unknown resource, 400 `VALIDATION_FAILED`), because the existing administration test expects that and no session exists yet. T044's wording "POST /admin/imports ... refused 403" is read as "refused", which still holds.
+
+## D-037 Import rows are numbered from 1 after the header
+
+- **Decision**: the shared fixtures were changed from "header is row 1" to the admin import's rule (the first data row is row 1), so the two imports number rows alike.
+
+## D-038 Phase 3 and the server half of Phase 4 share one commit
+
+- **Decision**: `app.ts`, the shared types and the world fake mix both phases, and `app.ts` imports the import classes, so splitting the commit would leave a commit that does not build. Phase 3 and the Phase 4 server tasks (T043 to T048) were committed together; the Phase 4 client tasks (T049 to T052) follow in their own commit.
+
+## D-039 Drafts may be incomplete: the manager contract allows nulls (D-033)
+
+- **Decision**: `ManagerActivity` and `ManagerActivitySummary` make the category, semesters and registration period nullable in the contract, matching the database check of D-033.

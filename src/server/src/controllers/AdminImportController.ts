@@ -30,6 +30,14 @@ export class AdminImportController {
 		this.maxBytes = maxBytes;
 	}
 
+	/**
+	 * Manager activity-import sessions belong to /manager/imports (spec 007, D-015). The administration import answers 403 for them, on every
+	 * operation and for an administrator or a manager alike, so it can neither read nor confirm nor cancel them.
+	 */
+	private static isManagerSession(resource: string): boolean {
+		return resource === 'activities';
+	}
+
 	private allowed(res: Response, resource: ImportResource): Promise<boolean> {
 		return this.can(actorOf(res).actorUserId, IMPORT_PERMISSION[resource]);
 	}
@@ -51,6 +59,7 @@ export class AdminImportController {
 	get = (req: Request, res: Response): Promise<void> => guarded(res, 'import_get', async () => {
 		const session = await this.service.get(String(req.params.importId));
 		if (!session) return fail(res, 404, 'NOT_FOUND', 'This import does not exist');
+		if (AdminImportController.isManagerSession(session.resource)) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		if (!(await this.allowed(res, session.resource))) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		ok(res, toContract(session));
 	});
@@ -58,6 +67,7 @@ export class AdminImportController {
 	cancel = (req: Request, res: Response): Promise<void> => guarded(res, 'import_cancel', async () => {
 		const session = await this.service.get(String(req.params.importId));
 		if (!session) return fail(res, 404, 'NOT_FOUND', 'This import does not exist');
+		if (AdminImportController.isManagerSession(session.resource)) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		if (!(await this.allowed(res, session.resource))) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		const outcome = await this.service.cancel(session.id);
 		if (outcome.kind === 'not_found') return fail(res, 404, 'NOT_FOUND', 'This import does not exist');
@@ -68,6 +78,7 @@ export class AdminImportController {
 	confirm = (req: Request, res: Response): Promise<void> => guarded(res, 'import_confirm', async () => {
 		const session = await this.service.get(String(req.params.importId));
 		if (!session) return fail(res, 404, 'NOT_FOUND', 'This import does not exist');
+		if (AdminImportController.isManagerSession(session.resource)) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		if (!(await this.allowed(res, session.resource))) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
 		const outcome = await this.service.confirm(session.id, actorOf(res));
 		switch (outcome.kind) {

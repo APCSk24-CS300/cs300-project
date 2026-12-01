@@ -55,3 +55,10 @@ Student-facing notices are Vietnamese (D-018). The existing seed notifications a
 - **Font**: Noto Sans Regular and Bold from `github.com/notofonts/notofonts.github.io` (`fonts/NotoSans/hinted/ttf/`), `OFL.txt` from `github.com/notofonts/latin-greek-cyrillic` (checked: SIL Open Font License, Version 1.1, Copyright 2022 The Noto Project Authors). Vietnamese coverage is verified by the PDF test in Phase 6.
 - **Database (T013)**: `activity_schema.sql` applied twice to the local Docker database (`myHCMUS-db`), both runs succeeded; `activity_schema_test.sql` passes all six checks (it ends with `ROLLBACK`). The local database now has the migration applied, so teammates who run `docker compose up` on an existing volume must apply it once by hand.
 - **Registration queue note (R7)**: `Registration.queue_sequence` is unique across the whole table, not per activity, so moving registrants to the front of one activity's queue uses numbers below the table-wide minimum (`min - 1`, `min - 2`, ...), earliest-registered displaced person first (D-031).
+
+## Phase 3 and 4 (server) results
+
+- **Real SQL verified** against a clone of the Docker database (`myhcmus_verify`, dropped afterwards): create, edit, stale version, publish, the database check, the student read, capacity reduction with queue numbers (-1, 0 for a table whose smallest number was 1), notices without duplicates on a retry, one pending email row per notification, in-place session update, lookups and the denial audit entry all behave as the fakes do.
+- **Gates**: server 372 tests (371 pass, 1 skipped). Client eslint and tsc clean, build compiles; 626 of 627 tests passed in the full run, the one failure (`RolePermissionsEditor`, an existing test) passed on its own straight after, a timing flake under load.
+- **Contract**: 25 new operations (D-035). `ManagerActivity` fields for a draft are nullable (D-039).
+- **Admin code touched**: only the three-line guard in `AdminImportController.ts` (D-015, D-036).

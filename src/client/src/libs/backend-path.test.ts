@@ -16,7 +16,7 @@ describe("isAllowedBackendPath", () => {
       "admin/reports/registrations", "admin/reports/training-scores",
       "manager/activities", "manager/activities/ACT001", "manager/activities/ACT001/publish", "manager/activities/ACT001/transitions",
       "manager/activities/ACT001/announcements", "manager/activities/ACT001/announcements/7/notifications/retry",
-      "manager/organizations", "manager/faculties", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
+      "manager/organizations", "manager/faculties", "manager/categories", "manager/semesters", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
       "manager/imports/templates/activities",
       "manager/reports/activities", "manager/reports/registrations", "manager/reports/training-scores",
       "manager/reports/activities/export", "manager/reports/registrations/export", "manager/reports/training-scores/export",

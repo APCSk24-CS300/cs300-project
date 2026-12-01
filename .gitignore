@@ -25,3 +25,5 @@ docs/pa
 
 # Python venv (code-review-graph, local only)
 /.venv/
+.vercel
+.env*

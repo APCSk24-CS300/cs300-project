@@ -4,9 +4,7 @@ WORKDIR /app
 VOLUME ["/app/data/avatars"]
 
 COPY package*.json ./
-RUN npm i -g ts-node
-RUN npm i -g nodemon
-RUN npm i
+RUN npm ci --omit=dev
 
 COPY . .
 

@@ -21,6 +21,7 @@ export function getAiPool(): Pool {
 			password: config.ai.db.dbPassword,
 			port: Number(config.ai.db.dbPort ?? 5432),
 			database: config.ai.db.dbName,
+			ssl: config.ai.db.ssl,
 			max: 5
 		});
 		// keep filtered vector searches returning enough rows (pgvector 0.8+, research R2)

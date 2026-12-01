@@ -46,8 +46,11 @@ export interface MockRegistration {
   registeredAt: number;
   queue: number | null;
   /** Set when the registrant attended or was verified (reports, spec 007 US3). */
+  /** `true` attended, `false` absent, absent value not recorded. */
   attended?: boolean;
   verified?: boolean;
+  /** Points of the verified award (the training-score report). */
+  points?: number;
 }
 
 export interface MockAnnouncement {
@@ -116,7 +119,7 @@ export function createManagerSeed(): MockManager {
       mk("ACT-OTHER", "2", "Other department event", "published"),
     ],
     registrations: [
-      reg("ACT-1", "user-001", "confirmed", { attended: true, verified: true }), reg("ACT-1", "user-s2", "confirmed", { attended: true }), reg("ACT-1", "user-s3", "confirmed"),
+      reg("ACT-1", "user-001", "confirmed", { attended: true, verified: true, points: 85 }), reg("ACT-1", "user-s2", "confirmed", { attended: true }), reg("ACT-1", "user-s3", "confirmed", { attended: false }),
       reg("ACT-1", "user-s4", "waitlisted"), reg("ACT-1", "user-s5", "cancelled"),
       reg("ACT-2", "user-001", "confirmed"), reg("ACT-2", "user-s2", "confirmed"),
     ],

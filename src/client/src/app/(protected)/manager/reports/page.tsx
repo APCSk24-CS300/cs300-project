@@ -1,12 +1,12 @@
 import { PageHeader } from "@/components/layout/PageHeader";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { ManagerReportsView } from "@/features/manager-reports/components/ManagerReportsView";
 
-/** Activity Reports (UC-20): built in the reports phase of spec 007. */
+/** Activity Reports (UC-20): statistics for one activity or the department, with CSV and PDF export. */
 export default function ManagerReportsPage() {
   return (
     <>
-      <PageHeader title="Activity Reports" description="Statistics for your activities and department." />
-      <EmptyState title="Coming soon" description="This screen is added in the next step of the feature." />
+      <PageHeader title="Activity Reports" description="Registrations, attendance, verified participation and training-score distribution for your activities and department." />
+      <ManagerReportsView />
     </>
   );
 }

@@ -6,6 +6,8 @@ import type { AddressInfo } from 'node:net';
 
 // The access matrix of the manager area (spec 007, FR-001 to FR-004, SC-003): every operation against every kind of caller, with the
 // fixture managers of D-005: M1 linked to ACT-1, M2 in the same department but not linked, M3 with neither link, M4 of another department.
+// Permissions: activity.manage opens the activity operations, activity.reports.view (new in 007, manager role only) opens the reports and exports;
+// the admin permission reports.view is not accepted for them.
 process.env.JWT_SECRET = 'manager-matrix-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
@@ -148,4 +150,22 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 	const tested = new Set(OPS.map(o => o.key));
 	const missing = [...found].filter(k => !tested.has(k));
 	assert.deepEqual(missing, [], 'add every new operation to the matrix');
+});
+
+test('the two manager permissions are separate: reports need activity.reports.view (not activity.manage, not reports.view), writes need activity.manage', async () => {
+	const status = async (path: string) => (await fetch(base + path, { headers: { Authorization: token('M1') } })).status;
+	const report = '/manager/reports/activities?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31';
+	const saved = access.accounts.M1!.permissions;
+	try {
+		for (const [held, reports, activities] of [
+			[['activity.manage'], 403, 200],
+			[['reports.view'], 403, 403],
+			[['activity.reports.view'], 200, 403],
+			[['activity.manage', 'activity.reports.view'], 200, 200]
+		] as const) {
+			access.accounts.M1!.permissions = [...held];
+			assert.equal(await status(report), reports, `${held.join('+')} on reports`);
+			assert.equal(await status('/manager/activities'), activities, `${held.join('+')} on activities`);
+		}
+	} finally { access.accounts.M1!.permissions = saved; }
 });

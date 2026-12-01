@@ -152,30 +152,30 @@ Index on (`activity_id`) WHERE `deleted_at IS NULL`. Caps per activity, non-dele
 
 `activity.attachment_upload`, `activity.attachment_delete` (entity `Activity`, details: attachment id, name, type, size, inline). Admin: `organization.member_assign`, `organization.member_end` (details: user id, scope level).
 
-## Seed organization parents (D-075) [NEEDS INPUT]
+## Seed organization parents (D-082, PROVISIONAL)
 
-Ids assume a fresh seed: `seed_lookups_and_junctions.sql` inserts the 16 organizations in name order, so the identity gives 1 to 16. T078 matches by name, not by id.
+Ids assume a fresh seed: `seed_lookups_and_junctions.sql` inserts the 16 organizations in name order, so the identity gives 1 to 16. T078 matches by name, not by id. Source: `activity-parent-mapping.xlsx`, confirmation pending; to be confirmed by task T136 (post-merge).
 
 | organization_id | name | type | parent (or none) |
 |---|---|---|---|
-| 1 | Academic Skills Club | club | [NEEDS INPUT] |
-| 2 | Arts and Culture Club | club | [NEEDS INPUT] |
-| 3 | Business and Economics Club | club | [NEEDS INPUT] |
-| 4 | Career Services Center | department | [NEEDS INPUT] |
-| 5 | Computer Science Club | club | [NEEDS INPUT] |
-| 6 | English Speaking Club | club | [NEEDS INPUT] |
-| 7 | Environmental Research Group | club | [NEEDS INPUT] |
+| 1 | Academic Skills Club | club | 13 Student Affairs Office (provisional) |
+| 2 | Arts and Culture Club | club | 13 Student Affairs Office (provisional) |
+| 3 | Business and Economics Club | club | 13 Student Affairs Office (provisional) |
+| 4 | Career Services Center | department | 13 Student Affairs Office (provisional) |
+| 5 | Computer Science Club | club | 8 Faculty of Mathematics and Computer Science (provisional) |
+| 6 | English Speaking Club | club | 13 Student Affairs Office (provisional) |
+| 7 | Environmental Research Group | club | 13 Student Affairs Office (provisional) |
 | 8 | Faculty of Mathematics and Computer Science | faculty | 13 Student Affairs Office (D-053) |
-| 9 | Green Campus Club | club | [NEEDS INPUT] |
-| 10 | International Student Club | club | [NEEDS INPUT] |
-| 11 | Photography Club | club | [NEEDS INPUT] |
-| 12 | Robotics and AI Club | club | [NEEDS INPUT] |
+| 9 | Green Campus Club | club | 13 Student Affairs Office (provisional) |
+| 10 | International Student Club | club | 13 Student Affairs Office (provisional) |
+| 11 | Photography Club | club | 13 Student Affairs Office (provisional) |
+| 12 | Robotics and AI Club | club | 8 Faculty of Mathematics and Computer Science (provisional) |
 | 13 | Student Affairs Office | student_affairs_office | none |
-| 14 | Student Union | club | [NEEDS INPUT] |
-| 15 | Student Volunteer Network | club | [NEEDS INPUT] |
-| 16 | University Sports Club | club | [NEEDS INPUT] |
+| 14 | Student Union | club | 13 Student Affairs Office (provisional) |
+| 15 | Student Volunteer Network | club | 13 Student Affairs Office (provisional) |
+| 16 | University Sports Club | club | 13 Student Affairs Office (provisional) |
 
-Each [NEEDS INPUT] cell is either "8 Faculty of Mathematics and Computer Science" or "13 Student Affairs Office".
+Parents are set by the migration only in release 1 (D-065).
 
 ## Attachment rules added by the analyze fixes (D-073, D-077, D-079)
 

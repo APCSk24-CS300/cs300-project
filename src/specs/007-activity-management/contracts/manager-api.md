@@ -78,3 +78,5 @@ Every mutation shows pending state, disables its button, and shows success or er
 Changed (no new operation): manager activity create, update and read and the student read carry `descriptionDoc` (`RichDocument`); announcement create and reads carry `bodyDoc`; `description` and `body` in responses are the plain-text copies. `GET /manager/organizations` returns every organization in scope with `scopeLevel`, `parentOrganizationId`, `via`, and a `summary`. New schemas: `RichDocument`, `ActivityAttachment`, `ActivityAttachmentListResponse`. New error codes: `ATTACHMENT_LIMIT`, `ATTACHMENT_IN_USE` (409, deleting an inline image used by a published description or an announcement, D-079). Upload and delete on a Completed or Cancelled activity give 409 `INVALID_STATE` (D-077).
 
 Total in this feature after 1.6.0: 30 operations (25 plus 5), plus the 3 admin membership operations implemented.
+
+`Organization.parentOrganizationId` (read only) is shown by the admin "Organization managers" screen (D-083). No operation sets it.

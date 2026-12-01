@@ -10,6 +10,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Open points closed, rework phase and release-1 task list. | D-062 to D-070 | decisions.md (D-062 to D-070 added; D-050, D-051, D-057 marked superseded in part, D-052 marked confirmed) | See the spec.md row of the same title | 0b1ad73 |
 | 2026-12-02 | Analyze fixes applied (C1, C2, I1, U1 to U6, I2, I3, I4, D1, A1, P1). | D-071 to D-081 | decisions.md (D-071 to D-081; D-046, D-052, D-064 headings marked) | See the spec.md rows "Analyze fix ..." | 63eab54 |
 | 2026-12-02 | Correction: D-062 cites T089 for its audit test; the right references are T082 and T083 (see D-080). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-080 | decisions.md (D-080) | None | 63eab54 |
+| 2026-12-02 | Final analyze fixes: provisional parent mapping (D-082) and parent shown on the admin screen (D-083). | D-082, D-083 | decisions.md (D-082, D-083; D-075 heading marked) | See the spec.md rows "Final analyze fix ..." | pending |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -380,7 +381,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: the client keeps the bearer token in the browser (decision 003), so `<img src>` and plain links cannot reach protected files. Every attachment download and inline image is fetched through `api-client` (token, error mapping), turned into a blob URL with `URL.createObjectURL`, and the URL is revoked with `URL.revokeObjectURL` on unmount or when it changes. A test renders an image in `RichTextView` through a blob URL.
 - **Link**: Change log: 2026-12-02, "Analyze fix U1".
 
-## D-075 Seed organization parents [NEEDS INPUT]
+## D-075 Seed organization parents [NEEDS INPUT] (SUPERSEDED by D-082, provisional)
 - **Decision**: the parent of each seeded organization is fixed in the table "Seed organization parents" of data-model.md (ids 1 to 16 in name order on a fresh seed). Decided: Student Affairs Office has no parent; the Faculty of Mathematics and Computer Science is under the office (D-053). **Open [NEEDS INPUT]**: the parent of Career Services Center and of each of the 13 clubs (the faculty or the office). T078 is blocked until the table is complete; no other task is blocked. The spec assumption now allows a club or department directly under the office.
 - **Link**: Change log: 2026-12-02, "Analyze fix U2".
 
@@ -407,3 +408,13 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 ## D-081 Format of the scope summary label (analyze A1)
 - **Decision**: `summary.label` on `GET /manager/organizations`: a faculty manager sees "Managing: <faculty name> (includes N clubs)"; a club manager sees "Managing: <club name> (1 club)"; an office manager sees "Managing: all organizations". N counts the clubs in scope; departments are not counted. A manager with several memberships gets the parts joined with "; ".
 - **Link**: Change log: 2026-12-02, "Analyze fix A1".
+
+## Final analyze fixes (2026-12-02, product owner)
+
+## D-082 Seed organization parents: PROVISIONAL mapping (supersedes the open input of D-075)
+- **Decision**: PROVISIONAL. Source: the product owner's spreadsheet `activity-parent-mapping.xlsx`, whose confirmation is still pending. Parents are set by the migration only in release 1 (D-065). Mapping: under the Faculty of Mathematics and Computer Science: Computer Science Club, Robotics and AI Club. Under the Student Affairs Office: Career Services Center, Student Union, Student Volunteer Network, University Sports Club, International Student Club, Academic Skills Club, Arts and Culture Club, Business and Economics Club, English Speaking Club, Environmental Research Group, Green Campus Club, Photography Club. The faculty is under the office; the office has no parent. T078 is not blocked. Task T136 (post-merge) confirms the mapping and changes the migration if it differs.
+- **Link**: Change log: 2026-12-02, "Final analyze fix U2".
+
+## D-083 The admin screen shows each organization's parent (read-only)
+- **Decision**: the "Organization managers" screen (D-058) shows the parent of each organization, read-only, so the administrator can check it before assigning a scope level. The contract already carries the read-only `Organization.parentOrganizationId` (T095); the screen resolves the parent's name from the organization list it already loads. No operation edits a parent (D-065).
+- **Link**: Change log: 2026-12-02, "Final analyze fix A2".

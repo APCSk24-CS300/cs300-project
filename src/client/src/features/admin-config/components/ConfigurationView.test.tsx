@@ -4,7 +4,10 @@ import { ConfigurationView } from "@/features/admin-config/components/Configurat
 import { ensureConfig } from "@/mocks/db/config";
 import { readDb, setMockFailures, updateDb } from "@/mocks/db/store";
 import { setToken } from "@/libs/token-store";
-import { expectNoA11yViolations, mockRouter, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
+import { expectNoA11yViolations, mockRouter, fireEvent, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
+
+/** The modal dialog that is open now, if any (a closed native dialog stays in the page). */
+const openDialog = () => document.querySelector("dialog[open]");
 
 function setup(as = "admin@example.invalid") {
   signInAs(as);
@@ -67,6 +70,55 @@ describe("ConfigurationView (UC-30)", () => {
     await userEvent.type(name, "Research and innovation");
     await userEvent.click(within(form).getByRole("button", { name: "Save category" }));
     expect(await screen.findByText("Changed by someone else")).toBeInTheDocument();
+  });
+
+  it("Edit opens a pop-up over the page with the name focused; Cancel and Escape close it without saving", async () => {
+    setup();
+    await screen.findByText("Volunteering");
+    await userEvent.click(within(screen.getByRole("table", { name: "Activity categories" })).getAllByRole("button", { name: "Edit" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Edit category" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    const name = within(dialog).getByLabelText(/^Name/);
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue("Volunteering");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Changed but not saved");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(openDialog()).toBeNull());
+    expect(ensureConfig(readDb()).categories[0].name).toBe("Volunteering");
+    await userEvent.click(within(screen.getByRole("table", { name: "Activity categories" })).getAllByRole("button", { name: "Edit" })[0]);
+    const again = await screen.findByRole("dialog", { name: "Edit category" });
+    expect(within(again).getByLabelText(/^Name/)).toHaveValue("Volunteering");
+    // Escape makes the browser fire "cancel" on the native dialog (jsdom does not do it on a key press)
+    fireEvent(again, new Event("cancel", { cancelable: true }));
+    await waitFor(() => expect(openDialog()).toBeNull());
+  });
+
+  it("edits a criterion's name and description, and reports a change made by someone else", async () => {
+    setup();
+    await screen.findByRole("table", { name: "Scoring rule versions of Community engagement" });
+    await userEvent.click(screen.getByRole("button", { name: "Edit Community engagement" }));
+    const form = await screen.findByRole("dialog", { name: "Edit Community engagement" });
+    const name = within(form).getByLabelText(/^Name/);
+    expect(name).toHaveFocus();
+    await userEvent.clear(name);
+    await userEvent.type(name, "Community and service");
+    await userEvent.click(within(form).getByRole("button", { name: "Save criterion" }));
+    expect(await screen.findByText('Criterion "Community and service" saved.')).toBeInTheDocument();
+    expect(openDialog()).toBeNull();
+    expect(ensureConfig(readDb()).criteria[0].name).toBe("Community and service");
+    expect(ensureConfig(readDb()).versions).toHaveLength(2);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Community and service" }));
+    const second = await screen.findByRole("dialog", { name: "Edit Community and service" });
+    updateDb((db) => {
+      ensureConfig(db).criteria[0].version += 1;
+    });
+    await userEvent.type(within(second).getByLabelText(/^Name/), " 2");
+    await userEvent.click(within(second).getByRole("button", { name: "Save criterion" }));
+    expect(await within(second).findByText("Changed by someone else")).toBeInTheDocument();
+    await userEvent.click(within(second).getByRole("button", { name: "Load the latest values" }));
+    await waitFor(() => expect(openDialog()).toBeNull());
   });
 
   it("a rule version is created as a draft, its impact is previewed, and activating a future rule keeps the current one in force", async () => {

@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
@@ -93,8 +94,17 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
   const [preview, setPreview] = useState<PolicyPreview | null>(null);
   const [activating, setActivating] = useState<PolicyVersion | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const change = useChange(onChanged);
+  const change = useChange(() => {
+    setEditing(null);
+    onChanged();
+  });
+
+  function closeEditor() {
+    change.clearError();
+    setEditing(null);
+  }
   const complete = form.semesterId.trim() !== "" && form.activationAt !== "" && [form.weight, form.minPoints, form.maxPoints, form.semesterCap].every((x) => x.trim() !== "");
 
   async function create(event: FormEvent) {
@@ -105,6 +115,17 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
       setAdding(false);
       setForm(EMPTY_POLICY);
       setNotice("Rule version saved as a draft. Preview its impact, then activate it.");
+      onChanged();
+    }
+  }
+
+  async function saveDetails(event: FormEvent) {
+    event.preventDefault();
+    if (!editing || !editing.name.trim()) return;
+    const saved = await change.run(() => adminConfigService.updateCriterion(criterion.id, editing, criterion.version, ""));
+    if (saved) {
+      setEditing(null);
+      setNotice(`Criterion "${saved.name}" saved.`);
       onChanged();
     }
   }
@@ -148,6 +169,9 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
             <Badge tone={criterion.isActive ? "success" : "neutral"} withDot>
               {criterion.isActive ? "Active" : "Inactive"}
             </Badge>
+            <Button size="sm" variant="outline" onClick={() => setEditing({ name: criterion.name, description: criterion.description })} aria-label={`Edit ${criterion.name}`}>
+              Edit
+            </Button>
             {criterion.isActive ? (
               <Button
                 size="sm"
@@ -162,7 +186,28 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
           </div>
         </div>
         {notice ? <p role="status" className="text-sm font-medium text-success">{notice}</p> : null}
-        <ChangeErrors change={change} />
+        {editing ? null : <ChangeErrors change={change} />}
+        <Dialog open={editing !== null} title={`Edit ${criterion.name}`} description="Change the name or description. Its scoring rule versions and the awards already made are not changed." onClose={closeEditor}>
+          {editing ? (
+            <form onSubmit={saveDetails} noValidate aria-label={`Edit ${criterion.name}`} className="flex flex-col gap-4">
+              <ChangeErrors change={change} />
+              <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
+                <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+              </FormField>
+              <FormField label="Description" size="comfortable">
+                <TextInput value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+              </FormField>
+              <div className="flex flex-wrap justify-end gap-3">
+                <Button variant="ghost" onClick={closeEditor}>
+                  Cancel
+                </Button>
+                <Button type="submit" isLoading={change.pending} disabled={!editing.name.trim()}>
+                  Save criterion
+                </Button>
+              </div>
+            </form>
+          ) : null}
+        </Dialog>
         {criterion.policyVersions.length === 0 ? (
           <p className="text-sm text-text-muted">No scoring rule yet. Add one for a semester.</p>
         ) : (

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -28,7 +29,15 @@ export function CategoriesSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const change = useChange(() => list.retry());
+  const change = useChange(() => {
+    setEditing(null);
+    list.retry();
+  });
+
+  function closeEditor() {
+    change.clearError();
+    setEditing(null);
+  }
 
   if (list.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
 
@@ -117,7 +126,7 @@ export function CategoriesSection() {
           {notice}
         </p>
       ) : null}
-      <ChangeErrors change={change} />
+      {editing ? null : <ChangeErrors change={change} />}
       <DataTable
         caption="Activity categories"
         columns={columns}
@@ -144,27 +153,28 @@ export function CategoriesSection() {
         </form>
       </SurfaceCard>
 
-      {editing ? (
-        <SurfaceCard className="p-6">
+
+      <Dialog open={editing !== null} title="Edit category" description="Change the name or description. Existing activities keep their category." onClose={closeEditor}>
+        {editing ? (
           <form onSubmit={save} noValidate aria-label="Edit category" className="flex flex-col gap-4">
-            <h3 className="text-lg font-semibold text-heading">Edit category</h3>
+            <ChangeErrors change={change} />
             <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
               <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             </FormField>
             <FormField label="Description" size="comfortable">
               <TextInput value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
             </FormField>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button variant="ghost" onClick={closeEditor}>
+                Cancel
+              </Button>
               <Button type="submit" isLoading={change.pending} disabled={!editing.name.trim()}>
                 Save category
               </Button>
-              <Button variant="ghost" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>
             </div>
           </form>
-        </SurfaceCard>
-      ) : null}
+        ) : null}
+      </Dialog>
 
       <ConfirmDialog open={removing !== null} title="Deactivate this category?" confirmLabel="Deactivate" onConfirm={deactivate} onCancel={() => setRemoving(null)}>
         {removing ? `"${removing.name}" is hidden from new activities. Categories are never deleted, and a category that activities use cannot be deactivated.` : null}

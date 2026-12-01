@@ -124,3 +124,9 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 - **Not changed**: the user list filters (`UserFilters`) have no semester or organization input and `listUsers` has no such parameter, so there was nothing to replace; adding one would invent a contract field. Organization write and membership operations stay out of scope.
 - **Mock**: "services (real, mock, factory)" follows the admin pattern of this feature (one HTTP service, answered by MSW handlers in mock mode), not a separate `mock.*.service.ts`.
 - **Files**: `docs/api/openapi.yaml`, `AdminLookup*` on the server, `features/admin-lookups/*`, `mocks/handlers/admin-lookups.ts`, `mocks/db/lookups.ts`, `libs/backend-path.ts`.
+
+## D-022 Edit opens in a pop-up; criteria can be edited
+
+- **Decided**: found in the first real-mode click-through: the category Edit button worked, but its form rendered below the "Add a category" form, out of sight, so it looked dead. Editing a category or a criterion now opens a modal dialog over the page (the shared `Dialog`), with the name focused, Save and Cancel, Escape to close, and the "Changed by someone else" or error message inside the dialog. Criteria had no Edit action at all (FR-016 asks for edit); each criterion card now has Edit for name and description (`PATCH /admin/score-criteria/{id}` with `If-Match`), keeping its rule versions untouched. After a conflict, "Load the latest values" closes the dialog and reloads the list.
+- **Why mock-mode tests missed it**: they found the form by role and never checked whether the person could see it; the new tests open the dialog, check focus, Cancel and cancel-event close, and the conflict path.
+- **Files**: `CategoriesSection.tsx`, `CriteriaSection.tsx`, `admin-config.service.ts`.

@@ -73,6 +73,7 @@ export interface AdminConfigService {
   deactivateCategory(id: string, version: number, reason: string): Promise<void>;
   listCriteria(includeInactive: boolean): Promise<Criterion[]>;
   createCriterion(form: CriterionForm, reason: string): Promise<Criterion>;
+  updateCriterion(id: string, form: Pick<CriterionForm, "name" | "description">, version: number, reason: string): Promise<Criterion>;
   deactivateCriterion(id: string, version: number, reason: string): Promise<void>;
   /** Creates a draft rule version; nothing changes until it is activated. */
   createPolicyVersion(criterionId: string, form: PolicyForm, reason: string): Promise<PolicyVersion>;
@@ -123,6 +124,15 @@ class HttpAdminConfigService implements AdminConfigService {
       description: form.description.trim(),
       reason: reason.trim(),
     });
+    return toCriterion(unwrap(response));
+  }
+
+  async updateCriterion(id: string, form: Pick<CriterionForm, "name" | "description">, version: number, reason: string) {
+    const response = await api.patch<Envelope<Schemas["ScoreCriterion"]>>(
+      `/admin/score-criteria/${enc(id)}`,
+      { name: form.name.trim(), description: form.description.trim(), reason: reason.trim() },
+      { headers: ifMatch(version) },
+    );
     return toCriterion(unwrap(response));
   }
 

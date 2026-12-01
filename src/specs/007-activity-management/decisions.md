@@ -6,7 +6,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 (D-055 supersedes D-005) | decisions.md (D-046 to D-061 added; D-005 heading marked superseded) | See the spec.md row of the same date | pending |
+| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 (D-055 supersedes D-005) | decisions.md (D-046 to D-061 added; D-005 heading marked superseded) | See the spec.md row of the same date | 1f1f94d |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 

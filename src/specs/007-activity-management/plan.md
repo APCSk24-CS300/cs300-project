@@ -8,7 +8,7 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 | plan.md (Change Log; Summary; Technical Context: Tiptap packages, attachment storage, bundle check; Constitution Check re-run 2026-12-02; overlap table rows for admin organizations, `ManagerLookups`, `AvatarFileStorage` pattern, Docker volume; contract tasks C-25 to C-33) | Contract goes to 1.6.0. New plan items: migration additions (D-051, D-053, D-054), rich-content validator (D-046), attachment storage and routes (D-050 to D-052), scope resolver (D-055), admin membership operations and screen (D-058), bundle-size gate (D-049). tasks.md not changed. | pending |
+| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 | plan.md (Change Log; Summary; Technical Context: Tiptap packages, attachment storage, bundle check; Constitution Check re-run 2026-12-02; overlap table rows for admin organizations, `ManagerLookups`, `AvatarFileStorage` pattern, Docker volume; contract tasks C-25 to C-33) | Contract goes to 1.6.0. New plan items: migration additions (D-051, D-053, D-054), rich-content validator (D-046), attachment storage and routes (D-050 to D-052), scope resolver (D-055), admin membership operations and screen (D-058), bundle-size gate (D-049). tasks.md not changed. | 1f1f94d |
 
 ## Summary
 

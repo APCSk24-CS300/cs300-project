@@ -63,3 +63,18 @@ Export files: column names are the field names above in snake case, English; the
 | Activity reports (three area tabs) | `/manager/reports` | UC-20 | 10, 10b, 10c, 1, 11 | skeleton cards and chart | zero state "No activities in this period" | error with retry, values cleared | same |
 
 Every mutation shows pending state, disables its button, and shows success or error. Each report area has two export buttons (CSV, PDF) calling operation 10d; they show a pending state, disable while downloading, and on failure show an error with retry (UC-20 A7). Each screen has an axe check.
+
+## Contract 1.6.0 additions (2026-12-02, D-046 to D-060)
+
+| # | Method and path | Permission | UC | Success | Notes |
+|---|---|---|---|---|---|
+| 26 | `GET /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 200 | in-scope read; items split by `inline` |
+| 27 | `POST /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 201 | multipart `file` and `inline`; 400 `VALIDATION_FAILED` (type, signature mismatch), 413 over 10 MB, 409 `ATTACHMENT_LIMIT` over 10; write scope |
+| 28 | `GET /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 200 binary | any status; `Content-Disposition`, `nosniff`, `no-store` |
+| 29 | `DELETE /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 204 | soft delete, audited; write scope |
+| 30 | `GET /activities/{activityId}/attachments/{attachmentId}` | signed-in, no permission | UC-18 | 200 binary | visible status and eligible, else 404; `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` |
+| (existing) | `GET`, `POST /admin/organizations/{organizationId}/members`, `DELETE /admin/organizations/{organizationId}/members/{membershipId}` | `users.manage` | UC-29 | 200, 201, 200 | implemented by this feature; `scopeLevel` required on assign, 400 when it does not match the organization type |
+
+Changed (no new operation): manager activity create, update and read and the student read carry `descriptionDoc` (`RichDocument`); announcement create and reads carry `bodyDoc`; `description` and `body` in responses are the plain-text copies. `GET /manager/organizations` returns every organization in scope with `scopeLevel`, `parentOrganizationId`, `via`, and a `summary`. New schemas: `RichDocument`, `ActivityAttachment`, `ActivityAttachmentListResponse`. New error code: `ATTACHMENT_LIMIT`.
+
+Total in this feature after 1.6.0: 30 operations (25 plus 5), plus the 3 admin membership operations implemented.

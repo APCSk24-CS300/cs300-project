@@ -110,3 +110,44 @@ Visible to students: `published`, `ongoing`, `completed`, subject to eligibility
 | transition allowed | transition | 409 `INVALID_TRANSITION` |
 | capacity below confirmed | patch | 409 `CAPACITY_CONFIRMATION_REQUIRED` unless confirmed |
 | stale version | patch, publish, transition | 412 |
+
+## Release-1 additions (2026-12-02, D-046 to D-055)
+
+These replace the "Relationships used by scope checks" above for scope (D-055 supersedes D-005).
+
+### Changed tables
+
+| Table | Column | Type | Rule |
+|---|---|---|---|
+| `Activity` | `description_doc` | JSONB NULL | rich document (D-046); `description` TEXT keeps the server-written plain-text copy |
+| `ActivityAnnouncement` | `body_doc` | JSONB NULL | rich document (D-046); `body` TEXT keeps the plain-text copy (still NOT NULL, non-blank) |
+| `Organization` | `parent_organization_id` | BIGINT NULL REFERENCES `Organization` | CHECK `parent_organization_id <> organization_id`; no cycles (checked by the code that sets it); seeded parents set by the migration |
+| `OrganizationMember` | `scope_level` | TEXT NULL | CHECK IN (`club`, `faculty`, `office`); must match the organization type (club to `club`; faculty or department to `faculty`; student_affairs_office to `office`); NULL grants no scope; back-filled for active manager memberships |
+
+### New table `ActivityAttachment` (D-051)
+
+| Column | Type | Rule |
+|---|---|---|
+| `attachment_id` | BIGINT identity PK | |
+| `activity_id` | TEXT NOT NULL REFERENCES `Activity` | |
+| `file_name` | TEXT NOT NULL | original name for display, non-blank, at most 255 characters |
+| `mime_type` | TEXT NOT NULL | CHECK IN (`application/pdf`, `image/png`, `image/jpeg`, `image/webp`), decided from the file signature |
+| `size_bytes` | INT NOT NULL | CHECK 1 to 10485760 |
+| `storage_key` | TEXT NOT NULL UNIQUE | UUID file name in the storage directory |
+| `is_inline` | BOOLEAN NOT NULL DEFAULT FALSE | TRUE for images used inside rich text |
+| `uploaded_by` | TEXT NOT NULL REFERENCES `User` | |
+| `created_at` | TIMESTAMPTZ NOT NULL DEFAULT now() | |
+| `deleted_at` | TIMESTAMPTZ NULL | soft delete; never served when set |
+
+Index on (`activity_id`) WHERE `deleted_at IS NULL`. The limit of 10 attachments per activity (non-deleted, both kinds) is checked by the service under a lock on the activity row.
+
+### Scope resolution (D-055, D-057)
+
+1. Active memberships of the caller with a non-null `scope_level` (`ends_at IS NULL OR ends_at > now()`).
+2. The organizations in scope: each membership organization, plus all descendants through `parent_organization_id` when the level is `faculty` or `office` (recursive CTE).
+3. Read an activity or a report: the owning or requested organization is in the set.
+4. Write an activity: in the set **and** an `ActivityManage(activity_id, user_id)` row, or the caller has an `office` membership (audit `details.scopeBasis = "office"`).
+
+### Audit additions
+
+`activity.attachment_upload`, `activity.attachment_delete` (entity `Activity`, details: attachment id, name, type, size, inline). Admin: `organization.member_assign`, `organization.member_end` (details: user id, scope level).

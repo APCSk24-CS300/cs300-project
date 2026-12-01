@@ -4,6 +4,12 @@
 
 **Input**: `src/specs/007-activity-management/spec.md` (UC-18, UC-19, UC-20), clarified 2026-12-01 (D-001 to D-006), scope amended by D-012 (import and export are in)
 
+## Change Log
+
+| Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
+|---|---|---|---|---|---|
+| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 | plan.md (Change Log; Summary; Technical Context: Tiptap packages, attachment storage, bundle check; Constitution Check re-run 2026-12-02; overlap table rows for admin organizations, `ManagerLookups`, `AvatarFileStorage` pattern, Docker volume; contract tasks C-25 to C-33) | Contract goes to 1.6.0. New plan items: migration additions (D-051, D-053, D-054), rich-content validator (D-046), attachment storage and routes (D-050 to D-052), scope resolver (D-055), admin membership operations and screen (D-058), bundle-size gate (D-049). tasks.md not changed. | pending |
+
 ## Summary
 
 Give the Activity Manager one working area: manage activities (UC-18), publish announcements (UC-19), and see on-screen statistics (UC-20). The contract (v1.4.0) has no operation for any of it, and the schema cannot hold several UC-18 fields, so the order is (constitution II and VII):
@@ -87,6 +93,12 @@ Constitution rule "new runtime dependencies MUST be justified in the feature pla
 | `ActivityCategory`, `Semester`, `Faculty` reads | Existing `GET /activity-categories` and `GET /semesters` reused; new manager faculty read | Yes |
 | `Activity.capacity` (registration group reads it) | Becomes nullable (unlimited) | Additive for the schema; a risk for readers, covered in R4 |
 | Registration code path that creates registrations | Read only: T072 checks that it locks the activity row (`SELECT ... FOR UPDATE`) like our capacity change (D-019); if it does not, record it as an overlap issue for its owner, do not edit | No edit |
+| `S/src/services/AvatarFileStorage.ts` (Profile group) | **Not edited**; its pattern is copied into a new `ActivityAttachmentStorage` (D-050) | Yes (no edit) |
+| `Organization`, `OrganizationMember` tables (shared) | New nullable columns `parent_organization_id`, `scope_level`; back-fill and parent links in the migration (D-053, D-054) | Additive; readers that ignore the columns are unaffected |
+| Admin organization contract and code (006, UC-29): `GET /admin/organizations`, `.../members`, `.../members/{membershipId}` | The three membership operations are implemented by this feature with a `scopeLevel`; `Organization` gains a read-only `parentOrganizationId`; one new admin screen "Organization managers" (D-058). The `type` enum says `faculty_unit` while the database says `faculty`: reported, not changed | Additive; **admin group review needed** |
+| `S/src/routes/ManagerLookupsRoute.ts`, `GET /manager/organizations` (this feature) | Response gains the scope fields and summary (D-059) | Additive |
+| `ai_activity_public_v` (AI group) | Not edited; keeps reading the plain-text `Activity.description`, which the server keeps filled (D-046) | Yes (no edit) |
+| `src/docker-compose.yml` | New named volume `activity_attachments` and env var (D-050) | Additive |
 
 If any item turns out not to be additive during implementation, stop and record it in `decisions.md` before changing it.
 
@@ -104,8 +116,58 @@ Version 1.4.0 to 1.5.0 in `docs/api/openapi.yaml` and `openapi-changes.md`, then
 | C-18 | `GET /activities/{activityId}` (student read) | UC-18, UC-19 | 07 |
 | C-19..C-23 | `POST /manager/imports` (upload and validate), `GET /manager/imports/{importId}`, `POST /manager/imports/{importId}/confirm`, `DELETE /manager/imports/{importId}` (cancel), `GET /manager/imports/templates/activities?format=csv` (column template) | UC-18 A11 | 02, 09 |
 | C-24 | New schemas `ManagerImportSession`, `ManagerImportRow`; the `ImportResource` enum is **not** changed; the admin import descriptions state that manager import sessions are refused with 403 | UC-18 A11 | 02 |
+| C-25 | Version 1.5.0 to 1.6.0, `openapi-changes.md` entry (the request-field change to 1.5.0 is noted; 1.5.0 was never pushed) | all | 08-10 |
+| C-26 | `RichDocument` schema; `descriptionDoc` on manager activity create, update and read and on the student read; `description` becomes the server-filled plain-text copy | UC-18 | 08 |
+| C-27 | `bodyDoc` on announcement create and in announcement reads | UC-19 | 08 |
+| C-28 | `GET` and `POST /manager/activities/{activityId}/attachments` (multipart `file` and `inline`) | UC-18 | 09 |
+| C-29 | `GET` and `DELETE /manager/activities/{activityId}/attachments/{attachmentId}` | UC-18 | 09 |
+| C-30 | `GET /activities/{activityId}/attachments/{attachmentId}` (student download) and the `attachments` list in the student read | UC-18 | 09 |
+| C-31 | `ManagerOrganization` gains `scopeLevel`, `parentOrganizationId`, `via`; list response gains `summary` | UC-18, UC-20 | 10 |
+| C-32 | `Organization.parentOrganizationId` (read only), `OrganizationMembership.scopeLevel`, `scopeLevel` required in the assign request | UC-29 | 10 |
+| C-33 | Admin membership operations described as implemented, with their status codes (400 scope mismatch, 404, 409 duplicate active membership) | UC-29 | 10 |
 
 Total: 23 operations (6 activity, 3 announcement, 3 report, 3 export, 2 lookup, 1 student read, 5 import including the template), plus the schema change C-24.
+
+## Amendment 2026-12-02: rich content, attachments, scope hierarchy (D-046 to D-061)
+
+Spec changes: FR-002, FR-003 rewritten; FR-007 to FR-009 and FR-021 to FR-027 added; SC-012 to SC-014 added (see the spec Change Log). This section is the plan for them; tasks are generated later by `/speckit-tasks` (tasks.md is not changed by this step).
+
+### What changes per layer
+
+1. **Contract** 1.5.0 to 1.6.0 (C-25 to C-33 below): rich-document fields, five attachment operations, scope fields, and the three existing admin membership operations implemented with a scope level.
+2. **Database** (added to `activity_schema.sql`, still additive and idempotent): `Activity.description_doc` and `ActivityAnnouncement.body_doc` JSONB; table `ActivityAttachment` (D-051); `Organization.parent_organization_id` with a no-self-reference CHECK; `OrganizationMember.scope_level` with a CHECK, back-filled from the organization type for active manager memberships; parents of the seeded organizations set by `UPDATE ... WHERE parent_organization_id IS NULL` (re-runnable). `activity_schema_test.sql` gains checks for each.
+3. **Server**: a `richDocument` validator (own code, allowlist of D-046 and D-047, 100 KB and depth 10, error paths like `descriptionDoc.content[2].marks[0].attrs.href`) plus a plain-text extractor; `ActivityAttachmentStorage` copied from the `AvatarFileStorage` pattern (UUID names, 0700 directory, 0600 files, env `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY`); a signature sniffer for PDF (`%PDF-`), PNG, JPEG and WEBP (`RIFF....WEBP`); upload through the existing `busboy` with a 10 MB part limit; attachment routes, controller, service and repository; a `ManagerScope` resolver (recursive CTE over `Organization.parent_organization_id` from active memberships with a scope level) used by every manager service in place of the D-005 checks; the office exception of D-057 recorded in audit `details.scopeBasis`; admin membership routes, controller, service and repository (D-058).
+4. **Client**: shared `RichTextEditor` (dynamic import, Tiptap, toolbar limited to the allowlist, image button uploads an inline attachment) and `RichTextView` (read-only, links forced to `rel="noopener noreferrer"` and `target="_blank"`); attachment panel on the activity detail page (upload, list, delete with confirmation, all screen states); the scope line on the activity list and the owning-organization select on create; the admin "Organization managers" screen; MSW handlers and mock state for each new operation; a test that scans `src/` for `dangerouslySetInnerHTML`.
+5. **Docker**: named volume `activity_attachments` at `/app/data/activity-attachments` and the env var in `server/.env.example` and `docker-compose.yml`.
+
+### New client dependencies (D-049)
+
+| Package | Version | Licence | Why |
+|---|---|---|---|
+| `@tiptap/react` | 3.35.1 | MIT | React bindings for the editor and the read-only view; peer React 17 to 19 (client has 19.3.0) |
+| `@tiptap/pm` | 3.35.1 | MIT | The ProseMirror packages Tiptap needs, in the versions it was tested with |
+| `@tiptap/starter-kit` | 3.35.1 | MIT | Paragraph, heading, bold, italic, lists and history in one package; configured down to the allowlist |
+| `@tiptap/extension-link` | 3.35.1 | MIT | Link mark with protocol control (https only) |
+| `@tiptap/extension-image` | 3.35.1 | MIT | Image node; the `src` is built from the attachment id, never typed by the user |
+| `@tiptap/static-renderer` (fallback only) | 3.35.1 | MIT | Only if the bundle gate fails: renders the stored JSON to React without loading the editor |
+
+Versions and licences were read with `npm view` on 2026-12-02; `npm audit` on the resolved lockfile is run when they are installed and the result goes to pr-notes.md. Rejected: storing HTML and sanitizing it (the request rules out HTML, and a sanitizer becomes the security boundary); Markdown (ruled out by the request); a server-side Tiptap dependency (the allowlist check is small and must not depend on the editor's parser being lenient).
+
+**Bundle gate**: record the first-load JS that `next build` reports for `/manager/activities/[activityId]`, `/manager/activities/new` and the student activity page before and after. The editor must not appear in the first-load JS of any read-only page. Budget (my judgment, to be confirmed in review): at most +60 KB gzip for read-only pages and at most +250 KB gzip for the manager form routes. If the read-only pages go over, switch `RichTextView` to `@tiptap/static-renderer`.
+
+### Constitution Check, re-run 2026-12-02
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Scoped Fullstack Ownership | New edits stay in `src/client`, `src/server`, `src/db`, `docs/api`, compose and `.env.example`. The admin membership operations and the "Organization managers" screen are the admin group's area (006, UC-29); the task requires them, the change is limited to what D-058 lists, and it is in the overlap table and pr-notes.md | PASS (overlap declared) |
+| II. OpenAPI-First | C-25 to C-33 come before server and client work; every new operation cites UC-18, UC-19, UC-20 or UC-29 | PASS |
+| III. Single Role | No new role. The scope level is a property of a membership, not a role; an account still has exactly one role, and permission codes are unchanged | PASS |
+| IV. Server-Side Enforcement | Scope derived from the database on every request; rich documents validated on the server; attachment type decided from content on the server; the client editor and the scope line are display only | PASS |
+| V. Screen States | Attachment panel, editor errors, scope line and the admin screen each get loading, empty, error, 401 and 403 states and tests | PASS |
+| VI. Consistent UI | The editor and the viewer are shared components built on theme tokens and the existing `FormField`, `Dialog` and `ConfirmDialog` | PASS |
+| VII. DB Discipline | Additive columns and one new table in the existing migration, idempotent; the back-fill and the parent links are re-runnable data updates inside the migration; seed files are not rewritten | PASS |
+| VIII. Contract-Tested Backend | New responses checked with `assertMatchesContract`; binary downloads checked for headers and status; MSW handlers checked against the contract | PASS |
+| Technology and Contract Constraints | Five new client packages, justified above with version and licence; no new server package (busboy already present); one new env var and one Docker volume, both in pr-notes.md | PASS |
 
 ## Project Structure
 

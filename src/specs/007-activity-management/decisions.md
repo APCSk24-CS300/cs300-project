@@ -2,6 +2,14 @@
 
 Each entry records a decision, who made it and why. Entries D-001 to D-006 are the final answers given for the five open clarifications and the permission and scope-cut confirmations (session 2026-12-01). They are not to be asked again.
 
+## Change Log
+
+| Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
+|---|---|---|---|---|---|
+| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 (D-055 supersedes D-005) | decisions.md (D-046 to D-061 added; D-005 heading marked superseded) | See the spec.md row of the same date | pending |
+
+Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
+
 ## D-001 Schedule changes and the cancellation deadline (UC-18 A17)
 
 - **Decision**: Any schedule change, including a change of the start time only, recalculates the cancellation deadline per BR-REG-19 and notifies affected registrants. Manual override of the cancellation deadline is not supported in this release.
@@ -26,7 +34,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 - **Effect**: FR-032 rewritten; no status or edit-history columns for announcements.
 - **Source**: product owner, 2026-12-01.
 
-## D-005 Manager scope
+## D-005 Manager scope (SUPERSEDED by D-055)
 
 - **Decision**:
   - Activity writes (create, edit, publish, lifecycle, capacity confirmation, announcements) require the manager to be linked to the activity through `ActivityManage`.
@@ -234,3 +242,79 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 ## D-045 Unsaved-changes warning on the activity form
 
 - **Decision** (user request, 2026-12-02): while the activity form (create or edit) has unsaved changes, leaving the page shows a dialog "Unsaved changes" with **Continue editing** (default, also Escape) and **Cancel changes and leave**. It covers clicks on in-app links, the browser back button and closing or reloading the tab (the browser's own prompt). It is a shared hook `hooks/useUnsavedChangesGuard.ts` plus `components/ui/UnsavedChangesDialog.tsx`, so other forms can adopt it later; only `ActivityForm` uses it now. After a successful save the form is reset, so a save that navigates is never blocked. Buttons and `router.push` calls the page makes itself are not intercepted.
+
+## Rich content, attachments and scope hierarchy (2026-12-02, product owner, final for release 1)
+
+## D-046 Rich content is a Tiptap JSON document stored as JSONB
+- **Decision**: the activity description and the announcement message are stored as a Tiptap (ProseMirror) JSON document in a JSONB column, never as HTML or Markdown. The server checks the whole document against an allowlist: nodes `doc`, `paragraph`, `heading` (levels 2 and 3 only), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image`; marks `bold`, `italic`, `link`. Any other node, mark, attribute or level is refused with 400 `VALIDATION_FAILED` naming the path, and nothing is stored (no partial document, no silent stripping). The server also writes a plain-text copy into the existing TEXT columns (`Activity.description`, `ActivityAnnouncement.body`) so notifications, search, the CSV import and the AI view (`ai_activity_public_v`, another group) keep working unchanged.
+- **Judgment calls inside the decision**: `doc`, `text`, `listItem` and `hardBreak` are not in the request's list, but every document with lists or line breaks needs them. Size limits are 100 KB of JSON and a nesting depth of 10 (my numbers, to bound validation cost). The server validates with its own code and takes no Tiptap dependency.
+- **Deferred**: video or embed nodes, tables, custom blocks.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-047 Links are https only
+- **Decision**: a `link` mark must carry an absolute `https:` URL; `http:`, `javascript:`, `data:`, relative URLs and any other scheme are refused with `VALIDATION_FAILED`. The client renders every link with `rel="noopener noreferrer"` and `target="_blank"` whatever is stored (stored `rel` and `target` attributes are refused).
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-048 Images come from the activity's attachments; one read-only renderer, no raw HTML
+- **Decision**: an `image` node carries only an attachment id of the same activity (attribute `attachmentId`, plus optional `alt`), never a URL; external image URLs are refused. Inline images are uploaded through the attachment pipeline (D-050) with `inline=true`. Manager and student read views both use the Tiptap read-only renderer; `dangerouslySetInnerHTML` is not used anywhere for this content (a test scan checks it). An image whose attachment was deleted renders as an "image removed" placeholder.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-049 New client dependencies: Tiptap 3.35.1 (MIT)
+- **Decision**: add `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-link` and `@tiptap/extension-image`, all `3.35.1`, licence MIT (checked with `npm view` on 2026-12-02; `@tiptap/react` accepts React 17 to 19, the client uses 19.3.0). Pinned exactly. StarterKit is configured down to the allowlist of D-046 (no code block, blockquote, strike or headings other than 2 and 3).
+- **Bundle check**: the editor loads only on the manager form (dynamic import). The first-load JS of the student activity page and of the manager activity page is measured with `next build` before and after; the budget is in plan.md. If the read views go over it, read-only rendering may use `@tiptap/static-renderer` 3.35.1 (MIT), which renders the same JSON to React without the editor. Not measured yet (docs-only step).
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-050 Attachments: types, limits and storage
+- **Decision**: a manager uploads PDF, PNG, JPEG or WEBP files to an activity; at most 10 MB per file and 10 attachments per activity. The type is decided from the file signature (magic bytes) and must agree with the declared MIME type; the extension is ignored (the original name is kept for display only). Files are stored with the `AvatarFileStorage` pattern: a random UUID file name in a directory outside the web root, set by a new env var `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (default `data/activity-attachments`), directory mode 0700, file mode 0600. A new Docker named volume `activity_attachments` mounted at `/app/data/activity-attachments` is needed, because files in the container are lost on rebuild (the same reason the `avatars` volume exists); recorded in pr-notes.md. Upload is multipart through the existing `busboy` (no new server dependency).
+- **Judgment call**: "10 files per activity" counts every non-deleted attachment, inline images included (strict reading). Open question in the report.
+- **Deferred**: versioning and replacing a file.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-051 Table `ActivityAttachment`
+- **Decision**: new table with `attachment_id`, `activity_id`, `file_name`, `mime_type`, `size_bytes`, `storage_key`, `is_inline` (BOOLEAN, added because inline images must be "marked"), `uploaded_by`, `created_at`, `deleted_at`. Delete is a soft delete (`deleted_at` set, file kept on disk) and writes an audit row; upload writes an audit row too. Deleted attachments are never served.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-052 Student download rule
+- **Decision**: `GET /activities/{activityId}/attachments/{attachmentId}` returns the file only when the activity is in a student-visible status (Published, Ongoing, Completed: the same set as the student detail read of D-007) and the student is eligible (same rule as the detail read); otherwise 404, so drafts and other activities are not revealed. Headers: `Content-Disposition: attachment` with the original name, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. The manager has a separate read for any status (needed to show inline images and files on drafts). Detail responses list downloadable files (`is_inline=false`) apart from inline images.
+- **Judgment call**: the request says "Published"; I used the detail read's visible statuses so a student who can see an ongoing activity can also open its files. Flagged in the report.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-053 Organization hierarchy reuses `Organization`
+- **Finding**: `Organization.type` already holds `club`, `faculty`, `department`, `student_affairs_office`. `Faculty`, `Department` and `Club` are separate lookup tables with no link to `Organization`, so they cannot express the hierarchy and are not used for scope. `Organization` has no parent.
+- **Decision**: add `Organization.parent_organization_id BIGINT NULL REFERENCES "Organization"`, with a CHECK against pointing to itself; cycles are refused by the code that sets parents. Mapping of the request's levels: CLUB = `club`; FACULTY = `faculty` with its child `department` and `club` rows; OFFICE = `student_affairs_office`, the root. No new type values. Parents of the seeded organizations are set by the migration (a data update, not a seed rewrite); editing the hierarchy on screen is out of release 1.
+- **Finding for the admin group**: the contract enum of `GET /admin/organizations?type=` says `faculty_unit` while the database says `faculty`. Not changed here; recorded in pr-notes.md.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-054 The scope level is stored on the membership
+- **Decision**: add `OrganizationMember.scope_level TEXT NULL CHECK (scope_level IN ('club','faculty','office'))`. It must match the organization's type (club gives `club`; faculty or department gives `faculty`; student_affairs_office gives `office`); the server refuses a mismatch. The migration back-fills active memberships of manager accounts from the organization type. A membership without a scope level grants no management scope.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-055 Authorization by scope hierarchy (supersedes D-005)
+- **Decision**: on every request the server derives the manager's scope from the database (active memberships with a scope level, then the descendants of FACULTY and OFFICE organizations through a recursive query); nothing comes from the client. Reading an activity or a report needs the owning organization in scope. Writing needs it in scope **and** an `ActivityManage` link, except the OFFICE case of D-057. Out of scope gives 404 for one activity (existence hidden, as today) and 403 for a report on an organization, and is audited. Create may only choose an owning organization in scope; the creator is linked in `ActivityManage`.
+- **Effect on built code**: the checks built in Phases 2 to 6 follow D-005 (department membership) and must change. Fixtures M1 to M4 stay; new fixtures: a club manager, a faculty manager whose faculty contains that club, and an office manager, each allowed in scope and refused outside it, for reads and writes.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-056 No approval step in release 1
+- **Decision**: a faculty manager does not need the office to approve a club activity; publish is done by a manager with write access to the owning organization. An approval workflow is [DEFER].
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-057 The office may edit any activity directly, audited
+- **Decision**: a manager with OFFICE scope may read and write any activity, a club's included, without an `ActivityManage` link; the audit row records `scopeBasis: "office"` so these edits can be found. This is the one exception to the "in addition" rule of D-055, because otherwise the answer "yes" would have no effect (nothing links an office manager to an activity it did not create). Flagged in the report for confirmation.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-058 Admin assigns managers with a scope level (overlap with 006, UC-29)
+- **Finding**: the contract already has `GET` and `POST /admin/organizations/{organizationId}/members` and `/admin/organizations/{organizationId}/members/{membershipId}` (end), but the server does not implement them and there is no admin screen for them.
+- **Decision**: this feature implements those three operations, adds `scopeLevel` to the assign request and to `OrganizationMembership`, adds read-only `parentOrganizationId` to `Organization`, and builds one admin screen, "Organization managers" (list the members of an organization, assign a manager with a scope level, end a membership). Permission `users.manage`, as on the admin user screens. No other admin UI changes. Listed in the plan overlap table and pr-notes.md for the admin group to review.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-059 The manager sees the scope
+- **Decision**: `GET /manager/organizations` gains additive fields: every organization in scope (own memberships and their descendants) with `scopeLevel` (own memberships), `parentOrganizationId` and `via` (`membership` or `descendant`), plus a `summary` for the list page header ("Managing: Faculty of IT (includes 3 clubs)"). The create form's owning-organization select uses the same list. No new operation.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-060 Contract 1.6.0
+- **Decision**: new operations: manager attachment list, upload, read and delete under `/manager/activities/{activityId}/attachments`, and the student download `GET /activities/{activityId}/attachments/{attachmentId}` (5 operations, 30 in this feature). The three admin membership operations already in the contract become implemented (D-058). Changed: activity create and update take `descriptionDoc`; announcement create takes `bodyDoc`; reads return the document plus the plain-text copy; `ManagerOrganization`, `Organization` and `OrganizationMembership` gain the fields of D-053, D-054 and D-059. The request change breaks 1.5.0, which has not been pushed or merged, so it is a minor bump with a note in `openapi-changes.md`. Gaps ACT-08 (rich content), ACT-09 (attachments) and ACT-10 (scope hierarchy and assignment) are recorded as planned operations, not open gaps.
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## D-061 Change log in every spec file
+- **Decision**: spec.md, plan.md, decisions.md (and tasks.md when it changes) keep a Change Log table with the columns Date, Change, Decision IDs, Files touched, Impact on tasks/plan, Commit. Rows are in date order, newest last, and never rewritten; a wrong row gets a correction row. Commit stays "pending" until the commit exists, then a follow-up docs commit fills it (a commit cannot contain its own hash). The requested subject "docs(spec): add rich content, attachments and scope hierarchy (with change log)" is 79 characters, over the 72 limit, so it was shortened to "docs(spec): add rich content, attachments, scope hierarchy + change log" (71).
+- **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft (clarified 2026-12-01, scope amended by D-012, in implementation)
+**Status**: Draft (clarified 2026-12-01, scope amended by D-012, in implementation; amended 2026-12-02 by D-046 to D-061: rich content, attachments, scope hierarchy, see Change Log)
 
 **Use cases**: UC-18 (Manage activities), UC-19 (Publish activity announcements), UC-20 (View activity statistics and reports)
 
@@ -12,19 +12,25 @@
 
 **Input**: Full-stack functional group for the Activity Manager: manage activities in their organizational unit, publish announcements to an activity's registrants and followers, and view statistics and reports for their activities and department. Contract: `docs/api/openapi.yaml` v1.4.0. Role: **manager only**.
 
+## Change Log
+
+| Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
+|---|---|---|---|---|---|
+| 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback: activity descriptions and announcements become structured rich text with an allowlist, managers attach PDF and image files that eligible students can download, and manager scope follows the organization hierarchy (club, faculty, office). | D-046 to D-061 (D-055 supersedes D-005) | spec.md (Change Log; Overview out-of-scope list; Clarifications session 2026-12-02; FR-002, FR-003 rewritten; FR-007, FR-008, FR-009, FR-021 to FR-027 added; FR-010, FR-011, FR-030, FR-031, FR-050 changed; Edge Cases; Key Entities; SC-003 changed, SC-012 to SC-014 added; Assumptions; DB, Config and Environment Changes; API Gaps ACT-08 to ACT-10; Delivery Notes); plan.md (Change Log; Summary; Technical Context dependencies; Constitution Check re-run; overlap table; contract tasks C-25 to C-33); data-model.md (release-1 additions); contracts/manager-api.md (operations for contract 1.6.0); checklists/requirements.md (notes); decisions.md (D-046 to D-061, D-005 marked superseded); pr-notes.md (DB, volume, env, dependencies, overlaps) | tasks.md NOT changed (no /speckit-tasks run). New work for the next /speckit-tasks: migration additions, contract 1.6.0 (C-25 to C-33), rich-content validator and editor, attachment pipeline, scope rework (replaces the D-005 checks already built in Phases 2 to 6), admin assignment screen, new fixtures. Gaps ACT-08, ACT-09, ACT-10 added as planned operations. T070 stays open and must be re-run after this work. | pending |
+
 ## Overview
 
 Activity Managers get one working area, running against the real server and database, to:
 
 1. create, edit, publish and move activities through their lifecycle (UC-18);
 2. announce changes and information to the people attached to an activity (UC-19);
-3. see statistics and reports for one activity or for their whole department (UC-20).
+3. see statistics and reports for one activity or for an organization in their scope (UC-20).
 
 This is a complete functional group: screens, server behavior, data changes, contract changes and tests. The server is the only authorization boundary; screen-level role checks only show, hide or redirect (constitution IV). Administrators keep their existing admin screens and are not changed.
 
 **Reuse, do not rebuild**: the shared CSV/XLSX parsers and the `ImportWizard` screen for activity import (UC-18 A11), through separate manager routes that leave the admin import code unchanged apart from one guard (D-015); the activity, schedule, registration, attendance, participation, announcement, notification and audit tables already in `src/db/schema.sql`; the admin reports layout for charts and tables; the existing permission code `activity.manage`; the shared UI (`Dialog`, `ConfirmDialog`, `FormField`, `Select`, `DataTable`, state views).
 
-**Out of scope**: registration and participation review flows (other groups: reuse their endpoints, do not reimplement); AI features; configuration of categories and criteria (read only here, owned by the admin group); student-facing activity discovery, registration and activity detail pages (owned by other groups, see Overlaps) apart from the single read in API-GAP-ACT-07. Also out of this release: editing a published announcement and its version history (UC-19 A7); manual override of the cancellation deadline (UC-18 A17).
+**Out of scope**: registration and participation review flows (other groups: reuse their endpoints, do not reimplement); AI features; configuration of categories and criteria (read only here, owned by the admin group); student-facing activity discovery, registration and activity detail pages (owned by other groups, see Overlaps) apart from the single read in API-GAP-ACT-07. Also out of this release: editing a published announcement and its version history (UC-19 A7); manual override of the cancellation deadline (UC-18 A17). Deferred after release 1 (D-046, D-050, D-056): video or embed content, tables and custom blocks in rich text; attachment versioning and replacing a file; an approval workflow between club, faculty and office; editing the organization hierarchy on screen.
 
 **Amended scope (D-012)**: activity import from CSV/XLSX (UC-18 A11) and report export as CSV and PDF (UC-20 A6/A7) are **in** this release; they replace the earlier D-002 and D-003 decisions.
 
@@ -38,8 +44,16 @@ This is a complete functional group: screens, server behavior, data changes, con
 - Q: Is report export in this release (UC-20 A6/A7)? → A: Yes (amended by D-012, replaces D-002). Both CSV and PDF, for each report area (activities, registrations, training-scores). CSV: same query and filters as the screen, UTF-8 with BOM, English header names. PDF: server-generated, with title, filters, generated time, tables and totals, from the same query. Export never changes data and is refused with an error, never stale data, when the query fails. (D-012)
 - Q: Does activity import (CSV/XLSX) reuse the admin import engine in this release (UC-18 A11)? → A: Yes for the file parsers and the review screen (amended by D-012, replaces D-003), but separated by D-015: the manager import has its own `/manager/imports` resource, routes, controller, service and repository, and the admin import code gains no `activities` resource. The admin import routes refuse any manager import session with 403 `FORBIDDEN`. Each valid row goes through the same rules as a manual create; invalid rows are rejected with reasons; valid rows are applied together in one transaction with one audit entry per row. (D-012, D-015)
 - Q: Can a published announcement be edited (UC-19 A7)? → A: No. Announcements are created and published only; no edit, no version history (out of scope). (D-004)
-- Q: How is a manager scoped? → A: Activity writes (create, edit, publish, lifecycle, announcements) require the manager to be linked to the activity through `ActivityManage`. Department report reads require an active `OrganizationMember` membership in the department. A manager in the department but not in `ActivityManage` for an activity, and a manager with neither link, are both refused that activity's writes; both are test fixtures. (D-005)
+- Q: How is a manager scoped? → A: Activity writes (create, edit, publish, lifecycle, announcements) require the manager to be linked to the activity through `ActivityManage`. Department report reads require an active `OrganizationMember` membership in the department. A manager in the department but not in `ActivityManage` for an activity, and a manager with neither link, are both refused that activity's writes; both are test fixtures. (D-005; superseded on 2026-12-02 by D-055, see the next session)
 - Q: Which permission guards manager reports? → A: A new code `activity.reports.view`, added by migration and granted to the manager role only. `reports.view` is not reused. It is part of the access matrix and noted as a DB change in the PR. (D-006)
+
+### Session 2026-12-02
+
+- Q: In what form are the activity description and announcement messages written and stored? → A: As a structured rich-text document (Tiptap JSON, D-046) with an allowlist of paragraphs, headings of levels 2 and 3, bold, italic, bullet and numbered lists, links and images; anything else is refused as a whole and nothing is stored. Links must be https (D-047). Images are the activity's own uploaded attachments, never external URLs (D-048). Manager and student views use the same read-only renderer; no raw HTML is ever inserted. Video, embeds, tables and custom blocks are deferred.
+- Q: Can a manager attach files to an activity, and can students open them? → A: Yes. PDF, PNG, JPEG and WEBP only, at most 10 MB per file and 10 per activity, type checked from the file content (D-050, D-051). Delete is soft and audited. A student downloads a file only when the activity is visible to students and the student is eligible, as for the detail page (D-052). Images used inside the text are attachments marked inline and listed apart from the downloadable files. Versioning and replacing a file are deferred.
+- Q: How is a manager scoped now? → A: By the organization hierarchy (D-053 to D-055, supersedes D-005): a CLUB manager covers the club; a FACULTY manager covers the faculty, its departments and its clubs; the OFFICE (Student Affairs Office) covers everything. The server derives scope from the database on every request. Reads need the activity's owning organization in scope; writes also need the `ActivityManage` link, except that the office may edit any activity directly with an audit row (D-057). The administrator assigns managers to organizations with a scope level (D-058, overlap with UC-29). The manager sees the scope on the list page and chooses the owning organization from it on create (D-059).
+- Q: Does a faculty manager need the office to approve a club activity? → A: No in release 1. Publishing is done by the owning scope; an approval workflow is deferred (D-056).
+- Q: Can an office manager edit a club activity directly? → A: Yes, with an audit row that records the office basis (D-057).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -63,7 +77,7 @@ A manager opens **Manage Activities** and sees the activities of their unit. The
 8. **Given** a published activity with registrants, **When** the manager changes its schedule or location, **Then** the change is saved, the cancellation deadline is recalculated per BR-REG-19, and a notice is queued for each registrant and follower.
 9. **Given** a lifecycle change not allowed by BR-ACT-06 (for example Draft to Ongoing), **Then** it is refused with the allowed next states.
 10. **Given** two managers editing the same activity, **When** the second saves stale data, **Then** the save is refused, the latest state is shown, and nothing is overwritten.
-11. **Given** an activity or unit that belongs to another department, **Then** the server returns 403 (or 404 where the contract hides existence) for every read and write.
+11. **Given** an activity or organization outside the manager's scope (FR-002), **Then** the server returns 403 (or 404 where the contract hides existence) for every read and write.
 12. **Given** a CSV or XLSX file of activities (UC-18 A11), **When** the manager uploads it, **Then** every row is validated with the same rules as a manual create, and the manager reviews valid and rejected rows (with the reason for each) before confirming.
 13. **Given** a reviewed file with valid and invalid rows, **When** the manager confirms, **Then** only the valid rows are created, as drafts in organizations where the manager is a member, all together or not at all, each with an audit entry; rejected rows are not created.
 14. **Given** a file with a row for an organization the manager does not belong to, **Then** that row is rejected with a reason and nothing is created for it.
@@ -91,7 +105,7 @@ A manager opens one of their activities, chooses **Announcements** and **New Ann
 
 ### User Story 3 - See statistics and reports (Priority: P3)
 
-A manager opens **Activity Reports**, chooses a scope (one of their activities, or their department), a period and one of three report areas (activities, registrations, training-scores), and sees total activities, registrations split into Confirmed, Waitlisted and Cancelled, attendance, verified participation, and the training-score distribution, in tables and charts with totals and breakdowns. For each area they can download the same figures as a CSV or a PDF file (UC-20 steps 5 and 6).
+A manager opens **Activity Reports**, chooses a scope (one of their activities, or an organization in their scope), a period and one of three report areas (activities, registrations, training-scores), and sees total activities, registrations split into Confirmed, Waitlisted and Cancelled, attendance, verified participation, and the training-score distribution, in tables and charts with totals and breakdowns. For each area they can download the same figures as a CSV or a PDF file (UC-20 steps 5 and 6).
 
 **Why this priority**: Read-only and independent of the other stories, so it comes last, but it is required by UC-20 and the acceptance criteria.
 
@@ -99,12 +113,12 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 
 **Acceptance Scenarios**:
 
-1. **Given** a department with activities, **When** the manager picks "My department" and a period, **Then** totals and breakdowns match the SQL counts, Confirmed, Waitlisted and Cancelled are never added together, and unverified participation is excluded from awarded-score statistics.
+1. **Given** an organization in scope with activities, **When** the manager picks that organization and a period, **Then** totals and breakdowns match the SQL counts, Confirmed, Waitlisted and Cancelled are never added together, and unverified participation is excluded from awarded-score statistics.
 2. **Given** one activity as scope, **Then** the same measures are shown for that activity only.
 3. **Given** an end date before the start date, **Then** the screen asks for a correction and does not call the server.
 4. **Given** no activities or no data in the period, **Then** zeros and an empty state are shown, never an estimate.
 5. **Given** the aggregation fails, **Then** an error with retry is shown and no earlier values stay on screen.
-6. **Given** an activity or department of another unit, **Then** access is denied (403/404).
+6. **Given** an activity or organization outside the manager's scope, **Then** access is denied (403/404).
 7. **Given** the seed data, **Then** a report answers in under 3 seconds.
 8. **Given** a report on screen, **When** the manager chooses CSV, **Then** a UTF-8 file with a byte order mark and English column names downloads, and its figures equal the screen for the same scope, period and area.
 9. **Given** a report on screen, **When** the manager chooses PDF, **Then** a document with the title, the filters, the time it was generated, the tables and the totals downloads, with figures equal to the screen.
@@ -127,10 +141,16 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - A report period that crosses semesters: the period filter, not the semester, decides what is counted.
 - Import with invalid rows (UC-18 A11): invalid rows are listed with reasons and are not created; the valid rows can still be confirmed.
 - Import file that is empty, too large, has an unknown column set, or is not CSV or XLSX: refused with a clear message and nothing stored beyond the review session.
-- Import row for another department's organization, an unknown category or semester, or a missing required value: rejected with the reason per row.
+- Import row for an organization outside the manager's scope, an unknown category or semester, or a missing required value: rejected with the reason per row.
 - Two managers import the same file, or the same file is confirmed twice: the second confirmation is refused because the session is already confirmed; activities are never duplicated by a repeated confirm.
 - A cell that starts with `=`, `+`, `-` or `@` in a CSV export is written as text so a spreadsheet does not run it.
 - Vietnamese names, titles and filters appear correctly in both the CSV and the PDF.
+
+- Rich text with a script tag, an unknown node, a heading of level 1 or 4, an http or javascript link, or an external image is refused as a whole; the typed text stays in the form (FR-021 to FR-023).
+- An upload renamed from `.exe` to `.pdf`, a file over 10 MB, an 11th attachment, or a declared type that disagrees with the content is refused with the reason (FR-024).
+- A student asks for an attachment of a draft, of an activity they are not eligible for, or a deleted attachment: 404, nothing revealed (FR-026).
+- A club manager opens an activity of another club, or a faculty manager one of another faculty: refused and audited (FR-003). A faculty manager reads a club activity of their faculty but cannot edit it without an `ActivityManage` link; the office can (FR-002, FR-009).
+- A manager whose membership was ended loses the scope on the very next request (FR-002).
 
 ## Requirements *(mandatory)*
 
@@ -139,16 +159,19 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 **Access and scope (all stories)**
 
 - **FR-001**: Every operation of this feature MUST be allowed only for accounts with the `manager` role and the required permission; the server MUST check in this order: method, token, account active, permission, content type (middleware), organization or activity scope (service), validation, state.
-- **FR-002**: Activity writes (create, edit, publish, lifecycle change, capacity confirmation, announcements) MUST be allowed only when the manager is linked to the activity through `ActivityManage`; a manager of the same department without that link is refused. Creating an activity places it in an organization where the creator has an active `OrganizationMember` membership and links the creator in `ActivityManage`. Department report reads MUST require an active `OrganizationMember` membership in that department.
-- **FR-003**: A request for an activity the manager is not linked to, or for another department's data, MUST return 403 (or 404 where the contract hides existence) and MUST be audited. Test fixtures MUST include a second manager in the department but not in `ActivityManage` for the activity, and a third manager with neither link; both MUST be refused the activity's writes.
+- **FR-002**: Scope MUST follow the organization hierarchy (D-055): a manager holds one or more active memberships, each with a scope level that matches the organization (club, faculty, office). A CLUB membership covers that club; a FACULTY membership covers the faculty and every organization below it (its departments and clubs); an OFFICE membership covers every organization. The server MUST derive the scope from the database on every request, never from the client. Reading an activity or its reports MUST require its owning organization to be in scope. Activity writes (create, edit, publish, lifecycle change, capacity confirmation, announcements, attachments) MUST also require an `ActivityManage` link, except for an OFFICE manager (FR-009). Creating an activity MUST place it in an organization in the creator's scope and link the creator in `ActivityManage`. Report reads for an organization MUST require that organization in scope.
+- **FR-003**: A request for an activity outside the manager's scope, or a write without the required link, MUST return 403 (or 404 where the contract hides existence) and MUST be audited. Test fixtures MUST include: a manager in the activity's organization but not in `ActivityManage` (refused writes, allowed reads); a manager with no membership in scope (refused reads and writes); a club manager, a faculty manager whose faculty contains that club, and an office manager, each allowed in scope and refused outside it, for reads and writes.
 - **FR-004**: Administrators and students MUST NOT be able to use manager operations; activity operations require `activity.manage` and report operations require `activity.reports.view`, and both are listed in the access matrix; the UI MAY hide them but is not a boundary.
 - **FR-005**: Every screen MUST implement loading, empty and error states, handle 401 (re-authenticate) and 403 (forbidden state), and pass the automated accessibility check.
 - **FR-006**: Every mutation MUST show a pending state, block double submit, and show success or error.
+- **FR-007**: The manager MUST see the scope: the activity list shows a line such as "Managing: Faculty of IT (includes 3 clubs)", and the create form shows the owning organization as a choice limited to organizations in scope (D-059).
+- **FR-008**: An administrator MUST be able to assign a manager account to an organization with a scope level matching the organization type, list the assignments of an organization, and end an assignment; ended assignments stay as history and grant no scope (D-058, UC-29 overlap). No other administrator screen changes.
+- **FR-009**: There is no approval step between club, faculty and office in this release: a manager with write access to the owning organization publishes (D-056). An OFFICE manager MAY edit any activity directly; the audit entry MUST record that the office scope was the basis (D-057).
 
 **UC-18 Manage activities**
 
 - **FR-010**: Managers MUST see a list of the activities of their unit with title, status, dates, registrations against capacity, filterable by status, with pagination.
-- **FR-011**: Managers MUST be able to create and edit a draft with: description, category, specialized topic (A, B or Neither), one or two consecutive semesters, a scoring semester, eligibility by enrollment year (for example 2024, not year of study) and faculty, registration period, the calculated cancellation deadline (shown, not editable), waiting-list availability, limited or unlimited capacity, and sessions (start, end, online/offline/hybrid, location and/or link, optional session capacity) plus the minimum attended sessions (BR-ACT-14, 18, 19).
+- **FR-011**: Managers MUST be able to create and edit a draft with: the owning organization (chosen from the manager's scope, FR-007), a rich-text description (FR-021), category, specialized topic (A, B or Neither), one or two consecutive semesters, a scoring semester, eligibility by enrollment year (for example 2024, not year of study) and faculty, registration period, the calculated cancellation deadline (shown, not editable), waiting-list availability, limited or unlimited capacity, and sessions (start, end, online/offline/hybrid, location and/or link, optional session capacity) plus the minimum attended sessions (BR-ACT-14, 18, 19).
 - **FR-012**: The server MUST validate: start before end for each session; registration opening before closing; positive limited capacity; at most two consecutive semesters; scoring semester within the activity's semesters; waiting list only for a single-session activity; minimum attended sessions between 1 and the session count; online sessions with a link, offline with a location, hybrid with both. On any failure it MUST keep the stored data unchanged and return field-level errors.
 - **FR-013**: Publishing MUST check that all fields required by BR-ACT-02 are present and valid; on failure the activity stays a Draft and the reasons are listed. A published activity MUST become visible to eligible students only; a draft MUST never be.
 - **FR-014**: Managers MUST be able to import activities from a CSV or XLSX file (UC-18 A11, NFR-COM-04) in two steps: upload and validate, then review and confirm. Every row MUST pass the same rules as a manual create (FR-011, FR-012) and the scope rules (FR-002); invalid rows MUST be rejected with a reason per row; valid rows MUST be created as drafts together in one transaction with one audit entry per row (FR-020). Import never publishes. The administrator import screens keep working unchanged (UC-29, UC-30).
@@ -159,9 +182,19 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - **FR-019**: Concurrent edits MUST be detected; a stale save MUST be refused and the latest state shown.
 - **FR-020**: Every activity create, edit, publish, lifecycle change and capacity confirmation MUST write an audit entry with who, what, when, and the before and after values.
 
+**Rich content and attachments (UC-18, UC-19)**
+
+- **FR-021**: The activity description and the announcement message MUST be stored as a structured rich-text document limited to paragraphs, headings of levels 2 and 3, bold, italic, bullet and numbered lists, links and images (format in D-046). A document with anything else MUST be refused as a whole with the position named; nothing is stored partially or silently cleaned. A plain-text copy is kept for notices, search and import.
+- **FR-022**: Links MUST use https; any other scheme (http, javascript, data, relative) MUST be refused. Links open in a new tab without giving the target page access to the opener (D-047).
+- **FR-023**: Images in rich text MUST reference an attachment of the same activity; external image addresses MUST be refused. Manager and student views MUST render the document with the same read-only renderer and MUST NOT insert raw HTML. An image whose attachment was deleted shows a placeholder (D-048).
+- **FR-024**: A manager with write access MUST be able to upload attachments to an activity: PDF, PNG, JPEG or WEBP only, at most 10 MB each and 10 per activity (inline images included, D-050). The type MUST be decided from the file content and agree with the declared type; the file name extension is not trusted. A refused file names the reason (type, size, count).
+- **FR-025**: Attachments MUST be stored outside any publicly served location. Deleting an attachment MUST be a soft delete; upload and delete MUST write audit entries; a deleted attachment is never served (D-051).
+- **FR-026**: A student MUST be able to download an attachment only when the activity is visible to students and the student is eligible (the same rule as the detail page, D-052); otherwise the answer MUST not reveal that the file or a draft exists. The file MUST be sent as a download with its original name, the browser told not to guess its type, and not cached by shared caches. Managers in scope can open attachments in any status.
+- **FR-027**: Images used inside rich text MUST be marked inline and listed apart from the downloadable files on the manager and student pages.
+
 **UC-19 Announcements**
 
-- **FR-030**: Managers MUST be able to list, create and publish an announcement (title and message) for an activity they manage.
+- **FR-030**: Managers MUST be able to list, create and publish an announcement (title and a rich-text message, FR-021) for an activity they manage.
 - **FR-031**: Publishing MUST validate title and message, ownership (BR-ACT-11) and that the activity is available; a published announcement MUST appear on the activity detail page (BR-ACT-15).
 - **FR-032**: Announcements are create-and-list only. Editing, withdrawing and version history of a published announcement are out of scope for this release (UC-19 A7).
 - **FR-033**: Publishing MUST queue one in-app notification per affected registrant and follower; email delivery is attempted separately; a failure of notification or email MUST NOT undo the announcement and MUST be reported with a retry (UC-19 A6).
@@ -169,12 +202,12 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 
 **UC-20 Reports**
 
-- **FR-050**: Managers MUST be able to choose a scope (one of their activities linked through `ActivityManage`, or their department), a period and a report area (activities: totals and status breakdown; registrations: registrations, attendance and verified participation; training-scores: distribution), and see, across the areas: total activities; registrations by Confirmed, Waitlisted and Cancelled (never summed); attendance; verified participation; and the training-score distribution (verified awards only), as tables and charts with totals and breakdowns.
+- **FR-050**: Managers MUST be able to choose a scope (one activity in their scope, or an organization in their scope, FR-002), a period and a report area (activities: totals and status breakdown; registrations: registrations, attendance and verified participation; training-scores: distribution), and see, across the areas: total activities; registrations by Confirmed, Waitlisted and Cancelled (never summed); attendance; verified participation; and the training-score distribution (verified awards only), as tables and charts with totals and breakdowns.
 - **FR-051**: Figures MUST come from the current authorized data only; no data MUST show zero and an empty state; an invalid period MUST be refused before the request; a failed aggregation MUST show an error with retry and no stale values.
 - **FR-052**: Managers MUST be able to export each report area (activities, registrations, training-scores) as CSV (UC-20 A6): the same query, scope, period and filters as the screen, UTF-8 with a byte order mark, English header names, cells that could be read as formulas written as text.
 - **FR-054**: Managers MUST be able to export each report area as PDF (UC-20 A6): generated by the server from the same query, with a title, the filters, the time it was generated, the tables and the totals, and Vietnamese text shown correctly. A failed or blocked download (UC-20 A7) shows an error with retry.
 - **FR-055**: Every export MUST use the same permission and scope checks as the screen, MUST NOT be cached, MUST be sent as an attachment, MUST NOT change any record, and MUST return an error instead of a file when the query fails; stale or partial data MUST never be exported (UC-20 A7).
-- **FR-053**: Report requests are read-only, require `activity.reports.view`, are restricted to the manager's activities and department, and MUST answer in under 3 seconds on the seed data (NFR-PER-01).
+- **FR-053**: Report requests are read-only, require `activity.reports.view`, are restricted to the manager's scope (FR-002), and MUST answer in under 3 seconds on the seed data (NFR-PER-01).
 
 ### Key Entities
 
@@ -183,8 +216,11 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - **Announcement**: a title and message published by a manager for one activity, shown on the activity detail page.
 - **Notification / delivery**: an in-app message per recipient with a separate email delivery state, so a delivery failure never changes the announcement or the activity.
 - **Audit entry**: who, what, when, before and after for each change.
-- **Activity report**: computed, read-only figures for one activity or a department over a period, by area.
+- **Activity report**: computed, read-only figures for one activity or an organization in scope over a period, by area.
 - **Import session**: the review step of an activity import (rows, per-row results, status), stored as a manager import session of its own, separate from the admin import sessions.
+- **Rich document**: the structured text of a description or an announcement message (allowed elements only), with a plain-text copy.
+- **Attachment**: a file uploaded to one activity (name, type, size, inline or downloadable, who and when, soft-deleted or not); inline images of rich documents are attachments.
+- **Organization hierarchy and membership scope**: organizations of type club, faculty, department or Student Affairs Office with an optional parent; a manager's membership carries a scope level that decides which organizations the manager covers.
 - **Exported report**: a CSV or PDF file produced on request from the same figures; never stored.
 
 ## Success Criteria *(mandatory)*
@@ -193,8 +229,8 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 
 - **SC-001**: A manager can create, save and publish a valid activity in under 5 minutes, without help.
 - **SC-002**: 100% of invalid drafts are refused with the offending field named and every typed value kept; 0 invalid activities become visible to students.
-- **SC-003**: 100% of requests for another unit's data are refused, in every operation of the access matrix.
-- **SC-004**: Every figure on the reports screen equals the direct SQL count on the seed data, for one activity and for the department.
+- **SC-003**: 100% of requests for data outside the manager's scope are refused, in every operation of the access matrix, including the club, faculty and office fixtures.
+- **SC-004**: Every figure on the reports screen equals the direct SQL count on the seed data, for one activity and for an organization (the seeded department).
 - **SC-005**: Reports answer in under 3 seconds on the seed data.
 - **SC-006**: A published announcement is visible on its activity detail page within 5 seconds and creates exactly one notification per recipient; a forced notification failure leaves the announcement published.
 - **SC-007**: Every activity change and announcement has an audit entry with who, what, when, before and after.
@@ -202,6 +238,9 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - **SC-009**: Switching between mock and real mode needs configuration only; the manual run of UC-18, UC-19 and UC-20 against the Docker database passes.
 - **SC-010**: An import of 100 valid activity rows is reviewed and confirmed in under 3 minutes of manager time; every invalid row is listed with its reason; 0 invalid rows are created.
 - **SC-011**: For each report area, the CSV and PDF figures equal the screen for the same scope and period, and a file downloads in under 5 seconds on the seed data; a failed query never produces a file.
+- **SC-012**: 100% of rich-text documents with an element, link or image outside the allowlist are refused with nothing stored; 0 raw HTML insertions exist in the client code.
+- **SC-013**: 100% of disallowed uploads (wrong content type, over 10 MB, over 10 files) are refused; 0 attachments of drafts or of activities a student is not eligible for can be downloaded by a student.
+- **SC-014**: For each fixture (club, faculty, office manager), every in-scope read and allowed write succeeds and every out-of-scope one is refused and audited.
 
 ## Assumptions
 
@@ -211,6 +250,7 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - Dates and times are shown in Vietnam time and stored with time zone.
 - Categories, semesters, faculties and scoring criteria are read through existing or new read-only lookups; the manager never edits them.
 - Existing student-facing registration, follow and notification-reading features are reused unchanged.
+- Every organization that is a club or a department belongs to a faculty or to the office through its parent; the migration sets the parents of the seeded organizations (D-053).
 - One import row describes one activity with one session; activities with several sessions are completed by editing the draft after import (D-013).
 
 ## DB, Config and Environment Changes (to confirm in the plan)
@@ -223,8 +263,11 @@ The current schema cannot hold UC-18 as written. A migration `activity_schema.sq
 - Announcements: no status or edit-history columns are needed (no editing in this release).
 - Imports: the existing import session table's resource check is widened in the database so manager import sessions can be stored; the admin application code does not use the new value and refuses such sessions.
 - Permissions: the new code `activity.reports.view` is added by migration and granted to the manager role only (not students or administrators). `reports.view` is administrator-only and opens the system-wide admin reports, so it is not reused. The change is noted in `pr-notes.md` as a DB change.
+- Rich content (D-046): `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB); the existing TEXT columns keep a plain-text copy.
+- Attachments (D-051): new table `ActivityAttachment` (with `is_inline` and soft delete).
+- Scope hierarchy (D-053, D-054): `Organization.parent_organization_id` (nullable, self reference) and `OrganizationMember.scope_level` (club, faculty, office), back-filled for existing manager memberships; parents of seeded organizations set by the migration.
 
-New env vars: none. New server dependency: one PDF library and one embedded Unicode font file (see the plan). Docker or Compose changes: the new migration in `docker-init`, and the font under the server image's assets (no compose change).
+New env vars: `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (added 2026-12-02, D-050). New server dependency: one PDF library and one embedded Unicode font file (see the plan); no server dependency for attachments or rich content. New client dependencies: the Tiptap editor packages (D-049, see the plan). Docker or Compose changes: the new migration in `docker-init`, the font under the server image's assets, and (added 2026-12-02) a named volume for attachment files (D-050).
 
 ## API Gaps
 
@@ -239,10 +282,14 @@ The contract (v1.4.0) has **no** operation for any of this feature: no manager a
 | API-GAP-ACT-05 | UC-20 A6/A7 | Report export: CSV and PDF per report area, same query and filters as the screen (D-012). Merges the earlier gaps 05 and 08 |
 | API-GAP-ACT-06 | UC-18 | Read-only lookups for the manager: own unit(s), categories, semesters, faculties |
 | API-GAP-ACT-07 | UC-18, UC-19 | Student read of published activities and of announcements on the detail page (owned by the registration/landing group) |
+| API-GAP-ACT-08 | UC-18, UC-19 | Rich content: `descriptionDoc` and `bodyDoc` on activity and announcement operations. **Planned operation in contract 1.6.0** (D-046, D-060), no longer an open gap |
+| API-GAP-ACT-09 | UC-18 | Attachments: manager list, upload, read, delete; student download. **Planned operations in contract 1.6.0** (D-050 to D-052, D-060), no longer an open gap |
+| API-GAP-ACT-10 | UC-18, UC-20, UC-29 | Scope hierarchy: scope fields on `GET /manager/organizations`; implement the existing admin membership operations with a scope level. **Planned in contract 1.6.0** (D-053 to D-059), no longer an open gap |
 
 ## Delivery Notes (for the PR description and team demo)
 
 - **Branch**: not created by this step. Per the request, start it from the latest `dev` once the system-admin PR is merged, or from `feat/system-admin` if it is not; say which in `pr-notes.md`.
 - **DB**: new migration and a new permission code (affects every teammate's Docker database).
 - **Overlaps to verify after merge**: the activities list and detail pages and `GET /activities/landing` (which returns 404 today) belong to the landing/registration work; the "published is visible to eligible students" and "announcement appears on the detail page" checks depend on them. Navigation already lists "Activity Management" for managers as coming soon. The admin reports layout is reused, not changed; the admin import code is changed only by one guard (D-015). The registration group's endpoints are reused for waiting-list moves and notices.
+- **Overlaps added 2026-12-02**: the admin group's organization membership operations and a new "Organization managers" admin screen (UC-29, D-058); the `Organization` and `OrganizationMember` tables gain columns (D-053, D-054); the AI view keeps reading the plain-text description (D-046); a new Docker volume and env var for attachment files (D-050).
 - **Known gap carried over**: disabled accounts with a valid token can still reach some non-admin routes (KG-01 from the system-admin work); manager operations here re-check the account on every call.

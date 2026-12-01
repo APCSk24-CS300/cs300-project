@@ -107,3 +107,13 @@ Setup: `docker compose stop server`, `rm`, removed only the `myhcmus_node_module
 **Known limits**: mock-mode PDF is one fixed sample page; the one-activity scope report returns one row for that activity; disabled users with a still-valid token (KG-01 from 006) is unchanged; `GET /activities/landing` stays another group's route (404 until they add it); the AI pool (`aiDb.ts`) has no error listener either.
 
 **Open before any push (D-020)**: T070 browser walk-through and the SC-001 and SC-010 stopwatch measurements. The branch has not been pushed.
+
+## Planned 2026-12-02: rich content, attachments, scope hierarchy (D-046 to D-061, not built yet)
+
+- **DB**: `Activity.description_doc`, `ActivityAnnouncement.body_doc` (JSONB); new table `ActivityAttachment`; `Organization.parent_organization_id`; `OrganizationMember.scope_level`, back-filled; parents of seeded organizations set by the migration. All in `activity_schema.sql`, additive and re-runnable.
+- **New env var**: `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (default `data/activity-attachments`).
+- **New Docker volume**: `activity_attachments` mounted at `/app/data/activity-attachments` (files would be lost on rebuild without it, as with `avatars`). Teammates run `docker compose up --build`; no `down -v`.
+- **New client dependencies**: `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-image`, all 3.35.1, MIT. `npm audit` result to be added when installed. Bundle-size numbers to be added (plan, bundle gate).
+- **Overlap with the admin group (006, UC-29)**: this feature implements the contract's existing `GET`/`POST /admin/organizations/{organizationId}/members` and the end-membership operation, adds `scopeLevel`, adds `parentOrganizationId` to `Organization`, and adds one admin screen "Organization managers". Nothing else in the admin UI changes. Needs the admin group's review.
+- **Finding for the admin group**: `GET /admin/organizations?type=` documents `faculty_unit`, the database uses `faculty`. Not changed by this feature.
+- **Behaviour change for managers**: scope moves from department membership (D-005) to the hierarchy (D-055); the office may edit any activity (D-057). The access matrix and the T070 run must be redone after the change.

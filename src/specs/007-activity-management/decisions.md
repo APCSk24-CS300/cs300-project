@@ -7,6 +7,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
 | 2026-12-02 | Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback. | D-046 to D-061 (D-055 supersedes D-005) | decisions.md (D-046 to D-061 added; D-005 heading marked superseded) | See the spec.md row of the same date | 1f1f94d |
+| 2026-12-02 | Open points closed, rework phase and release-1 task list. | D-062 to D-070 | decisions.md (D-062 to D-070 added; D-050, D-051, D-057 marked superseded in part, D-052 marked confirmed) | See the spec.md row of the same title | pending |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -264,17 +265,17 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Bundle check**: the editor loads only on the manager form (dynamic import). The first-load JS of the student activity page and of the manager activity page is measured with `next build` before and after; the budget is in plan.md. If the read views go over it, read-only rendering may use `@tiptap/static-renderer` 3.35.1 (MIT), which renders the same JSON to React without the editor. Not measured yet (docs-only step).
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
-## D-050 Attachments: types, limits and storage
+## D-050 Attachments: types, limits and storage (count rule SUPERSEDED by D-063)
 - **Decision**: a manager uploads PDF, PNG, JPEG or WEBP files to an activity; at most 10 MB per file and 10 attachments per activity. The type is decided from the file signature (magic bytes) and must agree with the declared MIME type; the extension is ignored (the original name is kept for display only). Files are stored with the `AvatarFileStorage` pattern: a random UUID file name in a directory outside the web root, set by a new env var `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (default `data/activity-attachments`), directory mode 0700, file mode 0600. A new Docker named volume `activity_attachments` mounted at `/app/data/activity-attachments` is needed, because files in the container are lost on rebuild (the same reason the `avatars` volume exists); recorded in pr-notes.md. Upload is multipart through the existing `busboy` (no new server dependency).
 - **Judgment call**: "10 files per activity" counts every non-deleted attachment, inline images included (strict reading). Open question in the report.
 - **Deferred**: versioning and replacing a file.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
-## D-051 Table `ActivityAttachment`
+## D-051 Table `ActivityAttachment` (count rule SUPERSEDED by D-063)
 - **Decision**: new table with `attachment_id`, `activity_id`, `file_name`, `mime_type`, `size_bytes`, `storage_key`, `is_inline` (BOOLEAN, added because inline images must be "marked"), `uploaded_by`, `created_at`, `deleted_at`. Delete is a soft delete (`deleted_at` set, file kept on disk) and writes an audit row; upload writes an audit row too. Deleted attachments are never served.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
-## D-052 Student download rule
+## D-052 Student download rule (CONFIRMED by D-064)
 - **Decision**: `GET /activities/{activityId}/attachments/{attachmentId}` returns the file only when the activity is in a student-visible status (Published, Ongoing, Completed: the same set as the student detail read of D-007) and the student is eligible (same rule as the detail read); otherwise 404, so drafts and other activities are not revealed. Headers: `Content-Disposition: attachment` with the original name, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`. The manager has a separate read for any status (needed to show inline images and files on drafts). Detail responses list downloadable files (`is_inline=false`) apart from inline images.
 - **Judgment call**: the request says "Published"; I used the detail read's visible statuses so a student who can see an ongoing activity can also open its files. Flagged in the report.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
@@ -298,7 +299,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: a faculty manager does not need the office to approve a club activity; publish is done by a manager with write access to the owning organization. An approval workflow is [DEFER].
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
-## D-057 The office may edit any activity directly, audited
+## D-057 The office may edit any activity directly, audited (audit field SUPERSEDED by D-062)
 - **Decision**: a manager with OFFICE scope may read and write any activity, a club's included, without an `ActivityManage` link; the audit row records `scopeBasis: "office"` so these edits can be found. This is the one exception to the "in addition" rule of D-055, because otherwise the answer "yes" would have no effect (nothing links an office manager to an activity it did not create). Flagged in the report for confirmation.
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
 
@@ -318,3 +319,43 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 ## D-061 Change log in every spec file
 - **Decision**: spec.md, plan.md, decisions.md (and tasks.md when it changes) keep a Change Log table with the columns Date, Change, Decision IDs, Files touched, Impact on tasks/plan, Commit. Rows are in date order, newest last, and never rewritten; a wrong row gets a correction row. Commit stays "pending" until the commit exists, then a follow-up docs commit fills it (a commit cannot contain its own hash). The requested subject "docs(spec): add rich content, attachments and scope hierarchy (with change log)" is 79 characters, over the 72 limit, so it was shortened to "docs(spec): add rich content, attachments, scope hierarchy + change log" (71).
 - **Link**: Change log: 2026-12-02, "Added rich content (Tiptap JSON), attachments and scope hierarchy after manager feedback".
+
+## Open points closed (2026-12-02, product owner)
+
+## D-062 Office override confirmed, audit marker `actorScope` (supersedes the audit field of D-057)
+- **Decision**: confirmed: an office manager may edit any activity without an `ActivityManage` link. The audit row of such a write carries `details.actorScope = "office-override"` (replaces `scopeBasis: "office"` of D-057). A write by an office manager who is linked, or by any other manager, carries no marker. Tested in `managerAudit.test.ts` and the access matrix (T082, T089).
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-063 Separate caps: 10 downloadable files and 20 inline images (supersedes the count rule of D-050 and D-051)
+- **Decision**: inline images do not count toward the 10 downloadable files. Caps per activity, non-deleted rows only: 10 with `is_inline = false`, 20 with `is_inline = true`; both checked under a lock on the activity row and answered with 409 `ATTACHMENT_LIMIT` naming which cap. The 10 MB per file limit and the allowed types are unchanged. FR-024, SC-013, data-model.md and contracts/manager-api.md updated; tests in T118.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-064 Student download statuses confirmed (confirms D-052)
+- **Decision**: a student downloads an attachment only for Published, Ongoing or Completed activities and only when eligible. Cancelled and Draft are hidden (404), matching the student detail read. Tests in T119.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-065 Hierarchy editing is a known limit of release 1
+- **Decision**: parent links are set by the migration for the seed data; there is no screen or operation to change them. The administrator changes a manager's scope level only through the membership screen (FR-008); since the level must match the organization type (D-054), that means ending the membership and assigning a new one. Recorded in pr-notes.md as a known limit.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-066 The D-055 rework is its own phase, before any new feature task
+- **Decision**: Phase 8 (T078 to T094) reworks the access checks in services and repositories to D-055 (organization tree, `ActivityManage` for writes, office override), updates the access matrix and fixtures (club, faculty, office managers), re-runs the Phase 2 to 6 tests (they must stay green under the new rule) and re-runs the browser walk-through (T070) after the rework. It is one commit boundary; Phases 9 to 13 start only after it.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-067 The `faculty_unit` contract fix needs code; planned as T090 (corrects my earlier finding)
+- **Correction**: D-053 called `faculty_unit` a mismatch. It is a deliberate mapping by the system-admin work: `AdminLookupRepository` and `ManagerLookupRepository` translate the database value `faculty` to `faculty_unit`, the server type says so, and the client mock, the generated types and about six tests depend on it.
+- **Decision**: the product owner asked to use the database value `faculty` in the contract. Changing only `openapi.yaml` would make the server contract tests fail, and this step is docs only, so the fix is task T090 in the rework phase: the YAML (three enum places), version 1.6.0, a correction row in `openapi-changes.md`, the server maps and types, the fakes and tests, `npm run gen:api`, the client mock and its test, in one commit. It changes a response value of an admin operation (006), so the admin group must be told; listed in pr-notes.md.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-068 Bundle budget confirmed
+- **Decision**: at most +60 KB gzip of first-load JS on read-only pages and +250 KB gzip on the manager form routes, measured with `next build` before and after (T114), numbers recorded in pr-notes.md. The client has no student activity page (the student pages belong to another group), so the read-only page measured is the manager activity detail page; the shared `RichTextView` is what a student page would import.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-069 Deadline and cut order
+- **Decision**: submit cut-off Friday 2026-12-04 23:59; submission check Saturday 2026-12-05 12:00. If time runs short, cut in this order: (1) PDF export, (2) attachment versioning (already deferred, nothing to remove), (3) the inline-image cap UI (the server cap stays), (4) activity import. Never cut: the Phase 8 rework, scope enforcement, the UC-18 and UC-19 core flows. PDF export and import are already built; cutting them means hiding their entry points, recording a decision and removing them from the walk-through, not deleting code.
+- **Not in either list** (my reading, flagged in the report): the rich-content editor, downloadable attachments, the scope line and the admin membership screen are treated as must-do because FR-007, FR-008 and FR-021 to FR-027 require them.
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".
+
+## D-070 Tasks are appended, not regenerated
+- **Decision**: `/speckit-tasks` appended Phases 8 to 13 (T078 to T135) to the existing tasks.md. T001 to T077 and their ticks are kept as history; T070 stays open and is repeated by T094 (after the rework) and T132 (final).
+- **Link**: Change log: 2026-12-02, "Open points closed, rework phase and release-1 task list".

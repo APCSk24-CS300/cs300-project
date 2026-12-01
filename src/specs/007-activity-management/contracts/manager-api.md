@@ -69,7 +69,7 @@ Every mutation shows pending state, disables its button, and shows success or er
 | # | Method and path | Permission | UC | Success | Notes |
 |---|---|---|---|---|---|
 | 26 | `GET /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 200 | in-scope read; items split by `inline` |
-| 27 | `POST /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 201 | multipart `file` and `inline`; 400 `VALIDATION_FAILED` (type, signature mismatch), 413 over 10 MB, 409 `ATTACHMENT_LIMIT` over 10; write scope |
+| 27 | `POST /manager/activities/{activityId}/attachments` | `activity.manage` | UC-18 | 201 | multipart `file` and `inline`; 400 `VALIDATION_FAILED` (type, signature mismatch), 413 over 10 MB, 409 `ATTACHMENT_LIMIT` over 10 downloadable files or 20 inline images (D-063); write scope |
 | 28 | `GET /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 200 binary | any status; `Content-Disposition`, `nosniff`, `no-store` |
 | 29 | `DELETE /manager/activities/{activityId}/attachments/{attachmentId}` | `activity.manage` | UC-18 | 204 | soft delete, audited; write scope |
 | 30 | `GET /activities/{activityId}/attachments/{attachmentId}` | signed-in, no permission | UC-18 | 200 binary | visible status and eligible, else 404; `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` |

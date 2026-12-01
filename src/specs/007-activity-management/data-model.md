@@ -139,14 +139,14 @@ These replace the "Relationships used by scope checks" above for scope (D-055 su
 | `created_at` | TIMESTAMPTZ NOT NULL DEFAULT now() | |
 | `deleted_at` | TIMESTAMPTZ NULL | soft delete; never served when set |
 
-Index on (`activity_id`) WHERE `deleted_at IS NULL`. The limit of 10 attachments per activity (non-deleted, both kinds) is checked by the service under a lock on the activity row.
+Index on (`activity_id`) WHERE `deleted_at IS NULL`. Caps per activity, non-deleted rows only (D-063): 10 with `is_inline = false` and 20 with `is_inline = true`, checked by the service under a lock on the activity row.
 
 ### Scope resolution (D-055, D-057)
 
 1. Active memberships of the caller with a non-null `scope_level` (`ends_at IS NULL OR ends_at > now()`).
 2. The organizations in scope: each membership organization, plus all descendants through `parent_organization_id` when the level is `faculty` or `office` (recursive CTE).
 3. Read an activity or a report: the owning or requested organization is in the set.
-4. Write an activity: in the set **and** an `ActivityManage(activity_id, user_id)` row, or the caller has an `office` membership (audit `details.scopeBasis = "office"`).
+4. Write an activity: in the set **and** an `ActivityManage(activity_id, user_id)` row, or the caller has an `office` membership (audit `details.actorScope = "office-override"`, D-062).
 
 ### Audit additions
 

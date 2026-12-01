@@ -7,11 +7,30 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 
 **Input**: Design documents from `src/specs/007-activity-management/`
 
-**Prerequisites**: plan.md, spec.md (clarified, D-012 scope), research.md (R1 to R19), data-model.md, contracts/manager-api.md, quickstart.md, decisions.md (D-001 to D-014)
+**Prerequisites**: plan.md, spec.md (clarified, D-012 scope), research.md (R1 to R19), data-model.md, contracts/manager-api.md, quickstart.md, decisions.md (D-001 to D-014; Phases 8 to 13 use D-046 to D-070)
 
 **Tests**: REQUIRED (constitution Principle VIII and spec FR-005). Write each test task first and see it fail before the matching implementation. Server responses are validated against `docs/api/openapi.yaml`; every client screen has loading, empty, error, 401, 403 and axe tests.
 
 **Organization**: Grouped by user story. Contract first, then database, then server, then client (constitution Principle II). Phases 3 and 4 both serve US1 (UC-18); the import (UC-18 A11) is its own phase because it builds on the activity rules.
+
+## Change Log
+
+| Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
+|---|---|---|---|---|---|
+| 2026-12-02 | Open points closed, rework phase and release-1 task list: appended Phases 8 to 13 for the D-055 rework (first), scope on screen and admin memberships, rich content, attachments, import and export under the new rules, and the final checks; added the cut order for the Friday deadline. | D-046 to D-070 | tasks.md (Change Log; Cut order; Phases 8 to 13, T078 to T135; Dependencies, Parallel examples, Implementation strategy extended) | 58 tasks added (T078 to T135); T001 to T077 kept unchanged as history; T070 still open, repeated by T094 and T132 | pending |
+
+## Cut order (deadline, D-069)
+
+**Submit cut-off: Friday 2026-12-04 23:59. Submission check: Saturday 2026-12-05 12:00.**
+
+If time runs short, cut in this order and record each cut as a decision in `SPEC/decisions.md` and in the Change Log:
+
+1. **PDF export** (FR-054): hide the PDF button in `C/src/features/manager-reports/components/ExportButtons.tsx`, leave the server route and its tests, drop PDF from the walk-through. CSV export stays.
+2. **Attachment versioning**: already deferred (D-050); nothing to remove.
+3. **Inline-image cap UI** (T127): drop the image counter and the disabled state; the server cap of 20 (D-063) stays and its error is shown as a normal error.
+4. **Activity import** (FR-014): hide the import entry point on the activity list; keep the code and tests; drop it from the walk-through.
+
+**Never cut**: Phase 8 (the D-055 rework), scope enforcement on every operation, and the UC-18 and UC-19 core flows (create, edit, publish, lifecycle, announcements). Not in either list and treated as required by their FRs: scope line and owning-organization select (FR-007), admin membership screen (FR-008), rich content (FR-021 to FR-023), downloadable attachments (FR-024 to FR-027).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -213,12 +232,138 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 
 ---
 
+## Phase 8: Rework of access to the organization tree (D-055, D-062, D-066) - never cut
+
+**Purpose**: Replace the D-005 checks (department membership) built in Phases 2 to 6 with the D-055 rule before any new feature task: scope = active memberships with a `scope_level`, plus all descendants for `faculty` and `office`; reads need the owning organization in scope; writes also need `ActivityManage`, except an office manager (audit `details.actorScope = "office-override"`). One commit boundary.
+
+**Independent test**: the access matrix passes for M1 to M4 and the new club, faculty and office managers; every Phase 2 to 6 suite is green.
+
+### Database
+
+- [ ] T078 Add to `D/activity_schema.sql` (additive, idempotent, after the existing blocks): `ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS parent_organization_id BIGINT NULL REFERENCES "Organization"(organization_id)` with CHECK `parent_organization_id <> organization_id` (named constraint, added only if missing); `ALTER TABLE "OrganizationMember" ADD COLUMN IF NOT EXISTS scope_level TEXT NULL` with CHECK `scope_level IN ('club','faculty','office')`; a re-runnable back-fill of `scope_level` for active memberships of manager accounts from the organization type (club to `club`; faculty or department to `faculty`; student_affairs_office to `office`), only where it is NULL; re-runnable `UPDATE ... SET parent_organization_id = ... WHERE parent_organization_id IS NULL` for the seeded organizations (clubs and departments under their faculty, faculties under the Student Affairs Office); an index on `parent_organization_id`. Extend `D/activity_schema_test.sql` with checks for each (self-parent refused, bad scope level refused, back-fill result) and `D/README.md`.
+- [ ] T079 Apply `D/activity_schema.sql` twice to the Docker database and run `D/activity_schema_test.sql` to ROLLBACK (same procedure as T013); record the output in `SPEC/pr-notes.md`.
+
+### Tests first
+
+- [ ] T080 [P] Write `S/tests/unit/ManagerScope.test.ts` against a fake store: a club membership covers only that club; a faculty membership covers the faculty and its departments and clubs; an office membership covers everything; ended memberships (`ends_at <= now()`) and `scope_level IS NULL` grant nothing; a cycle in the parent links does not loop; the result is recomputed on every call (no cache).
+- [ ] T081 [P] Extend `S/tests/helpers/managerWorld.ts`: organization tree (office; faculty IT with a department and club A; faculty B with club B), new managers MC (club A, `club`), MF (faculty IT, `faculty`), MO (office, `office`); keep M1 to M4 and restate their meaning in the header comment (M2: member of the activity's organization, not linked; M3: no membership in scope; M4: other faculty).
+- [ ] T082 Rewrite the expectations in `S/tests/integration/managerAccessMatrix.test.ts` to D-055: reads of an activity in scope succeed (M2, MF on a club A activity), writes need `ActivityManage` (MF not linked: 403), MO writes any activity without a link, MC is refused (404) on club B and faculty B activities for reads and writes, report reads follow the same organization sets; keep the coverage scan and the permission-separation test.
+- [ ] T083 [P] Add to `S/tests/integration/managerAudit.test.ts`: an MO write without a link writes `details.actorScope = "office-override"`; an MO write with a link and every other manager's write carry no marker; refused requests still write `access_denied`.
+
+### Implementation
+
+- [ ] T084 Create `S/src/repositories/ManagerScopeRepository.ts` (recursive CTE over `Organization.parent_organization_id` from the caller's active memberships with a non-null `scope_level`; returns organization ids, the caller's own memberships with levels, and whether the caller has an `office` membership) and `S/src/services/ManagerScope.ts` (`scopeFor(userId)`, `canRead(scope, organizationId)`, `canWrite(scope, activityId, organizationId)` returning `{ allowed, actorScope? }`); add the in-memory fake to `S/tests/helpers/managerWorld.ts`; wire in `S/src/app.ts`.
+- [ ] T085 Replace the D-005 checks in `S/src/services/ManagerActivityService.ts` and `S/src/repositories/ManagerActivityRepository.ts`: list filtered to the scope set (with `canManage` from `canWrite`), read by scope, writes by `canWrite`, create only into an organization in scope with the creator linked in `ActivityManage`; pass `actorScope` to the audit row.
+- [ ] T086 Same rule in `S/src/services/ManagerAnnouncementService.ts` (list by read scope, create by `canWrite`, audit marker).
+- [ ] T087 Same rule in `S/src/services/ManagerReportService.ts` and `S/src/services/ManagerExportService.ts`: one activity by read scope; an organization report needs the organization in the scope set and covers that organization and its descendants; out of scope gives 403 and an `access_denied` audit row.
+- [ ] T088 Same rule in `S/src/services/ManagerImportService.ts`: a row's `organizationId` must be in the scope set, otherwise `ORGANIZATION_NOT_ALLOWED`; created drafts link the importer in `ActivityManage`.
+- [ ] T089 Make `S/src/repositories/ManagerLookupRepository.ts` (`GET /manager/organizations`) return every organization in the scope set (shape unchanged until T097), so the create form and the report scope list follow the tree.
+- [ ] T090 Contract correction (D-067): in `DOCS/openapi.yaml` replace `faculty_unit` with `faculty` in the three enums (the `type` query of `GET /admin/organizations`, `Organization.type`, `ManagerOrganization.type`), set `info.version` to 1.6.0, add a correction row to `DOCS/openapi-changes.md` that references the 1.5.0 entry; then remove the `faculty` to `faculty_unit` maps in `S/src/repositories/AdminLookupRepository.ts`, `S/src/repositories/ManagerLookupRepository.ts`, the types `S/src/types/AdminLookup.ts`, `S/src/types/ManagerActivity.ts`, `S/src/services/AdminLookupService.ts`, the fakes `S/tests/helpers/adminLookupFake.ts`, `S/tests/helpers/managerWorld.ts` and the tests `S/tests/integration/adminLookups.test.ts`, `S/tests/unit/AdminLookups.test.ts`; run `npm run gen:api`; update `C/src/mocks/db/lookups.ts`, `C/src/mocks/handlers/admin-lookups.ts` and its test. Tell the admin group (pr-notes).
+- [ ] T091 Mirror the D-055 rule in the mock: `C/src/mocks/db/manager-activities.ts` (organization tree, `scopeLevel` on memberships, demo users for club, faculty and office managers) and the handlers `C/src/mocks/handlers/manager-activities.ts`, `manager-announcements.ts`, `manager-reports.ts`, `manager-imports.ts`; update the client tests that assumed D-005 (`ActivityList`, `ActivityDetailView`, `AnnouncementsTab`, `ManagerReportsView`, import page and handler tests).
+- [ ] T092 Re-run the Phase 2 to 6 suites under the new rule: server `npm test`; client `npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build`. All must be green; fix code, not expectations, unless the expectation encoded D-005.
+- [ ] T093 Real-mode access run against Docker: repeat the scope part of the T069/T070 API script with club, faculty and office managers (temporary users, deactivated afterwards), including the office override audit marker; record in `SPEC/pr-notes.md`.
+- [ ] T094 Re-run the browser walk-through of T070 after the rework (needs the user at the screen): UC-18, UC-19, UC-20 with a faculty and an office manager, SC-001 stopwatch; record in `SPEC/pr-notes.md`. T070 is ticked only when this passes.
+
+**Checkpoint (commit)**: `fix(manager): scope access by organization tree (D-055)`
+
+---
+
+## Phase 9: User Story 1 - Scope on screen and admin membership assignment (FR-007, FR-008), UC-18, UC-29
+
+**Goal**: The manager sees the scope and picks the owning organization from it; the administrator assigns managers to organizations with a scope level.
+
+**Independent test**: the list shows "Managing: ..." for MC, MF and MO; the create select lists exactly the scope set; an administrator assigns, lists and ends memberships, and a scope level that does not match the organization type is refused.
+
+- [ ] T095 [US1] Contract (C-31 to C-33) in `DOCS/openapi.yaml`: `ManagerOrganization` gains `scopeLevel` (nullable, `club|faculty|office`), `parentOrganizationId` (nullable), `via` (`membership|descendant`); `ManagerOrganizationListResponse` gains `summary` (`label`, `childCounts` by type); `Organization` gains read-only `parentOrganizationId`; `OrganizationMembership` and the assign request gain `scopeLevel` (required on assign); describe the three admin membership operations as implemented with 400 (scope mismatch), 404, 409 (duplicate active membership); `DOCS/openapi-changes.md`; `npm run gen:api`.
+- [ ] T096 [P] [US1] Tests first: `S/tests/integration/managerLookups.test.ts` for the scope fields and `summary` (MC, MF, MO), validated against the contract.
+- [ ] T097 [P] [US1] Tests first: `S/tests/integration/adminMemberships.test.ts`: list (paged, `includeEnded`), assign with a matching `scopeLevel` (201), mismatch (400 `VALIDATION_FAILED`), non-manager user (400), duplicate active membership (409), end (200, then no scope on the next request), permission `users.manage` only, audit `organization.member_assign` and `organization.member_end`.
+- [ ] T098 [US1] Implement the scope fields and summary in `S/src/repositories/ManagerLookupRepository.ts` and its service, using `ManagerScope` (T084).
+- [ ] T099 [US1] Implement `S/src/routes/AdminOrganizationMembersRoute.ts`, `S/src/controllers/AdminOrganizationMembersController.ts`, `S/src/services/AdminOrganizationMembersService.ts`, `S/src/repositories/AdminOrganizationMembersRepository.ts` (write and audit in one transaction); mount at `/api/v1/admin/organizations/:organizationId/members` in `S/src/app.ts`; add to the admin access tests.
+- [ ] T100 [P] [US1] Client scope line and select: `C/src/features/manager-activities/components/ScopeSummary.tsx` on `ActivityList.tsx` ("Managing: Faculty of IT (includes 3 clubs)"), owning-organization `Select` in `ActivityForm.tsx` limited to the scope list; mock handler `C/src/mocks/handlers/manager-lookups.ts`; tests with loading, error and the three managers.
+- [ ] T101 [P] [US1] Client admin screen "Organization managers": `C/src/app/(protected)/admin/organizations/page.tsx` and `C/src/features/admin-organizations/{components,hooks,services,mappers,types}` (pick an organization, list members, assign dialog with user and scope level, end with `ConfirmDialog`), MSW handlers `C/src/mocks/handlers/admin-memberships.ts` with contract checks, navigation entry in `C/src/libs/navigation.ts`, `C/src/libs/route-access.ts`, `C/src/libs/backend-path.ts`; tests for loading, empty, error, 401, 403, axe, pending and double submit.
+- [ ] T102 [US1] Gates: server `npm test` in `S/`; client `npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build` in `C/`; then commit.
+
+**Checkpoint (commit)**: `feat(manager): show scope and add admin organization managers`
+
+---
+
+## Phase 10: User Stories 1 and 2 - Rich content (FR-021 to FR-023), UC-18, UC-19
+
+**Goal**: Descriptions and announcement messages are Tiptap JSON documents checked against the allowlist; both read views use one read-only renderer.
+
+**Independent test**: shared vectors in `SPEC/samples/rich-doc-cases.json` are accepted or refused identically by the server and the mock; no `dangerouslySetInnerHTML` in `C/src`; bundle numbers within budget.
+
+- [ ] T103 [US1] Contract (C-25 to C-27): `RichDocument` schema (`type: doc`, `content` array; nodes `paragraph`, `heading` with `level` 2 or 3, `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` with `attachmentId` and optional `alt`; marks `bold`, `italic`, `link` with `href` https only), `descriptionDoc` on manager activity create, update and read and on the student read, `bodyDoc` on announcement create and reads; `description` and `body` in responses documented as server-written plain text; `DOCS/openapi-changes.md`; `npm run gen:api`.
+- [ ] T104 [US1] Migration in `D/activity_schema.sql`: `Activity.description_doc JSONB NULL`, `ActivityAnnouncement.body_doc JSONB NULL` ("`body` TEXT keeps the plain-text copy (still NOT NULL, non-blank)"); test SQL; apply twice.
+- [ ] T105 [P] [US1] Write `SPEC/samples/rich-doc-cases.json` and `S/tests/unit/RichDocument.test.ts`: every allowed node and mark accepted; heading levels 1 and 4, `codeBlock`, `blockquote`, `strike`, unknown attributes, stored `rel` or `target`, `http:`, `javascript:`, `data:` and relative links, an image with `src` or with another activity's attachment refused with the JSON path; documents over 100 KB or deeper than 10 refused; plain-text extraction.
+- [ ] T106 [US1] Implement `S/src/helper/richDocument.ts` (validate the whole document, never strip; `toPlainText`).
+- [ ] T107 [US1] Use it in `S/src/services/ManagerActivityService.ts` (create, update, publish completeness uses the plain-text copy), `S/src/services/ManagerAnnouncementService.ts`, `S/src/services/ActivityPublicService.ts` (read returns `descriptionDoc` and announcement `bodyDoc`); repositories write `description_doc` and the plain-text column in the same statement; update the integration tests and contract checks.
+- [ ] T108 [US1] Import: `S/src/services/ManagerImportService.ts` turns the `description` column into a document of paragraphs (one per line) and stores both forms; test in `S/tests/integration/managerImports.test.ts`.
+- [ ] T109 [US1] Record the first-load JS of `/manager/activities/new` and `/manager/activities/[activityId]` from `npm run build` as the baseline in `SPEC/pr-notes.md`; then add `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-image` pinned to `3.35.1` in `C/package.json`; run `npm audit` and record the result.
+- [ ] T110 [P] [US1] `C/src/components/ui/RichTextEditor.tsx` (loaded with `next/dynamic`, StarterKit limited to the allowlist, toolbar: headings 2 and 3, bold, italic, lists, link with https check, image button wired in T126) and its test.
+- [ ] T111 [P] [US1] `C/src/components/ui/RichTextView.tsx` (read-only, links rendered with `rel="noopener noreferrer"` and `target="_blank"`, image `src` built from the attachment id, "image removed" placeholder) and its test using `SPEC/samples/rich-doc-cases.json`.
+- [ ] T112 [US2] Use the editor in `ActivityForm.tsx` and `AnnouncementsTab.tsx`, the view in `ActivityDetailView.tsx` and the announcement list; the MSW handlers validate documents with the same cases (`C/src/mocks/utils/rich-document.ts`); typed content is kept on a refused save; tests.
+- [ ] T113 [P] [US1] Add `C/src/libs/no-raw-html.test.ts`: fails if any file under `C/src` contains `dangerouslySetInnerHTML`.
+- [ ] T114 [US1] Bundle gate (D-068): rebuild, compare with the T109 baseline; read-only page (`/manager/activities/[activityId]`) at most +60 KB gzip, form routes at most +250 KB gzip, editor absent from the read-only page's first-load JS; if over, switch `RichTextView` to `@tiptap/static-renderer` 3.35.1; record the numbers in `SPEC/pr-notes.md`. Gates and commit.
+
+**Checkpoint (commit)**: `feat(manager): rich content for activities and announcements`
+
+---
+
+## Phase 11: User Story 1 - Attachments (FR-024 to FR-027), UC-18
+
+**Goal**: Managers upload, list and delete files and inline images; eligible students download files of visible activities.
+
+**Independent test**: every cap, type and signature case is refused with its reason; a student gets 404 for draft, cancelled, ineligible and deleted cases and the file with the right headers otherwise.
+
+- [ ] T115 [US1] Contract (C-28 to C-30): the four manager attachment operations, the student download, schemas `ActivityAttachment`, `ActivityAttachmentListResponse`, error code `ATTACHMENT_LIMIT`, the attachment lists (`files`, `inlineImages`) in the manager and student activity reads; `DOCS/openapi-changes.md`; `npm run gen:api`.
+- [ ] T116 [US1] Migration in `D/activity_schema.sql`: table `ActivityAttachment` exactly as `SPEC/data-model.md` ("`file_name` ... non-blank, at most 255 characters"; "`mime_type` CHECK IN (`application/pdf`, `image/png`, `image/jpeg`, `image/webp`)"; "`size_bytes` CHECK 1 to 10485760"; "`storage_key` TEXT NOT NULL UNIQUE"; "`is_inline` BOOLEAN NOT NULL DEFAULT FALSE"; "`deleted_at` TIMESTAMPTZ NULL") and the partial index; test SQL; apply twice.
+- [ ] T117 [P] [US1] Tests first: `S/tests/unit/FileSignature.test.ts` (PDF `%PDF-`, PNG, JPEG, WEBP `RIFF....WEBP`; a renamed executable; declared type disagreeing with the content).
+- [ ] T118 [P] [US1] Tests first: `S/tests/integration/managerAttachments.test.ts`: upload as multipart `file` plus `inline`; 10 MB limit (413); 11th downloadable file and 21st inline image (409 `ATTACHMENT_LIMIT`, D-063, each cap independent); list split by inline; manager read of a draft's file; soft delete (204, then 404) with audit `activity.attachment_upload` and `activity.attachment_delete`; scope: MC refused on another club, MF not linked refused, MO allowed with `actorScope = "office-override"`.
+- [ ] T119 [P] [US1] Tests first: `S/tests/integration/activityAttachmentsPublic.test.ts`: Published, Ongoing and Completed served to an eligible student (D-064); Draft, Cancelled, ineligible, deleted and inline-only ids give 404; headers `Content-Disposition: attachment; filename*=...`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`; no token gives 401.
+- [ ] T120 [US1] `S/src/services/ActivityAttachmentStorage.ts` on the `AvatarFileStorage` pattern (UUID names, directory 0700, files 0600, `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY`, default `data/activity-attachments`); add the variable to `S/.env.example` and `S/src/config/config.ts`.
+- [ ] T121 [US1] `S/src/helper/fileSignature.ts`.
+- [ ] T122 [US1] Repository, service, controller and routes: `S/src/repositories/ActivityAttachmentRepository.ts`, `S/src/services/ActivityAttachmentService.ts`, `S/src/controllers/ManagerAttachmentController.ts`, `S/src/routes/ManagerAttachmentsRoute.ts` (mounted before `/api/v1/manager/activities`), and the student download in `S/src/routes/ActivityPublicRoute.ts` (keep the `landing` skip first); upload through `busboy` with a 10 MB part limit; caps checked under `SELECT ... FOR UPDATE` on the activity row; write and audit in one transaction; access matrix rows for the five operations.
+- [ ] T123 [US1] Attachment lists in the manager and student activity reads (`ManagerActivityService`, `ActivityPublicService`).
+- [ ] T124 [US1] Docker: named volume `activity_attachments` at `/app/data/activity-attachments` and the env var in `src/docker-compose.yml`; note in `SPEC/pr-notes.md`.
+- [ ] T125 [P] [US1] Client `C/src/features/manager-activities/components/AttachmentsPanel.tsx` on the detail page: upload (type and size checked before sending, server reason shown), list of files, delete with `ConfirmDialog`; service and MSW handlers `C/src/mocks/handlers/manager-attachments.ts` (mock blobs in memory) with contract checks; `C/src/libs/backend-path.ts`; tests for loading, empty, error, 401, 403, axe, pending and double submit.
+- [ ] T126 [US1] Editor image button uploads an inline attachment and inserts its id; `RichTextView` loads images through the manager read path (manager pages) or the student path (exported for the student page owners); tests.
+- [ ] T127 [US1] Inline-image cap UI (cut item 3): "n of 20 images" counter and the image button disabled at 20, in `RichTextEditor.tsx`; test.
+- [ ] T128 [US1] Gates: server `npm test` in `S/`; client `npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build` in `C/`; real-mode upload and download smoke test against Docker; then commit.
+
+**Checkpoint (commit)**: `feat(manager): activity attachments and student downloads`
+
+---
+
+## Phase 12: User Stories 1 and 3 - Import and export under the new rules (FR-014, FR-052, FR-054)
+
+**Goal**: The already built import (Phase 4) and export (Phase 6) work with the hierarchy scope and rich descriptions. Cut items 1 (PDF) and 4 (import) apply here.
+
+- [ ] T129 [US1] Import (cut item 4): real-mode check with a faculty manager importing rows for a club of the faculty (allowed) and of another faculty (`ORGANIZATION_NOT_ALLOWED`); imported drafts show the description as a document; SC-010 stopwatch with 100 rows (needs the user); record in `SPEC/pr-notes.md`.
+- [ ] T130 [US3] Export (PDF is cut item 1): integration test in `S/tests/integration/managerExport.test.ts` that a faculty manager's organization export includes the faculty's club activities and an office export includes all; CSV and PDF figures equal the screen (SC-011); real-mode timing re-run with `SPEC/samples/manager-report-timing.ps1`; record.
+
+---
+
+## Phase 13: Polish and release check
+
+- [ ] T131 [P] Access matrix coverage: the route scan includes `ManagerAttachmentsRoute.ts`, the student download and `AdminOrganizationMembersRoute.ts`; every new operation has rows for anonymous, student, administrator, M1 to M4, MC, MF and MO.
+- [ ] T132 Final real-mode walk-through (repeats T070 for the release, needs the user): UC-18 with rich text and attachments, UC-19 with rich text, UC-20, import and export unless cut, the admin membership screen, a student download; SC-001, SC-012, SC-013, SC-014 checked; record in `SPEC/pr-notes.md`. Push gate (D-020).
+- [ ] T133 [P] Update `SPEC/quickstart.md` with the new flows (attachments, rich text, scope fixtures, admin memberships) and `D/README.md`.
+- [ ] T134 Update `SPEC/pr-notes.md` into the PR description: DB columns and table, env var, Docker volume, Tiptap packages with versions and licence and `npm audit`, bundle numbers, admin-group overlaps (memberships, the `faculty` contract value), known limit (hierarchy editing, D-065), cuts applied; add a requirement-to-test map for FR-007 to FR-009, FR-021 to FR-027 and SC-012 to SC-014 to `SPEC/decisions.md` (as D-044 did).
+- [ ] T135 Final gates: server `npm test`; client `npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build`; `git diff --check`; one-line commits; do not push until T132 has passed (D-020).
+
+**Checkpoint (commit)**: `chore(manager): verify release-1 additions end to end`
+
+---
+
 ## Dependencies and execution order
 
 - Phase 1 (T001a to T013, then T013a) first; contract tasks T001 to T005 are sequential (same file); T006 and T007 are parallel with them; T008 to T010 are sequential (same file); T011 and T012 after T010.
 - Phase 2 (T014 to T024) needs T005 (types) and T010 for the SQL-facing parts only; T014 before T015, T016 before its users; T017 before every server route; the client tasks T020 to T024 are parallel.
 - Phase 3 (US1) needs Phase 2. Phase 4 (US1 import) needs Phase 3 (the repository `create` and the rules). Phase 5 (US2) needs Phase 3 (activities exist) and T033 (student detail). Phase 6 (US3) needs only Phase 2 plus the report fixtures from T018, so it can be built in parallel with Phases 4 and 5 by a second person.
 - Phase 7 needs all stories.
+- Phase 8 (T078 to T094) needs Phases 1 to 7 and comes before every other new phase (D-066). T078 and T079 first; T080, T081, T083 in parallel; T082 after T081; T084 before T085 to T089; T090 is independent of T084 to T089 but must land in the same commit; T091 after T085 to T089; T092 after all; T093 and T094 last.
+- Phase 9 needs Phase 8. Phase 10 needs Phase 8 (it can run beside Phase 9 except for `ActivityForm.tsx`, which T100 and T112 both edit: do T100 first). Phase 11 needs Phase 10 (T126 uses the editor) and T104 only for its own migration order. Phase 12 needs Phase 8 (and Phase 10 for T108). Phase 13 needs all.
 
 ## Parallel examples
 
@@ -226,6 +371,10 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 - Phase 2: T014, T016, T018, T019, T020, T021, T022, T023, T024 together (different files).
 - Phase 3: T025, T026, T027, T029 together; T032 and T033 together after T030; client T036 and T038 together.
 - Phase 6: T058, T059, T060 together; T063 and T066 together.
+- Phase 8: T080, T081, T083 together; T090 beside T085 to T089 (different files).
+- Phase 9: T096 and T097 together; T100 and T101 together.
+- Phase 10: T105, T110, T111, T113 together after T103.
+- Phase 11: T117, T118, T119 together after T115; T125 beside T120 to T124.
 
 ## Implementation strategy
 
@@ -233,3 +382,4 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 - **Increment 2**: Phase 4 (import) or Phase 5 (announcements), independent of each other.
 - **Increment 3**: Phase 6 (reports and export); can run in parallel from the end of Phase 2.
 - Each phase ends with its gates and one commit; the push happens once after Phase 7.
+- **Release 1 additions (D-069 deadline)**: Phase 8 first and never cut; then Phases 9, 10, 11; Phase 12 only re-checks built work; apply the cut order at the top when time runs short, cheapest cuts first.

@@ -197,13 +197,13 @@ The already-built user list, create-account wizard, role-permissions panel and f
 
 **UC-31: Reports**
 
-- **FR-023**: The system MUST offer three report areas: activity organization, registration trends and training-score distribution, plus an overview used by the administrator dashboard.
+- **FR-023**: The system MUST offer three report areas: activity organization, registration trends and training-score distribution, plus an overview operation that the administrator dashboard can use (wiring the existing dashboard is out of scope; the dashboard stays unchanged).
 - **FR-023a**: The registration trends area MUST show Confirmed, Waitlisted and Cancelled registrations as separate counts, never summed into one total, grouped by week within the selected semester or date range.
-- **FR-023b**: The training-score distribution area MUST group students' verified, awarded total scores into the bands below 50, 50–64, 65–79, 80–89 and 90–100 and show the number of students in each band; unverified attendance MUST NOT count as awarded score. Students with no awarded score MUST be counted in the lowest band.
+- **FR-023b**: The training-score distribution area MUST group students' verified, awarded total scores into the bands 0–49, 50–64, 65–79, 80–89 and 90–100 and show the number of students in each band; unverified attendance MUST NOT count as awarded score. Students with no awarded score MUST be counted in the lowest band.
 - **FR-024**: Each area MUST support filtering by semester, date range and organization, and MUST show metrics, a chart and a table for the selected scope.
 - **FR-025**: The system MUST validate filters (for example an end date before the start date) and show guidance without requesting data.
 - **FR-026**: Filters matching no records MUST show a zero-data state, not an error.
-- **FR-027**: The system MUST let the administrator open a breakdown for a chart or table row.
+- **FR-027**: The system MUST show breakdowns of the activity report by status, category and organization under its metrics (decision D-014: shown inline, no row interaction).
 - **FR-028**: If the data cannot be produced, the system MUST show an error with retry and MUST NOT show earlier values as current.
 - **FR-029**: Reports MUST NOT change any source record, and this feature MUST NOT add a mandatory export control (UC-31 A7).
 

@@ -30,6 +30,8 @@ Approach, in this order (constitution Principle II):
 
 **Project Type**: Web application (client + server + database) in one repository.
 
+**Forwarder allowlist**: every new endpoint the client calls in real mode MUST be added to `C/src/libs/backend-path.ts` (the `/api/backend` forwarder refuses anything else with 404); a test scans the admin services for every `/admin/...` path.
+
 **Performance Goals**: Report responses in under 3 seconds on the seeded dataset (SC-007); a 500-row import validated in seconds and the whole review/confirm flow under 5 minutes of administrator time (SC-003); list endpoints paginated.
 
 **Constraints**: Server is the only authorization boundary; permissions read from the database on every request (no caching) so changes apply on the next administration request and current-user read (other routes: spec KG-01); every write plus its audit row in one transaction; migrations additive and idempotent; no change to teammates' envelopes (hub, profile); no edits to `src/db/schema_constraints_test.sql`.

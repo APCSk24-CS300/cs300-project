@@ -7,8 +7,8 @@
 # It creates 500 NEW student accounts (emails timing.NNN@example.invalid) in the target database. Use a scratch database or
 # delete those accounts afterwards; the script never deletes or truncates anything itself.
 #
-# Pass criteria: upload + review + confirm of 500 rows finish in seconds (SC-007: the whole administrator task < 5 minutes),
-# and each of the four report operations answers in under 3 seconds (SC-003). Record the printed numbers in pr-notes.md.
+# Pass criteria: upload + review + confirm of 500 rows finish in seconds (SC-003: the whole administrator task < 5 minutes),
+# and each of the four report operations answers in under 3 seconds (SC-007). Record the printed numbers in pr-notes.md.
 param([string]$BaseUrl = "http://localhost:8080/api/v1", [int]$Rows = 500, [int]$Repeat = 10)
 
 if (-not $env:ADMIN_TOKEN) { throw "Set ADMIN_TOKEN first (see the usage above)." }
@@ -49,5 +49,5 @@ foreach ($area in "overview", "activities", "registrations", "training-scores") 
 }
 
 Remove-Item $csv -ErrorAction SilentlyContinue
-if ($worst -ge 3000) { Write-Host "FAIL: a report took 3 seconds or more (SC-003)"; exit 1 }
+if ($worst -ge 3000) { Write-Host "FAIL: a report took 3 seconds or more (SC-007)"; exit 1 }
 Write-Host "OK: every report answered in under 3 seconds"

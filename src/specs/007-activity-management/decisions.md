@@ -193,3 +193,8 @@ D-013 and D-014 already exist (import row shape; manager routes), so these decis
 ## D-039 Drafts may be incomplete: the manager contract allows nulls (D-033)
 
 - **Decision**: `ManagerActivity` and `ManagerActivitySummary` make the category, semesters and registration period nullable in the contract, matching the database check of D-033.
+
+## D-040 The activity import has its own review screen; the admin `ImportWizard` is not edited
+
+- **Decision**: `ImportWizard` is tied to the administration import (its service, resource labels, row columns and the temporary-password result), so extending it with props would have changed another group's component and its tests. `ActivityImportPage` is a small screen of its own (upload, review, result) built from the same shared UI parts and the same flow. T050 ("edit `ImportWizard`") is therefore done by NOT editing it; the plan's overlap row for `ImportWizard` becomes "not edited".
+- **Effect**: one fewer overlap with the system-admin work; the cost is one more screen to keep consistent with the wizard's wording.

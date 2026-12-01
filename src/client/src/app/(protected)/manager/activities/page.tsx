@@ -9,7 +9,14 @@ export default function ManageActivitiesPage() {
       <PageHeader
         title="Manage Activities"
         description="The activities of your organizations: create drafts, publish them and follow them through to completion."
-        actions={<Button href="/manager/activities/new">Create activity</Button>}
+        actions={
+          <div className="flex flex-wrap gap-3">
+            <Button variant="outline" href="/manager/activities/import">
+              Import from file
+            </Button>
+            <Button href="/manager/activities/new">Create activity</Button>
+          </div>
+        }
       />
       <ActivityList />
     </>

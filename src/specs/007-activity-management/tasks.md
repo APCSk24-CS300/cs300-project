@@ -132,10 +132,10 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 
 ### Client for the import
 
-- [ ] T049 [P] [US1] Write `C/src/features/manager-activities/components/ActivityImportPage.test.tsx` and `C/src/mocks/handlers/manager-imports.test.ts` (upload, review with reasons, confirm, repeat confirm refused, template link, 401, 403, empty file message, error with retry, axe). Include the confirm button's pending state and double-submit case: while the confirm request is pending the button is disabled and a second click sends no second request, and a repeated confirm shows the `ALREADY_CONFIRMED` message. Uses `SPEC/samples/import-vectors.csv` (D-021).
-- [ ] T050 [US1] Edit `C/src/features/admin-users/components/ImportWizard.tsx` minimally and additively: new optional props (`resource`, `endpointBase`, `templateHref`, column help text) with defaults equal to today's behavior; the existing `ImportWizard.test.tsx` must stay green unchanged.
-- [ ] T051 [US1] Create `C/src/features/manager-activities/services/manager-import.service.ts` (+ mock and factory), `C/src/mocks/handlers/manager-imports.ts` (same row rules as the server, shared case table with T043), the page `C/src/app/(protected)/manager/activities/import/page.tsx` using the wizard, and an "Import" button on `ActivityList.tsx`; add the paths to the allowlist.
-- [ ] T052 [US1] Run the client gates (`npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build`) and the server gate.
+- [X] T049 [P] [US1] Write `C/src/features/manager-activities/components/ActivityImportPage.test.tsx` and `C/src/mocks/handlers/manager-imports.test.ts` (upload, review with reasons, confirm, repeat confirm refused, template link, 401, 403, empty file message, error with retry, axe). Include the confirm button's pending state and double-submit case: while the confirm request is pending the button is disabled and a second click sends no second request, and a repeated confirm shows the `ALREADY_CONFIRMED` message. Uses `SPEC/samples/import-vectors.csv` (D-021).
+- [X] T050 [US1] Edit `C/src/features/admin-users/components/ImportWizard.tsx` minimally and additively: new optional props (`resource`, `endpointBase`, `templateHref`, column help text) with defaults equal to today's behavior; the existing `ImportWizard.test.tsx` must stay green unchanged.
+- [X] T051 [US1] Create `C/src/features/manager-activities/services/manager-import.service.ts` (+ mock and factory), `C/src/mocks/handlers/manager-imports.ts` (same row rules as the server, shared case table with T043), the page `C/src/app/(protected)/manager/activities/import/page.tsx` using the wizard, and an "Import" button on `ActivityList.tsx`; add the paths to the allowlist.
+- [X] T052 [US1] Run the client gates (`npx eslint .`, `npx tsc --noEmit`, `npm run test`, `npm run build`) and the server gate.
 
 **Checkpoint (commit)**: `feat(manager): import activities from csv or xlsx (UC-18 A11)`
 

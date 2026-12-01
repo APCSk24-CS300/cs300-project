@@ -79,7 +79,7 @@ Constitution rule "new runtime dependencies MUST be justified in the feature pla
 | `S/src/services/import/parsers.ts` and `S/src/middleware/ImportUpload.ts` | Imported as libraries, not edited (the upload still carries a `resource` field; the manager route requires it to equal `activities`) | Yes (no edit) |
 | `ImportSession` table | The resource check is widened in `activity_schema.sql` (constraint dropped and re-added, idempotent) so manager sessions can be stored; no column or row change | Yes |
 | `ImportResource` enum in `openapi.yaml` | **Not changed.** The manager family has its own request and response schemas | Yes (no edit) |
-| `ImportWizard` (client) | Reused with new optional props (resource, endpoint base, template link, help text); defaults keep today's behavior | Yes, verified by its existing tests staying green |
+| `ImportWizard` (client) | **Not edited** (D-040): the manager has its own import screen built from the same shared UI parts | Yes (no edit) |
 | `C/src/features/admin-reports/components/ReportsView.tsx` and its chart and table parts (T065) | Shared parts may be extracted so the manager reports reuse them; no visual or behavior change; the existing admin report tests must stay green (checked in T065 and T075) | Yes if extracted without change; otherwise stop and record |
 | `AdminAudit` repository and `AuditLog` | New `entity_type` and `action` values only | Yes |
 | `RequireAdminAccess` | Reused as is (alias export only) | Yes |

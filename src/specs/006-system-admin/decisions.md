@@ -65,7 +65,7 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 - **Decided**: the screen sends no reason for category and criterion changes (the contract does not require one); the audit reason defaults to the action name. Account, role and permission changes still require a reason.
 - **Files**: `AdminConfigService.ts`, `CategoriesSection.tsx`, `CriteriaSection.tsx`.
 
-## D-012 The semester is typed, not picked
+## D-012 The semester is typed, not picked (superseded by D-021)
 
 - **Decided**: the rule-version form takes the semester id as text with the known semesters as suggestions, because no semester-list endpoint exists on the server in this feature. The server rejects an unknown semester (`UNKNOWN_SEMESTER`).
 - **Alternatives**: add `GET /semesters` (the contract has it, but the server has no implementation and it is outside UC-30 scope).
@@ -88,7 +88,7 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 - **Alternatives**: seed activities into the mock database (rejected: touches teammates' mock state).
 - **Files**: `mocks/handlers/admin-reports.ts`.
 
-## D-016 Academic year filter exists on the server only
+## D-016 Academic year filter exists on the server only (organization input superseded by D-021)
 
 - **Decided**: the server and contract accept `academicYear` (August to July); the screen offers semester, dates and organization. The organization is typed as an id because no organization list endpoint exists for administrators.
 - **Files**: `AdminReportService.ts`, `ReportsView.tsx`.
@@ -110,3 +110,17 @@ Every judgment call and deviation from the spec, plan, tasks or contract, append
 ## D-020 Real-mode tasks are blocked
 
 - **Decided**: T080 to T082 and the real-database parts of T087 are marked BLOCKED in tasks.md: the Docker daemon and `psql` are not available in this session. The timing script is written but unrun.
+
+## D-021 Semester and organization selects with read-only lookup endpoints
+
+- **Decided**: add `GET /api/v1/admin/semesters` (new; `semesterId`, `code`, `name`, `startDate`, `endDate`, `isCurrent`; permission `criteria.manage` or `reports.view`) and implement the read-only `GET /api/v1/admin/organizations` that the contract already listed (permission `users.manage` or `reports.view`, `page`/`limit`, `search`, `type`, `isActive`). Contract first (1.4.0), then server, then client. The reports filters and the rule-version form use selects; a load failure shows an error with retry and there is no typed fallback. This replaces D-012 and the typed organization input of D-016; no API gap is recorded for them.
+- **Why**: typed ids are error-prone and the person cannot know them; constitution II asks for the endpoint rather than a workaround.
+- **Details worth knowing**:
+  - the database type `faculty` is returned as the contract value `faculty_unit`;
+  - the semester `name` is derived from `quarter_academic_year` (`12026` is "Semester 1, 2026-2027") and `isCurrent` compares today in Vietnam time with the semester dates;
+  - the organization select reads every page (100 per page, at most 20 pages) and marks inactive organizations;
+  - "either permission" is `anyPermission` in `RequireAdminAccess`, evaluated against the database on every request;
+  - the existing `GET /semesters` (any signed-in user) is untouched and still has no server implementation.
+- **Not changed**: the user list filters (`UserFilters`) have no semester or organization input and `listUsers` has no such parameter, so there was nothing to replace; adding one would invent a contract field. Organization write and membership operations stay out of scope.
+- **Mock**: "services (real, mock, factory)" follows the admin pattern of this feature (one HTTP service, answered by MSW handlers in mock mode), not a separate `mock.*.service.ts`.
+- **Files**: `docs/api/openapi.yaml`, `AdminLookup*` on the server, `features/admin-lookups/*`, `mocks/handlers/admin-lookups.ts`, `mocks/db/lookups.ts`, `libs/backend-path.ts`.

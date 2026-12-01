@@ -452,6 +452,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List semesters for administration selects
+         * @description Read-only lookup behind the semester selects of the reports filters and the scoring rule form. Needs the permission criteria.manage or reports.view. Newest semester first. isCurrent is true for the semester whose dates contain today (Vietnam time), if any.
+         */
+        get: operations["listAdminSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organizations": {
         parameters: {
             query?: never;
@@ -459,7 +479,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List organizations */
+        /**
+         * List organizations
+         * @description Read-only list behind the organization selects of the reports filters. Needs the permission users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the system administration feature.
+         */
         get: operations["listOrganizations"];
         put?: never;
         post?: never;
@@ -1337,6 +1360,27 @@ export interface components {
             startsAt?: string;
             /** Format: date-time */
             endsAt?: string;
+        };
+        AdminSemester: {
+            /**
+             * @description The value to send as semesterId to other operations.
+             * @example 20261
+             */
+            semesterId: string;
+            /** @example 12026 */
+            code: string;
+            /** @example Semester 1, 2026-2027 */
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            isCurrent: boolean;
+        };
+        AdminSemesterListResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["AdminSemester"][];
         };
         OrganizationListResponse: {
             /** @example true */
@@ -2559,6 +2603,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listAdminSemesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Semesters retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSemesterListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listOrganizations: {
         parameters: {
             query?: {
@@ -2583,6 +2649,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationListResponse"];
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };

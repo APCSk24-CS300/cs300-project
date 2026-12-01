@@ -16,6 +16,7 @@ import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { ChangeErrors, useChange } from "@/features/admin-users/components/ChangeFeedback";
 import { useCriteria } from "@/features/admin-config/hooks/useConfiguration";
+import { SemesterSelect } from "@/features/admin-lookups/components/LookupSelect";
 import { adminConfigService } from "@/features/admin-config/services/admin-config.service";
 import {
   PROTECTED_STATUS_LABEL,
@@ -94,7 +95,6 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
   const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const change = useChange(onChanged);
-  const semesters = [...new Set(criterion.policyVersions.map((v) => v.semesterId))];
   const complete = form.semesterId.trim() !== "" && form.activationAt !== "" && [form.weight, form.minPoints, form.maxPoints, form.semesterCap].every((x) => x.trim() !== "");
 
   async function create(event: FormEvent) {
@@ -189,10 +189,7 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
         {preview ? <PreviewPanel preview={preview} /> : null}
         {adding ? (
           <form onSubmit={create} noValidate aria-label={`Add a rule version to ${criterion.name}`} className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Semester" required hint={semesters.length > 0 ? `Known: ${semesters.join(", ")}` : "For example 20262"} error={fieldMessage(change.error, "semesterId")}>
-              <TextInput value={form.semesterId} onChange={set("semesterId")} list={`semesters-${criterion.id}`} />
-            </FormField>
-            <datalist id={`semesters-${criterion.id}`}>{semesters.map((s) => <option key={s} value={s} />)}</datalist>
+            <SemesterSelect required value={form.semesterId} onChange={(v) => setForm((f) => ({ ...f, semesterId: v }))} error={fieldMessage(change.error, "semesterId")} />
             <FormField label="Effective from (Vietnam time)" required error={fieldMessage(change.error, "activationAt")}>
               <TextInput type="datetime-local" value={form.activationAt} onChange={set("activationAt")} />
             </FormField>

@@ -12,6 +12,7 @@
  * - admin/permissions | admin/audit-logs | admin/imports[...]          UC-29 (spec 006-system-admin)
  * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (spec 006-system-admin)
  * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (spec 006-system-admin)
+ * - admin/semesters | admin/organizations (read-only)                  select lookups (D-021)
  */
 const EXACT = new Set([
   "auth/login",
@@ -22,6 +23,8 @@ const EXACT = new Set([
   "profile/avatar",
   "admin/faculties",
   "admin/permissions",
+  "admin/semesters",
+  "admin/organizations",
   "admin/audit-logs",
   "admin/reports/overview",
   "admin/reports/activities",

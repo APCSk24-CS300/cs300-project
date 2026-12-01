@@ -68,3 +68,10 @@ Source for the PR description and the team demo. Kept up to date while the featu
 ## Found in the first real-mode run
 
 - **Forwarder allowlist** (`src/client/src/libs/backend-path.ts`, shared with the hub and profile groups): the new admin paths (`admin/permissions`, `admin/audit-logs`, `admin/imports/*`, `admin/activity-categories/*`, `admin/score-criteria/*`, the four `admin/reports/*`) were missing, so real mode answered 404 from Next without reaching the backend. Added, with a test that scans the admin services for every `/admin/...` path so a future endpoint cannot be forgotten. Mock mode never passes through the forwarder, which is why no earlier test caught it.
+
+## Semester and organization lookups (D-021)
+
+- **Contract**: 1.4.0. New `GET /admin/semesters`; `GET /admin/organizations` is now implemented (read-only) and documents `400`.
+- **Database**: no change (SELECT over `Semester` and `Organization`).
+- **Not verified against a real database**: `AdminLookupRepository` SQL (`Semester.quarter_academic_year`, `starts_at`, `ends_at`; `Organization.name`, `type`, `is_active`) was written from `schema.sql`, not executed. Check the semester `name` and `isCurrent` against the seeded semester (`20261`, `12026`, 2026-09-01 to 2027-01-31).
+- **Overlap**: `libs/backend-path.ts` (forwarder allowlist, shared) gained `admin/semesters` and `admin/organizations`; the organizations endpoint belongs to the organizations area of the contract, but only the list is implemented here.

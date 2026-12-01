@@ -11,6 +11,7 @@ const { createApp } = await import('../../src/app.ts');
 const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAdminRoleStore, FakeAdminAuditStore, FakeAdminImportStore } = await import('../helpers/adminWorld.ts');
 const { FakeAdminConfigStore } = await import('../helpers/adminConfigFake.ts');
 const { FakeAdminReportStore } = await import('../helpers/adminReportFake.ts');
+const { FakeAdminLookupStore } = await import('../helpers/adminLookupFake.ts');
 
 // T085: every administration route, in every state of the caller. Method is checked first (405), then the token (401), then
 // the account and permission (403); only an enabled administrator gets past the guards.
@@ -52,6 +53,8 @@ const OPERATIONS: [string, string, string][] = [
 	['POST', '/admin/score-criteria/:criteriaId/policy-versions', '/admin/score-criteria/1/policy-versions'],
 	['POST', '/admin/score-criteria/:criteriaId/policy-versions/:versionId/activate', '/admin/score-criteria/1/policy-versions/1/activate'],
 	['POST', '/admin/score-criteria/:criteriaId/policy-versions/:versionId/preview', '/admin/score-criteria/1/policy-versions/1/preview'],
+	['GET', '/admin/semesters', '/admin/semesters'],
+	['GET', '/admin/organizations', '/admin/organizations'],
 	['GET', '/admin/reports/overview', '/admin/reports/overview'],
 	['GET', '/admin/reports/activities', '/admin/reports/activities'],
 	['GET', '/admin/reports/registrations', '/admin/reports/registrations'],
@@ -81,6 +84,7 @@ before(() => {
 		adminConfigStore: config,
 		adminImportStore: new FakeAdminImportStore(world, users, config),
 		adminReportStore: new FakeAdminReportStore(),
+		adminLookupStore: new FakeAdminLookupStore(),
 		quiet: true
 	});
 	server = app.listen(0);

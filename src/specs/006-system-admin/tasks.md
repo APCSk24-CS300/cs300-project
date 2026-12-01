@@ -246,6 +246,18 @@ description: "Task list for System Administration (UC-29, UC-30, UC-31)"
 
 ---
 
+## Phase 9: Select lookups (decision D-021)
+
+**Goal**: replace the typed semester and organization inputs with selects filled from read-only endpoints.
+
+- [X] T090 Contract first: `GET /admin/semesters` (new, `AdminSemester`), read permissions and `400` on `GET /admin/organizations`, version 1.4.0, `openapi-changes.md`, regenerated client types
+- [X] T091 [P] Server: `AdminLookupRepository`, `AdminLookupService`, `AdminLookupController`, `AdminLookupsRoute` (any-of permission check `anyPermission` in `RequireAdminAccess`), mounted in `app.ts`; unit tests `S/tests/unit/AdminLookups.test.ts`, integration tests `S/tests/integration/adminLookups.test.ts` validated by `assertMatchesContract`, and both routes in `S/tests/integration/adminAccessMatrix.test.ts`
+- [X] T092 [P] Client: `C/src/features/admin-lookups/` (service, hooks, `LookupSelect`, `SemesterSelect`, `OrganizationSelect`), MSW handlers `C/src/mocks/handlers/admin-lookups.ts` with the server's rules, forwarder allowlist entries
+- [X] T093 Replace the typed inputs in the reports filters (`ReportsView`) and the rule-version form (`CriteriaSection`); the user list filters have no semester or organization input and the `listUsers` contract has none, so they are unchanged
+- [X] T094 Tests for each select: loading, empty, error with retry, `403`, `401` and `axe` (`LookupSelect.test.tsx`), contract-validated handler tests (`admin-lookups.test.ts`), and the screens' tests updated to pick from the selects
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.3.0
+  version: 1.4.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services
     Hub (UC-07) and System Administration (UC-29, UC-30, UC-31).
 
@@ -1078,11 +1078,34 @@ paths:
           $ref: '#/components/responses/Forbidden'
       description: List permission codes such as registration.create, registration.review, activity.manage, attendance.record,
         score.submit, score.adjust, appeal.submit, appeal.review, criteria.manage, and reports.view.
+  /admin/semesters:
+    get:
+      tags:
+      - Reference Data
+      summary: List semesters for administration selects
+      description: Read-only lookup behind the semester selects of the reports filters and the scoring rule form. Needs
+        the permission criteria.manage or reports.view. Newest semester first. isCurrent is true for the semester whose
+        dates contain today (Vietnam time), if any.
+      operationId: listAdminSemesters
+      responses:
+        '200':
+          description: Semesters retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSemesterListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /admin/organizations:
     get:
       tags:
       - Admin - Organizations
       summary: List organizations
+      description: Read-only list behind the organization selects of the reports filters. Needs the permission
+        users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the
+        system administration feature.
       operationId: listOrganizations
       parameters:
       - name: search
@@ -1111,6 +1134,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrganizationListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3130,6 +3155,47 @@ components:
         endsAt:
           type: string
           format: date-time
+    AdminSemester:
+      type: object
+      required:
+      - semesterId
+      - code
+      - name
+      - startDate
+      - endDate
+      - isCurrent
+      properties:
+        semesterId:
+          type: string
+          example: '20261'
+          description: The value to send as semesterId to other operations.
+        code:
+          type: string
+          example: '12026'
+        name:
+          type: string
+          example: Semester 1, 2026-2027
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        isCurrent:
+          type: boolean
+    AdminSemesterListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminSemester'
     OrganizationListResponse:
       type: object
       required:

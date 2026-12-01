@@ -15,8 +15,10 @@ Base path `/api/v1`. Envelope: `{ success: true, data }` and `ErrorResponse { su
 | Imports | `POST /admin/imports`, `GET/DELETE /admin/imports/{importId}`, `POST .../confirm` | by `resource`: `users`, `user-role` → `users.manage`; `score-criteria`, `activity-categories` → `criteria.manage` | UC-29, UC-30 |
 | Audit | `GET /admin/audit-logs` | `audit.read` | UC-29, UC-30 |
 | Reports | `GET /admin/reports/{overview,activities,registrations,training-scores}` | `reports.view` | UC-31 |
+| Semester lookup | `GET /admin/semesters` | `criteria.manage` or `reports.view` | UC-30, UC-31 |
+| Organization lookup | `GET /admin/organizations` (read-only) | `users.manage` or `reports.view` | UC-31 |
 
-Not used: `/admin/services` (done), `/admin/organizations*` (out of scope), `GET /admin/users/{userId}/academic-info` flows beyond the wizard.
+Not used: `/admin/services` (done), the write and membership operations of `/admin/organizations*` (out of scope), `GET /admin/users/{userId}/academic-info` flows beyond the wizard.
 
 ## 2. Contract changes (map to spec API gaps)
 

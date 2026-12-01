@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
 import { toUserMessage } from "@/libs/error-messages";
+import { OrganizationSelect, SemesterSelect } from "@/features/admin-lookups/components/LookupSelect";
 import { useReport } from "@/features/admin-reports/hooks/useReport";
 import {
   EMPTY_REPORT_FILTERS,
@@ -209,18 +210,14 @@ export function ReportsView() {
       </div>
 
       <form aria-label="Report filters" onSubmit={apply} noValidate className="grid items-start gap-4 rounded-2xl border border-divider bg-surface p-4 shadow-xs md:grid-cols-4">
-        <FormField label="Semester" size="comfortable" hideRequirementBadge hint="For example 20261">
-          <TextInput value={draft.semesterId} onChange={set("semesterId")} inputMode="numeric" />
-        </FormField>
+        <SemesterSelect hideRequirementBadge allLabel="All semesters" value={draft.semesterId} onChange={(v) => setDraft((d) => ({ ...d, semesterId: v }))} />
         <FormField label="From" size="comfortable" hideRequirementBadge>
           <TextInput type="date" value={draft.from} onChange={set("from")} />
         </FormField>
         <FormField label="To" size="comfortable" hideRequirementBadge error={submitted ? rangeError : undefined}>
           <TextInput type="date" value={draft.to} onChange={set("to")} />
         </FormField>
-        <FormField label="Organization" size="comfortable" hideRequirementBadge hint="Organization id">
-          <TextInput value={draft.organizationId} onChange={set("organizationId")} inputMode="numeric" />
-        </FormField>
+        <OrganizationSelect hideRequirementBadge allLabel="All organizations" value={draft.organizationId} onChange={(v) => setDraft((d) => ({ ...d, organizationId: v }))} />
         <div className="flex flex-wrap gap-3 md:col-span-4">
           <Button type="submit">Apply filters</Button>
           <Button type="button" variant="outline" onClick={clear}>Clear filters</Button>

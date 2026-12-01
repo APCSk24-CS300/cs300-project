@@ -9,6 +9,8 @@ export interface AdminAccess {
 	method(methods: string[]): RequestHandler,
 	/** Token, then account state, then the permission, for one operation. Reads the database on every request. */
 	permission(code: string): RequestHandler[],
+	/** Same checks, satisfied by any one of several permissions (read-only lookups shared by two features). */
+	anyPermission(codes: string[]): RequestHandler[],
 	/** Token and account state only, for routes whose permission depends on the request (imports, by resource). */
 	authenticated: RequestHandler[],
 	/** Whether the account holds a permission, read from the database now. */
@@ -59,6 +61,23 @@ export function createRequireAdminAccess(store: AdminAccessStore): AdminAccess {
 		next();
 	};
 	const authenticatedHandlers: RequestHandler[] = [authenticate, account];
+	const requireAny = (codes: string[]): RequestHandler[] => [
+		...authenticatedHandlers,
+		async (_req: Request, res: Response, next: NextFunction) => {
+			const userId = String((res.locals.user as { sub: string }).sub);
+			try {
+				let allowed = false;
+				for (const code of codes) {
+					if (await store.hasPermission(userId, code)) { allowed = true; break; }
+				}
+				if (!allowed) return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
+			} catch {
+				console.error(`[ADMIN] ${new Date().toISOString()} user=${userId} kind=access_lookup_failed`);
+				return fail(res, 503, 'SERVICE_UNAVAILABLE', 'The service is temporarily unavailable, please try again later');
+			}
+			next();
+		}
+	];
 
 	return {
 		method: (methods: string[]) => (req: Request, res: Response, next: NextFunction) => {
@@ -77,20 +96,7 @@ export function createRequireAdminAccess(store: AdminAccessStore): AdminAccess {
 		},
 		authenticated: authenticatedHandlers,
 		has: (userId: string, code: string) => store.hasPermission(userId, code),
-		permission: (code: string) => [
-			...authenticatedHandlers,
-			async (_req: Request, res: Response, next: NextFunction) => {
-				const userId = String((res.locals.user as { sub: string }).sub);
-				try {
-					if (!await store.hasPermission(userId, code)) {
-						return fail(res, 403, 'FORBIDDEN', 'You do not have permission to do this');
-					}
-				} catch {
-					console.error(`[ADMIN] ${new Date().toISOString()} user=${userId} kind=access_lookup_failed`);
-					return fail(res, 503, 'SERVICE_UNAVAILABLE', 'The service is temporarily unavailable, please try again later');
-				}
-				next();
-			}
-		]
+		permission: (code: string) => requireAny([code]),
+		anyPermission: (codes: string[]) => requireAny(codes)
 	};
 }

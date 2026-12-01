@@ -1,3 +1,4 @@
+import { MOCK_SEMESTERS } from "@/mocks/db/lookups";
 import type { MockConfig, MockDb } from "@/mocks/db/types";
 
 type Status = "draft" | "scheduled" | "active" | "superseded";
@@ -21,7 +22,7 @@ export function createConfigSeed(): MockConfig {
     ],
     usedVersions: ["1"],
     awardsByCriterion: { "1": 5 },
-    semesterIds: ["20261", "20262"],
+    semesterIds: MOCK_SEMESTERS.map((s) => s.id),
     seq: 100,
   };
 }

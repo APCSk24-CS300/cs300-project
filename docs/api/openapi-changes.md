@@ -195,6 +195,7 @@ Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission
 | 2026-11-25 | Contract 1.2.0: applied API-GAP-001, 003-009 and accepted review items; API-GAP-002 remains proposed. |
 | 2026-11-26 | Single-role model: reverted `/roles` to `/role` with `{ role, reason }`; `roles[]` -> `role`; removed multi-duty wording and BR v1.2.0 references; import resource `user-roles` -> `user-role`. |
 | 2026-11-30 | Contract 1.3.0 (System Administration, spec `src/specs/006-system-admin`): safeguard codes, category-in-use, `initialPassword`, `mustChangePassword`, import columns, credentials and impact, typed reports, temporary-password re-issue (see the section below). |
+| 2026-12-02 | Contract 1.4.0 (System Administration lookups): `GET /admin/semesters`, and read permissions and `400` documented on `GET /admin/organizations` (see the section below). |
 
 ## API-GAP-HUB-01 — University Services Hub implementation notes
 
@@ -233,3 +234,11 @@ Changes to `openapi.yaml` (version 1.2.0 to 1.3.0):
 9. **List filters.** `GET /admin/users` documents `400 VALIDATION_FAILED` for an invalid `role`, `status`, `sortBy`, `sortOrder`, `page` or `limit`.
 10. **Policy version create.** `POST /admin/score-criteria/{criteriaId}/policy-versions` documents `409` (`DUPLICATE_VALUE` for the same criterion, semester and activation time, `POLICY_VERSION_IMMUTABLE` when that version is already used by awards). `ActivityCategory.description` and `ScoreCriterion.description` are always strings (empty when there is none).
 11. **List filters.** `GET /admin/activity-categories` and `GET /admin/score-criteria` document `400 VALIDATION_FAILED` for an invalid `includeInactive`.
+
+## API-GAP-ADM-02 — Semester and organization lookups in 1.4.0
+
+Spec `src/specs/006-system-admin`, decision D-021. The reports filters and the scoring rule form need to pick a semester and an organization instead of typing an id.
+
+1. **`GET /admin/semesters`** (new, read-only, `listAdminSemesters`): `AdminSemester { semesterId, code, name, startDate, endDate, isCurrent }`, newest first. Permission `criteria.manage` or `reports.view`.
+2. **`GET /admin/organizations`** (existing, implemented now, read-only): permission `users.manage` or `reports.view`; `400 VALIDATION_FAILED` documented for invalid `page`, `limit`, `type` or `isActive`. The database stores the faculty type as `faculty`; the response maps it to the contract value `faculty_unit`. Write and membership operations stay out of scope.
+3. The older `GET /semesters` (Reference Data, any signed-in user) is unchanged and still has no server implementation.

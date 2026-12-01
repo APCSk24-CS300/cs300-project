@@ -74,6 +74,7 @@ export type OperationName =
   | "reissuePassword"
   | "manageConfig"
   | "viewReports"
+  | "listLookups"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"

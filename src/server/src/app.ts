@@ -63,6 +63,11 @@ import type { AdminReportStore } from './types/AdminReport.ts';
 import { AdminReportService } from './services/AdminReportService.ts';
 import { AdminReportController } from './controllers/AdminReportController.ts';
 import { createAdminReportsRoute } from './routes/AdminReportsRoute.ts';
+import { AdminLookupRepository } from './repositories/AdminLookupRepository.ts';
+import type { AdminLookupStore } from './types/AdminLookup.ts';
+import { AdminLookupService } from './services/AdminLookupService.ts';
+import { AdminLookupController } from './controllers/AdminLookupController.ts';
+import { createAdminOrganizationsRoute, createAdminSemestersRoute } from './routes/AdminLookupsRoute.ts';
 import type { AdminConfigStore } from './types/AdminConfig.ts';
 import { AdminConfigService } from './services/AdminConfigService.ts';
 import { AdminConfigController } from './controllers/AdminConfigController.ts';
@@ -100,6 +105,7 @@ export interface AppOptions {
 	adminImportStore?: AdminImportStore,
 	adminConfigStore?: AdminConfigStore,
 	adminReportStore?: AdminReportStore,
+	adminLookupStore?: AdminLookupStore,
 	adminRoleStore?: AdminRoleStore,
 	adminAuditStore?: AdminAuditStore,
 	quiet?: boolean               // tests turn off request logging
@@ -143,6 +149,7 @@ export function createApp(options: AppOptions = {}) {
 	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
 	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
 	const adminReportController = new AdminReportController(new AdminReportService(options.adminReportStore ?? new AdminReportRepository(DbConnection.pool)));
+	const adminLookupController = new AdminLookupController(new AdminLookupService(options.adminLookupStore ?? new AdminLookupRepository(DbConnection.pool)));
 	const importConfig = config.admin.import;
 	const adminImportController = new AdminImportController(
 		new AdminImportService(
@@ -181,6 +188,8 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
+	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
 	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));

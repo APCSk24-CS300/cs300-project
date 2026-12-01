@@ -293,9 +293,11 @@ test('transitions follow BR-ACT-06; cancelling a published activity notifies; cl
 	assert.equal(world.notifications.filter(n => n.activityId === 'ACT-DRAFT').length, 0, 'a draft has nobody to tell');
 });
 
-test('lookups: organizations are the caller\'s own, faculties need activity.manage', async () => {
+test('lookups: organizations are the caller\'s scope (D-055), faculties need activity.manage', async () => {
 	const own = await call('GET', '/manager/organizations', 'M1');
-	assert.deepEqual(own.body.data.items.map((o: any) => o.organizationId), ['1']);
+	assert.deepEqual(own.body.data.items.map((o: any) => o.organizationId), ['1', '3'], 'the faculty and the club below it, by name');
+	assert.deepEqual((await call('GET', '/manager/organizations', 'MC')).body.data.items.map((o: any) => o.organizationId), ['3'], 'a club manager sees only the club');
+	assert.equal((await call('GET', '/manager/organizations', 'MO')).body.data.items.length, 6, 'the office sees every organization');
 	assert.deepEqual((await call('GET', '/manager/organizations', 'M3')).body.data.items, []);
 	assert.equal((await call('GET', '/manager/organizations', 'S1')).status, 403);
 	assert.equal((await call('GET', '/manager/faculties', 'M1')).body.data.items.length, 2);

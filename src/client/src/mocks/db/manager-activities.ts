@@ -70,11 +70,35 @@ export interface MockNotice {
   message: string;
 }
 
+export type ScopeLevel = "club" | "faculty" | "office";
+
+/** The organization tree of the mock (D-053): office 4 > faculty 1 > Old Debate Club 3, and the office > Chess club 2. The ids are those of `MOCK_ORGANIZATIONS`. */
+export const ORGANIZATION_PARENT: Record<string, string | null> = { "4": null, "1": "4", "2": "4", "3": "1" };
+
+const childrenOf = (id: string): string[] => Object.keys(ORGANIZATION_PARENT).filter((k) => ORGANIZATION_PARENT[k] === id);
+
+/** The organization and everything below it. */
+export function subtree(id: string): string[] {
+  return [id, ...childrenOf(id).flatMap(subtree)];
+}
+
+/**
+ * What a manager may reach (D-055), read from the memberships on every call: `club` covers its organization, `faculty` the organization and
+ * everything below it, `office` every organization. Same rule as the server's `scopeFor`.
+ */
+export function scopeOf(m: MockManager, userId: string): { organizationIds: string[]; office: boolean } {
+  const mine = m.members.filter((x) => x.userId === userId && x.scopeLevel);
+  if (mine.some((x) => x.scopeLevel === "office")) return { organizationIds: Object.keys(ORGANIZATION_PARENT).sort(), office: true };
+  const ids = new Set<string>();
+  for (const x of mine) for (const id of x.scopeLevel === "faculty" ? subtree(x.organizationId) : [x.organizationId]) ids.add(id);
+  return { organizationIds: [...ids].sort(), office: false };
+}
+
 export interface MockManager {
   activities: MockActivity[];
   registrations: MockRegistration[];
-  /** Active memberships: the department boundary (OrganizationMember). */
-  members: { userId: string; organizationId: string }[];
+  /** Active memberships with their scope level (OrganizationMember, D-055). A membership without a level grants no scope. */
+  members: { userId: string; organizationId: string; scopeLevel?: ScopeLevel | null }[];
   /** `userId|activityId`: the write grant (ActivityManage). */
   links: string[];
   announcements: MockAnnouncement[];
@@ -123,7 +147,7 @@ export function createManagerSeed(): MockManager {
       reg("ACT-1", "user-s4", "waitlisted"), reg("ACT-1", "user-s5", "cancelled"),
       reg("ACT-2", "user-001", "confirmed"), reg("ACT-2", "user-s2", "confirmed"),
     ],
-    members: [{ userId: "user-002", organizationId: "1" }],
+    members: [{ userId: "user-002", organizationId: "1", scopeLevel: "faculty" }],
     links: ["user-002|ACT-1", "user-002|ACT-2", "user-002|ACT-DRAFT", "user-002|ACT-RESTRICTED"],
     announcements: [],
     notices: [],

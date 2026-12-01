@@ -18,8 +18,8 @@ function period(q: ReportQuery): { from: string, to: string } {
  */
 function scoped(q: ReportQuery): { sql: string, params: unknown[] } {
 	const p = period(q);
-	const where = q.scope === 'department' ? 'a.organization_id = $1::bigint' : 'a.activity_id = $1';
-	const key = q.scope === 'department' ? q.organizationId : q.activityId;
+	const where = q.scope === 'department' ? 'a.organization_id = ANY($1::bigint[])' : 'a.activity_id = $1';
+	const key = q.scope === 'department' ? (q.organizationIds ?? (q.organizationId ? [q.organizationId] : [])).map(Number) : q.activityId;
 	return {
 		sql: `WITH inperiod AS (
 			SELECT a.activity_id, a.title, a.status FROM "Activity" a

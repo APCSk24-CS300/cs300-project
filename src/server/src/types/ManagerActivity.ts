@@ -163,7 +163,9 @@ export interface UpdateInput {
 	/** The merged, validated activity the row becomes (everything except status and version). */
 	next: ActivityDraft,
 	deadline: string | null,
-	confirmCapacityReduction: boolean
+	confirmCapacityReduction: boolean,
+	/** Set when an office manager wrote without an ActivityManage link (D-057, D-062); stored in the audit row. */
+	actorScope?: ActorScope
 }
 
 export interface NoticeInput {
@@ -179,21 +181,35 @@ export interface AnnouncementInput {
 	activityId: string,
 	actorUserId: string,
 	title: string,
-	message: string
+	message: string,
+	actorScope?: ActorScope
+}
+
+/** The only value of the audit marker `actorScope` (D-062). */
+export type ActorScope = 'office-override';
+
+/** What a manager may reach, derived from the database on every request (D-055). `office` means every organization. */
+export interface ManagerScope {
+	organizationIds: string[],
+	office: boolean
 }
 
 export interface ManagerActivityStore {
 	semesters(): Promise<SemesterRef[]>,
 	/** Unknown category, semester or faculty ids in a draft, as field errors. */
 	unknownReferences(draft: ActivityDraft): Promise<FieldError[]>,
-	/** Organizations where the person has an active membership. */
+	/** The organizations in the person's scope: active memberships with a scope level, plus the descendants for faculty and office levels (D-055). */
+	scopeFor(userId: string): Promise<ManagerScope>,
+	/** The ids of <code>scopeFor</code>, for callers that need no more. */
 	memberOrganizationIds(userId: string): Promise<string[]>,
+	/** The organization and every organization below it, limited to the allowed ids (report scope, D-055). */
+	descendantsIn(organizationId: string, allowed: string[]): Promise<string[]>,
 	isLinked(userId: string, activityId: string): Promise<boolean>,
 	list(viewerId: string, organizationIds: string[], query: ListQuery): Promise<{ items: ActivitySummary[], total: number }>,
 	find(activityId: string, viewerId: string): Promise<Activity | null>,
 	create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity>,
 	update(input: UpdateInput): Promise<UpdateOutcome>,
-	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome>,
+	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome>,
 	/** Creates the notifications after the business change is committed; returns how many recipients got one. */
 	queueNotices(input: NoticeInput): Promise<number>,
 	/** Audit entry for a refused attempt (UC-18 A4, FR-003). Never throws for the caller's flow. */
@@ -210,7 +226,7 @@ export interface ManagerActivityStore {
 export interface ManagerOrganization {
 	organizationId: string,
 	name: string,
-	type: 'club' | 'faculty_unit' | 'department' | 'student_affairs_office'
+	type: 'club' | 'faculty' | 'department' | 'student_affairs_office'
 }
 
 export interface ManagerFaculty {

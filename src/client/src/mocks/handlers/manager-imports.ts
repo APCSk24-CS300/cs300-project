@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS } from "@/mocks/db/lookups";
-import { ensureManager, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
+import { ensureManager, scopeOf, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
 import { writeDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -47,7 +47,7 @@ function view(s: MockManagerImport) {
 
 function lookups(db: MockDb, m: MockManager, userId: string) {
   return {
-    memberOrganizationIds: [...new Set(m.members.filter((x) => x.userId === userId).map((x) => x.organizationId))],
+    memberOrganizationIds: scopeOf(m, userId).organizationIds,
     organizationIds: MOCK_ORGANIZATIONS.map((o) => o.id), categoryIds: CATEGORY_IDS, facultyIds: db.faculties.map((f) => f.id),
     semesters: MOCK_SEMESTERS.map((s) => ({ id: s.id, startsAt: s.startDate })),
   };

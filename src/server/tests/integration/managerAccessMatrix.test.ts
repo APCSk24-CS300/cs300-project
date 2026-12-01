@@ -5,7 +5,8 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 // The access matrix of the manager area (spec 007, FR-001 to FR-004, SC-003): every operation against every kind of caller, with the
-// fixture managers of D-005: M1 linked to ACT-1, M2 in the same department but not linked, M3 with neither link, M4 of another department.
+// fixture managers of D-055: M1 linked to ACT-1 (faculty IT), M2 and MF faculty managers of IT but not linked, M3 with no membership, M4 a club manager of
+// another organization, MC the club manager of IT Club (below IT), MO the office manager (every organization, no link, audited as office-override).
 // Permissions: activity.manage opens the activity operations, activity.reports.view (new in 007, manager role only) opens the reports and exports;
 // the admin permission reports.view is not accepted for them.
 process.env.JWT_SECRET = 'manager-matrix-test-secret';
@@ -29,12 +30,12 @@ before(() => {
 });
 after(() => { console.error = realError; server.close(); });
 
-type Caller = 'anon' | 'S1' | 'ADMIN' | 'M1' | 'M2' | 'M3' | 'M4';
+type Caller = 'anon' | 'S1' | 'ADMIN' | 'M1' | 'M2' | 'M3' | 'M4' | 'MC' | 'MF' | 'MO';
 interface Op { key: string, method: string, path: string, body?: unknown, ifMatch?: boolean, expect: Partial<Record<Caller, number>> }
 
-const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200 };
+const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200, MC: 200, MF: 200, MO: 200 };
 const NOT_MANAGER = { anon: 401, S1: 403, ADMIN: 403 };
-const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403 };
+const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403, MC: 403, MF: 200, MO: 200 };
 
 // `key` is the route as the routers declare it, so the coverage scan below can tell when an operation is missing here.
 const OPS: Op[] = [
@@ -65,10 +66,25 @@ const OPS: Op[] = [
 	{ key: 'POST /manager/imports/{importId}/confirm', method: 'POST', path: '/manager/imports/00000000-0000-4000-8000-000000000001/confirm', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404 } },
 	{ key: 'GET /manager/imports/templates/activities', method: 'GET', path: '/manager/imports/templates/activities', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	// the student read: any signed-in account, scoped by eligibility
-	{ key: 'GET /activities/{activityId}', method: 'GET', path: '/activities/ACT-1', expect: { anon: 401, S1: 200, ADMIN: 200, M1: 200, M2: 200, M3: 200, M4: 200 } }
+	{ key: 'GET /activities/{activityId}', method: 'GET', path: '/activities/ACT-1', expect: { anon: 401, S1: 200, ADMIN: 200, M1: 200, M2: 200, M3: 200, M4: 200, MC: 200, MF: 200, MO: 200 } }
 ];
 
-const CALLERS: Caller[] = ['anon', 'S1', 'ADMIN', 'M1', 'M2', 'M3', 'M4'];
+const CALLERS: Caller[] = ['anon', 'S1', 'ADMIN', 'M1', 'M2', 'M3', 'M4', 'MC', 'MF', 'MO'];
+
+// The club, faculty and office managers on the activity operations of an activity of faculty IT (ACT-1, ACT-DRAFT) and a department report of IT:
+// MC (club below IT) is outside it, MF is inside but not linked (writes refused), MO is the office (writes allowed without a link, D-057).
+const HIERARCHY: Record<string, Partial<Record<'MC' | 'MF' | 'MO', number>>> = {
+	'POST /manager/activities': { MC: 403, MF: 201, MO: 201 },
+	'GET /manager/activities/{activityId}': { MC: 404, MF: 200, MO: 200 },
+	'PATCH /manager/activities/{activityId}': { MC: 404, MF: 403, MO: 200 },
+	'POST /manager/activities/{activityId}/publish': { MC: 404, MF: 403, MO: 422 },
+	'POST /manager/activities/{activityId}/transitions': { MC: 404, MF: 403, MO: 200 },
+	'GET /manager/activities/{activityId}/announcements': { MC: 404, MF: 200, MO: 200 },
+	'POST /manager/activities/{activityId}/announcements': { MC: 404, MF: 403, MO: 201 },
+	'GET /manager/imports/{importId}': { MC: 404, MF: 404, MO: 404 },
+	'DELETE /manager/imports/{importId}': { MC: 404, MF: 404, MO: 404 },
+	'POST /manager/imports/{importId}/confirm': { MC: 404, MF: 404, MO: 404 }
+};
 
 async function run(op: Op, caller: Caller): Promise<number> {
 	Object.assign(world, ManagerWorld.default()); // every case starts from the same data
@@ -85,7 +101,7 @@ test('every operation answers every caller as the matrix says (401, 403, 404 and
 	const wrong: string[] = [];
 	for (const op of OPS) {
 		for (const caller of CALLERS) {
-			const want = op.expect[caller];
+			const want = op.expect[caller] ?? (caller === 'MC' || caller === 'MF' || caller === 'MO' ? HIERARCHY[op.key]?.[caller] : undefined);
 			if (want === undefined) continue;
 			const got = await run(op, caller);
 			if (got !== want) wrong.push(`${op.key} as ${caller}: expected ${want}, got ${got}`);

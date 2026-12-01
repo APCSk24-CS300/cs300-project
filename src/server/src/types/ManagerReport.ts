@@ -11,6 +11,8 @@ export interface ReportQuery {
 	scope: ReportScope,
 	activityId?: string,
 	organizationId?: string,
+	/** For an organization report: the organization and its descendants in the manager's scope (D-055). */
+	organizationIds?: string[],
 	from: string,
 	to: string
 }

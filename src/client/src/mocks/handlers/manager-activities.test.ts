@@ -12,7 +12,7 @@ function addManagers() {
   updateDb((db) => {
     const manager1 = db.users.find((u) => u.email === "manager1@example.invalid")!;
     db.users.push({ ...manager1, id: "user-m2", email: "m2@example.invalid" }, { ...manager1, id: "user-m3", email: "m3@example.invalid" });
-    ensureManager(db).members.push({ userId: "user-m2", organizationId: "1" });
+    ensureManager(db).members.push({ userId: "user-m2", organizationId: "1", scopeLevel: "faculty" });
   });
 }
 
@@ -141,5 +141,31 @@ describe("manager activities mock (UC-18), same rules as the server", () => {
     expect((await call("GET", "/manager/categories", M1)).body.data.items.map((c: { categoryId: string }) => c.categoryId)).toEqual(["1", "2"]);
     expect((await call("GET", "/manager/semesters", M1)).body.data.items[0].semesterId).toBe("20262");
     expect((await call("GET", "/manager/categories", "student1@example.invalid")).status).toBe(403);
+  });
+  it("scope by the organization tree (D-055): club, faculty and office managers, like the server", async () => {
+    updateDb((db) => {
+      const manager1 = db.users.find((u) => u.email === "manager1@example.invalid")!;
+      const m = ensureManager(db);
+      for (const [id, org, level] of [["user-mc", "3", "club"], ["user-mf", "1", "faculty"], ["user-mo", "4", "office"]] as const) {
+        db.users.push({ ...manager1, id, email: `${id}@example.invalid` });
+        m.members.push({ userId: id, organizationId: org, scopeLevel: level });
+      }
+      m.activities.push({ ...m.activities.find((a) => a.activityId === "ACT-1")!, activityId: "ACT-CLUB", organizationId: "3", title: "Old Debate meetup" });
+    });
+    const MC = "user-mc@example.invalid", MF = "user-mf@example.invalid", MO = "user-mo@example.invalid";
+    const ids = async (email: string) => (await call("GET", "/manager/activities?limit=100", email)).body.data.items.map((a: { activityId: string }) => a.activityId);
+    expect(await ids(MC)).toEqual(["ACT-CLUB"]);
+    expect(await ids(MF)).toContain("ACT-CLUB");
+    expect(await ids(MF)).not.toContain("ACT-OTHER");
+    expect(await ids(MO)).toEqual(expect.arrayContaining(["ACT-1", "ACT-OTHER", "ACT-CLUB"]));
+    expect((await call("GET", "/manager/activities/ACT-1", MC)).status).toBe(404);
+    expect((await call("GET", "/manager/activities/ACT-CLUB", MF)).status).toBe(200);
+    expect((await write("PATCH", "/manager/activities/ACT-CLUB", MF, { title: "x" }, 1)).status).toBe(403);
+    expect((await write("PATCH", "/manager/activities/ACT-CLUB", MO, { title: "By office" }, 1)).status).toBe(200);
+    expect((await call("GET", "/manager/activities/ACT-OTHER", MO)).body.data.canManage).toBe(true);
+    expect((await call("POST", "/manager/activities", MC, { title: "No", organizationId: "1" })).status).toBe(403);
+    const org = (email: string) => call("GET", "/manager/reports/activities?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31", email);
+    expect((await org(MF)).body.data.breakdown.map((b: { activityId: string }) => b.activityId)).toContain("ACT-CLUB");
+    expect((await org(MC)).status).toBe(403);
   });
 });

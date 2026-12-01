@@ -24,7 +24,7 @@ function addManagers() {
   updateDb((db) => {
     const manager1 = db.users.find((u) => u.email === M1)!;
     db.users.push({ ...manager1, id: "user-m2", email: "m2@example.invalid" }, { ...manager1, id: "user-m3", email: "m3@example.invalid" });
-    ensureManager(db).members.push({ userId: "user-m2", organizationId: "1" });
+    ensureManager(db).members.push({ userId: "user-m2", organizationId: "1", scopeLevel: "faculty" });
   });
 }
 

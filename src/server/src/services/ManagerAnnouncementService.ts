@@ -1,6 +1,6 @@
 import { NOTICE_TYPES, noticeMessage } from '../helper/activityNotices.ts';
 import { pageParams } from '../helper/adminResponses.ts';
-import type { Activity, Announcement, FieldError, ManagerActivityStore, NotificationOutcome } from '../types/ManagerActivity.ts';
+import type { Activity, ActorScope, Announcement, FieldError, ManagerActivityStore, NotificationOutcome } from '../types/ManagerActivity.ts';
 import type { ActorContext } from './ManagerActivityService.ts';
 
 export const TITLE_MAX = 200;
@@ -35,19 +35,24 @@ export class ManagerAnnouncementService {
 		this.store = store;
 	}
 
-	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity } | { kind: 'not_found' } | { kind: 'forbidden' }> {
+	/**
+	 * Loads the activity and applies the scope rules (D-055). Reads need the owning organization in scope; writes also need the ActivityManage
+	 * link, except for an office manager, whose write is marked `office-override` in the audit row (D-057, D-062).
+	 */
+	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity, actorScope?: ActorScope } | { kind: 'not_found' } | { kind: 'forbidden' }> {
 		const activity = await this.store.find(activityId, actor.actorUserId);
 		if (!activity) return { kind: 'not_found' };
-		const orgs = await this.store.memberOrganizationIds(actor.actorUserId);
-		if (!orgs.includes(activity.organizationId)) {
+		const scope = await this.store.scopeFor(actor.actorUserId);
+		if (!scope.organizationIds.includes(activity.organizationId)) {
 			await this.store.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'not_found' };
 		}
-		if (write && !activity.canManage) {
+		if (write && !activity.canManage && !scope.office) {
 			await this.store.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'forbidden' };
 		}
-		return { kind: 'ok', activity };
+		const actorScope: ActorScope | undefined = write && !activity.canManage && scope.office ? 'office-override' : undefined;
+		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office }, actorScope };
 	}
 
 	async list(activityId: string, query: Record<string, unknown>, actor: ActorContext): Promise<AnnouncementListResult> {
@@ -74,7 +79,7 @@ export class ManagerAnnouncementService {
 		if (errors.length > 0) return { kind: 'invalid', errors };
 		const status = scope.activity.status;
 		if (status !== 'published' && status !== 'ongoing') return { kind: 'unavailable', status };
-		const announcement = await this.store.createAnnouncement({ activityId, actorUserId: actor.actorUserId, title, message });
+		const announcement = await this.store.createAnnouncement({ activityId, actorUserId: actor.actorUserId, title, message, actorScope: scope.actorScope });
 		return { kind: 'ok', announcement, notifications: await this.notify(scope.activity, announcement) };
 	}
 

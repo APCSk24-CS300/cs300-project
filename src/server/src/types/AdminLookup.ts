@@ -10,8 +10,8 @@ export interface AdminSemester {
 	isCurrent: boolean
 }
 
-/** Contract values: the database type `faculty` is exposed as `faculty_unit`. */
-export type OrganizationType = 'club' | 'faculty_unit' | 'department' | 'student_affairs_office';
+/** Contract values, equal to the database values (contract 1.6.0, D-067). */
+export type OrganizationType = 'club' | 'faculty' | 'department' | 'student_affairs_office';
 
 export interface AdminOrganization {
 	id: string,

@@ -264,3 +264,14 @@ Gaps closed (numbering follows the spec; old gaps 08 and 09 were merged into 05 
 New permission `activity.reports.view` (manager only). Not supported by design: editing an announcement, setting the cancellation deadline by hand.
 
 Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /manager/semesters`. The non-admin `GET /activity-categories` and `GET /semesters` are in the contract (1.2.0) but this backend does not serve them (only the `/admin/*` variants exist), and implementing them would collide with the profile group's work, so the manager form gets its own read-only lookups (spec 007 D-035). Total new operations in 1.5.0: 25.
+
+## Version 1.6.0 — organization-tree scope for the manager operations (007, D-055, D-071)
+
+| | |
+|---|---|
+| Feature | Activity Management, scope by the organization hierarchy (`src/specs/007-activity-management`, Phase 8) |
+| Version | 1.5.0 to 1.6.0 (1.5.0 was never pushed or merged, so descriptions and the enum value change in place) |
+| Status | `accepted`, applied in 1.6.0 |
+
+- **Scope wording** of the manager operations (list, create, read, update, publish, transitions, announcements, notification retry, the three reports and exports, `GET /manager/organizations`): scope is the caller's active memberships with a scope level, plus the organizations below a faculty membership, or every organization for an office membership. Writes also need the ActivityManage link, except for an office manager, whose unlinked write is audited with `actorScope: office-override` (D-057, D-062). A department report covers the organization and every organization below it that the scope contains. No request or response field changes in this entry.
+- **Correction row (D-067)**: the `type` enum of `Organization`, `ManagerOrganization` and the `type` query of `GET /admin/organizations` used `faculty_unit`, a mapping of the database value `faculty` made in 1.4.0. It is now `faculty`, the database value. Admin clients that send or compare `faculty_unit` must use `faculty`. References the 1.4.0 entry "API-GAP-ADM-02" and the 1.5.0 entry above.

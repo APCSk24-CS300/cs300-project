@@ -278,3 +278,7 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 | `RequestAssignment` | 3 | All three seeded appeals are assigned to `SEED-MANAGER` by `SEED-ADMIN`; reviewed assignments are closed and the participation correction remains open. |
 
 AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
+
+### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
+
+`activity_schema.sql` also adds `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running it never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.

@@ -44,11 +44,14 @@ export class ManagerReportService {
 		if (errors.length > 0) return { kind: 'invalid', errors };
 
 		const orgs = await this.activities.memberOrganizationIds(actor.actorUserId);
+		let organizationIds: string[] | undefined;
 		if (scope === 'department') {
 			if (!orgs.includes(organizationId!)) {
 				await this.activities.recordDenied(actor.actorUserId, 'Organization', organizationId!, 'report.read');
 				return { kind: 'forbidden' };
 			}
+			// The report covers the organization and every organization below it that the manager's scope contains (D-055).
+			organizationIds = await this.activities.descendantsIn(organizationId!, orgs);
 		} else {
 			const activity = await this.activities.find(activityId!, actor.actorUserId);
 			if (!activity || !orgs.includes(activity.organizationId)) {
@@ -66,7 +69,7 @@ export class ManagerReportService {
 			else if (days > MAX_PERIOD_DAYS) errors.push({ field: 'to', code: 'INVALID_RANGE', message: `Choose a period of at most ${MAX_PERIOD_DAYS} days` });
 		}
 		if (errors.length > 0) return { kind: 'invalid', errors };
-		return { kind: 'ok', query: { scope: scope as ReportQuery['scope'], activityId, organizationId, from: from as string, to: to as string } };
+		return { kind: 'ok', query: { scope: scope as ReportQuery['scope'], activityId, organizationId, organizationIds, from: from as string, to: to as string } };
 	}
 
 	async report(area: ReportArea, raw: Record<string, unknown>, actor: ActorContext): Promise<ReportResult> {

@@ -75,7 +75,7 @@ test('organizations: paginated by name, search, type and isActive filters', asyn
 	assert.deepEqual(second.body.data.items.map((o: any) => o.name), ['Student Affairs Office']);
 	assert.equal(second.body.data.pagination.totalPages, 2);
 	assert.deepEqual((await get('/admin/organizations?search=CLUB', 'admin')).body.data.items.map((o: any) => o.id), ['2', '3']);
-	assert.deepEqual((await get('/admin/organizations?type=faculty_unit', 'admin')).body.data.items.map((o: any) => o.id), ['1']);
+	assert.deepEqual((await get('/admin/organizations?type=faculty', 'admin')).body.data.items.map((o: any) => o.id), ['1']);
 	assert.deepEqual((await get('/admin/organizations?isActive=false', 'admin')).body.data.items.map((o: any) => o.id), ['3']);
 	const none = await get('/admin/organizations?search=zzz', 'admin');
 	assert.deepEqual(none.body.data, { items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 } });

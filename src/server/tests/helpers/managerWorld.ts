@@ -1,5 +1,5 @@
 // In-memory stand-in for the Activity Management stores (specs/007-activity-management), so unit and integration tests run without
-// PostgreSQL. It follows the same rules as the SQL: scope by membership and ActivityManage link, versions, the closed states, the
+// PostgreSQL. It follows the same rules as the SQL: scope by the organization tree (D-055) and the ActivityManage link, versions, the closed states, the
 // capacity reduction with the displaced registrants, notices created after the change, one notification per person per
 // announcement, and an audit entry with every write.
 import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
@@ -8,7 +8,7 @@ import type { ManagerReportStore, ReportQuery } from '../../src/types/ManagerRep
 import type {
 	Activity, ActivityDraft, ActivityPublicStore, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, Displaced, FieldError, ListQuery,
 	ImportLookups, ManagerActivityStore, ManagerFaculty, ManagerImportConfirm, ManagerImportRow, ManagerImportSession, ManagerImportStore, ManagerLookupStore,
-	ManagerOrganization, NoticeInput, SemesterRef, Session, StudentActivityDetail,
+	ManagerOrganization, ManagerScope, ActorScope, NoticeInput, SemesterRef, Session, StudentActivityDetail,
 	TransitionOutcome, UpdateInput, UpdateOutcome
 } from '../../src/types/ManagerActivity.ts';
 import { FakeAdminAccessStore } from './adminFakes.ts';
@@ -21,26 +21,39 @@ interface Rec extends Omit<Activity, 'canManage' | 'confirmedCount' | 'allowedTr
 const SEMESTERS: SemesterRef[] = [
 	{ id: '20261', startsAt: '2026-09-01' }, { id: '20262', startsAt: '2027-02-15' }, { id: '20263', startsAt: '2027-09-01' }
 ];
+/** The organization tree of the fixture (D-055): office 10 > faculty IT 1 > IT Club 3; office 10 > Student Volunteer Network 2; office 10 > faculty B 4 > Club B 5. */
 const ORGS: Record<string, ManagerOrganization> = {
-	'1': { organizationId: '1', name: 'Faculty of Information Technology', type: 'faculty_unit' },
-	'2': { organizationId: '2', name: 'Student Volunteer Network', type: 'club' }
+	'10': { organizationId: '10', name: 'Student Affairs Office', type: 'student_affairs_office' },
+	'1': { organizationId: '1', name: 'Faculty of Information Technology', type: 'faculty' },
+	'3': { organizationId: '3', name: 'IT Club', type: 'club' },
+	'2': { organizationId: '2', name: 'Student Volunteer Network', type: 'club' },
+	'4': { organizationId: '4', name: 'Faculty B', type: 'faculty' },
+	'5': { organizationId: '5', name: 'Club B', type: 'club' }
 };
+const PARENT: Record<string, string | null> = { '10': null, '1': '10', '3': '1', '2': '10', '4': '10', '5': '4' };
+const childrenOf = (id: string): string[] => Object.keys(PARENT).filter(k => PARENT[k] === id);
+const subtree = (id: string): string[] => [id, ...childrenOf(id).flatMap(subtree)];
 const FACULTIES: ManagerFaculty[] = [
 	{ facultyId: 'SEED-FAC-IT', code: 'IT', name: 'Faculty of Information Technology' },
 	{ facultyId: 'SEED-FAC-MCS', code: 'MCS', name: 'Faculty of Mathematics and Computer Science' }
 ];
 
-/** Account ids of the fixture (D-005): M1 linked to ACT-1, M2 in the same department but not linked, M3 with neither, M4 of another department. */
-export const WHO = { m1: 'M1', m2: 'M2', m3: 'M3', m4: 'M4', student: 'S1', otherStudent: 'S2', admin: 'ADMIN' } as const;
+/**
+ * Account ids of the fixture (D-055). M1 is a faculty manager of IT, linked to ACT-1. M2 is also a faculty manager of IT but not linked.
+ * M3 has no membership. M4 is a club manager of the Student Volunteer Network (another organization). MC is the club manager of IT Club,
+ * MF a faculty manager of IT (its faculty contains IT Club), MO the office manager (every organization, no link).
+ */
+export const WHO = { m1: 'M1', m2: 'M2', m3: 'M3', m4: 'M4', mc: 'MC', mf: 'MF', mo: 'MO', student: 'S1', otherStudent: 'S2', admin: 'ADMIN' } as const;
 
 const iso = (s: string) => new Date(s).toISOString();
 
 export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, ActivityPublicStore {
 	activities = new Map<string, Rec>();
-	members: { userId: string, orgId: string }[] = [
-		{ userId: 'M1', orgId: '1' }, { userId: 'M2', orgId: '1' }, { userId: 'M4', orgId: '2' }
+	members: { userId: string, orgId: string, level: 'club' | 'faculty' | 'office' | null, ended?: boolean }[] = [
+		{ userId: 'M1', orgId: '1', level: 'faculty' }, { userId: 'M2', orgId: '1', level: 'faculty' }, { userId: 'M4', orgId: '2', level: 'club' },
+		{ userId: 'MC', orgId: '3', level: 'club' }, { userId: 'MF', orgId: '1', level: 'faculty' }, { userId: 'MO', orgId: '10', level: 'office' }
 	];
-	links = new Set<string>(['M1|ACT-1', 'M1|ACT-2', 'M1|ACT-DRAFT', 'M4|ACT-OTHER']);
+	links = new Set<string>(['M1|ACT-1', 'M1|ACT-2', 'M1|ACT-DRAFT', 'M4|ACT-OTHER', 'MC|ACT-CLUBA']);
 	registrations: WorldRegistration[] = [];
 	follows: { userId: string, activityId: string }[] = [{ userId: 'S1', activityId: 'ACT-1' }];
 	notifications: WorldNotification[] = [];
@@ -71,6 +84,9 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		mk('ACT-ONGOING', '1', 'Running event', 'ongoing');
 		mk('ACT-RESTRICTED', '1', 'IT year 2024 only', 'published', { eligibility: { enrollmentYears: [2024], facultyIds: ['SEED-FAC-IT'] } });
 		mk('ACT-OTHER', '2', 'Other department event', 'published');
+		mk('ACT-CLUBA', '3', 'IT Club meetup', 'published');
+		mk('ACT-CLUBB', '5', 'Club B meetup', 'published');
+		mk('ACT-FACB', '4', 'Faculty B seminar', 'published');
 		mk('ACT-CANCELLED-DRAFT', '1', 'Dropped draft', 'cancelled', { wasPublished: false });
 		let t = 0;
 		const reg = (activityId: string, userId: string, status: WorldRegistration['status']) => w.registrations.push({ id: `R${w.registrations.length + 1}`, activityId, userId, status, registeredAt: ++t, queue: status === 'waitlisted' ? 10 + t : null });
@@ -86,7 +102,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 	accessStore(): FakeAdminAccessStore {
 		const manager = { roles: ['manager' as const], permissions: ['activity.manage', 'activity.reports.view'] };
 		return new FakeAdminAccessStore({
-			M1: manager, M2: manager, M3: manager, M4: manager,
+			M1: manager, M2: manager, M3: manager, M4: manager, MC: manager, MF: manager, MO: manager,
 			S1: { roles: ['student'], permissions: ['registration.create'] }, S2: { roles: ['student'], permissions: ['registration.create'] },
 			ADMIN: { roles: ['administrator'], permissions: ['users.manage', 'roles.manage', 'audit.read', 'criteria.manage', 'reports.view'] }
 		});
@@ -115,7 +131,16 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		(draft.eligibility?.facultyIds ?? []).forEach((f, i) => { if (!FACULTIES.some(x => x.facultyId === f)) out.push({ field: `eligibility.facultyIds[${i}]`, code: 'INVALID_VALUE', message: 'This faculty does not exist' }); });
 		return out;
 	}
-	async memberOrganizationIds(userId: string) { this.guard(); return [...new Set(this.members.filter(m => m.userId === userId).map(m => m.orgId))]; }
+	async scopeFor(userId: string): Promise<ManagerScope> {
+		this.guard();
+		const mine = this.members.filter(m => m.userId === userId && m.level !== null && !m.ended);
+		if (mine.some(m => m.level === 'office')) return { organizationIds: Object.keys(ORGS).sort(), office: true };
+		const ids = new Set<string>();
+		for (const m of mine) for (const id of (m.level === 'faculty' ? subtree(m.orgId) : [m.orgId])) ids.add(id);
+		return { organizationIds: [...ids].sort(), office: false };
+	}
+	async memberOrganizationIds(userId: string) { return (await this.scopeFor(userId)).organizationIds; }
+	async descendantsIn(organizationId: string, allowed: string[]) { this.guard(); return subtree(organizationId).filter(id => allowed.includes(id)).sort(); }
 	async isLinked(userId: string, activityId: string) { this.guard(); return this.links.has(`${userId}|${activityId}`); }
 
 	async list(viewerId: string, organizationIds: string[], q: ListQuery): Promise<{ items: ActivitySummary[], total: number }> {
@@ -203,13 +228,13 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		const after = this.view(rec, viewer);
 		const changed = ['title', 'description', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'eligibility', 'sessions']
 			.filter(k => JSON.stringify((before as any)[k]) !== JSON.stringify((after as any)[k]));
-		this.log(viewer, 'Activity', rec.activityId, 'activity.update', 'Activity edited', Object.fromEntries(changed.map(k => [k, (before as any)[k]])), Object.fromEntries(changed.map(k => [k, (after as any)[k]])));
+		this.log(viewer, 'Activity', rec.activityId, 'activity.update', 'Activity edited', Object.fromEntries(changed.map(k => [k, (before as any)[k]])), { ...Object.fromEntries(changed.map(k => [k, (after as any)[k]])), ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
 		if (displaced.length > 0) this.log(viewer, 'Activity', rec.activityId, 'activity.capacity_reduction_confirmed', 'Capacity reduced below the confirmed count', { capacity: before.capacity, confirmed }, { capacity, displaced });
 		const afterSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
 		return { kind: 'ok', activity: after, displaced, changed, scheduleChanged: beforeSchedule !== afterSchedule };
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome> {
 		this.guard();
 		const rec = this.activities.get(activityId);
 		if (!rec) return { kind: 'not_found' };
@@ -218,7 +243,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		const previous = rec.status;
 		rec.status = to; rec.version += 1; rec.updatedAt = this.tick();
 		if (to === 'published') rec.wasPublished = true;
-		this.log(actorUserId, 'Activity', activityId, to === 'published' ? 'activity.publish' : 'activity.transition', `Status ${previous} to ${to}`, { status: previous }, { status: to });
+		this.log(actorUserId, 'Activity', activityId, to === 'published' ? 'activity.publish' : 'activity.transition', `Status ${previous} to ${to}`, { status: previous }, actorScope ? { status: to, actorScope } : { status: to });
 		return { kind: 'ok', activity: this.view(rec, actorUserId), previous };
 	}
 
@@ -254,12 +279,12 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		this.guard();
 		const a = { announcementId: String(this.announcements.length + 1), activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), publishedAt: this.tick(), authorName: 'Test manager', author: input.actorUserId };
 		this.announcements.push(a);
-		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title });
+		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
 		const { author: _a, ...rest } = a;
 		return rest;
 	}
 
-	async organizations(userId: string) { this.guard(); return [...new Set(this.members.filter(m => m.userId === userId).map(m => m.orgId))].map(id => ORGS[id]!).sort((a, b) => a.name.localeCompare(b.name)); }
+	async organizations(userId: string) { return (await this.scopeFor(userId)).organizationIds.map(id => ORGS[id]!).sort((a, b) => a.name.localeCompare(b.name)); }
 	async faculties() { this.guard(); return FACULTIES.map(f => ({ ...f })); }
 	async categories() { this.guard(); return [{ categoryId: '1', name: 'Academic Workshop' }, { categoryId: '2', name: 'Community Service' }]; }
 	async semesterList() {
@@ -375,7 +400,7 @@ export class ManagerReportFake implements ManagerReportStore {
 		const from = Date.parse(`${q.from}T00:00:00+07:00`);
 		const to = Date.parse(`${q.to}T00:00:00+07:00`) + 24 * 3_600_000;
 		return [...this.world.activities.values()].filter(a => {
-			if (q.scope === 'department' ? a.organizationId !== q.organizationId : a.activityId !== q.activityId) return false;
+			if (q.scope === 'department' ? !(q.organizationIds ?? [q.organizationId]).includes(a.organizationId) : a.activityId !== q.activityId) return false;
 			const anchor = a.sessions.length > 0 ? Math.min(...a.sessions.map(s => Date.parse(s.startsAt))) : a.registrationOpensAt ? Date.parse(a.registrationOpensAt) : Number.NaN;
 			return anchor >= from && anchor < to;
 		}).sort((x, y) => x.title.localeCompare(y.title) || x.activityId.localeCompare(y.activityId));

@@ -61,8 +61,8 @@ test('the registrations CSV has English headers, one row per activity and a TOTA
 test('the activities and training-score CSVs match the screen too', async () => {
 	const activities = csvLines((await file(`/manager/reports/activities/export?${DEPT}&format=csv`, 'M1')).bytes);
 	assert.equal(activities[0], 'activity_id,title,status');
-	assert.equal(activities.length, 1 + 6 + 1);
-	assert.equal(activities[activities.length - 1], 'TOTAL,"6 activities, 6 sessions",');
+	assert.equal(activities.length, 1 + 7 + 1, 'the faculty report includes the club below it (D-055)');
+	assert.equal(activities[activities.length - 1], 'TOTAL,"7 activities, 7 sessions",');
 	const scores = csvLines((await file(`/manager/reports/training-scores/export?${DEPT}&format=csv`, 'M1')).bytes);
 	assert.deepEqual(scores, ['band,students', '0-49,2', '50-64,0', '65-79,0', '80-89,1', '90-100,0', 'TOTAL,3']);
 });

@@ -49,9 +49,9 @@ test('access: 401, a student and an administrator are refused (403), only activi
 test('department: activities, with a status breakdown and a row per activity', async () => {
 	const out = await area('activities');
 	assert.equal(out.status, 200);
-	assert.deepEqual(out.body.data.totals, { activities: 6, sessions: 6 });
-	assert.deepEqual(out.body.data.byStatus, { published: 3, completed: 1, ongoing: 1, cancelled: 1 });
-	assert.equal(out.body.data.breakdown.length, 6);
+	assert.deepEqual(out.body.data.totals, { activities: 7, sessions: 7 }, 'the faculty report includes the club below it (D-055)');
+	assert.deepEqual(out.body.data.byStatus, { published: 4, completed: 1, ongoing: 1, cancelled: 1 });
+	assert.equal(out.body.data.breakdown.length, 7);
 	assert.ok(!out.body.data.breakdown.some((b: any) => b.activityId === 'ACT-DRAFT'), 'a draft without a session or opening time is not in the period');
 	assert.deepEqual(out.body.data.period, { from: '2026-12-01', to: '2026-12-31' });
 	assert.equal(out.body.data.scope, 'department');

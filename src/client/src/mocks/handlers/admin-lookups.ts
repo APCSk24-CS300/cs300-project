@@ -12,7 +12,7 @@ import { withAuth, withFailureSwitch } from "@/mocks/handlers/guards";
  */
 
 type FieldError = { field: string; code: string; message: string };
-const TYPES = ["club", "faculty_unit", "department", "student_affairs_office"];
+const TYPES = ["club", "faculty", "department", "student_affairs_office"];
 
 const guarded = (resolver: Parameters<typeof withAuth>[0]) => withFailureSwitch("listLookups", withAuth(resolver, { requireRole: "administrator" }));
 

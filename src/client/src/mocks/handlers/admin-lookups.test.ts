@@ -35,7 +35,7 @@ describe("lookups (D-021)", () => {
     expect(all.body.data.pagination).toEqual({ page: 1, limit: 10, totalItems: 4, totalPages: 1 });
     expect((await get("/admin/organizations?limit=3&page=2")).body.data.items).toHaveLength(1);
     expect((await get("/admin/organizations?search=CLUB")).body.data.items.map((o: { id: string }) => o.id)).toEqual(["2", "3"]);
-    expect((await get("/admin/organizations?type=faculty_unit")).body.data.items).toHaveLength(1);
+    expect((await get("/admin/organizations?type=faculty")).body.data.items).toHaveLength(1);
     expect((await get("/admin/organizations?isActive=false")).body.data.items.map((o: { id: string }) => o.id)).toEqual(["3"]);
     expect((await get("/admin/organizations?search=zzz")).body.data.items).toEqual([]);
     for (const q of ["page=0", "limit=500", "type=bank", "isActive=maybe"]) {

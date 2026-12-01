@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { canTransition, allowedTransitions } from '../helper/activityRules.ts';
 import type {
-	Activity, ActivityDraft, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, CreateOutcome, Displaced, FieldError, ListQuery,
-	ManagerActivityStore, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome
+	Activity, ActivityDraft, ActivityStatus, ActivitySummary, ActorScope, Announcement, AnnouncementInput, CreateOutcome, Displaced, FieldError, ListQuery,
+	ManagerActivityStore, ManagerScope, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
 
@@ -106,11 +106,44 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		return out;
 	}
 
-	async memberOrganizationIds(userId: string): Promise<string[]> {
+	/**
+	 * Scope from the organization tree (D-055), read on every call. A CLUB membership covers its organization; FACULTY covers it and every
+	 * organization below it; OFFICE covers every organization. A membership without a scope level, or an ended one, grants nothing. The
+	 * recursion joins on the pair (organization, root), so a cycle in the parent links stops instead of looping.
+	 */
+	async scopeFor(userId: string): Promise<ManagerScope> {
+		const { rows: members } = await this.pool.query<{ organization_id: string, scope_level: string }>(
+			`SELECT organization_id::text AS organization_id, scope_level FROM "OrganizationMember"
+			 WHERE user_id = $1 AND scope_level IS NOT NULL AND starts_at <= CURRENT_TIMESTAMP AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)`, [userId]);
+		if (members.length === 0) return { organizationIds: [], office: false };
+		if (members.some(m => m.scope_level === 'office')) {
+			const all = await this.pool.query<{ id: string }>('SELECT organization_id::text AS id FROM "Organization" ORDER BY organization_id');
+			return { organizationIds: all.rows.map(r => r.id), office: true };
+		}
+		const roots = members.map(m => Number(m.organization_id));
+		const wide = members.filter(m => m.scope_level === 'faculty').map(m => Number(m.organization_id));
 		const { rows } = await this.pool.query<{ id: string }>(
-			`SELECT DISTINCT organization_id::text AS id FROM "OrganizationMember"
-			 WHERE user_id = $1 AND starts_at <= CURRENT_TIMESTAMP AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)`, [userId]);
+			`WITH RECURSIVE tree(organization_id, root) AS (
+				SELECT o.organization_id, o.organization_id FROM "Organization" o WHERE o.organization_id = ANY($1::bigint[])
+				UNION
+				SELECT c.organization_id, t.root FROM "Organization" c JOIN tree t ON c.parent_organization_id = t.organization_id
+				WHERE t.root = ANY($2::bigint[])
+			 ) SELECT DISTINCT organization_id::text AS id FROM tree ORDER BY id`, [roots, wide]);
+		return { organizationIds: rows.map(r => r.id), office: false };
+	}
+
+	async descendantsIn(organizationId: string, allowed: string[]): Promise<string[]> {
+		if (!isNumericId(organizationId)) return [];
+		const { rows } = await this.pool.query<{ id: string }>(
+			`WITH RECURSIVE t(id) AS (
+				SELECT organization_id FROM "Organization" WHERE organization_id = $1::bigint
+				UNION SELECT c.organization_id FROM "Organization" c JOIN t ON c.parent_organization_id = t.id
+			 ) SELECT id::text AS id FROM t WHERE id = ANY($2::bigint[]) ORDER BY id`, [Number(organizationId), allowed.filter(isNumericId).map(Number)]);
 		return rows.map(r => r.id);
+	}
+
+	async memberOrganizationIds(userId: string): Promise<string[]> {
+		return (await this.scopeFor(userId)).organizationIds;
 	}
 
 	async isLinked(userId: string, activityId: string): Promise<boolean> {
@@ -294,7 +327,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 
 			const after = (await this.load(client, activityId, actorUserId))!;
 			const d = diff(before, after);
-			await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.update', reason: 'Activity edited', before: d.before, after: d.after });
+			await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.update', reason: 'Activity edited', before: d.before, after: input.actorScope ? { ...d.after, actorScope: input.actorScope } : d.after });
 			if (displaced.length > 0) {
 				await writeAudit(client, {
 					actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.capacity_reduction_confirmed', reason: 'Capacity reduced below the confirmed count',
@@ -308,7 +341,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		});
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome> {
 		return withTransaction(this.pool, async (client): Promise<TransitionOutcome> => {
 			const before = await this.load(client, activityId, actorUserId, true);
 			if (!before) return { kind: 'not_found' };
@@ -318,7 +351,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const after = (await this.load(client, activityId, actorUserId))!;
 			await writeAudit(client, {
 				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to }
+				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: actorScope ? { status: to, actorScope } : { status: to }
 			});
 			return { kind: 'ok', activity: after, previous: before.status };
 		});
@@ -386,7 +419,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const row = rows[0]!;
 			await writeAudit(client, {
 				actorUserId: input.actorUserId, entityType: 'ActivityAnnouncement', entityId: row.id, action: 'announcement.publish', reason: 'Announcement published',
-				after: { activityId: input.activityId, title: input.title.trim() }
+				after: input.actorScope ? { activityId: input.activityId, title: input.title.trim(), actorScope: input.actorScope } : { activityId: input.activityId, title: input.title.trim() }
 			});
 			return { announcementId: row.id, activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), publishedAt: row.published_at.toISOString(), authorName: null };
 		});

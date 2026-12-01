@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
-import { ensureManager, type MockActivity, type MockManager, type MockSession } from "@/mocks/db/manager-activities";
+import { ensureManager, scopeOf, type MockActivity, type MockManager, type MockSession } from "@/mocks/db/manager-activities";
 import { readDb, writeDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -31,7 +31,9 @@ function problem(status: number, code: string, message: string, extra: Record<st
   return new Response(JSON.stringify({ success: false, code, message, ...extra }), { status, headers: { "Content-Type": "application/json", ...headers } });
 }
 
-const memberOrgs = (m: MockManager, userId: string) => [...new Set(m.members.filter((x) => x.userId === userId).map((x) => x.organizationId))];
+/** The organizations in the manager's scope (D-055). */
+const memberOrgs = (m: MockManager, userId: string) => scopeOf(m, userId).organizationIds;
+const isOffice = (m: MockManager, userId: string) => scopeOf(m, userId).office;
 const confirmedOf = (m: MockManager, activityId: string) => m.registrations.filter((r) => r.activityId === activityId && r.status === "confirmed").length;
 const orgName = (id: string) => MOCK_ORGANIZATIONS.find((o) => o.id === id)?.name ?? `Organization ${id}`;
 
@@ -42,7 +44,7 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
   return {
     ...rest,
     confirmedCount: confirmedOf(m, a.activityId),
-    canManage: m.links.includes(`${viewerId}|${a.activityId}`),
+    canManage: m.links.includes(`${viewerId}|${a.activityId}`) || isOffice(m, viewerId),
     allowedTransitions: allowedTransitions(a.status),
   };
 }
@@ -74,7 +76,7 @@ function scoped(db: MockDb, activityId: string, userId: string, write: boolean):
   const activity = m.activities.find((a) => a.activityId === activityId);
   if (!activity) return { kind: "res", response: fail(404, "NOT_FOUND", "This activity does not exist") };
   if (!memberOrgs(m, userId).includes(activity.organizationId)) return { kind: "res", response: fail(404, "NOT_FOUND", "This activity does not exist") };
-  if (write && !m.links.includes(`${userId}|${activityId}`)) return { kind: "res", response: forbidden() };
+  if (write && !m.links.includes(`${userId}|${activityId}`) && !isOffice(m, userId)) return { kind: "res", response: forbidden() };
   return { kind: "ok", activity };
 }
 
@@ -144,7 +146,7 @@ export const managerActivityHandlers = [
     const items = rows.slice((page - 1) * limit, page * limit).map((a) => ({
       activityId: a.activityId, title: a.title, status: a.status, organizationId: a.organizationId, organizationName: orgName(a.organizationId), startsAt: a.sessions[0]?.startsAt ?? null,
       registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt, capacity: a.capacity, confirmedCount: confirmedOf(m, a.activityId),
-      canManage: m.links.includes(`${user.id}|${a.activityId}`), version: a.version,
+      canManage: m.links.includes(`${user.id}|${a.activityId}`) || isOffice(m, user.id), version: a.version,
     }));
     return ok({ items, pagination: { page, limit, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit)) } });
   })),
@@ -310,7 +312,7 @@ export const managerActivityHandlers = [
   http.get(apiUrl("/manager/organizations"), guarded("listManagerActivities", async (_info, { user, db }: AuthContext) => {
     await delay();
     const m = ensureManager(db);
-    const items = memberOrgs(m, user.id).map((id) => ({ organizationId: id, name: orgName(id), type: MOCK_ORGANIZATIONS.find((o) => o.id === id)?.type ?? "department" }))
+    const items = memberOrgs(m, user.id).filter((id) => MOCK_ORGANIZATIONS.find((o) => o.id === id)?.isActive !== false).map((id) => ({ organizationId: id, name: orgName(id), type: MOCK_ORGANIZATIONS.find((o) => o.id === id)?.type ?? "department" }))
       .sort((a, b) => a.name.localeCompare(b.name));
     return ok({ items });
   })),

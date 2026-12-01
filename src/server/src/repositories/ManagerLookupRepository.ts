@@ -1,8 +1,7 @@
 import type { Pool } from 'pg';
 import type { ManagerCategory, ManagerFaculty, ManagerLookupStore, ManagerOrganization, ManagerSemester } from '../types/ManagerActivity.ts';
 import { semesterName } from './AdminLookupRepository.ts';
-
-const TYPE_OUT: Record<string, ManagerOrganization['type']> = { club: 'club', faculty: 'faculty_unit', department: 'department', student_affairs_office: 'student_affairs_office' };
+import { ManagerActivityRepository } from './ManagerActivityRepository.ts';
 
 /** Read-only lookups for the manager forms (UC-18, UC-20): the caller's own organizations, and the faculties for eligibility. */
 export class ManagerLookupRepository implements ManagerLookupStore {
@@ -12,13 +11,14 @@ export class ManagerLookupRepository implements ManagerLookupStore {
 		this.pool = pool;
 	}
 
+	/** Every active organization in the caller's scope (D-055): own memberships and the organizations below them. */
 	async organizations(userId: string): Promise<ManagerOrganization[]> {
+		const ids = (await new ManagerActivityRepository(this.pool).scopeFor(userId)).organizationIds.map(Number);
+		if (ids.length === 0) return [];
 		const { rows } = await this.pool.query<{ id: string, name: string, type: string }>(
-			`SELECT DISTINCT o.organization_id::text AS id, o.name, o.type FROM "Organization" o
-			 JOIN "OrganizationMember" m ON m.organization_id = o.organization_id
-			 WHERE m.user_id = $1 AND m.starts_at <= CURRENT_TIMESTAMP AND (m.ends_at IS NULL OR m.ends_at > CURRENT_TIMESTAMP) AND o.is_active = TRUE
-			 ORDER BY o.name, id`, [userId]);
-		return rows.map(r => ({ organizationId: r.id, name: r.name, type: TYPE_OUT[r.type] ?? 'department' }));
+			`SELECT o.organization_id::text AS id, o.name, o.type FROM "Organization" o
+			 WHERE o.organization_id = ANY($1::bigint[]) AND o.is_active = TRUE ORDER BY o.name, id`, [ids]);
+		return rows.map(r => ({ organizationId: r.id, name: r.name, type: r.type as ManagerOrganization['type'] }));
 	}
 
 	async categories(): Promise<ManagerCategory[]> {

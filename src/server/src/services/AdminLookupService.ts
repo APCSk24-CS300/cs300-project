@@ -2,7 +2,7 @@ import type { FieldError } from '../helper/adminResponses.ts';
 import { pageParams } from '../helper/adminResponses.ts';
 import type { AdminLookupStore, AdminOrganization, AdminSemester, OrganizationQuery, OrganizationType } from '../types/AdminLookup.ts';
 
-const TYPES: readonly OrganizationType[] = ['club', 'faculty_unit', 'department', 'student_affairs_office'];
+const TYPES: readonly OrganizationType[] = ['club', 'faculty', 'department', 'student_affairs_office'];
 
 export type OrganizationQueryOutcome = { kind: 'ok', query: OrganizationQuery } | { kind: 'invalid', errors: FieldError[] };
 

@@ -130,4 +130,52 @@ END $$;
 -- the activity's writes. Do not insert an ActivityManage row for either.
 -- ---------------------------------------------------------------------------------------------------------------
 
-ROLLBACK;
+ROLLBACK;-- 7. Organization hierarchy and scope level (D-053, D-054, D-082).
+DO $$
+DECLARE o BIGINT; bad TEXT;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Organization' AND column_name = 'parent_organization_id') THEN
+        RAISE EXCEPTION 'Organization.parent_organization_id is missing';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'OrganizationMember' AND column_name = 'scope_level') THEN
+        RAISE EXCEPTION 'OrganizationMember.scope_level is missing';
+    END IF;
+
+    -- an organization cannot be its own parent
+    SELECT organization_id INTO o FROM "Organization" ORDER BY organization_id LIMIT 1;
+    BEGIN
+        UPDATE "Organization" SET parent_organization_id = organization_id WHERE organization_id = o;
+        RAISE EXCEPTION 'An organization became its own parent';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- a scope level outside club, faculty, office is refused
+    BEGIN
+        UPDATE "OrganizationMember" SET scope_level = 'department' WHERE membership_id = (SELECT min(membership_id) FROM "OrganizationMember");
+        IF FOUND THEN RAISE EXCEPTION 'A bad scope level was accepted'; END IF;
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- seed parents: the office has none; the seeded faculty, clubs and department have one
+    IF EXISTS (SELECT 1 FROM "Organization" WHERE type = 'student_affairs_office' AND parent_organization_id IS NOT NULL) THEN
+        RAISE EXCEPTION 'The Student Affairs Office must have no parent';
+    END IF;
+    SELECT string_agg(name, ', ') INTO bad FROM "Organization"
+    WHERE parent_organization_id IS NULL
+      AND name IN ('Computer Science Club', 'Robotics and AI Club', 'Career Services Center', 'Student Union', 'Photography Club',
+                   'Faculty of Mathematics and Computer Science');
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'Seed organizations without a parent: %', bad; END IF;
+    IF (SELECT p.name FROM "Organization" c JOIN "Organization" p ON p.organization_id = c.parent_organization_id WHERE c.name = 'Computer Science Club')
+       IS DISTINCT FROM 'Faculty of Mathematics and Computer Science' THEN
+        RAISE EXCEPTION 'Computer Science Club must be under the Faculty of Mathematics and Computer Science';
+    END IF;
+
+    -- back-fill: no active manager membership is left without a scope level
+    IF EXISTS (SELECT 1 FROM "OrganizationMember" m
+               WHERE m.scope_level IS NULL AND m.ends_at IS NULL
+                 AND EXISTS (SELECT 1 FROM "UserRole" ur JOIN "Role" r ON r.role_id = ur.role_id WHERE ur.user_id = m.user_id AND r.code = 'manager')) THEN
+        RAISE EXCEPTION 'An active manager membership has no scope level';
+    END IF;
+END $$;
+
+

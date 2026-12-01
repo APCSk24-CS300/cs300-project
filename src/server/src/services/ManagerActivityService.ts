@@ -2,7 +2,7 @@ import { allowedTransitions, computeCancellationDeadline, publishReadiness, vali
 import { NOTICE_TYPES, noticeMessage, type NoticeType } from '../helper/activityNotices.ts';
 import { pageParams } from '../helper/adminResponses.ts';
 import type {
-	Activity, ActivityDraft, ActivityStatus, ActivitySummary, FieldError, ManagerActivityStore, NotificationOutcome, RuleContext
+	Activity, ActivityDraft, ActivityStatus, ActivitySummary, ActorScope, FieldError, ManagerActivityStore, NotificationOutcome, RuleContext
 } from '../types/ManagerActivity.ts';
 import { DRAFT_FIELDS } from '../types/ManagerActivity.ts';
 
@@ -47,7 +47,7 @@ function toDraft(a: Activity): ActivityDraft {
 
 /**
  * Manager activities (UC-18). Check order after the middleware chain (method, token, account, permission, content type): scope
- * (404 outside the manager's organizations, 403 for a member who is not linked through ActivityManage), validation, state.
+ * (404 outside the manager's scope in the organization tree, 403 for a write without the ActivityManage link unless the manager is the office, D-055), validation, state.
  * Every refusal after authentication is audited. Notices run after the change is committed and can fail without undoing it (D-008).
  */
 export class ManagerActivityService {
@@ -61,20 +61,24 @@ export class ManagerActivityService {
 		return { semesters: await this.store.semesters() };
 	}
 
-	/** Loads the activity and applies the scope rules. `write` also needs the ActivityManage link. */
-	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity } | { kind: 'not_found' } | { kind: 'forbidden' }> {
+	/**
+	 * Loads the activity and applies the scope rules (D-055). Reads need the owning organization in scope; writes also need the ActivityManage
+	 * link, except for an office manager, whose write is marked `office-override` in the audit row (D-057, D-062).
+	 */
+	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity, actorScope?: ActorScope } | { kind: 'not_found' } | { kind: 'forbidden' }> {
 		const activity = await this.store.find(activityId, actor.actorUserId);
 		if (!activity) return { kind: 'not_found' };
-		const orgs = await this.store.memberOrganizationIds(actor.actorUserId);
-		if (!orgs.includes(activity.organizationId)) {
+		const scope = await this.store.scopeFor(actor.actorUserId);
+		if (!scope.organizationIds.includes(activity.organizationId)) {
 			await this.store.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'not_found' };
 		}
-		if (write && !activity.canManage) {
+		if (write && !activity.canManage && !scope.office) {
 			await this.store.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'forbidden' };
 		}
-		return { kind: 'ok', activity };
+		const actorScope: ActorScope | undefined = write && !activity.canManage && scope.office ? 'office-override' : undefined;
+		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office }, actorScope };
 	}
 
 	async list(query: Record<string, unknown>, actor: ActorContext): Promise<ListResult> {
@@ -87,10 +91,11 @@ export class ManagerActivityService {
 		const organizationId = typeof query.organizationId === 'string' && query.organizationId !== '' ? query.organizationId : undefined;
 		const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : undefined;
 		if (errors.length > 0 || 'errors' in paging) return { kind: 'invalid', errors };
-		const orgs = await this.store.memberOrganizationIds(actor.actorUserId);
-		const wanted = organizationId ? orgs.filter(o => o === organizationId) : orgs;
+		const scope = await this.store.scopeFor(actor.actorUserId);
+		const wanted = organizationId ? scope.organizationIds.filter(o => o === organizationId) : scope.organizationIds;
 		const out = await this.store.list(actor.actorUserId, wanted, { page: paging.page, limit: paging.limit, status: status as ActivityStatus | undefined, organizationId, q: q || undefined });
-		return { kind: 'ok', items: out.items, total: out.total, page: paging.page, limit: paging.limit };
+		const items = scope.office ? out.items.map(i => ({ ...i, canManage: true })) : out.items;
+		return { kind: 'ok', items, total: out.total, page: paging.page, limit: paging.limit };
 	}
 
 	async get(activityId: string, actor: ActorContext): Promise<GetResult> {
@@ -145,7 +150,7 @@ export class ManagerActivityService {
 		const sessionsForDeadline = (merged.sessions ?? []);
 		const out = await this.store.update({
 			activityId, expectedVersion: version, actorUserId: actor.actorUserId, next: known as ActivityDraft,
-			deadline: computeCancellationDeadline(sessionsForDeadline), confirmCapacityReduction: confirm
+			deadline: computeCancellationDeadline(sessionsForDeadline), confirmCapacityReduction: confirm, actorScope: scope.actorScope
 		});
 		switch (out.kind) {
 			case 'not_found': return { kind: 'not_found' };
@@ -174,7 +179,7 @@ export class ManagerActivityService {
 		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
 		const errors = publishReadiness(toDraft(current) as ActivityDraft & Record<string, unknown>, await this.context());
 		if (errors.length > 0) return { kind: 'not_publishable', errors };
-		const out = await this.store.transition(activityId, 'published', version, actor.actorUserId);
+		const out = await this.store.transition(activityId, 'published', version, actor.actorUserId, scope.actorScope);
 		return this.afterTransition(out, activityId);
 	}
 
@@ -187,7 +192,7 @@ export class ManagerActivityService {
 		}
 		const status = scope.activity.status;
 		if (status === 'completed' || status === 'cancelled') return { kind: 'closed', status };
-		const out = await this.store.transition(activityId, to as ActivityStatus, version, actor.actorUserId);
+		const out = await this.store.transition(activityId, to as ActivityStatus, version, actor.actorUserId, scope.actorScope);
 		const result = await this.afterTransition(out, activityId);
 		// A cancellation of an activity that people may have joined is announced to them (D-028); other moves send nothing.
 		if (result.kind === 'ok' && to === 'cancelled' && out.kind === 'ok' && out.previous !== 'draft') {

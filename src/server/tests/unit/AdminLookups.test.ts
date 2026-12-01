@@ -38,15 +38,15 @@ test('the repository only reads, binds every value, maps the database type and t
 	const repo = new AdminLookupRepository(pool);
 	const semesters = await repo.listSemesters();
 	assert.deepEqual(semesters[0], { semesterId: '20261', code: '12026', name: 'Semester 1, 2026-2027', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true });
-	const orgs = await repo.listOrganizations({ search: "x'; DROP TABLE", type: 'faculty_unit', isActive: true, page: 3, limit: 5 });
-	assert.deepEqual(orgs, { items: [{ id: '7', name: 'Faculty of IT', type: 'faculty_unit', isActive: true }], totalItems: 1 });
+	const orgs = await repo.listOrganizations({ search: "x'; DROP TABLE", type: 'faculty', isActive: true, page: 3, limit: 5 });
+	assert.deepEqual(orgs, { items: [{ id: '7', name: 'Faculty of IT', type: 'faculty', isActive: true }], totalItems: 1 });
 	for (const c of calls) {
 		assert.match(c.sql.trim(), /^SELECT\b/i);
 		assert.ok(!/\b(INSERT|UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i.test(c.sql), c.sql);
 		assert.ok(!c.sql.includes('DROP TABLE') && !c.sql.includes('faculty'), 'values are bound, not written into the SQL');
 	}
 	const page = calls.find(c => c.sql.includes('LIMIT'))!;
-	assert.ok(page.params.includes('faculty'), 'faculty_unit is stored as faculty');
+	assert.ok(page.params.includes('faculty'), 'the type filter is the database value');
 	assert.ok(page.params.includes(5) && page.params.includes(10), 'limit 5 and offset 10');
 	await assert.rejects(new AdminLookupRepository({ query: async () => { throw new Error('connection lost'); } } as any).listSemesters(), /connection lost/);
 });

@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { ensureManager, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
+import { ensureManager, scopeOf, subtree, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
 import type { MockDb } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
 import { toCsv } from "@/mocks/utils/csv-write";
@@ -15,7 +15,7 @@ import { apiUrl } from "@/mocks/utils/shape";
  */
 
 type Area = "activities" | "registrations" | "training-scores";
-interface Query { scope: "activity" | "department"; activityId?: string; organizationId?: string; from: string; to: string }
+interface Query { scope: "activity" | "department"; activityId?: string; organizationId?: string; organizationIds?: string[]; from: string; to: string }
 type FieldError = { field: string; code: string; message: string };
 
 const DAY = 24 * 3_600_000;
@@ -35,9 +35,11 @@ function resolve(db: MockDb, userId: string, raw: URLSearchParams): { ok: true; 
   if (scope === "activity" && !activityId) errors.push({ field: "activityId", code: "REQUIRED", message: "Choose the activity" });
   if (scope === "department" && !organizationId) errors.push({ field: "organizationId", code: "REQUIRED", message: "Choose the department" });
   if (errors.length > 0) return { ok: false, response: fail(400, "VALIDATION_FAILED", "Validation failed", errors) };
-  const orgs = m.members.filter((x) => x.userId === userId).map((x) => x.organizationId);
+  const orgs = scopeOf(m, userId).organizationIds;
+  let organizationIds: string[] | undefined;
   if (scope === "department") {
     if (!orgs.includes(organizationId!)) return { ok: false, response: fail(403, "FORBIDDEN", "You do not have permission to perform this operation.") };
+    organizationIds = subtree(organizationId!).filter((id) => orgs.includes(id));
   } else {
     const a = m.activities.find((x) => x.activityId === activityId);
     if (!a || !orgs.includes(a.organizationId)) return { ok: false, response: fail(404, "NOT_FOUND", "This activity does not exist") };
@@ -52,7 +54,7 @@ function resolve(db: MockDb, userId: string, raw: URLSearchParams): { ok: true; 
     else if (days > 366) errors.push({ field: "to", code: "INVALID_RANGE", message: "Choose a period of at most 366 days" });
   }
   if (errors.length > 0) return { ok: false, response: fail(400, "VALIDATION_FAILED", "Validation failed", errors) };
-  return { ok: true, q: { scope: scope as Query["scope"], activityId, organizationId, from: from as string, to: to as string } };
+  return { ok: true, q: { scope: scope as Query["scope"], activityId, organizationId, organizationIds, from: from as string, to: to as string } };
 }
 
 function inPeriod(m: MockManager, q: Query): MockActivity[] {
@@ -60,7 +62,7 @@ function inPeriod(m: MockManager, q: Query): MockActivity[] {
   const to = Date.parse(`${q.to}T00:00:00+07:00`) + DAY;
   return m.activities
     .filter((a) => {
-      if (q.scope === "department" ? a.organizationId !== q.organizationId : a.activityId !== q.activityId) return false;
+      if (q.scope === "department" ? !(q.organizationIds ?? [q.organizationId]).includes(a.organizationId) : a.activityId !== q.activityId) return false;
       const anchor = a.sessions.length > 0 ? Math.min(...a.sessions.map((s) => Date.parse(s.startsAt))) : a.registrationOpensAt ? Date.parse(a.registrationOpensAt) : Number.NaN;
       return anchor >= from && anchor < to;
     })

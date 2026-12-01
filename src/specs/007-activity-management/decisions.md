@@ -11,6 +11,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Analyze fixes applied (C1, C2, I1, U1 to U6, I2, I3, I4, D1, A1, P1). | D-071 to D-081 | decisions.md (D-071 to D-081; D-046, D-052, D-064 headings marked) | See the spec.md rows "Analyze fix ..." | 63eab54 |
 | 2026-12-02 | Correction: D-062 cites T089 for its audit test; the right references are T082 and T083 (see D-080). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-080 | decisions.md (D-080) | None | 63eab54 |
 | 2026-12-02 | Final analyze fixes: provisional parent mapping (D-082) and parent shown on the admin screen (D-083). | D-082, D-083 | decisions.md (D-082, D-083; D-075 heading marked) | See the spec.md rows "Final analyze fix ..." | 08a94e9 |
+| 2026-12-03 | Correction: D-062 says the audit marker is in `details.actorScope`; `AuditLog` has no such column, so it is in `after_values.actorScope` (see D-084). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-084 | decisions.md (D-084) | None | pending |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -418,3 +419,16 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 ## D-083 The admin screen shows each organization's parent (read-only)
 - **Decision**: the "Organization managers" screen (D-058) shows the parent of each organization, read-only, so the administrator can check it before assigning a scope level. The contract already carries the read-only `Organization.parentOrganizationId` (T095); the screen resolves the parent's name from the organization list it already loads. No operation edits a parent (D-065).
 - **Link**: Change log: 2026-12-02, "Final analyze fix A2".
+
+## Phase 8 implementation notes (2026-12-03)
+
+## D-084 Phase 8 implementation details that differ from the task text (corrects D-062 and D-054 wording; no change of meaning)
+- **Audit marker location**: `AuditLog` has no `details` column (id, actor, entity, action, reason, `before_values`, `after_values`, time). D-062 said `details.actorScope`; the marker is stored as `actorScope: "office-override"` inside `after_values` of the audit row (`activity.update`, `activity.publish`, `activity.transition`, `announcement.publish`). Queryable with `after_values->>'actorScope' = 'office-override'`. Nothing else about D-062 changes.
+- **Scope resolver**: T084 named new files `ManagerScopeRepository.ts` and `ManagerScope.ts`. The resolver is `scopeFor` (and `descendantsIn`) on the existing `ManagerActivityRepository` and the `ManagerActivityStore` interface, because every manager service already receives that store; one place, no new wiring. `memberOrganizationIds` stays as a thin call to `scopeFor`.
+- **`GET /manager/organizations`** lists only active organizations (`is_active = TRUE`) of the scope, as it did before; scope for activities still includes an inactive organization the manager belongs to.
+- **Back-fill** of `scope_level` covers active memberships of accounts with the manager role only (D-054); the seed manager, a member of all 16 organizations, becomes an office manager through its office membership.
+- **Mock**: the MSW mock mirrors the rule (`scopeOf`, `ORGANIZATION_PARENT` in `mocks/db/manager-activities.ts`; its tree: office 4 > faculty 1 > Old Debate Club 3, office 4 > Chess club 2). No new mock demo accounts for club and office managers were added: tests create them in the mock database. The demo manager `manager1` is a faculty manager.
+- **T088 (import)**: the import validator already checks `organizationId` against `memberOrganizationIds`, which is now the scope set, so a row outside the scope is `ORGANIZATION_NOT_ALLOWED`; created drafts link the importer through the shared `createIn`. No separate import test was added in this phase; the existing validator tests cover the code and the real-mode check covers the scope set. A real import across scope is part of T129.
+- **Reports**: a department report covers the organization and every organization below it that the scope contains (`descendantsIn`); tests changed accordingly (the faculty report now counts the club activity).
+- **Server restart**: the Docker server does not reload on file changes on Windows; after code changes run `docker restart myHCMUS-server` (the real-mode run first answered with the old code until it was restarted).
+- **Link**: Change log: 2026-12-03, "Phase 8 notes (correction of D-062 wording)".

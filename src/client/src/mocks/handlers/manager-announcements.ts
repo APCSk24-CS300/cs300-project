@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { ensureManager, type MockAnnouncement } from "@/mocks/db/manager-activities";
+import { ensureManager, scopeOf, type MockAnnouncement } from "@/mocks/db/manager-activities";
 import { writeDb } from "@/mocks/db/store";
 import type { MockDb, OperationName } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -20,8 +20,9 @@ type Scope = { ok: true; title: string; status: string } | { ok: false; response
 function scope(db: MockDb, activityId: string, userId: string, write: boolean): Scope {
   const m = ensureManager(db);
   const a = m.activities.find((x) => x.activityId === activityId);
-  if (!a || !m.members.some((x) => x.userId === userId && x.organizationId === a.organizationId)) return { ok: false, response: fail(404, "NOT_FOUND", "This activity does not exist") };
-  if (write && !m.links.includes(`${userId}|${activityId}`)) return { ok: false, response: fail(403, "FORBIDDEN", "You do not have permission to perform this operation.") };
+  const { organizationIds, office } = scopeOf(m, userId);
+  if (!a || !organizationIds.includes(a.organizationId)) return { ok: false, response: fail(404, "NOT_FOUND", "This activity does not exist") };
+  if (write && !m.links.includes(`${userId}|${activityId}`) && !office) return { ok: false, response: fail(403, "FORBIDDEN", "You do not have permission to perform this operation.") };
   return { ok: true, title: a.title, status: a.status };
 }
 

@@ -67,7 +67,7 @@ describe("manager activity import mock (UC-18 A11)", () => {
     updateDb((db) => {
       const manager1 = db.users.find((u) => u.email === M1)!;
       db.users.push({ ...manager1, id: "user-m2", email: "m2@example.invalid" });
-      ensureManager(db).members.push({ userId: "user-m2", organizationId: "1" });
+      ensureManager(db).members.push({ userId: "user-m2", organizationId: "1", scopeLevel: "faculty" });
     });
     const session = (await upload(M1, "activities", "import-vectors.csv")).body.data;
     for (const [method, p] of [["GET", `/manager/imports/${session.id}`], ["POST", `/manager/imports/${session.id}/confirm`], ["DELETE", `/manager/imports/${session.id}`]] as const) {

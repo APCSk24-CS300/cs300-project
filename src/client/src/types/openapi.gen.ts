@@ -852,13 +852,13 @@ export interface paths {
         };
         /**
          * List the activities of the managers organizations
-         * @description UC-18. Requires `activity.manage`. Returns activities of every organization where the caller has an active membership, newest first; `canManage` is true when the caller is linked to the activity through ActivityManage. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18. Requires `activity.manage`. Returns activities of every organization in the caller's scope, newest first. Scope is derived from the database on every request: an active membership with a scope level covers its organization (`club`), that organization and everything below it (`faculty`), or every organization (`office`). `canManage` is true when the caller is linked to the activity through ActivityManage or has an office scope. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         get: operations["listManagerActivities"];
         put?: never;
         /**
          * Create an activity draft
-         * @description UC-18 steps 2-4. Requires `activity.manage`. Creates a Draft in an organization where the caller has an active membership and links the caller in ActivityManage, in one transaction, with an audit entry. The cancellation deadline is calculated by the server (BR-REG-19) and cannot be sent. Draft fields are validated (UC-18 A3); publication readiness is checked later. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18 steps 2-4. Requires `activity.manage`. Creates a Draft in an organization in the caller's scope (403 otherwise) and links the caller in ActivityManage, in one transaction, with an audit entry. The cancellation deadline is calculated by the server (BR-REG-19) and cannot be sent. Draft fields are validated (UC-18 A3); publication readiness is checked later. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["createManagerActivity"];
         delete?: never;
@@ -876,7 +876,7 @@ export interface paths {
         };
         /**
          * Get an activity
-         * @description UC-18. Requires `activity.manage`. Any member of the activity's organization may read it; Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18. Requires `activity.manage`. Any manager whose scope contains the activity's organization may read it; Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         get: operations["getManagerActivity"];
         put?: never;
@@ -886,7 +886,7 @@ export interface paths {
         head?: never;
         /**
          * Edit an activity
-         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage. Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         patch: operations["updateManagerActivity"];
         trace?: never;
@@ -902,7 +902,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an activity
-         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage. Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["publishManagerActivity"];
         delete?: never;
@@ -922,7 +922,7 @@ export interface paths {
         put?: never;
         /**
          * Move an activity to another lifecycle state
-         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage. Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["transitionManagerActivity"];
         delete?: never;
@@ -940,13 +940,13 @@ export interface paths {
         };
         /**
          * List the announcements of an activity
-         * @description UC-19. Requires `activity.manage`; members of the organization may read. Newest first. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-19. Requires `activity.manage`; managers whose scope contains the organization may read. Newest first. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         get: operations["listManagerAnnouncements"];
         put?: never;
         /**
          * Publish an announcement
-         * @description UC-19. Requires `activity.manage` and a link through ActivityManage (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["createManagerAnnouncement"];
         delete?: never;
@@ -966,7 +966,7 @@ export interface paths {
         put?: never;
         /**
          * Retry the notifications of an announcement
-         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage. Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity is in an organization the caller does not belong to, 403 when the caller is a member but not linked to the activity through ActivityManage), validation, state.
+         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["retryManagerAnnouncementNotifications"];
         delete?: never;
@@ -984,7 +984,7 @@ export interface paths {
         };
         /**
          * Activities report for a manager
-         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
          */
         get: operations["getManagerActivitiesReport"];
         put?: never;
@@ -1004,7 +1004,7 @@ export interface paths {
         };
         /**
          * Registrations, attendance and participation report for a manager
-         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
          */
         get: operations["getManagerRegistrationsReport"];
         put?: never;
@@ -1024,7 +1024,7 @@ export interface paths {
         };
         /**
          * Training-score distribution report for a manager
-         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the caller must be linked to the activity through ActivityManage or be a member of its organization; another organization gives 404); scope `department` needs `organizationId` (an active membership, else 403). `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
          */
         get: operations["getManagerTrainingScoresReport"];
         put?: never;
@@ -1104,7 +1104,7 @@ export interface paths {
         };
         /**
          * List the manager's organizations
-         * @description UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Only organizations where the caller has an active membership; a manager with none gets an empty list.
+         * @description UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Every active organization in the caller's scope (own memberships with a scope level, plus the organizations below a faculty or an office membership; an office membership covers every organization); a manager with none gets an empty list.
          */
         get: operations["listManagerOrganizations"];
         put?: never;
@@ -1700,7 +1700,7 @@ export interface components {
             id?: string;
             name?: string;
             /** @enum {string} */
-            type?: "club" | "faculty_unit" | "department" | "student_affairs_office";
+            type?: "club" | "faculty" | "department" | "student_affairs_office";
             isActive?: boolean;
         };
         OrganizationMembership: {
@@ -2116,7 +2116,7 @@ export interface components {
             organizationId: string;
             name: string;
             /** @enum {string} */
-            type: "club" | "faculty_unit" | "department" | "student_affairs_office";
+            type: "club" | "faculty" | "department" | "student_affairs_office";
         };
         ManagerOrganizationListResponse: {
             /** @example true */
@@ -3478,7 +3478,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                type?: "club" | "faculty_unit" | "department" | "student_affairs_office";
+                type?: "club" | "faculty" | "department" | "student_affairs_office";
                 isActive?: boolean;
                 page?: components["parameters"]["Page"];
                 limit?: components["parameters"]["Limit"];

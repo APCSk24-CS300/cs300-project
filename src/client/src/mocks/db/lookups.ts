@@ -13,7 +13,7 @@ export interface MockSemester {
 export interface MockOrganization {
   id: string;
   name: string;
-  type: "club" | "faculty_unit" | "department" | "student_affairs_office";
+  type: "club" | "faculty" | "department" | "student_affairs_office";
   isActive: boolean;
 }
 
@@ -23,7 +23,7 @@ export const MOCK_SEMESTERS: MockSemester[] = [
 ];
 
 export const MOCK_ORGANIZATIONS: MockOrganization[] = [
-  { id: "1", name: "Faculty of IT", type: "faculty_unit", isActive: true },
+  { id: "1", name: "Faculty of IT", type: "faculty", isActive: true },
   { id: "2", name: "Chess club", type: "club", isActive: true },
   { id: "3", name: "Old Debate Club", type: "club", isActive: false },
   { id: "4", name: "Student Affairs Office", type: "student_affairs_office", isActive: true },

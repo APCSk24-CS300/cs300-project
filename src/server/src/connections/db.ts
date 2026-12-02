@@ -11,6 +11,7 @@ class DbConnection {
             password: config.db.dbPassword,
             port: Number(config.db.dbPort ?? 5432),
             database: config.db.dbName,
+            ssl: config.db.ssl
         });
     }
 }

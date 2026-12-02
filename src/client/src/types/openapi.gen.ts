@@ -797,6 +797,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI Student Assistant
+         * @description Send one question plus the earlier turns of the conversation and get the assistant's answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.
+         */
+        post: operations["askAiAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1342,6 +1362,58 @@ export interface components {
             /** @example true */
             success: boolean;
             data: components["schemas"]["UniversityService"];
+        };
+        /** @description One earlier turn, oldest first. */
+        AiChatTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text: string;
+            /** @description Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet. */
+            signature?: string;
+        };
+        AiChatRequest: {
+            /**
+             * @description The question; must not be blank after trimming.
+             * @example How do I earn training points?
+             */
+            message: string;
+            history?: components["schemas"]["AiChatTurn"][];
+        };
+        AiChatReply: {
+            /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
+            reply: string;
+            /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
+            blocked: boolean;
+            /**
+             * Format: uuid
+             * @description Id of the usage log row, for support.
+             */
+            request_id?: string;
+        };
+        AiChatResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example Prompt answered (OK) */
+                message: string;
+                data: components["schemas"]["AiChatReply"];
+            };
+        };
+        /** @description Backend ServiceResponse error envelope used by the AI endpoint. */
+        AiServiceError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example Too many requests, please try again in 42 seconds (TOO_MANY_REQUESTS) */
+                message: string;
+                data?: {
+                    details?: string[];
+                };
+            };
         };
     };
     responses: {
@@ -3269,6 +3341,89 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    askAiAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Answered, or refused by the safety filter (`blocked`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiChatResponse"];
+                };
+            };
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only POST is allowed (`Allow: POST` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Content-Type is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description More than 10 requests in a minute. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next request is allowed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
+            503: {
+                headers: {
+                    /** @description Sent (30) when the Gemini quota is used up. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
         };
     };
 }

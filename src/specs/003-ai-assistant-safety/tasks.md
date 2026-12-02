@@ -183,8 +183,8 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 - [ ] T066 [P] [US5] Create `server/src/ai/retrieval/Chunker.ts` (about 800 tokens, split on headings and paragraphs) and the embedding call with normalisation
 - [ ] T067 [US5] Create `server/src/repositories/AiKnowledgeRepository.ts` and `server/src/ai/retrieval/Indexer.ts` (content hash, rule filter on chunks → `flagged`)
 - [ ] T068 [US5] Create `server/src/ai/retrieval/Retriever.ts` with the filtered query of design 6.3 and the distance threshold
-- [ ] T069 [US5] Create `server/src/repositories/AiToolViewsRepository.ts` and the five student tools in `server/src/ai/tools/student/`; create `server/src/ai/tools/ToolRegistry.ts`
-- [ ] T070 [US5] Add the function-calling loop (max 3 rounds, `AiToolCall` rows) to `GeminiClient` and `AIGateway`; strip identifying fields from tool results (FR-013)
+- [ ] T069 [US5] (started: `search_activities`, `get_my_registrations`) Create `server/src/repositories/AiToolViewsRepository.ts` and the five student tools in `server/src/ai/tools/student/`; create `server/src/ai/tools/ToolRegistry.ts`
+- [x] T070 [US5] Add the function-calling loop (max 3 rounds, `AiToolCall` rows) to `GeminiClient` and `AIGateway`; strip identifying fields from tool results (FR-013)
 - [ ] T071 [US5] Add grounding checks (activities and points must come from sources) to `OutputGuard`; return `sources`
 - [ ] T072 [US5] Add the 5-minute re-index of changed activities to `aiMaintenance` and the `POST /knowledge/reindex` endpoint
 - [ ] T073 [P] [US5] Create `client/src/features/ai-assistant/components/SourceList.tsx` under each answer

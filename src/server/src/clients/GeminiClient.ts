@@ -1,5 +1,5 @@
 import { LLMError } from './LLMClient.ts';
-import type { LLMClient, LLMResult, LLMUsage } from './LLMClient.ts';
+import type { LLMClient, LLMResult, LLMUsage, ToolCall, ToolContext } from './LLMClient.ts';
 import type { ConversationTurn } from '../types/PromptRequest.ts';
 
 export interface GeminiOptions {
@@ -24,21 +24,34 @@ export class GeminiClient implements LLMClient {
 		this.options = options;
 	}
 
-	async generate(turns: ConversationTurn[], systemInstruction: string): Promise<LLMResult> {
+	async generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext): Promise<LLMResult> {
 		const { apiKey, model, timeoutMs } = this.options;
 		if (!apiKey) {
 			throw new LLMError('not_configured', 'GEMINI_API_KEY is not set');
 		}
 		const doFetch = this.options.fetchFn ?? fetch;
 
-		const body = {
+		const contents: unknown[] = turns.map(t => ({
+			role: t.role === 'assistant' ? 'model' : 'user',
+			parts: [{ text: t.text }]
+		}));
+		// Earlier tool rounds: the model's request (replayed as received, so 2.5 thought signatures
+		// survive), then our results as functionResponse parts.
+		for (const ex of tools?.exchanges ?? []) {
+			contents.push(ex.modelTurn ?? { role: 'model', parts: ex.calls.map(c => ({ functionCall: { name: c.name, args: c.args } })) });
+			contents.push({
+				role: 'user',
+				parts: ex.calls.map((c, i) => ({ functionResponse: { name: c.name, response: ex.results[i] ?? {} } }))
+			});
+		}
+		const body: Record<string, unknown> = {
 			systemInstruction: { parts: [{ text: systemInstruction }] },
-			contents: turns.map(t => ({
-				role: t.role === 'assistant' ? 'model' : 'user',
-				parts: [{ text: t.text }]
-			})),
+			contents,
 			generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS }
 		};
+		if (tools && tools.declarations.length > 0) {
+			body.tools = [{ functionDeclarations: tools.declarations }];
+		}
 
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -84,6 +97,16 @@ export class GeminiClient implements LLMClient {
 		}
 		const candidate = json?.candidates?.[0];
 		const parts: unknown = candidate?.content?.parts;
+		const toolCalls: ToolCall[] = Array.isArray(parts)
+			? parts.filter((p: any) => p?.functionCall && typeof p.functionCall.name === 'string')
+				.map((p: any) => ({
+					name: p.functionCall.name,
+					args: p.functionCall.args && typeof p.functionCall.args === 'object' ? p.functionCall.args : {}
+				}))
+			: [];
+		if (toolCalls.length > 0) {
+			return { text: '', blocked: false, usage, model, toolCalls, modelTurn: candidate.content };
+		}
 		const text = Array.isArray(parts)
 			? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('').trim()
 			: '';

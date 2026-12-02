@@ -3,7 +3,8 @@
 import type { IdentityStore } from '../../src/repositories/IdentityRepository.ts';
 import type { AIRole } from '../../src/types/AIIdentity.ts';
 import type { SettingsSource } from '../../src/repositories/AiSettingsRepository.ts';
-import type { RequestLogRow, RequestLogStore } from '../../src/repositories/AiRequestLogRepository.ts';
+import type { RequestLogRow, RequestLogStore, ToolCallRow } from '../../src/repositories/AiRequestLogRepository.ts';
+import type { ActivityRow, ActivitySearch, RegistrationRow, ToolDataStore } from '../../src/repositories/AiToolViewsRepository.ts';
 
 export interface FakeUser { roles: AIRole[], facultyId?: string | null, permissions?: string[] }
 
@@ -46,11 +47,37 @@ export class FakeSettingsSource implements SettingsSource {
 
 export class FakeRequestLogStore implements RequestLogStore {
 	rows: RequestLogRow[] = [];
+	toolCalls: (ToolCallRow & { requestId: string })[] = [];
 	fail = false;
 
 	async insert(row: RequestLogRow) {
 		if (this.fail) throw new Error('db down');
 		this.rows.push(row);
+	}
+
+	async insertToolCalls(requestId: string, calls: ToolCallRow[]) {
+		for (const c of calls) this.toolCalls.push({ requestId, ...c });
+	}
+}
+
+/** ToolDataStore that records what it was asked and returns fixed rows. */
+export class FakeToolDataStore implements ToolDataStore {
+	activities: ActivityRow[] = [];
+	registrations: RegistrationRow[] = [];
+	searches: ActivitySearch[] = [];
+	registrationQueries: { userId: string, status: string | null, limit: number }[] = [];
+	fail = false;
+
+	async searchActivities(s: ActivitySearch) {
+		if (this.fail) throw new Error('db down');
+		this.searches.push(s);
+		return this.activities.slice(0, s.limit);
+	}
+
+	async myRegistrations(userId: string, status: string | null, limit: number) {
+		if (this.fail) throw new Error('db down');
+		this.registrationQueries.push({ userId, status, limit });
+		return this.registrations.slice(0, limit);
 	}
 }
 

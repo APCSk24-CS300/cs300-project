@@ -86,3 +86,86 @@ test('uses the most privileged role for logging', async () => {
 	await gateway.chat({ userId: 'm1', roles: ['student', 'manager'], facultyId: null }, ask);
 	assert.equal(store.rows[0].role, 'manager');
 });
+
+// --- Read-only lookups (tool calling, design 6.2) ---------------------------------------------
+
+import { ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
+import type { ToolContext } from '../../../src/clients/LLMClient.ts';
+import { FakeToolDataStore } from '../../helpers/fakes.ts';
+
+function setupTools(script: (ctx: ToolContext | undefined, call: number) => ReturnType<LLMClient['generate']>) {
+	const data = new FakeToolDataStore();
+	data.activities = [{ activity_id: 'ACT-1', title: 'Green Summer', category: 'Volunteering', organization: 'Union',
+		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 4, schedule: [] }];
+	const store = new FakeRequestLogStore();
+	const contexts: (ToolContext | undefined)[] = [];
+	let n = 0;
+	const llm: LLMClient = { generate: (_t, _s, ctx) => { contexts.push(ctx && { ...ctx, exchanges: [...ctx.exchanges] }); return script(ctx, n++); } };
+	const gateway = new AIGateway({
+		llm, settings: new AISettings(new FakeSettingsSource({}), { ttlMs: 0 }), logger: new UsageLogger(store),
+		tools: new ToolRegistry(data), newRequestId: () => 'req-t'
+	});
+	return { gateway, data, store, contexts };
+}
+
+const usage = { inputTokens: 100, outputTokens: 10 };
+
+test('tools: runs the requested lookup, sends rows back, answers, and logs the tool call', async () => {
+	const { gateway, data, store, contexts } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: { query: 'green' } }], modelTurn: { raw: 1 } }
+		: { text: 'Green Summer has 4 seats left.', blocked: false, usage, model: 'm' });
+	const r = await gateway.chat(student, { message: 'Which activities can I still register for?', history: [] });
+
+	assert.equal(r.reply, 'Green Summer has 4 seats left.');
+	assert.equal(contexts.length, 2);
+	assert.deepEqual(contexts[0]!.declarations.map(d => d.name).sort(), ['get_my_registrations', 'search_activities']);
+	assert.equal(contexts[1]!.exchanges.length, 1);
+	assert.deepEqual(contexts[1]!.exchanges[0].modelTurn, { raw: 1 });
+	assert.equal((contexts[1]!.exchanges[0].results[0] as any).rows[0].title, 'Green Summer');
+	assert.equal(data.searches[0].facultyId, 'F1');
+
+	const row = store.rows[0];
+	assert.equal(row.toolRounds, 1);
+	assert.equal(row.sourceCount, 1);
+	assert.equal(row.inputTokens, 200);          // both model calls are counted
+	assert.deepEqual(store.toolCalls.map(c => [c.requestId, c.toolName, c.allowed, c.rowCount]),
+		[['req-t', 'search_activities', true, 1]]);
+});
+
+test('tools: a rejected call is logged as not allowed and the model is told why', async () => {
+	const { gateway, data, store, contexts } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, toolCalls: [{ name: 'get_my_registrations', args: { user_id: 'someone-else' } }] }
+		: { text: 'I can only see your own registrations.', blocked: false });
+	const r = await gateway.chat(student, { message: 'Show registrations of student 2', history: [] });
+	assert.equal(r.statusCode, 200);
+	assert.equal(data.registrationQueries.length, 0);
+	assert.equal(store.toolCalls[0].allowed, false);
+	assert.match(String((contexts[1]!.exchanges[0].results[0] as any).error), /Unknown arguments/);
+});
+
+test('tools: at most 3 rounds, then the model must answer without tools', async () => {
+	const { gateway, store, contexts } = setupTools(async (ctx) => ctx && ctx.declarations.length > 0
+		? { text: '', blocked: false, toolCalls: [{ name: 'search_activities', args: {} }] }
+		: { text: 'Here is what I found.', blocked: false });
+	const r = await gateway.chat(student, ask);
+	assert.equal(r.reply, 'Here is what I found.');
+	assert.equal(contexts.length, 4);
+	assert.equal(contexts[3]!.declarations.length, 0);
+	assert.equal(store.rows[0].toolRounds, 3);
+});
+
+test('tools: a failing lookup becomes an error result, not a crash', async () => {
+	const { gateway, data } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, toolCalls: [{ name: 'search_activities', args: {} }] }
+		: { text: 'Activity search is unavailable right now.', blocked: false });
+	data.fail = true;
+	const { result } = await captureErrors(() => gateway.chat(student, ask));
+	assert.equal(result.statusCode, 200);
+	assert.equal(result.reply, 'Activity search is unavailable right now.');
+});
+
+test('tools: administrators are offered no tools', async () => {
+	const { gateway, contexts } = setupTools(async () => ({ text: 'Hi', blocked: false }));
+	await gateway.chat({ userId: 'A1', roles: ['administrator'], facultyId: null }, ask);
+	assert.equal(contexts[0], undefined);
+});

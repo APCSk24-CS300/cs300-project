@@ -1,22 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { LLMError } from '../clients/LLMClient.ts';
-import type { LLMClient, LLMResult } from '../clients/LLMClient.ts';
+import type { LLMClient, LLMResult, ToolExchange } from '../clients/LLMClient.ts';
+import type { ToolCallRow } from '../repositories/AiRequestLogRepository.ts';
+import type { ToolRegistry } from './tools/ToolRegistry.ts';
 import { AISettings } from './settings/AISettings.ts';
 import type { AISettingsSnapshot } from './settings/AISettings.ts';
 import { UsageLogger } from './logging/UsageLogger.ts';
 import type { UsageEntry } from './logging/UsageLogger.ts';
-import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, PROMPT_VERSION } from './prompt/systemPrompt.ts';
+import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
 import { primaryRole } from '../helper/primaryRole.ts';
 import type { AIIdentity } from '../types/AIIdentity.ts';
 import type { AIOutcome, ChatRequest, ChatResult } from '../types/ChatResult.ts';
 
 export const UNAVAILABLE_MESSAGE = 'AI assistant is temporarily unavailable, please try again later';
 const QUOTA_RETRY_AFTER_SECONDS = 30;
+const MAX_TOOL_ROUNDS = 3;          // design 3.2: at most 3 lookup rounds per question
+const MAX_CALLS_PER_ROUND = 3;
+const TOOL_FAILED = { error: 'The lookup is temporarily unavailable.' };
 
 export interface AIGatewayDeps {
 	llm: LLMClient,
 	settings: AISettings,
 	logger: UsageLogger,
+	tools?: ToolRegistry,        // read-only lookups; without it the model answers from the prompt only
 	now?: () => number,          // injectable clock for tests
 	newRequestId?: () => string
 }
@@ -31,7 +37,7 @@ export interface AIGatewayDeps {
  * here, in the order of design section 3.2.
  */
 export class AIGateway {
-	private readonly deps: Required<AIGatewayDeps>;
+	private readonly deps: Required<Omit<AIGatewayDeps, 'tools'>> & Pick<AIGatewayDeps, 'tools'>;
 
 	/**
 	 * Creates the AI module's pipeline. Supports dependency injection so tests can pass a fake model, in-memory settings and an in-memory log.
@@ -107,7 +113,7 @@ export class AIGateway {
 	 * - `503 SERVICE_UNAVAILABLE` - AI settings could not be read, or the AI service failed, timed out or ran out of quota (`retryAfterSeconds: 30` for quota)
 	 */
 	async chat(identity: AIIdentity, request: ChatRequest): Promise<ChatResult> {
-		const { llm, settings, logger, now, newRequestId } = this.deps;
+		const { llm, settings, logger, tools, now, newRequestId } = this.deps;
 		const startedAt = now();
 		const requestId = newRequestId();
 		const base: Omit<UsageEntry, 'outcome' | 'latencyMs'> = {
@@ -120,8 +126,10 @@ export class AIGateway {
 			inputTokens: 0, outputTokens: 0, classifierTokens: 0, embeddingTokens: 0, units: 0,
 			toolRounds: 0, sourceCount: 0
 		};
+		const toolLog: ToolCallRow[] = [];
 		const finish = async (result: ChatResult, extra: Partial<UsageEntry>, snap?: AISettingsSnapshot) => {
-			await logger.log({ ...base, ...extra, outcome: result.outcome, latencyMs: Math.max(0, now() - startedAt) }, snap);
+			await logger.log({ ...base, ...extra, outcome: result.outcome, latencyMs: Math.max(0, now() - startedAt) },
+				snap, toolLog);
 			return result;
 		};
 
@@ -140,22 +148,53 @@ export class AIGateway {
 				{ blockReason: 'ai_disabled' }, snap);
 		}
 
-		// 3. Model call.
+		// 3. Model call, with read-only lookups the server runs (design 6.2). The model only asks;
+		// the registry checks the tool, the role and the arguments, and uses the verified identity.
 		const turns = [...request.history, { role: 'user' as const, text: request.message }];
+		const declarations = tools ? tools.forIdentity(identity) : [];
+		const systemPrompt = withToday(AI_SYSTEM_PROMPT, now());
+		const exchanges: ToolExchange[] = [];
+		let inputTokens = 0, outputTokens = 0, sourceCount = 0;
 		const llmStartedAt = now();
 		let result: LLMResult;
 		try {
-			result = await llm.generate(turns, AI_SYSTEM_PROMPT);
+			for (let round = 0; ; round++) {
+				const offer = declarations.length > 0
+					? { declarations: round < MAX_TOOL_ROUNDS ? declarations : [], exchanges }
+					: undefined;
+				result = await llm.generate(turns, systemPrompt, offer);
+				inputTokens += result.usage?.inputTokens ?? 0;
+				outputTokens += result.usage?.outputTokens ?? 0;
+				if (!result.toolCalls || result.toolCalls.length === 0) break;
+				if (!tools || round >= MAX_TOOL_ROUNDS) {
+					throw new LLMError('bad_response', 'Model asked for lookups after the last round');
+				}
+				const calls = result.toolCalls.slice(0, MAX_CALLS_PER_ROUND);
+				const results: Record<string, unknown>[] = [];
+				for (const call of calls) {
+					let outcome;
+					try {
+						outcome = await tools.run(identity, call);
+					} catch {
+						this.logFailure(identity.userId, 'tool_failed', call.name);
+						outcome = { name: call.name, args: call.args, allowed: true, rowCount: null, durationMs: 0, result: TOOL_FAILED };
+					}
+					toolLog.push({ toolName: outcome.name, arguments: outcome.args, allowed: outcome.allowed,
+						rowCount: outcome.rowCount, durationMs: outcome.durationMs });
+					sourceCount += outcome.rowCount ?? 0;
+					results.push(outcome.result);
+				}
+				exchanges.push({ modelTurn: result.modelTurn, calls, results });
+			}
 		} catch (err) {
 			const kind = err instanceof LLMError ? err.kind : 'unavailable';
 			const detail = err instanceof LLMError ? err.message : 'unexpected error';
 			this.logFailure(identity.userId, kind, detail);
 			return finish(this.unavailable(requestId, kind === 'quota' ? QUOTA_RETRY_AFTER_SECONDS : undefined),
-				{ blockReason: `llm_${kind}`, llmLatencyMs: Math.max(0, now() - llmStartedAt) }, snap);
+				{ blockReason: `llm_${kind}`, llmLatencyMs: Math.max(0, now() - llmStartedAt),
+				  inputTokens, outputTokens, units: inputTokens + outputTokens, toolRounds: exchanges.length, sourceCount }, snap);
 		}
 
-		const inputTokens = result.usage?.inputTokens ?? 0;
-		const outputTokens = result.usage?.outputTokens ?? 0;
 		const outcome: AIOutcome = result.blocked ? 'blocked_output' : 'answered';
 		return finish(
 			{
@@ -167,7 +206,9 @@ export class AIGateway {
 				inputTokens, outputTokens,
 				units: Math.max(inputTokens + outputTokens, result.blocked ? snap.minUnits : 0),
 				blockReason: result.blocked ? 'provider_safety' : null,
-				llmLatencyMs: Math.max(0, now() - llmStartedAt)
+				llmLatencyMs: Math.max(0, now() - llmStartedAt),
+				toolRounds: exchanges.length,
+				sourceCount
 			},
 			snap);
 	}

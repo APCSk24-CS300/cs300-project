@@ -19,10 +19,10 @@ cd src/client && npm run test && npx eslint . && npx tsc --noEmit && npm run bui
 
 ## 2. Database
 
-Fresh volume: `docker compose up --build` (in `src`); the init script applies `activity_schema.sql` last. Existing volume: apply it once by hand, then again to prove it is idempotent:
+Fresh volume: `docker compose up --build` (in `src`); the init script applies the numbered migrations last. Existing volume: apply it once by hand, then again to prove it is idempotent:
 
 ```text
-psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/activity_schema.sql
+sh db/migrate.sh   # skips what is recorded; run it twice to prove it is idempotent
 ```
 
 Expected: both runs succeed. Check that `activity.reports.view` exists, is granted to `manager` only, and `Activity.capacity` accepts NULL. Never run `docker compose down -v` without asking.

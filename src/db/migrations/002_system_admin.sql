@@ -1,6 +1,6 @@
--- System Administration (specs/006-system-admin/data-model.md): UC-29 users and permissions, UC-30 configuration,
--- UC-31 reports. Run after schema.sql, seed.sql and hub_schema.sql, connected to myHCMUS:
---   psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/admin_schema.sql
+-- Migration 002: System Administration (specs/006-system-admin/data-model.md): UC-29 users and permissions,
+-- UC-30 configuration, UC-31 reports. Content moved unchanged in effect from the former db/admin_schema.sql.
+-- Run after schema.sql, seed.sql, hub_schema.sql and migration 001 (normally run by db/migrate.sh).
 -- Safe to run more than once. It only adds to existing tables, it never rewrites schema.sql or the seed files.
 -- Run seed.sql first: the permissions below are granted to the administrator role, which seed.sql creates.
 
@@ -156,8 +156,11 @@ ON CONFLICT DO NOTHING;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM "Role") THEN
-        RAISE NOTICE 'No roles yet: administration permissions were not granted. Run admin_schema.sql again after seed.sql.';
+        RAISE NOTICE 'No roles yet: administration permissions were not granted. Run this migration again after seed.sql.';
     END IF;
 END $$;
+
+-- Recorded in the same transaction as the changes above (constitution Principle VII).
+INSERT INTO schema_migrations (name) VALUES ('002_system_admin') ON CONFLICT (name) DO NOTHING;
 
 COMMIT;

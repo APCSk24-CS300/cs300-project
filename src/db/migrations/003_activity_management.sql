@@ -1,6 +1,6 @@
--- Activity Management (specs/007-activity-management/data-model.md): UC-18 manage activities, UC-19 announcements,
--- UC-20 activity reports. Run after schema.sql, seed.sql, hub_schema.sql and admin_schema.sql, connected to myHCMUS:
---   psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/activity_schema.sql
+-- Migration 003: Activity Management (specs/007-activity-management/data-model.md): UC-18 manage activities, UC-19
+-- announcements, UC-20 activity reports. Content moved unchanged in effect from the former db/activity_schema.sql.
+-- Run after schema.sql, seed.sql, hub_schema.sql and migrations 001 and 002 (normally run by db/migrate.sh).
 -- Safe to run more than once. It only adds to existing tables; it never rewrites schema.sql or the seed files.
 -- Run seed.sql first: the new permission is granted to the manager role, which seed.sql creates.
 
@@ -11,7 +11,7 @@ DO $$
 DECLARE bad TEXT;
 BEGIN
     IF to_regclass('"ImportSession"') IS NULL THEN
-        RAISE EXCEPTION 'Run admin_schema.sql first: the "ImportSession" table does not exist';
+        RAISE EXCEPTION 'Run migration 002_system_admin first: the "ImportSession" table does not exist';
     END IF;
 
     SELECT string_agg(activity_id || ' (capacity ' || capacity || ')', ', ') INTO bad
@@ -150,59 +150,6 @@ CREATE INDEX IF NOT EXISTS activity_announcement_activity_published ON "Activity
 CREATE INDEX IF NOT EXISTS activity_manage_user ON "ActivityManage" (user_id);
 
 -- ---------------------------------------------------------------------------------------------------------------
--- Organization hierarchy and the scope of a manager (spec D-053, D-054, D-082).
--- Organization.type already holds club, faculty, department and student_affairs_office; only the parent link is new.
--- OrganizationMember gets the scope level (club, faculty, office); a membership without one grants no management scope.
--- ---------------------------------------------------------------------------------------------------------------
-ALTER TABLE "Organization" ADD COLUMN IF NOT EXISTS parent_organization_id BIGINT NULL REFERENCES "Organization"(organization_id);
-ALTER TABLE "OrganizationMember" ADD COLUMN IF NOT EXISTS scope_level TEXT NULL;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'organization_not_own_parent') THEN
-        ALTER TABLE "Organization" ADD CONSTRAINT organization_not_own_parent
-            CHECK (parent_organization_id IS NULL OR parent_organization_id <> organization_id);
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'organization_member_scope_level') THEN
-        ALTER TABLE "OrganizationMember" ADD CONSTRAINT organization_member_scope_level
-            CHECK (scope_level IS NULL OR scope_level IN ('club', 'faculty', 'office'));
-    END IF;
-END $$;
-
-CREATE INDEX IF NOT EXISTS organization_parent ON "Organization" (parent_organization_id);
-
--- Back-fill: an active membership of a manager account gets the level of its organization type. Only rows without a level.
-UPDATE "OrganizationMember" m
-SET scope_level = CASE o.type WHEN 'club' THEN 'club' WHEN 'student_affairs_office' THEN 'office' ELSE 'faculty' END
-FROM "Organization" o
-WHERE o.organization_id = m.organization_id AND m.scope_level IS NULL AND m.ends_at IS NULL
-  AND EXISTS (SELECT 1 FROM "UserRole" ur JOIN "Role" r ON r.role_id = ur.role_id WHERE ur.user_id = m.user_id AND r.code = 'manager');
-
--- Parents of the seeded organizations. PROVISIONAL mapping (D-082, task T136 confirms it). Matched by name, only where
--- no parent is set yet, so a later change made through the database is never overwritten by a second run.
-UPDATE "Organization" c
-SET parent_organization_id = p.organization_id
-FROM (VALUES
-    ('Faculty of Mathematics and Computer Science', 'Student Affairs Office'),
-    ('Computer Science Club', 'Faculty of Mathematics and Computer Science'),
-    ('Robotics and AI Club', 'Faculty of Mathematics and Computer Science'),
-    ('Career Services Center', 'Student Affairs Office'),
-    ('Student Union', 'Student Affairs Office'),
-    ('Student Volunteer Network', 'Student Affairs Office'),
-    ('University Sports Club', 'Student Affairs Office'),
-    ('International Student Club', 'Student Affairs Office'),
-    ('Academic Skills Club', 'Student Affairs Office'),
-    ('Arts and Culture Club', 'Student Affairs Office'),
-    ('Business and Economics Club', 'Student Affairs Office'),
-    ('English Speaking Club', 'Student Affairs Office'),
-    ('Environmental Research Group', 'Student Affairs Office'),
-    ('Green Campus Club', 'Student Affairs Office'),
-    ('Photography Club', 'Student Affairs Office')
-) m(child, parent)
-JOIN "Organization" p ON p.name = m.parent
-WHERE c.name = m.child AND c.parent_organization_id IS NULL AND c.organization_id <> p.organization_id;
-
--- ---------------------------------------------------------------------------------------------------------------
 -- Permission: activity.reports.view, granted to the manager role only. reports.view stays administrator-only because it
 -- opens the system-wide reports. The id is the next free one, never a fixed number.
 -- ---------------------------------------------------------------------------------------------------------------
@@ -221,8 +168,11 @@ ON CONFLICT DO NOTHING;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM "Role" WHERE code = 'manager') THEN
-        RAISE NOTICE 'No manager role yet: activity.reports.view was not granted. Run activity_schema.sql again after seed.sql.';
+        RAISE NOTICE 'No manager role yet: activity.reports.view was not granted. Run this migration again after seed.sql.';
     END IF;
 END $$;
+
+-- Recorded in the same transaction as the changes above (constitution Principle VII).
+INSERT INTO schema_migrations (name) VALUES ('003_activity_management') ON CONFLICT (name) DO NOTHING;
 
 COMMIT;

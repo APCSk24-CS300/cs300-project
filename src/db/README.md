@@ -44,13 +44,30 @@ Evidence rows contain sample storage metadata; matching files are not uploaded. 
 
 For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with pgvector installed. `seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
 
+## Numbered migrations (constitution 2.0.1, Principle VII)
+
+From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the seed files, `ai_schema.sql` and `hub_schema.sql` are not edited to add new changes.
+
+- Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
+- A migration that has been pushed is never edited: fix forward with a new file.
+- `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+
+| File | Content |
+|---|---|
+| `001_schema_migrations.sql` | the `schema_migrations` table |
+| `002_system_admin.sql` | System Administration (spec 006), formerly `admin_schema.sql` |
+| `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 007), formerly `activity_schema.sql` |
+| `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 007 D-053, D-054) |
+| `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
+
+The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
+
 ## Admin schema (System Administration)
 
-`admin_schema.sql` adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run order on a fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `admin_schema.sql`. The Docker init script applies it automatically when the data volume is empty. On an existing database apply only this file, connected to `myHCMUS`:
-
-```sh
-psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/admin_schema.sql
-```
+Migration `migrations/002_system_admin.sql` (formerly `admin_schema.sql`) adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run it through `migrate.sh` (see "Numbered migrations" above).
 
 It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time. What it adds:
 
@@ -61,15 +78,11 @@ It stops before changing anything if an account has more than one role, two cate
 - A trigger that rejects `UPDATE` and `DELETE` on `"AuditLog"`.
 - Permissions `users.manage` (920), `roles.manage` (921) and `audit.read` (922). The administrator role gets these three plus the existing `criteria.manage` and `reports.view`; no other role gets them.
 
-`admin_schema_test.sql` checks these rules. Run it on a scratch database only (it is never run by Docker).
+`admin_schema_test.sql` checks these rules. Run it on a scratch database that has migrations 001 and 002 only (after 003 the `ImportSession` resource check accepts `activities`, which the test expects to be refused). It is never run by Docker.
 
 ## Activity schema (Activity Management)
 
-`activity_schema.sql` adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once. Run it after `admin_schema.sql`:
-
-```sh
-psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/activity_schema.sql
-```
+Migration `migrations/003_activity_management.sql` (formerly `activity_schema.sql`) adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once, and runs after migration 002.
 
 It stops before changing anything if `"ImportSession"` does not exist, an activity has a non-positive capacity, or a person has two notifications for one announcement. What it adds:
 
@@ -80,7 +93,7 @@ It stops before changing anything if `"ImportSession"` does not exist, an activi
 - The `"ImportSession"` resource check also accepts `activities` (manager activity import; the administration code does not use it).
 - Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
 
-`activity_schema_test.sql` checks these rules and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+`activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
 
 ## Lookup table values
 
@@ -281,4 +294,4 @@ AI associations, including `AiConsent` and `AiUsageWindow`, remain with all othe
 
 ### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
 
-`activity_schema.sql` also adds `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running it never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
+Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.

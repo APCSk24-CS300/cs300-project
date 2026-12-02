@@ -133,3 +133,23 @@ Setup: `docker compose stop server`, `rm`, removed only the `myhcmus_node_module
 - **Real-mode run (T093)** against the Docker server and database with three temporary managers (club, faculty, office; created through the admin API, memberships by SQL, deactivated afterwards): 36 of 36 checks pass: scope lists (1, 3 and 16 organizations); create only inside the scope; reads and writes per level (404 outside the scope, 403 in scope without the link, office edit allowed); the office edit is marked `office-override` in the audit row and a linked manager's write is not; refused requests audited (8 rows); the faculty report counts both clubs and not the outsider and equals the SQL count (17); the club report equals its SQL count; the CSV export follows the scope; an ended membership and a membership without a scope level grant nothing on the very next request.
 - **Test data left in the local database**: three more deactivated temporary managers per run (`STF-...`, four runs, the first three incomplete) and their audit rows, plus about 12 activities titled `T093 ...` (clubs Computer Science, Robotics and AI, Photography). The earlier `E2E ...` data is also still there.
 - **Not done**: T094, the browser walk-through after the rework (needs the user at the screen). T070 stays open.
+
+## Numbered migrations and the Supabase apply order (2026-12-03, D-085)
+
+Constitution 2.0.1: schema changes live in `src/db/migrations/`, run by `src/db/migrate.sh`, recorded in `schema_migrations`.
+
+**Migrations to apply on Supabase, in this order** (all idempotent; `migrate.sh` skips what is recorded):
+
+1. `001_schema_migrations.sql`: the `schema_migrations` table.
+2. `002_system_admin.sql`: administration (spec 006). Harmless if `admin_schema.sql` was applied before.
+3. `003_activity_management.sql`: activity columns, tables, indexes, permission `activity.reports.view`. Harmless if `activity_schema.sql` was applied before.
+4. `004_activity_organization_hierarchy.sql`: parent column, scope level, level back-fill.
+5. `005_activity_organization_parents.sql`: PROVISIONAL parents of the seeded organizations (D-082, T136).
+
+Still to come in this feature: `006` (rich content columns, T104) and `007` (`ActivityAttachment`, T116). The `ActivityAttachment` table and the extra permission codes do not exist yet; the only permission codes added so far are `users.manage` (920), `roles.manage` (921), `audit.read` (922) in 002 and `activity.reports.view` in 003.
+
+**Team announcement step** (before the push, Constitution VII): tell the team which of the migrations above the shared Supabase database has not recorded yet (`SELECT name FROM schema_migrations`; a database without that table has none), agree a time, then run `sh db/migrate.sh` with the Supabase connection variables set (`PGHOST`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE=require`, `MIGRATE_DB=postgres`). Nobody applies it ahead of the announcement. Applied on Supabase at: **not yet applied** (record date, time and who ran it here).
+
+**Verification (2026-12-03)**: a fresh container from the real `docker-init` script applied 001 to 005 and recorded five rows; a second `migrate.sh` skipped all five; every file run twice by hand more produced no error; the same files on the existing Docker database `myHCMUS` (twice) recorded five rows and changed no data; `admin_schema_test.sql` passes on a scratch database with 001 and 002 only, `activity_schema_test.sql` and `hub_schema_test.sql` pass after 005. Test data (`T093 ...` activities, temporary managers, `E2E ...` activities) stays in the local database only and is in no migration.
+
+**Retrofit note**: `admin_schema.sql` was already pushed on `feat/system-admin` and `activity_schema.sql` on `feat/activity-management`. Their content moved to 002 and 003 with the same effect; only header comments, two "run the earlier migration first" messages and the `schema_migrations` insert were added. This is a one-time retrofit; from now on a pushed migration is never edited.

@@ -1,4 +1,4 @@
--- Manual checks for activity_schema.sql (specs/007-activity-management). NOT run by Docker init.
+-- Manual checks for migrations 003 to 005 (formerly activity_schema.sql) (specs/007-activity-management). NOT run by Docker init.
 --   psql -h localhost -U <user> -d myHCMUS -v ON_ERROR_STOP=1 -f db/activity_schema_test.sql
 -- Every check raises an exception when it fails. The script changes nothing: it ends with ROLLBACK.
 

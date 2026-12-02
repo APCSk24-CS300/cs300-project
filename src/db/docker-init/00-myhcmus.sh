@@ -1,7 +1,8 @@
 #!/bin/sh
 # First-start initialisation for the Compose `db` service (runs once, on an empty data volume).
 # Applies the documented order from src/db/README.md:
-#   schema.sql (creates and connects to "myHCMUS") → ai_schema.sql → seed.sql → hub_schema.sql → admin_schema.sql → activity_schema.sql
+#   schema.sql (creates and connects to "myHCMUS") → ai_schema.sql → seed.sql → hub_schema.sql → every file of migrations/ in order (migrate.sh,
+#   each one recorded in schema_migrations)
 # Test scripts (*_test.sql) are never run here. The SQL files are mounted read-only at /myhcmus-db.
 set -eu
 
@@ -11,7 +12,6 @@ $PSQL --dbname postgres -f /myhcmus-db/schema.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/ai_schema.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/seed.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/hub_schema.sql
-$PSQL --dbname myHCMUS -f /myhcmus-db/admin_schema.sql
-$PSQL --dbname myHCMUS -f /myhcmus-db/activity_schema.sql
+MIGRATE_DB=myHCMUS sh /myhcmus-db/migrate.sh
 
-echo "myHCMUS: schema, AI schema, seed, hub schema, admin schema and activity schema applied"
+echo "myHCMUS: schema, AI schema, seed, hub schema and numbered migrations applied"

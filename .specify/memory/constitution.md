@@ -96,9 +96,16 @@ and keeps behavior predictable across roles.
 
 ### VII. Database & Migration Discipline
 
-- Schema changes MUST be made only through versioned SQL migration files in `src/db/`: additive
-  and idempotent (following the `hub_schema.sql` pattern), with their run order documented in
-  `src/db/README.md`. Existing schema and seed files MUST NOT be rewritten.
+- Schema changes MUST live only in numbered files `src/db/migrations/NNN_<feature>.sql`, applied
+  in order by `src/db/migrate.sh`, with the run order documented in `src/db/README.md`.
+- Every migration MUST be idempotent and run without error on an empty database and on an
+  existing one. A table `schema_migrations(name, applied_at)` records what ran, and each
+  migration MUST insert its own row in the same transaction as its changes.
+- A migration that has been pushed MUST NOT be edited; fix forward with a new file.
+- `schema.sql`, the seed files and the pre-2.0.1 `*_schema.sql` files (`ai_schema.sql`,
+  `hub_schema.sql`) MUST NOT be edited to add new changes.
+- Applying a migration to the shared Supabase database is a team action: it MUST be announced
+  before the push, and the time recorded in the feature's `pr-notes.md`.
 - Schema changes MUST be consistent with the DB design docs in `docs/analysis-and-design/db/`. If
   a design doc must change, it MUST be recorded as an issue (Principle I).
 - Databases MUST NOT be edited manually (no ad-hoc DDL or data fixes in a shared environment);
@@ -206,4 +213,4 @@ non-reproducible changes break everyone's environment.
 - All PR reviews MUST verify compliance with Principles I–VIII and the Team Workflow & PR Rules;
   `/speckit-analyze` SHOULD be run before implementation to catch inconsistencies.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-30
+**Version**: 2.0.1 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-12-02

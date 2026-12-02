@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -10,10 +10,12 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { RichTextView } from "@/components/ui/RichTextView";
 import { Select } from "@/components/ui/Select";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { UnsavedChangesDialog } from "@/components/ui/UnsavedChangesDialog";
-import { inputClasses, TextInput } from "@/components/ui/TextInput";
+import { TextInput } from "@/components/ui/TextInput";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
@@ -41,6 +43,7 @@ type Banner = { kind: "error" | "warning"; text: string; reload?: boolean } | nu
 function fieldOf(path: string): string {
   if (/^eligibility\.facultyIds/.test(path)) return "facultyIds";
   if (/^eligibility/.test(path)) return "enrollmentYears";
+  if (/^description/.test(path)) return "descriptionDoc";
   return path.replace(/\[(\d+)\]/g, ".$1");
 }
 
@@ -137,8 +140,18 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
           <FormField label="Title" size="comfortable" required error={err("title")}>
             <TextInput {...register("title")} maxLength={200} />
           </FormField>
-          <FormField label="Description" size="comfortable" hint="Required before the activity is published." error={err("description")}>
-            <textarea {...register("description")} rows={4} className={`${inputClasses} h-auto py-3`} />
+          <FormField label="Description" size="comfortable" hint="Required before the activity is published." error={err("descriptionDoc")}>
+            <Controller
+              control={control}
+              name="descriptionDoc"
+              render={({ field }) =>
+                readOnly ? (
+                  field.value ? <RichTextView doc={field.value} /> : <p className="text-sm text-text-muted">No description.</p>
+                ) : (
+                  <RichTextEditor value={field.value} onChange={field.onChange} label="Description" invalid={Boolean(err("descriptionDoc"))} />
+                )
+              }
+            />
           </FormField>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Organization" size="comfortable" required error={err("organizationId")}>

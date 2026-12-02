@@ -1,4 +1,5 @@
 import type { MockDb } from "@/mocks/db/types";
+import type { RichDoc } from "@/libs/rich-document";
 
 /** Activity Management data of the mock (specs/007-activity-management): the manager's activities, registrations, memberships and notices. */
 
@@ -34,6 +35,8 @@ export interface MockActivity {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** The description as a rich document (D-046); absent on older rows, which read as paragraphs of `description`. */
+  descriptionDoc?: RichDoc | null;
   /** True once the activity was published; a cancelled activity that never was stays hidden from students. */
   wasPublished: boolean;
 }
@@ -60,6 +63,7 @@ export interface MockAnnouncement {
   message: string;
   publishedAt: string;
   authorId: string;
+  bodyDoc?: RichDoc | null;
 }
 
 export interface MockNotice {
@@ -132,6 +136,8 @@ export interface MockManager {
   failNotices?: boolean;
   /** Enrollment year of each student, for the eligibility rule of the student read. */
   enrollmentYears: Record<string, number>;
+  /** Non-deleted inline images per activity (attachment ids); filled by the attachment mock (D-048). */
+  inlineImages?: Record<string, string[]>;
   seq: number;
 }
 

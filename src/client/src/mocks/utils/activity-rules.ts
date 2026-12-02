@@ -42,7 +42,7 @@ export interface SemesterRef {
 }
 
 export const DRAFT_FIELDS = [
-  "title", "description", "organizationId", "categoryId", "topic", "semesterId", "secondSemesterId", "scoringSemesterId",
+  "title", "description", "descriptionDoc", "organizationId", "categoryId", "topic", "semesterId", "secondSemesterId", "scoringSemesterId",
   "eligibility", "registrationOpensAt", "registrationClosesAt", "waitlistEnabled", "capacity", "minAttendedSessions", "sessions",
 ];
 

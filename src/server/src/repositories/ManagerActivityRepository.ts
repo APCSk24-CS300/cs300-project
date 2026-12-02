@@ -6,6 +6,8 @@ import type {
 	ManagerActivityStore, ManagerScope, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { textToDoc } from '../helper/richDocument.ts';
+import type { RichDocument } from '../helper/richDocument.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -13,7 +15,7 @@ type Queryable = Pick<PoolClient, 'query'>;
 const likePattern = (text: string): string => `%${text.replace(/[\\%_]/g, c => `\\${c}`)}%`;
 
 interface ActivityRow {
-	activity_id: string, organization_id: string, organization_name: string, title: string, description: string | null, status: ActivityStatus,
+	activity_id: string, organization_id: string, organization_name: string, title: string, description: string | null, description_doc: RichDocument | null, status: ActivityStatus,
 	category_id: string | null, topic: 'a' | 'b' | 'neither', semester_id: string | null, second_semester_id: string | null, scoring_semester_id: string | null,
 	registration_opens_at: Date | null, registration_closes_at: Date | null, cancellation_deadline: Date | null, waitlist_enabled: boolean,
 	capacity: number | null, min_attended_sessions: number | null, version: number, created_at: Date, updated_at: Date,
@@ -25,7 +27,7 @@ interface SessionRow {
 }
 
 const ACTIVITY_SELECT = `
-	SELECT a.activity_id, a.organization_id::text AS organization_id, o.name AS organization_name, a.title, a.description, a.status,
+	SELECT a.activity_id, a.organization_id::text AS organization_id, o.name AS organization_name, a.title, a.description, a.description_doc, a.status,
 	       a.category_id::text AS category_id, a.topic, a.semester_id::text AS semester_id, a.second_semester_id::text AS second_semester_id,
 	       a.scoring_semester_id::text AS scoring_semester_id, a.registration_opens_at, a.registration_closes_at, a.cancellation_deadline,
 	       a.waitlist_enabled, a.capacity, a.min_attended_sessions, a.version, a.created_at, a.updated_at,
@@ -34,6 +36,8 @@ const ACTIVITY_SELECT = `
 	FROM "Activity" a JOIN "Organization" o ON o.organization_id = a.organization_id`;
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+/** A JSON value for a `$n::jsonb` parameter: SQL NULL (not the JSON null) when there is no document. */
+const jsonOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : JSON.stringify(v));
 const idOf = (v: string | null | undefined): number | null => (v === null || v === undefined || v === '' ? null : Number(v));
 const isNumericId = (v: unknown): v is string => typeof v === 'string' && /^[0-9]{1,9}$/.test(v);
 
@@ -197,7 +201,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId])
 		]);
 		return {
-			activityId: r.activity_id, title: r.title, description: r.description, status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
+			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null), status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
 			topic: r.topic, semesterId: r.semester_id, secondSemesterId: r.second_semester_id, scoringSemesterId: r.scoring_semester_id,
 			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f) },
 			registrationOpensAt: iso(r.registration_opens_at), registrationClosesAt: iso(r.registration_closes_at), cancellationDeadline: iso(r.cancellation_deadline),
@@ -256,11 +260,13 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const id = `ACT-${randomUUID().slice(0, 8).toUpperCase()}`;
 		await client.query(
 			`INSERT INTO "Activity" (activity_id, organization_id, title, description, category_id, semester_id, second_semester_id, scoring_semester_id, topic, capacity,
-			                         registration_opens_at, registration_closes_at, status, waitlist_enabled, min_attended_sessions, cancellation_deadline, created_by_user_id)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'draft', $13, $14, $15, $16)`,
+			                         registration_opens_at, registration_closes_at, status, waitlist_enabled, min_attended_sessions, cancellation_deadline, created_by_user_id, description_doc)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'draft', $13, $14, $15, $16, $17::jsonb)`,
 			[id, Number(draft.organizationId), draft.title?.trim(), draft.description?.trim() || null, idOf(draft.categoryId), idOf(draft.semesterId), idOf(draft.secondSemesterId),
 				idOf(draft.scoringSemesterId), draft.topic ?? 'neither', draft.capacity ?? null, draft.registrationOpensAt ?? null, draft.registrationClosesAt ?? null,
-				draft.waitlistEnabled === true, draft.minAttendedSessions ?? null, deadline, actorUserId]);
+				draft.waitlistEnabled === true, draft.minAttendedSessions ?? null, deadline, actorUserId,
+				// the import and plain-text callers send no document: one paragraph per line (D-046)
+				jsonOrNull(draft.descriptionDoc !== undefined ? draft.descriptionDoc : draft.description?.trim() ? textToDoc(draft.description.trim()) : null)]);
 		await this.writeSessions(client, id, draft.sessions ?? []);
 		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? []);
 		await client.query('INSERT INTO "ActivityManage" (activity_id, user_id) VALUES ($1, $2)', [id, actorUserId]);
@@ -287,7 +293,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			await client.query(
 				`UPDATE "Activity" SET title = $2, description = $3, category_id = $4, semester_id = $5, second_semester_id = $6, scoring_semester_id = $7, topic = $8,
 				        capacity = $9, registration_opens_at = $10, registration_closes_at = $11, waitlist_enabled = $12, min_attended_sessions = $13,
-				        cancellation_deadline = $14, version = version + 1, updated_at = CURRENT_TIMESTAMP
+				        cancellation_deadline = $14, description_doc = $15::jsonb, version = version + 1, updated_at = CURRENT_TIMESTAMP
 				 WHERE activity_id = $1`,
 				[activityId, (next.title ?? before.title).trim(), next.description === undefined ? before.description : next.description?.trim() || null,
 					idOf(next.categoryId === undefined ? before.categoryId : next.categoryId), idOf(next.semesterId === undefined ? before.semesterId : next.semesterId),
@@ -295,7 +301,8 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 					idOf(next.scoringSemesterId === undefined ? before.scoringSemesterId : next.scoringSemesterId), next.topic ?? before.topic, capacity,
 					next.registrationOpensAt === undefined ? before.registrationOpensAt : next.registrationOpensAt,
 					next.registrationClosesAt === undefined ? before.registrationClosesAt : next.registrationClosesAt, waitlist,
-					next.minAttendedSessions === undefined ? before.minAttendedSessions : next.minAttendedSessions, input.deadline]);
+					next.minAttendedSessions === undefined ? before.minAttendedSessions : next.minAttendedSessions, input.deadline,
+					jsonOrNull(next.descriptionDoc !== undefined ? next.descriptionDoc : next.description !== undefined ? (next.description?.trim() ? textToDoc(next.description.trim()) : null) : before.descriptionDoc)]);
 			if (next.sessions !== undefined) {
 				const result = await this.writeSessions(client, activityId, next.sessions);
 				if (result === 'in_use') throw new SessionInUse();
@@ -392,36 +399,36 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 
 	async listAnnouncements(activityId: string, page: number, limit: number): Promise<{ items: Announcement[], total: number }> {
 		const total = await this.pool.query<{ n: string }>('SELECT COUNT(*) AS n FROM "ActivityAnnouncement" WHERE activity_id = $1', [activityId]);
-		const { rows } = await this.pool.query<{ id: string, title: string, body: string, published_at: Date, author: string | null }>(
-			`SELECT a.announcement_id::text AS id, a.title, a.body, a.published_at, u.full_name AS author
+		const { rows } = await this.pool.query<{ id: string, title: string, body: string, body_doc: RichDocument | null, published_at: Date, author: string | null }>(
+			`SELECT a.announcement_id::text AS id, a.title, a.body, a.body_doc, a.published_at, u.full_name AS author
 			 FROM "ActivityAnnouncement" a LEFT JOIN "User" u ON u.user_id = a.author_user_id
 			 WHERE a.activity_id = $1 ORDER BY a.published_at DESC, a.announcement_id DESC LIMIT $2 OFFSET $3`, [activityId, limit, (page - 1) * limit]);
 		return {
 			total: Number(total.rows[0]?.n ?? 0),
-			items: rows.map(r => ({ announcementId: r.id, activityId, title: r.title, message: r.body, publishedAt: r.published_at.toISOString(), authorName: r.author }))
+			items: rows.map(r => ({ announcementId: r.id, activityId, title: r.title, message: r.body, bodyDoc: r.body_doc ?? textToDoc(r.body), publishedAt: r.published_at.toISOString(), authorName: r.author }))
 		};
 	}
 
 	async announcement(activityId: string, announcementId: string): Promise<Announcement | null> {
 		if (!isNumericId(announcementId)) return null;
-		const { rows } = await this.pool.query<{ id: string, title: string, body: string, published_at: Date, author: string | null }>(
-			`SELECT a.announcement_id::text AS id, a.title, a.body, a.published_at, u.full_name AS author
+		const { rows } = await this.pool.query<{ id: string, title: string, body: string, body_doc: RichDocument | null, published_at: Date, author: string | null }>(
+			`SELECT a.announcement_id::text AS id, a.title, a.body, a.body_doc, a.published_at, u.full_name AS author
 			 FROM "ActivityAnnouncement" a LEFT JOIN "User" u ON u.user_id = a.author_user_id WHERE a.activity_id = $1 AND a.announcement_id = $2`, [activityId, Number(announcementId)]);
 		const r = rows[0];
-		return r ? { announcementId: r.id, activityId, title: r.title, message: r.body, publishedAt: r.published_at.toISOString(), authorName: r.author } : null;
+		return r ? { announcementId: r.id, activityId, title: r.title, message: r.body, bodyDoc: r.body_doc ?? textToDoc(r.body), publishedAt: r.published_at.toISOString(), authorName: r.author } : null;
 	}
 
 	async createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
 		return withTransaction(this.pool, async client => {
 			const { rows } = await client.query<{ id: string, published_at: Date }>(
-				`INSERT INTO "ActivityAnnouncement" (activity_id, author_user_id, title, body) VALUES ($1, $2, $3, $4) RETURNING announcement_id::text AS id, published_at`,
-				[input.activityId, input.actorUserId, input.title.trim(), input.message.trim()]);
+				`INSERT INTO "ActivityAnnouncement" (activity_id, author_user_id, title, body, body_doc) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING announcement_id::text AS id, published_at`,
+				[input.activityId, input.actorUserId, input.title.trim(), input.message.trim(), jsonOrNull(input.bodyDoc ?? textToDoc(input.message.trim()))]);
 			const row = rows[0]!;
 			await writeAudit(client, {
 				actorUserId: input.actorUserId, entityType: 'ActivityAnnouncement', entityId: row.id, action: 'announcement.publish', reason: 'Announcement published',
 				after: input.actorScope ? { activityId: input.activityId, title: input.title.trim(), actorScope: input.actorScope } : { activityId: input.activityId, title: input.title.trim() }
 			});
-			return { announcementId: row.id, activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), publishedAt: row.published_at.toISOString(), authorName: null };
+			return { announcementId: row.id, activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), bodyDoc: input.bodyDoc ?? textToDoc(input.message.trim()), publishedAt: row.published_at.toISOString(), authorName: null };
 		});
 	}
 }

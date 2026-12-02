@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBlankDoc, type RichDoc } from "@/libs/rich-document";
 import type { ManagerActivity, ManagerActivityInput, ManagerActivityPatch } from "@/features/manager-activities/types/manager-activities";
 
 /** What the manager types, as strings the inputs hold. Times are Vietnam time in the `datetime-local` format `YYYY-MM-DDTHH:mm`. */
@@ -14,7 +15,8 @@ export interface SessionValues {
 
 export interface ActivityFormValues {
   title: string;
-  description: string;
+  /** The description as a rich document (D-046); null when empty. */
+  descriptionDoc: RichDoc | null;
   organizationId: string;
   categoryId: string;
   topic: "a" | "b" | "neither";
@@ -52,14 +54,14 @@ export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMo
 
 export function emptyForm(organizationId = ""): ActivityFormValues {
   return {
-    title: "", description: "", organizationId, categoryId: "", topic: "neither", semesterId: "", secondSemesterId: "", scoringSemesterId: "", enrollmentYears: "",
+    title: "", descriptionDoc: null, organizationId, categoryId: "", topic: "neither", semesterId: "", secondSemesterId: "", scoringSemesterId: "", enrollmentYears: "",
     facultyIds: [], registrationOpensAt: "", registrationClosesAt: "", waitlistEnabled: false, unlimited: false, capacity: "", minAttendedSessions: "", sessions: [],
   };
 }
 
 export function toFormValues(a: ManagerActivity): ActivityFormValues {
   return {
-    title: a.title, description: a.description ?? "", organizationId: a.organizationId, categoryId: a.categoryId ?? "", topic: a.topic, semesterId: a.semesterId ?? "",
+    title: a.title, descriptionDoc: (a.descriptionDoc as RichDoc | null | undefined) ?? null, organizationId: a.organizationId, categoryId: a.categoryId ?? "", topic: a.topic, semesterId: a.semesterId ?? "",
     secondSemesterId: a.secondSemesterId ?? "", scoringSemesterId: a.scoringSemesterId ?? "", enrollmentYears: a.eligibility.enrollmentYears.join(", "),
     facultyIds: [...a.eligibility.facultyIds], registrationOpensAt: toLocalInput(a.registrationOpensAt), registrationClosesAt: toLocalInput(a.registrationClosesAt),
     waitlistEnabled: a.waitlistEnabled, unlimited: a.capacity === null, capacity: a.capacity === null ? "" : String(a.capacity),
@@ -82,7 +84,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
   const years = v.enrollmentYears.split(",").map((y) => y.trim()).filter(Boolean).map((y) => whole(y) ?? Number.NaN);
   return {
     title: v.title,
-    description: orNull(v.description),
+    descriptionDoc: isBlankDoc(v.descriptionDoc) ? null : v.descriptionDoc,
     categoryId: v.categoryId || undefined,
     topic: v.topic,
     semesterId: v.semesterId || undefined,

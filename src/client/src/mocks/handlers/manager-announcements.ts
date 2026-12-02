@@ -5,6 +5,9 @@ import type { MockDb, OperationName } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
 import type { FieldError } from "@/mocks/utils/activity-rules";
 import { fail, ok } from "@/mocks/utils/envelope";
+import { textToDoc } from "@/mocks/utils/rich-document";
+import { readRichField } from "@/mocks/utils/rich-text";
+import type { RichDoc } from "@/libs/rich-document";
 import { delay } from "@/mocks/utils/latency";
 import { apiUrl } from "@/mocks/utils/shape";
 
@@ -26,7 +29,7 @@ function scope(db: MockDb, activityId: string, userId: string, write: boolean): 
   return { ok: true, title: a.title, status: a.status };
 }
 
-const view = (a: MockAnnouncement) => ({ announcementId: a.announcementId, activityId: a.activityId, title: a.title, message: a.message, publishedAt: a.publishedAt, authorName: null });
+const view = (a: MockAnnouncement) => ({ announcementId: a.announcementId, activityId: a.activityId, title: a.title, message: a.message, bodyDoc: a.bodyDoc ?? textToDoc(a.message), publishedAt: a.publishedAt, authorName: null });
 
 /** One notification per distinct confirmed or waitlisted registrant and follower who does not have this announcement yet. Returns how many people it concerns. */
 function notify(db: MockDb, activityId: string, a: MockAnnouncement, activityTitle: string): { status: "queued" | "failed"; recipientCount: number; failedReason?: string | null } {
@@ -71,18 +74,23 @@ export const managerAnnouncementHandlers = [
     if (!s.ok) return s.response;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const errors: FieldError[] = [];
-    for (const key of Object.keys(body)) if (key !== "title" && key !== "message") errors.push({ field: key, code: "INVALID_VALUE", message: `${key} cannot be set` });
+    for (const key of Object.keys(body)) if (key !== "title" && key !== "message" && key !== "bodyDoc") errors.push({ field: key, code: "INVALID_VALUE", message: `${key} cannot be set` });
+    const rich = { ...body } as Record<string, unknown>;
+    errors.push(...readRichField(rich, "message", "bodyDoc", { imageIds: new Set(ensureManager(db).inlineImages?.[id] ?? []) }, false));
+    const field = body.bodyDoc !== undefined ? "bodyDoc" : "message";
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const message = typeof rich.message === "string" ? rich.message.trim() : "";
     if (title === "") errors.push({ field: "title", code: "REQUIRED", message: "Enter a title" });
     else if (title.length > 200) errors.push({ field: "title", code: "TOO_LONG", message: "Use at most 200 characters" });
-    if (message === "") errors.push({ field: "message", code: "REQUIRED", message: "Enter the message" });
-    else if (message.length > 5000) errors.push({ field: "message", code: "TOO_LONG", message: "Use at most 5000 characters" });
+    if (errors.some((e) => e.field === "bodyDoc" || e.field.startsWith("bodyDoc."))) {
+      // the document was refused: the errors say why
+    } else if (message === "") errors.push({ field, code: "REQUIRED", message: "Enter the message" });
+    else if (message.length > 5000) errors.push({ field, code: "TOO_LONG", message: "Use at most 5000 characters" });
     if (errors.length > 0) return fail(400, "VALIDATION_FAILED", "Validation failed", errors);
     if (s.status !== "published" && s.status !== "ongoing") return fail(409, "ACTIVITY_UNAVAILABLE", `A ${s.status} activity cannot get announcements; only published or ongoing activities can`);
     const m = ensureManager(db);
     m.seq += 1;
-    const a: MockAnnouncement = { announcementId: String(m.announcements.length + 1), activityId: id, title, message, publishedAt: new Date().toISOString(), authorId: user.id };
+    const a: MockAnnouncement = { announcementId: String(m.announcements.length + 1), activityId: id, title, message, bodyDoc: (rich.bodyDoc as RichDoc | undefined) ?? textToDoc(message), publishedAt: new Date().toISOString(), authorId: user.id };
     m.announcements.push(a);
     const notifications = notify(db, id, a, s.title);
     writeDb(db);

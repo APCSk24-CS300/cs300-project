@@ -193,3 +193,13 @@ if (typeof URL !== "undefined" && typeof URL.createObjectURL !== "function") {
   URL.createObjectURL = () => `blob:test-${++next}`;
   URL.revokeObjectURL = () => undefined;
 }
+
+// ProseMirror (Tiptap) measures text ranges to scroll the cursor into view; jsdom has no layout, so give it empty geometry (D-049).
+if (typeof Range !== "undefined") {
+  const empty = () => ({ x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0, toJSON: () => ({}) });
+  Range.prototype.getBoundingClientRect ??= empty as () => DOMRect;
+  Range.prototype.getClientRects ??= (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as unknown as () => DOMRectList;
+}
+if (typeof Element !== "undefined") {
+  Element.prototype.getClientRects ??= (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as unknown as () => DOMRectList;
+}

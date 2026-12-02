@@ -10,7 +10,10 @@ import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Pagination } from "@/components/ui/Pagination";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { inputClasses, TextInput } from "@/components/ui/TextInput";
+import { RichTextEditor } from "@/components/ui/RichTextEditor";
+import { RichTextView } from "@/components/ui/RichTextView";
+import { TextInput } from "@/components/ui/TextInput";
+import { isBlankDoc, textToDoc, type RichDoc } from "@/libs/rich-document";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isForbiddenError } from "@/hooks/useForbidden";
 import { isApiError } from "@/libs/api-client";
@@ -34,7 +37,8 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
   const [page, setPage] = useState(1);
   const list = useAsyncResource(() => managerAnnouncementService.list(activityId, page), [activityId, page]);
   const [title, setTitle] = useState("");
-  const [message, setMessage] = useState("");
+  const [doc, setDoc] = useState<RichDoc | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
@@ -48,16 +52,17 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
     if (pending) return;
     const local: Record<string, string> = {};
     if (!title.trim()) local.title = "Enter a title";
-    if (!message.trim()) local.message = "Enter the message";
+    if (isBlankDoc(doc)) local.message = "Enter the message";
     setErrors(local);
     setProblem(null);
     setDone(null);
     if (Object.keys(local).length > 0) return;
     setPending(true);
     try {
-      const out = await managerAnnouncementService.publish(activityId, { title, message });
+      const out = await managerAnnouncementService.publish(activityId, { title, bodyDoc: doc! });
       setTitle("");
-      setMessage("");
+      setDoc(null);
+      setEditorKey((k) => k + 1);
       if (out.notifications.status === "failed") {
         setDone("Published. It is on the activity page.");
         setProblem({ kind: "warning", text: "The notices to participants could not be created yet.", retryFor: out.announcement.announcementId });
@@ -68,7 +73,11 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
       list.retry();
     } catch (error) {
       if (isForbiddenError(error)) setForbidden(true);
-      else if (isApiError(error) && error.code === "VALIDATION_FAILED" && Object.keys(error.fieldErrors).length > 0) setErrors(error.fieldErrors);
+      else if (isApiError(error) && error.code === "VALIDATION_FAILED" && Object.keys(error.fieldErrors).length > 0) {
+        const mapped: Record<string, string> = {};
+        for (const [field, message] of Object.entries(error.fieldErrors)) mapped[field === "bodyDoc" || field.startsWith("bodyDoc.") ? "message" : field] = message;
+        setErrors(mapped);
+      }
       else setProblem({ kind: "error", text: isApiError(error) && error.message ? error.message : toUserMessage(error, "load") });
     } finally {
       setPending(false);
@@ -102,7 +111,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
               <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} />
             </FormField>
             <FormField label="Message" size="comfortable" required error={errors.message}>
-              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} maxLength={5000} disabled={pending} className={`${inputClasses} h-auto py-3`} />
+              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} />
             </FormField>
             <div>
               <Button type="submit" isLoading={pending} disabled={pending}>
@@ -146,7 +155,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
                     {vnDateTime(a.publishedAt)}
                     {a.authorName ? ` · ${a.authorName}` : ""}
                   </p>
-                  <p className="mt-2.5 whitespace-pre-wrap text-[15px] leading-relaxed text-text">{a.message}</p>
+                  <RichTextView className="mt-2.5" doc={(a.bodyDoc as RichDoc | null | undefined) ?? textToDoc(a.message)} />
                 </li>
               ))}
             </ul>

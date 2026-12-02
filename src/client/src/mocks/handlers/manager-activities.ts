@@ -8,6 +8,9 @@ import {
   allowedTransitions, canTransition, computeCancellationDeadline, DRAFT_FIELDS, publishReadiness, validateDraft, type Draft, type FieldError,
 } from "@/mocks/utils/activity-rules";
 import { fail, ok } from "@/mocks/utils/envelope";
+import type { RichDoc } from "@/libs/rich-document";
+import { readRichField } from "@/mocks/utils/rich-text";
+import { textToDoc } from "@/mocks/utils/rich-document";
 import { delay } from "@/mocks/utils/latency";
 import { apiUrl } from "@/mocks/utils/shape";
 import type { OperationName } from "@/mocks/db/types";
@@ -43,6 +46,7 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
   delete rest.wasPublished;
   return {
     ...rest,
+    descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null),
     confirmedCount: confirmedOf(m, a.activityId),
     canManage: m.links.includes(`${viewerId}|${a.activityId}`) || isOffice(m, viewerId),
     allowedTransitions: allowedTransitions(a.status),
@@ -104,7 +108,7 @@ function unknownRefs(draft: Draft): FieldError[] {
 
 function toDraft(a: MockActivity): Draft {
   return {
-    title: a.title, description: a.description, organizationId: a.organizationId, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId,
+    title: a.title, description: a.description, descriptionDoc: a.descriptionDoc, organizationId: a.organizationId, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId,
     secondSemesterId: a.secondSemesterId, scoringSemesterId: a.scoringSemesterId, eligibility: a.eligibility, registrationOpensAt: a.registrationOpensAt,
     registrationClosesAt: a.registrationClosesAt, waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
     sessions: a.sessions.map((s) => ({ ...s })),
@@ -159,7 +163,9 @@ export const managerActivityHandlers = [
     const orgId = typeof input.organizationId === "string" ? input.organizationId : "";
     if (orgId && !memberOrgs(m, user.id).includes(orgId)) return forbidden();
     const draft = { ...input } as Draft;
-    const errors = [...validateDraft(draft, SEMESTERS), ...unknownRefs(draft)];
+    // a new activity has no attachments yet, so a description cannot carry an image (D-048)
+    const richErrors = readRichField(draft, "description", "descriptionDoc", { imageIds: new Set() }, true);
+    const errors = [...richErrors, ...validateDraft(draft, SEMESTERS), ...unknownRefs(draft)];
     if (!orgId) errors.push({ field: "organizationId", code: "REQUIRED", message: "Choose the organization" });
     if (errors.length > 0) return fail(400, "VALIDATION_FAILED", "Validation failed", errors);
     if (!draft.scoringSemesterId && draft.semesterId && !draft.secondSemesterId) draft.scoringSemesterId = draft.semesterId;
@@ -168,7 +174,8 @@ export const managerActivityHandlers = [
     const elig = isRecord(draft.eligibility) ? (draft.eligibility as { enrollmentYears?: number[]; facultyIds?: string[] }) : {};
     let sessionSeq = 0;
     const a: MockActivity = {
-      activityId: id, title: draft.title!.trim(), description: typeof draft.description === "string" && draft.description.trim() ? draft.description.trim() : null, status: "draft",
+      activityId: id, title: draft.title!.trim(), description: typeof draft.description === "string" && draft.description.trim() ? draft.description.trim() : null,
+      descriptionDoc: (draft.descriptionDoc as RichDoc | null | undefined) ?? null, status: "draft",
       organizationId: orgId, categoryId: draft.categoryId ?? null, topic: (draft.topic as MockActivity["topic"]) ?? "neither", semesterId: draft.semesterId ?? null,
       secondSemesterId: draft.secondSemesterId ?? null, scoringSemesterId: draft.scoringSemesterId ?? null,
       eligibility: { enrollmentYears: [...(elig.enrollmentYears ?? [])], facultyIds: [...(elig.facultyIds ?? [])] },
@@ -204,7 +211,7 @@ export const managerActivityHandlers = [
     const raw = isRecord(body) ? { ...body } : {};
     const confirm = raw.confirmCapacityReduction === true;
     delete raw.confirmCapacityReduction;
-    const errors: FieldError[] = [];
+    const errors: FieldError[] = [...readRichField(raw, "description", "descriptionDoc", { imageIds: new Set(m.inlineImages?.[id] ?? []) }, true)];
     for (const key of Object.keys(raw)) {
       if (key === "organizationId") errors.push({ field: key, code: "INVALID_VALUE", message: "The organization of an activity cannot be changed" });
       else if (!PATCH_FIELDS.includes(key)) errors.push({ field: key, code: "INVALID_VALUE", message: `${key} cannot be set` });
@@ -227,6 +234,7 @@ export const managerActivityHandlers = [
     let sessionSeq = a.sessions.length + 10;
     if (known.title !== undefined) a.title = known.title.trim();
     if (known.description !== undefined) a.description = known.description?.trim() || null;
+    if (known.descriptionDoc !== undefined) a.descriptionDoc = known.descriptionDoc as RichDoc | null;
     if (known.categoryId !== undefined) a.categoryId = known.categoryId;
     if (known.topic !== undefined) a.topic = known.topic as MockActivity["topic"];
     if (known.semesterId !== undefined) a.semesterId = known.semesterId;
@@ -354,10 +362,10 @@ export const managerActivityHandlers = [
     if (a.eligibility.facultyIds.length > 0 && !(faculty && a.eligibility.facultyIds.includes(faculty))) return fail(404, "NOT_FOUND", "This activity does not exist");
     if (a.eligibility.enrollmentYears.length > 0 && !(year && a.eligibility.enrollmentYears.includes(year))) return fail(404, "NOT_FOUND", "This activity does not exist");
     return ok({
-      activityId: a.activityId, title: a.title, description: a.description, status: a.status, organizationName: orgName(a.organizationId), registrationOpensAt: a.registrationOpensAt,
+      activityId: a.activityId, title: a.title, description: a.description, descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null), status: a.status, organizationName: orgName(a.organizationId), registrationOpensAt: a.registrationOpensAt,
       registrationClosesAt: a.registrationClosesAt, cancellationDeadline: a.cancellationDeadline, capacity: a.capacity, sessions: structuredClone(a.sessions),
       announcements: m.announcements.filter((x) => x.activityId === id).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt))
-        .map((x) => ({ announcementId: x.announcementId, activityId: x.activityId, title: x.title, message: x.message, publishedAt: x.publishedAt, authorName: null })),
+        .map((x) => ({ announcementId: x.announcementId, activityId: x.activityId, title: x.title, message: x.message, bodyDoc: x.bodyDoc ?? textToDoc(x.message), publishedAt: x.publishedAt, authorName: null })),
     });
   })))
 ];

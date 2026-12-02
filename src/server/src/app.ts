@@ -158,7 +158,8 @@ const PROMPT_WINDOW_MS = 60_000;
 /** Builds the Express app without starting it, so tests can start it on any port. */
 export function createApp(options: AppOptions = {}) {
 	const app = express();
-	app.use(bodyParser.json());
+	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
+	app.use(bodyParser.json({ limit: '256kb' }));
 	if (!options.quiet) app.use(morgan('dev'));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);

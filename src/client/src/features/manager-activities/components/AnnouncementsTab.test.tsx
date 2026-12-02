@@ -11,6 +11,12 @@ function tab(activityId = "ACT-1", canPublish = true, as = "manager1@example.inv
   signInAs(as);
   return renderWithProviders(<AnnouncementsTab activityId={activityId} canPublish={canPublish} />, { route: `/manager/activities/${activityId}` });
 }
+/** The message is a rich-text editor (D-046): click into it and type. */
+async function typeMessage(text: string) {
+  const area = await screen.findByRole("textbox", { name: "Message" });
+  await userEvent.click(area);
+  await userEvent.type(area, text);
+}
 const notices = () => ensureManager(readDb()).notices.filter((n) => n.type === "activity_announcement");
 
 describe("AnnouncementsTab (UC-19)", () => {
@@ -25,7 +31,7 @@ describe("AnnouncementsTab (UC-19)", () => {
     tab();
     await screen.findByText("No announcements yet");
     await userEvent.type(screen.getByLabelText(/^Title/), "Room changed");
-    await userEvent.type(screen.getByLabelText(/^Message/), "We moved to Hall B.");
+    await typeMessage("We moved to Hall B.");
     await userEvent.click(screen.getByRole("button", { name: "Publish announcement" }));
     expect(await screen.findByText("Published. 4 people were notified.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Room changed" })).toBeInTheDocument();
@@ -37,10 +43,10 @@ describe("AnnouncementsTab (UC-19)", () => {
   it("blank text is stopped on screen, the typed text is kept, and nothing is published or sent", async () => {
     tab();
     await screen.findByText("No announcements yet");
-    await userEvent.type(screen.getByLabelText(/^Message/), "Only a message");
+    await typeMessage("Only a message");
     await userEvent.click(screen.getByRole("button", { name: "Publish announcement" }));
     expect(await screen.findByText("Enter a title")).toBeInTheDocument();
-    expect((screen.getByLabelText(/^Message/) as HTMLTextAreaElement).value).toBe("Only a message");
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent("Only a message");
     expect(ensureManager(readDb()).announcements).toHaveLength(0);
   });
 
@@ -51,7 +57,7 @@ describe("AnnouncementsTab (UC-19)", () => {
     tab();
     await screen.findByText("No announcements yet");
     await userEvent.type(screen.getByLabelText(/^Title/), "Important");
-    await userEvent.type(screen.getByLabelText(/^Message/), "Please read");
+    await typeMessage("Please read");
     await userEvent.click(screen.getByRole("button", { name: "Publish announcement" }));
     expect(await screen.findByText(/The notices to participants could not be created yet/)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Important" })).toBeInTheDocument();
@@ -85,7 +91,7 @@ describe("AnnouncementsTab (UC-19)", () => {
     await screen.findByText("No announcements yet");
     setMockFailures(["publishAnnouncement"]);
     await userEvent.type(screen.getByLabelText(/^Title/), "T");
-    await userEvent.type(screen.getByLabelText(/^Message/), "M");
+    await typeMessage("M");
     await userEvent.click(screen.getByRole("button", { name: "Publish announcement" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("T");

@@ -2,6 +2,7 @@
 // PostgreSQL. It follows the same rules as the SQL: scope by the organization tree (D-055) and the ActivityManage link, versions, the closed states, the
 // capacity reduction with the displaced registrants, notices created after the change, one notification per person per
 // announcement, and an audit entry with every write.
+import { textToDoc } from '../../src/helper/richDocument.ts';
 import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
 import { bandOf, SCORE_BANDS } from '../../src/helper/reportBands.ts';
 import type { ManagerReportStore, ReportQuery } from '../../src/types/ManagerReport.ts';
@@ -113,12 +114,15 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 	private tick() { return new Date(Date.UTC(2026, 11, 1, 0, 0, ++this.clock)).toISOString(); }
 	private view(r: Rec, viewer: string): Activity {
 		const { wasPublished: _w, ...rest } = r;
-		return { ...structuredClone(rest), canManage: this.links.has(`${viewer}|${r.activityId}`), confirmedCount: this.count(r.activityId, 'confirmed'), allowedTransitions: allowedTransitions(r.status) };
+		return { ...structuredClone(rest), descriptionDoc: rest.descriptionDoc ?? (rest.description ? textToDoc(rest.description) : null), canManage: this.links.has(`${viewer}|${r.activityId}`), confirmedCount: this.count(r.activityId, 'confirmed'), allowedTransitions: allowedTransitions(r.status) };
 	}
 	private log(actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown) {
 		this.audit.push({ actorUserId, entityType, entityId, action, reason, before, after, at: this.tick() });
 	}
 
+	/** The non-deleted inline images per activity; a test fills it (the attachment store itself comes with phase 11). */
+	inlineImages = new Map<string, Set<string>>();
+	async inlineImageIds(activityId: string) { return new Set(this.inlineImages.get(activityId) ?? []); }
 	async semesters() { this.guard(); return SEMESTERS.map(s => ({ ...s })); }
 	async unknownReferences(draft: ActivityDraft): Promise<FieldError[]> {
 		this.guard();
@@ -169,7 +173,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		this.guard();
 		const id = `ACT-NEW-${this.nextId++}`;
 		const rec: Rec = {
-			activityId: id, title: draft.title!.trim(), description: draft.description?.trim() || null, status: 'draft', organizationId: draft.organizationId!, categoryId: draft.categoryId ?? null,
+			activityId: id, title: draft.title!.trim(), description: draft.description?.trim() || null, descriptionDoc: draft.descriptionDoc ?? (draft.description?.trim() ? textToDoc(draft.description.trim()) : null), status: 'draft', organizationId: draft.organizationId!, categoryId: draft.categoryId ?? null,
 			topic: draft.topic ?? 'neither', semesterId: draft.semesterId ?? null, secondSemesterId: draft.secondSemesterId ?? null, scoringSemesterId: draft.scoringSemesterId ?? null,
 			eligibility: { enrollmentYears: [...(draft.eligibility?.enrollmentYears ?? [])], facultyIds: [...(draft.eligibility?.facultyIds ?? [])] },
 			registrationOpensAt: draft.registrationOpensAt ? iso(draft.registrationOpensAt) : null, registrationClosesAt: draft.registrationClosesAt ? iso(draft.registrationClosesAt) : null,
@@ -200,6 +204,8 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		const beforeSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
 		if (next.title !== undefined) rec.title = next.title.trim();
 		if (next.description !== undefined) rec.description = next.description?.trim() || null;
+		if (next.descriptionDoc !== undefined) rec.descriptionDoc = next.descriptionDoc;
+		else if (next.description !== undefined) rec.descriptionDoc = rec.description ? textToDoc(rec.description) : null;
 		if (next.categoryId !== undefined) rec.categoryId = next.categoryId;
 		if (next.topic !== undefined) rec.topic = next.topic;
 		if (next.semesterId !== undefined) rec.semesterId = next.semesterId;
@@ -277,7 +283,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 	}
 	async createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
 		this.guard();
-		const a = { announcementId: String(this.announcements.length + 1), activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), publishedAt: this.tick(), authorName: 'Test manager', author: input.actorUserId };
+		const a = { announcementId: String(this.announcements.length + 1), activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), bodyDoc: input.bodyDoc ?? textToDoc(input.message.trim()), publishedAt: this.tick(), authorName: 'Test manager', author: input.actorUserId };
 		this.announcements.push(a);
 		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
 		const { author: _a, ...rest } = a;
@@ -304,7 +310,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		if (r.eligibility.facultyIds.length > 0 && !(s && r.eligibility.facultyIds.includes(s.facultyId))) return null;
 		if (r.eligibility.enrollmentYears.length > 0 && !(s && r.eligibility.enrollmentYears.includes(s.enrollmentYear))) return null;
 		return {
-			activityId, title: r.title, description: r.description, status: r.status, organizationName: ORGS[r.organizationId]!.name, registrationOpensAt: r.registrationOpensAt,
+			activityId, title: r.title, description: r.description, descriptionDoc: r.descriptionDoc ?? (r.description ? textToDoc(r.description) : null), status: r.status, organizationName: ORGS[r.organizationId]!.name, registrationOpensAt: r.registrationOpensAt,
 			registrationClosesAt: r.registrationClosesAt, cancellationDeadline: r.cancellationDeadline, capacity: r.capacity, sessions: structuredClone(r.sessions),
 			announcements: (await this.listAnnouncements(activityId, 1, 1000)).items
 		};

@@ -62,6 +62,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 007), formerly `activity_schema.sql` |
 | `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 007 D-053, D-054) |
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
+| `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 

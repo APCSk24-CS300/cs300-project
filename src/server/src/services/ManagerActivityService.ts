@@ -1,5 +1,6 @@
 import { allowedTransitions, computeCancellationDeadline, publishReadiness, validateDraft } from '../helper/activityRules.ts';
 import { NOTICE_TYPES, noticeMessage, type NoticeType } from '../helper/activityNotices.ts';
+import { readRichField } from '../helper/richText.ts';
 import { pageParams } from '../helper/adminResponses.ts';
 import type {
 	Activity, ActivityDraft, ActivityStatus, ActivitySummary, ActorScope, FieldError, ManagerActivityStore, NotificationOutcome, RuleContext
@@ -115,7 +116,9 @@ export class ManagerActivityService {
 		}
 		const ctx = await this.context();
 		const draft = { ...input } as ActivityDraft & Record<string, unknown>;
-		const errors = validateDraft(draft, ctx);
+		// A new activity has no attachments yet, so a description cannot carry an image (D-048).
+		const richErrors = readRichField(draft, 'description', 'descriptionDoc', { imageIds: new Set() }, true);
+		const errors = [...richErrors, ...validateDraft(draft, ctx)];
 		if (!orgId) errors.push({ field: 'organizationId', code: 'REQUIRED', message: 'Choose the organization' });
 		errors.push(...await this.store.unknownReferences(draft));
 		if (errors.length > 0) return { kind: 'invalid', errors };
@@ -135,6 +138,7 @@ export class ManagerActivityService {
 		const errors: FieldError[] = [];
 		if (raw.confirmCapacityReduction !== undefined && typeof raw.confirmCapacityReduction !== 'boolean') errors.push({ field: 'confirmCapacityReduction', code: 'INVALID_VALUE', message: 'Use true or false' });
 		delete raw.confirmCapacityReduction;
+		errors.push(...readRichField(raw, 'description', 'descriptionDoc', { imageIds: (await this.store.inlineImageIds?.(activityId)) ?? new Set() }, true));
 		for (const key of Object.keys(raw)) {
 			if (key === 'organizationId') errors.push({ field: key, code: 'INVALID_VALUE', message: 'The organization of an activity cannot be changed' });
 			else if (!PATCH_FIELDS.includes(key)) errors.push({ field: key, code: 'INVALID_VALUE', message: `${key} cannot be set` });

@@ -4451,6 +4451,79 @@ components:
           type: array
           items:
             type: string
+    RichDocument:
+      type: object
+      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
+      required:
+      - type
+      - content
+      properties:
+        type:
+          type: string
+          enum:
+          - doc
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RichNode'
+    RichNode:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - paragraph
+          - heading
+          - bulletList
+          - orderedList
+          - listItem
+          - text
+          - hardBreak
+          - image
+        attrs:
+          type: object
+          properties:
+            level:
+              type: integer
+              enum:
+              - 2
+              - 3
+            attachmentId:
+              type: string
+            alt:
+              type: string
+              maxLength: 200
+            start:
+              type: integer
+              minimum: 1
+              description: First number of an `orderedList` (omitted when it is 1).
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RichNode'
+        text:
+          type: string
+        marks:
+          type: array
+          items:
+            type: object
+            required:
+            - type
+            properties:
+              type:
+                type: string
+                enum:
+                - bold
+                - italic
+                - link
+              attrs:
+                type: object
+                properties:
+                  href:
+                    type: string
+                    description: Absolute https URL.
     ManagerActivitySummary:
       type: object
       required:
@@ -4536,6 +4609,11 @@ components:
         description:
           type: string
           nullable: true
+        descriptionDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
         status:
           type: string
           enum:
@@ -4622,6 +4700,11 @@ components:
         description:
           type: string
           nullable: true
+        descriptionDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: 'The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.'
         organizationId:
           type: string
         categoryId:
@@ -4668,6 +4751,11 @@ components:
         description:
           type: string
           nullable: true
+        descriptionDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: 'The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.'
         categoryId:
           type: string
         topic:
@@ -4782,6 +4870,12 @@ components:
           type: string
         message:
           type: string
+          description: The message as plain text, written by the server from `bodyDoc`.
+        bodyDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: The message as a rich document; an older plain-text message is returned as paragraphs.
         publishedAt:
           type: string
           format: date-time
@@ -4790,15 +4884,16 @@ components:
           nullable: true
     ActivityAnnouncementInput:
       type: object
-      description: 'Both fields are required and must not be blank.'
+      description: 'The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused.'
       required:
       - title
-      - message
       properties:
         title:
           type: string
         message:
           type: string
+        bodyDoc:
+          $ref: '#/components/schemas/RichDocument'
     ActivityAnnouncementListResponse:
       type: object
       required:
@@ -4992,6 +5087,11 @@ components:
         description:
           type: string
           nullable: true
+        descriptionDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
         status:
           type: string
           enum:

@@ -70,6 +70,7 @@ test('confirm: only the valid rows become drafts, linked to the importer, one au
 	assert.equal(world.audit.filter(a => a.action === 'activity.import_create' && a.actorUserId === 'M1').length, 3);
 	assert.ok(created.some(a => a.title === 'Hội thảo Kỹ năng mềm' && a.capacity === null));
 	assert.ok(created.every(a => a.cancellationDeadline !== null), 'deadline calculated');
+	assert.ok(created.some(a => a.description) && created.filter(a => a.description).every(a => a.descriptionDoc?.type === 'doc' && a.descriptionDoc.content.length === a.description!.split(String.fromCharCode(10)).length), 'the description column is stored as a document, one paragraph per line (D-046)');
 });
 
 test('confirm twice: the second one is refused and creates nothing', async () => {

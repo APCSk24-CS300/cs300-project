@@ -1,5 +1,7 @@
 // Types of the manager's Activity Management area (UC-18, UC-19), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
 
+import type { RichDocument } from '../helper/richDocument.ts';
+
 export type ActivityStatus = 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
 export type AccessMode = 'online' | 'offline' | 'hybrid';
 export type ActivityTopic = 'a' | 'b' | 'neither';
@@ -35,6 +37,8 @@ export interface Eligibility {
 export interface ActivityDraft {
 	title?: string,
 	description?: string | null,
+	/** The description as a rich document (D-046); the service sets it together with the plain-text `description`. */
+	descriptionDoc?: RichDocument | null,
 	organizationId?: string,
 	categoryId?: string | null,
 	topic?: ActivityTopic,
@@ -61,7 +65,7 @@ export interface RuleContext {
 
 /** The editable fields. Anything else in a request body is refused (the cancellation deadline in particular). */
 export const DRAFT_FIELDS: readonly string[] = [
-	'title', 'description', 'organizationId', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId',
+	'title', 'description', 'descriptionDoc', 'organizationId', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId',
 	'eligibility', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'sessions'
 ];
 
@@ -90,6 +94,8 @@ export interface Activity {
 	activityId: string,
 	title: string,
 	description: string | null,
+	/** Always present when `description` is: an older plain-text description comes back as paragraphs. */
+	descriptionDoc: RichDocument | null,
 	status: ActivityStatus,
 	organizationId: string,
 	/** Null only while the activity is a draft (or was cancelled before publication), see D-033. */
@@ -120,6 +126,7 @@ export interface Announcement {
 	activityId: string,
 	title: string,
 	message: string,
+	bodyDoc: RichDocument | null,
 	publishedAt: string,
 	authorName: string | null
 }
@@ -182,6 +189,8 @@ export interface AnnouncementInput {
 	actorUserId: string,
 	title: string,
 	message: string,
+	/** The message as a rich document; `message` is its plain-text copy (D-046). */
+	bodyDoc?: RichDocument | null,
 	actorScope?: ActorScope
 }
 
@@ -196,6 +205,8 @@ export interface ManagerScope {
 
 export interface ManagerActivityStore {
 	semesters(): Promise<SemesterRef[]>,
+	/** The ids of the non-deleted inline images of an activity: what an `image` node of its documents may use (D-048). */
+	inlineImageIds?(activityId: string): Promise<Set<string>>,
 	/** Unknown category, semester or faculty ids in a draft, as field errors. */
 	unknownReferences(draft: ActivityDraft): Promise<FieldError[]>,
 	/** The organizations in the person's scope: active memberships with a scope level, plus the descendants for faculty and office levels (D-055). */
@@ -273,6 +284,7 @@ export interface StudentActivityDetail {
 	activityId: string,
 	title: string,
 	description: string | null,
+	descriptionDoc: RichDocument | null,
 	status: ActivityStatus,
 	organizationName: string,
 	registrationOpensAt: string | null,

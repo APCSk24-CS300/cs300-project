@@ -1970,6 +1970,34 @@ export interface components {
             enrollmentYears: number[];
             facultyIds: string[];
         };
+        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
+        RichDocument: {
+            /** @enum {string} */
+            type: "doc";
+            content: components["schemas"]["RichNode"][];
+        };
+        RichNode: {
+            /** @enum {string} */
+            type: "paragraph" | "heading" | "bulletList" | "orderedList" | "listItem" | "text" | "hardBreak" | "image";
+            attrs?: {
+                /** @enum {integer} */
+                level?: 2 | 3;
+                attachmentId?: string;
+                alt?: string;
+                /** @description First number of an `orderedList` (omitted when it is 1). */
+                start?: number;
+            };
+            content?: components["schemas"]["RichNode"][];
+            text?: string;
+            marks?: {
+                /** @enum {string} */
+                type: "bold" | "italic" | "link";
+                attrs?: {
+                    /** @description Absolute https URL. */
+                    href?: string;
+                };
+            }[];
+        };
         ManagerActivitySummary: {
             activityId: string;
             title: string;
@@ -1993,6 +2021,8 @@ export interface components {
             activityId: string;
             title: string;
             description?: string | null;
+            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
             /** @enum {string} */
             status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
             organizationId: string;
@@ -2027,6 +2057,8 @@ export interface components {
         ManagerActivityInput: {
             title: string;
             description?: string | null;
+            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
             organizationId: string;
             categoryId?: string;
             /** @enum {string} */
@@ -2048,6 +2080,8 @@ export interface components {
         ManagerActivityPatch: {
             title?: string;
             description?: string | null;
+            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
             categoryId?: string;
             /** @enum {string} */
             topic?: "a" | "b" | "neither";
@@ -2093,15 +2127,19 @@ export interface components {
             announcementId: string;
             activityId: string;
             title: string;
+            /** @description The message as plain text, written by the server from `bodyDoc`. */
             message: string;
+            /** @description The message as a rich document; an older plain-text message is returned as paragraphs. */
+            bodyDoc?: components["schemas"]["RichDocument"] | null;
             /** Format: date-time */
             publishedAt: string;
             authorName?: string | null;
         };
-        /** @description Both fields are required and must not be blank. */
+        /** @description The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused. */
         ActivityAnnouncementInput: {
             title: string;
-            message: string;
+            message?: string;
+            bodyDoc?: components["schemas"]["RichDocument"];
         };
         ActivityAnnouncementListResponse: {
             /** @example true */
@@ -2178,6 +2216,8 @@ export interface components {
             activityId: string;
             title: string;
             description?: string | null;
+            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
             /** @enum {string} */
             status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
             organizationName: string;

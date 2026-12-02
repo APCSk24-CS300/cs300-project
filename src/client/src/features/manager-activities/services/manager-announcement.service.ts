@@ -1,4 +1,5 @@
 import { api, unwrap } from "@/libs/api-client";
+import type { RichDoc } from "@/libs/rich-document";
 import type { ActivityAnnouncement, NotificationOutcome, Page } from "@/features/manager-activities/types/manager-activities";
 
 interface Envelope<T> {
@@ -22,7 +23,7 @@ export const managerAnnouncementService = {
     return { items: data.items, ...data.pagination };
   },
 
-  async publish(activityId: string, input: { title: string; message: string }): Promise<PublishedAnnouncement> {
+  async publish(activityId: string, input: { title: string; message: string } | { title: string; bodyDoc: RichDoc }): Promise<PublishedAnnouncement> {
     return unwrap(await api.post<Envelope<PublishedAnnouncement>>(base(activityId), input));
   },
 

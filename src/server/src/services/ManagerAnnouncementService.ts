@@ -1,5 +1,7 @@
 import { NOTICE_TYPES, noticeMessage } from '../helper/activityNotices.ts';
 import { pageParams } from '../helper/adminResponses.ts';
+import { readRichField } from '../helper/richText.ts';
+import type { RichDocument } from '../helper/richDocument.ts';
 import type { Activity, ActorScope, Announcement, FieldError, ManagerActivityStore, NotificationOutcome } from '../types/ManagerActivity.ts';
 import type { ActorContext } from './ManagerActivityService.ts';
 
@@ -69,17 +71,21 @@ export class ManagerAnnouncementService {
 		if (scope.kind !== 'ok') return scope;
 		const input = isRecord(body) ? body : {};
 		const errors: FieldError[] = [];
-		for (const key of Object.keys(input)) if (key !== 'title' && key !== 'message') errors.push({ field: key, code: 'INVALID_VALUE', message: `${key} cannot be set` });
+		for (const key of Object.keys(input)) if (key !== 'title' && key !== 'message' && key !== 'bodyDoc') errors.push({ field: key, code: 'INVALID_VALUE', message: `${key} cannot be set` });
+		const rich = { ...input } as Record<string, unknown>;
+		errors.push(...readRichField(rich, 'message', 'bodyDoc', { imageIds: (await this.store.inlineImageIds?.(activityId)) ?? new Set() }, false));
+		const field = rich.bodyDoc !== undefined && input.bodyDoc !== undefined ? 'bodyDoc' : 'message';
 		const title = typeof input.title === 'string' ? input.title.trim() : '';
-		const message = typeof input.message === 'string' ? input.message.trim() : '';
+		const message = typeof rich.message === 'string' ? rich.message.trim() : '';
 		if (title === '') errors.push({ field: 'title', code: 'REQUIRED', message: 'Enter a title' });
 		else if (title.length > TITLE_MAX) errors.push({ field: 'title', code: 'TOO_LONG', message: `Use at most ${TITLE_MAX} characters` });
-		if (message === '') errors.push({ field: 'message', code: 'REQUIRED', message: 'Enter the message' });
-		else if (message.length > MESSAGE_MAX) errors.push({ field: 'message', code: 'TOO_LONG', message: `Use at most ${MESSAGE_MAX} characters` });
+		if (errors.some(e => e.field === 'bodyDoc' || e.field.startsWith('bodyDoc.'))) { /* the document was refused: say why, not that it is blank */ }
+		else if (message === '') errors.push({ field, code: 'REQUIRED', message: 'Enter the message' });
+		else if (message.length > MESSAGE_MAX) errors.push({ field, code: 'TOO_LONG', message: `Use at most ${MESSAGE_MAX} characters` });
 		if (errors.length > 0) return { kind: 'invalid', errors };
 		const status = scope.activity.status;
 		if (status !== 'published' && status !== 'ongoing') return { kind: 'unavailable', status };
-		const announcement = await this.store.createAnnouncement({ activityId, actorUserId: actor.actorUserId, title, message, actorScope: scope.actorScope });
+		const announcement = await this.store.createAnnouncement({ activityId, actorUserId: actor.actorUserId, title, message, bodyDoc: (rich.bodyDoc as RichDocument | null | undefined) ?? undefined, actorScope: scope.actorScope });
 		return { kind: 'ok', announcement, notifications: await this.notify(scope.activity, announcement) };
 	}
 

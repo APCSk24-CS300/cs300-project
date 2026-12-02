@@ -130,7 +130,8 @@ END $$;
 -- the activity's writes. Do not insert an ActivityManage row for either.
 -- ---------------------------------------------------------------------------------------------------------------
 
-ROLLBACK;-- 7. Organization hierarchy and scope level (D-053, D-054, D-082).
+
+-- 7. Organization hierarchy and scope level (D-053, D-054, D-082).
 DO $$
 DECLARE o BIGINT; bad TEXT;
 BEGIN
@@ -178,4 +179,21 @@ BEGIN
     END IF;
 END $$;
 
+-- 8. Rich content (migration 006, D-046): the document columns exist, are JSONB and are optional; the plain-text columns keep their rules.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'Activity' AND column_name = 'description_doc' AND data_type = 'jsonb' AND is_nullable = 'YES') THEN
+        RAISE EXCEPTION 'Activity.description_doc must be a nullable JSONB column';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'ActivityAnnouncement' AND column_name = 'body_doc' AND data_type = 'jsonb' AND is_nullable = 'YES') THEN
+        RAISE EXCEPTION 'ActivityAnnouncement.body_doc must be a nullable JSONB column';
+    END IF;
+    IF (SELECT is_nullable FROM information_schema.columns WHERE table_name = 'ActivityAnnouncement' AND column_name = 'body') <> 'NO' THEN
+        RAISE EXCEPTION 'ActivityAnnouncement.body must stay NOT NULL';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '006_activity_rich_content') THEN
+        RAISE EXCEPTION 'Migration 006 is not recorded in schema_migrations';
+    END IF;
+END $$;
 
+ROLLBACK;

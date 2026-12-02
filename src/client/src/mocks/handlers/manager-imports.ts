@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { textToDoc } from "@/mocks/utils/rich-document";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS } from "@/mocks/db/lookups";
 import { ensureManager, scopeOf, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
 import { writeDb } from "@/mocks/db/store";
@@ -127,7 +128,7 @@ export const managerImportHandlers = [
       const id = `ACT-NEW-${m.seq}`;
       const elig = (d.eligibility ?? { enrollmentYears: [], facultyIds: [] }) as { enrollmentYears: number[]; facultyIds: string[] };
       const activity: MockActivity = {
-        activityId: id, title: String(d.title), description: (d.description as string | null) ?? null, status: "draft", organizationId: String(d.organizationId),
+        activityId: id, title: String(d.title), description: (d.description as string | null) ?? null, descriptionDoc: d.description ? textToDoc(String(d.description)) : null, status: "draft", organizationId: String(d.organizationId),
         categoryId: (d.categoryId as string | null) ?? null, topic: (d.topic as MockActivity["topic"]) ?? "neither", semesterId: (d.semesterId as string | null) ?? null,
         secondSemesterId: (d.secondSemesterId as string | null) ?? null, scoringSemesterId: (d.scoringSemesterId as string | null) ?? null, eligibility: elig,
         registrationOpensAt: (d.registrationOpensAt as string | null) ?? null, registrationClosesAt: (d.registrationClosesAt as string | null) ?? null,

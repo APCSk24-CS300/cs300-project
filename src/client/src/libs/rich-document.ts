@@ -1,0 +1,86 @@
+/**
+ * The rich document of an activity description or an announcement (spec 007 D-046 to D-048): a Tiptap (ProseMirror) JSON document with a
+ * small allowlist. The server checks it on every write; the renderer and the editor here use the same few node types.
+ */
+
+export interface RichMark {
+  type: "bold" | "italic" | "link";
+  attrs?: { href?: string };
+}
+
+export interface RichNode {
+  type: string;
+  attrs?: { level?: number; attachmentId?: string; alt?: string; start?: number };
+  content?: RichNode[];
+  text?: string;
+  marks?: RichMark[];
+}
+
+export interface RichDoc {
+  type: "doc";
+  content: RichNode[];
+}
+
+/** An absolute https address, the only kind of link a document may carry (D-047). Anything else is shown as plain text. */
+export function isHttpsUrl(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 2000 || !/^https:\/\//i.test(value) || /[\s\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+/** The text of a document, one line per block. Used to tell a blank document from a written one. */
+export function plainTextOf(doc: RichDoc | null | undefined): string {
+  if (!doc) return "";
+  const lines: string[] = [];
+  const inline = (n: RichNode): string => (n.type === "text" ? (n.text ?? "") : n.type === "hardBreak" ? "\n" : (n.content ?? []).map(inline).join(""));
+  const block = (n: RichNode): void => {
+    if (n.type === "paragraph" || n.type === "heading") lines.push((n.content ?? []).map(inline).join(""));
+    else if (n.type === "bulletList" || n.type === "orderedList" || n.type === "listItem") (n.content ?? []).forEach(block);
+  };
+  doc.content.forEach(block);
+  return lines.join("\n").trim();
+}
+
+/** True when the document has no text and no image. */
+export function isBlankDoc(doc: RichDoc | null | undefined): boolean {
+  if (!doc) return true;
+  const hasImage = (nodes: RichNode[] | undefined): boolean => (nodes ?? []).some((n) => n.type === "image" || hasImage(n.content));
+  return plainTextOf(doc) === "" && !hasImage(doc.content);
+}
+
+/** Plain text as a document, one paragraph per line. */
+export function textToDoc(text: string): RichDoc {
+  return {
+    type: "doc",
+    content: text.replace(/\r\n?/g, "\n").split("\n").map((line): RichNode => (line === "" ? { type: "paragraph" } : { type: "paragraph", content: [{ type: "text", text: line }] })),
+  };
+}
+
+/**
+ * Turns what the editor produces into the shape the server accepts: only the allowed attributes (an ordered list carries `type: null`, a link
+ * `target`, `rel` and `class`), no empty `attrs` or `marks`. The server still checks every document and refuses anything else; this step only
+ * removes what the editor adds by itself.
+ */
+export function normalizeEditorDoc(doc: RichDoc): RichDoc {
+  const mark = (m: RichMark): RichMark => (m.type === "link" ? { type: "link", attrs: { href: m.attrs?.href } } : { type: m.type });
+  const node = (n: RichNode): RichNode => {
+    const out: RichNode = { type: n.type };
+    if (n.type === "heading") out.attrs = { level: n.attrs?.level };
+    else if (n.type === "orderedList" && typeof n.attrs?.start === "number" && n.attrs.start > 1) out.attrs = { start: n.attrs.start };
+    else if (n.type === "image") {
+      out.attrs = { attachmentId: n.attrs?.attachmentId };
+      if (n.attrs?.alt) out.attrs.alt = n.attrs.alt;
+    }
+    if (n.type === "text") {
+      out.text = n.text;
+      if (n.marks && n.marks.length > 0) out.marks = n.marks.map(mark);
+    }
+    if (n.content && n.content.length > 0) out.content = n.content.map(node);
+    return out;
+  };
+  return { type: "doc", content: (doc.content ?? []).map(node) };
+}

@@ -4699,7 +4699,7 @@ components:
                 $ref: '#/components/schemas/ActivityAttachment'
     RichDocument:
       type: object
-      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
+      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
       required:
       - type
       - content
@@ -4749,7 +4749,7 @@ components:
               description: First number of an `orderedList` (omitted when it is 1).
             textAlign:
               type: string
-              description: Alignment of a `paragraph` or `heading` that is not inside a list (D-096). Left is the default and the client omits it.
+              description: Alignment of a `paragraph` or `heading` that is not inside a list (D-096), or of an `image` (D-097; `justify` is refused there). The default is left for text and center for images, and the client omits the default.
               enum:
               - left
               - center

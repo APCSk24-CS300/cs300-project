@@ -2720,6 +2720,277 @@
     ]
    },
    "firstPath": "content[1].attrs.textAlign"
+  },
+  {
+   "name": "an image aligned left",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "left"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "plainText": ""
+  },
+  {
+   "name": "an image aligned center",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "center"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "plainText": ""
+  },
+  {
+   "name": "an image aligned right",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "right"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "plainText": ""
+  },
+  {
+   "name": "an aligned image inside a list item",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "image",
+          "attrs": {
+           "attachmentId": "12",
+           "textAlign": "right"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "plainText": ""
+  },
+  {
+   "name": "image alignment: justify",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "justify"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: start",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "start"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: end",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "end"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: an unknown value",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "middle"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: a style string",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "right;float:right"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: a missing value (null)",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": null
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "image alignment: a missing value (empty)",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": ""
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "an image with a width",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "width": 100
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.width"
+  },
+  {
+   "name": "an image with a style",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "image",
+      "attrs": {
+       "attachmentId": "12",
+       "textAlign": "left",
+       "style": "float:left"
+      }
+     }
+    ]
+   },
+   "imageIds": [
+    "12"
+   ],
+   "firstPath": "content[0].attrs.style"
   }
  ]
 }

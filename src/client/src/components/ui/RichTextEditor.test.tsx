@@ -303,6 +303,55 @@ describe("RichTextEditor (D-046, D-091, D-092)", { timeout: 30_000 }, () => {
     expect(lastDoc(onChange).content[3]!.attrs).toEqual({ textAlign: "right" });
   });
 
+  const PICTURE: RichDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Look" }] }, { type: "image", attrs: { attachmentId: "12", alt: "poster" } }] };
+  const selectImage = (editor: Editor) =>
+    act(() => {
+      let at = -1;
+      editor.state.doc.descendants((n, p) => {
+        if (n.type.name === "image") at = p;
+      });
+      editor.commands.setNodeSelection(at);
+    });
+
+  it("shows the image itself, through the read-only image component, keeping its shape", async () => {
+    const load = vi.fn(async () => new Blob(["x"], { type: "image/png" }));
+    const { box, onChange } = await setup({ value: PICTURE, loadImage: load });
+    const img = await within(box).findByRole("img", { name: "poster" });
+    expect(img).toHaveClass("block", "h-auto", "w-auto", "max-w-full", "max-h-96", "mx-auto");
+    expect(load).toHaveBeenCalledWith("12");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("a selected image is aligned left, center or right from the menu and the shortcuts; center is not stored", async () => {
+    const load = vi.fn(async () => new Blob(["x"], { type: "image/png" }));
+    const { editor, box, user, onChange } = await setup({ value: PICTURE, loadImage: load });
+    await within(box).findByRole("img", { name: "poster" });
+    selectImage(editor);
+    const menu = () => screen.getByRole("button", { name: /^Alignment/ });
+    expect(menu()).toHaveAccessibleName("Alignment: Center");
+    await user.click(menu());
+    expect(screen.getAllByRole("menuitemcheckbox").map((i) => i.textContent?.replace(/Ctrl.*$/, "").replace("\u2713", ""))).toEqual(["Align left", "Align center", "Align right"]);
+    await user.click(screen.getByRole("menuitemcheckbox", { name: /^Align right/ }));
+    expect(lastDoc(onChange).content[1]!.attrs).toEqual({ attachmentId: "12", alt: "poster", textAlign: "right" });
+    expect(menu()).toHaveAccessibleName("Alignment: Right");
+    await waitFor(() => expect(within(box).getByRole("img", { name: "poster" })).toHaveClass("ml-auto"));
+    fireEvent.keyDown(box, { key: "L", code: "KeyL", keyCode: 76, ctrlKey: true, shiftKey: true });
+    expect(lastDoc(onChange).content[1]!.attrs!.textAlign).toBe("left");
+    fireEvent.keyDown(box, { key: "J", code: "KeyJ", keyCode: 74, ctrlKey: true, shiftKey: true });
+    expect(lastDoc(onChange).content[1]!.attrs!.textAlign).toBe("left");
+    fireEvent.keyDown(box, { key: "E", code: "KeyE", keyCode: 69, ctrlKey: true, shiftKey: true });
+    expect(lastDoc(onChange).content[1]!.attrs).toEqual({ attachmentId: "12", alt: "poster" });
+    expect(lastDoc(onChange).content[0]!.attrs).toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(validateRichDocument(lastDoc(onChange), { imageIds: new Set(["12"]) }).ok).toBe(true);
+  });
+
+  it("round trip keeps the alignment of an image", async () => {
+    const doc: RichDoc = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "12", alt: "poster", textAlign: "left" } }, { type: "paragraph", content: [{ type: "text", text: "after" }] }] };
+    const { editor } = await setup({ value: doc });
+    expect(normalizeEditorDoc(editor.getJSON() as RichDoc)).toEqual(doc);
+  });
+
   it("shows the muted placeholder only while empty", async () => {
     const { editor, box } = await setup({ value: null });
     expect(screen.getByTestId("editor-placeholder")).toHaveTextContent("Type your description here...");

@@ -10,6 +10,32 @@ const cases = (JSON.parse(readFileSync("../specs/007-activity-management/samples
 const para = (...content: object[]) => ({ type: "paragraph", content }) as never;
 const text = (t: string, ...marks: object[]) => ({ type: "text", text: t, ...(marks.length ? { marks } : {}) });
 
+describe("RichTextView images (D-097)", () => {
+  // jsdom has no layout: these check the rules that keep the shape. The measured result is in the pull request notes.
+  const loadImage = async () => new Blob(["x"], { type: "image/png" });
+  const picture = (alt: string, textAlign?: string): RichDoc => ({ type: "doc", content: [{ type: "image", attrs: { attachmentId: "1", alt, ...(textAlign ? { textAlign } : {}) } }] });
+
+  it.each(["wide", "tall", "small"])("a %s image keeps its own size and shape: it only shrinks", async (alt) => {
+    render(<RichTextView doc={picture(alt)} loadImage={loadImage} />);
+    const img = await screen.findByRole("img", { name: alt });
+    expect(img).toHaveClass("block", "h-auto", "w-auto", "max-w-full", "max-h-96");
+    expect(img.className).not.toMatch(/(^| )(w-full|h-full|min-w-|object-fill)/);
+    for (const attribute of ["width", "height", "style"]) expect(img).not.toHaveAttribute(attribute);
+    expect(img.parentElement!.className).not.toMatch(/flex|grid/);
+  });
+
+  it.each([[undefined, "center", "mx-auto"], ["left", "left", "mr-auto"], ["center", "center", "mx-auto"], ["right", "right", "ml-auto"], ["justify", "center", "mx-auto"], ["x;float:left", "center", "mx-auto"]])(
+    "alignment %s is shown as %s with a fixed class",
+    async (value, shown, className) => {
+      render(<RichTextView doc={picture("p", value)} loadImage={loadImage} />);
+      const img = await screen.findByRole("img", { name: "p" });
+      expect(img).toHaveClass(className);
+      expect(img.parentElement).toHaveAttribute("data-image-align", shown);
+      expect(img.outerHTML).not.toContain("float");
+    },
+  );
+});
+
 describe("RichTextView (D-046 to D-048)", () => {
   it("renders every accepted case of the shared vectors without a warning and without axe violations", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

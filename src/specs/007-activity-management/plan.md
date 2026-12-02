@@ -32,7 +32,8 @@
 | 2026-12-02 | Final analyze fix U2: Provisional parent mapping (from the pending spreadsheet activity-parent-mapping.xlsx) written into the table; T078 unblocked; follow-up task T136 added. | D-082 | data-model.md (Seed organization parents); spec.md (Assumptions); tasks.md (T078, T136, Dependencies); pr-notes.md; decisions.md (D-082, D-075 heading marked) | T078 unblocked; T136 added (post-merge) | 08a94e9 |
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
 | 2026-12-02 | Refined rich-text editor and previews: no new package; new components `ToolMenu`, `RenderBoundary`, `RichTextSource`, `DescriptionField`, `ActivityDetailLayout`; manager form first-load JS +2.3 to +2.8 KB gzip, lazy editor chunk +2.1 KB | D-091 to D-095 | plan.md (Change Log) | Phase 14 in tasks.md | 95518eb |
-| 2026-12-02 | Text alignment in the editor: server allowlist and one client module; no new package; manager form routes +189 bytes gzip, lazy editor chunk +758 | D-096 | plan.md (Change Log) | T147 to T150 | commit "feat(manager): add text alignment to rich text editor" |
+| 2026-12-02 | Text alignment in the editor: server allowlist and one client module; no new package; manager form routes +189 bytes gzip, lazy editor chunk +758 | D-096 | plan.md (Change Log) | T147 to T150 | 78c68f2 |
+| 2026-12-02 | Inline images keep their shape and can be aligned: no new package; lazy editor chunk +3804 bytes gzip (React node view) | D-097 | plan.md (Change Log) | T151 to T153 | commit "fix(manager): keep inline image aspect ratio and add alignment" |
 
 ## Summary
 

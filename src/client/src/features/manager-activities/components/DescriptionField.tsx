@@ -108,7 +108,7 @@ export function DescriptionField(props: Props) {
         readOnly ? (
           field.value ? <RichTextView doc={field.value} loadImage={loadImage} /> : <p className="text-sm text-text-muted">No description.</p>
         ) : (
-          <RichTextEditor value={field.value} onChange={field.onChange} label="Description" disabled={disabled} invalid={Boolean(error)} onUploadImage={props.onUploadImage} imageCount={props.imageCount} maxImages={props.maxImages} />
+          <RichTextEditor value={field.value} onChange={field.onChange} label="Description" disabled={disabled} invalid={Boolean(error)} loadImage={loadImage} onUploadImage={props.onUploadImage} imageCount={props.imageCount} maxImages={props.maxImages} />
         ),
       )}
       {readOnly ? null : panel("preview", tab === "preview" ? <RenderBoundary what="The preview"><DescriptionPreview control={control} loadImage={loadImage} missingImageLabel={missingImageLabel} /></RenderBoundary> : null)}

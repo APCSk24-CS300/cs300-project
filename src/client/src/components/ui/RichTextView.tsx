@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
-import { ALIGN_CLASS, isHttpsUrl, isTextAlign, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
+import { ALIGN_CLASS, IMAGE_ALIGN_CLASS, isHttpsUrl, isImageAlign, isTextAlign, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
 
 /** Loads the bytes of an inline image by attachment id. The caller picks the manager or the student path; both go through `api.blob` with the token (D-074). */
 export type ImageLoader = (attachmentId: string) => Promise<Blob>;
@@ -24,7 +24,8 @@ type ImageState = { id: string; status: "loading" } | { id: string; status: "rea
  * An inline image. The file is fetched with the bearer token and shown through a blob URL; the URL is revoked when the image unmounts or its id
  * changes (D-074). A missing, deleted or failing image is a visible placeholder, never a broken icon.
  */
-function RichImage({ attachmentId, alt, loadImage, missingImageLabel = "Image removed" }: { attachmentId: string; alt?: string; loadImage?: ImageLoader; missingImageLabel?: string }) {
+export function RichImage({ attachmentId, alt, align, loadImage, missingImageLabel = "Image removed" }: { attachmentId: string; alt?: string; align?: unknown; loadImage?: ImageLoader; missingImageLabel?: string }) {
+  const place = isImageAlign(align) ? align : "center";
   const [state, setState] = useState<ImageState>({ id: attachmentId, status: "loading" });
   useEffect(() => {
     let active = true;
@@ -45,8 +46,14 @@ function RichImage({ attachmentId, alt, loadImage, missingImageLabel = "Image re
   }, [attachmentId, loadImage]);
   const current = state.id === attachmentId ? state : ({ id: attachmentId, status: "loading" } as ImageState);
   if (current.status === "ready") {
-    // eslint-disable-next-line @next/next/no-img-element -- a blob URL of a protected file, fetched with the token (D-074)
-    return <img src={current.url} alt={alt ?? ""} className="my-3 max-h-96 max-w-full rounded-lg border border-divider" />;
+    // The image keeps its own size and shape: it only shrinks, to the width of the text or to the height limit. The wrapper is a plain
+    // block, because a flex column (like the text itself) would stretch the image to its full width (D-097).
+    return (
+      <div className="my-3" data-image-align={place}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a blob URL of a protected file, fetched with the token (D-074) */}
+        <img src={current.url} alt={alt ?? ""} className={cn("block h-auto max-h-96 w-auto max-w-full rounded-lg border border-divider", IMAGE_ALIGN_CLASS[place])} />
+      </div>
+    );
   }
   return (
     <div role="img" aria-label={current.status === "loading" ? "Loading image" : missingImageLabel} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
@@ -131,9 +138,9 @@ function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; pre
             if (!n.attrs?.attachmentId) return null;
             if (options.imagesAsReference) {
               // eslint-disable-next-line @next/next/no-img-element -- source view only: an inert element without an address
-              return <img key={key} data-attachment-id={n.attrs.attachmentId} alt={n.attrs.alt ?? ""} />;
+              return <img key={key} data-attachment-id={n.attrs.attachmentId} alt={n.attrs.alt ?? ""} className={IMAGE_ALIGN_CLASS[isImageAlign(n.attrs.textAlign) ? n.attrs.textAlign : "center"]} />;
             }
-            return <RichImage key={key} attachmentId={n.attrs.attachmentId} alt={n.attrs.alt} loadImage={options.loadImage} missingImageLabel={options.missingImageLabel} />;
+            return <RichImage key={key} attachmentId={n.attrs.attachmentId} alt={n.attrs.alt} align={n.attrs.textAlign} loadImage={options.loadImage} missingImageLabel={options.missingImageLabel} />;
           default:
             return null;
         }

@@ -1,14 +1,20 @@
-import { Plugin } from "@tiptap/pm/state";
+import { NodeSelection, Plugin } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { Extension, type Editor } from "@tiptap/react";
-import { ALIGN_CLASS, isTextAlign, type TextAlign } from "@/libs/rich-document";
+import { ALIGN_CLASS, isImageAlign, isTextAlign, type TextAlign } from "@/libs/rich-document";
 
 /** The stored form of an alignment: left is the default and is not stored. */
 const stored = (value: unknown): Exclude<TextAlign, "left"> | null => (isTextAlign(value) && value !== "left" ? value : null);
 
-/** Alignment is for paragraphs and headings; the paragraphs of a list keep the default (D-096). */
-const alignable = (node: ProseNode, parent: ProseNode | null) => (node.type.name === "paragraph" || node.type.name === "heading") && parent?.type.name !== "listItem";
+/** An image is centred unless said otherwise, and cannot be justified (D-097). */
+const storedForImage = (value: unknown): "left" | "right" | null => (isImageAlign(value) && value !== "center" ? value : null);
+
+/** Alignment is for paragraphs, headings and images; the paragraphs of a list keep the default (D-096, D-097). */
+const alignable = (node: ProseNode, parent: ProseNode | null) =>
+  node.type.name === "image" || ((node.type.name === "paragraph" || node.type.name === "heading") && parent?.type.name !== "listItem");
+
+const alignOf = (node: ProseNode): TextAlign => (node.type.name === "image" ? (storedForImage(node.attrs.textAlign) ?? "center") : (stored(node.attrs.textAlign) ?? "left"));
 
 function selectedBlocks(state: EditorState): { node: ProseNode; pos: number }[] {
   const found: { node: ProseNode; pos: number }[] = [];
@@ -21,17 +27,27 @@ function selectedBlocks(state: EditorState): { node: ProseNode; pos: number }[] 
 
 /** The alignment of the selection: one value, "mixed", or null when nothing selected can be aligned. */
 export function currentAlign(state: EditorState): TextAlign | "mixed" | null {
-  const values = new Set(selectedBlocks(state).map(({ node }) => stored(node.attrs.textAlign) ?? "left"));
+  const values = new Set(selectedBlocks(state).map(({ node }) => alignOf(node)));
   if (values.size === 0) return null;
   return values.size === 1 ? [...values][0]! : "mixed";
 }
+
+/** Justify is offered only when the selection has some text to justify. */
+export const canJustify = (state: EditorState): boolean => selectedBlocks(state).some(({ node }) => node.type.name !== "image");
 
 export function applyAlign(editor: Editor, align: TextAlign): void {
   editor
     .chain()
     .focus()
     .command(({ state, tr }) => {
-      for (const { node, pos } of selectedBlocks(state)) tr.setNodeMarkup(pos, undefined, { ...node.attrs, textAlign: stored(align) });
+      const selected = state.selection;
+      for (const { node, pos } of selectedBlocks(state)) {
+        if (node.type.name === "image" && align === "justify") continue;
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, textAlign: node.type.name === "image" ? storedForImage(align) : stored(align) });
+      }
+      // changing the attributes of a selected image must leave it selected
+      tr.setSelection(selected.map(tr.doc, tr.mapping));
+      if (selected instanceof NodeSelection) tr.setSelection(NodeSelection.create(tr.doc, selected.from));
       return true;
     })
     .run();
@@ -56,6 +72,19 @@ export const TextAlignment = Extension.create({
             renderHTML: (attrs: Record<string, unknown>) => {
               const value = stored(attrs.textAlign);
               return value ? { "data-align": value, class: ALIGN_CLASS[value] } : {};
+            },
+          },
+        },
+      },
+      {
+        types: ["image"],
+        attributes: {
+          textAlign: {
+            default: null,
+            parseHTML: (el: HTMLElement) => storedForImage(el.getAttribute("data-align")),
+            renderHTML: (attrs: Record<string, unknown>) => {
+              const value = storedForImage(attrs.textAlign);
+              return value ? { "data-align": value } : {};
             },
           },
         },

@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { ActivityDetailView } from "@/features/manager-activities/components/ActivityDetailView";
 import { AnnouncementsTab } from "@/features/manager-activities/components/AnnouncementsTab";
 import { setToken } from "@/libs/token-store";
@@ -18,6 +18,11 @@ async function typeMessage(text: string) {
   await userEvent.type(area, text);
 }
 const notices = () => ensureManager(readDb()).notices.filter((n) => n.type === "activity_announcement");
+
+// The editor is loaded on demand. Load its module once first, so that no test spends its waiting time on the cold import of Tiptap.
+beforeAll(async () => {
+  await import("@/components/ui/RichTextEditorImpl");
+}, 180_000);
 
 describe("AnnouncementsTab (UC-19)", () => {
   it("empty: no announcements yet, with the form ready; no axe violations", async () => {

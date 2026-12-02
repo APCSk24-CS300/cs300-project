@@ -145,6 +145,8 @@ Invoke-RestMethod -Method Post "$base/manager/activities" -Headers $m -ContentTy
 
 7. Alignment (D-096): each value from the menu and with Ctrl+Shift+L, E, R, J. In Chrome and Firefox, Ctrl+Shift+R and Ctrl+Shift+J must align, not reload or open developer tools; if the browser keeps one of them, note it. Check the aligned text in both previews.
 
+8. Images (D-097): upload a very wide, a very tall and a small picture. None is stretched and the small one is not enlarged. Click one in the writing area and align it left, center and right; check both previews and the saved page.
+
 ### 8.9 Record
 
 Write in `pr-notes.md`: the date, each step passed or failed, the SC-001 and SC-010 times. If everything passes, tick T094, T132, T070 and T129 in `tasks.md`. Only then is the push gate open. Put `src/client/.env.local` back to `mock` if you want the mock again.

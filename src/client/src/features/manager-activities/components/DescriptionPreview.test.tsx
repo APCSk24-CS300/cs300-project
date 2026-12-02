@@ -49,6 +49,8 @@ async function openDraft() {
   return { ...view, user: userEvent.setup() };
 }
 const tab = (name: string) => screen.getByRole("tab", { name });
+/** The writing area loads the images of the description; wait until it has finished, whatever the result. */
+const editorImageSettled = () => waitFor(() => expect(within(screen.getByRole("textbox", { name: "Description" })).queryByRole("img", { name: "Loading image" })).not.toBeInTheDocument());
 const panel = () => screen.getAllByRole("tabpanel").find((p) => p.id.includes("-panel-") && p.closest("form") !== null)!;
 function requests() {
   const seen: string[] = [];
@@ -119,6 +121,8 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:poster");
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const { user, unmount } = await openDraft();
+    // the writing area has fetched its own copy already; wait for it, then watch what the preview asks for
+    await within(screen.getByRole("textbox", { name: "Description" })).findByRole("img", { name: "The poster" });
     const seen = requests();
     await user.click(tab("Preview description"));
     expect(await within(panel()).findByRole("img", { name: "The poster" })).toHaveAttribute("src", "blob:poster");
@@ -135,6 +139,7 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
   it("403 on an image shows a placeholder and keeps the page", async () => {
     fillDraft(WITH_IMAGE);
     const { user } = await openDraft();
+    await editorImageSettled();
     server.use(http.get(apiUrl("/manager/activities/:activityId/attachments/:attachmentId"), () => HttpResponse.json({ success: false, code: "FORBIDDEN", message: "No", errors: [] }, { status: 403 })));
     await user.click(tab("Preview description"));
     expect(await within(panel()).findByRole("img", { name: "Image not available" })).toBeInTheDocument();
@@ -144,6 +149,7 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
   it("401 on an image ends the session", async () => {
     fillDraft(WITH_IMAGE);
     const { user } = await openDraft();
+    await editorImageSettled();
     server.use(http.get(apiUrl("/manager/activities/:activityId/attachments/:attachmentId"), () => HttpResponse.json({ success: false, code: "UNAUTHENTICATED", message: "No", errors: [] }, { status: 401 })));
     await user.click(tab("Preview description"));
     await waitFor(() => expect(getToken()).toBeNull());
@@ -152,6 +158,7 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
   it("the Source tab shows read-only HTML from the renderer, escapes typed markup, gives images no address, and copies", async () => {
     fillDraft(WITH_IMAGE);
     const { user, container } = await openDraft();
+    await editorImageSettled();
     const seen = requests();
     await user.click(tab("Source"));
     const source = within(panel()).getByLabelText("HTML source (read only)");
@@ -255,6 +262,23 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     await user.click(tab("Preview page"));
     expect(within(panel()).getByTestId("rich-text").outerHTML).toBe(description);
     expect(description).not.toContain("style=");
+  });
+
+  it("an aligned image looks the same in the writing area, both previews and the student layout, and is never stretched", async () => {
+    fillDraft({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Pictures" }] }, { type: "image", attrs: { attachmentId: "900", alt: "The poster", textAlign: "right" } }] });
+    setMockAttachmentBytes("900", png());
+    const { user } = await openDraft();
+    const check = async (inside: HTMLElement) => {
+      const img = await within(inside).findByRole("img", { name: "The poster" });
+      expect(img).toHaveClass("block", "h-auto", "w-auto", "max-w-full", "ml-auto");
+      expect(img.parentElement).toHaveAttribute("data-image-align", "right");
+      for (const attribute of ["width", "height", "style"]) expect(img).not.toHaveAttribute(attribute);
+    };
+    await check(screen.getByRole("textbox", { name: "Description" }));
+    await user.click(tab("Preview description"));
+    await check(panel());
+    await user.click(tab("Preview page"));
+    await check(panel());
   });
 
   it("the deadline shown in a preview is the one the server rule gives", () => {

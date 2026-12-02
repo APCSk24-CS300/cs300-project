@@ -113,7 +113,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
               <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} />
             </FormField>
             <FormField label="Message" size="comfortable" required error={errors.message}>
-              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
+              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} loadImage={images.loadImage} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
             </FormField>
             <div>
               <Button type="submit" isLoading={pending} disabled={pending}>

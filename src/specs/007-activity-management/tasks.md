@@ -41,7 +41,8 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
 | 2026-12-02 | Release checks: T070, T094 and T132 marked BLOCKED (need the user at the screen), T129 blocked for the SC-010 stopwatch only, T136 stays open (provisional mapping) | D-089, D-090 | tasks.md (T070, T094, T129, T132, T136) | No task added or removed | 3eea6cd |
 | 2026-12-02 | Editor refinement and previews: Phase 14 appended | D-091 to D-095 | tasks.md (Change Log; Phase 14) | T137 to T145 added and done; T146 added, blocked | 95518eb |
-| 2026-12-02 | Text alignment in the editor: tasks appended to Phase 14 | D-096 | tasks.md (Change Log; Phase 14) | T147 to T150 added and done; T146 (browser walk-through) now covers alignment | commit "feat(manager): add text alignment to rich text editor" |
+| 2026-12-02 | Text alignment in the editor: tasks appended to Phase 14 | D-096 | tasks.md (Change Log; Phase 14) | T147 to T150 added and done; T146 (browser walk-through) now covers alignment | 78c68f2 |
+| 2026-12-02 | Inline images keep their shape and can be aligned: tasks appended to Phase 14 | D-097 | tasks.md (Change Log; Phase 14) | T151 to T153 added and done | commit "fix(manager): keep inline image aspect ratio and add alignment" |
 
 ## Cut order (deadline, D-069)
 
@@ -401,6 +402,10 @@ If time runs short, cut in this order and record each cut as a decision in `SPEC
 - [X] T148 Server allowlist with tests (`S/src/helper/richDocument.ts`) and the mock mirror
 - [X] T149 Alignment menu, shortcuts, state, renderer classes (`C/src/components/ui/rich-text-align.ts`, `RichTextEditorImpl.tsx`, `RichTextView.tsx`, `C/src/libs/rich-document.ts`)
 - [X] T150 Tests: apply, current value, shortcuts, round trip, paste, previews, keyboard and axe
+
+- [X] T151 Contract, server allowlist, mock and rule cases: `textAlign` on `image` (116 cases) (D-097)
+- [X] T152 Renderer keeps the image shape and aligns it; the writing area shows the picture through the same component; Alignment menu and shortcuts for a selected image (`C/src/components/ui/RichTextView.tsx`, `RichTextEditorImpl.tsx`, `rich-text-align.ts`)
+- [X] T153 Tests, and a measurement in headless Edge of wide, tall, small and large images at 800 and 340 px
 
 ## Dependencies and execution order
 

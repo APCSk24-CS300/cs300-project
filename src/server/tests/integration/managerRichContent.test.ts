@@ -156,3 +156,9 @@ test('text alignment (D-096): an aligned paragraph is stored unchanged; an unkno
 	assert.equal(refused.status, 400);
 	assert.equal(refused.body.errors[0].field, 'descriptionDoc.content[1].attrs.textAlign');
 });
+
+test('image alignment (D-097): justify is refused on an image and nothing is stored', async () => {
+	const res = await call('POST', '/manager/activities', 'M1', { title: 'Picture', organizationId: '1', descriptionDoc: { type: 'doc', content: [{ type: 'image', attrs: { attachmentId: '12', textAlign: 'justify' } }] } });
+	assert.equal(res.status, 400);
+	assert.ok(res.body.errors.some((e: { field: string }) => e.field === 'descriptionDoc.content[0].attrs.textAlign'), JSON.stringify(res.body));
+});

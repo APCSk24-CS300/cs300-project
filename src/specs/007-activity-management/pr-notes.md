@@ -57,6 +57,17 @@ The steps are in `quickstart.md`, section 8. **Nothing is pushed** (D-020); the 
 - Bundle (gzip): both manager form routes +189 bytes, lazy editor chunk 133209 to 133967 (+758), compared with the previous commit.
 - Browser check of the shortcuts: T146 (quickstart 8.8, step 7).
 
+## 3c. Inline images (2026-12-02, D-097)
+
+- Fixed: images were stretched by the flex column of the rich text.
+- **Server change**: the allowlist accepts `textAlign` (`left`, `center`, `right`) on `image`. Restart the local Docker server. No migration.
+- Measured in headless Edge with the built CSS (container 800 px and 340 px; before: tall 500x2000 shown 798x382, small 80x40 shown 798 wide). After: wide 2000x500 shows 798x200 (338x85); tall 500x2000 shows 96x382; small 80x40 stays 80x40; 3000x3000 shows 382x382 (338x338). Ratios equal the natural ones; left, center and right sit where they should.
+- The writing area now shows pictures, so opening a form fetches them once.
+- Server tests 588 pass, 1 skipped (589); eslint, `tsc --noEmit` and build pass. **Client full run not yet green at the push (D-098)**: 914 of 915, then the editor was preloaded in two test files (16 of 16 alone); the next full run was still going.
+- **Do not merge yet**: pushed early on the developer's instruction; the walk-through is still open.
+- Bundle (gzip, against the previous commit): `/manager/activities/new` -534 bytes, `/manager/activities/[activityId]` +274, lazy editor chunk 133967 to 137771 (+3804).
+- The student detail page does not exist yet; it gets this through `ActivityDetailLayout` and `RichTextView`.
+
 ## 4. Provisional parent mapping (T136)
 
 The parents of the seeded organizations (migration 005) come from a spreadsheet that has not been confirmed (D-082). Under the Faculty of Mathematics and Computer Science: Computer Science Club, Robotics and AI Club. Directly under the Student Affairs Office: the faculty and every other seeded unit. It decides who may manage what, so confirm it before relying on faculty scope. T136 stays open; a correction is a new migration (never an edit of 005 once pushed). Seed files are unchanged.

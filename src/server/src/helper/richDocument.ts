@@ -8,6 +8,8 @@ export type TextColor = typeof TEXT_COLORS[number];
 
 /** The alignments a paragraph or a heading may carry (D-096). Left is the default; the client does not store it. */
 export const TEXT_ALIGNS = ['left', 'center', 'right', 'justify'] as const;
+/** The alignments of an image (D-097). Center is the default; the client does not store it. */
+export const IMAGE_ALIGNS = ['left', 'center', 'right'] as const;
 
 export interface RichMark { type: 'bold' | 'italic' | 'underline' | 'strike' | 'link' | 'textColor', attrs?: { href?: string, color?: string } }
 
@@ -106,8 +108,8 @@ class Checker {
 	}
 
 	/** `textAlign`, when present, is one of the four values; a missing value (null, empty) is not one of them. */
-	textAlign(path: string, attrs: Record<string, unknown>): void {
-		if ('textAlign' in attrs && !(TEXT_ALIGNS as readonly unknown[]).includes(attrs.textAlign)) this.add(`${path}.attrs.textAlign`, 'INVALID_VALUE', `textAlign is one of ${TEXT_ALIGNS.join(', ')}`);
+	textAlign(path: string, attrs: Record<string, unknown>, values: readonly string[] = TEXT_ALIGNS): void {
+		if ('textAlign' in attrs && !(values as readonly unknown[]).includes(attrs.textAlign)) this.add(`${path}.attrs.textAlign`, 'INVALID_VALUE', `textAlign is one of ${values.join(', ')}`);
 	}
 
 	node(path: string, value: unknown, parentAllows: Set<string>, depth: number): void {
@@ -166,7 +168,8 @@ class Checker {
 				return this.marks(path, value.marks);
 			case 'image': {
 				noChildren();
-				const attrs = this.attrs(path, value.attrs, ['attachmentId', 'alt']);
+				const attrs = this.attrs(path, value.attrs, ['attachmentId', 'alt', 'textAlign']);
+				this.textAlign(path, attrs, IMAGE_ALIGNS);
 				const id = attrs.attachmentId;
 				if (typeof id !== 'string' || !ATTACHMENT_ID.test(id)) this.add(`${path}.attrs.attachmentId`, 'INVALID_VALUE', 'An image needs the id of an attachment of this activity');
 				else if (!this.options.imageIds?.has(id)) this.add(`${path}.attrs.attachmentId`, 'UNKNOWN_ATTACHMENT', 'This image is not an inline image of this activity, or it was deleted');

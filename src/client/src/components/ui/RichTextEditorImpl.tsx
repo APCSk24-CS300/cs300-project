@@ -2,11 +2,12 @@
 
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
-import { EditorContent, Mark, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, Mark, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
-import { ALIGN_KEY, applyAlign, currentAlign, TextAlignment } from "@/components/ui/rich-text-align";
+import { RichImage, type ImageLoader } from "@/components/ui/RichTextView";
+import { ALIGN_KEY, applyAlign, canJustify, currentAlign, TextAlignment } from "@/components/ui/rich-text-align";
 import { TOOL_CLASS, ToolMenu } from "@/components/ui/ToolMenu";
 import { cn } from "@/libs/cn";
 import { imageIdsOf, isHttpsUrl, isTextColor, normalizeEditorDoc, TEXT_COLOR_CLASS, TEXT_ALIGN_LABEL, TEXT_ALIGNS, TEXT_COLOR_LABEL, TEXT_COLORS, type RichDoc, type TextAlign, type TextColor } from "@/libs/rich-document";
@@ -22,6 +23,8 @@ export interface RichTextEditorProps {
   invalid?: boolean;
   /** With it, the toolbar shows an image button; it uploads the file as an inline attachment and returns its id (T126). */
   onUploadImage?: (file: File) => Promise<{ attachmentId: string; alt?: string }>;
+  /** Fetches an image of the document so the writing area shows it; without it a labelled block stands for the image. */
+  loadImage?: ImageLoader;
   /** Shown beside the image button and disables it at the cap (T127). */
   imageCount?: number;
   maxImages?: number;
@@ -58,17 +61,34 @@ const TextColorMark = Mark.create({
   },
 });
 
-/** An image is an attachment id, never an address (D-048). In the editor it shows as a labelled block; the previews load the file. */
+const ImageLoaderContext = createContext<ImageLoader | undefined>(undefined);
+
+/** The writing area shows an image through the same component as the read-only pages, so size, shape and alignment are the same (D-097). */
+function EditorImage({ node, selected }: ReactNodeViewProps) {
+  const loadImage = useContext(ImageLoaderContext);
+  const id = String(node.attrs.attachmentId);
+  const alt = (node.attrs.alt as string | null) ?? undefined;
+  return (
+    <NodeViewWrapper data-attachment-id={id} className={cn("rounded-lg", selected && "ring-2 ring-focus-ring")}>
+      <RichImage attachmentId={id} alt={alt} align={node.attrs.textAlign} loadImage={loadImage} missingImageLabel={`Image ${id}${alt ? `: ${alt}` : ""}`} />
+    </NodeViewWrapper>
+  );
+}
+
+/** An image is an attachment id, never an address (D-048). Copied to the clipboard it is a block that carries the id. */
 const AttachmentImage = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(EditorImage);
+  },
   addAttributes() {
     return { attachmentId: { default: null }, alt: { default: null } };
   },
   parseHTML() {
     return [{ tag: "div[data-attachment-id]", getAttrs: (el) => ({ attachmentId: (el as HTMLElement).getAttribute("data-attachment-id"), alt: (el as HTMLElement).getAttribute("data-alt") }) }];
   },
-  renderHTML({ node }) {
+  renderHTML({ node, HTMLAttributes }) {
     const alt = node.attrs.alt as string | null;
-    return ["div", { "data-attachment-id": String(node.attrs.attachmentId), "data-alt": alt ?? "", class: "rounded-lg border border-dashed border-border-subtle px-3 py-2 text-sm text-text-muted" }, `Image ${String(node.attrs.attachmentId)}${alt ? `: ${alt}` : ""}`];
+    return ["div", { "data-align": HTMLAttributes["data-align"] as string | undefined, "data-attachment-id": String(node.attrs.attachmentId), "data-alt": alt ?? "", class: "rounded-lg border border-dashed border-border-subtle px-3 py-2 text-sm text-text-muted" }, `Image ${String(node.attrs.attachmentId)}${alt ? `: ${alt}` : ""}`];
   },
 });
 
@@ -192,7 +212,7 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
  * images, horizontal rule and line break: exactly what the server accepts. It is a separate chunk, loaded only where something is written
  * (`RichTextEditor`). The document it reports has only allowed attributes.
  */
-export default function RichTextEditorImpl({ value, onChange, label, placeholder = "Type your description here...", disabled, invalid, onUploadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
+export default function RichTextEditorImpl({ value, onChange, label, placeholder = "Type your description here...", disabled, invalid, onUploadImage, loadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -332,11 +352,11 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
           <Divider />
           <ToolMenu
             label={`Alignment: ${alignName}`}
-            tooltip={align === null ? "Alignment does not apply to lists or images" : `Alignment: ${alignName} (Ctrl/Cmd+Shift+L, E, R, J)`}
+            tooltip={align === null ? "Alignment does not apply to lists" : `Alignment: ${alignName} (Ctrl/Cmd+Shift+L, E, R, J)`}
             disabled={disabled || align === null}
             active={align !== null && align !== "left"}
             trigger={<AlignIcon align={align === null || align === "mixed" ? "left" : align} />}
-            items={TEXT_ALIGNS.map((a) => ({
+            items={TEXT_ALIGNS.filter((a) => a !== "justify" || canJustify(editor.state)).map((a) => ({
               key: a,
               label: a === "justify" ? "Justify" : `Align ${a}`,
               shortcut: `Ctrl/Cmd+Shift+${ALIGN_KEY[a]}`,
@@ -398,7 +418,9 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
             {placeholder}
           </p>
         ) : null}
-        <EditorContent editor={editor} />
+        <ImageLoaderContext.Provider value={loadImage}>
+          <EditorContent editor={editor} />
+        </ImageLoaderContext.Provider>
       </div>
     </div>
   );

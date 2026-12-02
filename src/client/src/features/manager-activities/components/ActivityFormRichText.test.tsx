@@ -1,11 +1,16 @@
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ActivityDetailView } from "@/features/manager-activities/components/ActivityDetailView";
 import { CreateActivityView } from "@/features/manager-activities/components/CreateActivityView";
 import { ensureManager } from "@/mocks/db/manager-activities";
 import { setMockAttachmentBytes } from "@/mocks/handlers/manager-attachments";
 import { readDb, updateDb } from "@/mocks/db/store";
-import { mockRouter, renderWithProviders, screen, signInAs, waitFor } from "../../../../tests/test-utils";
+import { mockRouter, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
+
+// The editor is loaded on demand. Load its module once first, so that no test spends its waiting time on the cold import of Tiptap.
+beforeAll(async () => {
+  await import("@/components/ui/RichTextEditorImpl");
+}, 180_000);
 
 describe("the description of an activity is rich text (D-046)", { timeout: 30_000 }, () => {
   it("typed text is kept when the server refuses the save, and is stored as a document when it is accepted", async () => {
@@ -58,7 +63,8 @@ describe("the description of an activity is rich text (D-046)", { timeout: 30_00
     await waitFor(() => expect(screen.getByTestId("image-count")).toHaveTextContent("1 of 20 images"));
     const inline = (ensureManager(readDb()).attachments ?? []).filter((a) => a.activityId === "ACT-DRAFT" && a.isInline);
     expect(inline).toHaveLength(1);
-    await waitFor(() => expect(editor).toHaveTextContent(`Image ${inline[0]!.attachmentId}: poster`));
+    // the writing area shows the uploaded picture itself, fetched with the token (D-097)
+    expect(await within(editor).findByRole("img", { name: "poster" })).toHaveAttribute("src", expect.stringMatching(/^blob:/));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await screen.findByText("Saved.", undefined, { timeout: 8000 });
     const doc = JSON.stringify(ensureManager(readDb()).activities.find((a) => a.activityId === "ACT-DRAFT")!.descriptionDoc);

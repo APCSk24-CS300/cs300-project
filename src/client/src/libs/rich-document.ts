@@ -23,6 +23,13 @@ export const TEXT_ALIGN_LABEL: Record<TextAlign, string> = { left: "Left", cente
 /** A document value is only ever turned into one of these classes, never into a style string. */
 export const ALIGN_CLASS: Record<TextAlign, string> = { left: "text-left", center: "text-center", right: "text-right", justify: "text-justify" };
 
+/** The alignments of an image (D-097). Center is the default and is not stored. */
+export const IMAGE_ALIGNS = ["left", "center", "right"] as const;
+export type ImageAlign = (typeof IMAGE_ALIGNS)[number];
+export const isImageAlign = (v: unknown): v is ImageAlign => (IMAGE_ALIGNS as readonly unknown[]).includes(v);
+/** An image is a block of its own width, moved with its margins. */
+export const IMAGE_ALIGN_CLASS: Record<ImageAlign, string> = { left: "mr-auto", center: "mx-auto", right: "ml-auto" };
+
 export interface RichMark {
   type: "bold" | "italic" | "underline" | "strike" | "link" | "textColor";
   attrs?: { href?: string; color?: string };
@@ -95,6 +102,8 @@ export function normalizeEditorDoc(doc: RichDoc): RichDoc {
     else if (n.type === "image") {
       out.attrs = { attachmentId: n.attrs?.attachmentId };
       if (n.attrs?.alt) out.attrs.alt = n.attrs.alt;
+      const place = n.attrs?.textAlign;
+      if (isImageAlign(place) && place !== "center") out.attrs.textAlign = place;
     }
     // alignment: paragraphs and headings outside lists only; left is the default and is not stored
     const align = n.attrs?.textAlign;

@@ -10,7 +10,8 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 |---|---|---|---|---|---|
 | 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | c80757f |
-| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. T004 to T008 done. | D-031 | tasks.md, data-model.md, pr-notes.md | No task added or removed | pending |
+| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. T004 to T008 done. | D-031 | tasks.md, data-model.md, pr-notes.md | No task added or removed | 421b673 |
+| 2026-12-03 | Server phase done: T009 to T018. | D-006 to D-030 | tasks.md, pr-notes.md | No task added or removed | pending |
 
 ## Phase 1: Contract and documents
 
@@ -28,16 +29,16 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 ## Phase 3: Server
 
-- [ ] T009 [US3] `S/src/types/PermissionModel.ts` and `S/src/helper/permissionRules.ts`: ceiling, self, governance, departure from default, invariants (FR-007 to FR-014)
-- [ ] T010 [US3] Unit tests `S/tests/unit/permissionRules.test.ts`: every invariant and governance rule, three administrators
-- [ ] T011 [US1] Enforcement from the account set: `S/src/repositories/{IdentityRepository,SessionRepository,AdminUserRepository}.ts` and `S/src/routes/SessionRoute.ts` (FR-006, FR-017)
-- [ ] T012 [US1] `S/src/repositories/AccountPermissionRepository.ts`: locks, holders, read and replace a set, verify after change, audit (FR-010, FR-014 to FR-016)
-- [ ] T013 [US2] Create, role change, status, temporary password and import apply the rules in `AdminUserRepository`, `AdminUserService`, `AdminImportRepository`/`AdminImportService` (FR-008, FR-009, FR-012, FR-013), including `400` for a different set with an unchanged role (D-025)
-- [ ] T014 [US4] Role default: ceiling in the response, default edit rules, preview and apply in `AdminRoleRepository`, `AdminRoleService` (FR-003 to FR-005)
-- [ ] T015 [US1] Controllers, routes and `S/src/app.ts` wiring for the account permission and default application operations (D-012, D-013)
-- [ ] T016 [US1] Repository tests with a recording query: lock order, ROLLBACK on a broken invariant and on a failed audit write, one audit row per change `S/tests/unit/AccountPermissionRepository.test.ts` (FR-015, FR-016)
-- [ ] T017 [US1] Fakes and integration tests through `createApp` with `assertMatchesContract` for every changed and new operation `S/tests/integration/permissionModel.test.ts`, including a revoked code refused on an administration, a manager (007), an AI and a hub route and absent from both session routes, and the import rules (FR-012, FR-017, SC-001 to SC-006)
-- [ ] T018 [US3] Access matrix `S/tests/integration/permissionAccessMatrix.test.ts`: student, manager, administrator without and with `administrators.manage`, disabled administrator; the 006 and 007 matrices pass
+- [X] T009 [US3] `S/src/types/PermissionModel.ts` and `S/src/helper/permissionRules.ts`: ceiling, self, governance, departure from default, invariants (FR-007 to FR-014)
+- [X] T010 [US3] Unit tests `S/tests/unit/permissionRules.test.ts`: every invariant and governance rule, three administrators
+- [X] T011 [US1] Enforcement from the account set: `S/src/repositories/{IdentityRepository,SessionRepository,AdminUserRepository}.ts` and `S/src/routes/SessionRoute.ts` (FR-006, FR-017)
+- [X] T012 [US1] `S/src/repositories/AccountPermissionRepository.ts`: locks, holders, read and replace a set, verify after change, audit (FR-010, FR-014 to FR-016)
+- [X] T013 [US2] Create, role change, status, temporary password and import apply the rules in `AdminUserRepository`, `AdminUserService`, `AdminImportRepository`/`AdminImportService` (FR-008, FR-009, FR-012, FR-013), including `400` for a different set with an unchanged role (D-025)
+- [X] T014 [US4] Role default: ceiling in the response, default edit rules, preview and apply in `AdminRoleRepository`, `AdminRoleService` (FR-003 to FR-005)
+- [X] T015 [US1] Controllers, routes and `S/src/app.ts` wiring for the account permission and default application operations (D-012, D-013)
+- [X] T016 [US1] Repository tests with a recording query: lock order, ROLLBACK on a broken invariant and on a failed audit write, one audit row per change `S/tests/unit/AccountPermissionRepository.test.ts` (FR-015, FR-016)
+- [X] T017 [US1] Fakes and integration tests through `createApp` with `assertMatchesContract` for every changed and new operation `S/tests/integration/permissionModel.test.ts`, including a revoked code refused on an administration, a manager (007), an AI and a hub route and absent from both session routes, and the import rules (FR-012, FR-017, SC-001 to SC-006)
+- [X] T018 [US3] Access matrix `S/tests/integration/permissionAccessMatrix.test.ts`: student, manager, administrator without and with `administrators.manage`, disabled administrator; the 006 and 007 matrices pass
 
 ## Phase 4: Client
 

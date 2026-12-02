@@ -14,8 +14,12 @@ export interface UserImportContext {
 	/** Active administrators in the whole system right now. */
 	activeAdministrators: number,
 	/** The administrator running the import (cannot demote themselves). */
-	actorId: string
+	actorId: string,
+	/** Whether they hold administrators.manage, needed for every row that concerns an administrator. */
+	administratorsManage: boolean
 }
+
+const needsGovernance = () => err('role', 'ADMINISTRATORS_MANAGE_REQUIRED', 'Only an account that can manage administrators may import this row');
 
 const err = (field: string, code: string, message: string): ImportRowError => ({ field, code, message });
 const isRole = (value: string): value is RoleCode => (ROLE_CODES as readonly string[]).includes(value);
@@ -54,6 +58,7 @@ export function validateUsersRows(records: ParsedRecord[], ctx: UserImportContex
 		else if (fullName.length > 200) errors.push(err('fullName', 'TOO_LONG', 'Use at most 200 characters'));
 		if (!role) errors.push(err('role', 'REQUIRED', 'Enter a role'));
 		else if (!isRole(role)) errors.push(err('role', 'INVALID_ROLE', 'Use student, manager or administrator'));
+		if (role === 'administrator' && !ctx.administratorsManage) errors.push(needsGovernance());
 		if (phoneNumber.length > 30) errors.push(err('phoneNumber', 'TOO_LONG', 'Use at most 30 characters'));
 		if (role === 'student') {
 			if (!studentNumber) errors.push(err('studentNumber', 'REQUIRED', 'A student needs a student number'));
@@ -106,6 +111,10 @@ export function validateUserRoleRows(records: ParsedRecord[], ctx: UserImportCon
 		if (errors.length === 0 && user && isRole(role)) {
 			if (user.role === 'administrator' && user.active && role !== 'administrator' && user.id === ctx.actorId) {
 				errors.push(err('role', 'ROLE_POLICY_VIOLATION', 'You cannot demote your own account'));
+			} else if (user.id === ctx.actorId && user.role !== role) {
+				errors.push(err('role', 'ROLE_POLICY_VIOLATION', 'You cannot change your own role'));
+			} else if (user.role !== role && (user.role === 'administrator' || role === 'administrator') && !ctx.administratorsManage) {
+				errors.push(needsGovernance());
 			}
 		}
 		const unchanged = user !== undefined && user.role === role;

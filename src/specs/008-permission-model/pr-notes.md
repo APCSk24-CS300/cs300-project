@@ -59,3 +59,10 @@ Branched from `dev` at `ff1ca75`. Part A amends spec 007; Part B is spec 008.
 | `activity_schema_test.sql`, `hub_schema_test.sql` | pass |
 | `admin_schema_test.sql` | on a full database only its `activities` import check fails (known, the file is for 001 and 002); the other checks pass |
 | `schema_constraints_test.sql` (teammate's, issue #10) | fails on its table list, already before this branch; 008 adds `RoleAllowedPermission` and `UserPermission` to that list |
+
+### Server (T009 to T018)
+
+- Every permission check reads the account set inside the allowed set of the role: administration and manager routes, AI, hub, registration and discovery routes, `/api/v1/auth/*` and the older `/api/auth/me`.
+- Server suite: 716 tests, 712 pass, 0 fail, 4 skipped. `tsc` with Node module settings reports four errors, all in files this branch does not change (`pdfReport.ts`, `ManagerActivityService.ts`, `ManagerAnnouncementService.ts`).
+- Client gates on this phase (client unchanged): eslint, `tsc`, build clean; 983 tests pass.
+- **Administration group (006)**: their tests changed because the rules changed: `adminUsers`, `adminAudit`, `adminLookups`, `adminReports`, `adminAccessMatrix` (integration), `AdminRepositories` and `importValidators` (unit). A role change or creation now audits the permission list; a manager can no longer be given `users.manage` or `reports.view`.

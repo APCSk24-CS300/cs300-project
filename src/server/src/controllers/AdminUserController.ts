@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import type { AdminUserService, UserOutcome } from '../services/AdminUserService.ts';
 import { fail, ok, paged, parseIfMatch, withEtag } from '../helper/adminResponses.ts';
 import type { ChangeContext } from '../types/AdminUser.ts';
+import { refuse, unknownPermissionErrors } from '../helper/permissionResponses.ts';
 
 const actorOf = (res: Response): ChangeContext => ({ actorUserId: String((res.locals.user as { sub: string }).sub) });
 
@@ -44,9 +45,19 @@ function send(res: Response, outcome: UserOutcome, successStatus: number, locati
 			withEtag(res, outcome.current.version);
 			return void res.status(412).json({ success: false, code: 'PRECONDITION_FAILED', message: 'The account was changed by someone else, review the latest values', current: outcome.current });
 		case 'self_protection':
-			return fail(res, 409, 'SELF_PROTECTION', 'You cannot disable or demote your own account');
+			return fail(res, 409, 'SELF_PROTECTION', 'You cannot disable your own account or change your own role or permissions');
 		case 'last_administrator':
 			return fail(res, 409, 'LAST_ADMINISTRATOR', 'This is the only active administrator, so it cannot be disabled or demoted');
+		case 'unknown_permission':
+			return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', unknownPermissionErrors(outcome.ids));
+		case 'role_unchanged_permissions':
+			return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed',
+				[{ field: 'permissionIds', code: 'ROLE_UNCHANGED', message: 'The role does not change: edit the permissions of the account instead' }]);
+		case 'administrators_manage_required':
+		case 'roles_manage_required':
+		case 'not_allowed_for_role':
+		case 'last_permission_holder':
+			return refuse(res, outcome);
 		case 'duplicate':
 			return fail(res, 409, 'DUPLICATE_VALUE', outcome.field === 'email' ? 'This email address is already used' : 'This student number is already used',
 				[{ field: outcome.field, code: 'DUPLICATE_VALUE', message: 'Already used' }]);

@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|
 | 2026-12-03 | Plan written. | D-001 to D-019 | plan.md, research.md, data-model.md, contracts/, quickstart.md | tasks.md follows | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes: fifth permission reader, triggers, re-runnable catalogue function. | D-021, D-022, D-027, D-029 | plan.md (Design, Overlaps), research.md | T004, T011 | c80757f |
-| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. | D-031 | data-model.md | T004 | pending |
+| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. | D-031 | data-model.md | T004 | 421b673 |
 
 ## Summary
 

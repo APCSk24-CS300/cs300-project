@@ -59,10 +59,10 @@ test('access: 401, 403 for student and manager, 405, and the permission is read 
 	const res = await fetch(`${base}/admin/reports/overview`, { method: 'POST', headers: auth('admin') });
 	assert.equal(res.status, 405);
 	assert.equal(res.headers.get('allow'), 'GET');
-	// granting reports.view to the manager role flips the very next call
-	world.rolePermissions.get('2')!.add('10');
+	// granting reports.view to the account flips the very next call
+	world.force('manager1', 'reports.view');
 	assert.equal((await get('/admin/reports/overview', 'manager1')).status, 200);
-	world.rolePermissions.get('2')!.delete('10');
+	world.force('manager1', 'reports.view', false);
 	assert.equal((await get('/admin/reports/overview', 'manager1')).status, 403);
 });
 

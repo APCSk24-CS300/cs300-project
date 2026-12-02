@@ -13,7 +13,7 @@ export interface IdentityStore {
 
 const KNOWN_ROLES: readonly string[] = ['student', 'manager', 'administrator'];
 
-/** IdentityStore over UserRole, Role, RolePermission, Permission and Student (main database role). */
+/** IdentityStore over UserRole, Role, UserPermission, RoleAllowedPermission, Permission and Student (main database role). */
 export class IdentityRepository implements IdentityStore {
 	private readonly pool: Pool;
 
@@ -68,7 +68,8 @@ export class IdentityRepository implements IdentityStore {
 	}
 
 	/**
-	 * Tells whether any role of an active user grants a permission (<code>UserRole</code> → <code>RolePermission</code> → <code>Permission</code>).
+	 * Tells whether an active account holds a permission: it is in the account's own set and in the allowed set of its role
+	 * (spec 008 FR-006). Read on every call, so a revoked code is refused on the next request.
 	 * @param {string} userId - <code>User.user_id</code>.
 	 * @param {string} permissionCode - <code>Permission.code</code>, e.g. <code>ai.chat</code>.
 	 * @returns {Promise<boolean>}
@@ -86,8 +87,9 @@ export class IdentityRepository implements IdentityStore {
 		const { rows } = await this.pool.query(
 			`SELECT 1
 			 FROM "UserRole" ur
-			 JOIN "RolePermission" rp ON rp.role_id = ur.role_id
-			 JOIN "Permission" p ON p.permission_id = rp.permission_id
+			 JOIN "UserPermission" up ON up.user_id = ur.user_id
+			 JOIN "Permission" p ON p.permission_id = up.permission_id
+			 JOIN "RoleAllowedPermission" a ON a.role_id = ur.role_id AND a.permission_code = p.code
 			 JOIN "User" u ON u.user_id = ur.user_id
 			 WHERE ur.user_id = $1 AND p.code = $2 AND u.is_active IS NOT FALSE
 			 LIMIT 1`,

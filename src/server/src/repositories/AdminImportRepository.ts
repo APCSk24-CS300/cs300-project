@@ -5,6 +5,7 @@ import type {
 } from '../types/AdminImport.ts';
 import type { ChangeContext } from '../types/AdminUser.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { PermissionRefused } from './AccountPermissionRepository.ts';
 import type { AdminUserRepository } from './AdminUserRepository.ts';
 import type { AdminConfigRepository } from './AdminConfigRepository.ts';
 
@@ -152,6 +153,7 @@ export class AdminImportRepository implements AdminImportStore {
 		} catch (err) {
 			// A row no longer applies, or another request created the same account first: the transaction rolled back, nothing was applied.
 			if (err instanceof RowConflict) return { kind: 'changed', rowNumbers: err.rowNumbers };
+			if (err instanceof PermissionRefused) return { kind: 'changed', rowNumbers: [] };
 			if (isUniqueViolation(err)) return { kind: 'changed', rowNumbers: [] };
 			throw err;
 		}

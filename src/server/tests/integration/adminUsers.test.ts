@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'admin-users-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAdminRoleStore, FakeAdminAuditStore } = await import('../helpers/adminWorld.ts');
+const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAccountPermissionStore, FakeAdminRoleStore, FakeAdminAuditStore } = await import('../helpers/adminWorld.ts');
 const { assertMatchesContract } = await import('../helpers/openapiContract.ts');
 
 let world: InstanceType<typeof FakeAdminWorld>;
@@ -36,6 +36,7 @@ before(() => {
 		llmClient: { generate: async () => ({ text: '' }) } as any,
 		adminAccessStore: access,
 		adminUserStore: new FakeAdminUserStore(world),
+		accountPermissionStore: new FakeAccountPermissionStore(world),
 		adminRoleStore: new FakeAdminRoleStore(world),
 		adminAuditStore: new FakeAdminAuditStore(world),
 		quiet: true
@@ -153,7 +154,10 @@ test('a role change shows in the user\'s next current-user permissions without a
 	assert.equal(world.users.get('student1')!.role, 'manager');
 	const back = await call('PUT', '/admin/users/student1/role', { headers: jsonAuth('admin'), body: { role: 'student', reason: 'Reverted' } });
 	assert.equal(back.body.data.role, 'student');
-	assert.deepEqual(world.audit.filter(a => a.action === 'user.role.update').map(a => a.afterValues), [{ role: 'manager' }, { role: 'student' }]);
+	assert.deepEqual(world.audit.filter(a => a.action === 'user.role.update').map(a => a.afterValues), [
+		{ role: 'manager', permissions: ['activity.manage', 'ai.chat'] },
+		{ role: 'student', permissions: ['ai.chat', 'registration.create'] }
+	]);
 	assert.equal((await call('PUT', '/admin/users/student1/role', { headers: jsonAuth('admin'), body: { roles: ['student', 'manager'], reason: 'Both' } })).body.code, 'ROLE_POLICY_VIOLATION');
 	assert.equal((await call('PUT', '/admin/users/student1/role', { headers: jsonAuth('admin'), body: { role: 'organizer', reason: 'x' } })).status, 400);
 });
@@ -163,20 +167,19 @@ test('safeguards: not your own account, not the last active administrator', asyn
 	assert.equal(self.status, 409);
 	assert.equal(self.body.code, 'SELF_PROTECTION');
 	assert.equal((await call('PATCH', '/admin/users/admin/status', { headers: jsonAuth('admin'), body: { status: 'inactive', reason: 'Leaving' } })).body.code, 'SELF_PROTECTION');
-	// admin2 may demote itself only while another active administrator exists; let a manager with users.manage be the actor
-	const grant = await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900', '920'], reason: 'Test grant' } });
-	assert.equal(grant.status, 200);
+	// even an account that could manage users cannot touch an administrator without being a governing administrator
+	world.force('manager1', 'users.manage');
 	world.users.get('admin2')!.active = false;
-	const last = await call('PUT', '/admin/users/admin/role', { headers: jsonAuth('manager1'), body: { role: 'student', reason: 'Demote' } });
-	assert.equal(last.status, 409);
-	assert.equal(last.body.code, 'LAST_ADMINISTRATOR');
-	assert.equal((await call('PATCH', '/admin/users/admin/status', { headers: jsonAuth('manager1'), body: { status: 'inactive', reason: 'Disable' } })).body.code, 'LAST_ADMINISTRATOR');
+	const other = await call('PUT', '/admin/users/admin/role', { headers: jsonAuth('manager1'), body: { role: 'student', reason: 'Demote' } });
+	assert.equal(other.status, 403);
+	assert.equal(other.body.code, 'ADMINISTRATORS_MANAGE_REQUIRED');
+	assert.equal((await call('PATCH', '/admin/users/admin/status', { headers: jsonAuth('manager1'), body: { status: 'inactive', reason: 'Disable' } })).body.code, 'ADMINISTRATORS_MANAGE_REQUIRED');
 	assert.equal(world.users.get('admin')!.role, 'administrator');
 	assert.equal(world.users.get('admin')!.active, true);
 });
 
 test('disabling an account refuses its very next administration request and sign-in state', async () => {
-	assert.equal((await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900', '920'], reason: 'Test grant' } })).status, 200);
+	world.force('manager1', 'users.manage');
 	assert.equal((await call('GET', '/admin/users', { headers: auth('manager1') })).status, 200);
 	const off = await call('PATCH', '/admin/users/manager1/status', { headers: jsonAuth('admin'), body: { status: 'inactive', reason: 'Left the faculty' } });
 	assert.equal(off.status, 200);
@@ -189,13 +192,13 @@ test('disabling an account refuses its very next administration request and sign
 });
 
 test('permission changes apply on the next request: grant, use, revoke, refuse', async () => {
-	assert.equal((await call('GET', '/admin/users', { headers: auth('manager1') })).status, 403);
-	const grant = await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin', { 'If-Match': '"1"' }), body: { permissionIds: ['900', '920'], reason: 'Managers may manage users' } });
-	assert.equal(grant.status, 200);
-	assert.equal(grant.etag, '"2"');
-	assert.equal((await call('GET', '/admin/users', { headers: auth('manager1') })).status, 200);
-	await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900'], reason: 'Revoked' } });
-	assert.equal((await call('GET', '/admin/users', { headers: auth('manager1') })).status, 403);
+	assert.equal((await call('GET', '/admin/users', { headers: auth('admin2') })).status, 200);
+	const revoke = await call('PUT', '/admin/users/admin2/permissions', { headers: jsonAuth('admin', { 'If-Match': '"1"' }), body: { permissionIds: ['922'], reason: 'Audit only' } });
+	assert.equal(revoke.status, 200);
+	assert.equal(revoke.etag, '"2"');
+	assert.equal((await call('GET', '/admin/users', { headers: auth('admin2') })).status, 403);
+	assert.equal((await call('PUT', '/admin/users/admin2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['920', '922'], reason: 'Back' } })).status, 200);
+	assert.equal((await call('GET', '/admin/users', { headers: auth('admin2') })).status, 200);
 });
 
 test('roles and permissions: lists, ETag, protected administrator permissions, unknown ids, stale version', async () => {
@@ -203,7 +206,7 @@ test('roles and permissions: lists, ETag, protected administrator permissions, u
 	assert.ok((await call('GET', '/admin/permissions', { headers: auth('admin') })).body.data.some((p: any) => p.code === 'audit.read'));
 	const one = await call('GET', '/admin/roles/3/permissions', { headers: auth('admin') });
 	assert.equal(one.etag, '"1"');
-	const stripped = await call('PUT', '/admin/roles/3/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900'], reason: 'Trim' } });
+	const stripped = await call('PUT', '/admin/roles/3/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['902'], reason: 'Trim' } });
 	assert.equal(stripped.status, 400);
 	assert.equal(stripped.body.code, 'ROLE_POLICY_VIOLATION');
 	assert.match(stripped.body.message, /users\.manage/);
@@ -211,7 +214,7 @@ test('roles and permissions: lists, ETag, protected administrator permissions, u
 	assert.equal((await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['9999'], reason: 'x' } })).status, 400);
 	assert.equal((await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900', '900'], reason: 'x' } })).status, 400);
 	assert.equal((await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900'] } })).status, 400);
-	await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin', { 'If-Match': '"1"' }), body: { permissionIds: ['900', '10'], reason: 'First' } });
+	await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin', { 'If-Match': '"1"' }), body: { permissionIds: ['900', '2'], reason: 'First' } });
 	const stale = await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin', { 'If-Match': '"1"' }), body: { permissionIds: ['900'], reason: 'Second' } });
 	assert.equal(stale.status, 412);
 	assert.equal(stale.body.current.permissions.length, 2);

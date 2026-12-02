@@ -100,6 +100,10 @@ import { AdminRoleService, AdminAuditService } from './services/AdminRoleService
 import { AdminUserController } from './controllers/AdminUserController.ts';
 import { AdminRoleController, AdminAuditController } from './controllers/AdminRoleController.ts';
 import { createAdminUsersRoute, createAdminFacultiesRoute } from './routes/AdminUsersRoute.ts';
+import { AccountPermissionRepository } from './repositories/AccountPermissionRepository.ts';
+import { AccountPermissionService } from './services/AccountPermissionService.ts';
+import { AccountPermissionController } from './controllers/AccountPermissionController.ts';
+import type { AccountPermissionStore } from './types/PermissionModel.ts';
 import { createAdminRolesRoute, createAdminPermissionsRoute, createAdminAuditRoute } from './routes/AdminRolesRoute.ts';
 
 // callbacks
@@ -158,6 +162,7 @@ export interface AppOptions {
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
 	adminUserStore?: AdminUserStore,
+	accountPermissionStore?: AccountPermissionStore,
 	adminImportStore?: AdminImportStore,
 	adminConfigStore?: AdminConfigStore,
 	adminReportStore?: AdminReportStore,
@@ -220,6 +225,8 @@ export function createApp(options: AppOptions = {}) {
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
+	const accountPermissionController = new AccountPermissionController(
+		new AccountPermissionService(options.accountPermissionStore ?? new AccountPermissionRepository(DbConnection.pool)));
 	const adminConfigRepository = options.adminConfigStore ? null : new AdminConfigRepository(DbConnection.pool);
 	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
 	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
@@ -285,7 +292,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
 	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
-	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess, accountPermissionController));
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));

@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | 2026-12-03 | Data model and role catalogue written. | D-001, D-005 to D-010, D-015, D-019 | data-model.md | Migration 008 | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes: default copied by trigger, unconfigured roles, permission codes cannot be renamed. | D-022, D-027, D-029 | data-model.md (Rules, Migration) | T004, T006 | c80757f |
-| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. | D-031 | data-model.md (Tables, Rules, Migration) | T004 to T008 done | pending |
+| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. | D-031 | data-model.md (Tables, Rules, Migration) | T004 to T008 done | 421b673 |
 
 ## Tables
 

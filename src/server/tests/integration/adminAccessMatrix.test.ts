@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'admin-matrix-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAdminRoleStore, FakeAdminAuditStore, FakeAdminImportStore } = await import('../helpers/adminWorld.ts');
+const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAccountPermissionStore, FakeAdminRoleStore, FakeAdminAuditStore, FakeAdminImportStore } = await import('../helpers/adminWorld.ts');
 const { FakeAdminConfigStore } = await import('../helpers/adminConfigFake.ts');
 const { FakeAdminReportStore } = await import('../helpers/adminReportFake.ts');
 const { FakeAdminLookupStore } = await import('../helpers/adminLookupFake.ts');
@@ -35,6 +35,10 @@ const OPERATIONS: [string, string, string][] = [
 	['GET', '/admin/roles/:roleId/permissions', '/admin/roles/1/permissions'],
 	['PUT', '/admin/roles/:roleId/permissions', '/admin/roles/1/permissions'],
 	['GET', '/admin/permissions', '/admin/permissions'],
+	['GET', '/admin/users/:userId/permissions', '/admin/users/student1/permissions'],
+	['PUT', '/admin/users/:userId/permissions', '/admin/users/student1/permissions'],
+	['GET', '/admin/roles/:roleId/default-application', '/admin/roles/1/default-application'],
+	['POST', '/admin/roles/:roleId/default-application', '/admin/roles/1/default-application'],
 	['GET', '/admin/audit-logs', '/admin/audit-logs'],
 	['POST', '/admin/imports', '/admin/imports'],
 	['GET', '/admin/imports/:importId', '/admin/imports/none'],
@@ -83,6 +87,7 @@ before(() => {
 		adminAccessStore: new WorldAccessStore(world),
 		adminUserStore: users,
 		adminRoleStore: new FakeAdminRoleStore(world),
+		accountPermissionStore: new FakeAccountPermissionStore(world),
 		adminAuditStore: new FakeAdminAuditStore(world),
 		adminConfigStore: config,
 		adminImportStore: new FakeAdminImportStore(world, users, config),

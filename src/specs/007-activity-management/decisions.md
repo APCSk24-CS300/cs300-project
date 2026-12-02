@@ -13,6 +13,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Final analyze fixes: provisional parent mapping (D-082) and parent shown on the admin screen (D-083). | D-082, D-083 | decisions.md (D-082, D-083; D-075 heading marked) | See the spec.md rows "Final analyze fix ..." | 08a94e9 |
 | 2026-12-03 | Correction: D-062 says the audit marker is in `details.actorScope`; `AuditLog` has no such column, so it is in `after_values.actorScope` (see D-084). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-084 | decisions.md (D-084) | None | 5bf2f23 |
 | 2026-12-03 | Numbered migrations: schema changes moved from `activity_schema.sql` and `admin_schema.sql` to `src/db/migrations/`; T104 and T116 will add files 006 and 007 | D-085 | decisions.md (D-085), pr-notes.md, `src/db/README.md` | T104, T116 target new numbered files | ffc5960 |
+| 2026-12-03 | Phase 9 notes: contract additions for the membership screen kept inside 1.6.0, scope line wording for no club or no membership | D-086 | decisions.md (D-086), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T095 to T102 done | pending |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -438,3 +439,11 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: all schema changes of this feature live in `src/db/migrations/NNN_<feature>.sql`, run by `src/db/migrate.sh` and recorded in `schema_migrations` in the same transaction. The former `admin_schema.sql` and `activity_schema.sql` became migrations 002 and 003 (same effect), the hierarchy and level back-fill became 004, the provisional parent mapping became the data migration 005 (seed files unchanged). Future migrations of this feature: 006 `Activity.description_doc` and `ActivityAnnouncement.body_doc` (T104), 007 `ActivityAttachment` (T116); tasks T104 and T116 name `D/activity_schema.sql` and now mean a new numbered file. The rest of the old file names in this feature's documents are history and are read as migration 003 to 005.
 - **Why**: a pushed migration must never be edited, and the shared Supabase database needs an ordered, recorded set of changes.
 - **Link**: Change log: 2026-12-03, "Numbered migrations".
+
+## D-086 Phase 9 implementation details that differ from the task text (no change of meaning)
+- **Contract stays 1.6.0**: 1.6.0 was never pushed, so C-31 to C-33 went into the existing 1.6.0 entry of `openapi-changes.md`. Two small additions the screen needs: `OrganizationMembership.userFullName` (read only, so members are listed by name) and `409 INVALID_STATE` on ending a membership that already ended; `GET .../members` also documents 400 and 404.
+- **Duplicate membership** is `409 DUPLICATE_VALUE` (the code the other admin writes use), not a new code.
+- **Scope line when the faculty has no club yet** reads "includes 0 clubs"; with no membership at all the line is "Managing: no organizations" (not in D-081; added so the list never shows an empty line).
+- **Owning-organization select** was already limited to the scope list by the Phase 8 lookup; Phase 9 adds the kind to each option label ("IT Club (club)") and the "Managing: ..." line. No new mock lookup handler file was needed: the organization lookup of the manager mock is in `manager-activities.ts` and returns the new fields.
+- **Assign dialog**: the manager is found through the existing `GET /admin/users?role=manager&search=` (no new operation); the start is a date (start of that day, Vietnam time); the scope level defaults to the one the organization type takes and the server refuses any other with the message on the field.
+- **Link**: Change log: 2026-12-03, "Phase 9 notes".

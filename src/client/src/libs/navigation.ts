@@ -43,6 +43,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   administrator: [
     { id: "dashboard", label: "Dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
     { id: "users", label: "User Management", href: "/admin/users", status: "available", ucId: "UC-29" },
+    { id: "organizations", label: "Organization Managers", href: "/admin/organizations", status: "available", ucId: "UC-29" },
     { id: "categories", label: "Activity Categories", href: "/admin/categories", status: "coming-soon", ucId: "UC-30" },
     { id: "configuration", label: "System Configuration", href: "/admin/configuration", status: "available", ucId: "UC-30" },
     { id: "reports", label: "Reports and Analytics", href: "/admin/reports", status: "available", ucId: "UC-31" },

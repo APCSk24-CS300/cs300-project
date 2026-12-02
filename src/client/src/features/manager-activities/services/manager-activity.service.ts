@@ -1,7 +1,7 @@
 import { api, unwrap, versionFromEtag, type ApiResponse } from "@/libs/api-client";
 import type {
   ActivityListQuery, ActivityStatus, ManagerActivity, ManagerActivityInput, ManagerActivityPatch, ManagerActivitySummary, ManagerFaculty,
-  ManagerOrganization, Page, VersionedActivity,
+  ManagerOrganization, ManagerScope, Page, VersionedActivity,
 } from "@/features/manager-activities/types/manager-activities";
 import type { components } from "@/types/openapi.gen";
 
@@ -53,8 +53,13 @@ export const managerActivityService = {
     return versioned(await api.request<Envelope<ManagerActivity>>(`/manager/activities/${encodeURIComponent(activityId)}/transitions`, "POST", { body: { to }, ...ifMatch(version) }));
   },
 
+  /** The scope of the caller (D-055): its organizations and the "Managing: ..." line. */
+  async scope(): Promise<ManagerScope> {
+    return unwrap(await api.get<Envelope<ManagerScope>>("/manager/organizations"));
+  },
+
   async organizations(): Promise<ManagerOrganization[]> {
-    return unwrap(await api.get<Envelope<{ items: ManagerOrganization[] }>>("/manager/organizations")).items;
+    return (await managerActivityService.scope()).items;
   },
 
   async faculties(): Promise<ManagerFaculty[]> {

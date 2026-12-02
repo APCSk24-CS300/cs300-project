@@ -15,10 +15,17 @@ export class ManagerLookupRepository implements ManagerLookupStore {
 	async organizations(userId: string): Promise<ManagerOrganization[]> {
 		const ids = (await new ManagerActivityRepository(this.pool).scopeFor(userId)).organizationIds.map(Number);
 		if (ids.length === 0) return [];
-		const { rows } = await this.pool.query<{ id: string, name: string, type: string }>(
-			`SELECT o.organization_id::text AS id, o.name, o.type FROM "Organization" o
+		const { rows } = await this.pool.query<{ id: string, name: string, type: string, parent: string | null }>(
+			`SELECT o.organization_id::text AS id, o.name, o.type, o.parent_organization_id::text AS parent FROM "Organization" o
 			 WHERE o.organization_id = ANY($1::bigint[]) AND o.is_active = TRUE ORDER BY o.name, id`, [ids]);
-		return rows.map(r => ({ organizationId: r.id, name: r.name, type: r.type as ManagerOrganization['type'] }));
+		const own = await this.pool.query<{ id: string, level: ManagerOrganization['scopeLevel'] }>(
+			`SELECT organization_id::text AS id, scope_level AS level FROM "OrganizationMember"
+			 WHERE user_id = $1 AND scope_level IS NOT NULL AND starts_at <= CURRENT_TIMESTAMP AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)`, [userId]);
+		const levels = new Map(own.rows.map(r => [r.id, r.level]));
+		return rows.map(r => ({
+			organizationId: r.id, name: r.name, type: r.type as ManagerOrganization['type'],
+			scopeLevel: levels.get(r.id) ?? null, parentOrganizationId: r.parent, via: levels.has(r.id) ? 'membership' as const : 'descendant' as const
+		}));
 	}
 
 	async categories(): Promise<ManagerCategory[]> {

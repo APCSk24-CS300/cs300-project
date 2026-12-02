@@ -31,7 +31,7 @@ class HttpAdminLookupsService implements AdminLookupsService {
     const all: OrganizationOption[] = [];
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       const data = unwrap(await api.get<Envelope<OrganizationPageDTO>>(`/admin/organizations?page=${page}&limit=${PAGE_SIZE}`));
-      for (const o of data.items) all.push({ id: o.id ?? "", name: o.name ?? "", type: o.type ?? "", isActive: o.isActive ?? true });
+      for (const o of data.items) all.push({ id: o.id ?? "", name: o.name ?? "", type: o.type ?? "", isActive: o.isActive ?? true, parentOrganizationId: o.parentOrganizationId ?? null });
       if (page >= data.pagination.totalPages) break;
     }
     return all;

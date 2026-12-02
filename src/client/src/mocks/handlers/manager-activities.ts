@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
-import { ensureManager, scopeOf, type MockActivity, type MockManager, type MockSession } from "@/mocks/db/manager-activities";
+import { ensureManager, isActiveMember, ORGANIZATION_PARENT, scopeOf, scopeSummary, type MockActivity, type MockManager, type MockSession, type ScopeRow } from "@/mocks/db/manager-activities";
 import { readDb, writeDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -312,9 +312,15 @@ export const managerActivityHandlers = [
   http.get(apiUrl("/manager/organizations"), guarded("listManagerActivities", async (_info, { user, db }: AuthContext) => {
     await delay();
     const m = ensureManager(db);
-    const items = memberOrgs(m, user.id).filter((id) => MOCK_ORGANIZATIONS.find((o) => o.id === id)?.isActive !== false).map((id) => ({ organizationId: id, name: orgName(id), type: MOCK_ORGANIZATIONS.find((o) => o.id === id)?.type ?? "department" }))
+    const own = new Map(m.members.filter((x) => x.userId === user.id && x.scopeLevel && isActiveMember(x)).map((x) => [x.organizationId, x.scopeLevel!]));
+    const items: ScopeRow[] = memberOrgs(m, user.id)
+      .filter((id) => MOCK_ORGANIZATIONS.find((o) => o.id === id)?.isActive !== false)
+      .map((id) => ({
+        organizationId: id, name: orgName(id), type: MOCK_ORGANIZATIONS.find((o) => o.id === id)?.type ?? "department",
+        scopeLevel: own.get(id) ?? null, parentOrganizationId: ORGANIZATION_PARENT[id] ?? null, via: own.has(id) ? ("membership" as const) : ("descendant" as const),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return ok({ items });
+    return ok({ items, summary: scopeSummary(items) });
   })),
 
   http.get(apiUrl("/manager/faculties"), guarded("listManagerActivities", async (_info, { db }: AuthContext) => {

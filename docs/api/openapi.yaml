@@ -1155,6 +1155,7 @@ paths:
       tags:
       - Admin - Organizations
       summary: List organization memberships
+      description: UC-29, spec 007 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
       operationId: listOrganizationMembers
       parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -1191,10 +1192,14 @@ paths:
                           $ref: '#/components/schemas/OrganizationMembership'
                       pagination:
                         $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - Admin - Organizations
@@ -1212,6 +1217,7 @@ paths:
               - userId
               - responsibility
               - startsAt
+              - scopeLevel
               properties:
                 userId:
                   type: string
@@ -1220,6 +1226,13 @@ paths:
                 startsAt:
                   type: string
                   format: date-time
+                scopeLevel:
+                  type: string
+                  enum:
+                  - club
+                  - faculty
+                  - office
+                  description: Must match the organization type (club to `club`, faculty or department to `faculty`, student_affairs_office to `office`); a mismatch is 400 `VALIDATION_FAILED` on `scopeLevel`.
       responses:
         '201':
           description: Organization membership assigned.
@@ -1236,18 +1249,18 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The user already has an active membership in this organization.
+          description: The user already has an active membership in this organization (`DUPLICATE_VALUE`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: The user must have the manager role; otherwise 400 `ROLE_POLICY_VIOLATION`. Audited.
+      description: 'UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager''s next request. Audited as `organization.member_assign`.'
   /admin/organizations/{organizationId}/members/{membershipId}:
     patch:
       tags:
       - Admin - Organizations
       summary: End an organization membership
-      description: Sets endsAt. Ended memberships are kept as history and no longer grant management scope.
+      description: 'UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.'
       operationId: endOrganizationMembership
       parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -1283,6 +1296,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The membership has already ended (`INVALID_STATE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/activity-categories:
     get:
       tags:
@@ -3901,6 +3920,11 @@ components:
           - student_affairs_office
         isActive:
           type: boolean
+        parentOrganizationId:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The organization above this one in the organization tree (club to faculty, faculty to the Student Affairs Office); null at the top. Read only, no operation changes it (spec 007 D-065, D-083).
     OrganizationMembership:
       type: object
       properties:
@@ -3910,8 +3934,20 @@ components:
           $ref: '#/components/schemas/Organization'
         userId:
           type: string
+        userFullName:
+          type: string
+          readOnly: true
+          description: The member's full name (spec 007, shown on the Organization managers screen).
         responsibility:
           type: string
+        scopeLevel:
+          type: string
+          nullable: true
+          enum:
+          - club
+          - faculty
+          - office
+          description: What the membership lets a manager manage (spec 007 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
         startsAt:
           type: string
           format: date-time
@@ -4820,6 +4856,9 @@ components:
       - organizationId
       - name
       - type
+      - scopeLevel
+      - parentOrganizationId
+      - via
       properties:
         organizationId:
           type: string
@@ -4832,6 +4871,54 @@ components:
           - faculty
           - department
           - student_affairs_office
+        scopeLevel:
+          type: string
+          nullable: true
+          enum:
+          - club
+          - faculty
+          - office
+          description: The scope level of the caller's own membership in this organization; null when the organization is in scope only through a membership above it.
+        parentOrganizationId:
+          type: string
+          nullable: true
+          description: The organization above this one in the organization tree; null at the top.
+        via:
+          type: string
+          enum:
+          - membership
+          - descendant
+          description: '`membership` when the caller holds a membership in this organization, `descendant` when it is in scope through a faculty or office membership.'
+    ManagerScopeSummary:
+      type: object
+      required:
+      - label
+      - childCounts
+      properties:
+        label:
+          type: string
+          description: 'The scope line shown on the activity list: "Managing: Faculty of IT (includes 3 clubs)" for a faculty manager, "Managing: Chess Club (1 club)" for a club manager, "Managing: all organizations" for an office manager. Several memberships are joined with "; ". N counts the active clubs below the faculty.'
+        childCounts:
+          type: object
+          required:
+          - club
+          - faculty
+          - department
+          - student_affairs_office
+          description: Active organizations in scope, by type.
+          properties:
+            club:
+              type: integer
+              minimum: 0
+            faculty:
+              type: integer
+              minimum: 0
+            department:
+              type: integer
+              minimum: 0
+            student_affairs_office:
+              type: integer
+              minimum: 0
     ManagerOrganizationListResponse:
       type: object
       required:
@@ -4845,11 +4932,14 @@ components:
           type: object
           required:
           - items
+          - summary
           properties:
             items:
               type: array
               items:
                 $ref: '#/components/schemas/ManagerOrganization'
+            summary:
+              $ref: '#/components/schemas/ManagerScopeSummary'
     ManagerFaculty:
       type: object
       required:

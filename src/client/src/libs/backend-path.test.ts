@@ -9,7 +9,7 @@ describe("isAllowedBackendPath", () => {
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
       "activities/landing", "profile", "profile/avatar",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
-      "admin/semesters", "admin/organizations", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
+      "admin/semesters", "admin/organizations", "admin/organizations/12/members", "admin/organizations/12/members/305", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
       "admin/activity-categories", "admin/activity-categories/2", "admin/score-criteria", "admin/score-criteria/1",
       "admin/score-criteria/1/policy-versions", "admin/score-criteria/1/policy-versions/3/activate",
       "admin/score-criteria/1/policy-versions/3/preview", "admin/reports/overview", "admin/reports/activities",
@@ -60,6 +60,8 @@ describe("isAllowedBackendPath", () => {
     for (const p of paths) {
       // a template like `/admin/reports/${area}` stops at "${": check every report area instead
       if (p === "admin/reports/x") continue;
+      // `/admin/organizations/${id}/members` stops at "${": the member paths are asserted above
+      if (p === "admin/organizations/x") continue;
       expect(isAllowedBackendPath(p), p).toBe(true);
     }
   });
@@ -68,7 +70,7 @@ describe("isAllowedBackendPath", () => {
     for (const p of [
       "", "hub", "admin", "admin/servicesX", "ai/chat", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
-      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/members", "admin/imports/../users",
+      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
       "manager/organizations/1", "activities", "activities/ACT001/extra", "activities/a b",
     ]) {

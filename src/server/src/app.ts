@@ -68,6 +68,11 @@ import type { AdminLookupStore } from './types/AdminLookup.ts';
 import { AdminLookupService } from './services/AdminLookupService.ts';
 import { AdminLookupController } from './controllers/AdminLookupController.ts';
 import { createAdminOrganizationsRoute, createAdminSemestersRoute } from './routes/AdminLookupsRoute.ts';
+import { AdminOrganizationMemberRepository } from './repositories/AdminOrganizationMemberRepository.ts';
+import type { AdminOrganizationMemberStore } from './types/AdminOrganizationMember.ts';
+import { AdminOrganizationMemberService } from './services/AdminOrganizationMemberService.ts';
+import { AdminOrganizationMemberController } from './controllers/AdminOrganizationMemberController.ts';
+import { createAdminOrganizationMembersRoute } from './routes/AdminOrganizationMembersRoute.ts';
 import type { AdminConfigStore } from './types/AdminConfig.ts';
 import { AdminConfigService } from './services/AdminConfigService.ts';
 import { AdminConfigController } from './controllers/AdminConfigController.ts';
@@ -135,6 +140,7 @@ export interface AppOptions {
 	adminConfigStore?: AdminConfigStore,
 	adminReportStore?: AdminReportStore,
 	adminLookupStore?: AdminLookupStore,
+	adminOrganizationMemberStore?: AdminOrganizationMemberStore, // UC-29 membership assignment (spec 007)
 	adminRoleStore?: AdminRoleStore,
 	adminAuditStore?: AdminAuditStore,
 	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/007-activity-management)
@@ -183,6 +189,7 @@ export function createApp(options: AppOptions = {}) {
 	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
 	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
 	const adminReportController = new AdminReportController(new AdminReportService(options.adminReportStore ?? new AdminReportRepository(DbConnection.pool)));
+	const adminOrganizationMemberController = new AdminOrganizationMemberController(new AdminOrganizationMemberService(options.adminOrganizationMemberStore ?? new AdminOrganizationMemberRepository(DbConnection.pool)));
 	const adminLookupController = new AdminLookupController(new AdminLookupService(options.adminLookupStore ?? new AdminLookupRepository(DbConnection.pool)));
 	const importConfig = config.admin.import;
 	const adminImportController = new AdminImportController(
@@ -240,6 +247,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
 	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));

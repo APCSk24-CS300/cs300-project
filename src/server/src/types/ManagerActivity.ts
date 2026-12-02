@@ -226,7 +226,17 @@ export interface ManagerActivityStore {
 export interface ManagerOrganization {
 	organizationId: string,
 	name: string,
-	type: 'club' | 'faculty' | 'department' | 'student_affairs_office'
+	type: 'club' | 'faculty' | 'department' | 'student_affairs_office',
+	/** Level of the caller's own membership in this organization; null when it is in scope only through a membership above it. */
+	scopeLevel: 'club' | 'faculty' | 'office' | null,
+	parentOrganizationId: string | null,
+	via: 'membership' | 'descendant'
+}
+
+/** The scope line of the activity list (contract 1.6.0, D-081). */
+export interface ManagerScopeSummary {
+	label: string,
+	childCounts: { club: number, faculty: number, department: number, student_affairs_office: number }
 }
 
 export interface ManagerFaculty {

@@ -15,6 +15,8 @@ export interface OrganizationOption {
   name: string;
   type: string;
   isActive: boolean;
+  /** The organization above this one in the tree (read only, D-083); null at the top. */
+  parentOrganizationId: string | null;
 }
 
 /** Label of a semester in a select: its name, marked when it is the current one. */

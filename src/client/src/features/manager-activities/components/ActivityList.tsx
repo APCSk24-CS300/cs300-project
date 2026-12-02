@@ -16,6 +16,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TextInput } from "@/components/ui/TextInput";
 import { toUserMessage } from "@/libs/error-messages";
 import { useActivityList } from "@/features/manager-activities/hooks/useManagerActivities";
+import { ScopeSummary } from "@/features/manager-activities/components/ScopeSummary";
 import { seats, vnDateTime } from "@/features/manager-activities/mappers/format";
 import { STATUS_LABEL, type ActivityStatus, type ManagerActivitySummary } from "@/features/manager-activities/types/manager-activities";
 
@@ -54,6 +55,7 @@ export function ActivityList() {
 
   return (
     <section aria-label="Activities" className="flex flex-col gap-4">
+      <ScopeSummary />
       <FilterBar className="sm:items-end">
         <form
           role="search"

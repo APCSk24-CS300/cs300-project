@@ -21,7 +21,7 @@ import { useActivityLookups } from "@/features/manager-activities/hooks/useManag
 import {
   activityFormSchema, EMPTY_SESSION, emptyForm, toCreateInput, toFormValues, toPayload, type ActivityFormValues,
 } from "@/features/manager-activities/mappers/activity-form";
-import { vnDateTime } from "@/features/manager-activities/mappers/format";
+import { organizationOptionLabel, vnDateTime } from "@/features/manager-activities/mappers/format";
 import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
 import { ACCESS_LABEL, TOPIC_LABEL, type AccessMode, type ActivityTopic, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 
@@ -142,7 +142,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
           </FormField>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Organization" size="comfortable" required error={err("organizationId")}>
-              <Select {...register("organizationId")} disabled={editing || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: o.name }))} placeholder="Choose" />
+              <Select {...register("organizationId")} disabled={editing || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: organizationOptionLabel(o) }))} placeholder="Choose" />
             </FormField>
             <FormField label="Category" size="comfortable" error={err("categoryId")}>
               <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder="Choose" />

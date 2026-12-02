@@ -17,7 +17,9 @@ export interface AdminOrganization {
 	id: string,
 	name: string,
 	type: OrganizationType,
-	isActive: boolean
+	isActive: boolean,
+	/** The organization above this one in the tree (read only, spec 007 D-083); null at the top. */
+	parentOrganizationId: string | null
 }
 
 export interface OrganizationQuery {

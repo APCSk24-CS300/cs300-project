@@ -16,6 +16,13 @@ export type ManagerActivityPatch = S["ManagerActivityPatch"];
 export type ActivityAnnouncement = S["ActivityAnnouncement"];
 export type NotificationOutcome = S["NotificationOutcome"];
 export type ManagerOrganization = S["ManagerOrganization"];
+export type ManagerScopeSummary = S["ManagerScopeSummary"];
+
+/** The caller's scope: the organizations (with level, parent and how each got into scope) and the line shown on the list (D-081). */
+export interface ManagerScope {
+  items: ManagerOrganization[];
+  summary: ManagerScopeSummary;
+}
 export type ManagerFaculty = S["ManagerFaculty"];
 export type ManagerImportSession = S["ManagerImportSession"];
 export type ManagerImportRow = S["ManagerImportRow"];

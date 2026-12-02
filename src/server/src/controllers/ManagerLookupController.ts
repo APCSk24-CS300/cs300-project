@@ -12,7 +12,7 @@ export class ManagerLookupController {
 	}
 
 	organizations = (_req: Request, res: Response): Promise<void> => guarded(res, 'manager_organizations', async () => {
-		ok(res, { items: await this.service.organizations(String((res.locals.user as { sub: string }).sub)) });
+		ok(res, await this.service.organizations(String((res.locals.user as { sub: string }).sub)));
 	});
 
 	categories = (_req: Request, res: Response): Promise<void> => guarded(res, 'manager_categories', async () => {

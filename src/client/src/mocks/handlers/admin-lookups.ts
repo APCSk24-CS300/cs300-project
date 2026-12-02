@@ -1,5 +1,6 @@
 import { http } from "msw";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
+import { ORGANIZATION_PARENT } from "@/mocks/db/manager-activities";
 import { fail, ok } from "@/mocks/utils/envelope";
 import { delay } from "@/mocks/utils/latency";
 import { apiUrl } from "@/mocks/utils/shape";
@@ -55,7 +56,7 @@ export const adminLookupHandlers = [
       .filter((o) => (!search || o.name.toLowerCase().includes(search.toLowerCase())) && (!type || o.type === type) && (!active || o.isActive === (active === "true")))
       .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id));
     return ok({
-      items: rows.slice((page - 1) * limit, page * limit),
+      items: rows.slice((page - 1) * limit, page * limit).map((o) => ({ ...o, parentOrganizationId: ORGANIZATION_PARENT[o.id] ?? null })),
       pagination: { page, limit, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit)) },
     });
   })),

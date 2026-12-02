@@ -46,9 +46,9 @@ export class AdminLookupRepository implements AdminLookupStore {
 		if (q.isActive !== undefined) where.push(`is_active = ${bind(q.isActive)}`);
 		const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
 		const total = await this.pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM "Organization" ${clause}`, [...params]);
-		const { rows } = await this.pool.query<{ id: string, name: string, type: string, active: boolean }>(
-			`SELECT organization_id::text AS id, name, type, is_active AS active FROM "Organization" ${clause}
+		const { rows } = await this.pool.query<{ id: string, name: string, type: string, active: boolean, parent: string | null }>(
+			`SELECT organization_id::text AS id, name, type, is_active AS active, parent_organization_id::text AS parent FROM "Organization" ${clause}
 			 ORDER BY lower(name), organization_id LIMIT ${bind(q.limit)} OFFSET ${bind((q.page - 1) * q.limit)}`, params);
-		return { items: rows.map(r => ({ id: r.id, name: r.name, type: r.type as OrganizationType, isActive: r.active })), totalItems: Number(total.rows[0].n) };
+		return { items: rows.map(r => ({ id: r.id, name: r.name, type: r.type as OrganizationType, isActive: r.active, parentOrganizationId: r.parent ?? null })), totalItems: Number(total.rows[0].n) };
 	}
 }

@@ -87,18 +87,42 @@ export function subtree(id: string): string[] {
  * everything below it, `office` every organization. Same rule as the server's `scopeFor`.
  */
 export function scopeOf(m: MockManager, userId: string): { organizationIds: string[]; office: boolean } {
-  const mine = m.members.filter((x) => x.userId === userId && x.scopeLevel);
+  const mine = m.members.filter((x) => x.userId === userId && x.scopeLevel && isActiveMember(x));
   if (mine.some((x) => x.scopeLevel === "office")) return { organizationIds: Object.keys(ORGANIZATION_PARENT).sort(), office: true };
   const ids = new Set<string>();
   for (const x of mine) for (const id of x.scopeLevel === "faculty" ? subtree(x.organizationId) : [x.organizationId]) ids.add(id);
   return { organizationIds: [...ids].sort(), office: false };
 }
 
+export interface MockMember {
+  membershipId?: string;
+  userId: string;
+  organizationId: string;
+  scopeLevel?: ScopeLevel | null;
+  responsibility?: string;
+  startsAt?: string;
+  /** Null or absent while the membership is active. */
+  endsAt?: string | null;
+}
+
+/** A membership that grants scope now: it has started and has not ended. */
+export function isActiveMember(m: MockMember, now = Date.now()): boolean {
+  return (!m.startsAt || Date.parse(m.startsAt) <= now) && (!m.endsAt || Date.parse(m.endsAt) > now);
+}
+
+/** The one scope level an organization of this type may carry (D-054); the same mapping as the server and the database back-fill. */
+export function expectedScopeLevel(type: string): ScopeLevel {
+  return type === "club" ? "club" : type === "student_affairs_office" ? "office" : "faculty";
+}
+
 export interface MockManager {
   activities: MockActivity[];
   registrations: MockRegistration[];
-  /** Active memberships with their scope level (OrganizationMember, D-055). A membership without a level grants no scope. */
-  members: { userId: string; organizationId: string; scopeLevel?: ScopeLevel | null }[];
+  /**
+   * Memberships with their scope level (OrganizationMember, D-055). A membership without a level, or one that has ended, grants no scope.
+   * The administrator's assign and end operations (UC-29) write here, so the manager's scope follows on the next request.
+   */
+  members: MockMember[];
   /** `userId|activityId`: the write grant (ActivityManage). */
   links: string[];
   announcements: MockAnnouncement[];
@@ -147,7 +171,7 @@ export function createManagerSeed(): MockManager {
       reg("ACT-1", "user-s4", "waitlisted"), reg("ACT-1", "user-s5", "cancelled"),
       reg("ACT-2", "user-001", "confirmed"), reg("ACT-2", "user-s2", "confirmed"),
     ],
-    members: [{ userId: "user-002", organizationId: "1", scopeLevel: "faculty" }],
+    members: [{ membershipId: "m-1", userId: "user-002", organizationId: "1", scopeLevel: "faculty", responsibility: "Faculty activities", startsAt: "2026-09-01T00:00:00.000Z", endsAt: null }],
     links: ["user-002|ACT-1", "user-002|ACT-2", "user-002|ACT-DRAFT", "user-002|ACT-RESTRICTED"],
     announcements: [],
     notices: [],
@@ -161,4 +185,26 @@ export function createManagerSeed(): MockManager {
 export function ensureManager(db: MockDb): MockManager {
   db.manager ??= createManagerSeed();
   return db.manager;
+}
+
+export interface ScopeRow {
+  organizationId: string;
+  name: string;
+  type: string;
+  scopeLevel: ScopeLevel | null;
+  parentOrganizationId: string | null;
+  via: "membership" | "descendant";
+}
+
+/** The scope line and the counts by type (D-081): the same wording as the server's `scopeSummary`. */
+export function scopeSummary(items: ScopeRow[]): { label: string; childCounts: Record<"club" | "faculty" | "department" | "student_affairs_office", number> } {
+  const childCounts = { club: 0, faculty: 0, department: 0, student_affairs_office: 0 };
+  for (const o of items) if (o.type in childCounts) childCounts[o.type as keyof typeof childCounts] += 1;
+  const roots = items.filter((o) => o.via === "membership" && o.scopeLevel).sort((a, b) => a.name.localeCompare(b.name));
+  if (roots.length === 0) return { label: "Managing: no organizations", childCounts };
+  if (roots.some((o) => o.scopeLevel === "office")) return { label: "Managing: all organizations", childCounts };
+  const below = (rootId: string): ScopeRow[] => items.filter((o) => o.parentOrganizationId === rootId).flatMap((o) => [o, ...below(o.organizationId)]);
+  const plural = (n: number) => `${n} club${n === 1 ? "" : "s"}`;
+  const parts = roots.map((o) => (o.scopeLevel === "faculty" ? `${o.name} (includes ${plural(below(o.organizationId).filter((c) => c.type === "club").length)})` : `${o.name} (1 club)`));
+  return { label: `Managing: ${parts.join("; ")}`, childCounts };
 }

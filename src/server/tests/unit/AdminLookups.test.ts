@@ -31,7 +31,7 @@ test('the repository only reads, binds every value, maps the database type and t
 		query: async (sql: string, params: unknown[] = []) => {
 			calls.push({ sql, params: [...params] });
 			if (sql.includes('COUNT(*)')) return { rows: [{ n: '1' }] };
-			if (sql.includes('"Organization"')) return { rows: [{ id: '7', name: 'Faculty of IT', type: 'faculty', active: true }] };
+			if (sql.includes('"Organization"')) return { rows: [{ id: '7', name: 'Faculty of IT', type: 'faculty', active: true, parent: '4' }] };
 			return { rows: [{ id: 20261, code: '12026', starts: '2026-09-01', ends: '2027-01-31', current: true }] };
 		}
 	} as any;
@@ -39,7 +39,7 @@ test('the repository only reads, binds every value, maps the database type and t
 	const semesters = await repo.listSemesters();
 	assert.deepEqual(semesters[0], { semesterId: '20261', code: '12026', name: 'Semester 1, 2026-2027', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true });
 	const orgs = await repo.listOrganizations({ search: "x'; DROP TABLE", type: 'faculty', isActive: true, page: 3, limit: 5 });
-	assert.deepEqual(orgs, { items: [{ id: '7', name: 'Faculty of IT', type: 'faculty', isActive: true }], totalItems: 1 });
+	assert.deepEqual(orgs, { items: [{ id: '7', name: 'Faculty of IT', type: 'faculty', isActive: true, parentOrganizationId: '4' }], totalItems: 1 });
 	for (const c of calls) {
 		assert.match(c.sql.trim(), /^SELECT\b/i);
 		assert.ok(!/\b(INSERT|UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i.test(c.sql), c.sql);

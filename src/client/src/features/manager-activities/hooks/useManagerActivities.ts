@@ -26,3 +26,8 @@ export function useActivityLookups() {
     return { organizations, faculties, categories, semesters };
   }, []);
 }
+
+/** The scope line of the activity list: the organizations the manager covers, read on every visit (the server derives it, D-055). */
+export function useManagerScope() {
+  return useAsyncResource(() => managerActivityService.scope(), []);
+}

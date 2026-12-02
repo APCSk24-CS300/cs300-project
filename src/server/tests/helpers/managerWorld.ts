@@ -22,7 +22,7 @@ const SEMESTERS: SemesterRef[] = [
 	{ id: '20261', startsAt: '2026-09-01' }, { id: '20262', startsAt: '2027-02-15' }, { id: '20263', startsAt: '2027-09-01' }
 ];
 /** The organization tree of the fixture (D-055): office 10 > faculty IT 1 > IT Club 3; office 10 > Student Volunteer Network 2; office 10 > faculty B 4 > Club B 5. */
-const ORGS: Record<string, ManagerOrganization> = {
+export const ORGS: Record<string, Pick<ManagerOrganization, 'organizationId' | 'name' | 'type'>> = {
 	'10': { organizationId: '10', name: 'Student Affairs Office', type: 'student_affairs_office' },
 	'1': { organizationId: '1', name: 'Faculty of Information Technology', type: 'faculty' },
 	'3': { organizationId: '3', name: 'IT Club', type: 'club' },
@@ -30,7 +30,7 @@ const ORGS: Record<string, ManagerOrganization> = {
 	'4': { organizationId: '4', name: 'Faculty B', type: 'faculty' },
 	'5': { organizationId: '5', name: 'Club B', type: 'club' }
 };
-const PARENT: Record<string, string | null> = { '10': null, '1': '10', '3': '1', '2': '10', '4': '10', '5': '4' };
+export const PARENT: Record<string, string | null> = { '10': null, '1': '10', '3': '1', '2': '10', '4': '10', '5': '4' };
 const childrenOf = (id: string): string[] => Object.keys(PARENT).filter(k => PARENT[k] === id);
 const subtree = (id: string): string[] => [id, ...childrenOf(id).flatMap(subtree)];
 const FACULTIES: ManagerFaculty[] = [
@@ -284,7 +284,11 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		return rest;
 	}
 
-	async organizations(userId: string) { return (await this.scopeFor(userId)).organizationIds.map(id => ORGS[id]!).sort((a, b) => a.name.localeCompare(b.name)); }
+	async organizations(userId: string): Promise<ManagerOrganization[]> {
+		const own = new Map(this.members.filter(m => m.userId === userId && m.level && !m.ended).map(m => [m.orgId, m.level!]));
+		return (await this.scopeFor(userId)).organizationIds.map(id => ({ ...ORGS[id]!, scopeLevel: own.get(id) ?? null, parentOrganizationId: PARENT[id] ?? null, via: own.has(id) ? 'membership' as const : 'descendant' as const }))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	}
 	async faculties() { this.guard(); return FACULTIES.map(f => ({ ...f })); }
 	async categories() { this.guard(); return [{ categoryId: '1', name: 'Academic Workshop' }, { categoryId: '2', name: 'Community Service' }]; }
 	async semesterList() {

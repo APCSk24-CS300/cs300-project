@@ -12,10 +12,10 @@ export class FakeAdminLookupStore implements AdminLookupStore {
 		{ id: '20252', code: '22025', start: '2026-02-01', end: '2026-06-30' }
 	];
 	organizations: AdminOrganization[] = [
-		{ id: '1', name: 'Faculty of IT', type: 'faculty', isActive: true },
-		{ id: '2', name: 'chess club', type: 'club', isActive: true },
-		{ id: '3', name: 'Old Debate Club', type: 'club', isActive: false },
-		{ id: '4', name: 'Student Affairs Office', type: 'student_affairs_office', isActive: true }
+		{ id: '1', name: 'Faculty of IT', type: 'faculty', isActive: true, parentOrganizationId: '4' },
+		{ id: '2', name: 'chess club', type: 'club', isActive: true, parentOrganizationId: '1' },
+		{ id: '3', name: 'Old Debate Club', type: 'club', isActive: false, parentOrganizationId: '4' },
+		{ id: '4', name: 'Student Affairs Office', type: 'student_affairs_office', isActive: true, parentOrganizationId: null }
 	];
 
 	private check() { if (this.fail) throw new Error('db down'); }

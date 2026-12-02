@@ -55,6 +55,9 @@ const OPERATIONS: [string, string, string][] = [
 	['POST', '/admin/score-criteria/:criteriaId/policy-versions/:versionId/preview', '/admin/score-criteria/1/policy-versions/1/preview'],
 	['GET', '/admin/semesters', '/admin/semesters'],
 	['GET', '/admin/organizations', '/admin/organizations'],
+	['GET', '/admin/organizations/:organizationId/members', '/admin/organizations/1/members'],
+	['POST', '/admin/organizations/:organizationId/members', '/admin/organizations/1/members'],
+	['PATCH', '/admin/organizations/:organizationId/members/:membershipId', '/admin/organizations/1/members/1'],
 	['GET', '/admin/reports/overview', '/admin/reports/overview'],
 	['GET', '/admin/reports/activities', '/admin/reports/activities'],
 	['GET', '/admin/reports/registrations', '/admin/reports/registrations'],
@@ -85,6 +88,7 @@ before(() => {
 		adminImportStore: new FakeAdminImportStore(world, users, config),
 		adminReportStore: new FakeAdminReportStore(),
 		adminLookupStore: new FakeAdminLookupStore(),
+		adminOrganizationMemberStore: { list: async () => ({ kind: 'not_found' }), assign: async () => ({ kind: 'not_found' }), end: async () => ({ kind: 'not_found' }) },
 		quiet: true
 	});
 	server = app.listen(0);

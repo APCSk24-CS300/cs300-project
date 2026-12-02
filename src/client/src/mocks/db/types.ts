@@ -76,6 +76,7 @@ export type OperationName =
   | "manageConfig"
   | "viewReports"
   | "listLookups"
+  | "manageMemberships"
   | "listManagerActivities"
   | "saveManagerActivity"
   | "publishManagerActivity"

@@ -227,3 +227,19 @@ Differences between the implementation and the conventions of `openapi.yaml`:
 3. **snake_case.** `request_id` in the answer is snake_case, unlike the camelCase convention.
 4. **429 and 503** carry `Retry-After`; no other contract operation defines them.
 5. **Not implemented yet** (in `src/specs/003-ai-assistant-safety/contracts/ai-chat-api.md` but not served by the BE on `dev`): history `signature` checking, `flagged`, `sources`, `usage`, `428` notice acceptance, `GET /ai/me/quota`, `GET /ai/notice`, `POST /ai/notice/accept` and the `/api/admin/ai/*` endpoints. They are left out of this contract until the BE serves them.
+## API-GAP-REG-01 — Activity Registration implementation notes
+
+| Field | Value |
+|---|---|
+| Feature | Activity Registration (UC-10..UC-14), spec `src/specs/006-activity-registration/` |
+| Status | `accepted` — implemented in `src/server` (RegistrationRoute / RegistrationController) |
+
+Notes on the registration operations added to `openapi.yaml` (tag `Activity Registration`):
+
+1. **Envelope.** Like API-GAP-HUB-01, these endpoints use the backend's `ServiceResponse` envelope `{ success, statusCode, payload: { message, data } }`, not the YAML's `{ success, data }`. Field and rule errors are in `payload.data.details[]` as `{ field, code, message }`.
+2. **Rule failures are 409 with a machine code** (`REGISTRATION_CLOSED`, `NOT_ELIGIBLE`, `ALREADY_REGISTERED`, `WAITLIST_AVAILABLE`, `ACTIVITY_FULL`, `SESSION_FULL`, `SCHEDULE_CONFLICT`, `CANCELLATION_CLOSED`, `INVALID_STATE`). The full table is in `src/specs/006-activity-registration/contracts/registration-api.md`.
+3. **Two-step confirmations are resends.** `WAITLIST_AVAILABLE` is answered by resending with `joinWaitlist: true`; `SCHEDULE_CONFLICT` by resending with `acknowledgeConflicts: true`.
+4. **Leaving a waiting list** is `DELETE /registrations/{registrationId}` (204) and keeps no Cancelled row (BR-REG-20); cancelling a Confirmed registration is `POST /registrations/{registrationId}/cancel`.
+5. **Schema additions** (`src/db/registration_schema.sql`): `Activity.waitlist_enabled`, `Activity.cancellation_deadline`, `Activity.min_sessions_required`, `ActivitySchedule.capacity`, table `RegistrationSession`, sequence `registration_queue_seq`.
+6. **Contract version** is not bumped here, to avoid clashing with the 1.3.0 bump on `feat/ai-assistant-ui`; bump it when both are merged.
+

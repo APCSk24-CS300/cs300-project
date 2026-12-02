@@ -41,6 +41,10 @@ import type { ServiceLinkStore } from './types/ServiceLink.ts';
 import { ServiceLinkRepository } from './repositories/ServiceLinkRepository.ts';
 import { HubService } from './services/HubService.ts';
 import { HubController } from './controllers/HubController.ts';
+import type { RegistrationStore } from './types/Registration.ts';
+import { RegistrationRepository } from './repositories/RegistrationRepository.ts';
+import { RegistrationService } from './services/RegistrationService.ts';
+import { RegistrationController } from './controllers/RegistrationController.ts';
 
 // routes
 import AuthRoute from './routes/AuthRoute.ts';
@@ -51,6 +55,9 @@ import { SessionController } from './controllers/SessionController.ts';
 import { SessionService } from './services/SessionService.ts';
 import { SessionRepository } from './repositories/SessionRepository.ts';
 import { createHubRoute, createAdminServicesRoute } from './routes/HubRoute.ts';
+import {
+	createActivityRegistrationRoute, createMyRegistrationsRoute, createManagerRegistrationRoute
+} from './routes/RegistrationRoute.ts';
 
 // callbacks
 import errorHandler from './middleware/errorHandler.ts';
@@ -65,6 +72,7 @@ export interface AppOptions {
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
+	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -98,6 +106,9 @@ export function createApp(options: AppOptions = {}) {
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
+	const registrationController = new RegistrationController(
+		new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool))
+	);
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -121,6 +132,10 @@ export function createApp(options: AppOptions = {}) {
 	// University Services Hub (specs/004-university-service-hub); versioned paths as in docs/api/openapi.yaml
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
+	// Activity Registration, UC-10..UC-14 (specs/006-activity-registration)
+	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

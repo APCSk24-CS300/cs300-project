@@ -14,6 +14,8 @@ describe('Activity Discovery',()=>{
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
   const activity=readRegistrationDb().activities.find(a=>a.id==='ACT-M01')!;
+  expect(within(form).getByText('More filters').closest('details')).not.toHaveAttribute('open');
+  await userEvent.click(within(form).getByText('More filters'));
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
@@ -54,6 +56,7 @@ describe('Activity Discovery',()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  await userEvent.click(within(form).getByText('More filters'));
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'bad!');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
@@ -81,7 +84,7 @@ describe('Activity Discovery',()=>{
   await userEvent.click(within(card).getByRole('button',{name:'Register'}));
   expect(await screen.findByRole('dialog',{name:'Confirm registration'})).toBeInTheDocument();
   await userEvent.click(screen.getByRole('dialog').querySelector('button:last-child')!);
-  expect(await within(card).findByText('confirmed')).toBeInTheDocument();
+  expect(await within(card).findByText('Confirmed')).toBeInTheDocument();
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M01'&&r.status==='confirmed')).toBe(true);
  });
 });

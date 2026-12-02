@@ -19,6 +19,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
+    "@types/pdfkit": "^0.17.7",
     "ajv": "8.20.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",

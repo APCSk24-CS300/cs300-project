@@ -46,6 +46,7 @@ export type ActivitySummaryDTO = {
 
 export type ActivityDetailDTO = ActivitySummaryDTO & {
   description: string | null;
+  descriptionDoc?: import('@/libs/rich-document').RichDoc | null;
   eligibilityNotes: string | null;
   eligibleFaculties: { id: string; name: string }[];
   eligible: boolean | null;

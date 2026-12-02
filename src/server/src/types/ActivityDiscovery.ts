@@ -1,4 +1,5 @@
 import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
+import type { RichDocument } from '../helper/richDocument.ts';
 export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
 export interface DiscoveryScore { basePoints: number; criterionId: string; criterion: string }
 export interface ActivityDiscoverySummary {
@@ -9,7 +10,7 @@ export interface ActivityDiscoverySummary {
  semester:{id:number;name:string}; semesters:{id:number;name:string;startsAt?:string;endsAt?:string}[]; topic:'a'|'b'|'neither'; score:DiscoveryScore|null;
 }
 export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
- description:string|null; eligibilityNotes:string|null; eligibleFaculties:{id:string;name:string}[]; eligible:boolean|null;
+ description:string|null; descriptionDoc:RichDocument|null; eligibilityNotes:string|null; eligibleFaculties:{id:string;name:string}[]; eligible:boolean|null;
  eligibleEnrollmentYears:number[]; scoringSemester:{id:number;name:string}|null;
  sessions:{id:string;startsAt:string;endsAt:string;location:string|null;capacity:number|null;confirmedCount:number;
  accessMode:'online'|'offline'|'hybrid';accessLink:string|null}[];

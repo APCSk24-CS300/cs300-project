@@ -22,13 +22,16 @@ import { useAuth } from "@/hooks/useAuth";
 import { getDashboardPath } from "@/libs/navigation";
 import { isApiError } from "@/libs/api-client";
 import { setActivityFollow } from "@/features/activity-discovery/service";
+import { RichTextView } from "@/components/ui/RichTextView";
+import { textToDoc } from "@/libs/rich-document";
+import { api } from "@/libs/api-client";
 
 const COPY = REGISTRATION_CONTENT.detail;
 const BACK = "/student/activities";
+const properCase=(value:string)=>value.toLocaleLowerCase().replace(/(^|\s)\p{L}/gu,letter=>letter.toLocaleUpperCase());
 
 function Facts({ activity }: { activity: ActivityRegistrationDetail }) {
   const facts: [string, string][] = [
-    ["Places", activity.capacity === null ? "Unlimited capacity" : `${activity.confirmedCount} of ${activity.capacity} taken${activity.waitlistEnabled ? ` · ${activity.waitlistCount} waiting` : ""}`],
     ["Registration opens", formatDateTime(activity.registrationOpensAt)],
     ["Cancel before", formatDateTime(activity.cancellationDeadline)],
     ["Who can join", activity.eligibleFaculties.length ? activity.eligibleFaculties.map((f) => f.name).join(", ") : "All faculties"],
@@ -45,7 +48,7 @@ function Facts({ activity }: { activity: ActivityRegistrationDetail }) {
     <dl className="grid gap-3 sm:grid-cols-2">
       {facts.map(([label, value]) => (
         <div key={label} className="rounded-xl border border-border bg-background px-4 py-3">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">{label}</dt>
+          <dt className="text-xs font-semibold text-text-muted">{label}</dt>
           <dd className="mt-1 text-sm font-semibold leading-relaxed text-heading">{value}</dd>
         </div>
       ))}
@@ -61,6 +64,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
   const [problem, setProblem] = useState<RegistrationProblem | null>(null);
   const [followed,setFollowed]=useState<boolean|null>(null);
   const [followMessage,setFollowMessage]=useState("");
+  const [descriptionExpanded,setDescriptionExpanded]=useState(false);
   async function toggleFollow(current:boolean){try{await setActivityFollow(activityId,!current);setFollowed(!current);setFollowMessage(!current?"Activity followed.":"Removed from followed activities.");}catch(error){setFollowMessage(isApiError(error)&&error.status===401?"Your session has expired. Please sign in again.":isApiError(error)&&error.status===409?"This activity can no longer be followed.":"Could not update your followed activities. Please try again.");}}
 
   const back=backHref??(user?.role==="manager"?"/manager/activities":BACK);
@@ -70,7 +74,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
         {COPY.backLabel}
       </Button>
       {badges ? <div className="mb-3 flex flex-wrap items-center gap-2">{badges}</div> : null}
-      <PageHeader title={title} description={description} />
+      <div className="min-w-0 break-words"><PageHeader title={title} description={description} /></div>
     </div>
   );
 
@@ -100,8 +104,8 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
   return (
     <>
       {header(activity.title, activity.organization, <>
-        <Tag>{activity.category}</Tag>
-        {activity.activityStatus && <Tag>{activity.activityStatus}</Tag>}
+        <Tag>{properCase(activity.category)}</Tag>
+        {activity.activityStatus && <Tag>{properCase(activity.activityStatus)}</Tag>}
         <RegistrationStateBadge state={activity.registrationState} />
       </>)}
       {result ? (
@@ -133,30 +137,29 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
       <SurfaceCard className="mb-6 overflow-hidden border border-border">
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3">
           <div className="border-b border-border bg-guide-gradient-from px-5 py-5 sm:border-r lg:border-b-0">
-            <dt className="text-xs font-bold uppercase tracking-wide text-primary-dark">Date and time</dt>
+            <dt className="text-xs font-bold text-primary-dark">Date and Time</dt>
             <dd className="mt-2 text-lg font-bold leading-snug text-heading">{formatSpan(activity.startsAt, activity.endsAt)}</dd>
           </div>
           <div className="border-b border-border px-5 py-5 lg:border-b-0 lg:border-r">
-            <dt className="text-xs font-bold uppercase tracking-wide text-text-muted">Location</dt>
+            <dt className="text-xs font-bold text-text-muted">Location</dt>
             <dd className="mt-2 text-base font-semibold leading-snug text-heading">{activity.location ?? "Location to be announced"}</dd>
           </div>
           <div className="px-5 py-5 sm:col-span-2 lg:col-span-1">
-            <dt className="text-xs font-bold uppercase tracking-wide text-text-muted">Registration closes</dt>
+            <dt className="text-xs font-bold text-text-muted">Registration Closes</dt>
             <dd className="mt-2 text-base font-semibold leading-snug text-heading">{formatDateTime(activity.registrationClosesAt)}</dd>
           </div>
         </dl>
       </SurfaceCard>
+      {activity.capacity !== null && <SurfaceCard className="mb-6 border border-border px-5 py-4"><div className="flex justify-between gap-3 text-sm font-semibold text-heading"><span>Places</span><span>{activity.confirmedCount} / {activity.capacity}{activity.waitlistEnabled ? ` · ${activity.waitlistCount} waiting` : ""}</span></div><progress className="mt-3 h-3 w-full overflow-hidden rounded-full accent-primary" value={activity.confirmedCount} max={Math.max(activity.capacity, 1)} aria-label="Places taken" /></SurfaceCard>}
       <div className={user?.role === "student" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]" : "grid gap-6"}>
-        <SurfaceCard className="flex min-w-0 flex-col gap-7 border border-border p-5 sm:p-7">
+        <SurfaceCard className="order-2 flex min-w-0 flex-col gap-7 border border-border p-5 sm:p-7 lg:order-1">
           <section aria-labelledby="about-heading">
-            <h2 id="about-heading" className="text-lg font-bold text-heading">About this activity</h2>
-            <p className="mt-3 text-[15px] leading-7 text-text">{activity.description || "More information will be announced soon."}</p>
+            <h2 id="about-heading" className="text-lg font-bold text-heading">About This Activity</h2>
+            <div className={descriptionExpanded ? "mt-3" : "mt-3 max-h-36 overflow-hidden"}><RichTextView doc={activity.descriptionDoc ?? textToDoc(activity.description ?? "More information will be announced soon.")} loadImage={(id)=>api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(id)}`)} /></div>
+            {(activity.description?.length ?? 0) > 230 || (activity.descriptionDoc?.content.length ?? 0) > 2 || activity.descriptionDoc?.content.some(node=>node.type==='image') ? <button type="button" className="mt-2 font-semibold text-primary underline underline-offset-2" onClick={()=>setDescriptionExpanded(x=>!x)} aria-expanded={descriptionExpanded}>{descriptionExpanded ? "Show less" : "... Show more"}</button> : null}
             {activity.eligibilityNotes ? <p className="mt-3 text-sm leading-6 text-text-muted">{activity.eligibilityNotes}</p> : null}
           </section>
-          <section aria-labelledby="details-heading" className="border-t border-border pt-6">
-            <h2 id="details-heading" className="mb-4 text-lg font-bold text-heading">Key details</h2>
-            <Facts activity={activity} />
-          </section>
+          <details className="border-t border-border pt-6"><summary className="cursor-pointer text-lg font-bold text-heading">Extra Information</summary><div className="mt-4"><Facts activity={activity} /></div></details>
           <section aria-labelledby="sessions-heading">
             <h2 id="sessions-heading" className="mb-4 border-t border-border pt-6 text-lg font-bold text-heading">
               {activity.sessions.length === 1 ? "Session" : `Sessions (${activity.sessions.length})`}
@@ -180,11 +183,12 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
           </section>
           <section aria-labelledby="announcements-heading" className="border-t border-border pt-6"><h2 id="announcements-heading" className="mb-4 text-lg font-bold text-heading">Announcements</h2>{activity.announcements?.length?<ul className="space-y-3">{activity.announcements.map(a=><li key={a.id} className="rounded-xl border border-border bg-background p-4"><h3 className="font-semibold text-heading">{a.title}</h3><p className="mt-1 text-sm text-text-muted">{formatDateTime(a.publishedAt)}</p><p className="mt-2 whitespace-pre-line text-sm leading-6 text-text">{a.body}</p></li>)}</ul>:<p className="text-sm text-text-muted">No announcements yet.</p>}</section>
         </SurfaceCard>
-        {user?.role==="student"&&<SurfaceCard className="h-fit border border-border p-5 sm:p-6 lg:sticky lg:top-6">
+        {user?.role==="student"&&<SurfaceCard className="order-1 h-fit border border-border p-5 sm:p-6 lg:order-2 lg:sticky lg:top-6">
           {activity.activityStatus !== "cancelled" && <RegisterPanel
             key={`${activity.id}-${activity.myRegistration?.id ?? "none"}-${activity.registrationState}`}
             activity={activity}
             service={service}
+            followAction={<Button variant={isFollowing ? "secondary" : "white"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow activity"}</Button>}
             onChanged={(next) => {
               if (next) setResult(next);
               state.reload();
@@ -194,9 +198,8 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
               if (next) setResult(null);
             }}
           />}
-          <div className={activity.activityStatus === "cancelled" ? "" : "mt-6 border-t border-border pt-5"}>
-            <p className="mb-3 text-sm font-semibold text-heading">Stay updated</p>
-            <Button variant={isFollowing ? "white" : "secondary"} className="w-full" aria-pressed={isFollowing} title={isFollowing ? "Click to unfollow" : ""} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : canFollow ? "Follow activity" : "Follow closed"}</Button>
+          <div className={activity.activityStatus === "cancelled" ? "" : "mt-4"}>
+            {activity.activityStatus === "cancelled" && <Button variant={isFollowing ? "secondary" : "white"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow closed"}</Button>}
             <p role="status" aria-live="polite" className="mt-2 text-sm text-text-muted">{followMessage}</p>
           </div>
         </SurfaceCard>}

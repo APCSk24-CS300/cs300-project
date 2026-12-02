@@ -34,7 +34,7 @@
 | 2026-12-02 | Refined rich-text editor and previews: no new package; new components `ToolMenu`, `RenderBoundary`, `RichTextSource`, `DescriptionField`, `ActivityDetailLayout`; manager form first-load JS +2.3 to +2.8 KB gzip, lazy editor chunk +2.1 KB | D-091 to D-095 | plan.md (Change Log) | Phase 14 in tasks.md | 95518eb |
 | 2026-12-02 | Text alignment in the editor: server allowlist and one client module; no new package; manager form routes +189 bytes gzip, lazy editor chunk +758 | D-096 | plan.md (Change Log) | T147 to T150 | 78c68f2 |
 | 2026-12-02 | Inline images keep their shape and can be aligned: no new package; lazy editor chunk +3804 bytes gzip (React node view) | D-097 | plan.md (Change Log) | T151 to T153 | 1ee6c74 |
-| 2026-12-03 | Cross-scope edit history (ships on `feat/permission-model`): the marker is derived on the server from the memberships and the organization tree at write time and stored inside `AuditLog.after_values`; one new read operation (contract 1.7.0); no migration, no new package. | D-099 to D-104 | plan.md (Change Log; Amendment of 2026-12-03) | Phase 15 | commit "feat(manager): show cross-scope activity edit history" |
+| 2026-12-03 | Cross-scope edit history (ships on `feat/permission-model`): the marker is derived on the server from the memberships and the organization tree at write time and stored inside `AuditLog.after_values`; one new read operation (contract 1.7.0); no migration, no new package. | D-099 to D-104 | plan.md (Change Log; Amendment of 2026-12-03) | Phase 15 | 63b9e0a |
 
 ## Summary
 

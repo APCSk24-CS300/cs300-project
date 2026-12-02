@@ -22,7 +22,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Text alignment in the editor: paragraphs and headings, four values, server allowlist extended | D-096 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T147 to T150 added and done | 78c68f2 |
 | 2026-12-02 | Inline images keep their shape and can be aligned: aspect ratio fix, image alignment, pictures shown in the writing area | D-097 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T151 to T153 added and done | 1ee6c74 |
 | 2026-12-02 | Push before the gates, on the instruction of the developer | D-098 | decisions.md (D-098), pr-notes.md | No task changed | 1ee6c74 |
-| 2026-12-03 | Cross-scope edit history | D-099 to D-104 | spec.md (FR-056 to FR-059), plan.md, tasks.md (Phase 15), pr-notes.md | New read operation (contract 1.7.0); D-062 marker value replaced | commit "feat(manager): show cross-scope activity edit history" |
+| 2026-12-03 | Cross-scope edit history | D-099 to D-104 | spec.md (FR-056 to FR-059), plan.md, tasks.md (Phase 15), pr-notes.md | New read operation (contract 1.7.0); D-062 marker value replaced | 63b9e0a |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 

@@ -43,7 +43,7 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 | 2026-12-02 | Editor refinement and previews: Phase 14 appended | D-091 to D-095 | tasks.md (Change Log; Phase 14) | T137 to T145 added and done; T146 added, blocked | 95518eb |
 | 2026-12-02 | Text alignment in the editor: tasks appended to Phase 14 | D-096 | tasks.md (Change Log; Phase 14) | T147 to T150 added and done; T146 (browser walk-through) now covers alignment | 78c68f2 |
 | 2026-12-02 | Inline images keep their shape and can be aligned: tasks appended to Phase 14 | D-097 | tasks.md (Change Log; Phase 14) | T151 to T153 added and done | 1ee6c74 |
-| 2026-12-03 | Phase 15 appended: cross-scope edit history | D-099 to D-104 | tasks.md (Change Log; Phase 15, T154 to T161) | New: T154 to T161 | commit "feat(manager): show cross-scope activity edit history" |
+| 2026-12-03 | Phase 15 appended: cross-scope edit history | D-099 to D-104 | tasks.md (Change Log; Phase 15, T154 to T161) | New: T154 to T161 | 63b9e0a |
 
 ## Cut order (deadline, D-069)
 

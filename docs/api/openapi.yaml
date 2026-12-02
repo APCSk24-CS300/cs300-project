@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.7.0
+  version: 1.8.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -611,7 +611,17 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: 'Email or student number already exists (`code: DUPLICATE_VALUE`).'
           content:
@@ -787,12 +797,101 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
+  /admin/users/{userId}/permissions:
+    get:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Get the permissions of one account
+      description: UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+      operationId: getAccountPermissions
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Account permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPermissionsResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Replace the permissions of one account
+      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+      operationId: replaceAccountPermissions
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - permissionIds
+              - reason
+              properties:
+                permissionIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                  description: The complete new set, within the allowed set of the account role.
+                reason:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Account permissions updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPermissionsResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/users/{userId}/role:
     put:
       tags:
       - Admin - Users
       summary: Change a user's role
-      description: Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
+      description: Set the user's single role, replace the account's permissions with the reviewed set of the new role, and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
       operationId: updateUserRole
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -812,6 +911,12 @@ paths:
                 reason:
                   type: string
                   minLength: 1
+                permissionIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                  description: The reviewed set for the new role (1.8.0). Absent means the new role default; another set also needs `roles.manage`. With an unchanged role a different set is 400.
       responses:
         '200':
           description: Role updated.
@@ -827,11 +932,21 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
           content:
             application/json:
               schema:
@@ -878,11 +993,15 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
           content:
             application/json:
               schema:
@@ -916,7 +1035,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -931,6 +1054,7 @@ paths:
       - Admin - Roles & Permissions
       summary: List available roles
       operationId: listRoles
+      description: Requires `users.manage` or `roles.manage` (1.8.0).
       responses:
         '200':
           description: Roles retrieved successfully.
@@ -957,7 +1081,8 @@ paths:
     get:
       tags:
       - Admin - Roles & Permissions
-      summary: Get permissions assigned to a role
+      summary: Get the default and allowed permissions of a role
+      description: '`permissions` is the role default, copied to new accounts; `allowed` is the fixed allowed set (changed only by migration). Requires `users.manage` or `roles.manage` (1.8.0).'
       operationId: getRolePermissions
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -980,7 +1105,7 @@ paths:
     put:
       tags:
       - Admin - Roles & Permissions
-      summary: Replace permissions assigned to a role
+      summary: Replace the default permissions of a role
       operationId: replaceRolePermissions
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -1026,12 +1151,121 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
-      description: Replace the complete permission set for a role. Changes are audited.
+      description: Replace the default set of a role. It reaches accounts created afterwards; existing accounts are not changed (see default-application). The administrator role also needs `administrators.manage`. Changes are audited.
+  /admin/roles/{roleId}/default-application:
+    get:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Preview applying a role default to existing accounts
+      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+      operationId: previewDefaultApplication
+      parameters:
+      - $ref: '#/components/parameters/RoleId'
+      responses:
+        '200':
+          description: Accounts that would change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultApplicationPreviewResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Apply a role default to existing accounts
+      description: UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+      operationId: applyRoleDefault
+      parameters:
+      - $ref: '#/components/parameters/RoleId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - userIds
+              - reason
+              properties:
+                userIds:
+                  type: array
+                  uniqueItems: true
+                  minItems: 1
+                  items:
+                    type: string
+                  description: The account ids of the preview.
+                reason:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Default applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - updated
+                    properties:
+                      updated:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'The change would take away the last active holder of a protected permission (`code: LAST_PERMISSION_HOLDER`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
   /admin/permissions:
     get:
       tags:
@@ -3813,7 +4047,7 @@ components:
       - success
       - code
       - message
-      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
+      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
       properties:
         success:
           type: boolean
@@ -4053,6 +4287,12 @@ components:
           minLength: 8
           writeOnly: true
           description: Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`).
+        permissionIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          description: The reviewed permission set of the new account, within the allowed set of its role (1.8.0). Absent means the role default. A set other than the default also needs `roles.manage`.
       description: Create one user account with one role and a temporary password.
     AdminUpdateUserRequest:
       type: object
@@ -4102,7 +4342,7 @@ components:
           items:
             type: string
           readOnly: true
-          description: Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items.
+          description: The permission codes of this account (1.8.0), shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items.
         createdAt:
           type: string
           format: date-time
@@ -4190,6 +4430,104 @@ components:
           description: Stable permission code as defined in BR (e.g. activity.manage, score.adjust, criteria.manage).
         description:
           type: string
+    AccountPermissionsResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - userId
+          - role
+          - permissions
+          - allowed
+          - roleDefault
+          - version
+          properties:
+            userId:
+              type: string
+            role:
+              $ref: '#/components/schemas/UserRole'
+            permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              description: The account set.
+            allowed:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              description: Every permission the role can hold.
+            roleDefault:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+            version:
+              type: integer
+              description: Account version, also sent as ETag.
+            readOnlyReason:
+              type: string
+              nullable: true
+              enum:
+              - self
+              - administrators_manage_required
+              - roles_manage_required
+              - null
+              description: Why the caller may not change this account; null when they may.
+    DefaultApplicationPreviewResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - role
+          - version
+          - accounts
+          properties:
+            role:
+              $ref: '#/components/schemas/Role'
+            version:
+              type: integer
+              description: Role version, also sent as ETag.
+            accounts:
+              type: array
+              items:
+                type: object
+                required:
+                - userId
+                - fullName
+                - email
+                - status
+                - added
+                - removed
+                properties:
+                  userId:
+                    type: string
+                  fullName:
+                    type: string
+                  email:
+                    type: string
+                  status:
+                    $ref: '#/components/schemas/AccountStatus'
+                  added:
+                    type: array
+                    items:
+                      type: string
+                  removed:
+                    type: array
+                    items:
+                      type: string
     RolePermissionsResponse:
       type: object
       required:
@@ -4208,6 +4546,12 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Permission'
+            allowed:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              readOnly: true
+              description: The fixed allowed set of the role (1.8.0).
             version:
               type: integer
               readOnly: true

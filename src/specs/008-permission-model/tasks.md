@@ -9,13 +9,13 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
 | 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | 3486ea3 |
-| 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | commit "docs(spec): apply analyze fixes for permission model" |
+| 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | c80757f |
 
 ## Phase 1: Contract and documents
 
-- [ ] T001 Contract 1.8.0 in `docs/api/openapi.yaml`: new operations, fields and error codes of `contracts/permission-api.md` (FR-001, FR-005, FR-007 to FR-012, FR-014)
-- [ ] T002 [P] `docs/api/openapi-changes.md` section "Version 1.8.0"
-- [ ] T003 `npm run gen:api` into `C/src/types/openapi.gen.ts`
+- [X] T001 Contract 1.8.0 in `docs/api/openapi.yaml`: new operations, fields and error codes of `contracts/permission-api.md` (FR-001, FR-005, FR-007 to FR-012, FR-014)
+- [X] T002 [P] `docs/api/openapi-changes.md` section "Version 1.8.0"
+- [X] T003 `npm run gen:api` into `C/src/types/openapi.gen.ts`
 
 ## Phase 2: Database
 

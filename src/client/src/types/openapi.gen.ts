@@ -334,6 +334,30 @@ export interface paths {
         patch: operations["updateUserAcademicInfo"];
         trace?: never;
     };
+    "/admin/users/{userId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the permissions of one account
+         * @description UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+         */
+        get: operations["getAccountPermissions"];
+        /**
+         * Replace the permissions of one account
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+         */
+        put: operations["replaceAccountPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{userId}/role": {
         parameters: {
             query?: never;
@@ -344,7 +368,7 @@ export interface paths {
         get?: never;
         /**
          * Change a user's role
-         * @description Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
+         * @description Set the user's single role, replace the account's permissions with the reviewed set of the new role, and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
          */
         put: operations["updateUserRole"];
         post?: never;
@@ -401,7 +425,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List available roles */
+        /**
+         * List available roles
+         * @description Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["listRoles"];
         put?: never;
         post?: never;
@@ -418,14 +445,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get permissions assigned to a role */
+        /**
+         * Get the default and allowed permissions of a role
+         * @description `permissions` is the role default, copied to new accounts; `allowed` is the fixed allowed set (changed only by migration). Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["getRolePermissions"];
         /**
-         * Replace permissions assigned to a role
-         * @description Replace the complete permission set for a role. Changes are audited.
+         * Replace the default permissions of a role
+         * @description Replace the default set of a role. It reaches accounts created afterwards; existing accounts are not changed (see default-application). The administrator role also needs `administrators.manage`. Changes are audited.
          */
         put: operations["replaceRolePermissions"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/{roleId}/default-application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview applying a role default to existing accounts
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+         */
+        get: operations["previewDefaultApplication"];
+        put?: never;
+        /**
+         * Apply a role default to existing accounts
+         * @description UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+         */
+        post: operations["applyRoleDefault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1623,7 +1677,7 @@ export interface components {
             /** @example Operation completed successfully */
             message: string;
         };
-        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
+        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
         ErrorResponse: {
             /** @example false */
             success: boolean;
@@ -1742,6 +1796,8 @@ export interface components {
             phoneNumber?: string | null;
             /** @description Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`). */
             initialPassword: string;
+            /** @description The reviewed permission set of the new account, within the allowed set of its role (1.8.0). Absent means the role default. A set other than the default also needs `roles.manage`. */
+            permissionIds?: string[];
         };
         /** @description Staff-controlled fields. At least one of fullName or phoneNumber must be present in addition to reason. */
         AdminUpdateUserRequest: {
@@ -1762,7 +1818,7 @@ export interface components {
             studentNumber?: string | null;
             faculty?: components["schemas"]["FacultySummary"] | null;
             role?: components["schemas"]["UserRole"];
-            /** @description Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
+            /** @description The permission codes of this account (1.8.0), shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
             readonly permissions?: string[];
             /** Format: date-time */
             readonly createdAt?: string;
@@ -1811,12 +1867,51 @@ export interface components {
             code?: string;
             description?: string;
         };
+        AccountPermissionsResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                userId: string;
+                role: components["schemas"]["UserRole"];
+                /** @description The account set. */
+                permissions: components["schemas"]["Permission"][];
+                /** @description Every permission the role can hold. */
+                allowed: components["schemas"]["Permission"][];
+                roleDefault: components["schemas"]["Permission"][];
+                /** @description Account version, also sent as ETag. */
+                version: number;
+                /**
+                 * @description Why the caller may not change this account; null when they may.
+                 * @enum {string|null}
+                 */
+                readOnlyReason?: "self" | "administrators_manage_required" | "roles_manage_required" | null;
+            };
+        };
+        DefaultApplicationPreviewResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                role: components["schemas"]["Role"];
+                /** @description Role version, also sent as ETag. */
+                version: number;
+                accounts: {
+                    userId: string;
+                    fullName: string;
+                    email: string;
+                    status: components["schemas"]["AccountStatus"];
+                    added: string[];
+                    removed: string[];
+                }[];
+            };
+        };
         RolePermissionsResponse: {
             /** @example true */
             success: boolean;
             data: {
                 role?: components["schemas"]["Role"];
                 permissions?: components["schemas"]["Permission"][];
+                /** @description The fixed allowed set of the role (1.8.0). */
+                readonly allowed?: components["schemas"]["Permission"][];
                 readonly version?: number;
             };
         };
@@ -3769,9 +3864,26 @@ export interface operations {
             /** @description Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Email or student number already exists (`code: DUPLICATE_VALUE`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3893,6 +4005,99 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
         };
     };
+    getAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account permissions. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The complete new set, within the allowed set of the account role. */
+                    permissionIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account permissions updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     updateUserRole: {
         parameters: {
             query?: never;
@@ -3911,6 +4116,8 @@ export interface operations {
                 "application/json": {
                     role: components["schemas"]["UserRole"];
                     reason: string;
+                    /** @description The reviewed set for the new role (1.8.0). Absent means the new role default; another set also needs `roles.manage`. With an unchanged role a different set is 400. */
+                    permissionIds?: string[];
                 };
             };
         };
@@ -3927,9 +4134,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
-            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator. */
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3939,6 +4154,15 @@ export interface operations {
                 };
             };
             412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     updateUserStatus: {
@@ -3975,9 +4199,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
-            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator. */
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4016,7 +4248,15 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description The account is inactive (`code: INVALID_STATE`). */
             409: {
@@ -4123,8 +4363,122 @@ export interface operations {
             /** @description Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the administrator role (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewDefaultApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts that would change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultApplicationPreviewResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The account ids of the preview. */
+                    userIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            updated: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The change would take away the last active holder of a protected permission (`code: LAST_PERMISSION_HOLDER`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
         };
     };

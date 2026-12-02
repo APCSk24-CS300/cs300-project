@@ -330,3 +330,23 @@ Notes on the registration operations added to `openapi.yaml` (tag `Activity Regi
 
 - **New operation** `GET /manager/activities/{activityId}/history` (permission `activity.manage`, scope as for reading the activity); schemas `ActivityHistoryEntry`, `ActivityHistoryChange`, `ActivityHistoryListResponse`.
 - **Audit marker**: the descriptions of the manager writes no longer promise `actorScope: office-override`. A change from a parent scope is now recorded with `actorScope` `faculty` or `office` and the organizations. No request or response body of an existing operation changes.
+
+## Version 1.8.0: account permission model (spec 008, UC-29)
+
+Permissions move from the role to the account. Each role has a fixed allowed set and an editable default; each account has its own set inside the allowed set.
+
+| Operation | Change |
+|---|---|
+| `GET /admin/users/{userId}/permissions` | new: the account set, the allowed set, the role default, version |
+| `PUT /admin/users/{userId}/permissions` | new: replace one account's set (`If-Match`, reason) |
+| `GET`, `POST /admin/roles/{roleId}/default-application` | new: preview and apply a role default to existing accounts |
+| `GET /admin/roles`, `GET /admin/roles/{roleId}/permissions` | also allowed with `users.manage`; the response gains `allowed`; `permissions` is the default |
+| `PUT /admin/roles/{roleId}/permissions` | edits the default only, no longer existing accounts; new `403`, `422` |
+| `POST /admin/users`, `PUT /admin/users/{userId}/role` | optional `permissionIds` (the reviewed set); new `403`, `422` |
+| `PATCH /admin/users/{userId}/status`, `POST /admin/users/{userId}/temporary-password` | `403 ADMINISTRATORS_MANAGE_REQUIRED` for another administrator; status adds `409 LAST_PERMISSION_HOLDER` |
+| `AdminUser.permissions` | the account set |
+| User and user-role import | a row concerning an administrator is invalid without `administrators.manage` |
+
+New error codes: `PERMISSION_NOT_ALLOWED_FOR_ROLE` (422), `ADMINISTRATORS_MANAGE_REQUIRED` (403), `LAST_PERMISSION_HOLDER` (409). New permission code: `administrators.manage`.
+
+Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` changing existing accounts.

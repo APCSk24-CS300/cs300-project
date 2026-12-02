@@ -13,7 +13,7 @@
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
 | 2026-12-03 | Specification written and clarified: role catalogue (ceiling and default), account permission sets, administrator governance, invariants and audit. | D-001 to D-019 | spec.md, decisions.md, checklists/requirements.md | New feature | 3486ea3 |
-| 2026-12-03 | Analyze round 1 fixes: screens section, invariant wording, every account creation path, same-role changes, backfill audit. | D-020 to D-030 | spec.md (Screens, FR-005, FR-006, FR-009, FR-014, FR-016, Use cases) | T004, T006, T011, T013, T017 | commit "docs(spec): apply analyze fixes for permission model" |
+| 2026-12-03 | Analyze round 1 fixes: screens section, invariant wording, every account creation path, same-role changes, backfill audit. | D-020 to D-030 | spec.md (Screens, FR-005, FR-006, FR-009, FR-014, FR-016, Use cases) | T004, T006, T011, T013, T017 | c80757f |
 
 ## Clarifications
 

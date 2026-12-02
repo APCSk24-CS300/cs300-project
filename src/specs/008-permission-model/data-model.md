@@ -5,7 +5,7 @@
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
 | 2026-12-03 | Data model and role catalogue written. | D-001, D-005 to D-010, D-015, D-019 | data-model.md | Migration 008 | 3486ea3 |
-| 2026-12-03 | Analyze round 1 fixes: default copied by trigger, unconfigured roles, permission codes cannot be renamed. | D-022, D-027, D-029 | data-model.md (Rules, Migration) | T004, T006 | commit "docs(spec): apply analyze fixes for permission model" |
+| 2026-12-03 | Analyze round 1 fixes: default copied by trigger, unconfigured roles, permission codes cannot be renamed. | D-022, D-027, D-029 | data-model.md (Rules, Migration) | T004, T006 | c80757f |
 
 ## Tables
 

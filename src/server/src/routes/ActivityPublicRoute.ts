@@ -14,5 +14,7 @@ export function createActivityPublicRoute(controller: ActivityPublicController, 
 	// `landing` is skipped before any auth check, so a public visitor never gets a 401 from this route.
 	router.all('/:activityId', (req: Request, _res: Response, next) => (req.params.activityId === 'landing' ? next('router') : next()));
 	router.all('/:activityId', access.method([HTTPMethod.GET]), ...access.authenticated, (req: Request, res: Response) => controller.get(req, res));
+	// a file or an inline image of an activity the student may see (D-052, D-073)
+	router.all('/:activityId/attachments/:attachmentId', access.method([HTTPMethod.GET]), ...access.authenticated, (req: Request, res: Response) => controller.download(req, res));
 	return router;
 }

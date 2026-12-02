@@ -34,6 +34,9 @@ export type ApiErrorCode =
   | "ACTIVITY_CLOSED"
   | "ACTIVITY_UNAVAILABLE"
   | "ALREADY_CONFIRMED"
+  | "ATTACHMENT_LIMIT"
+  | "ATTACHMENT_IN_USE"
+  | "FILE_TOO_LARGE"
   | "EXPORT_FAILED"
   | "INTERNAL_ERROR"
   // gaps (openapi-gaps.ts)

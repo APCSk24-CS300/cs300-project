@@ -196,4 +196,54 @@ BEGIN
     END IF;
 END $$;
 
+-- 9. Attachments (migration 007, D-050, D-051): the rules of the table, tried with a real activity and user inside this transaction.
+DO $$
+DECLARE act TEXT; usr TEXT; n INT;
+BEGIN
+    SELECT activity_id INTO act FROM "Activity" LIMIT 1;
+    SELECT user_id INTO usr FROM "User" LIMIT 1;
+    INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by)
+    VALUES (act, 'a.pdf', 'application/pdf', 100, 'key-1', usr);
+    -- a type outside the four is refused
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, 'a.exe', 'application/x-msdownload', 100, 'key-2', usr);
+        RAISE EXCEPTION 'A bad mime type was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- sizes 0 and over 10 MB are refused
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, 'a.pdf', 'application/pdf', 0, 'key-3', usr);
+        RAISE EXCEPTION 'A zero size was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, 'a.pdf', 'application/pdf', 10485761, 'key-4', usr);
+        RAISE EXCEPTION 'A size over 10 MB was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- a blank name is refused; a name over 255 characters is refused
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, '   ', 'application/pdf', 5, 'key-5', usr);
+        RAISE EXCEPTION 'A blank name was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, repeat('x', 256), 'application/pdf', 5, 'key-6', usr);
+        RAISE EXCEPTION 'A name over 255 characters was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- an inline attachment must be an image
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by, is_inline) VALUES (act, 'a.pdf', 'application/pdf', 5, 'key-7', usr, TRUE);
+        RAISE EXCEPTION 'An inline PDF was accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- the storage key is unique
+    BEGIN
+        INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by) VALUES (act, 'b.pdf', 'application/pdf', 5, 'key-1', usr);
+        RAISE EXCEPTION 'A repeated storage key was accepted';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- an inline image is accepted, and a soft delete keeps the row
+    INSERT INTO "ActivityAttachment" (activity_id, file_name, mime_type, size_bytes, storage_key, uploaded_by, is_inline) VALUES (act, 'p.png', 'image/png', 5, 'key-8', usr, TRUE);
+    UPDATE "ActivityAttachment" SET deleted_at = now() WHERE storage_key = 'key-8';
+    SELECT count(*) INTO n FROM "ActivityAttachment" WHERE activity_id = act AND deleted_at IS NULL;
+    IF n <> 1 THEN RAISE EXCEPTION 'Expected 1 live attachment, found %', n; END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'activity_attachment_activity') THEN RAISE EXCEPTION 'The partial index is missing'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '007_activity_attachments') THEN RAISE EXCEPTION 'Migration 007 is not recorded'; END IF;
+END $$;
+
 ROLLBACK;

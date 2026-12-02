@@ -15,6 +15,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-03 | Numbered migrations: schema changes moved from `activity_schema.sql` and `admin_schema.sql` to `src/db/migrations/`; T104 and T116 will add files 006 and 007 | D-085 | decisions.md (D-085), pr-notes.md, `src/db/README.md` | T104, T116 target new numbered files | ffc5960 |
 | 2026-12-03 | Phase 9 notes: contract additions for the membership screen kept inside 1.6.0, scope line wording for no club or no membership | D-086 | decisions.md (D-086), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T095 to T102 done | 8c245ae |
 | 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | f5667a0 |
+| 2026-12-03 | Phase 11 notes: migration 007, soft delete keeps the file, check order of an upload, UTF-8 file names, student download reuses the activity read, Files tab | D-088 | decisions.md (D-088), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md`, `src/docker-compose.yml` | T115 to T128 done | commit "feat(manager): add activity attachments and inline image handling" |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -459,3 +460,16 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Editor test geometry**: jsdom has no layout, so `tests/setup.ts` gives `Range` and `Element` empty `getClientRects` and `getBoundingClientRect` for ProseMirror.
 - **Import**: the `description` column becomes a document of paragraphs (one per line) when the draft is created (`createIn`), in the real repository and in the mock.
 - **Link**: Change log: 2026-12-03, "Phase 10 notes".
+
+## D-088 Phase 11 implementation details that differ from the task text (no change of meaning)
+- **Migration 007** (`007_activity_attachments.sql`) is a new numbered file (D-085), not an edit of `activity_schema.sql`; `activity_schema_test.sql` check 9 runs every rule of the table (type, size, name, inline must be an image, unique key, soft delete). One extra CHECK beyond data-model.md: an inline attachment must be an image type.
+- **A soft delete keeps the file** on disk (D-051): the record is marked deleted, the file is never served again, nothing removes the bytes. A refused or failed upload removes the file it had just written.
+- **Order of checks of an upload**: scope (404, 403) is checked before the 10 MB body is read, then the multipart body (413, 400), then the type from the signature, then status and caps in the store's transaction (409). The file is written between the checks and the insert.
+- **File name**: the multipart file name is read as UTF-8 (`defParamCharset`), the path part is cut off, control characters are removed, at most 255 characters. The download sends an ASCII fallback in `filename` and the real name in `filename*`.
+- **Declared type**: a part declared `application/octet-stream` is judged by its content alone; any other declared type must equal the type found from the content (`TYPE_MISMATCH`, 400), or be outside the four allowed types (`UNSUPPORTED_FILE`, 400).
+- **Student download** reuses the activity read: an attachment is served only when `visible(activity, student)` is true, so Draft, never-published Cancelled, ineligible, deleted and unknown all give the same 404. The student read lists `files` only.
+- **Client**: the files have their own tab "Files" on the activity page (`AttachmentsPanel`), not a part of the form, so a file change never resets or dirties the description form. The image button of the editor is offered only when the activity exists (the create form says to save the draft first); it shows "n of 20 images" and stops at 20. The mock keeps the file bytes in memory only; a page reload keeps the records but the bytes are gone.
+- **Editor output**: `trailingNode` is turned off and trailing empty paragraphs are dropped from the document the editor reports.
+- **Test environment**: jsdom gets `elementFromPoint`, `elementsFromPoint`, `getClientRects` for ProseMirror; Testing Library waits up to 4 s and a test may take 15 s, because the editor is a separate chunk loaded on demand.
+- **Docker**: `docker compose up -d --no-deps server` recreates only the server container; the named volume `activity_attachments` is new and the directory inside is set to mode 700 by the server.
+- **Link**: Change log: 2026-12-03, "Phase 11 notes".

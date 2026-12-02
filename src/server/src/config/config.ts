@@ -48,6 +48,10 @@ const config: any = {
 	jwt: {
 		secret: process.env.JWT_SECRET
 	},
+	// Attachments of activities (specs/007-activity-management D-050): files live outside PostgreSQL, in this directory.
+	attachments: {
+		directory: process.env.ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY || 'data/activity-attachments'
+	},
 	// System Administration imports (specs/006-system-admin). Optional; invalid values fall back to the defaults.
 	admin: {
 		import: {

@@ -82,7 +82,7 @@ export default function RichTextEditorImpl({ value, onChange, label, disabled, i
     editable: !disabled,
     content: value ?? undefined,
     extensions: [
-      StarterKit.configure({ link: false, underline: false, codeBlock: false, blockquote: false, strike: false, code: false, horizontalRule: false, heading: { levels: [2, 3] } }),
+      StarterKit.configure({ link: false, underline: false, codeBlock: false, blockquote: false, strike: false, code: false, horizontalRule: false, trailingNode: false, heading: { levels: [2, 3] } }),
       HttpsLink.configure({ openOnClick: false, autolink: false, linkOnPaste: false, protocols: ["https"], isAllowedUri: (url) => isHttpsUrl(url) }),
       AttachmentImage,
     ],

@@ -66,6 +66,20 @@ export interface MockAnnouncement {
   bodyDoc?: RichDoc | null;
 }
 
+export interface MockAttachment {
+  attachmentId: string;
+  activityId: string;
+  fileName: string;
+  mimeType: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+  sizeBytes: number;
+  isInline: boolean;
+  createdAt: string;
+  uploadedBy: string;
+  uploadedByName: string | null;
+  /** A soft delete (D-051): the record stays, the file is never served. */
+  deleted: boolean;
+}
+
 export interface MockNotice {
   userId: string;
   activityId: string;
@@ -136,7 +150,9 @@ export interface MockManager {
   failNotices?: boolean;
   /** Enrollment year of each student, for the eligibility rule of the student read. */
   enrollmentYears: Record<string, number>;
-  /** Non-deleted inline images per activity (attachment ids); filled by the attachment mock (D-048). */
+  /** Attachments of activities (spec 007); the bytes are kept in memory by the attachment handlers. */
+  attachments?: MockAttachment[];
+  /** Extra inline image ids per activity, for tests that need an image without uploading one. */
   inlineImages?: Record<string, string[]>;
   seq: number;
 }
@@ -213,4 +229,18 @@ export function scopeSummary(items: ScopeRow[]): { label: string; childCounts: R
   const plural = (n: number) => `${n} club${n === 1 ? "" : "s"}`;
   const parts = roots.map((o) => (o.scopeLevel === "faculty" ? `${o.name} (includes ${plural(below(o.organizationId).filter((c) => c.type === "club").length)})` : `${o.name} (1 club)`));
   return { label: `Managing: ${parts.join("; ")}`, childCounts };
+}
+
+const liveAttachments = (m: MockManager, activityId: string) => (m.attachments ?? []).filter((a) => a.activityId === activityId && !a.deleted);
+const attachmentView = (a: MockAttachment) => ({ attachmentId: a.attachmentId, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, isInline: a.isInline, createdAt: a.createdAt, uploadedByName: a.uploadedByName });
+
+/** The downloadable files and the inline images of an activity, apart (D-073). */
+export function attachmentLists(m: MockManager, activityId: string) {
+  const rows = liveAttachments(m, activityId);
+  return { files: rows.filter((a) => !a.isInline).map(attachmentView), inlineImages: rows.filter((a) => a.isInline).map(attachmentView) };
+}
+
+/** The ids of the non-deleted inline images of an activity: what an `image` node of its documents may use (D-048). */
+export function inlineImageIdsOf(m: MockManager, activityId: string): string[] {
+  return [...new Set([...(m.inlineImages?.[activityId] ?? []), ...liveAttachments(m, activityId).filter((a) => a.isInline).map((a) => a.attachmentId)])];
 }

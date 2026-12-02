@@ -1,6 +1,7 @@
 // Types of the manager's Activity Management area (UC-18, UC-19), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
 
 import type { RichDocument } from '../helper/richDocument.ts';
+import type { AttachmentView, StoredAttachment } from './ActivityAttachment.ts';
 
 export type ActivityStatus = 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
 export type AccessMode = 'online' | 'offline' | 'hybrid';
@@ -96,6 +97,9 @@ export interface Activity {
 	description: string | null,
 	/** Always present when `description` is: an older plain-text description comes back as paragraphs. */
 	descriptionDoc: RichDocument | null,
+	/** Downloadable files and the images used inside the text, apart (D-073). */
+	files: AttachmentView[],
+	inlineImages: AttachmentView[],
 	status: ActivityStatus,
 	organizationId: string,
 	/** Null only while the activity is a draft (or was cancelled before publication), see D-033. */
@@ -285,6 +289,8 @@ export interface StudentActivityDetail {
 	title: string,
 	description: string | null,
 	descriptionDoc: RichDocument | null,
+	/** Only the downloadable files; inline images are not listed (D-073). */
+	files: AttachmentView[],
 	status: ActivityStatus,
 	organizationName: string,
 	registrationOpensAt: string | null,
@@ -297,7 +303,9 @@ export interface StudentActivityDetail {
 
 export interface ActivityPublicStore {
 	/** The activity as this account may see it, or null (draft, never-published cancelled, not eligible, unknown). */
-	visible(activityId: string, userId: string): Promise<StudentActivityDetail | null>
+	visible(activityId: string, userId: string): Promise<StudentActivityDetail | null>,
+	/** One attachment or inline image of an activity this account may see (same rule as `visible`), or null (D-052, D-073). */
+	attachment(activityId: string, attachmentId: string, userId: string): Promise<StoredAttachment | null>
 }
 
 // ---- Activity import (UC-18 A11, D-012, D-013, D-015) ----

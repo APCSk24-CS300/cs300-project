@@ -82,5 +82,8 @@ export function normalizeEditorDoc(doc: RichDoc): RichDoc {
     if (n.content && n.content.length > 0) out.content = n.content.map(node);
     return out;
   };
-  return { type: "doc", content: (doc.content ?? []).map(node) };
+  const content = (doc.content ?? []).map(node);
+  // blank paragraphs at the end are only the cursor's resting place: they are not part of what was written
+  while (content.length > 1 && content[content.length - 1]!.type === "paragraph" && !content[content.length - 1]!.content) content.pop();
+  return { type: "doc", content };
 }

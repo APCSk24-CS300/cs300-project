@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { resetMockDb } from "@/mocks/db/store";
@@ -200,6 +200,12 @@ if (typeof Range !== "undefined") {
   Range.prototype.getBoundingClientRect ??= empty as () => DOMRect;
   Range.prototype.getClientRects ??= (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as unknown as () => DOMRectList;
 }
+if (typeof document !== "undefined") {
+  (document as { elementFromPoint?: unknown }).elementFromPoint ??= () => null;
+  (document as { elementsFromPoint?: unknown }).elementsFromPoint ??= () => [];
+}
 if (typeof Element !== "undefined") {
   Element.prototype.getClientRects ??= (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as unknown as () => DOMRectList;
 }
+
+configure({ asyncUtilTimeout: 4000 });

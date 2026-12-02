@@ -2,7 +2,9 @@
 // PostgreSQL. It follows the same rules as the SQL: scope by the organization tree (D-055) and the ActivityManage link, versions, the closed states, the
 // capacity reduction with the displaced registrants, notices created after the change, one notification per person per
 // announcement, and an audit entry with every write.
-import { textToDoc } from '../../src/helper/richDocument.ts';
+import { imageIdsIn, textToDoc } from '../../src/helper/richDocument.ts';
+import type { ActivityAttachmentStore, AttachmentView, CreateAttachmentOutcome, NewAttachment, RemoveAttachmentOutcome, StoredAttachment } from '../../src/types/ActivityAttachment.ts';
+import { MAX_FILES, MAX_INLINE_IMAGES } from '../../src/types/ActivityAttachment.ts';
 import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
 import { bandOf, SCORE_BANDS } from '../../src/helper/reportBands.ts';
 import type { ManagerReportStore, ReportQuery } from '../../src/types/ManagerReport.ts';
@@ -47,6 +49,8 @@ const FACULTIES: ManagerFaculty[] = [
 export const WHO = { m1: 'M1', m2: 'M2', m3: 'M3', m4: 'M4', mc: 'MC', mf: 'MF', mo: 'MO', student: 'S1', otherStudent: 'S2', admin: 'ADMIN' } as const;
 
 const iso = (s: string) => new Date(s).toISOString();
+
+export interface WorldAttachment extends StoredAttachment { deleted: boolean }
 
 export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, ActivityPublicStore {
 	activities = new Map<string, Rec>();
@@ -114,7 +118,8 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 	private tick() { return new Date(Date.UTC(2026, 11, 1, 0, 0, ++this.clock)).toISOString(); }
 	private view(r: Rec, viewer: string): Activity {
 		const { wasPublished: _w, ...rest } = r;
-		return { ...structuredClone(rest), descriptionDoc: rest.descriptionDoc ?? (rest.description ? textToDoc(rest.description) : null), canManage: this.links.has(`${viewer}|${r.activityId}`), confirmedCount: this.count(r.activityId, 'confirmed'), allowedTransitions: allowedTransitions(r.status) };
+		const rows = this.live(r.activityId);
+		return { ...structuredClone(rest), files: rows.filter(a => !a.isInline).map(a => this.strip(a)), inlineImages: rows.filter(a => a.isInline).map(a => this.strip(a)), descriptionDoc: rest.descriptionDoc ?? (rest.description ? textToDoc(rest.description) : null), canManage: this.links.has(`${viewer}|${r.activityId}`), confirmedCount: this.count(r.activityId, 'confirmed'), allowedTransitions: allowedTransitions(r.status) };
 	}
 	private log(actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown) {
 		this.audit.push({ actorUserId, entityType, entityId, action, reason, before, after, at: this.tick() });
@@ -122,7 +127,26 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 
 	/** The non-deleted inline images per activity; a test fills it (the attachment store itself comes with phase 11). */
 	inlineImages = new Map<string, Set<string>>();
-	async inlineImageIds(activityId: string) { return new Set(this.inlineImages.get(activityId) ?? []); }
+	async inlineImageIds(activityId: string) {
+		const ids = new Set(this.inlineImages.get(activityId) ?? []);
+		for (const a of this.attachments) if (a.activityId === activityId && a.isInline && !a.deleted) ids.add(a.attachmentId);
+		return ids;
+	}
+
+	// ---- attachments live in `attach` (the rules of ActivityAttachmentRepository); the world only lists them in its reads ----
+	attach = new AttachmentFake(this);
+	get attachments() { return this.attach.attachments; }
+	private live(activityId: string) { return this.attach.live(activityId); }
+	private strip(a: WorldAttachment): AttachmentView { return this.attach.strip(a); }
+	/** The same rules as the public store: the activity must be visible to the account. */
+	async attachment(activityId: string, attachmentId: string, userId: string): Promise<StoredAttachment | null> {
+		if (!(await this.visible(activityId, userId))) return null;
+		return this.attach.find(activityId, attachmentId);
+	}
+	/** Hands the audit log and the clock to the attachment fake. */
+	record(actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown) { this.log(actorUserId, entityType, entityId, action, reason, before, after); }
+	stamp() { return this.tick(); }
+	check() { this.guard(); }
 	async semesters() { this.guard(); return SEMESTERS.map(s => ({ ...s })); }
 	async unknownReferences(draft: ActivityDraft): Promise<FieldError[]> {
 		this.guard();
@@ -310,7 +334,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		if (r.eligibility.facultyIds.length > 0 && !(s && r.eligibility.facultyIds.includes(s.facultyId))) return null;
 		if (r.eligibility.enrollmentYears.length > 0 && !(s && r.eligibility.enrollmentYears.includes(s.enrollmentYear))) return null;
 		return {
-			activityId, title: r.title, description: r.description, descriptionDoc: r.descriptionDoc ?? (r.description ? textToDoc(r.description) : null), status: r.status, organizationName: ORGS[r.organizationId]!.name, registrationOpensAt: r.registrationOpensAt,
+			activityId, title: r.title, description: r.description, descriptionDoc: r.descriptionDoc ?? (r.description ? textToDoc(r.description) : null), files: this.live(activityId).filter(a => !a.isInline).map(a => this.strip(a)), status: r.status, organizationName: ORGS[r.organizationId]!.name, registrationOpensAt: r.registrationOpensAt,
 			registrationClosesAt: r.registrationClosesAt, cancellationDeadline: r.cancellationDeadline, capacity: r.capacity, sessions: structuredClone(r.sessions),
 			announcements: (await this.listAnnouncements(activityId, 1, 1000)).items
 		};
@@ -447,5 +471,80 @@ export class ManagerReportFake implements ManagerReportStore {
 		const counts = new Map<string, number>();
 		for (const total of byStudent.values()) counts.set(bandOf(total), (counts.get(bandOf(total)) ?? 0) + 1);
 		return { verifiedAwards: regs.filter(r => r.verified && (r.points ?? 0) > 0).length, distribution: SCORE_BANDS.map(b => ({ band: b.range, students: counts.get(b.range) ?? 0 })) };
+	}
+}
+
+/** In-memory stand-in for the attachment file storage: random keys, bytes in a map. */
+export class MemoryFileStorage {
+	files = new Map<string, Buffer>();
+	private n = 0;
+	fail = false;
+	async save(bytes: Buffer): Promise<string> {
+		if (this.fail) throw new Error('disk full');
+		const key = `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`;
+		this.files.set(key, Buffer.from(bytes));
+		return key;
+	}
+	async read(key: string): Promise<Buffer | null> { return this.files.get(key) ?? null; }
+	async remove(key: string): Promise<void> { this.files.delete(key); }
+}
+
+/** In-memory attachment store with the rules of ActivityAttachmentRepository (status, both caps, in-use inline images, soft delete, audit). */
+export class AttachmentFake implements ActivityAttachmentStore {
+	attachments: WorldAttachment[] = [];
+	private nextAttachment = 1;
+	private readonly world: ManagerWorld;
+
+	constructor(world: ManagerWorld) {
+		this.world = world;
+	}
+
+	live(activityId: string) { return this.attachments.filter(a => a.activityId === activityId && !a.deleted); }
+	strip(a: WorldAttachment): AttachmentView { const { activityId: _a, storageKey: _k, deleted: _d, ...view } = a; return view; }
+	async list(activityId: string) {
+		this.world.check();
+		const rows = this.live(activityId);
+		return { files: rows.filter(a => !a.isInline).map(a => this.strip(a)), inlineImages: rows.filter(a => a.isInline).map(a => this.strip(a)) };
+	}
+	async find(activityId: string, attachmentId: string): Promise<StoredAttachment | null> {
+		this.world.check();
+		const a = this.live(activityId).find(x => x.attachmentId === attachmentId);
+		if (!a) return null;
+		const { deleted: _d, ...rest } = a;
+		return { ...rest };
+	}
+	async create(input: NewAttachment): Promise<CreateAttachmentOutcome> {
+		this.world.check();
+		const rec = this.world.activities.get(input.activityId);
+		if (!rec) return { kind: 'not_found' };
+		if (!['draft', 'published', 'ongoing'].includes(rec.status)) return { kind: 'closed', status: rec.status };
+		const rows = this.live(input.activityId);
+		if (input.isInline ? rows.filter(r => r.isInline).length >= MAX_INLINE_IMAGES : rows.filter(r => !r.isInline).length >= MAX_FILES) {
+			return input.isInline ? { kind: 'limit', what: 'inline images', max: MAX_INLINE_IMAGES } : { kind: 'limit', what: 'files', max: MAX_FILES };
+		}
+		const a: WorldAttachment = {
+			attachmentId: String(this.nextAttachment++), activityId: input.activityId, fileName: input.fileName, mimeType: input.mimeType, sizeBytes: input.sizeBytes,
+			isInline: input.isInline, createdAt: this.world.stamp(), uploadedByName: 'Test manager', storageKey: input.storageKey, deleted: false
+		};
+		this.attachments.push(a);
+		this.world.record(input.actorUserId, 'Activity', input.activityId, 'activity.attachment_upload', 'Attachment uploaded', undefined,
+			{ attachmentId: a.attachmentId, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, isInline: a.isInline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
+		return { kind: 'ok', attachment: this.strip(a) };
+	}
+	async remove(input: { activityId: string, attachmentId: string, actorUserId: string, actorScope?: 'office-override' }): Promise<RemoveAttachmentOutcome> {
+		this.world.check();
+		const rec = this.world.activities.get(input.activityId);
+		if (!rec) return { kind: 'not_found' };
+		const a = this.live(input.activityId).find(x => x.attachmentId === input.attachmentId);
+		if (!a) return { kind: 'not_found' };
+		if (!['draft', 'published', 'ongoing'].includes(rec.status)) return { kind: 'closed', status: rec.status };
+		if (a.isInline) {
+			if (['published', 'ongoing', 'completed'].includes(rec.status) && imageIdsIn(rec.descriptionDoc).includes(a.attachmentId)) return { kind: 'in_use', where: 'the description of this activity' };
+			const ann = this.world.announcements.find(x => x.activityId === input.activityId && imageIdsIn(x.bodyDoc).includes(a.attachmentId));
+			if (ann) return { kind: 'in_use', where: `the announcement "${ann.title}"` };
+		}
+		a.deleted = true;
+		this.world.record(input.actorUserId, 'Activity', input.activityId, 'activity.attachment_delete', 'Attachment deleted', { attachmentId: a.attachmentId, fileName: a.fileName, isInline: a.isInline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
+		return { kind: 'ok', storageKey: a.storageKey };
 	}
 }

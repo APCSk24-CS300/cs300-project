@@ -12,6 +12,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { RichTextView } from "@/components/ui/RichTextView";
+import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
 import { TextInput } from "@/components/ui/TextInput";
 import { isBlankDoc, textToDoc, type RichDoc } from "@/libs/rich-document";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
@@ -37,6 +38,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
   const [page, setPage] = useState(1);
   const list = useAsyncResource(() => managerAnnouncementService.list(activityId, page), [activityId, page]);
   const [title, setTitle] = useState("");
+  const images = useInlineImages(activityId, 0);
   const [doc, setDoc] = useState<RichDoc | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -111,7 +113,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
               <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} />
             </FormField>
             <FormField label="Message" size="comfortable" required error={errors.message}>
-              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} />
+              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
             </FormField>
             <div>
               <Button type="submit" isLoading={pending} disabled={pending}>
@@ -155,7 +157,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
                     {vnDateTime(a.publishedAt)}
                     {a.authorName ? ` · ${a.authorName}` : ""}
                   </p>
-                  <RichTextView className="mt-2.5" doc={(a.bodyDoc as RichDoc | null | undefined) ?? textToDoc(a.message)} />
+                  <RichTextView className="mt-2.5" doc={(a.bodyDoc as RichDoc | null | undefined) ?? textToDoc(a.message)} loadImage={images.loadImage} />
                 </li>
               ))}
             </ul>

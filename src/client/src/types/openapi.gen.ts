@@ -1198,6 +1198,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/activities/{activityId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the attachments of an activity
+         * @description UC-18, spec 007 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity's organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller's scope), state.
+         */
+        get: operations["listManagerAttachments"];
+        put?: never;
+        /**
+         * Upload an attachment to an activity
+         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
+         */
+        post: operations["uploadManagerAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an attachment or inline image as a manager
+         * @description Spec 007 D-052. Requires `activity.manage` and the activity's organization in scope; any activity status (a draft's files and images are needed on the manager pages). Sends the file with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. A deleted attachment is 404.
+         */
+        get: operations["downloadManagerAttachment"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an attachment
+         * @description Spec 007 D-051, D-077, D-079. Requires `activity.manage` and the ActivityManage link (or an office scope). A soft delete: the row stays, the file is never served again. Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE`). An inline image used by the description of a Published, Ongoing or Completed activity, or by any announcement, is refused with `409 ATTACHMENT_IN_USE` naming where it is used. Audited as `activity.attachment_delete`.
+         */
+        delete: operations["deleteManagerAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an attachment or inline image as a student
+         * @description Spec 007 D-052, D-073. Any signed-in account. Serves the file only when the activity is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible, the same rule as the activity read; drafts, ineligible callers, deleted and unknown attachments are all 404. Inline images follow the same rule. Headers: `Content-Disposition: attachment; filename*=UTF-8'...`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+         */
+        get: operations["downloadStudentAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/imports": {
         parameters: {
             query?: never;
@@ -1970,6 +2038,31 @@ export interface components {
             enrollmentYears: number[];
             facultyIds: string[];
         };
+        ActivityAttachment: {
+            attachmentId: string;
+            /** @description The original name, for display only (at most 255 characters). */
+            fileName: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+            sizeBytes: number;
+            isInline: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            uploadedByName?: string | null;
+        };
+        ActivityAttachmentResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ActivityAttachment"];
+        };
+        ActivityAttachmentListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                files: components["schemas"]["ActivityAttachment"][];
+                inlineImages: components["schemas"]["ActivityAttachment"][];
+            };
+        };
         /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
         RichDocument: {
             /** @enum {string} */
@@ -2023,6 +2116,10 @@ export interface components {
             description?: string | null;
             /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
             descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            /** @description The downloadable files (not the inline images). */
+            files?: components["schemas"]["ActivityAttachment"][];
+            /** @description The images used inside the description or announcements. */
+            inlineImages?: components["schemas"]["ActivityAttachment"][];
             /** @enum {string} */
             status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
             organizationId: string;
@@ -2218,6 +2315,8 @@ export interface components {
             description?: string | null;
             /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
             descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            /** @description The downloadable files (not the inline images). */
+            files?: components["schemas"]["ActivityAttachment"][];
             /** @enum {string} */
             status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
             organizationName: string;
@@ -2491,6 +2590,7 @@ export interface components {
         /** @description Inclusive end date; must not be earlier than `from`. */
         To: string;
         ActivityId: string;
+        AttachmentId: string;
         AnnouncementId: string;
         ManagerActivityStatus: "draft" | "published" | "ongoing" | "completed" | "cancelled";
         /** @description Limit the list to one of the caller's organizations. */
@@ -5314,6 +5414,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentActivityDetailResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listManagerAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachments retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAttachmentListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @default false */
+                    inline?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Attachment stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAttachmentResponse"];
+                };
+            };
+            /** @description No file, an unreadable upload, or a type that is not PDF, PNG, JPEG or WEBP (`UNSUPPORTED_FILE`), an inline file that is not an image, or the declared type disagrees with the content (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is Completed or Cancelled (`INVALID_STATE`), or the cap is reached (`ATTACHMENT_LIMIT`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is over 10 MB (`FILE_TOO_LARGE`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachment deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is Completed or Cancelled (`INVALID_STATE`), or the inline image is in use (`ATTACHMENT_IN_USE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadStudentAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
                 };
             };
             401: components["responses"]["Unauthorized"];

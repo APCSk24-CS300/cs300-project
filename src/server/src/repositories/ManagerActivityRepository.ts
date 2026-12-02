@@ -7,6 +7,7 @@ import type {
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
 import { textToDoc } from '../helper/richDocument.ts';
+import { ATTACHMENT_SELECT, toView } from './ActivityAttachmentRepository.ts';
 import type { RichDocument } from '../helper/richDocument.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
@@ -136,6 +137,12 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		return { organizationIds: rows.map(r => r.id), office: false };
 	}
 
+	/** The ids of the non-deleted inline images of an activity: what an `image` node of its documents may use (D-048). */
+	async inlineImageIds(activityId: string): Promise<Set<string>> {
+		const { rows } = await this.pool.query<{ id: string }>('SELECT attachment_id::text AS id FROM "ActivityAttachment" WHERE activity_id = $1 AND is_inline AND deleted_at IS NULL', [activityId]);
+		return new Set(rows.map(r => r.id));
+	}
+
 	async descendantsIn(organizationId: string, allowed: string[]): Promise<string[]> {
 		if (!isNumericId(organizationId)) return [];
 		const { rows } = await this.pool.query<{ id: string }>(
@@ -193,15 +200,18 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const head = await db.query<ActivityRow>(`${ACTIVITY_SELECT} WHERE a.activity_id = $1${lock ? ' FOR UPDATE OF a' : ''}`, [activityId, viewerId]);
 		const r = head.rows[0];
 		if (!r) return null;
-		const [sessions, years, faculties] = await Promise.all([
+		const [sessions, years, faculties, attachments] = await Promise.all([
 			db.query<SessionRow>(
 				`SELECT schedule_id::text AS schedule_id, starts_at, ends_at, location, access_mode, access_link, capacity
 				 FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]),
 			db.query<{ y: number }>('SELECT enrollment_year AS y FROM "ActivityEligibleYear" WHERE activity_id = $1 ORDER BY enrollment_year', [activityId]),
-			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId])
+			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId]),
+			db.query(`${ATTACHMENT_SELECT} WHERE t.activity_id = $1 AND t.deleted_at IS NULL ORDER BY t.created_at, t.attachment_id`, [activityId])
 		]);
+		const views = attachments.rows.map(a => ({ inline: a.is_inline as boolean, view: toView(a) }));
 		return {
-			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null), status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
+			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null),
+			files: views.filter(v => !v.inline).map(v => v.view), inlineImages: views.filter(v => v.inline).map(v => v.view), status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
 			topic: r.topic, semesterId: r.semester_id, secondSemesterId: r.second_semester_id, scoringSemesterId: r.scoring_semester_id,
 			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f) },
 			registrationOpensAt: iso(r.registration_opens_at), registrationClosesAt: iso(r.registration_closes_at), cancellationDeadline: iso(r.cancellation_deadline),

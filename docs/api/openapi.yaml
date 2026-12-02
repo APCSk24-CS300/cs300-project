@@ -70,6 +70,8 @@ tags:
   description: Activity management for managers (UC-18).
 - name: Manager - Announcements
   description: Activity announcements and their notifications (UC-19).
+- name: Manager - Attachments
+  description: Files and inline images of an activity, and the student download (UC-18, spec 007).
 - name: Manager - Reports
   description: Activity statistics, reports and CSV/PDF export for managers (UC-20).
 - name: Manager - Imports
@@ -2744,6 +2746,176 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /manager/activities/{activityId}/attachments:
+    get:
+      tags:
+      - Manager - Attachments
+      summary: List the attachments of an activity
+      operationId: listManagerAttachments
+      description: 'UC-18, spec 007 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity''s organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller''s scope), state.'
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200':
+          description: Attachments retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityAttachmentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - Manager - Attachments
+      summary: Upload an attachment to an activity
+      operationId: uploadManagerAttachment
+      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                inline:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Attachment stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityAttachmentResponse'
+        '400':
+          description: No file, an unreadable upload, or a type that is not PDF, PNG, JPEG or WEBP (`UNSUPPORTED_FILE`), an inline file that is not an image, or the declared type disagrees with the content (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The activity is Completed or Cancelled (`INVALID_STATE`), or the cap is reached (`ATTACHMENT_LIMIT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The file is over 10 MB (`FILE_TOO_LARGE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /manager/activities/{activityId}/attachments/{attachmentId}:
+    get:
+      tags:
+      - Manager - Attachments
+      summary: Download an attachment or inline image as a manager
+      operationId: downloadManagerAttachment
+      description: 'Spec 007 D-052. Requires `activity.manage` and the activity''s organization in scope; any activity status (a draft''s files and images are needed on the manager pages). Sends the file with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. A deleted attachment is 404.'
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Manager - Attachments
+      summary: Delete an attachment
+      operationId: deleteManagerAttachment
+      description: 'Spec 007 D-051, D-077, D-079. Requires `activity.manage` and the ActivityManage link (or an office scope). A soft delete: the row stays, the file is never served again. Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE`). An inline image used by the description of a Published, Ongoing or Completed activity, or by any announcement, is refused with `409 ATTACHMENT_IN_USE` naming where it is used. Audited as `activity.attachment_delete`.'
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '204':
+          description: Attachment deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The activity is Completed or Cancelled (`INVALID_STATE`), or the inline image is in use (`ATTACHMENT_IN_USE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /activities/{activityId}/attachments/{attachmentId}:
+    get:
+      tags:
+      - Manager - Attachments
+      summary: Download an attachment or inline image as a student
+      operationId: downloadStudentAttachment
+      description: 'Spec 007 D-052, D-073. Any signed-in account. Serves the file only when the activity is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible, the same rule as the activity read; drafts, ineligible callers, deleted and unknown attachments are all 404. Inline images follow the same rule. Headers: `Content-Disposition: attachment; filename*=UTF-8''...`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.'
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/AttachmentId'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /manager/imports:
     post:
       tags:
@@ -3001,6 +3173,12 @@ components:
       description: Inclusive end date; must not be earlier than `from`.
     ActivityId:
       name: activityId
+      in: path
+      required: true
+      schema:
+        type: string
+    AttachmentId:
+      name: attachmentId
       in: path
       required: true
       schema:
@@ -4451,6 +4629,74 @@ components:
           type: array
           items:
             type: string
+    ActivityAttachment:
+      type: object
+      required:
+      - attachmentId
+      - fileName
+      - mimeType
+      - sizeBytes
+      - isInline
+      - createdAt
+      properties:
+        attachmentId:
+          type: string
+        fileName:
+          type: string
+          description: The original name, for display only (at most 255 characters).
+        mimeType:
+          type: string
+          enum:
+          - application/pdf
+          - image/png
+          - image/jpeg
+          - image/webp
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        isInline:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        uploadedByName:
+          type: string
+          nullable: true
+    ActivityAttachmentResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/ActivityAttachment'
+    ActivityAttachmentListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - files
+          - inlineImages
+          properties:
+            files:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityAttachment'
+            inlineImages:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityAttachment'
     RichDocument:
       type: object
       description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
@@ -4614,6 +4860,16 @@ components:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
           description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAttachment'
+          description: The downloadable files (not the inline images).
+        inlineImages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAttachment'
+          description: The images used inside the description or announcements.
         status:
           type: string
           enum:
@@ -5092,6 +5348,11 @@ components:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
           description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAttachment'
+          description: The downloadable files (not the inline images).
         status:
           type: string
           enum:

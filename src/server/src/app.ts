@@ -109,6 +109,13 @@ import { ActivityPublicRepository } from './repositories/ActivityPublicRepositor
 import { ActivityPublicService } from './services/ActivityPublicService.ts';
 import { ActivityPublicController } from './controllers/ActivityPublicController.ts';
 import { createActivityPublicRoute } from './routes/ActivityPublicRoute.ts';
+import { ActivityAttachmentRepository } from './repositories/ActivityAttachmentRepository.ts';
+import type { ActivityAttachmentStore } from './types/ActivityAttachment.ts';
+import { ActivityAttachmentService } from './services/ActivityAttachmentService.ts';
+import { ActivityAttachmentStorage } from './services/ActivityAttachmentStorage.ts';
+import type { AttachmentFileStorage } from './services/ActivityAttachmentStorage.ts';
+import { ManagerAttachmentController } from './controllers/ManagerAttachmentController.ts';
+import { createManagerAttachmentsRoute } from './routes/ManagerAttachmentsRoute.ts';
 import type { ManagerImportStore } from './types/ManagerActivity.ts';
 import { ManagerImportRepository } from './repositories/ManagerImportRepository.ts';
 import { ManagerImportService } from './services/ManagerImportService.ts';
@@ -146,6 +153,8 @@ export interface AppOptions {
 	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/007-activity-management)
 	managerLookupStore?: ManagerLookupStore,
 	activityPublicStore?: ActivityPublicStore,
+	activityAttachmentStore?: ActivityAttachmentStore, // attachments of an activity (spec 007)
+	attachmentFileStorage?: AttachmentFileStorage,
 	managerImportStore?: ManagerImportStore,
 	managerReportStore?: ManagerReportStore,
 	quiet?: boolean               // tests turn off request logging
@@ -220,7 +229,13 @@ export function createApp(options: AppOptions = {}) {
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
 		config.admin.import.maxBytes
 	);
-	const activityPublicController = new ActivityPublicController(new ActivityPublicService(options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool)));
+	const activityAttachmentService = new ActivityAttachmentService(
+		managerActivityStore,
+		options.activityAttachmentStore ?? new ActivityAttachmentRepository(DbConnection.pool),
+		options.attachmentFileStorage ?? new ActivityAttachmentStorage(config.attachments.directory)
+	);
+	const managerAttachmentController = new ManagerAttachmentController(activityAttachmentService);
+	const activityPublicController = new ActivityPublicController(new ActivityPublicService(options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool)), activityAttachmentService);
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -256,6 +271,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
 	// Activity Management (specs/007-activity-management)
+	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
 	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));
 	app.use('/api/v1/manager/activities', createManagerActivitiesRoute(managerActivityController, adminAccess));
 	app.use('/api/v1/manager/organizations', createManagerOrganizationsRoute(managerLookupController, adminAccess));

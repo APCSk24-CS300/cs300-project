@@ -20,6 +20,7 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
+import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
 import {
   activityFormSchema, EMPTY_SESSION, emptyForm, toCreateInput, toFormValues, toPayload, type ActivityFormValues,
 } from "@/features/manager-activities/mappers/activity-form";
@@ -58,6 +59,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
   const [ask, setAsk] = useState<{ confirmedCount: number; excessCount: number; values: ActivityFormValues } | null>(null);
   const [pending, setPending] = useState(false);
   const editing = Boolean(activity);
+  const images = useInlineImages(activity?.activity.activityId, activity?.activity.inlineImages?.length ?? 0);
 
   const form = useForm<ActivityFormValues>({
     defaultValues: activity ? toFormValues(activity.activity) : emptyForm(),
@@ -140,15 +142,15 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
           <FormField label="Title" size="comfortable" required error={err("title")}>
             <TextInput {...register("title")} maxLength={200} />
           </FormField>
-          <FormField label="Description" size="comfortable" hint="Required before the activity is published." error={err("descriptionDoc")}>
+          <FormField label="Description" size="comfortable" hint={editing ? "Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP." : "Required before the activity is published. Save the draft first to add images."} error={err("descriptionDoc")}>
             <Controller
               control={control}
               name="descriptionDoc"
               render={({ field }) =>
                 readOnly ? (
-                  field.value ? <RichTextView doc={field.value} /> : <p className="text-sm text-text-muted">No description.</p>
+                  field.value ? <RichTextView doc={field.value} loadImage={images.loadImage} /> : <p className="text-sm text-text-muted">No description.</p>
                 ) : (
-                  <RichTextEditor value={field.value} onChange={field.onChange} label="Description" invalid={Boolean(err("descriptionDoc"))} />
+                  <RichTextEditor value={field.value} onChange={field.onChange} label="Description" invalid={Boolean(err("descriptionDoc"))} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
                 )
               }
             />

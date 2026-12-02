@@ -77,6 +77,7 @@ export type OperationName =
   | "viewReports"
   | "listLookups"
   | "manageMemberships"
+  | "manageAttachments"
   | "listManagerActivities"
   | "saveManagerActivity"
   | "publishManagerActivity"

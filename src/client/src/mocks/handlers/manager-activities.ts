@@ -1,6 +1,6 @@
 import { http } from "msw";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
-import { ensureManager, isActiveMember, ORGANIZATION_PARENT, scopeOf, scopeSummary, type MockActivity, type MockManager, type MockSession, type ScopeRow } from "@/mocks/db/manager-activities";
+import { attachmentLists, ensureManager, inlineImageIdsOf, isActiveMember, ORGANIZATION_PARENT, scopeOf, scopeSummary, type MockActivity, type MockManager, type MockSession, type ScopeRow } from "@/mocks/db/manager-activities";
 import { readDb, writeDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -47,6 +47,7 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
   return {
     ...rest,
     descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null),
+    ...attachmentLists(m, a.activityId),
     confirmedCount: confirmedOf(m, a.activityId),
     canManage: m.links.includes(`${viewerId}|${a.activityId}`) || isOffice(m, viewerId),
     allowedTransitions: allowedTransitions(a.status),
@@ -211,7 +212,7 @@ export const managerActivityHandlers = [
     const raw = isRecord(body) ? { ...body } : {};
     const confirm = raw.confirmCapacityReduction === true;
     delete raw.confirmCapacityReduction;
-    const errors: FieldError[] = [...readRichField(raw, "description", "descriptionDoc", { imageIds: new Set(m.inlineImages?.[id] ?? []) }, true)];
+    const errors: FieldError[] = [...readRichField(raw, "description", "descriptionDoc", { imageIds: new Set(inlineImageIdsOf(m, id)) }, true)];
     for (const key of Object.keys(raw)) {
       if (key === "organizationId") errors.push({ field: key, code: "INVALID_VALUE", message: "The organization of an activity cannot be changed" });
       else if (!PATCH_FIELDS.includes(key)) errors.push({ field: key, code: "INVALID_VALUE", message: `${key} cannot be set` });
@@ -355,14 +356,10 @@ export const managerActivityHandlers = [
     await delay();
     const m = ensureManager(db);
     const id = String(params.activityId);
-    const a = m.activities.find((x) => x.activityId === id);
-    if (!a || a.status === "draft" || (a.status === "cancelled" && !a.wasPublished && !m.registrations.some((r) => r.activityId === id))) return fail(404, "NOT_FOUND", "This activity does not exist");
-    const faculty = user.facultyId;
-    const year = m.enrollmentYears[user.id];
-    if (a.eligibility.facultyIds.length > 0 && !(faculty && a.eligibility.facultyIds.includes(faculty))) return fail(404, "NOT_FOUND", "This activity does not exist");
-    if (a.eligibility.enrollmentYears.length > 0 && !(year && a.eligibility.enrollmentYears.includes(year))) return fail(404, "NOT_FOUND", "This activity does not exist");
+    const a = studentVisible(m, user, id);
+    if (!a) return fail(404, "NOT_FOUND", "This activity does not exist");
     return ok({
-      activityId: a.activityId, title: a.title, description: a.description, descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null), status: a.status, organizationName: orgName(a.organizationId), registrationOpensAt: a.registrationOpensAt,
+      activityId: a.activityId, title: a.title, description: a.description, descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null), files: attachmentLists(m, id).files, status: a.status, organizationName: orgName(a.organizationId), registrationOpensAt: a.registrationOpensAt,
       registrationClosesAt: a.registrationClosesAt, cancellationDeadline: a.cancellationDeadline, capacity: a.capacity, sessions: structuredClone(a.sessions),
       announcements: m.announcements.filter((x) => x.activityId === id).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt))
         .map((x) => ({ announcementId: x.announcementId, activityId: x.activityId, title: x.title, message: x.message, bodyDoc: x.bodyDoc ?? textToDoc(x.message), publishedAt: x.publishedAt, authorName: null })),
@@ -371,6 +368,19 @@ export const managerActivityHandlers = [
 ];
 
 // Used by the readers below to avoid re-reading the store in handlers of other files.
+/**
+ * The activity as this student may see it, or null: never a draft, a cancelled one only if it was published, and only when the student is
+ * eligible (D-007, D-052). The download of an attachment uses the same rule.
+ */
+export function studentVisible(m: MockManager, user: { id: string; facultyId: string | null }, id: string): MockActivity | null {
+  const a = m.activities.find((x) => x.activityId === id);
+  if (!a || a.status === "draft" || (a.status === "cancelled" && !a.wasPublished && !m.registrations.some((r) => r.activityId === id))) return null;
+  const year = m.enrollmentYears[user.id];
+  if (a.eligibility.facultyIds.length > 0 && !(user.facultyId && a.eligibility.facultyIds.includes(user.facultyId))) return null;
+  if (a.eligibility.enrollmentYears.length > 0 && !(year && a.eligibility.enrollmentYears.includes(year))) return null;
+  return a;
+}
+
 export function readManager(): MockManager {
   return ensureManager(readDb());
 }

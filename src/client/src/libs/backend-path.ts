@@ -18,6 +18,7 @@
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
+ * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  */
 const EXACT = new Set([
   "auth/login",
@@ -70,6 +71,7 @@ export function isAllowedBackendPath(path: string): boolean {
   }
   if (EXACT.has(path)) return true;
   if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
+  if (segments.length === 4 && segments[0] === "activities" && segments[2] === "attachments") return isActivityIdSegment(segments[1]!) && NUMERIC_ID.test(segments[3]!);
   if ((segments.length === 4 || segments.length === 5) && segments[0] === "admin" && segments[1] === "organizations" && segments[3] === "members") {
     return NUMERIC_ID.test(segments[2]!) && (segments.length === 4 || NUMERIC_ID.test(segments[4]!));
   }

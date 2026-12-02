@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { ensureManager, scopeOf, type MockAnnouncement } from "@/mocks/db/manager-activities";
+import { ensureManager, inlineImageIdsOf, scopeOf, type MockAnnouncement } from "@/mocks/db/manager-activities";
 import { writeDb } from "@/mocks/db/store";
 import type { MockDb, OperationName } from "@/mocks/db/types";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
@@ -76,7 +76,7 @@ export const managerAnnouncementHandlers = [
     const errors: FieldError[] = [];
     for (const key of Object.keys(body)) if (key !== "title" && key !== "message" && key !== "bodyDoc") errors.push({ field: key, code: "INVALID_VALUE", message: `${key} cannot be set` });
     const rich = { ...body } as Record<string, unknown>;
-    errors.push(...readRichField(rich, "message", "bodyDoc", { imageIds: new Set(ensureManager(db).inlineImages?.[id] ?? []) }, false));
+    errors.push(...readRichField(rich, "message", "bodyDoc", { imageIds: new Set(inlineImageIdsOf(ensureManager(db), id)) }, false));
     const field = body.bodyDoc !== undefined ? "bodyDoc" : "message";
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const message = typeof rich.message === "string" ? rich.message.trim() : "";

@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { recordChange } from "@/mocks/db/activity-history";
 import { textToDoc } from "@/mocks/utils/rich-document";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS } from "@/mocks/db/lookups";
 import { ensureManager, scopeOf, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
@@ -139,6 +140,7 @@ export const managerImportHandlers = [
       };
       m.activities.push(activity);
       m.links.push(`${user.id}|${id}`);
+      recordChange(db, { actorId: user.id, activityId: id, action: "activity.import_create", reason: "Imported from a file", after: { title: activity.title, status: "draft" } });
       created += 1;
     }
     s.status = "confirmed";

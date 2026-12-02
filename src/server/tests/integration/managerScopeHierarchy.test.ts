@@ -4,8 +4,8 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 // Scope by the organization tree (spec 007, D-055, D-057, D-062): a club manager covers the club, a faculty manager the faculty and the clubs
-// below it, the office everything. Reads need the activity's organization in scope; writes also need the ActivityManage link, except the office,
-// whose unlinked write is marked `actorScope: "office-override"` in the audit row. The scope is read on every request.
+// below it, the office everything. Reads need the activity's organization in scope; writes also need the ActivityManage link, except the office.
+// A change from a parent scope is marked `actorScope` faculty or office in the audit row (D-099). The scope is read on every request.
 process.env.JWT_SECRET = 'manager-hierarchy-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
@@ -58,36 +58,36 @@ test('faculty manager: reads the faculty and its clubs, writes only where linked
 	assert.ok(!list.data.items.some((a: any) => ['ACT-OTHER', 'ACT-CLUBB', 'ACT-FACB'].includes(a.activityId)));
 });
 
-test('office manager: reads and writes every activity without a link; the unlinked write is marked office-override in the audit row', async () => {
+test('office manager: reads and writes every activity without a link; the write is marked with the office scope in the audit row', async () => {
 	for (const id of ['ACT-1', 'ACT-CLUBA', 'ACT-CLUBB', 'ACT-OTHER', 'ACT-FACB']) {
 		assert.equal((await call('MO', 'GET', `/manager/activities/${id}`)).status, 200, `read ${id}`);
 	}
 	assert.equal((await edit('MO', 'ACT-CLUBA')).status, 200);
 	const entry = world.audit.find(a => a.action === 'activity.update' && a.entityId === 'ACT-CLUBA')!;
 	assert.equal(entry.actorUserId, 'MO');
-	assert.deepEqual(entry.after, { title: 'Edited by MO', actorScope: 'office-override' });
+	assert.deepEqual(entry.after, { title: 'Edited by MO', actorScope: 'office', actorOrganizationId: '10', actorOrganizationName: 'Student Affairs Office', owningOrganizationId: '3', owningOrganizationName: 'IT Club' });
 	const list = await (await call('MO', 'GET', '/manager/activities?limit=100')).json() as any;
 	assert.ok(list.data.items.every((a: any) => a.canManage === true), 'the office can manage every row it sees');
 });
 
-test('the office-override marker is on every kind of unlinked office write and on none of the others', async () => {
+test('the parent-scope marker follows the organization tree, not the ActivityManage link, and is absent in the own scope', async () => {
 	assert.equal((await call('MO', 'POST', '/manager/activities/ACT-1/transitions', { to: 'cancelled' })).status, 200);
 	assert.equal((await call('MO', 'POST', '/manager/activities/ACT-2/announcements', { title: 'Hi', message: 'Hello' })).status, 201);
 	const marked = (action: string, id: string) => (world.audit.find(a => a.action === action && (a.entityId === id || (a.after as any)?.activityId === id))?.after as any)?.actorScope;
-	assert.equal(marked('activity.transition', 'ACT-1'), 'office-override');
-	assert.equal(marked('announcement.publish', 'ACT-2'), 'office-override');
+	assert.equal(marked('activity.transition', 'ACT-1'), 'office');
+	assert.equal(marked('announcement.publish', 'ACT-2'), 'office');
 
 	world.links.add('MO|ACT-CLUBA');
 	assert.equal((await edit('MO', 'ACT-CLUBA')).status, 200);
 	const linked = world.audit.find(a => a.action === 'activity.update' && a.entityId === 'ACT-CLUBA')!;
-	assert.equal((linked.after as any).actorScope, undefined, 'an office manager who is linked is not an override');
+	assert.equal((linked.after as any).actorScope, 'office', 'a link does not change where the office manager comes from');
 
 	assert.equal((await edit('M1', 'ACT-2')).status, 200);
 	const own = world.audit.find(a => a.action === 'activity.update' && a.entityId === 'ACT-2')!;
 	assert.equal((own.after as any).actorScope, undefined, 'a linked faculty manager has no marker');
 });
 
-test('a refused request writes access_denied and no office-override marker', async () => {
+test('a refused request writes access_denied and no parent-scope marker', async () => {
 	assert.equal((await edit('MC', 'ACT-CLUBB')).status, 404);
 	assert.equal((await edit('MF', 'ACT-1')).status, 403);
 	assert.ok(world.audit.some(a => a.action === 'access_denied' && a.actorUserId === 'MC' && a.entityId === 'ACT-CLUBB'));

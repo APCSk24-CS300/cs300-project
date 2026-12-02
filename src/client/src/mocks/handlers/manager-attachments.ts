@@ -1,5 +1,5 @@
 import { http } from "msw";
-import { pushAudit } from "@/mocks/db/admin";
+import { recordChange } from "@/mocks/db/activity-history";
 import { attachmentLists, ensureManager, scopeOf, type MockActivity, type MockAttachment, type MockManager } from "@/mocks/db/manager-activities";
 import { updateDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
@@ -44,7 +44,7 @@ export function sniffMime(bytes: Uint8Array): string | null {
 const view = (a: MockAttachment) => ({ attachmentId: a.attachmentId, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, isInline: a.isInline, createdAt: a.createdAt, uploadedByName: a.uploadedByName });
 const live = (m: MockManager, activityId: string) => (m.attachments ?? []).filter((a) => a.activityId === activityId && !a.deleted);
 
-type Scope = { ok: true; activity: MockActivity; office: boolean; linked: boolean } | { ok: false; response: Response };
+type Scope = { ok: true; activity: MockActivity } | { ok: false; response: Response };
 
 function scope(db: MockDb, activityId: string, userId: string, write: boolean): Scope {
   const m = ensureManager(db);
@@ -53,7 +53,7 @@ function scope(db: MockDb, activityId: string, userId: string, write: boolean): 
   if (!a || !organizationIds.includes(a.organizationId)) return { ok: false, response: fail(404, "NOT_FOUND", "This activity does not exist") };
   const linked = m.links.includes(`${userId}|${activityId}`);
   if (write && !linked && !office) return { ok: false, response: fail(403, "FORBIDDEN", "You do not have permission to perform this operation.") };
-  return { ok: true, activity: a, office, linked };
+  return { ok: true, activity: a };
 }
 
 function bytesResponse(a: MockAttachment): Response {
@@ -115,7 +115,7 @@ export const managerAttachmentHandlers = [
         createdAt: new Date().toISOString(), uploadedBy: user.id, uploadedByName: user.fullName, deleted: false,
       };
       (m.attachments ??= []).push(row);
-      pushAudit(d, { actorId: user.id, action: "activity.attachment_upload", entityType: "Activity", entityId: id, after: { attachmentId: row.attachmentId, fileName, mimeType: real, sizeBytes: bytes.length, isInline: inline, ...(!s.linked && s.office ? { actorScope: "office-override" } : {}) } });
+      recordChange(d, { actorId: user.id, activityId: id, action: "activity.attachment_upload", reason: "Attachment uploaded", after: { attachmentId: row.attachmentId, fileName, mimeType: real, sizeBytes: bytes.length, isInline: inline } });
       return { kind: "ok" as const, row };
     });
     if (result.kind === "closed") return fail(409, "INVALID_STATE", `A ${result.status} activity can no longer get new files`);
@@ -149,7 +149,7 @@ export const managerAttachmentHandlers = [
         if (ann) return { kind: "in_use" as const, where: `the announcement "${ann.title}"` };
       }
       row.deleted = true;
-      pushAudit(d, { actorId: user.id, action: "activity.attachment_delete", entityType: "Activity", entityId: id, before: { attachmentId: row.attachmentId, fileName: row.fileName, isInline: row.isInline, ...(!s.linked && s.office ? { actorScope: "office-override" } : {}) } });
+      recordChange(d, { actorId: user.id, activityId: id, action: "activity.attachment_delete", reason: "Attachment deleted", before: { attachmentId: row.attachmentId, fileName: row.fileName, isInline: row.isInline } });
       return { kind: "ok" as const };
     });
     if (result.kind === "not_found") return fail(404, "NOT_FOUND", "This file does not exist");

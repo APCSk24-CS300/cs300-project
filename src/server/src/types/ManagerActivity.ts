@@ -174,9 +174,7 @@ export interface UpdateInput {
 	/** The merged, validated activity the row becomes (everything except status and version). */
 	next: ActivityDraft,
 	deadline: string | null,
-	confirmCapacityReduction: boolean,
-	/** Set when an office manager wrote without an ActivityManage link (D-057, D-062); stored in the audit row. */
-	actorScope?: ActorScope
+	confirmCapacityReduction: boolean
 }
 
 export interface NoticeInput {
@@ -194,12 +192,39 @@ export interface AnnouncementInput {
 	title: string,
 	message: string,
 	/** The message as a rich document; `message` is its plain-text copy (D-046). */
-	bodyDoc?: RichDocument | null,
-	actorScope?: ActorScope
+	bodyDoc?: RichDocument | null
 }
 
-/** The only value of the audit marker `actorScope` (D-062). */
-export type ActorScope = 'office-override';
+/** The parent scope a change came from (D-099). */
+export type ActorScope = 'faculty' | 'office';
+
+/** Where a change came from, stored with the audit row. `actorScope` is set only when the owning organization is below the actor's own. */
+export interface ChangeOrigin {
+	actorScope?: ActorScope,
+	actorOrganizationId: string | null,
+	actorOrganizationName: string | null,
+	owningOrganizationId: string,
+	owningOrganizationName: string
+}
+
+export interface HistoryChange {
+	field: string,
+	before: unknown,
+	after: unknown
+}
+
+/** One change of an activity or of one of its announcements (contract `ActivityHistoryEntry`, D-100). */
+export interface HistoryEntry {
+	entryId: string,
+	occurredAt: string,
+	action: string,
+	reason: string,
+	actorName: string | null,
+	actorOrganizationName: string | null,
+	owningOrganizationName: string | null,
+	actorScope: ActorScope | null,
+	changes: HistoryChange[]
+}
 
 /** What a manager may reach, derived from the database on every request (D-055). `office` means every organization. */
 export interface ManagerScope {
@@ -224,7 +249,7 @@ export interface ManagerActivityStore {
 	find(activityId: string, viewerId: string): Promise<Activity | null>,
 	create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity>,
 	update(input: UpdateInput): Promise<UpdateOutcome>,
-	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome>,
+	transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome>,
 	/** Creates the notifications after the business change is committed; returns how many recipients got one. */
 	queueNotices(input: NoticeInput): Promise<number>,
 	/** Audit entry for a refused attempt (UC-18 A4, FR-003). Never throws for the caller's flow. */
@@ -233,6 +258,8 @@ export interface ManagerActivityStore {
 	createAnnouncement(input: AnnouncementInput): Promise<Announcement>,
 	/** Everyone who would be notified for an activity: confirmed and waitlisted registrants plus followers, each once. */
 	recipients(activityId: string): Promise<string[]>,
+	/** The audited changes of an activity and of its announcements, newest first, refused attempts left out (D-100). */
+	history(activityId: string, page: number, limit: number): Promise<{ items: HistoryEntry[], total: number }>,
 	announcement(activityId: string, announcementId: string): Promise<Announcement | null>
 }
 

@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { recordChange } from "@/mocks/db/activity-history";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
 import { attachmentLists, ensureManager, inlineImageIdsOf, isActiveMember, ORGANIZATION_PARENT, scopeOf, scopeSummary, type MockActivity, type MockManager, type MockSession, type ScopeRow } from "@/mocks/db/manager-activities";
 import { readDb, writeDb } from "@/mocks/db/store";
@@ -56,6 +57,19 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
 
 function etagged(a: MockActivity, body: unknown, status = 200) {
   return ok(body, status, { ETag: `"${a.version}"` });
+}
+
+/** The fields of an activity that the history compares, as the server stores them. */
+const comparable = (a: MockActivity): Record<string, unknown> => ({
+  title: a.title, description: a.description, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId, secondSemesterId: a.secondSemesterId,
+  scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
+  waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions, eligibility: a.eligibility,
+  sessions: a.sessions.map((s) => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, accessLink: s.accessLink, capacity: s.capacity })),
+});
+
+function changed(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const keys = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+  return { before: Object.fromEntries(keys.map((k) => [k, before[k] ?? null])), after: Object.fromEntries(keys.map((k) => [k, after[k] ?? null])), count: keys.length };
 }
 
 /** `If-Match` as a version: number, `null` when absent, `undefined` when it is not a version. */
@@ -188,6 +202,7 @@ export const managerActivityHandlers = [
     a.cancellationDeadline = computeCancellationDeadline(a.sessions);
     m.activities.push(a);
     m.links.push(`${user.id}|${id}`);
+    recordChange(db, { actorId: user.id, activityId: id, action: "activity.create", reason: "Draft created", after: comparable(a) });
     writeDb(db);
     return etagged(a, activityView(m, a, user.id), 201);
   })),
@@ -232,6 +247,7 @@ export const managerActivityHandlers = [
     if (excess > 0 && !confirm) return problem(409, "CAPACITY_CONFIRMATION_REQUIRED", "This capacity is below the number of confirmed participants; confirm to move the excess", { confirmedCount: confirmed, excessCount: excess });
 
     const before = JSON.stringify(a.sessions.map((x) => [x.startsAt, x.endsAt, x.location, x.accessMode, x.accessLink]));
+    const stored = structuredClone(comparable(a));
     let sessionSeq = a.sessions.length + 10;
     if (known.title !== undefined) a.title = known.title.trim();
     if (known.description !== undefined) a.description = known.description?.trim() || null;
@@ -254,6 +270,10 @@ export const managerActivityHandlers = [
     a.cancellationDeadline = computeCancellationDeadline(a.sessions);
     a.version += 1;
     a.updatedAt = nowIso();
+
+    const edited = changed(stored, comparable(a));
+    if (edited.count > 0) recordChange(db, { actorId: user.id, activityId: id, action: "activity.update", reason: "Activity edited", before: edited.before, after: edited.after });
+    if (excess > 0) recordChange(db, { actorId: user.id, activityId: id, action: "activity.capacity_reduction_confirmed", reason: "Capacity reduced below the confirmed count", before: { confirmed }, after: { capacity } });
 
     const outcomes: { status: "queued"; recipientCount: number }[] = [];
     if (excess > 0) {
@@ -291,6 +311,7 @@ export const managerActivityHandlers = [
     a.wasPublished = true;
     a.version += 1;
     a.updatedAt = nowIso();
+    recordChange(db, { actorId: user.id, activityId: a.activityId, action: "activity.publish", reason: "Status draft to published", before: { status: "draft" }, after: { status: "published" } });
     writeDb(db);
     return etagged(a, activityView(m, a, user.id));
   })),
@@ -313,6 +334,7 @@ export const managerActivityHandlers = [
     a.status = to as MockActivity["status"];
     a.version += 1;
     a.updatedAt = nowIso();
+    recordChange(db, { actorId: user.id, activityId: a.activityId, action: "activity.transition", reason: `Status ${previous} to ${to}`, before: { status: previous }, after: { status: to } });
     const notifications = to === "cancelled" && previous !== "draft" ? { ...notify(m, a.activityId, "activity_cancelled", `Hoạt động “${a.title}” đã bị hủy.`), failedReason: null } : undefined;
     writeDb(db);
     return etagged(a, { ...activityView(m, a, user.id), ...(notifications ? { notifications } : {}) });

@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { transferableAbortController } from "node:util";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { server } from "@/mocks/node";
@@ -31,7 +32,21 @@ process.env.NEXT_PUBLIC_API_BASE_URL = "http://localhost:8080/api/v1";
 process.env.NEXT_PUBLIC_API_MODE = "mock";
 
 // One MSW handler set for app and tests (research R1).
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  if (typeof window === "undefined") return;
+  // The same realm problem for cancellation: from Node 24, fetch refuses a jsdom AbortSignal, so a request that can be
+  // cancelled fails as a network error. Hand it a Node signal that follows the caller's one.
+  const intercepted = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const source = init?.signal;
+    if (!source) return intercepted(input, init);
+    const node = transferableAbortController();
+    if (source.aborted) node.abort(source.reason);
+    else source.addEventListener("abort", () => node.abort(source.reason), { once: true });
+    return intercepted(input, { ...init, signal: node.signal });
+  };
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AnnouncementsTab } from "@/features/manager-activities/components/AnnouncementsTab";
 import { AttachmentsPanel } from "@/features/manager-activities/components/AttachmentsPanel";
+import { HistoryTab } from "@/features/manager-activities/components/HistoryTab";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -19,7 +20,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const resource = useActivity(activityId);
   const [override, setOverride] = useState<{ source: VersionedActivity; next: VersionedActivity } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<"details" | "files" | "announcements">("details");
+  const [tab, setTab] = useState<"details" | "files" | "announcements" | "history">("details");
   const [files, setFiles] = useState<ActivityAttachment[]>();
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
@@ -56,7 +57,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
         </p>
       ) : null}
       <div role="tablist" aria-label="Activity sections" className="flex gap-2 border-b border-divider">
-        {(["details", "files", "announcements"] as const).map((id) => (
+        {(["details", "files", "announcements", "history"] as const).map((id) => (
           <button
             key={id}
             type="button"
@@ -67,7 +68,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             onClick={() => setTab(id)}
             className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[15px] font-semibold transition-colors ${tab === id ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
           >
-            {id === "details" ? "Details" : id === "files" ? "Files" : "Announcements"}
+            {id === "details" ? "Details" : id === "files" ? "Files" : id === "announcements" ? "Announcements" : "History"}
           </button>
         ))}
       </div>
@@ -90,6 +91,9 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
       </div>
       <div role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" hidden={tab !== "announcements"}>
         {tab === "announcements" ? <AnnouncementsTab activityId={activity.activityId} canPublish={activity.canManage && (activity.status === "published" || activity.status === "ongoing")} /> : null}
+      </div>
+      <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden={tab !== "history"}>
+        {tab === "history" ? <HistoryTab activityId={activity.activityId} /> : null}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.6.0
+  version: 1.7.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -2109,7 +2109,7 @@ paths:
       - Manager - Activities
       summary: Edit an activity
       operationId: updateManagerActivity
-      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s
+      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s
         organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
@@ -2168,7 +2168,7 @@ paths:
       - Manager - Activities
       summary: Publish an activity
       operationId: publishManagerActivity
-      description: 'UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/IfMatch'
@@ -2214,7 +2214,7 @@ paths:
       - Manager - Activities
       summary: Move an activity to another lifecycle state
       operationId: transitionManagerActivity
-      description: 'UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/IfMatch'
@@ -2266,6 +2266,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /manager/activities/{activityId}/history:
+    get:
+      tags:
+      - Manager - Activities
+      summary: Read the change history of an activity
+      operationId: listManagerActivityHistory
+      description: >-
+        UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read,
+        with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused
+        attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope,
+        that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope.
+        Organization names are those recorded at the time of the change and are null for changes recorded before this was stored.
+        Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: History retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityHistoryListResponse'
+        '400':
+          description: Invalid `page` or `limit` (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The history could not be read (`SERVICE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /manager/activities/{activityId}/announcements:
     get:
       tags:
@@ -2301,7 +2343,7 @@ paths:
       - Manager - Announcements
       summary: Publish an announcement
       operationId: createManagerAnnouncement
-      description: 'UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       requestBody:
@@ -2347,7 +2389,7 @@ paths:
       - Manager - Announcements
       summary: Retry the notifications of an announcement
       operationId: retryManagerAnnouncementNotifications
-      description: 'UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/AnnouncementId'
@@ -2730,7 +2772,7 @@ paths:
       - Manager - Attachments
       summary: Upload an attachment to an activity
       operationId: uploadManagerAttachment
-      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
+      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       requestBody:
@@ -5630,6 +5672,89 @@ components:
           type: string
         bodyDoc:
           $ref: '#/components/schemas/RichDocument'
+    ActivityHistoryEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - entryId
+      - occurredAt
+      - action
+      - reason
+      - actorName
+      - actorOrganizationName
+      - owningOrganizationName
+      - actorScope
+      - changes
+      properties:
+        entryId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        action:
+          type: string
+          description: The audit action, for example `activity.update` or `announcement.publish`.
+          example: activity.update
+        reason:
+          type: string
+        actorName:
+          type: string
+          nullable: true
+        actorOrganizationName:
+          type: string
+          nullable: true
+          description: The organization the actor acted for, as recorded with the change.
+        owningOrganizationName:
+          type: string
+          nullable: true
+        actorScope:
+          type: string
+          nullable: true
+          enum:
+          - faculty
+          - office
+          - null
+          description: Set only for a change made from a parent scope.
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityHistoryChange'
+    ActivityHistoryChange:
+      type: object
+      additionalProperties: false
+      required:
+      - field
+      - before
+      - after
+      properties:
+        field:
+          type: string
+          example: title
+        before:
+          description: The value before the change, any JSON value; null when there was none.
+        after:
+          description: The value after the change, any JSON value; null when there is none.
+    ActivityHistoryListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - items
+          - pagination
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityHistoryEntry'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
     ActivityAnnouncementListResponse:
       type: object
       required:

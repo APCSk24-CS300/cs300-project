@@ -72,12 +72,21 @@ test('401 without a token, and a draft published later becomes visible', async (
 	assert.equal((await get('ACT-DRAFT', 'S1')).status, 200);
 });
 
+async function landing(headers: Record<string, string>) {
+	const asked: string[] = [];
+	const visible = world.visible.bind(world);
+	world.visible = (id: string, userId: string) => { asked.push(id); return visible(id, userId); };
+	const res = await fetch(`${base}/activities/landing`, { headers });
+	await res.text();
+	return { status: res.status, asked };
+}
+
 test('the word landing is never read as an activity id', async () => {
-	const res = await fetch(`${base}/activities/landing`, { headers: auth('S1') });
-	assert.equal(res.status, 404);
+	assert.deepEqual((await landing(auth('S1'))).asked, [], 'the activity read is never asked for an activity called landing');
 });
 
 test('a visitor without a token is not given a 401 for the landing path (it stays another group\'s public route)', async () => {
-	const res = await fetch(`${base}/activities/landing`);
-	assert.equal(res.status, 404);
+	const out = await landing({});
+	assert.notEqual(out.status, 401);
+	assert.deepEqual(out.asked, []);
 });

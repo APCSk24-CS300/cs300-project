@@ -7,11 +7,13 @@ import type { ActivityAttachmentStore, AttachmentView, CreateAttachmentOutcome, 
 import { MAX_FILES, MAX_INLINE_IMAGES } from '../../src/types/ActivityAttachment.ts';
 import { allowedTransitions, canTransition } from '../../src/helper/activityRules.ts';
 import { bandOf, SCORE_BANDS } from '../../src/helper/reportBands.ts';
+import { changeOrigin } from '../../src/helper/parentScope.ts';
+import { toHistoryEntry } from '../../src/helper/activityHistory.ts';
 import type { ManagerReportStore, ReportQuery } from '../../src/types/ManagerReport.ts';
 import type {
 	Activity, ActivityDraft, ActivityPublicStore, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, Displaced, FieldError, ListQuery,
 	ImportLookups, ManagerActivityStore, ManagerFaculty, ManagerImportConfirm, ManagerImportRow, ManagerImportSession, ManagerImportStore, ManagerLookupStore,
-	ManagerOrganization, ManagerScope, ActorScope, NoticeInput, SemesterRef, Session, StudentActivityDetail,
+	ManagerOrganization, ManagerScope, NoticeInput, SemesterRef, Session, StudentActivityDetail,
 	TransitionOutcome, UpdateInput, UpdateOutcome
 } from '../../src/types/ManagerActivity.ts';
 import { FakeAdminAccessStore } from './adminFakes.ts';
@@ -125,6 +127,24 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		this.audit.push({ actorUserId, entityType, entityId, action, reason, before, after, at: this.tick() });
 	}
 
+	/** Where a change comes from, as the repository reads it inside the writing transaction (D-099). */
+	origin(userId: string, activityId: string) {
+		const chain: { organizationId: string, name: string }[] = [];
+		for (let id: string | null | undefined = this.activities.get(activityId)?.organizationId; id; id = PARENT[id]) chain.push({ organizationId: id, name: ORGS[id]!.name });
+		const mine = this.members.filter(m => m.userId === userId && m.level !== null && !m.ended).map(m => ({ organizationId: m.orgId, name: ORGS[m.orgId]!.name, level: m.level! }));
+		return changeOrigin(mine, chain);
+	}
+
+	async history(activityId: string, page: number, limit: number) {
+		this.guard();
+		const all = this.audit.map((a, i) => ({ a, i })).filter(({ a }) => a.action !== 'access_denied'
+			&& ((a.entityType === 'Activity' && a.entityId === activityId) || (a.entityType === 'ActivityAnnouncement' && (a.after as any)?.activityId === activityId))).reverse();
+		return {
+			total: all.length,
+			items: all.slice((page - 1) * limit, page * limit).map(({ a, i }) => toHistoryEntry({ entryId: String(i + 1), occurredAt: a.at, action: a.action, reason: a.reason, actorName: `Name of ${a.actorUserId}`, before: (a.before ?? null) as any, after: (a.after ?? null) as any }))
+		};
+	}
+
 	/** The non-deleted inline images per activity; a test fills it (the attachment store itself comes with phase 11). */
 	inlineImages = new Map<string, Set<string>>();
 	async inlineImageIds(activityId: string) {
@@ -207,7 +227,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		this.applySessions(rec, draft.sessions ?? []);
 		this.activities.set(id, rec);
 		this.links.add(`${actorUserId}|${id}`);
-		this.log(actorUserId, 'Activity', id, 'activity.create', 'Draft created', undefined, { title: rec.title });
+		this.log(actorUserId, 'Activity', id, 'activity.create', 'Draft created', undefined, { title: rec.title, ...this.origin(actorUserId, id) });
 		return this.view(rec, actorUserId);
 	}
 
@@ -258,13 +278,13 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		const after = this.view(rec, viewer);
 		const changed = ['title', 'description', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'eligibility', 'sessions']
 			.filter(k => JSON.stringify((before as any)[k]) !== JSON.stringify((after as any)[k]));
-		this.log(viewer, 'Activity', rec.activityId, 'activity.update', 'Activity edited', Object.fromEntries(changed.map(k => [k, (before as any)[k]])), { ...Object.fromEntries(changed.map(k => [k, (after as any)[k]])), ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
-		if (displaced.length > 0) this.log(viewer, 'Activity', rec.activityId, 'activity.capacity_reduction_confirmed', 'Capacity reduced below the confirmed count', { capacity: before.capacity, confirmed }, { capacity, displaced });
+		this.log(viewer, 'Activity', rec.activityId, 'activity.update', 'Activity edited', Object.fromEntries(changed.map(k => [k, (before as any)[k]])), { ...Object.fromEntries(changed.map(k => [k, (after as any)[k]])), ...this.origin(viewer, rec.activityId) });
+		if (displaced.length > 0) this.log(viewer, 'Activity', rec.activityId, 'activity.capacity_reduction_confirmed', 'Capacity reduced below the confirmed count', { capacity: before.capacity, confirmed }, { capacity, displaced, ...this.origin(viewer, rec.activityId) });
 		const afterSchedule = JSON.stringify(rec.sessions.map(s => [s.startsAt, s.endsAt, s.location, s.accessMode, s.accessLink]));
 		return { kind: 'ok', activity: after, displaced, changed, scheduleChanged: beforeSchedule !== afterSchedule };
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome> {
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
 		this.guard();
 		const rec = this.activities.get(activityId);
 		if (!rec) return { kind: 'not_found' };
@@ -273,7 +293,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		const previous = rec.status;
 		rec.status = to; rec.version += 1; rec.updatedAt = this.tick();
 		if (to === 'published') rec.wasPublished = true;
-		this.log(actorUserId, 'Activity', activityId, to === 'published' ? 'activity.publish' : 'activity.transition', `Status ${previous} to ${to}`, { status: previous }, actorScope ? { status: to, actorScope } : { status: to });
+		this.log(actorUserId, 'Activity', activityId, to === 'published' ? 'activity.publish' : 'activity.transition', `Status ${previous} to ${to}`, { status: previous }, { status: to, ...this.origin(actorUserId, activityId) });
 		return { kind: 'ok', activity: this.view(rec, actorUserId), previous };
 	}
 
@@ -309,7 +329,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		this.guard();
 		const a = { announcementId: String(this.announcements.length + 1), activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), bodyDoc: input.bodyDoc ?? textToDoc(input.message.trim()), publishedAt: this.tick(), authorName: 'Test manager', author: input.actorUserId };
 		this.announcements.push(a);
-		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
+		this.log(input.actorUserId, 'ActivityAnnouncement', a.announcementId, 'announcement.publish', 'Announcement published', undefined, { activityId: input.activityId, title: a.title, ...this.origin(input.actorUserId, input.activityId) });
 		const { author: _a, ...rest } = a;
 		return rest;
 	}
@@ -528,10 +548,10 @@ export class AttachmentFake implements ActivityAttachmentStore {
 		};
 		this.attachments.push(a);
 		this.world.record(input.actorUserId, 'Activity', input.activityId, 'activity.attachment_upload', 'Attachment uploaded', undefined,
-			{ attachmentId: a.attachmentId, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, isInline: a.isInline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
+			{ attachmentId: a.attachmentId, fileName: a.fileName, mimeType: a.mimeType, sizeBytes: a.sizeBytes, isInline: a.isInline, ...this.world.origin(input.actorUserId, input.activityId) });
 		return { kind: 'ok', attachment: this.strip(a) };
 	}
-	async remove(input: { activityId: string, attachmentId: string, actorUserId: string, actorScope?: 'office-override' }): Promise<RemoveAttachmentOutcome> {
+	async remove(input: { activityId: string, attachmentId: string, actorUserId: string }): Promise<RemoveAttachmentOutcome> {
 		this.world.check();
 		const rec = this.world.activities.get(input.activityId);
 		if (!rec) return { kind: 'not_found' };
@@ -544,7 +564,7 @@ export class AttachmentFake implements ActivityAttachmentStore {
 			if (ann) return { kind: 'in_use', where: `the announcement "${ann.title}"` };
 		}
 		a.deleted = true;
-		this.world.record(input.actorUserId, 'Activity', input.activityId, 'activity.attachment_delete', 'Attachment deleted', { attachmentId: a.attachmentId, fileName: a.fileName, isInline: a.isInline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) });
+		this.world.record(input.actorUserId, 'Activity', input.activityId, 'activity.attachment_delete', 'Attachment deleted', { attachmentId: a.attachmentId, fileName: a.fileName, isInline: a.isInline }, this.world.origin(input.actorUserId, input.activityId));
 		return { kind: 'ok', storageKey: a.storageKey };
 	}
 }

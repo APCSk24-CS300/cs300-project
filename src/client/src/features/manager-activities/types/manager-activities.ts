@@ -14,6 +14,7 @@ export type ActivityEligibility = S["ActivityEligibility"];
 export type ManagerActivityInput = S["ManagerActivityInput"];
 export type ManagerActivityPatch = S["ManagerActivityPatch"];
 export type ActivityAnnouncement = S["ActivityAnnouncement"];
+export type ActivityHistoryEntry = S["ActivityHistoryEntry"];
 export type NotificationOutcome = S["NotificationOutcome"];
 export type ActivityAttachment = S["ActivityAttachment"];
 export type ManagerOrganization = S["ManagerOrganization"];

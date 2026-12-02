@@ -141,11 +141,11 @@ test('scope: a club manager is refused on another organization, a faculty manage
 	const office = await upload('ACT-1', 'MO', PDF(), { name: 'office.pdf' });
 	assert.equal(office.status, 201);
 	const entry = world.audit.find(a => a.action === 'activity.attachment_upload' && (a.after as any).fileName === 'office.pdf')!;
-	assert.equal((entry.after as any).actorScope, 'office-override');
+	assert.equal((entry.after as any).actorScope, 'office');
 	assert.ok(world.audit.some(a => a.action === 'access_denied' && a.actorUserId === 'MC'));
 	assert.equal((await json('DELETE', `/manager/activities/ACT-1/attachments/${office.body.data.attachmentId}`, 'MF')).status, 403);
 	assert.equal((await json('DELETE', `/manager/activities/ACT-1/attachments/${office.body.data.attachmentId}`, 'MO')).status, 204);
-	assert.equal(world.audit.find(a => a.action === 'activity.attachment_delete')!.before && ((world.audit.find(a => a.action === 'activity.attachment_delete')!.before as any).actorScope), 'office-override');
+	assert.equal((world.audit.find(a => a.action === 'activity.attachment_delete')!.after as any).actorScope, 'office');
 });
 
 test('status rule (D-077): upload and delete work on Draft, Published and Ongoing and give 409 INVALID_STATE on Completed and Cancelled', async () => {

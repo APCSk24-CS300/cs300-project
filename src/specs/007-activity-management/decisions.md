@@ -20,8 +20,9 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-02 | Release checks: access matrix completed, walk-through steps and sample file, PR description, requirement-to-test map, blocked tasks, timing script restored | D-090 | decisions.md (D-090), tasks.md, pr-notes.md, quickstart.md, samples/import-100-rows.csv, `src/db/README.md` | T131, T133, T134, T135 done; T070, T094, T132 blocked; T136 open | 3eea6cd |
 | 2026-12-02 | Refined rich-text editor and previews: single toolbar editor, wider allowlist, previews, HTML source, draft on first image | D-091 to D-095 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | Phase 14 added (T137 to T146) | 95518eb |
 | 2026-12-02 | Text alignment in the editor: paragraphs and headings, four values, server allowlist extended | D-096 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T147 to T150 added and done | 78c68f2 |
-| 2026-12-02 | Inline images keep their shape and can be aligned: aspect ratio fix, image alignment, pictures shown in the writing area | D-097 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T151 to T153 added and done | commit "fix(manager): keep inline image aspect ratio and add alignment" |
-| 2026-12-02 | Push before the gates, on the instruction of the developer | D-098 | decisions.md (D-098), pr-notes.md | No task changed | commit "fix(manager): keep inline image aspect ratio and add alignment" |
+| 2026-12-02 | Inline images keep their shape and can be aligned: aspect ratio fix, image alignment, pictures shown in the writing area | D-097 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T151 to T153 added and done | 1ee6c74 |
+| 2026-12-02 | Push before the gates, on the instruction of the developer | D-098 | decisions.md (D-098), pr-notes.md | No task changed | 1ee6c74 |
+| 2026-12-03 | Cross-scope edit history | D-099 to D-104 | spec.md (FR-056 to FR-059), plan.md, tasks.md (Phase 15), pr-notes.md | New read operation (contract 1.7.0); D-062 marker value replaced | commit "feat(manager): show cross-scope activity edit history" |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -562,3 +563,34 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Decision**: on 2026-12-02 the developer instructed in chat: "commit and push first, test for later commit". The image fix is committed and `feat/activity-management` is pushed without waiting.
 - **State at the push**: server tests 588 pass, 1 skipped; client eslint, `tsc --noEmit` and build pass. The last finished full client run passed 914 of 915; the failure (the cold load of the editor in `ActivityFormRichText.test.tsx`) has a test-setup fix that passes with its neighbour alone (16 of 16), and a new full run was still going. The browser walk-through (T070, T094, T132, T146) has not been done.
 - **Consequence**: the pushed branch is not verified as a release and should not be merged until the full run is green and the walk-through passes. Fixes go in later commits. Supabase was not touched; migrations 001 to 007 still need the team announcement of pr-notes section 1.
+
+## D-099 The parent-scope marker (supersedes D-062 as to the value of `actorScope`)
+- **Decision**: a change is a parent-scope change when the actor has no active scoped membership of the owning organization and the owning organization is below one of theirs. `actorScope` is `faculty` when a faculty membership lies above the owning organization (the nearest one wins), else `office` for an office membership. A direct membership of the owning organization always wins: no marker.
+- **Stored in** `AuditLog.after_values`, also for deletions: `actorScope` (parent changes only), `actorOrganizationId`, `actorOrganizationName`, `owningOrganizationId`, `owningOrganizationName`. The organizations are recorded on same-scope changes too, so that History can always say which organization acted. Names are copied at write time, so a later rename does not rewrite history.
+- **Covers**: create, import, edit, publish, lifecycle moves, confirmed capacity reduction, announcements, attachment upload and delete. The request names edit, publish, lifecycle and announcement; the others are changes of the same activity and would otherwise appear in History without their origin.
+- **Whether linked or not**: the marker follows the position in the organization tree, not the `ActivityManage` link. The old `office-override` value was written only without a link; old rows keep it and read as `office`, with the organization not recorded.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".
+
+## D-100 Reading the history
+- **Decision**: `GET /manager/activities/{activityId}/history`, permission `activity.manage`, the same scope rule as reading the activity (owning organization in scope, else 404); no `ActivityManage` link is needed to read. Newest first, paged (`page`, `limit`).
+- **Content**: every audited change of the activity and of its announcements. Refused attempts (`access_denied`) are not changes and are left out; they stay in the administration audit log.
+- **Fields**: who (name), organization, scope, when, action, reason and a list of changed fields with `before` and `after`. No user ids, e-mail addresses or storage keys are returned.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".
+
+## D-101 The child organization is not notified
+- **Decision**: notifying the owning organization of a parent-scope change is deferred to the next functional group (instruction of 2026-12-03). The marker already holds what such a notice would need.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".
+
+## D-102 The amendment ships on `feat/permission-model`
+- **Decision**: on instruction, this amendment of 007 is built on `feat/permission-model`, branched from `dev` at `ff1ca75`, together with spec 008. One `pr-notes.md` for the branch is kept in `src/specs/008-permission-model/`.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".
+
+## D-103 Two checks that already failed on the base commit
+- **Found**: on `ff1ca75`, before any change, the server suite ran 659 tests with 3 failures: two in `activityPublic.test.ts` expect 404 for `/activities/landing`, which the discovery group has since implemented; `profilePersistence.test.ts` cannot load because the client's `api-client.ts` now imports through the `@/` alias, which Node does not resolve.
+- **Decision**: repair both in the tests only, so that the server gate is meaningful: the two tests assert what 007 owns (the path is not read as an activity id), and `profilePersistence.test.ts` (a teammate's test) registers a resolver for the `@/` alias before it loads the client file. No application code changes. The second is listed in the pull request notes.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".
+
+## D-104 Client checks that already failed on the base commit
+- **Found**: on `ff1ca75` the client suite, run alone, had 959 passing and 12 failing tests in 6 files, also when only those files were run. Causes: (1) on Node 24, `fetch` refuses the `AbortSignal` of jsdom, so the activity discovery view always showed a load error in tests (5); (2) two mocks answer `GET /activities/{activityId}` and the registration one, listed first, answered 404 in the wrong envelope for activities only the manager mock holds (6); (3) one registration test still called `/manager/activities` for the list that moved to `/manager/registrations/activities` (1).
+- **Decision**: repair them with the smallest change, so that the client gate can pass: the test setup hands `fetch` a Node signal that follows the caller's one; the registration mock falls through for ids that only the manager mock holds; the stale path in the test is corrected. No application code outside mocks and test setup changes. The mock and the test belong to the registration and discovery groups and are listed in the pull request notes.
+- **Link**: Change log: 2026-12-03, "Cross-scope edit history".

@@ -178,7 +178,7 @@ test('edit: a member who is not linked is refused with 403 and the attempt is au
 	assert.equal(ok.status, 200);
 	const entry = world.audit.find(a => a.action === 'activity.update' && a.entityId === 'ACT-1')!;
 	assert.deepEqual(entry.before, { title: 'Open Day' });
-	assert.deepEqual(entry.after, { title: 'Open Day 2026' });
+	assert.deepEqual(entry.after, { title: 'Open Day 2026', actorOrganizationId: '1', actorOrganizationName: 'Faculty of Information Technology', owningOrganizationId: '1', owningOrganizationName: 'Faculty of Information Technology' });
 	assert.ok(entry.at && entry.actorUserId === 'M1');
 });
 

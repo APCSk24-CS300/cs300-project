@@ -889,7 +889,7 @@ export interface paths {
         head?: never;
         /**
          * Edit an activity
-         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         patch: operations["updateManagerActivity"];
         trace?: never;
@@ -905,7 +905,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an activity
-         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["publishManagerActivity"];
         delete?: never;
@@ -925,9 +925,29 @@ export interface paths {
         put?: never;
         /**
          * Move an activity to another lifecycle state
-         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["transitionManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the change history of an activity
+         * @description UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read, with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope, that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope. Organization names are those recorded at the time of the change and are null for changes recorded before this was stored. Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+         */
+        get: operations["listManagerActivityHistory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -949,7 +969,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an announcement
-         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["createManagerAnnouncement"];
         delete?: never;
@@ -969,7 +989,7 @@ export interface paths {
         put?: never;
         /**
          * Retry the notifications of an announcement
-         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["retryManagerAnnouncementNotifications"];
         delete?: never;
@@ -1213,7 +1233,7 @@ export interface paths {
         put?: never;
         /**
          * Upload an attachment to an activity
-         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
+         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
          */
         post: operations["uploadManagerAttachment"];
         delete?: never;
@@ -2486,6 +2506,43 @@ export interface components {
             title: string;
             message?: string;
             bodyDoc?: components["schemas"]["RichDocument"];
+        };
+        ActivityHistoryEntry: {
+            entryId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * @description The audit action, for example `activity.update` or `announcement.publish`.
+             * @example activity.update
+             */
+            action: string;
+            reason: string;
+            actorName: string | null;
+            /** @description The organization the actor acted for, as recorded with the change. */
+            actorOrganizationName: string | null;
+            owningOrganizationName: string | null;
+            /**
+             * @description Set only for a change made from a parent scope.
+             * @enum {string|null}
+             */
+            actorScope: "faculty" | "office" | null;
+            changes: components["schemas"]["ActivityHistoryChange"][];
+        };
+        ActivityHistoryChange: {
+            /** @example title */
+            field: string;
+            /** @description The value before the change, any JSON value; null when there was none. */
+            before: unknown;
+            /** @description The value after the change, any JSON value; null when there is none. */
+            after: unknown;
+        };
+        ActivityHistoryListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ActivityHistoryEntry"][];
+                pagination: components["schemas"]["Pagination"];
+            };
         };
         ActivityAnnouncementListResponse: {
             /** @example true */
@@ -5347,6 +5404,53 @@ export interface operations {
             };
             /** @description The If-Match header is required. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerActivityHistory: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description History retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityHistoryListResponse"];
+                };
+            };
+            /** @description Invalid `page` or `limit` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The history could not be read (`SERVICE_UNAVAILABLE`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

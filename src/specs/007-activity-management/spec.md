@@ -41,7 +41,8 @@
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
 | 2026-12-02 | Refined rich-text editor and previews: underline, strikethrough, eight text colours, heading 1 and horizontal rule allowed; description and page previews; read-only HTML source; the first image saves a draft. | D-091 to D-095 | spec.md (Change Log; Edge Cases; FR-021 changed; FR-028, FR-029 added); decisions.md; plan.md; tasks.md; samples/rich-doc-cases.json | T137 to T146 added and done; browser checks join the walk-through | 95518eb |
 | 2026-12-02 | Text alignment in the editor: paragraphs and headings may be aligned left, center, right or justified. | D-096 | spec.md (Change Log; FR-021 changed); decisions.md; plan.md; tasks.md; samples/rich-doc-cases.json | T147 to T150 | 78c68f2 |
-| 2026-12-02 | Inline images keep their shape and can be aligned. | D-097 | spec.md (Change Log; FR-021 changed); decisions.md; plan.md; tasks.md; samples/rich-doc-cases.json | T151 to T153 | commit "fix(manager): keep inline image aspect ratio and add alignment" |
+| 2026-12-02 | Inline images keep their shape and can be aligned. | D-097 | spec.md (Change Log; FR-021 changed); decisions.md; plan.md; tasks.md; samples/rich-doc-cases.json | T151 to T153 | 1ee6c74 |
+| 2026-12-03 | Amendment, shipped on `feat/permission-model`: parent-scope changes are marked in the audit trail and shown in a new History tab; notifying the child organization is deferred. | D-099 to D-104 | spec.md (Change Log; FR-056 to FR-059; API Gaps note); plan.md; tasks.md (Phase 15, T154 to T161); decisions.md; pr-notes.md; contract 1.7.0 | New tasks T154 to T161; one new read operation; no migration | commit "feat(manager): show cross-scope activity edit history" |
 
 ## Overview
 
@@ -220,6 +221,10 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - **FR-027**: Images used inside rich text MUST be marked inline and listed apart from the downloadable files on the manager and student pages.
 - **FR-028**: The description editor MUST be one component with one toolbar offering only what FR-021 accepts, show the state of the selection, work with the keyboard, and keep the typed text when a paste is stripped or a link is refused. On the create form the first image MUST save a draft (D-094).
 - **FR-029**: A manager MUST be able to preview the unsaved description, the whole activity page as a student would read it, and the read-only HTML source, without anything being saved, sent or audited (D-093, D-095).
+- **FR-056** (amendment of 2026-12-03, ships on `feat/permission-model`): Every audit row of a manager's change to an activity (create, import, edit, publish, lifecycle move, confirmed capacity reduction, announcement, attachment upload and delete) MUST record the actor's organization and the owning organization. When the owning organization is below the actor's own organization, the row MUST also carry `actorScope` `faculty` or `office` (D-099).
+- **FR-057**: The manager's activity page MUST have a History tab that lists every recorded change, newest first, with who made it, from which organization, when, and the values of the changed fields before and after. A change made from a parent scope MUST show a badge "Edited by <organization>"; a change from the activity's own scope MUST NOT (D-100).
+- **FR-058**: A manager whose scope contains the owning organization, a club manager included, MUST be able to read the whole history of the activity, parent-scope changes included. Outside the scope the activity and its history MUST answer 404 (D-100).
+- **FR-059** (deferred): Notifying the child organization of a parent-scope change is NOT part of this feature; it is deferred to the next functional group (D-101).
 
 **UC-19 Announcements**
 
@@ -314,6 +319,7 @@ The contract (v1.4.0) has **no** operation for any of this feature: no manager a
 | API-GAP-ACT-08 | UC-18, UC-19 | Rich content: `descriptionDoc` and `bodyDoc` on activity and announcement operations. **Planned operation in contract 1.6.0** (D-046, D-060), no longer an open gap |
 | API-GAP-ACT-09 | UC-18 | Attachments: manager list, upload, read, delete; student download. **Planned operations in contract 1.6.0** (D-050 to D-052, D-060), no longer an open gap |
 | API-GAP-ACT-10 | UC-18, UC-20, UC-29 | Scope hierarchy: scope fields on `GET /manager/organizations`; implement the existing admin membership operations with a scope level. **Planned in contract 1.6.0** (D-053 to D-059), no longer an open gap |
+| API-GAP-ACT-11 | FR-057, FR-058 | Read of an activity's change history. **Planned operation in contract 1.7.0**: `GET /manager/activities/{activityId}/history` (D-100) |
 
 ## Delivery Notes (for the PR description and team demo)
 

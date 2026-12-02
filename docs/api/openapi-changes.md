@@ -320,3 +320,13 @@ Notes on the registration operations added to `openapi.yaml` (tag `Activity Regi
 ## API-GAP-DISC-01 — Activity Discovery integration
 
 `GET /activities` combines UC-04 filters and accent-insensitive text search for Students and Activity Managers. `GET /activities/{activityId}` is one shared response with Activity Registration; its registration fields and mutations remain authoritative. `POST|DELETE /activities/{activityId}/follow` are student-only, idempotent, and do not reserve a place. The additive `src/db/activity_discovery_schema.sql` migration grants `activity.discovery.read` to both read roles and adds topic, year eligibility and session access fields. UC-17 event producers use current `ActivityFollow` membership via `ActivityDiscoveryRepository.followerIds(activityId)`; notification creation and delivery remain with UC-17. All implemented responses use `ServiceResponse`, with filter errors in `payload.data.details[]`.
+
+## Version 1.7.0 — change history of an activity (007 amendment, D-099, D-100)
+
+| Field | Value |
+|---|---|
+| Version | 1.6.0 to 1.7.0 |
+| Status | `accepted`, applied in 1.7.0 |
+
+- **New operation** `GET /manager/activities/{activityId}/history` (permission `activity.manage`, scope as for reading the activity); schemas `ActivityHistoryEntry`, `ActivityHistoryChange`, `ActivityHistoryListResponse`.
+- **Audit marker**: the descriptions of the manager writes no longer promise `actorScope: office-override`. A change from a parent scope is now recorded with `actorScope` `faculty` or `office` and the organizations. No request or response body of an existing operation changes.

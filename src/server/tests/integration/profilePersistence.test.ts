@@ -1,7 +1,13 @@
 import AuthRoute from '../../src/routes/AuthRoute.ts';
 import DbConnection from '../../src/connections/db.ts';
-import { api } from '../../../client/src/libs/api-client.ts';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+
+// The client's API client imports through the `@/` alias of the client build, which Node does not know: resolve it for this test.
+registerHooks({
+	resolve: (specifier, context, next) => next(specifier.startsWith('@/') ? new URL(`../../../client/src/${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context)
+});
+const { api } = await import('../../../client/src/libs/api-client.ts');
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';

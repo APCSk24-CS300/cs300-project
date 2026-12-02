@@ -82,6 +82,7 @@ export type OperationName =
   | "saveManagerActivity"
   | "publishManagerActivity"
   | "transitionManagerActivity"
+  | "listManagerHistory"
   | "listAnnouncements"
   | "publishAnnouncement"
   | "viewManagerReport"

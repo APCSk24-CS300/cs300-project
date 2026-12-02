@@ -33,7 +33,8 @@
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
 | 2026-12-02 | Refined rich-text editor and previews: no new package; new components `ToolMenu`, `RenderBoundary`, `RichTextSource`, `DescriptionField`, `ActivityDetailLayout`; manager form first-load JS +2.3 to +2.8 KB gzip, lazy editor chunk +2.1 KB | D-091 to D-095 | plan.md (Change Log) | Phase 14 in tasks.md | 95518eb |
 | 2026-12-02 | Text alignment in the editor: server allowlist and one client module; no new package; manager form routes +189 bytes gzip, lazy editor chunk +758 | D-096 | plan.md (Change Log) | T147 to T150 | 78c68f2 |
-| 2026-12-02 | Inline images keep their shape and can be aligned: no new package; lazy editor chunk +3804 bytes gzip (React node view) | D-097 | plan.md (Change Log) | T151 to T153 | commit "fix(manager): keep inline image aspect ratio and add alignment" |
+| 2026-12-02 | Inline images keep their shape and can be aligned: no new package; lazy editor chunk +3804 bytes gzip (React node view) | D-097 | plan.md (Change Log) | T151 to T153 | 1ee6c74 |
+| 2026-12-03 | Cross-scope edit history (ships on `feat/permission-model`): the marker is derived on the server from the memberships and the organization tree at write time and stored inside `AuditLog.after_values`; one new read operation (contract 1.7.0); no migration, no new package. | D-099 to D-104 | plan.md (Change Log; Amendment of 2026-12-03) | Phase 15 | commit "feat(manager): show cross-scope activity edit history" |
 
 ## Summary
 
@@ -277,3 +278,13 @@ src/client/src/
 ## Complexity Tracking
 
 No constitution violations. Judgment calls are recorded in `decisions.md` instead of being hidden here: D-007 student read, D-008 notice transactions, D-009 capacity reduction without a waiting list, D-012 scope change, D-013 import row shape, D-014 manager import and export routes (amended by D-015), D-015 to D-027 analysis remediation.
+
+## Amendment of 2026-12-03: cross-scope edit history (FR-056 to FR-059)
+
+Ships on `feat/permission-model`, branched from `dev` at `ff1ca75`.
+
+- **Server**: a pure helper decides the marker from the actor's active scoped memberships and the chain of organizations above the owning one (`helper/parentScope.ts`). The repositories read it inside the transaction that writes (`repositories/ChangeOriginQuery.ts`) and put it into the audit row, so the import and every other writer are covered. The history is read from `AuditLog` (`Activity` rows of the activity and `ActivityAnnouncement` rows that name it); refused attempts are left out.
+- **Client**: a History tab on the activity page, through the existing manager services and `useAsyncResource`; the mock handlers record the same rows.
+- **Database**: nothing new. Rows written before this change carry no organization and are shown as "Organization not recorded"; the older value `office-override` reads as `office`.
+- **Constitution**: contract first (I, II); one API client and services returning domain types (C-I, C-II); mock and real switched by configuration only.
+- **Overlap**: the administration audit log shows the same rows and now shows the extra marker keys inside the after values.

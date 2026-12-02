@@ -6,10 +6,12 @@ export const metadata = { title: "Activity | myHCMUS" };
 export default async function PublicActivityPage({ params }: { params: Promise<{ activityId: string }> }) {
   const { activityId } = await params;
   return (
-    <ActivityRegistrationView
-      activityId={decodeURIComponent(activityId)}
-      backHref="/"
-      unavailableFallback
-    />
+    <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+      <ActivityRegistrationView
+        activityId={decodeURIComponent(activityId)}
+        backHref="/"
+        unavailableFallback
+      />
+    </main>
   );
 }

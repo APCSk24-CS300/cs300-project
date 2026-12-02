@@ -68,9 +68,17 @@ export type OperationName =
   | "getProfile"
   | "updateProfile"
   | "uploadAvatar"
-  | "removeAvatar";
+  | "removeAvatar"
+  | "aiChat";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
-export type OperationId = OperationName | `${OperationName}:network` | "uploadAvatar:conflict" | "removeAvatar:conflict";
+/** `aiChat:rate-limited` / `aiChat:unavailable` = the BE's 429 (10 per minute) and 503 (AI down or out of quota). */
+export type OperationId =
+  | OperationName
+  | `${OperationName}:network`
+  | "uploadAvatar:conflict"
+  | "removeAvatar:conflict"
+  | "aiChat:rate-limited"
+  | "aiChat:unavailable";
 
 export interface MockDb {
   version: 1;

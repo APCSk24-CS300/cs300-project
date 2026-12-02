@@ -34,6 +34,9 @@ import { ProfileController } from './controllers/ProfileController.ts';
 import { PasswordController } from './controllers/PasswordController.ts';
 import DbConnection from './connections/db.ts';
 import { getAiPool } from './connections/aiDb.ts';
+import { ToolRegistry } from './ai/tools/ToolRegistry.ts';
+import { AiToolViewsRepository } from './repositories/AiToolViewsRepository.ts';
+import type { ToolDataStore } from './repositories/AiToolViewsRepository.ts';
 import type { ServiceLinkStore } from './types/ServiceLink.ts';
 import { ServiceLinkRepository } from './repositories/ServiceLinkRepository.ts';
 import { HubService } from './services/HubService.ts';
@@ -71,6 +74,7 @@ export interface AppOptions {
 	identityStore?: IdentityStore,       // tests pass fakes for these three;
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
+	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
 	activityDiscoveryStore?: ActivityDiscoveryStore,
@@ -92,7 +96,8 @@ export function createApp(options: AppOptions = {}) {
 	const gateway = new AIGateway({
 		llm,
 		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
-		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()))
+		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()))
 	});
 	const aiController = new AIController(new AIService(gateway));
 	const profileController = new ProfileController(new ProfileService(
@@ -118,7 +123,9 @@ export function createApp(options: AppOptions = {}) {
 	))));
 	app.use('/api/auth', createSessionRoute(DbConnection.pool));
 	app.use('/api/auth', AuthRoute);
-	app.use('/api/ai', createAIRoute(aiController, {
+	// One router (and one rate limiter) on both paths: /api/v1/ai is the versioned base the web client's
+	// /api/backend forwarder reaches (client specs/007 issue #6); /api/ai stays for existing callers.
+	app.use(['/api/v1/ai', '/api/ai'], createAIRoute(aiController, {
 		rateLimit: createRateLimiter(PROMPT_LIMIT, PROMPT_WINDOW_MS),
 		loadIdentity: createLoadIdentity(identityStore),
 		requirePermission

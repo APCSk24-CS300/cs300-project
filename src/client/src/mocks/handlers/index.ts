@@ -1,4 +1,5 @@
 import { adminUserHandlers } from "@/mocks/handlers/admin-users";
+import { aiHandlers } from "@/mocks/handlers/ai";
 import { authHandlers } from "@/mocks/handlers/auth";
 import { activityDiscoveryHandlers } from "@/mocks/handlers/activity-discovery";
 import { hubHandlers } from "@/mocks/handlers/hub";
@@ -14,5 +15,6 @@ export const handlers = [
   ...adminUserHandlers,
   ...referenceHandlers,
   ...hubHandlers,
+  ...aiHandlers,
   ...registrationHandlers,
 ];

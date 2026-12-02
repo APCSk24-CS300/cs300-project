@@ -17,6 +17,10 @@ export const HUB_PERMISSIONS: MockPermission[] = [
   { id: "perm-hub-manage", code: HUB_MANAGE, description: "Add, edit, deactivate and reactivate university service links" },
 ];
 
+/** AI assistant permission (src/db/ai_schema.sql id 900): students and managers. */
+export const AI_CHAT = "ai.chat";
+export const AI_PERMISSION: MockPermission = { id: "perm-ai-chat", code: AI_CHAT, description: "Use the AI assistant" };
+
 /**
  * The six agreed HCMUS links plus the inactive university website, as a fresh database has them
  * (src/db/hub_schema.sql + seed.sql; spec 004 FR-018).
@@ -79,6 +83,22 @@ export function migrateProfile(db: MockDb): boolean {
     }
   }
   return changed;
+}
+
+/**
+ * Adds the `ai.chat` permission (UC-06) to a store written before it, granted to students and managers
+ * as ai_schema.sql does. Runs once: a store that already knows the permission is left alone.
+ */
+export function migrateAi(db: MockDb): boolean {
+  if (db.permissions.some((p) => p.code === AI_CHAT)) {
+    return false;
+  }
+  db.permissions.push({ ...AI_PERMISSION });
+  for (const roleId of ["role-student", "role-manager"]) {
+    const current = (db.rolePermissions[roleId] ??= []);
+    if (!current.includes(AI_CHAT)) current.push(AI_CHAT);
+  }
+  return true;
 }
 
 function user(
@@ -192,10 +212,11 @@ export function createSeed(): MockDb {
       { id: "perm-reports-view", code: "reports.view", description: "View system reports" },
       { id: "perm-role-manage", code: "role.manage", description: "Manage user accounts and roles" },
       ...HUB_PERMISSIONS,
+      AI_PERMISSION,
     ],
     rolePermissions: {
-      "role-student": ["registration.create", "appeal.submit", HUB_READ],
-      "role-manager": ["activity.manage", "registration.review", "attendance.record", "score.submit", "appeal.review", HUB_READ],
+      "role-student": ["registration.create", "appeal.submit", HUB_READ, AI_CHAT],
+      "role-manager": ["activity.manage", "registration.review", "attendance.record", "score.submit", "appeal.review", HUB_READ, AI_CHAT],
       "role-administrator": ["role.manage", "criteria.manage", "reports.view", "score.adjust", HUB_READ, HUB_MANAGE],
     },
     issuedTokens: {},

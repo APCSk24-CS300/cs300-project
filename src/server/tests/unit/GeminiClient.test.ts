@@ -106,3 +106,37 @@ test('missing usageMetadata leaves usage undefined', async () => {
 	const c = client(async () => jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'Hi' }] } }] }));
 	assert.equal((await c.generate(turns, 'S')).usage, undefined);
 });
+
+test('tools: sends declarations, returns tool calls with the raw model turn', async () => {
+	let body: any;
+	const modelTurn = { role: 'model', parts: [{ functionCall: { name: 'search_activities', args: { query: 'green' } }, thoughtSignature: 'sig' }] };
+	const c = client(async (_u, i: any) => {
+		body = JSON.parse(i.body);
+		return jsonResponse(200, { candidates: [{ content: modelTurn }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 5 } });
+	});
+	const decl = { name: 'search_activities', description: 'd', parameters: { type: 'OBJECT', properties: {} } };
+	const r = await c.generate(turns, 'S', { declarations: [decl], exchanges: [] });
+	assert.deepEqual(body.tools, [{ functionDeclarations: [decl] }]);
+	assert.deepEqual(r.toolCalls, [{ name: 'search_activities', args: { query: 'green' } }]);
+	assert.equal(r.text, '');
+	assert.deepEqual(r.modelTurn, modelTurn);
+	assert.deepEqual(r.usage, { inputTokens: 50, outputTokens: 5 });
+});
+
+test('tools: replays earlier rounds as the model turn then functionResponse parts', async () => {
+	let body: any;
+	const c = client(async (_u, i: any) => {
+		body = JSON.parse(i.body);
+		return jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'Green Summer is open.' }] } }] });
+	});
+	const modelTurn = { role: 'model', parts: [{ functionCall: { name: 'search_activities', args: {} }, thoughtSignature: 'sig' }] };
+	const r = await c.generate(turns, 'S', {
+		declarations: [],
+		exchanges: [{ modelTurn, calls: [{ name: 'search_activities', args: {} }], results: [{ rows: [], count: 0 }] }]
+	});
+	assert.equal(r.text, 'Green Summer is open.');
+	assert.equal(body.tools, undefined);                       // no declarations: the model must answer in text
+	assert.equal(body.contents.length, turns.length + 2);
+	assert.deepEqual(body.contents[3], modelTurn);             // replayed as received (keeps the thought signature)
+	assert.deepEqual(body.contents[4], { role: 'user', parts: [{ functionResponse: { name: 'search_activities', response: { rows: [], count: 0 } } }] });
+});

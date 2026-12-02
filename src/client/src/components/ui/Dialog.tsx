@@ -47,15 +47,15 @@ export function Dialog({ open, title, description, children, onClose, className 
         onClose();
       }}
       className={cn(
-        "m-auto w-[min(92vw,36rem)] rounded-card bg-surface p-6 text-text shadow-card backdrop:bg-overlay/40",
+        "m-auto w-[min(92vw,36rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/40 sm:p-7",
         className,
       )}
     >
-      <h2 id={titleId} className="text-lg font-semibold text-heading">
+      <h2 id={titleId} className="text-xl font-semibold text-heading">
         {title}
       </h2>
       {description ? (
-        <p id={descriptionId} className="mt-1 text-sm text-text-muted">
+        <p id={descriptionId} className="mt-1.5 text-sm text-text-muted">
           {description}
         </p>
       ) : null}

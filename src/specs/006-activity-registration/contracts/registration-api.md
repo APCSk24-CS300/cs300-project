@@ -50,7 +50,7 @@ Check order on every route: method (405) → token (401) → permission (403) �
 
 | Method | Path | Use case | Success |
 |---|---|---|---|
-| GET | `/manager/activities` | UC-14 step 1 | 200 `ManagedActivity[]` (assigned activities only) |
+| GET | `/manager/registrations/activities` | UC-14 step 1 | 200 `ManagedActivity[]` (assigned activities only) |
 | GET | `/manager/activities/{activityId}/registrations?status=&facultyId=&enrollmentYear=&q=` | UC-14 steps 2–4 | 200 `ActivityRegistrationList` |
 | POST | `/manager/registrations/{registrationId}/cancel` | UC-14 A10 | 200 `ManagerCancelResult` |
 

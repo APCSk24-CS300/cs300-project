@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { NavItemIcon } from "@/components/icons/NavIcons";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ROLE_LABEL } from "@/libs/roles";
 import { useAdminDashboardData } from "@/features/dashboard/hooks/useAdminDashboardData";
 
@@ -164,14 +164,12 @@ export function AdminInsightsSection() {
                     <p className="truncate text-[15px] font-semibold text-heading">{account.fullName}</p>
                     <p className="truncate text-sm text-text-muted">{account.email}</p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
+                  <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+                    <span className="whitespace-nowrap rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
                       {account.role ? ROLE_LABEL[account.role] : "Unassigned"}
                     </span>
-                    <Badge tone={account.status === "active" ? "success" : "neutral"} withDot>
-                      {account.status === "active" ? "Active" : "Inactive"}
-                    </Badge>
-                    <span className="hidden text-[13px] text-text-muted tabular-nums sm:inline">
+                    <StatusBadge status={account.status} className="whitespace-nowrap" />
+                    <span className="hidden whitespace-nowrap text-right text-[13px] text-text-muted tabular-nums sm:inline">
                       {dateFormat.format(account.createdAt)}
                     </span>
                   </div>

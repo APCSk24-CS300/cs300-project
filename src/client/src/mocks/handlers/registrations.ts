@@ -413,7 +413,7 @@ export const registrationHandlers = [
     }),
   )),
 
-  http.get(apiUrl("/manager/activities"), requirePermission(REGISTRATION_REVIEW, async (_info, { user }) => {
+  http.get(apiUrl("/manager/registrations/activities"), requirePermission(REGISTRATION_REVIEW, async (_info, { user }) => {
     const rdb = readRegistrationDb();
     const list = rdb.activities
       .filter((a) => a.managerIds.includes(user.id) && a.status !== "draft")

@@ -70,7 +70,7 @@ export class SessionService {
 		return {
 			kind: 'ok',
 			context: {
-				user: { ...profile, role, status: 'active', mustChangePassword: false },
+				user: { ...profile, role, status: 'active', mustChangePassword: context.mustChangePassword === true },
 				permissions: context.permissions,
 				activeOrganizationMemberships: [],
 				activeActivityAssignments: []

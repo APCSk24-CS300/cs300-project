@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import { ForbiddenView } from "@/components/layout/ForbiddenView";
+import { Button } from "@/components/ui/Button";
+import { DataTable, type Column } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FormField } from "@/components/ui/FormField";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { Pagination } from "@/components/ui/Pagination";
+import { Select } from "@/components/ui/Select";
+import { useOrganizations } from "@/features/admin-lookups/hooks/useLookups";
+import { organizationLabel } from "@/features/admin-lookups/types/admin-lookups";
+import { AssignManagerDialog } from "@/features/admin-organizations/components/AssignManagerDialog";
+import { EndMembershipDialog } from "@/features/admin-organizations/components/EndMembershipDialog";
+import { useOrganizationMembers } from "@/features/admin-organizations/hooks/useOrganizationMembers";
+import type { OrganizationMember } from "@/features/admin-organizations/types/admin-organizations";
+import { toUserMessage } from "@/libs/error-messages";
+
+const date = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
+
+/**
+ * Organization managers (UC-29, spec 007 D-053, D-054): pick an organization, see who manages it and at which level, assign a manager and end a
+ * membership. The organization's parent is shown as read-only text (D-083): nothing here changes the tree.
+ */
+export function OrganizationManagersView() {
+  const organizations = useOrganizations();
+  const [chosen, setChosen] = useState("");
+  const [includeEnded, setIncludeEnded] = useState(false);
+  const [page, setPage] = useState(1);
+  const [assignKey, setAssignKey] = useState(0);
+  const [assigning, setAssigning] = useState(false);
+  const [ending, setEnding] = useState<OrganizationMember | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const all = organizations.data ?? [];
+  const organizationId = chosen || all[0]?.id || "";
+  const organization = all.find((o) => o.id === organizationId);
+  const parent = organization?.parentOrganizationId ? all.find((o) => o.id === organization.parentOrganizationId) : undefined;
+  const members = useOrganizationMembers(organizationId, includeEnded, page);
+
+  if (organizations.status === "forbidden" || members.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
+  if (organizations.status === "loading") return <LoadingState label="Loading organizations" />;
+  if (organizations.status === "error") {
+    return <ErrorState title="The organizations could not be loaded" description={toUserMessage(organizations.error, "load")} onRetry={organizations.retry} />;
+  }
+  if (all.length === 0) return <EmptyState title="No organizations" description="There are no organizations to assign managers to." />;
+
+  const columns: Column<OrganizationMember>[] = [
+    { key: "name", header: "Manager", cell: (m) => <span className="font-semibold text-heading">{m.userFullName}</span> },
+    { key: "responsibility", header: "Responsibility", cell: (m) => m.responsibility },
+    { key: "level", header: "Scope level", className: "whitespace-nowrap", cell: (m) => m.scopeLevel ?? "none" },
+    { key: "from", header: "From", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (m) => date(m.startsAt) },
+    { key: "status", header: "Status", className: "whitespace-nowrap", cell: (m) => (m.isActive ? "Active" : `Ended ${date(m.endsAt ?? "")}`) },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right whitespace-nowrap",
+      cell: (m) =>
+        m.isActive ? (
+          <Button variant="outline" size="sm" onClick={() => setEnding(m)} aria-label={`End the membership of ${m.userFullName}`}>
+            End
+          </Button>
+        ) : null,
+    },
+  ];
+
+  const data = members.data;
+  return (
+    <section aria-label="Organization managers" className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:items-end">
+        <FormField label="Organization" size="comfortable" hideRequirementBadge>
+          <Select
+            value={organizationId}
+            onChange={(e) => {
+              setChosen(e.target.value);
+              setPage(1);
+              setNotice(null);
+            }}
+            options={all.map((o) => ({ value: o.id, label: organizationLabel(o) }))}
+          />
+        </FormField>
+        <label className="flex items-center gap-2 pb-3 text-sm text-text">
+          <input type="checkbox" checked={includeEnded} onChange={(e) => { setIncludeEnded(e.target.checked); setPage(1); }} />
+          Show ended memberships
+        </label>
+      </div>
+      <p data-testid="organization-parent" className="text-sm text-text-muted">
+        Parent organization: <span className="font-medium text-text">{organization?.parentOrganizationId ? (parent?.name ?? `#${organization.parentOrganizationId}`) : "none (top of the tree)"}</span>
+      </p>
+      {notice ? (
+        <p role="status" className="text-sm font-medium text-success">
+          {notice}
+        </p>
+      ) : null}
+      <div>
+        <Button
+          onClick={() => {
+            setAssignKey((n) => n + 1);
+            setAssigning(true);
+          }}
+        >
+          Assign a manager
+        </Button>
+      </div>
+      <DataTable
+        caption="Managers of the organization"
+        columns={columns}
+        rows={data?.items ?? []}
+        rowKey={(m) => m.membershipId}
+        loading={members.status === "loading"}
+        error={members.status === "error" ? <ErrorState className="min-h-0 border-0" title="The managers could not be loaded" description={toUserMessage(members.error, "load")} onRetry={members.retry} /> : undefined}
+        empty={<EmptyState className="min-h-0 border-0" title="No managers yet" description="Assign a manager to give them this organization's scope." />}
+      />
+      {data && data.totalPages > 1 ? <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} /> : null}
+
+      {organization ? (
+        <AssignManagerDialog
+          key={assignKey}
+          open={assigning}
+          organization={organization}
+          onClose={() => setAssigning(false)}
+          onAssigned={() => {
+            setAssigning(false);
+            setNotice("Manager assigned. They have this scope from their next request.");
+            setPage(1);
+            members.retry();
+          }}
+        />
+      ) : null}
+      <EndMembershipDialog
+        key={ending?.membershipId ?? "none"}
+        organizationId={organizationId}
+        member={ending}
+        onClose={() => setEnding(null)}
+        onEnded={() => {
+          setEnding(null);
+          setNotice("Membership ended. The person loses this scope from their next request.");
+          members.retry();
+        }}
+      />
+    </section>
+  );
+}

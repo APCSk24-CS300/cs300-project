@@ -1,6 +1,6 @@
 /** Text of the University Services Hub (kept in one place so it can be translated later, UC-08). */
 export const HUB_CONTENT = {
-  title: "University Services",
+  title: "University Links",
   description: "Quick links to HCMUS systems. They open in a new tab; myHCMUS does not share your data with them.",
   accessLabel: "Access",
   externalLinkLabel: "opens in a new tab",

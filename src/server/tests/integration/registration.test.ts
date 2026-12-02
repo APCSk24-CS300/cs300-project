@@ -80,7 +80,7 @@ test('every route needs a token and the right permission', async () => {
 	assert.equal((await call('GET', '/registrations/me', { headers: { Authorization: 'Bearer nope' } })).status, 401);
 	assert.equal((await call('GET', '/activities/open', { headers: auth('manager') })).status, 403);
 	assert.equal((await call('POST', '/activities/ACT001/registrations', { headers: json('admin'), body: {} })).status, 403);
-	assert.equal((await call('GET', '/manager/activities', { headers: auth('student') })).status, 403);
+	assert.equal((await call('GET', '/manager/registrations/activities', { headers: auth('student') })).status, 403);
 	assert.equal(store.registrations.length, 0);
 });
 
@@ -231,7 +231,7 @@ test('manager lists assigned activities and filtered registrations; other activi
 	await call('POST', '/activities/ACT001/registrations', { headers: json('student'), body: {} });
 	await call('POST', '/activities/ACT001/registrations', { headers: json('student3'), body: {} });
 
-	const activities = await call('GET', '/manager/activities', { headers: auth('manager') });
+	const activities = await call('GET', '/manager/registrations/activities', { headers: auth('manager') });
 	assert.deepEqual(activities.data.map((a: any) => a.id).sort(), ['ACT001', 'ACT002']);
 	assert.equal((await call('GET', '/manager/activities/ACT003/registrations', { headers: auth('manager') })).status, 403);
 	assert.equal((await call('GET', '/manager/activities/NOPE/registrations', { headers: auth('manager') })).status, 404);

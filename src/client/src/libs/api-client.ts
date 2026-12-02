@@ -31,6 +31,20 @@ export type ApiErrorCode =
   | "POLICY_VERSION_IMMUTABLE"
   | "IMPORT_EXPIRED"
   | "PRECONDITION_FAILED"
+  | "SELF_PROTECTION"
+  | "LAST_ADMINISTRATOR"
+  | "CATEGORY_IN_USE"
+  // manager activities, announcements, import and export (spec 007)
+  | "NOT_PUBLISHABLE"
+  | "INVALID_TRANSITION"
+  | "CAPACITY_CONFIRMATION_REQUIRED"
+  | "ACTIVITY_CLOSED"
+  | "ACTIVITY_UNAVAILABLE"
+  | "ALREADY_CONFIRMED"
+  | "ATTACHMENT_LIMIT"
+  | "ATTACHMENT_IN_USE"
+  | "FILE_TOO_LARGE"
+  | "EXPORT_FAILED"
   | "INTERNAL_ERROR"
   // gaps (openapi-gaps.ts)
   | "INVALID_CREDENTIALS"
@@ -50,6 +64,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number;
   /** Raw field problems as sent (`errors[]` or the hub's `payload.data.details[]`), incl. per-field codes. */
   readonly details: ReadonlyArray<{ field: string; code?: string; message: string }>;
+  /** The parsed error body, for the members a code carries (counts, the allowed states, the latest copy; spec 007). */
+  readonly body: Record<string, unknown>;
 
   constructor(init: {
     status: number;
@@ -58,6 +74,7 @@ export class ApiError extends Error {
     fieldErrors?: Record<string, string>;
     retryAfterSeconds?: number;
     details?: ReadonlyArray<{ field: string; code?: string; message: string }>;
+    body?: Record<string, unknown>;
   }) {
     super(init.message ?? init.code);
     this.name = "ApiError";
@@ -66,6 +83,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.details = init.details ?? [];
+    this.body = init.body ?? {};
   }
 }
 
@@ -98,6 +116,9 @@ const KNOWN_CODES = new Set<string>([
   "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION_FAILED",
   "CURRENT_PASSWORD_INCORRECT", "UNSUPPORTED_FILE", "DUPLICATE_VALUE", "INVALID_STATE",
   "ROLE_POLICY_VIOLATION", "POLICY_VERSION_IMMUTABLE", "IMPORT_EXPIRED", "PRECONDITION_FAILED",
+  "SELF_PROTECTION", "LAST_ADMINISTRATOR", "CATEGORY_IN_USE",
+  "NOT_PUBLISHABLE", "INVALID_TRANSITION", "CAPACITY_CONFIRMATION_REQUIRED", "ACTIVITY_CLOSED", "ACTIVITY_UNAVAILABLE",
+  "ALREADY_CONFIRMED", "EXPORT_FAILED",
   "INTERNAL_ERROR",
   "INVALID_CREDENTIALS", "ACCOUNT_DISABLED", "ACCOUNT_LOCKED", "ROLE_MISSING",
   "PASSWORD_CHANGE_REQUIRED", "SERVICE_UNAVAILABLE",
@@ -183,6 +204,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     message,
     fieldErrors,
     details,
+    body: typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {},
     retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : undefined,
   });
 }

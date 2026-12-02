@@ -1,12 +1,16 @@
 import { isRoleCode, type RoleCode } from "@/libs/roles";
 import type {
   AdminUserDTO,
+  PermissionDTO,
   CreateUserRequestWithPassword,
   FacultySummaryDTO,
   RolePermissionsResponseDTO,
   UserListResponseDTO,
 } from "@/features/admin-users/types/admin-users.dto";
 import type {
+  AccountDetails,
+  PermissionOption,
+  RolePermissionSet,
   AccountPage,
   AccountSummary,
   Faculty,
@@ -23,6 +27,17 @@ export function toAccountSummary(dto: AdminUserDTO): AccountSummary {
     status: dto.status === "inactive" ? "inactive" : "active",
     studentNumber: dto.studentNumber ?? null,
     createdAt: new Date(dto.createdAt ?? 0),
+  };
+}
+
+export function toAccountDetails(dto: AdminUserDTO): AccountDetails {
+  const faculty = dto.faculty ? toFaculty(dto.faculty) : null;
+  return {
+    ...toAccountSummary(dto),
+    phoneNumber: dto.phoneNumber ?? null,
+    faculty,
+    permissions: dto.permissions ?? [],
+    version: dto.version ?? 1,
   };
 }
 
@@ -48,6 +63,19 @@ export function toCreateUserRequest(draft: NewAccountDraft): CreateUserRequestWi
     facultyId: isStudent ? draft.facultyId || null : null,
     phoneNumber: phone || null,
     initialPassword: draft.temporaryPassword,
+  };
+}
+
+export function toPermissionOption(dto: PermissionDTO): PermissionOption | null {
+  return dto.id && dto.code ? { id: dto.id, code: dto.code, description: dto.description ?? "" } : null;
+}
+
+export function toRolePermissionSet(role: RoleCode, roleId: string, dto: RolePermissionsResponseDTO["data"]): RolePermissionSet {
+  return {
+    roleId,
+    role,
+    permissions: (dto.permissions ?? []).map(toPermissionOption).filter((p): p is PermissionOption => p !== null),
+    version: dto.version ?? 1,
   };
 }
 

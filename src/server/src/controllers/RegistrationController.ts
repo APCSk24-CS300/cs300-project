@@ -3,6 +3,7 @@ import type { RegistrationService, RegisterOutcome, ScheduleConflict } from '../
 import type { ServiceResponse } from '../types/ServiceResponse.ts';
 import type { SelectedSessionView } from '../types/Registration.ts';
 import type { ActivityDiscoveryStore } from '../types/ActivityDiscovery.ts';
+import type { ActivityPublicStore } from '../types/ManagerActivity.ts';
 import { validateRegistrationRequest as validate } from '../helper/validateRegistrationRequest.ts';
 import type { RegistrationFieldError } from '../helper/validateRegistrationRequest.ts';
 import { generate200Response } from '../helper/generate200Response.ts';
@@ -63,16 +64,18 @@ async function guarded(res: Response, kind: string, work: () => Promise<void>): 
  * Routes (see `routes/RegistrationRoute.ts`, src/specs/006-activity-registration/contracts/registration-api.md):
  * - `GET /api/v1/activities/open`, `GET /api/v1/activities/:activityId`, `POST /api/v1/activities/:activityId/registrations`
  * - `GET /api/v1/registrations/me`, `GET|DELETE /api/v1/registrations/:registrationId`, `POST /api/v1/registrations/:registrationId/cancel`
- * - `GET /api/v1/manager/activities`, `GET /api/v1/manager/activities/:activityId/registrations`,
+ * - `GET /api/v1/manager/registrations/activities`, `GET /api/v1/manager/activities/:activityId/registrations`,
  *   `POST /api/v1/manager/registrations/:registrationId/cancel`
  */
 export class RegistrationController {
 	private readonly service: RegistrationService;
     private readonly discovery?: ActivityDiscoveryStore;
+	private readonly activityContent?: ActivityPublicStore;
 
-	constructor(service: RegistrationService, discovery?: ActivityDiscoveryStore) {
+	constructor(service: RegistrationService, discovery?: ActivityDiscoveryStore, activityContent?: ActivityPublicStore) {
 		this.service = service;
         this.discovery = discovery;
+		this.activityContent = activityContent;
 	}
 
 	/** Published activities whose registration has not closed (FR-001). */
@@ -85,9 +88,12 @@ export class RegistrationController {
 		const id = validate.activityId(req.params.activityId);
 		const activity = id ? await this.service.getActivity(id, userId(res)) : null;
 		if (!activity) return send(res, generate404Response(ACTIVITY_NOT_FOUND));
+		const actorId = (res.locals.user as { sub?: unknown } | undefined)?.sub;
+		const content = this.activityContent && actorId ? await this.activityContent.visible(id!, String(actorId)) : null;
 		const metadata = this.discovery ? await this.discovery.get(userId(res), id!) : null;
 		const data = metadata ? {
 			...activity,
+			...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}),
 			activityStatus: metadata.activityStatus,
 			eligible: metadata.eligible,
 			semester: metadata.semester,
@@ -103,7 +109,7 @@ export class RegistrationController {
 				const details = metadata.sessions.find((item) => item.id === session.id);
 				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null };
 			})
-		} : activity;
+		} : { ...activity, ...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}) };
 		send(res, generate200Response(data));
 	});
 

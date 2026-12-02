@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Pagination } from "@/components/ui/Pagination";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { toUserMessage } from "@/libs/error-messages";
 import { ROLE_LABEL } from "@/libs/roles";
 import { useAccountList } from "@/features/admin-users/hooks/useAccountList";
@@ -16,11 +17,20 @@ import { UserFilters } from "@/features/admin-users/components/UserFilters";
 const dateFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 
 const COLUMNS: Column<AccountSummary>[] = [
-  { key: "name", header: "Full name", cell: (u) => <span className="font-semibold text-heading">{u.fullName}</span> },
+  {
+    key: "name",
+    header: "Full name",
+    cell: (u) => (
+      <Link href={`/admin/users/${encodeURIComponent(u.id)}`} className="font-semibold text-heading underline-offset-2 hover:underline">
+        {u.fullName}
+      </Link>
+    ),
+  },
   { key: "email", header: "Email", cell: (u) => <span className="break-all text-text-muted">{u.email}</span> },
   {
     key: "role",
     header: "Role",
+    className: "whitespace-nowrap",
     cell: (u) =>
       u.role ? (
         <span className="inline-flex rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
@@ -33,16 +43,14 @@ const COLUMNS: Column<AccountSummary>[] = [
   {
     key: "status",
     header: "Status",
-    cell: (u) => (
-      <Badge tone={u.status === "active" ? "success" : "neutral"} withDot>
-        {u.status === "active" ? "Active" : "Inactive"}
-      </Badge>
-    ),
+    className: "whitespace-nowrap",
+    cell: (u) => <StatusBadge status={u.status} />,
   },
   {
     key: "created",
     header: "Created",
-    cell: (u) => <span className="tabular-nums text-text-muted">{dateFormat.format(u.createdAt)}</span>,
+    className: "text-right whitespace-nowrap tabular-nums text-text-muted",
+    cell: (u) => dateFormat.format(u.createdAt),
   },
 ];
 

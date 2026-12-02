@@ -57,7 +57,7 @@ export function createManagerRegistrationRoute(controller: RegistrationControlle
 	const router: Router = Router();
 	const guard = [ValidatorMiddleware.validateAccessToken, mw.requirePermission(REGISTRATION_REVIEW)];
 
-	router.all('/activities', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listManaged);
+	router.all('/registrations/activities', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listManaged);
 	router.all('/activities/:activityId/registrations',
 		ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listForManager);
 	router.all('/registrations/:registrationId/cancel',

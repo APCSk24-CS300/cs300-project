@@ -1,0 +1,347 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
+import { ForbiddenView } from "@/components/layout/ForbiddenView";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FormField } from "@/components/ui/FormField";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { Select } from "@/components/ui/Select";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { UnsavedChangesDialog } from "@/components/ui/UnsavedChangesDialog";
+import { TextInput } from "@/components/ui/TextInput";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { isApiError } from "@/libs/api-client";
+import { toUserMessage } from "@/libs/error-messages";
+import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
+import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
+import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
+import {
+  activityFormSchema, EMPTY_SESSION, emptyForm, toCreateInput, toFormValues, toPayload, type ActivityFormValues,
+} from "@/features/manager-activities/mappers/activity-form";
+import { organizationOptionLabel, vnDateTime } from "@/features/manager-activities/mappers/format";
+import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
+import { ACCESS_LABEL, TOPIC_LABEL, type AccessMode, type ActivityAttachment, type ActivityTopic, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
+
+type Props = {
+  /** Absent when creating. */
+  activity?: VersionedActivity;
+  /** The manager may not change this activity (not linked, or completed or cancelled). */
+  readOnly?: boolean;
+  onSaved: (saved: VersionedActivity, created: boolean) => void;
+  /** Reload the latest copy after a conflict (UC-18 A10). */
+  onReload?: () => void;
+  /** The files as last listed in the Files tab, when newer than the ones read with the activity. */
+  files?: ActivityAttachment[];
+};
+
+type Banner = { kind: "error" | "warning"; text: string; reload?: boolean } | null;
+
+/** Server paths such as `sessions[1].endsAt` become the form's `sessions.1.endsAt`; eligibility problems map to their inputs. */
+function fieldOf(path: string): string {
+  if (/^eligibility\.facultyIds/.test(path)) return "facultyIds";
+  if (/^eligibility/.test(path)) return "enrollmentYears";
+  if (/^description/.test(path)) return "descriptionDoc";
+  return path.replace(/\[(\d+)\]/g, ".$1");
+}
+
+/**
+ * Create or edit an activity (UC-18 steps 2 to 4, A2, A3, A8, A12 to A14, A16). The server decides what is valid: its field errors are
+ * shown next to the fields, every typed value is kept on any failure, the button is disabled while a save is pending, and a lowered
+ * capacity below the confirmed count asks for confirmation before it is applied.
+ */
+export function ActivityForm({ activity, readOnly = false, onSaved, onReload, files }: Props) {
+  const lookups = useActivityLookups();
+  const [banner, setBanner] = useState<Banner>(null);
+  const [ask, setAsk] = useState<{ confirmedCount: number; excessCount: number; values: ActivityFormValues } | null>(null);
+  const [pending, setPending] = useState(false);
+  const editing = Boolean(activity);
+  // On the create form the first image saves a draft (D-094); from then on the form writes to that draft.
+  const [autoDraft, setAutoDraft] = useState<VersionedActivity | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const current = activity ?? autoDraft ?? undefined;
+  const draftValues = useRef<(() => { title: string; organizationId: string }) | null>(null);
+  const createDraft = useCallback(async () => {
+    const { title, organizationId } = draftValues.current!();
+    if (!title || !organizationId) throw new Error("Add a title and choose the organization first. The first image saves the activity as a draft.");
+    setDrafting(true);
+    try {
+      const saved = await managerActivityService.create({ title, organizationId } as Parameters<typeof managerActivityService.create>[0]);
+      setAutoDraft(saved);
+      return saved.activity.activityId;
+    } finally {
+      setDrafting(false);
+    }
+  }, []);
+  const images = useInlineImages(current?.activity.activityId, activity?.activity.inlineImages?.length ?? 0, activity ? undefined : createDraft);
+
+  const form = useForm<ActivityFormValues>({
+    defaultValues: activity ? toFormValues(activity.activity) : emptyForm(),
+    resolver: zodResolver(activityFormSchema) as unknown as Resolver<ActivityFormValues>,
+  });
+  const { register, control, handleSubmit, setError, setValue, getValues, reset, formState: { errors, isDirty } } = form;
+  const guard = useUnsavedChangesGuard(isDirty && !readOnly);
+  useEffect(() => {
+    draftValues.current = () => ({ title: getValues("title").trim(), organizationId: getValues("organizationId") });
+  }, [getValues]);
+  const knownOrganizations = lookups.data?.organizations;
+  // A manager of one organization does not have to choose it.
+  useEffect(() => {
+    if (!activity && knownOrganizations?.length === 1 && !getValues("organizationId")) setValue("organizationId", knownOrganizations[0]!.organizationId);
+  }, [activity, knownOrganizations, getValues, setValue]);
+  const sessions = useFieldArray({ control, name: "sessions" });
+  const unlimited = useWatch({ control, name: "unlimited" });
+  const sessionCount = useWatch({ control, name: "sessions" }).length;
+
+  async function save(values: ActivityFormValues, confirmCapacityReduction = false) {
+    if (pending || drafting || readOnly) return;
+    setPending(true);
+    setBanner(null);
+    try {
+      const saved = current
+        ? await managerActivityService.update(current.activity.activityId, { ...toPayload(values), ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, current.version)
+        : await managerActivityService.create(toCreateInput(values));
+      setAsk(null);
+      reset(values); // saved: nothing is unsaved any more, so leaving is not blocked
+      onSaved(saved, !activity);
+    } catch (error) {
+      setAsk(null);
+      if (!isApiError(error)) {
+        setBanner({ kind: "error", text: toUserMessage(error, "load") });
+      } else if (error.code === "CAPACITY_CONFIRMATION_REQUIRED") {
+        setAsk({ confirmedCount: Number(error.body.confirmedCount ?? 0), excessCount: Number(error.body.excessCount ?? 0), values });
+      } else if (error.code === "PRECONDITION_FAILED") {
+        setBanner({ kind: "warning", text: "Someone else changed this activity while you were editing. Your changes were not saved.", reload: true });
+      } else if (error.code === "VALIDATION_FAILED" && error.details.length > 0) {
+        for (const d of error.details) setError(fieldOf(d.field) as never, { type: "server", message: d.message });
+        setBanner({ kind: "error", text: "Some fields need attention. Your changes are kept; correct the marked fields and save again." });
+      } else if (error.status === 403) {
+        setBanner({ kind: "error", text: "You can view this activity but you are not allowed to change it." });
+      } else {
+        setBanner({ kind: "error", text: error.message || toUserMessage(error, "load") });
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (lookups.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
+  if (lookups.status === "loading") return <LoadingState label="Loading the form" />;
+  if (lookups.status === "error" || !lookups.data) {
+    return <ErrorState className="min-h-0" title="The form could not be loaded" description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
+  }
+  const { organizations, faculties, categories, semesters } = lookups.data;
+  const err = (name: string) => (errors as Record<string, { message?: string } | undefined>)[name]?.message;
+  const sessionErr = (i: number, name: string) => (errors.sessions?.[i] as Record<string, { message?: string }> | undefined)?.[name]?.message;
+
+  if (!editing && organizations.length === 0) {
+    return <Alert variant="warning" title="No organization">You are not a member of any organization, so you cannot create activities. Ask an administrator to add you to your unit.</Alert>;
+  }
+
+  return (
+    <form onSubmit={handleSubmit((v) => save(v))} noValidate aria-label={editing ? "Edit activity" : "Create activity"} className="flex flex-col gap-6">
+      {banner ? (
+        <Alert variant={banner.kind} title={banner.kind === "warning" ? "Changed by someone else" : undefined}>
+          <span>{banner.text} </span>
+          {banner.reload && onReload ? (
+            <button type="button" className="font-semibold underline" onClick={onReload}>
+              Load the latest version
+            </button>
+          ) : null}
+        </Alert>
+      ) : null}
+      <UnsavedChangesDialog open={guard.open} onStay={guard.stay} onLeave={guard.leave} />
+      {readOnly ? <Alert variant="info">This activity is shown read-only: you cannot change it.</Alert> : null}
+
+      {autoDraft ? (
+        <Alert variant="info">A draft was saved so the image could be uploaded. It stays under Manage Activities even if you leave now; choose Save draft to store the rest.</Alert>
+      ) : null}
+
+      <div className="flex flex-col gap-6">
+        <SurfaceCard className="flex flex-col gap-4 p-6">
+          <h2 className="text-lg font-semibold text-heading">Basics</h2>
+          <fieldset disabled={readOnly || pending}>
+            <FormField label="Title" size="comfortable" required error={err("title")}>
+              <TextInput {...register("title")} maxLength={200} />
+            </FormField>
+          </fieldset>
+          <DescriptionField
+            control={control}
+            lookups={lookups.data}
+            readOnly={readOnly}
+            disabled={pending}
+            hint={`Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP.${current ? "" : " The first image saves the activity as a draft."}`}
+            error={err("descriptionDoc")}
+            loadImage={images.loadImage}
+            onUploadImage={images.onUploadImage}
+            imageCount={images.imageCount}
+            maxImages={images.maxImages}
+            files={current ? (files ?? current.activity.files ?? []) : null}
+          />
+          <fieldset disabled={readOnly || pending}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Organization" size="comfortable" required error={err("organizationId")}>
+              <Select {...register("organizationId")} disabled={Boolean(current) || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: organizationOptionLabel(o) }))} placeholder="Choose" />
+            </FormField>
+            <FormField label="Category" size="comfortable" error={err("categoryId")}>
+              <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder="Choose" />
+            </FormField>
+            <FormField label="Specialized topic" size="comfortable" error={err("topic")} className="sm:col-start-1">
+              <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: TOPIC_LABEL[v] }))} />
+            </FormField>
+          </div>
+          </fieldset>
+        </SurfaceCard>
+
+        <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
+
+        <SurfaceCard className="flex flex-col gap-4 p-6">
+          <h2 className="text-lg font-semibold text-heading">Semesters and scoring</h2>
+          <p className="text-sm text-text-muted">An activity may span one or two consecutive semesters; training scores are awarded in one of them.</p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <FormField label="Semester" size="comfortable" error={err("semesterId")}>
+              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
+            </FormField>
+            <FormField label="Second semester" size="comfortable" hint="Optional, the next one." error={err("secondSemesterId")}>
+              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="None" />
+            </FormField>
+            <FormField label="Scoring semester" size="comfortable" error={err("scoringSemesterId")}>
+              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
+            </FormField>
+          </div>
+        </SurfaceCard>
+
+        <SurfaceCard className="flex flex-col gap-4 p-6">
+          <h2 className="text-lg font-semibold text-heading">Who can take part</h2>
+          <FormField label="Enrollment year" size="comfortable" hint="Years such as 2024, separated by commas. Empty means every year." error={err("enrollmentYears")}>
+            <TextInput {...register("enrollmentYears")} inputMode="numeric" placeholder="2024, 2025" />
+          </FormField>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-[15px] font-semibold text-heading">Faculties</legend>
+            <p className="text-sm text-text-muted">None selected means every faculty.</p>
+            <div className="flex flex-wrap gap-4">
+              {faculties.map((f) => (
+                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+                  <input type="checkbox" className="size-4 accent-primary" value={f.facultyId} {...register("facultyIds")} />
+                  {f.name}
+                </label>
+              ))}
+            </div>
+            {err("facultyIds") ? <p className="text-sm text-danger">{err("facultyIds")}</p> : null}
+          </fieldset>
+        </SurfaceCard>
+
+        <SurfaceCard className="flex flex-col gap-4 p-6">
+          <h2 className="text-lg font-semibold text-heading">Registration and capacity</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Registration opens (Vietnam time)" size="comfortable" error={err("registrationOpensAt")}>
+              <TextInput type="datetime-local" {...register("registrationOpensAt")} />
+            </FormField>
+            <FormField label="Registration closes (Vietnam time)" size="comfortable" error={err("registrationClosesAt")}>
+              <TextInput type="datetime-local" {...register("registrationClosesAt")} />
+            </FormField>
+          </div>
+          <p className="text-sm text-text-muted">
+            Cancellation deadline:{" "}
+            <strong className="text-heading">{activity ? vnDateTime(activity.activity.cancellationDeadline) : "calculated after you add a session"}</strong>. It is set by the system 72 hours before the first session and cannot be edited.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Capacity" size="comfortable" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
+              <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
+            </FormField>
+            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[15px] text-text">
+              <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
+              Unlimited capacity
+            </label>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
+            Enable a waiting list {sessionCount > 1 ? "(only available with one session)" : ""}
+          </label>
+          {err("waitlistEnabled") ? <p className="text-sm text-danger">{err("waitlistEnabled")}</p> : null}
+        </SurfaceCard>
+
+        <SurfaceCard className="flex flex-col gap-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-heading">Sessions</h2>
+            <Button type="button" variant="outline" size="sm" onClick={() => sessions.append({ ...EMPTY_SESSION })}>
+              Add a session
+            </Button>
+          </div>
+          {err("sessions") ? <p className="text-sm text-danger">{err("sessions")}</p> : null}
+          {sessions.fields.length === 0 ? <p className="text-sm text-text-muted">No sessions yet. Add a session to set when and where the activity takes place.</p> : null}
+          {sessions.fields.map((field, i) => (
+            <fieldset key={field.id} className="flex flex-col gap-3 rounded-xl border border-divider bg-surface-muted/30 p-4">
+              <legend className="px-1 text-sm font-semibold text-heading">Session {i + 1}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Starts (Vietnam time)" size="comfortable" error={sessionErr(i, "startsAt")}>
+                  <TextInput type="datetime-local" {...register(`sessions.${i}.startsAt` as const)} />
+                </FormField>
+                <FormField label="Ends (Vietnam time)" size="comfortable" error={sessionErr(i, "endsAt")}>
+                  <TextInput type="datetime-local" {...register(`sessions.${i}.endsAt` as const)} />
+                </FormField>
+                <FormField label="Access" size="comfortable" error={sessionErr(i, "accessMode")}>
+                  <Select {...register(`sessions.${i}.accessMode` as const)} options={(Object.keys(ACCESS_LABEL) as AccessMode[]).map((v) => ({ value: v, label: ACCESS_LABEL[v] }))} />
+                </FormField>
+                <FormField label="Session capacity" size="comfortable" hint="Optional." error={sessionErr(i, "capacity")}>
+                  <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
+                </FormField>
+                <FormField label="Location" size="comfortable" hint="Needed for offline and hybrid sessions." error={sessionErr(i, "location")}>
+                  <TextInput {...register(`sessions.${i}.location` as const)} />
+                </FormField>
+                <FormField label="Access link" size="comfortable" hint="Needed for online and hybrid sessions." error={sessionErr(i, "accessLink")}>
+                  <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
+                </FormField>
+              </div>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+                  onClick={() => sessions.remove(i)}
+                  aria-label={`Remove session ${i + 1}`}
+                >
+                  Remove session
+                </Button>
+              </div>
+            </fieldset>
+          ))}
+          <FormField label="Minimum attended sessions" size="comfortable" hint="Between 1 and the number of sessions; needed for the training score." error={err("minAttendedSessions")}>
+            <TextInput {...register("minAttendedSessions")} inputMode="numeric" className="max-w-40" />
+          </FormField>
+        </SurfaceCard>
+        </fieldset>
+      </div>
+
+      {readOnly ? null : (
+        <div className="flex flex-wrap gap-3 border-t border-divider pt-4">
+          <Button type="submit" isLoading={pending} disabled={pending || drafting}>
+            {pending ? "Saving…" : editing ? "Save changes" : "Save draft"}
+          </Button>
+          <Button href="/manager/activities" variant="outline">
+            Cancel
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={ask !== null}
+        title="Reduce the capacity?"
+        confirmLabel="Reduce capacity"
+        onConfirm={() => ask && void save(ask.values, true)}
+        onCancel={() => setAsk(null)}
+      >
+        {ask ? (
+          <p>
+            {ask.confirmedCount} people are confirmed and the new capacity is lower. The {ask.excessCount} most recently registered will be moved off the confirmed list and told. This cannot be undone here.
+          </p>
+        ) : null}
+      </ConfirmDialog>
+    </form>
+  );
+}

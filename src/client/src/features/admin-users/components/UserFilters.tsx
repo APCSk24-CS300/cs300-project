@@ -40,10 +40,10 @@ export function UserFilters({ search, role, onSearchChange, onRoleChange, onClea
       </div>
       {hasFilters && onClear ? (
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           onClick={onClear}
-          className="shrink-0 self-start border border-divider sm:mb-6 sm:self-auto"
+          className="shrink-0 self-start sm:mt-7 sm:self-start"
         >
           Reset
         </Button>

@@ -13,6 +13,11 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.0",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/extension-link": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
     "jose": "^6.2.14",
     "next": "16.4.6",
     "react": "19.3.0",
@@ -29,6 +34,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^4.7.0",
+    "ajv": "8.20.0",
     "axe-core": "^4.10.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
@@ -38,7 +44,8 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "yaml": "2.9.1"
   },
   "msw": {
     "workerDirectory": [

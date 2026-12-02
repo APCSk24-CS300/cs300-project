@@ -1,0 +1,184 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { ForbiddenView } from "@/components/layout/ForbiddenView";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
+import { DataTable, type Column } from "@/components/ui/DataTable";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FormField } from "@/components/ui/FormField";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { TextInput } from "@/components/ui/TextInput";
+import { isApiError } from "@/libs/api-client";
+import { toUserMessage } from "@/libs/error-messages";
+import { ChangeErrors, useChange } from "@/features/admin-users/components/ChangeFeedback";
+import { useCategories } from "@/features/admin-config/hooks/useConfiguration";
+import { adminConfigService } from "@/features/admin-config/services/admin-config.service";
+import type { Category } from "@/features/admin-config/types/admin-config";
+
+const fieldMessage = (error: unknown, field: string) => (isApiError(error) ? error.fieldErrors[field] : undefined);
+
+/** UC-30: list, add, edit and deactivate activity categories. A category that activities use cannot be deactivated (A6). */
+export function CategoriesSection() {
+  const list = useCategories();
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [removing, setRemoving] = useState<Category | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const change = useChange(() => {
+    setEditing(null);
+    list.retry();
+  });
+
+  function closeEditor() {
+    change.clearError();
+    setEditing(null);
+  }
+
+  if (list.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return;
+    const created = await change.run(() => adminConfigService.createCategory({ name, description }, ""));
+    if (created) {
+      setName("");
+      setDescription("");
+      setNotice(`Category "${created.name}" added.`);
+      list.retry();
+    }
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!editing || !editing.name.trim()) return;
+    const saved = await change.run(() => adminConfigService.updateCategory(editing.id, { name: editing.name, description: editing.description }, editing.version, ""));
+    if (saved) {
+      setEditing(null);
+      setNotice(`Category "${saved.name}" saved.`);
+      list.retry();
+    }
+  }
+
+  async function deactivate() {
+    const target = removing;
+    setRemoving(null);
+    if (!target) return;
+    const done = await change.run(() => adminConfigService.deactivateCategory(target.id, target.version, "").then(() => true));
+    if (done) {
+      setNotice(`Category "${target.name}" deactivated. Existing activities keep their category.`);
+      list.retry();
+    }
+  }
+
+  const columns: Column<Category>[] = [
+    { key: "name", header: "Name", cell: (c) => <span className="font-semibold text-heading">{c.name}</span> },
+    { key: "description", header: "Description", cell: (c) => c.description || "—" },
+    {
+      key: "status",
+      header: "Status",
+      className: "whitespace-nowrap",
+      cell: (c) => <StatusBadge status={c.isActive ? "active" : "inactive"} />,
+    },
+    { key: "used", header: "Activities", className: "text-right whitespace-nowrap tabular-nums", cell: (c) => c.activityCount },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-right whitespace-nowrap",
+      cell: (c) => (
+        <div className="flex flex-nowrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => setEditing({ ...c })}>
+            Edit
+          </Button>
+          {c.isActive ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+              onClick={() => setRemoving(c)}
+              aria-label={`Deactivate ${c.name}`}
+            >
+              Deactivate
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <section aria-labelledby="categories-heading" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="categories-heading" className="text-xl font-semibold text-heading">
+          Activity categories
+        </h2>
+        <label className="flex items-center gap-2 text-sm text-text-muted">
+          <input type="checkbox" checked={list.includeInactive} onChange={(e) => list.setIncludeInactive(e.target.checked)} />
+          Show inactive
+        </label>
+      </div>
+      {notice ? (
+        <p role="status" className="text-sm font-medium text-success">
+          {notice}
+        </p>
+      ) : null}
+      {editing ? null : <ChangeErrors change={change} />}
+      <DataTable
+        caption="Activity categories"
+        columns={columns}
+        rows={list.data ?? []}
+        rowKey={(c) => c.id}
+        loading={list.status === "loading"}
+        error={list.status === "error" ? <ErrorState className="min-h-0 border-0" title="The categories could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : undefined}
+        empty={<EmptyState className="min-h-0 border-0" title="No categories" description="Add the first activity category below." />}
+      />
+      <SurfaceCard className="p-6">
+        <form onSubmit={add} noValidate aria-label="Add a category" className="flex flex-col gap-4">
+          <h3 className="text-lg font-semibold text-heading">Add a category</h3>
+          <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+          </FormField>
+          <FormField label="Description" size="comfortable">
+            <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
+          </FormField>
+          <div>
+            <Button type="submit" isLoading={change.pending} disabled={!name.trim()}>
+              Add category
+            </Button>
+          </div>
+        </form>
+      </SurfaceCard>
+
+
+      <Dialog open={editing !== null} title="Edit category" description="Change the name or description. Existing activities keep their category." onClose={closeEditor}>
+        {editing ? (
+          <form onSubmit={save} noValidate aria-label="Edit category" className="flex flex-col gap-4">
+            <ChangeErrors change={change} />
+            <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
+              <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            </FormField>
+            <FormField label="Description" size="comfortable">
+              <TextInput value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
+            </FormField>
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button variant="ghost" onClick={closeEditor}>
+                Cancel
+              </Button>
+              <Button type="submit" isLoading={change.pending} disabled={!editing.name.trim()}>
+                Save category
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Dialog>
+
+      <ConfirmDialog open={removing !== null} title="Deactivate this category?" confirmLabel="Deactivate" onConfirm={deactivate} onCancel={() => setRemoving(null)}>
+        {removing ? `"${removing.name}" is hidden from new activities. Categories are never deleted, and a category that activities use cannot be deactivated.` : null}
+      </ConfirmDialog>
+    </section>
+  );
+}

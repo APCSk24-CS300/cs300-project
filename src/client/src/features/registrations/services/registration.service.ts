@@ -97,7 +97,7 @@ export class RealRegistrationService implements RegistrationService {
   }
 
   async listManagedActivities(): Promise<ManagedActivity[]> {
-    const envelope = await api.get<ServiceResponseEnvelope<ManagedActivityDTO[]>>("/manager/activities");
+    const envelope = await api.get<ServiceResponseEnvelope<ManagedActivityDTO[]>>("/manager/registrations/activities");
     return mapManagedActivityList(unwrapServiceResponse(envelope));
   }
 

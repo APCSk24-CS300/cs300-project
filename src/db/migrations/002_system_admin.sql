@@ -1,0 +1,166 @@
+-- Migration 002: System Administration (specs/006-system-admin/data-model.md): UC-29 users and permissions,
+-- UC-30 configuration, UC-31 reports. Content moved unchanged in effect from the former db/admin_schema.sql.
+-- Run after schema.sql, seed.sql, hub_schema.sql and migration 001 (normally run by db/migrate.sh).
+-- Safe to run more than once. It only adds to existing tables, it never rewrites schema.sql or the seed files.
+-- Run seed.sql first: the permissions below are granted to the administrator role, which seed.sql creates.
+
+BEGIN;
+
+-- Stop with a clear message, before changing anything, if existing rows would break a new rule.
+DO $$
+DECLARE bad TEXT;
+BEGIN
+    SELECT string_agg(user_id || ' (' || n || ' roles)', ', ') INTO bad
+    FROM (SELECT user_id, count(*) AS n FROM "UserRole" GROUP BY user_id HAVING count(*) > 1) d;
+    IF bad IS NOT NULL THEN
+        RAISE EXCEPTION 'Accounts with more than one role (BR-ADM-12), give each account one role first: %', bad;
+    END IF;
+
+    SELECT string_agg(k, ', ') INTO bad
+    FROM (SELECT lower(btrim(name)) AS k FROM "ActivityCategory" GROUP BY 1 HAVING count(*) > 1) d;
+    IF bad IS NOT NULL THEN
+        RAISE EXCEPTION 'ActivityCategory names differ only by case or spaces, rename them first: %', bad;
+    END IF;
+
+    SELECT string_agg(criterion_id::text || '/' || semester_id::text || '/' || activation_at::text, ', ') INTO bad
+    FROM (SELECT criterion_id, semester_id, activation_at FROM "ScoringPolicyVersion"
+          GROUP BY criterion_id, semester_id, activation_at HAVING count(*) > 1) d;
+    IF bad IS NOT NULL THEN
+        RAISE EXCEPTION 'ScoringPolicyVersion rows share criterion, semester and activation time, fix them first: %', bad;
+    END IF;
+END $$;
+
+-- Optimistic concurrency for admin edits (ETag / If-Match), the same pattern as "ServiceLink".version.
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE "Role" ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE "ActivityCategory" ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE "ScoreCriterion" ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE "ScoringPolicyVersion" ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+
+-- Accounts created or imported by an administrator must change their temporary password (spec 003 GAP-M).
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Categories are deactivated, never deleted (BR-ADM-08).
+ALTER TABLE "ActivityCategory" ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- A policy version is a draft until an administrator activates it (activated_at IS NULL). Versions that already exist
+-- (the seed) were in force before this column, so they are marked activated at their own activation time. This runs
+-- only when the column is created, so a re-run never activates a draft.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name = 'ScoringPolicyVersion' AND column_name = 'activated_at') THEN
+        ALTER TABLE "ScoringPolicyVersion" ADD COLUMN activated_at TIMESTAMPTZ;
+        UPDATE "ScoringPolicyVersion" SET activated_at = activation_at;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'user_version_positive') THEN
+        ALTER TABLE "User" ADD CONSTRAINT user_version_positive CHECK (version >= 1);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'role_version_positive') THEN
+        ALTER TABLE "Role" ADD CONSTRAINT role_version_positive CHECK (version >= 1);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'activity_category_version_positive') THEN
+        ALTER TABLE "ActivityCategory" ADD CONSTRAINT activity_category_version_positive CHECK (version >= 1);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'score_criterion_version_positive') THEN
+        ALTER TABLE "ScoreCriterion" ADD CONSTRAINT score_criterion_version_positive CHECK (version >= 1);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'scoring_policy_version_positive') THEN
+        ALTER TABLE "ScoringPolicyVersion" ADD CONSTRAINT scoring_policy_version_positive CHECK (version >= 1);
+    END IF;
+END $$;
+
+-- New categories get their id from the database: category_id is a plain INT key, so make it an identity that starts
+-- above the highest existing id (explicit ids, as the seed uses, still work).
+DO $$
+DECLARE next_id INT;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name = 'ActivityCategory' AND column_name = 'category_id' AND is_identity = 'YES') THEN
+        SELECT COALESCE(MAX(category_id), 0) + 1 INTO next_id FROM "ActivityCategory";
+        EXECUTE format('ALTER TABLE "ActivityCategory" ALTER COLUMN category_id ADD GENERATED BY DEFAULT AS IDENTITY (START WITH %s)', next_id);
+    END IF;
+END $$;
+
+-- Exactly one role per account (BR-ADM-12). The primary key (user_id, role_id) alone would allow several.
+CREATE UNIQUE INDEX IF NOT EXISTS user_role_one_per_user ON "UserRole" (user_id);
+
+-- "Volunteering" and "volunteering " are the same category.
+CREATE UNIQUE INDEX IF NOT EXISTS activity_category_name_ci ON "ActivityCategory" (lower(btrim(name)));
+
+-- One version per criterion, semester and activation time (spec FR-021). Several versions of a criterion may exist in a
+-- semester when their activation times differ.
+CREATE UNIQUE INDEX IF NOT EXISTS scoring_policy_version_activation
+    ON "ScoringPolicyVersion" (criterion_id, semester_id, activation_at);
+
+-- Two-step CSV/XLSX import (UC-29, UC-30): the validated file waits here until confirm. "expired" is derived from
+-- expires_at when read, it is not stored.
+CREATE TABLE IF NOT EXISTS "ImportSession" (
+    import_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    resource TEXT NOT NULL CHECK (resource IN ('users', 'user-role', 'score-criteria', 'activity-categories')),
+    status TEXT NOT NULL DEFAULT 'validated' CHECK (status IN ('validated', 'confirmed', 'cancelled')),
+    file_name TEXT NOT NULL CHECK (btrim(file_name) <> ''),
+    total_rows INT NOT NULL CHECK (total_rows >= 0),
+    valid_rows INT NOT NULL CHECK (valid_rows >= 0),
+    invalid_rows INT NOT NULL CHECK (invalid_rows >= 0),
+    rows JSONB NOT NULL DEFAULT '[]'::jsonb,
+    impact JSONB NOT NULL DEFAULT '{}'::jsonb,
+    result JSONB,
+    created_by_user_id TEXT NOT NULL REFERENCES "User"(user_id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPTZ NOT NULL,
+    version INT NOT NULL DEFAULT 1 CHECK (version >= 1),
+    CHECK (valid_rows + invalid_rows = total_rows)
+);
+CREATE INDEX IF NOT EXISTS import_session_creator ON "ImportSession" (created_by_user_id, created_at DESC);
+
+-- Audit entries are append-only (BR-ADM-09): no UPDATE or DELETE, even for the application's own database user.
+CREATE OR REPLACE FUNCTION audit_log_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'AuditLog is append-only' USING ERRCODE = '42501';
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_log_no_change' AND tgrelid = '"AuditLog"'::regclass) THEN
+        CREATE TRIGGER audit_log_no_change BEFORE UPDATE OR DELETE ON "AuditLog"
+            FOR EACH ROW EXECUTE FUNCTION audit_log_append_only();
+    END IF;
+END $$;
+
+-- Reading the audit trail and reports by actor, time and entity.
+CREATE INDEX IF NOT EXISTS audit_log_occurred ON "AuditLog" (occurred_at DESC);
+CREATE INDEX IF NOT EXISTS audit_log_entity ON "AuditLog" (entity_type, entity_id);
+
+-- Permissions. IDs 920-929 are reserved for administration. criteria.manage and reports.view already exist (seed).
+INSERT INTO "Permission" (permission_id, code, description) VALUES
+    (920, 'users.manage', 'Manage user accounts, roles of accounts and user imports'),
+    (921, 'roles.manage', 'View and edit the permissions of each role'),
+    (922, 'audit.read',   'Read the audit trail')
+ON CONFLICT (permission_id) DO NOTHING;
+
+-- All five administration permissions belong to the administrator role only.
+INSERT INTO "RolePermission" (role_id, permission_id)
+SELECT r.role_id, p.permission_id
+FROM "Role" r
+JOIN "Permission" p ON p.code IN ('users.manage', 'roles.manage', 'audit.read', 'criteria.manage', 'reports.view')
+WHERE r.code = 'administrator'
+ON CONFLICT DO NOTHING;
+
+-- Permissions can only be granted to roles that exist. On a fresh schema the roles come from seed.sql, so if this file
+-- ran first, run it once more after seed.sql (it is safe to re-run).
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM "Role") THEN
+        RAISE NOTICE 'No roles yet: administration permissions were not granted. Run this migration again after seed.sql.';
+    END IF;
+END $$;
+
+-- Recorded in the same transaction as the changes above (constitution Principle VII).
+INSERT INTO schema_migrations (name) VALUES ('002_system_admin') ON CONFLICT (name) DO NOTHING;
+
+COMMIT;

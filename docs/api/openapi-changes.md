@@ -194,6 +194,8 @@ Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission
 | 2026-11-20 | Initial gap register created during WP-0 repository/API audit. No OpenAPI YAML edit was made. |
 | 2026-11-25 | Contract 1.2.0: applied API-GAP-001, 003-009 and accepted review items; API-GAP-002 remains proposed. |
 | 2026-11-26 | Single-role model: reverted `/roles` to `/role` with `{ role, reason }`; `roles[]` -> `role`; removed multi-duty wording and BR v1.2.0 references; import resource `user-roles` -> `user-role`. |
+| 2026-11-30 | Contract 1.3.0 (System Administration, spec `src/specs/006-system-admin`): safeguard codes, category-in-use, `initialPassword`, `mustChangePassword`, import columns, credentials and impact, typed reports, temporary-password re-issue (see the section below). |
+| 2026-12-02 | Contract 1.4.0 (System Administration lookups): `GET /admin/semesters`, and read permissions and `400` documented on `GET /admin/organizations` (see the section below). |
 | 2026-11-30 | Contract 1.3.0: added `POST /ai/chat` (UC-06) with the `AiChat*` and `AiServiceError` schemas; see API-GAP-AI-01. |
 
 ## API-GAP-HUB-01 — University Services Hub implementation notes
@@ -212,6 +214,75 @@ Differences between the implementation and `openapi.yaml` 1.2.0 for the hub oper
 5. **Optional `reason`** (≤ 200 chars) on POST/PATCH bodies, stored in `AuditLog.reason`.
 6. **Validation:** name 1–100, URL absolute `http`/`https` without credentials and ≤ 2048, description ≤ 500, `displayOrder` 0–9999; unknown fields are rejected with `UNKNOWN_FIELD`.
 7. **Frontend access** goes through the Next.js route `/api/backend/*`, which adds the Bearer token from an httpOnly cookie.
+
+## API-GAP-ADM-01 — System Administration changes in 1.3.0
+
+| Field | Value |
+|---|---|
+| Feature | System Administration (UC-29, UC-30, UC-31), spec `src/specs/006-system-admin/` |
+| Status | `accepted` in the contract; implemented in `src/server` and `src/client` by the same feature |
+
+Changes to `openapi.yaml` (version 1.2.0 to 1.3.0):
+
+1. **Safeguards.** `PUT /admin/users/{userId}/role` and `PATCH /admin/users/{userId}/status` return `409` with `code` `SELF_PROTECTION` (the target is the acting administrator) or `LAST_ADMINISTRATOR` (the target is the only active administrator). Closes spec API-GAP-03.
+2. **Protected permissions.** `PUT /admin/roles/{roleId}/permissions` returns `400 ROLE_POLICY_VIOLATION` when the change would remove `users.manage`, `roles.manage`, `criteria.manage`, `audit.read` or `reports.view` from the administrator role.
+3. **Create account.** `POST /admin/users` requires `initialPassword` (min 8, write-only; only its hash is stored) and documents `400 ROLE_POLICY_VIOLATION` (003 GAP-C, GAP-H). `Profile.mustChangePassword` is added and `Profile.role` becomes nullable (003 GAP-M, GAP-O).
+4. **Category in use.** `DELETE /admin/activity-categories/{categoryId}` returns `409 CATEGORY_IN_USE` when activities use the category (spec API-GAP-05). `ActivityCategory.activityCount` and `ScoreCriterion.awardCount` are read-only fields used for the impact review (API-GAP-04).
+5. **Imports.** The `createImport` description lists the column template per resource, the row error codes and the limits (2 MB, 5,000 rows) (API-GAP-02). `ImportSession` gains `impact { affectedSemesters, affectedRecords }` and, in the confirm response that created accounts only, `result.credentials[]` with one-time temporary passwords.
+6. **Temporary password.** New `POST /admin/users/{userId}/temporary-password` (`users.manage`, body `{ reason }`) returns a new temporary password once, for recovery after a lost import-confirm response (API-GAP-08).
+7. **Reports.** `GET /admin/reports/registrations` and `/activities` get typed responses (`RegistrationReportResponse`, `ActivityReportResponse`); `training-scores.distribution` is defined as five fixed bands (API-GAP-01).
+8. **Error codes and permissions.** New `ErrorResponse.code` values `SELF_PROTECTION`, `LAST_ADMINISTRATOR`, `CATEGORY_IN_USE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`. `ACCOUNT_DISABLED` is documented for administration operations and sign-in only (spec KG-01). The permission codes per operation group are documented in the API description (API-GAP-07).
+9. **List filters.** `GET /admin/users` documents `400 VALIDATION_FAILED` for an invalid `role`, `status`, `sortBy`, `sortOrder`, `page` or `limit`.
+10. **Policy version create.** `POST /admin/score-criteria/{criteriaId}/policy-versions` documents `409` (`DUPLICATE_VALUE` for the same criterion, semester and activation time, `POLICY_VERSION_IMMUTABLE` when that version is already used by awards). `ActivityCategory.description` and `ScoreCriterion.description` are always strings (empty when there is none).
+11. **List filters.** `GET /admin/activity-categories` and `GET /admin/score-criteria` document `400 VALIDATION_FAILED` for an invalid `includeInactive`.
+
+## API-GAP-ADM-02 — Semester and organization lookups in 1.4.0
+
+Spec `src/specs/006-system-admin`, decision D-021. The reports filters and the scoring rule form need to pick a semester and an organization instead of typing an id.
+
+1. **`GET /admin/semesters`** (new, read-only, `listAdminSemesters`): `AdminSemester { semesterId, code, name, startDate, endDate, isCurrent }`, newest first. Permission `criteria.manage` or `reports.view`.
+2. **`GET /admin/organizations`** (existing, implemented now, read-only): permission `users.manage` or `reports.view`; `400 VALIDATION_FAILED` documented for invalid `page`, `limit`, `type` or `isActive`. The database stores the faculty type as `faculty`; the response maps it to the contract value `faculty_unit`. Write and membership operations stay out of scope.
+3. The older `GET /semesters` (Reference Data, any signed-in user) is unchanged and still has no server implementation.
+
+## API-GAP-ACT-01 to 07 — Activity Management in 1.5.0
+
+| | |
+|---|---|
+| Feature | Activity Management for managers (`src/specs/007-activity-management`): UC-18 manage activities, UC-19 announcements, UC-20 reports |
+| Version | 1.4.0 to 1.5.0 (minor, additive; no existing operation changes) |
+| Status | `accepted` in this feature, applied in 1.5.0 |
+
+Gaps closed (numbering follows the spec; old gaps 08 and 09 were merged into 05 and 02):
+
+- **ACT-01** manager activities: `GET`/`POST /manager/activities`, `GET`/`PATCH /manager/activities/{activityId}`, `POST .../publish`, `POST .../transitions`. `ETag` and required `If-Match` on writes. The cancellation deadline is calculated by the server and is not in any request schema. Errors: `NOT_PUBLISHABLE` (422), `INVALID_TRANSITION`, `CAPACITY_CONFIRMATION_REQUIRED`, `ACTIVITY_CLOSED` (409), `PRECONDITION_FAILED` (412), 428.
+- **ACT-02** activity import: `/manager/imports` (create, get, cancel, confirm) and `/manager/imports/templates/activities`. A separate family: the admin `ImportResource` enum and `/admin/imports` operations are unchanged except that their descriptions say manager sessions are refused there with 403.
+- **ACT-03** announcements: list, create, notification retry. The create response carries `notifications` (`queued` or `failed`) because the notice step runs after the announcement is committed.
+- **ACT-04** reports: `GET /manager/reports/activities`, `/registrations`, `/training-scores` (typed responses).
+- **ACT-05** export: `GET /manager/reports/{area}/export?format=csv|pdf` for the three areas (documented as three paths). `text/csv; charset=utf-8` with a byte order mark, or `application/pdf`; `Cache-Control: no-store`; `Content-Disposition: attachment`.
+- **ACT-06** lookups: `GET /manager/organizations`, `GET /manager/faculties`.
+- **ACT-07** student read: `GET /activities/{activityId}` with embedded announcements (drafts and ineligible activities are 404). The list and landing views stay with the registration group.
+
+New permission `activity.reports.view` (manager only). Not supported by design: editing an announcement, setting the cancellation deadline by hand.
+
+Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /manager/semesters`. The non-admin `GET /activity-categories` and `GET /semesters` are in the contract (1.2.0) but this backend does not serve them (only the `/admin/*` variants exist), and implementing them would collide with the profile group's work, so the manager form gets its own read-only lookups (spec 007 D-035). Total new operations in 1.5.0: 25.
+
+## Version 1.6.0 — organization-tree scope for the manager operations (007, D-055, D-071)
+
+| | |
+|---|---|
+| Feature | Activity Management, scope by the organization hierarchy (`src/specs/007-activity-management`, Phase 8) |
+| Version | 1.5.0 to 1.6.0 (1.5.0 was never pushed or merged, so descriptions and the enum value change in place) |
+| Status | `accepted`, applied in 1.6.0 |
+
+- **Scope wording** of the manager operations (list, create, read, update, publish, transitions, announcements, notification retry, the three reports and exports, `GET /manager/organizations`): scope is the caller's active memberships with a scope level, plus the organizations below a faculty membership, or every organization for an office membership. Writes also need the ActivityManage link, except for an office manager, whose unlinked write is audited with `actorScope: office-override` (D-057, D-062). A department report covers the organization and every organization below it that the scope contains. No request or response field changes in this entry.
+- **Correction row (D-067)**: the `type` enum of `Organization`, `ManagerOrganization` and the `type` query of `GET /admin/organizations` used `faculty_unit`, a mapping of the database value `faculty` made in 1.4.0. It is now `faculty`, the database value. Admin clients that send or compare `faculty_unit` must use `faculty`. References the 1.4.0 entry "API-GAP-ADM-02" and the 1.5.0 entry above.
+- **Scope on screen and membership assignment (C-31 to C-33, Phase 9, still 1.6.0 because 1.6.0 is not pushed)**: `ManagerOrganization` gains `scopeLevel`, `parentOrganizationId` and `via`; `GET /manager/organizations` gains `data.summary` (`ManagerScopeSummary`: `label`, `childCounts`); `Organization` gains read-only `parentOrganizationId`; `OrganizationMembership` gains `scopeLevel`; `POST /admin/organizations/{organizationId}/members` requires `scopeLevel` (must match the organization type, else 400 `VALIDATION_FAILED`; duplicate active membership 409 `DUPLICATE_VALUE`); `PATCH .../members/{membershipId}` gains 409 `INVALID_STATE` (already ended); `GET .../members` gains 400 and 404. The three membership operations were declared in 1.3.0 and are implemented now (UC-29, permission `users.manage`).
+- `OrganizationMembership` also gains read-only `userFullName` so the administration screen can list members by name.
+- **Rich content (C-25 to C-27, Phase 10, still 1.6.0)**: new schemas `RichDocument` and `RichNode`; `descriptionDoc` on `ManagerActivity` (read), `ManagerActivityInput` and `ManagerActivityPatch` (write, instead of `description`) and on `StudentActivityDetail`; `bodyDoc` on `ActivityAnnouncement` (read) and `ActivityAnnouncementInput` (write, instead of `message`; `message` is no longer required on its own). `description` and `message` stay in responses as the plain text the server writes from the document. Existing plain-text callers keep working; plain text is stored as paragraphs.
+- **Attachments (C-28 to C-30, Phase 11, still 1.6.0)**: new operations `GET` and `POST /manager/activities/{activityId}/attachments`, `GET` and `DELETE /manager/activities/{activityId}/attachments/{attachmentId}` and the student download `GET /activities/{activityId}/attachments/{attachmentId}`; schemas `ActivityAttachment`, `ActivityAttachmentResponse`, `ActivityAttachmentListResponse`; `files` and `inlineImages` on the manager activity and `files` on the student activity. Error codes: `ATTACHMENT_LIMIT` (409, 10 files and 20 inline images, each cap on its own), `ATTACHMENT_IN_USE` (409), `INVALID_STATE` (409, Completed or Cancelled), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE` (400). The files are stored outside PostgreSQL (env `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY`, Docker volume `activity_attachments`).
+- **Rich-text allowlist widened (refinement of 2026-12-02, D-091, D-092; still 1.6.0 because it is not pushed)**: `RichNode` gains the node `horizontalRule` and heading level 1; marks gain `underline`, `strike` and `textColor` with `attrs.color` limited to the keys `gray`, `red`, `orange`, `amber`, `green`, `teal`, `blue`, `purple`. Nothing is removed; stored documents stay valid.
+- **Text alignment (refinement of 2026-12-02, D-096; still 1.6.0 because it is not pushed)**: `RichNode.attrs` gains `textAlign` (`left`, `center`, `right`, `justify`) for `paragraph` and `heading` outside lists. Stored documents stay valid.
+- **Image alignment (refinement of 2026-12-02, D-097; still 1.6.0 because it is not pushed)**: an `image` node may carry `attrs.textAlign` of `left`, `center` or `right`. Stored documents stay valid.
 
 ## API-GAP-AI-01 — AI Student Assistant implementation notes
 
@@ -233,6 +304,8 @@ Differences between the implementation and the conventions of `openapi.yaml`:
 |---|---|
 | Feature | Activity Registration (UC-10..UC-14), spec `src/specs/006-activity-registration/` |
 | Status | `accepted` — implemented in `src/server` (RegistrationRoute / RegistrationController) |
+
+The UC-14 assigned-activities list is `GET /manager/registrations/activities`; `GET /manager/activities` remains the Activity Management list (UC-18).
 
 Notes on the registration operations added to `openapi.yaml` (tag `Activity Registration`):
 

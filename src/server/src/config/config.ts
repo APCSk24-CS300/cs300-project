@@ -1,5 +1,10 @@
 import 'dotenv/config';
 
+/** A positive whole number from an environment value, or the fallback when it is missing or invalid. */
+function positiveInt(value: string | undefined, fallback: number): number {
+	const n = Number(value);
+	return Number.isInteger(n) && n > 0 ? n : fallback;
+}
 // Add SSL for hosting
 const ssl = (prefix: string) => {
   if (process.env[`${prefix}_SSL`] !== 'true') return false;
@@ -60,6 +65,18 @@ const config: any = {
 	},
 	jwt: {
 		secret: process.env.JWT_SECRET
+	},
+	// Attachments of activities (specs/007-activity-management D-050): files live outside PostgreSQL, in this directory.
+	attachments: {
+		directory: process.env.ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY || 'data/activity-attachments'
+	},
+	// System Administration imports (specs/006-system-admin). Optional; invalid values fall back to the defaults.
+	admin: {
+		import: {
+			maxBytes: positiveInt(process.env.ADMIN_IMPORT_MAX_BYTES, 2_097_152),
+			maxRows: positiveInt(process.env.ADMIN_IMPORT_MAX_ROWS, 5_000),
+			ttlMinutes: positiveInt(process.env.ADMIN_IMPORT_TTL_MINUTES, 60)
+		}
 	}
 };
 

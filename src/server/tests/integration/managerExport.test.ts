@@ -128,3 +128,54 @@ test('an export changes nothing and writes no audit entry', async () => {
 	assert.equal(JSON.stringify([...world.activities.values()]) + JSON.stringify(world.registrations), before);
 	assert.equal(world.audit.length, auditBefore);
 });
+
+// Phase 12 (T130): the exports under the organization-tree scope (D-055), and the PDF read back and compared with the screen (SC-011).
+const { pdfSquashed } = await import('../helpers/pdfText.ts');
+const squash = (cells: string[]) => cells.join('').replace(/\s+/g, '');
+/** The rows of a CSV with no quoted commas in the cells compared here. */
+const cellsOf = (line: string) => (line.match(/("([^"]|"")*"|[^,]*)(,|$)/g) ?? []).map(c => c.replace(/,$/, '').replace(/^"([\s\S]*)"$/, '$1').replace(/""/g, '"'));
+
+async function bothFormats(sub: string, organizationId: string, area: string) {
+	const q = `scope=department&organizationId=${organizationId}&from=2026-12-01&to=2026-12-31`;
+	const screenRes = await fetch(`${base}/manager/reports/${area}?${q}`, { headers: auth(sub) });
+	assert.equal(screenRes.status, 200, `${sub} ${area} screen`);
+	const screen = (await screenRes.json() as any).data;
+	const csv = csvLines((await file(`/manager/reports/${area}/export?${q}&format=csv`, sub)).bytes);
+	const pdf = Buffer.from((await file(`/manager/reports/${area}/export?${q}&format=pdf`, sub)).bytes);
+	return { screen, csv, pdf };
+}
+
+test('a faculty manager exports the faculty with its clubs and nothing outside it; the office exports everything', async () => {
+	const faculty = await bothFormats('MF', '1', 'activities');
+	const idsOf = (lines: string[]) => lines.slice(1, -1).map(l => cellsOf(l)[0]!).sort();
+	assert.deepEqual(idsOf(faculty.csv), faculty.screen.breakdown.map((b: any) => b.activityId).sort());
+	assert.ok(idsOf(faculty.csv).includes('ACT-CLUBA'), "the faculty's club");
+	for (const outside of ['ACT-CLUBB', 'ACT-FACB', 'ACT-OTHER']) assert.ok(!idsOf(faculty.csv).includes(outside), outside);
+	const office = await bothFormats('MO', '10', 'activities');
+	for (const id of ['ACT-1', 'ACT-CLUBA', 'ACT-CLUBB', 'ACT-FACB', 'ACT-OTHER']) assert.ok(idsOf(office.csv).includes(id), id);
+	assert.deepEqual(idsOf(office.csv), office.screen.breakdown.map((b: any) => b.activityId).sort());
+	assert.ok(office.screen.totals.activities > faculty.screen.totals.activities);
+	assert.ok(pdfSquashed(office.pdf).includes('ACT-CLUBB'));
+	assert.ok(!pdfSquashed(faculty.pdf).includes('ACT-CLUBB'));
+});
+
+test('for every area and for a faculty and an office manager, the CSV and the PDF carry the same rows and totals as the screen (SC-011)', async () => {
+	for (const [sub, org] of [['MF', '1'], ['MO', '10']] as const) {
+		for (const area of AREAS) {
+			const { screen, csv, pdf } = await bothFormats(sub, org, area);
+			const text = pdfSquashed(pdf);
+			const rows = csv.slice(1).map(cellsOf);
+			for (const row of rows) assert.ok(text.includes(squash(row)), `${sub} ${area}: the PDF lacks the row ${row.join(' | ')}`);
+			const total = rows[rows.length - 1]!;
+			if (area === 'activities') {
+				assert.equal(total[1], `${screen.totals.activities} activities, ${screen.totals.sessions} sessions`);
+				assert.equal(rows.length - 1, screen.breakdown.length);
+			} else if (area === 'registrations') {
+				assert.deepEqual(total.slice(2, 5), [screen.registrations.confirmed, screen.registrations.waitlisted, screen.registrations.cancelled].map(String));
+				assert.deepEqual(total.slice(6, 8), [screen.attendance.absent, screen.participation.verified].map(String));
+			} else {
+				assert.deepEqual(rows.slice(0, -1).map(r => r.slice(0, 2)), screen.distribution.map((d: any) => [d.band, String(d.students)]));
+			}
+		}
+	}
+});

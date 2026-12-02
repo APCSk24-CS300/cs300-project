@@ -159,3 +159,44 @@ test('the template downloaded, filled with its own example, imports as a valid r
 	assert.equal(out.status, 201);
 	assert.deepEqual([out.body.data.validRows, out.body.data.invalidRows], [1, 0]);
 });
+
+// Phase 12 (T129): the import under the organization-tree scope (D-055). Faculty IT (1) holds IT Club (3); faculty B (4) and Club B (5) are outside.
+const HEADER = 'title,organizationId,categoryId,topic,semesterId,secondSemesterId,scoringSemesterId,registrationOpensAt,registrationClosesAt,capacity,waitlistEnabled,sessionStartsAt,sessionEndsAt,accessMode,location,accessLink,description,eligibleEnrollmentYears,eligibleFacultyIds,minAttendedSessions';
+const row = (title: string, organizationId: string, description = 'Imported') =>
+	`${title},${organizationId},1,neither,20261,,20261,2026-12-01 08:00,2026-12-10 08:00,30,false,2026-12-15 09:00,2026-12-15 12:00,offline,Hall A,,"${description}",,,`;
+const scopeFile = (rows: string[]) => ({ name: 'scope.csv', data: Buffer.from([HEADER, ...rows].join(String.fromCharCode(10)), 'utf8') });
+
+test('scope of the import (D-055): a faculty manager imports for the faculty and its club, not for another faculty or its club; imported descriptions are documents', async () => {
+	const two = ['Line one', 'Line two'].join(String.fromCharCode(10));
+	const up = await upload('MF', 'activities', scopeFile([row('Faculty talk', '1'), row('Club night', '3', two), row('Other faculty', '4'), row('Other club', '5'), row('Unrelated club', '2')]));
+	assert.equal(up.status, 201);
+	assert.deepEqual(up.body.data.rows.map((r: any) => r.status), ['valid', 'valid', 'invalid', 'invalid', 'invalid']);
+	for (const r of up.body.data.rows.slice(2)) assert.ok(r.errors.some((e: any) => e.code === 'ORGANIZATION_NOT_ALLOWED'), JSON.stringify(r.errors));
+	const done = await call('POST', `/manager/imports/${up.body.data.id}/confirm`, 'MF');
+	assert.deepEqual(done.body.data.result, { created: 2, skipped: 3 });
+	const made = [...world.activities.values()].filter(a => ['Faculty talk', 'Club night', 'Other faculty', 'Other club', 'Unrelated club'].includes(a.title));
+	assert.deepEqual(made.map(a => a.title).sort(), ['Club night', 'Faculty talk']);
+	assert.ok(made.every(a => world.links.has(`MF|${a.activityId}`)));
+	const club = made.find(a => a.title === 'Club night')!;
+	assert.equal(club.descriptionDoc!.type, 'doc');
+	assert.equal(club.descriptionDoc!.content.length, 2, 'one paragraph per line');
+});
+
+test('scope of the import: a club manager imports only for the club; the office manager for any organization', async () => {
+	const rows = [row('Mine', '3'), row('The faculty above', '1'), row('Another club', '5')];
+	const club = await upload('MC', 'activities', scopeFile(rows));
+	assert.deepEqual(club.body.data.rows.map((r: any) => r.status), ['valid', 'invalid', 'invalid']);
+	const office = await upload('MO', 'activities', scopeFile(rows));
+	assert.deepEqual(office.body.data.rows.map((r: any) => r.status), ['valid', 'valid', 'valid']);
+});
+
+test('the scope is read again at confirm: a membership that ended after the review cannot create the drafts', async () => {
+	const up = await upload('MF', 'activities', scopeFile([row('Late', '3')]));
+	assert.equal(up.body.data.validRows, 1);
+	world.members.find(m => m.userId === 'MF')!.ended = true;
+	const size = world.activities.size;
+	const out = await call('POST', `/manager/imports/${up.body.data.id}/confirm`, 'MF');
+	assert.equal(out.status, 200);
+	assert.deepEqual(out.body.data.result, { created: 0, skipped: 1 }, 'the row no longer applies, so it is skipped');
+	assert.equal(world.activities.size, size);
+});

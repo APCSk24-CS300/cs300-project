@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import type { Editor } from "@tiptap/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import type { RichDoc } from "@/libs/rich-document";
 import { act, expectNoA11yViolations, render, screen, waitFor } from "../../../tests/test-utils";
@@ -18,6 +18,12 @@ async function setup(props: Partial<React.ComponentProps<typeof RichTextEditor>>
 const lastDoc = (fn: ReturnType<typeof vi.fn>): RichDoc => fn.mock.calls.at(-1)![0] as RichDoc;
 
 describe("RichTextEditor (D-046, D-076)", { timeout: 20_000 }, () => {
+  // The editor is loaded on demand (next/dynamic). Load its module once before the tests, so that the first test does not spend its
+  // waiting time on the cold import of Tiptap, which on a slow machine takes longer than the wait for the writing area.
+  beforeAll(async () => {
+    await import("@/components/ui/RichTextEditorImpl");
+  }, 180_000);
+
   it("shows the document, a toolbar of the allowed formats only, and has no axe violations", async () => {
     const { container } = await setup();
     expect(screen.getByText("Hello world")).toBeInTheDocument();

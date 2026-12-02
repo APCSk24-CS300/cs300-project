@@ -362,8 +362,8 @@ If time runs short, cut in this order and record each cut as a decision in `SPEC
 
 **Goal**: The already built import (Phase 4) and export (Phase 6) work with the hierarchy scope and rich descriptions. Cut items 1 (PDF) and 4 (import) apply here.
 
-- [ ] T129 [US1] Import (cut item 4): real-mode check with a faculty manager importing rows for a club of the faculty (allowed) and of another faculty (`ORGANIZATION_NOT_ALLOWED`); imported drafts show the description as a document; SC-010 stopwatch with 100 rows (needs the user); record in `SPEC/pr-notes.md`.
-- [ ] T130 [US3] Export (PDF is cut item 1): integration test in `S/tests/integration/managerExport.test.ts` that a faculty manager's organization export includes the faculty's club activities and an office export includes all; CSV and PDF figures equal the screen (SC-011); real-mode timing re-run with `SPEC/samples/manager-report-timing.ps1`; record.
+- [ ] T129 [US1] Import (cut item 4): real-mode check with a faculty manager importing rows for a club of the faculty (allowed) and of another faculty (`ORGANIZATION_NOT_ALLOWED`); imported drafts show the description as a document; SC-010 stopwatch with 100 rows (needs the user); record in `SPEC/pr-notes.md`. **BLOCKED (SC-010 stopwatch only)**: the scope and document checks are done (integration tests and a real-mode run, D-089); the timing of a manager importing 100 rows needs the user at the screen.
+- [X] T130 [US3] Export (PDF is cut item 1): integration test in `S/tests/integration/managerExport.test.ts` that a faculty manager's organization export includes the faculty's club activities and an office export includes all; CSV and PDF figures equal the screen (SC-011); real-mode timing re-run with `SPEC/samples/manager-report-timing.ps1`; record.
 
 ---
 

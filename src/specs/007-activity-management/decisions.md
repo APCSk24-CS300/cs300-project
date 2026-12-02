@@ -15,7 +15,8 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-03 | Numbered migrations: schema changes moved from `activity_schema.sql` and `admin_schema.sql` to `src/db/migrations/`; T104 and T116 will add files 006 and 007 | D-085 | decisions.md (D-085), pr-notes.md, `src/db/README.md` | T104, T116 target new numbered files | ffc5960 |
 | 2026-12-03 | Phase 9 notes: contract additions for the membership screen kept inside 1.6.0, scope line wording for no club or no membership | D-086 | decisions.md (D-086), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T095 to T102 done | 8c245ae |
 | 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | f5667a0 |
-| 2026-12-03 | Phase 11 notes: migration 007, soft delete keeps the file, check order of an upload, UTF-8 file names, student download reuses the activity read, Files tab | D-088 | decisions.md (D-088), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md`, `src/docker-compose.yml` | T115 to T128 done | commit "feat(manager): add activity attachments and inline image handling" |
+| 2026-12-03 | Phase 11 notes: migration 007, soft delete keeps the file, check order of an upload, UTF-8 file names, student download reuses the activity read, Files tab | D-088 | decisions.md (D-088), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md`, `src/docker-compose.yml` | T115 to T128 done | c6c75db |
+| 2026-12-02 | Phase 12 import and export re-checks: scope tests, PDF read back, real-mode run on a throwaway database | D-089 | decisions.md (D-089), tasks.md, pr-notes.md | T130 done; T129 done except the SC-010 stopwatch | commit "feat(manager): verify activity import and export (Phase 12)" |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -473,3 +474,12 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **Test environment**: jsdom gets `elementFromPoint`, `elementsFromPoint`, `getClientRects` for ProseMirror; Testing Library waits up to 4 s and a test may take 15 s, because the editor is a separate chunk loaded on demand.
 - **Docker**: `docker compose up -d --no-deps server` recreates only the server container; the named volume `activity_attachments` is new and the directory inside is set to mode 700 by the server.
 - **Link**: Change log: 2026-12-03, "Phase 11 notes".
+
+## D-089 Phase 12: how import and export were re-checked (2026-12-02)
+- **Throwaway environment for real mode**: a fresh database container (migrations 001 to 007 applied by the Docker init) and a server container on port 8091, with the developer's `server/.env` hidden. The developer's local database was not written to, and no shared database was touched. Created data (a second faculty and club, a temporary manager, about 102 imported drafts) disappeared with the containers.
+- **T129** stays unticked: only the SC-010 stopwatch (a manager imports 100 rows in under 3 minutes) is missing. The server time for 100 rows was 0.07 s to review and 0.32 s to confirm, which says nothing about the manager's time.
+- **Import scope tests kept** in `managerImports.test.ts`: faculty, club and office managers, and a membership that ends between review and confirm (the confirm answers 200 and skips the row; the scope is read again, nothing is created).
+- **PDF read back**: `tests/helpers/pdfText.ts` decodes the text of a pdfkit document so the PDF rows and totals can be compared with the CSV and the screen. No new dependency.
+- **No product code changed in Phase 12**; no cut of the cut order was applied (PDF export and import stay).
+- **Risk noted**: the office-wide registrations PDF took 4.72 s for 203 rows (limit 5 s, SC-011 is stated for the seed data; the rows included 100 bulk imports). If the data grows, that export is the first to pass the limit.
+- **Link**: Change log: 2026-12-02, "Phase 12 import and export re-checks".

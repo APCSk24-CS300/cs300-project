@@ -11,7 +11,7 @@ The source of truth is `docs/api/openapi.yaml`; this file says what changes in i
 | `PUT /admin/roles/{roleId}/permissions` | edits the default only; `403 ADMINISTRATORS_MANAGE_REQUIRED` for the administrator role; `422 PERMISSION_NOT_ALLOWED_FOR_ROLE` |
 | `GET /admin/users/{userId}`, and every response with `AdminUser` | `permissions` is the account set |
 | `POST /admin/users` | optional `permissionIds` (absent: the role default); `403 ADMINISTRATORS_MANAGE_REQUIRED`, `403 FORBIDDEN` (departing from the default without `roles.manage`), `422` |
-| `PUT /admin/users/{userId}/role` | optional `permissionIds` (absent: the new role default); `403`, `409 SELF_PROTECTION`, `LAST_ADMINISTRATOR`, `LAST_PERMISSION_HOLDER`, `422` |
+| `PUT /admin/users/{userId}/role` | optional `permissionIds` (absent: the new role default; `400` when the role is unchanged and the set differs); `403`, `409 SELF_PROTECTION`, `LAST_ADMINISTRATOR`, `LAST_PERMISSION_HOLDER`, `422` |
 | `PATCH /admin/users/{userId}/status` | `403 ADMINISTRATORS_MANAGE_REQUIRED` for another administrator; `409 LAST_PERMISSION_HOLDER` |
 | `POST /admin/users/{userId}/temporary-password` | `403 ADMINISTRATORS_MANAGE_REQUIRED` for another administrator |
 | user and user-role import (`/admin/imports`) | a row that needs `administrators.manage` and lacks it is an invalid row with that code |

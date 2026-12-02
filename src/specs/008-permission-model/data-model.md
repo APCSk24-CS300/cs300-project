@@ -4,7 +4,8 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-03 | Data model and role catalogue written. | D-001, D-005 to D-010, D-015, D-019 | data-model.md | Migration 008 | pending |
+| 2026-12-03 | Data model and role catalogue written. | D-001, D-005 to D-010, D-015, D-019 | data-model.md | Migration 008 | 3486ea3 |
+| 2026-12-03 | Analyze round 1 fixes: default copied by trigger, unconfigured roles, permission codes cannot be renamed. | D-022, D-027, D-029 | data-model.md (Rules, Migration) | T004, T006 | commit "docs(spec): apply analyze fixes for permission model" |
 
 ## Tables
 
@@ -21,9 +22,11 @@
 - Account set ⊆ ceiling of the account's role. Default ⊆ ceiling. A database trigger refuses a row outside the ceiling in both `"UserPermission"` and `"RolePermission"`; the service refuses it first with `PERMISSION_NOT_ALLOWED_FOR_ROLE`.
 - Authorization: an account holds a code when it is active, the code is in `"UserPermission"` for it, and the code is in the ceiling of its current role.
 - The account set shares the account's version (`"User".version`); a default shares the role's version (`"Role".version`).
-- Role change: delete the old set, change `"UserRole"`, insert the reviewed set, in one transaction.
+- A trigger on `"UserRole"` (insert, or change of role) replaces the account set with the role default and marks the account, when the role has a ceiling (D-022). The application then replaces it with the reviewed set in the same transaction.
+- The ceiling triggers apply only to a role that has ceiling rows, so a database migrated before it was seeded can still be seeded (D-027).
+- A trigger on `"Permission"` refuses to change the code of an existing row (D-029).
 - Holder of a code, for the invariants: active account (`is_active IS NOT FALSE`) with role `administrator` and the code in its set.
-- Invariants (checked at the end of the transaction, with all administrator rows locked in id order): at least one holder of `administrators.manage`, `users.manage`, `roles.manage`, `criteria.manage`, `reports.view`, `audit.read`.
+- Invariants (checked at the end of the transaction, with all administrator rows locked in id order; a change may not take a count from one or more to zero, D-023): at least one holder of `administrators.manage`, `users.manage`, `roles.manage`, `criteria.manage`, `reports.view`, `audit.read`.
 
 ## Role catalogue
 
@@ -69,4 +72,4 @@ In one transaction, idempotent, recorded in `schema_migrations`:
 5. Bootstrap (D-001): grant `administrators.manage` to `SEED-ADMIN` (or the account named by the setting `myhcmus.bootstrap_admin`) when no account holds it yet; one audit row. Stop if administrators exist and that account is not an active administrator.
 6. Check the invariants; stop if one is broken.
 
-On a database with no roles yet, steps 4 to 6 do nothing; run the file again after `seed.sql`.
+Steps 3 (ceilings) to 6 are one function, `apply_permission_catalogue()`, that the migration calls. On a database with no roles yet it does nothing; after seeding such a database run `SELECT apply_permission_catalogue();` (D-027).

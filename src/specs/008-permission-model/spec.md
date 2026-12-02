@@ -12,7 +12,8 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-03 | Specification written and clarified: role catalogue (ceiling and default), account permission sets, administrator governance, invariants and audit. | D-001 to D-019 | spec.md, decisions.md, checklists/requirements.md | New feature | pending |
+| 2026-12-03 | Specification written and clarified: role catalogue (ceiling and default), account permission sets, administrator governance, invariants and audit. | D-001 to D-019 | spec.md, decisions.md, checklists/requirements.md | New feature | 3486ea3 |
+| 2026-12-03 | Analyze round 1 fixes: screens section, invariant wording, every account creation path, same-role changes, backfill audit. | D-020 to D-030 | spec.md (Screens, FR-005, FR-006, FR-009, FR-014, FR-016, Use cases) | T004, T006, T011, T013, T017 | commit "docs(spec): apply analyze fixes for permission model" |
 
 ## Clarifications
 
@@ -122,14 +123,14 @@ After the upgrade every existing account can do exactly what it could before, pl
 - **FR-002**: The initial ceilings and defaults MUST be those of the table in `data-model.md` (D-005, D-007).
 - **FR-003**: A default MUST be a subset of the ceiling and MUST NOT contain `administrators.manage` (D-010). The administrator default MUST keep the five protected codes (D-017).
 - **FR-004**: Editing a role default MUST require `roles.manage`; for the administrator role also `administrators.manage` (D-012). It MUST NOT change any existing account (D-003).
-- **FR-005**: Applying a default to existing accounts MUST be a separate action that first shows the number and list of accounts that would change, applies only to the list that was confirmed, never includes the acting account, and applies all or nothing (D-003, D-014). For administrator accounts it MUST keep `administrators.manage` as each account has it.
+- **FR-005**: Applying a default to existing accounts MUST be a separate action that first shows the number and list of accounts that would change, applies only to the list that was confirmed, never includes the acting account, includes disabled accounts of the role, and applies all or nothing (D-003, D-014, D-028). For administrator accounts it MUST keep `administrators.manage` as each account has it.
 
 **Account sets**
 
-- **FR-006**: Each account MUST have its own permission set, always within the ceiling of its role. Authorization MUST read only this set (and the ceiling), never the role default.
+- **FR-006**: Each account MUST have its own permission set, always within the ceiling of its role. Authorization MUST read only this set (and the ceiling), never the role default. An account that gets a role by any path (screen, import, legacy registration, seed) MUST receive that role's default unless a reviewed set replaces it in the same transaction (D-022).
 - **FR-007**: A code outside the ceiling MUST never be offered as a choice and MUST be refused by the server with `PERMISSION_NOT_ALLOWED_FOR_ROLE`, leaving everything unchanged (D-013).
 - **FR-008**: Creating an account MUST pre-fill the role default, allow changes within the ceiling before confirmation, and save exactly the confirmed set. Departing from the default MUST require `roles.manage` (D-011). A bulk import MUST give the role default.
-- **FR-009**: Changing an account's role MUST replace its set with the reviewed set of the new role, pre-filled with the new role's default; departing from it requires `roles.manage` (D-011, D-016).
+- **FR-009**: Changing an account's role MUST replace its set with the reviewed set of the new role, pre-filled with the new role's default; departing from it requires `roles.manage` (D-011, D-016). A request that keeps the role MUST NOT carry a different set (`400 VALIDATION_FAILED`, D-025).
 - **FR-010**: Editing one account's set MUST require `roles.manage`, a reason and the reviewed version, affect only that account and apply on its next request.
 
 **Governance**
@@ -137,12 +138,12 @@ After the upgrade every existing account can do exactly what it could before, pl
 - **FR-011**: A new permission `administrators.manage` MUST exist, allowed only for administrators and granted by the upgrade to `SEED-ADMIN` only (D-001).
 - **FR-012**: Only an account holding it MUST be able to: create an administrator; give an account the administrator role; take that role from an administrator; change another administrator's permissions; disable or enable another administrator; reissue another administrator's temporary password; edit or apply the administrator default. Others MUST receive `ADMINISTRATORS_MANAGE_REQUIRED` (D-009, D-012, D-013).
 - **FR-013**: Nobody MUST be able to change their own role or permissions (`SELF_PROTECTION`).
-- **FR-014**: After every change at least one active administrator MUST hold `administrators.manage`, and each of `users.manage`, `roles.manage`, `criteria.manage`, `reports.view`, `audit.read` MUST be held by at least one active administrator. A change that would break this (disable, demote, revoke, apply default) MUST be refused with 409 (`LAST_ADMINISTRATOR` for the last active administrator, else `LAST_PERMISSION_HOLDER`) (D-002, D-013).
+- **FR-014**: At least one active administrator MUST hold `administrators.manage`, and each of `users.manage`, `roles.manage`, `criteria.manage`, `reports.view`, `audit.read` MUST be held by at least one active administrator. A change (disable, demote, revoke, apply default) that would take away the last holder of one of these MUST be refused (D-023) with 409 (`LAST_ADMINISTRATOR` for the last active administrator, else `LAST_PERMISSION_HOLDER`) (D-002, D-013).
 - **FR-015**: These rules MUST be checked inside the same database transaction as the change, so that concurrent changes cannot break them together.
 
 **Audit and enforcement**
 
-- **FR-016**: Every change of a default, an account set or the governance right MUST write one audit entry per changed record with the codes before and after and a reason, and no secrets (D-018).
+- **FR-016**: Every change of a default, an account set or the governance right MUST write one audit entry per changed record with the codes before and after and a reason, and no secrets (D-018). The upgrade's copying of existing grants changes no permission and writes no entry; its bootstrap grant writes one (D-028). A default copied by the database for an account made outside User Management (legacy registration, seed) writes none (D-030).
 - **FR-017**: Every protected operation (administration, manager, AI, hub, registration, discovery and the session context) MUST read the account's set on every request. A removed code MUST be refused on the next request without signing in again; the interface MUST reflect it on the next load.
 - **FR-018**: The upgrade MUST leave every existing account with exactly the codes its role gave it before, MUST stop with a clear message rather than drop or widen a grant or leave an invariant broken, and MUST be safe to run again without undoing later changes (D-008, D-015, D-019).
 
@@ -159,6 +160,20 @@ After the upgrade every existing account can do exactly what it could before, pl
 - **Protected permissions**: the five codes that must always have an active administrator holder.
 - **Audit entry**: actor, record, action, codes before and after, reason, time.
 
+## Screens
+
+All are in User Management, for administrators only; students and managers never see them (the server answers 403).
+
+| Screen | Who sees what | Endpoints | Loading / empty / error |
+|---|---|---|---|
+| Account page, permissions (`/admin/users/{id}`) | `users.manage` or `roles.manage` reads; editing needs `roles.manage` (and `administrators.manage` for an administrator account); own account read-only | `GET`, `PUT /admin/users/{userId}/permissions` | loading indicator; "This account has no permissions."; error with retry; forbidden state; read-only with the reason |
+| Create account, review (`/admin/users/new`) | `users.manage`; changing the pre-filled set needs `roles.manage` | `GET /admin/roles`, `GET /admin/roles/{roleId}/permissions`, `POST /admin/users` | loading while the default is read; "This role allows no permissions."; error with retry (the account cannot be confirmed without the set); pending and one submission |
+| Role change (account page) | `users.manage`; same rule | `GET /admin/roles/{roleId}/permissions`, `PUT /admin/users/{userId}/role` | as above |
+| Role defaults (`/admin/users`) | `roles.manage` edits; the administrator role also needs `administrators.manage`; the ceiling is read-only for everyone | `GET /admin/roles`, `GET`, `PUT /admin/roles/{roleId}/permissions` | loading; "No roles."; error with retry; forbidden; pending; reload on conflict |
+| Apply default dialog | `roles.manage` | `GET`, `POST /admin/roles/{roleId}/default-application` | loading; "No account would change."; error with retry; new list when it changed; pending |
+
+"The interface reflects a change on next load" means: the session context returns the new set when the application loads, and a screen whose data is refused shows the forbidden state (D-024).
+
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: With three administrators, changing one changes no other.
@@ -171,7 +186,7 @@ After the upgrade every existing account can do exactly what it could before, pl
 
 ## Use cases
 
-UC-29 (manage user accounts and roles), UC-18 and UC-19 (manager actions now checked per account), UC-01/UC-02 (session context).
+UC-29 (manage users and permissions: every screen above), UC-18 and UC-19 (manager actions now checked per account), UC-01 (session context).
 
 ## Out of Scope
 

@@ -8,7 +8,8 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | pending |
+| 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | 3486ea3 |
+| 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | commit "docs(spec): apply analyze fixes for permission model" |
 
 ## Phase 1: Contract and documents
 
@@ -18,9 +19,9 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 ## Phase 2: Database
 
-- [ ] T004 [US5] `src/db/migrations/008_permission_model.sql` as in `data-model.md` (FR-001, FR-002, FR-006, FR-011, FR-018; D-008, D-015, D-019)
+- [ ] T004 [US5] `src/db/migrations/008_permission_model.sql` as in `data-model.md` (FR-001, FR-002, FR-006, FR-011, FR-018; D-008, D-015, D-019), with `apply_permission_catalogue()` and the triggers on `"UserRole"` and `"Permission"` (D-022, D-027, D-029)
 - [ ] T005 [US5] Docker init order: `src/db/migrate.sh` optional `MIGRATE_UNTIL`; `src/db/docker-init/00-myhcmus.sh` applies the discovery schema between 007 and 008 (D-015)
-- [ ] T006 [US5] `src/db/permission_model_test.sql` (rolls back): upgrade keeps every account's codes, seed ceilings and defaults, triggers refuse a code outside the ceiling, bootstrap grant, invariants, the id repair, re-run changes nothing (FR-002, FR-018, SC-007)
+- [ ] T006 [US5] `src/db/permission_model_test.sql` (rolls back): upgrade keeps every account's codes, seed ceilings and defaults, triggers refuse a code outside the ceiling, bootstrap grant, invariants, the id repair, re-run changes nothing, a role inserted for a new account copies the default, a database migrated before seeding can be seeded, a permission code cannot be renamed (FR-002, FR-006, FR-018, SC-007)
 - [ ] T007 [US5] Run in a throwaway container: fresh initialisation, upgrade of a database at 007, second run; record the results in `pr-notes.md`
 - [ ] T008 [P] `src/db/README.md`: run order, the two tables, how a later permission migration adds ceiling, default and grants
 
@@ -28,13 +29,13 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 - [ ] T009 [US3] `S/src/types/PermissionModel.ts` and `S/src/helper/permissionRules.ts`: ceiling, self, governance, departure from default, invariants (FR-007 to FR-014)
 - [ ] T010 [US3] Unit tests `S/tests/unit/permissionRules.test.ts`: every invariant and governance rule, three administrators
-- [ ] T011 [US1] Enforcement from the account set: `S/src/repositories/{IdentityRepository,SessionRepository,AdminUserRepository}.ts` (FR-006, FR-017)
+- [ ] T011 [US1] Enforcement from the account set: `S/src/repositories/{IdentityRepository,SessionRepository,AdminUserRepository}.ts` and `S/src/routes/SessionRoute.ts` (FR-006, FR-017)
 - [ ] T012 [US1] `S/src/repositories/AccountPermissionRepository.ts`: locks, holders, read and replace a set, verify after change, audit (FR-010, FR-014 to FR-016)
-- [ ] T013 [US2] Create, role change, status, temporary password and import apply the rules in `AdminUserRepository`, `AdminUserService`, `AdminImportRepository`/`AdminImportService` (FR-008, FR-009, FR-012, FR-013)
+- [ ] T013 [US2] Create, role change, status, temporary password and import apply the rules in `AdminUserRepository`, `AdminUserService`, `AdminImportRepository`/`AdminImportService` (FR-008, FR-009, FR-012, FR-013), including `400` for a different set with an unchanged role (D-025)
 - [ ] T014 [US4] Role default: ceiling in the response, default edit rules, preview and apply in `AdminRoleRepository`, `AdminRoleService` (FR-003 to FR-005)
 - [ ] T015 [US1] Controllers, routes and `S/src/app.ts` wiring for the account permission and default application operations (D-012, D-013)
 - [ ] T016 [US1] Repository tests with a recording query: lock order, ROLLBACK on a broken invariant and on a failed audit write, one audit row per change `S/tests/unit/AccountPermissionRepository.test.ts` (FR-015, FR-016)
-- [ ] T017 [US1] Fakes and integration tests through `createApp` with `assertMatchesContract` for every changed and new operation `S/tests/integration/permissionModel.test.ts` (SC-001 to SC-006)
+- [ ] T017 [US1] Fakes and integration tests through `createApp` with `assertMatchesContract` for every changed and new operation `S/tests/integration/permissionModel.test.ts`, including a revoked code refused on an administration, a manager (007), an AI and a hub route and absent from both session routes, and the import rules (FR-012, FR-017, SC-001 to SC-006)
 - [ ] T018 [US3] Access matrix `S/tests/integration/permissionAccessMatrix.test.ts`: student, manager, administrator without and with `administrators.manage`, disabled administrator; the 006 and 007 matrices pass
 
 ## Phase 4: Client

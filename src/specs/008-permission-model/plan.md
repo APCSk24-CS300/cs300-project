@@ -6,7 +6,8 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-03 | Plan written. | D-001 to D-019 | plan.md, research.md, data-model.md, contracts/, quickstart.md | tasks.md follows | pending |
+| 2026-12-03 | Plan written. | D-001 to D-019 | plan.md, research.md, data-model.md, contracts/, quickstart.md | tasks.md follows | 3486ea3 |
+| 2026-12-03 | Analyze round 1 fixes: fifth permission reader, triggers, re-runnable catalogue function. | D-021, D-022, D-027, D-029 | plan.md (Design, Overlaps), research.md | T004, T011 | commit "docs(spec): apply analyze fixes for permission model" |
 
 ## Summary
 
@@ -45,7 +46,7 @@ No violation to justify. Re-checked after design: unchanged.
 - `types/PermissionModel.ts`: protected codes, `administrators.manage`, change results.
 - `helper/permissionRules.ts`: pure rules (ceiling, governance, self, invariants, departure from default), used by the SQL repositories and the test fakes.
 - `repositories/AccountPermissionRepository.ts`: lock administrators, read holders, write an account set, verify invariants; used by `AdminUserRepository` and `AdminRoleRepository` inside their transactions. A broken rule throws and rolls back.
-- `IdentityRepository`, `SessionRepository`, `AdminUserRepository`: read the account set.
+- `IdentityRepository`, `SessionRepository`, `routes/SessionRoute.ts`, `AdminUserRepository`: read the account set.
 - Services, controllers, routes: the four new operations and the new fields and codes.
 - `RequireAdminAccess` stays; it already reads on every request.
 
@@ -60,7 +61,7 @@ No violation to justify. Re-checked after design: unchanged.
 | Administration (006) | User Management, Create Account, role permission screens and `RolePermissionsPanel`: the role-wide editor is replaced. Role replace now edits a default. |
 | Activity management (007) | manager checks read the account set; no code change in 007 routes. Part A (history) ships on this branch. |
 | AI | `ai.*` codes are in the catalogue; AI permission checks read the account set through `IdentityRepository`. Behaviour unchanged; the group should re-check the chatbot after merge. |
-| Auth / session | `/auth/me` and sign-in context read the account set. |
+| Auth / session | `/auth/me` (both routes) and sign-in context read the account set; accounts made by the legacy registration receive the role default through the database trigger. |
 | Hub, Registration | permission checks read the account set; no code change. |
 | Activity discovery | `activity.discovery.read` is in the catalogue; Docker init order changes and 008 repairs the id clash of their schema file (D-015). |
 

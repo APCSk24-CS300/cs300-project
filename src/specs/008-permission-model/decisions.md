@@ -4,7 +4,8 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |---|---|---|---|---|---|
-| 2026-12-03 | Specification written and clarified | D-001 to D-019 | spec.md, data-model.md, decisions.md | New feature | pending |
+| 2026-12-03 | Specification written and clarified | D-001 to D-019 | spec.md, data-model.md, decisions.md | New feature | 3486ea3 |
+| 2026-12-03 | Analyze round 1 fixes | D-020 to D-030 | spec.md, plan.md, tasks.md, data-model.md, research.md, contracts/permission-api.md, decisions.md | T004, T006, T011, T013, T017 | commit "docs(spec): apply analyze fixes for permission model" |
 
 D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" marks a choice made without a product answer; it is also listed in `pr-notes.md`.
 
@@ -92,3 +93,69 @@ D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" m
 ## D-019 Re-running the migration
 - **Decision**: an account is filled once (`"User".permissions_initialized`); the bootstrap grant happens only while nobody holds the right.
 - **Link**: Change log: 2026-12-03, "Specification written and clarified".
+
+## D-020 Finding C1: screens section
+- **Decision**: spec.md lists endpoints, role visibility and loading, empty and error states per screen.
+- **Why**: the project constitution requires them in every spec.
+- **Rejected**: leaving them to plan.md only.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-021 Finding H1: the second session route
+- **Decision**: `routes/SessionRoute.ts` reads the account set too.
+- **Why**: `/api/auth/me` would otherwise keep reporting the role default.
+- **Rejected**: removing the legacy route (needs a team decision).
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-022 Finding H2: every path gives an account its set
+- **Decision**: a trigger on `"UserRole"` copies the role default when a role is given or changed; the admin repository then writes the reviewed set.
+- **Why**: legacy registration and seed files create accounts without the admin repository and must not be edited to do this.
+- **Rejected**: changing `AuthRepository` (does not cover seeds or manual inserts); falling back to the default when a set is empty (an emptied account would regain rights).
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-023 Finding H4: what the invariants refuse
+- **Decision**: a change is refused when it would take the last holder of a protected code or of `administrators.manage` away; a database that is already without one can still be changed, and so repaired.
+- **Why**: matches "no disable, demote or revoke may break".
+- **Rejected**: refusing every change while a count is zero.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-024 Finding M1: what "the interface reflects it" means (PROVISIONAL, confirm with user)
+- **Decision**: the session context returns the new set on the next load and refused screens show the forbidden state; navigation stays by role as today.
+- **Why**: smallest change; the client does not hide navigation by permission anywhere today.
+- **Rejected**: hiding navigation items per permission.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-025 Finding M3: same role with a different set
+- **Decision**: `400 VALIDATION_FAILED`; the account permissions operation is the way to change a set.
+- **Why**: one operation per purpose, and a role change keeps its meaning.
+- **Rejected**: silently ignoring the set; applying it.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-026 Finding M2: test coverage
+- **Decision**: T017 names revocation on administration, manager, AI, hub and session routes, and the import rules.
+- **Why**: FR-017 says "everywhere".
+- **Rejected**: relying on the shared repository alone.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-027 Finding H3: a database migrated before seeding
+- **Decision**: ceiling triggers skip a role without ceiling rows; the catalogue steps are a re-runnable function run after such a seed. Authorization still needs a ceiling row, so it fails closed.
+- **Why**: the constitution requires migrations to work on an empty database.
+- **Rejected**: inserting roles from the migration (clashes with the seed files).
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-028 Finding L1: disabled accounts and backfill audit
+- **Decision**: "apply default" includes disabled accounts of the role; the backfill writes no audit rows, the bootstrap grant writes one.
+- **Why**: a re-enabled account should not keep an outdated set; copying existing grants changes nothing.
+- **Rejected**: one audit row per existing account.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-029 Finding M4: permission codes cannot be renamed
+- **Decision**: a trigger refuses an update of `"Permission".code`.
+- **Why**: running the discovery schema again after 008 would otherwise turn `users.manage` into another code; now it fails with a message.
+- **Rejected**: editing the old schema file (forbidden).
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-030 Finding L2 (round 2): audit of defaults copied by the database
+- **Decision**: the trigger writes no audit entry; every change made through User Management or the API is audited by the application.
+- **Why**: the trigger has no actor or reason, and the legacy registration surface is deprecated.
+- **Rejected**: audit rows with an invented actor.
+- **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".

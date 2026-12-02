@@ -190,3 +190,27 @@ Still to come in this feature: `006` (rich content columns, T104) and `007` (`Ac
 - **Cut items**: none applied; the inline-image counter (T127) and the PDF export remain in scope.
 - **Test data left in the local database**: a few `T128 ...` activities in the Photography Club with attachments (the files are in the Docker volume).
 - **Not done in this phase**: no browser walk-through (T094, T132); the student pages that show the files belong to the landing and registration group (D-078).
+
+## Test-only change to the administration group's file (2026-12-02)
+
+`src/client/src/features/admin-config/components/ConfigurationView.test.tsx` (administration group, spec 006): in "edits a criterion's name and description, and reports a change made by someone else", the assertion that the dialog is closed right after the success message now waits for it (`await waitFor(...)`). The dialog closes in an effect after the message renders, so the immediate assertion raced; when it failed, the next test of the file failed too. No product code changed. After the change the file passed 3 runs of 3 (14 of 14) and one full run (811 of 811). Tell the administration group in the PR.
+
+## Slow client test run: investigation (2026-12-02)
+
+Observed: the same 103 files (811 tests) took 118 s in one run and 1028 s and 1076 s in two later runs, on the same code and machine (20 logical CPUs, 29.7 GB RAM, NVMe SSD, Windows 11, Balanced power plan, on mains).
+
+| Run | Wall | tests | environment | setup | prepare |
+|---|---|---|---|---|---|
+| fast | 118 s | 193 s | 270 s | 395 s | 26 s |
+| slow | 1076 s | 161 s | 11,215 s | 6,571 s | 816 s |
+
+(the last four columns are Vitest totals summed over all workers)
+
+- **The tests themselves are not slow**: the per-file test spans add up to 160 s in the slow run. Slowest files: `first-sign-in.integration` 11.6 s, `CreateAccountWizard` 8.4 s, `ChangePasswordForm` 7.6 s, `ConfigurationView` 6.8 s, `ActivityDetailView` 6.1 s, `LoginForm.alternatives` 5.8 s, `LoginForm` 5.2 s, `ProfilePage` 5.1 s, `ActivityList` 4.4 s, `OrganizationManagersView` 4.2 s, `AnnouncementsTab` 4.0 s; every other file is under 4 s.
+- **The time is worker start-up**: no test started before 176 s, and files then began in waves of exactly 19 (the worker count), about 180 s apart; the jsdom environment and the setup file cost on average about 109 s and 64 s per file.
+- **The machine was not busy**: 91 samples over the run gave 11 % average CPU (34 % at most), 11 to 12 GB free memory, an idle disk; all node processes together used about 1.3 CPU cores.
+- **More workers do not help**: the same 35 files took 277 s with 4 workers, 284 s with 8 and 312 s with 19 (about 8 s per file in all three), so something serialises the start-up.
+- **Plain Node is slow too, without Vitest**: `require('jsdom')` (698 modules) took 4.4 to 5.1 s of wall time for about 2 s of CPU, more than the whole environment step per file in the fast run.
+- **Likely cause (not proven)**: file access on module loading is being delayed outside Node; the machine runs Avast (`aswEngSrv`, `AvastSvc`), whose on-access scanning of the many `node_modules` files fits all of the above. I did not turn it off, did not add exclusions and did not change any test configuration. A check the developer can do: run the suite once with an Avast exclusion for the repository folder and compare. A `next dev` server of the developer was running during the runs; it was idle in the samples.
+- **Consequence**: a full client run can take 2 or 18 minutes on this machine; the pass or fail result was the same.
+

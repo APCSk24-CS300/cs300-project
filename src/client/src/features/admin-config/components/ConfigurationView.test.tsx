@@ -105,7 +105,7 @@ describe("ConfigurationView (UC-30)", () => {
     await userEvent.type(name, "Community and service");
     await userEvent.click(within(form).getByRole("button", { name: "Save criterion" }));
     expect(await screen.findByText('Criterion "Community and service" saved.')).toBeInTheDocument();
-    expect(openDialog()).toBeNull();
+    await waitFor(() => expect(openDialog()).toBeNull());
     expect(ensureConfig(readDb()).criteria[0].name).toBe("Community and service");
     expect(ensureConfig(readDb()).versions).toHaveLength(2);
 

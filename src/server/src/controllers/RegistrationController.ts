@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import type { RegistrationService, RegisterOutcome, ScheduleConflict } from '../services/RegistrationService.ts';
 import type { ServiceResponse } from '../types/ServiceResponse.ts';
 import type { SelectedSessionView } from '../types/Registration.ts';
+import type { ActivityDiscoveryStore } from '../types/ActivityDiscovery.ts';
 import { validateRegistrationRequest as validate } from '../helper/validateRegistrationRequest.ts';
 import type { RegistrationFieldError } from '../helper/validateRegistrationRequest.ts';
 import { generate200Response } from '../helper/generate200Response.ts';
@@ -67,9 +68,11 @@ async function guarded(res: Response, kind: string, work: () => Promise<void>): 
  */
 export class RegistrationController {
 	private readonly service: RegistrationService;
+    private readonly discovery?: ActivityDiscoveryStore;
 
-	constructor(service: RegistrationService) {
+	constructor(service: RegistrationService, discovery?: ActivityDiscoveryStore) {
 		this.service = service;
+        this.discovery = discovery;
 	}
 
 	/** Published activities whose registration has not closed (FR-001). */
@@ -82,7 +85,26 @@ export class RegistrationController {
 		const id = validate.activityId(req.params.activityId);
 		const activity = id ? await this.service.getActivity(id, userId(res)) : null;
 		if (!activity) return send(res, generate404Response(ACTIVITY_NOT_FOUND));
-		send(res, generate200Response(activity));
+		const metadata = this.discovery ? await this.discovery.get(userId(res), id!) : null;
+		const data = metadata ? {
+			...activity,
+			activityStatus: metadata.activityStatus,
+			eligible: metadata.eligible,
+			semester: metadata.semester,
+			semesters: metadata.semesters,
+			scoringSemester: metadata.scoringSemester,
+			topic: metadata.topic,
+			eligibleEnrollmentYears: metadata.eligibleEnrollmentYears,
+			minAttendedSessions: metadata.minAttendedSessions,
+			score: metadata.score,
+			announcements: metadata.announcements,
+			isFollowed: metadata.isFollowed,
+			sessions: activity.sessions.map((session) => {
+				const details = metadata.sessions.find((item) => item.id === session.id);
+				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null };
+			})
+		} : activity;
+		send(res, generate200Response(data));
 	});
 
 	/**

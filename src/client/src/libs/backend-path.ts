@@ -21,6 +21,8 @@ const EXACT = new Set([
   "profile/avatar",
   "admin/faculties",
   "activities/landing",
+  "activities",
+  "activities/me/followed",
   "ai/chat",
 ]);
 /** One avatar file name, as the BE makes them (`{uuid}.png|jpg`): no dots-only, no separators. */
@@ -32,7 +34,7 @@ const PREFIXES = [["hub", "services"], ["admin", "services"], ["admin", "users"]
  * manager/activities | manager/activities/{id}/registrations | manager/registrations/{id}/cancel
  */
 const REGISTRATION_SHAPES = [
-  ["activities", "*"], ["activities", "*", "registrations"],
+  ["activities", "*"], ["activities", "*", "registrations"], ["activities", "*", "follow"],
   ["registrations", "*"], ["registrations", "*", "cancel"],
   ["manager", "activities"], ["manager", "activities", "*", "registrations"], ["manager", "registrations", "*", "cancel"],
 ];

@@ -19,7 +19,8 @@ import { getDashboardPath } from "@/libs/navigation";
 const COPY = REGISTRATION_CONTENT.openActivities;
 
 function seatsText(activity: OpenActivity): string {
-  if (activity.availableSeats > 0) return `${activity.availableSeats} of ${activity.capacity} places left`;
+  if (activity.capacity === null) return "Unlimited places";
+  if (activity.availableSeats !== null && activity.availableSeats > 0) return `${activity.availableSeats} of ${activity.capacity} places left`;
   return activity.waitlistEnabled ? `Full · ${activity.waitlistCount} on the waiting list` : "Full";
 }
 

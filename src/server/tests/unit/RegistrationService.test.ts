@@ -45,6 +45,13 @@ test('getActivity hides drafts and cancelled activities and reports eligibility 
 	assert.equal(a?.cancellationDeadline, at(24 * 10 - 72).toISOString());
 });
 
+test('year eligibility extends the existing faculty rule for detail and registration', async () => {
+ const {service}=setup([fakeActivity({id:'YEAR',eligibleYearFrom:2024,eligibleYearThrough:2024})]);
+ assert.equal((await service.getActivity('YEAR','student'))?.eligible,true);
+ assert.equal((await service.getActivity('YEAR','student2'))?.eligible,false);
+ assert.deepEqual(await service.register('student2','YEAR',{}),{kind:'not_eligible'});
+});
+
 // ---------- UC-10: register ----------
 
 test('register confirms immediately and links the single session', async () => {

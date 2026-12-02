@@ -206,7 +206,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
         {activity ? (
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
-              ["Confirmed", `${activity.confirmedCount} / ${activity.capacity}`],
+              ["Confirmed", activity.capacity === null ? `${activity.confirmedCount} · unlimited` : `${activity.confirmedCount} / ${activity.capacity}`],
               ["Waiting list", activity.waitlistEnabled ? String(activity.waitlistedCount) : "Off"],
               ["Cancelled", String(activity.cancelledCount)],
               ["Starts", formatDateTime(activity.startsAt)],

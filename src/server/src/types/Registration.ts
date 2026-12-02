@@ -19,7 +19,7 @@ export interface SessionRecord {
 	id: string,
 	startsAt: Date,
 	endsAt: Date,
-	location: string,
+	location: string | null,
 	capacity: number | null,
 	confirmedCount: number
 }
@@ -29,10 +29,12 @@ export interface ActivityRecord {
 	title: string,
 	description: string | null,
 	eligibilityNotes: string | null,
+	eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[],
 	category: string,
 	organization: string,
 	status: ActivityStatus,
-	capacity: number,
+	wasPublished?: boolean,
+	capacity: number | null,
 	registrationOpensAt: Date,
 	registrationClosesAt: Date,
 	waitlistEnabled: boolean,
@@ -170,7 +172,7 @@ export interface SessionView {
 	id: string,
 	startsAt: string,
 	endsAt: string,
-	location: string,
+	location: string | null,
 	capacity: number | null,
 	confirmedCount: number
 }
@@ -179,7 +181,7 @@ export interface SelectedSessionView {
 	id: string,
 	startsAt: string,
 	endsAt: string,
-	location: string
+	location: string | null
 }
 
 export interface ActivitySummaryView {
@@ -191,9 +193,9 @@ export interface ActivitySummaryView {
 	endsAt: string | null,
 	location: string | null,
 	sessionCount: number,
-	capacity: number,
+	capacity: number | null,
 	confirmedCount: number,
-	availableSeats: number,
+	availableSeats: number | null,
 	waitlistEnabled: boolean,
 	waitlistCount: number,
 	registrationOpensAt: string,
@@ -203,10 +205,11 @@ export interface ActivitySummaryView {
 }
 
 export interface ActivityDetailView extends ActivitySummaryView {
+	activityStatus?: ActivityStatus,
 	description: string | null,
 	eligibilityNotes: string | null,
 	eligibleFaculties: { id: string, name: string }[],
-	eligible: boolean,
+	eligible: boolean | null,
 	sessions: SessionView[],
 	minSessionsRequired: number | null,
 	cancellationDeadline: string | null,
@@ -242,7 +245,7 @@ export interface ManagedActivityView {
 	title: string,
 	status: ActivityStatus,
 	startsAt: string | null,
-	capacity: number,
+	capacity: number | null,
 	confirmedCount: number,
 	waitlistedCount: number,
 	cancelledCount: number,

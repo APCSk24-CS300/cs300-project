@@ -25,14 +25,14 @@ describe("isAllowedBackendPath", () => {
 
   it("allows exactly the Activity Registration operations (spec 006)", () => {
     for (const p of [
-      "activities/open", "activities/ACT001", "activities/ACT001/registrations",
+      "activities", "activities/open", "activities/me/followed", "activities/ACT001", "activities/ACT001/follow", "activities/ACT001/registrations",
       "registrations/me", "registrations/42", "registrations/42/cancel",
       "manager/activities", "manager/activities/ACT001/registrations", "manager/registrations/42/cancel",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(true);
     }
     for (const p of [
-      "activities", "activities/ACT001/registrations/1", "activities/ACT001/x", "registrations", "registrations/42/delete",
+      "activities/ACT001/registrations/1", "activities/ACT001/x", "registrations", "registrations/42/delete",
       "manager", "manager/activities/ACT001", "manager/registrations/42", "manager/users", "activities/..",
       "activities/a%2Fb", "registrations/42/cancel/x",
     ]) {

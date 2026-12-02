@@ -1,4 +1,6 @@
+import { isMockFollowed, wasMockActivityPreviouslyPublished } from "@/mocks/handlers/activity-discovery";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
+import { readDb } from "@/mocks/db/store";
 import type { MockDb, MockUser } from "@/mocks/db/types";
 import {
   readRegistrationDb,
@@ -325,11 +327,39 @@ export const registrationHandlers = [
     return hubOk(list);
   })),
 
-  http.get(apiUrl("/activities/:activityId"), requirePermission(REGISTRATION_CREATE, async ({ params }, { db, user }) => {
+  // A homepage visitor can read visible activity details without a session. Signed-in requests
+  // continue to the authenticated handler below so the response can include their own state.
+  http.get(apiUrl("/activities/:activityId"), async (info) => {
+    if (info.request.headers.has("authorization")) return undefined;
+    const { params } = info;
     const rdb = readRegistrationDb();
     const a = rdb.activities.find((x) => x.id === params.activityId);
-    if (!a || !VISIBLE.includes(a.status)) return hubFail(404, ACTIVITY_NOT_FOUND);
-    return hubOk(detail(db, rdb, a, user.id, Date.now()));
+    if (!a || (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    const db = readDb();
+    const now = Date.now();
+    const base = detail(db, rdb, a, "", now);
+    return hubOk({
+      ...base,
+      semester: { id: 1, name: "Current semester", startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + 120 * 86400000).toISOString() },
+      activityStatus: a.status,
+      semesters: [{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}],
+      scoringSemester: {id:1,name:"Current semester"},
+      topic: a.id === "ACT-M01" ? "a" : "neither",
+      eligibleEnrollmentYears: [],
+      minAttendedSessions: null,
+      score: a.id === "ACT-M01" ? { basePoints: 5, criterionId: "99", criterion: "Community Service" } : null,
+      announcements: [],
+      isFollowed: null,
+      sessions: base.sessions.map((session) => ({ ...session, accessMode: "offline", accessLink: null })),
+    });
+  }),
+
+  http.get(apiUrl("/activities/:activityId"), withAuth(async ({ params }, { db, user }) => {
+    if (!(["student","manager"] as string[]).includes(user.role??"")) return hubFail(403,"Forbidden");
+    const rdb = readRegistrationDb();
+    const a = rdb.activities.find((x) => x.id === params.activityId);
+    if (!a || (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    return hubOk({ ...detail(db, rdb, a, user.id, Date.now()), activityStatus:a.status, semester:{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}, semesters:[{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}], scoringSemester:{id:1,name:"Current semester"}, topic:a.id==="ACT-M01"?"a":"neither", eligibleEnrollmentYears:[], minAttendedSessions:null, score:a.id==="ACT-M01"?{basePoints:5,criterionId:"99",criterion:"Community Service"}:null, announcements:[], isFollowed:user.role==="student"?isMockFollowed(user.id,a.id):null, sessions: detail(db,rdb,a,user.id,Date.now()).sessions.map(s=>({...s,accessMode:"offline",accessLink:null})) });
   })),
 
   http.post(apiUrl("/activities/:activityId/registrations"), requirePermission(REGISTRATION_CREATE, async ({ request, params }, { db, user }) => {

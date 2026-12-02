@@ -240,3 +240,13 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 | `RequestAssignment` | 3 | All three seeded appeals are assigned to `SEED-MANAGER` by `SEED-ADMIN`; reviewed assignments are closed and the participation correction remains open. |
 
 AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
+
+
+## Activity Discovery schema alignment
+
+Run the Activity Management schema from Functional Group 11 after `registration_schema.sql` when that feature is present, then run `activity_discovery_schema.sql`. Discovery keeps its legacy conversion in a separate idempotent migration; it normalizes topics, moves year eligibility into `ActivityEligibleYear`, and consolidates session access and minimum-attendance fields. Conflicting or open-ended year ranges stop with a clear error before legacy columns are removed. Supabase history: `20261202103200_activity_discovery_group11_alignment.sql` follows the two previously applied detail migrations. The schema reference fetched for this reconciliation is `origin/feat/activity-management` at `4bcd8c61e3a2d6578404f6906e172903cba6907d`.
+
+
+### Supabase migration order after deploy merge
+
+Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.

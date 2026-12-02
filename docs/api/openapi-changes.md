@@ -243,3 +243,7 @@ Notes on the registration operations added to `openapi.yaml` (tag `Activity Regi
 5. **Schema additions** (`src/db/registration_schema.sql`): `Activity.waitlist_enabled`, `Activity.cancellation_deadline`, `Activity.min_sessions_required`, `ActivitySchedule.capacity`, table `RegistrationSession`, sequence `registration_queue_seq`.
 6. **Contract version** is not bumped here, to avoid clashing with the 1.3.0 bump on `feat/ai-assistant-ui`; bump it when both are merged.
 
+
+## API-GAP-DISC-01 — Activity Discovery integration
+
+`GET /activities` combines UC-04 filters and accent-insensitive text search for Students and Activity Managers. `GET /activities/{activityId}` is one shared response with Activity Registration; its registration fields and mutations remain authoritative. `POST|DELETE /activities/{activityId}/follow` are student-only, idempotent, and do not reserve a place. The additive `src/db/activity_discovery_schema.sql` migration grants `activity.discovery.read` to both read roles and adds topic, year eligibility and session access fields. UC-17 event producers use current `ActivityFollow` membership via `ActivityDiscoveryRepository.followerIds(activityId)`; notification creation and delivery remain with UC-17. All implemented responses use `ServiceResponse`, with filter errors in `payload.data.details[]`.

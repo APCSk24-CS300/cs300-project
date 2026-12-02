@@ -59,6 +59,12 @@ tags:
   description: Read-only audit history (NFR-SEC-06).
 - name: Admin - Reports
   description: Administrative reports and statistics (UC-31).
+- name: Activity Discovery
+  description: Find visible activities and follow them (UC-04/UC-05).
+- name: Activity Registration
+  description: 'Register for activities, waiting lists, cancellation and registration status (UC-10..UC-13); Activity
+    Managers manage registrations of assigned activities (UC-14). Rule failures are 409 with a machine code in the
+    error details (see API-GAP-REG-01).'
 - name: AI Student Assistant
   description: Chat with the AI Student Assistant (UC-06). Implementation notes in openapi-changes.md API-GAP-AI-01.
 security:
@@ -1908,6 +1914,53 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
         academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+  /activities:
+    get:
+      tags: [Activity Discovery]
+      summary: Find visible activities
+      description: Student and Activity Manager read. All optional filters combine with AND; text search ignores Vietnamese accents.
+      operationId: discoverActivities
+      parameters:
+      - {name: q, in: query, schema: {type: string, maxLength: 100}}
+      - {name: facultyId, in: query, schema: {type: string}}
+      - {name: date, in: query, schema: {type: string, format: date}}
+      - {name: location, in: query, schema: {type: string}}
+      - {name: topic, in: query, schema: {type: string, enum: [A, B, neither]}}
+      - {name: scoreCriterionId, in: query, schema: {type: string}}
+      - {name: registrationStatus, in: query, schema: {type: string, enum: [upcoming, open, full, closed]}}
+      responses:
+        '200':
+          description: Visible activities in a ServiceResponse envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  statusCode: {type: integer}
+                  payload:
+                    type: object
+                    properties:
+                      message: {type: string}
+                      data:
+                        type: object
+                        properties:
+                          filters: {type: object, description: Accepted active query filters.}
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/ActivityDiscoverySummary'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /activities/me/followed:
+    get:
+      tags: [Activity Discovery]
+      summary: List the current student's followed activities
+      operationId: listFollowedActivities
+      responses:
+        '200': {description: Followed activity summaries in a ServiceResponse envelope.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /ai/chat:
     post:
       tags:
@@ -2013,13 +2066,37 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /activities/{activityId}/follow:
+    post:
+      tags: [Activity Discovery]
+      summary: Follow a visible, not-closed activity
+      operationId: followActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200': {description: Followed or already following. No registration or seat is created.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      tags: [Activity Discovery]
+      summary: Unfollow an activity
+      operationId: unfollowActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200': {description: Unfollowed or already unfollowed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /activities/{activityId}:
     get:
       tags:
+      - Activity Discovery
       - Activity Registration
-      summary: Get an activity for registration
+      summary: Get the shared discovery and registration detail
       description: Sessions, capacity, eligibility, registration window, cancellation deadline and the caller's
-        entry. Drafts and cancelled activities are 404 (BR-ACT-07).
+        entry, semester, score, access and announcements. Student and Activity Manager may read; drafts and cancelled activities are 404 (BR-ACT-07).
       operationId: getActivityForRegistration
       parameters:
       - $ref: '#/components/parameters/ActivityId'
@@ -3676,6 +3753,10 @@ components:
           description: Null when only the activity capacity applies.
         confirmedCount:
           type: integer
+        format: {type: string, enum: [online, offline, hybrid]}
+        campus: {type: string, nullable: true}
+        room: {type: string, nullable: true}
+        onlineAccessUrl: {type: string, format: uri, nullable: true}
     ActivityRegistrationSummary:
       type: object
       required: [id, title, category, organization, sessionCount, capacity, confirmedCount, availableSeats,
@@ -3737,6 +3818,15 @@ components:
             queuePosition:
               type: integer
               nullable: true
+    ActivityDiscoverySummary:
+      allOf:
+      - $ref: '#/components/schemas/ActivityRegistrationSummary'
+      - type: object
+        properties:
+          topic: {type: string, enum: [A, B, neither]}
+          semester: {type: object}
+          score: {type: object, nullable: true}
+          isFollowed: {type: boolean, nullable: true}
     ActivityRegistrationDetail:
       allOf:
       - $ref: '#/components/schemas/ActivityRegistrationSummary'
@@ -3774,6 +3864,23 @@ components:
             nullable: true
           waitlistAvailable:
             type: boolean
+          semester:
+            type: object
+            description: Associated term and ISO start/end dates.
+          topic: {type: string, enum: [A, B, neither]}
+          eligibilityYears:
+            type: object
+            properties:
+              from: {type: integer, nullable: true}
+              through: {type: integer, nullable: true}
+          score:
+            type: object
+            nullable: true
+            description: Null when no score is advertised.
+          announcements:
+            type: array
+            items: {type: object}
+          isFollowed: {type: boolean, nullable: true}
     RegisterRequest:
       type: object
       properties:

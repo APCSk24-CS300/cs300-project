@@ -75,6 +75,12 @@ class ValidatorMiddleware {
 		next();
 	}
 
+	/** Allows public reads while validating a token when the caller supplies one. */
+	validateOptionalAccessToken = (req: Request, res: Response, next: NextFunction): void => {
+		if (!req.headers["authorization"]) return next();
+		this.validateAccessToken(req, res, next);
+	};
+
 	validateContentType(req: Request, res: Response, next: NextFunction): void {
 		if (req.headers['content-type'] !== 'application/json') {
 			const response = new ServiceResponse;

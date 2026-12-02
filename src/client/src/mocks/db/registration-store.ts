@@ -171,11 +171,16 @@ export function createRegistrationSeed(now: number = Date.now()): MockRegistrati
       sessions: [{ id: "901", startsAt: dayAt(now, 1, 1), endsAt: dayAt(now, 1, 5), location: "Nguyen Van Cu campus", capacity: null }],
     }, now),
     activity({
-      id: "ACT-M10", title: "Photography Contest", status: "completed", category: "Arts",
+      id: "ACT-M10", title: "Ngày hội Nhiếp ảnh", status: "completed", category: "Arts",
       registrationOpensAt: iso(now, -40 * DAY), registrationClosesAt: iso(now, -30 * DAY),
       description: "Campus life through your lens.",
       sessions: [{ id: "1001", startsAt: dayAt(now, -25, 1), endsAt: dayAt(now, -25, 4), location: "Gallery Hall", capacity: null }],
     }, now),
+    activity({ id: "act-001", title: "HỘI THẢO ĐỊNH HƯỚNG KIẾN THỨC VÀ KỸ NĂNG THIẾT KẾ VI MẠCH NĂM 2026", category: "Technology and Innovation", organization: "Faculty of Information Technology", description: "Explore integrated circuit design, the skills needed to enter the field, and student project opportunities.", sessions: [{ id: "1101", startsAt: dayAt(now, 10, 1), endsAt: dayAt(now, 10, 4), location: "I.32, HCMUS", capacity: null }] }, now),
+    activity({ id: "act-002", title: "CAMPUS VOLUNTEER DAY 2026", organization: "Student Volunteer Network", description: "Join fellow students for a day of campus service and community projects.", sessions: [{ id: "1102", startsAt: dayAt(now, 11, 1), endsAt: dayAt(now, 11, 5), location: "HCMUS Campus", capacity: null }] }, now),
+    activity({ id: "act-003", title: "THÔNG BÁO CUỘC THI SÁNG TẠO VIDEO NGẮN VỀ HCMUS NĂM 2026", category: "Arts and Creativity", organization: "Photography Club", description: "Create a short video that shares your view of HCMUS student life.", sessions: [{ id: "1103", startsAt: dayAt(now, 12, 1), endsAt: dayAt(now, 12, 4), location: "Online", capacity: null }] }, now),
+    activity({ id: "act-004", title: "WORKSHOP KỸ NĂNG THUYẾT TRÌNH", category: "Leadership and Personal Development", organization: "Academic Skills Club", description: "Practice presentation planning, slide design, and confident public speaking.", sessions: [{ id: "1104", startsAt: dayAt(now, 13, 6), endsAt: dayAt(now, 13, 9), location: "Room 203, HCMUS", capacity: null }] }, now),
+    activity({ id: "act-005", title: "STUDENT RESEARCH SHOWCASE", category: "Academic Workshop", organization: "Academic Skills Club", description: "Explore student research projects and meet the teams behind them.", sessions: [{ id: "1105", startsAt: dayAt(now, 14, 1), endsAt: dayAt(now, 14, 8), location: "Main Hall, HCMUS", capacity: null }] }, now),
   ];
 
   const registrations: MockRegistration[] = [];
@@ -239,7 +244,15 @@ export function readRegistrationDb(): MockRegistrationDb {
       const raw = store.getItem(REGISTRATION_DB_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as MockRegistrationDb;
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.activities)) return parsed;
+        if (parsed && parsed.version === 1 && Array.isArray(parsed.activities)) {
+          const existing = new Set(parsed.activities.map((activity) => activity.id));
+          const missing = createRegistrationSeed().activities.filter((activity) => activity.id.startsWith("act-") && !existing.has(activity.id));
+          if (missing.length) {
+            parsed.activities.push(...missing);
+            writeRegistrationDb(parsed);
+          }
+          return parsed;
+        }
       }
     } catch {
       // corrupted: re-seed below

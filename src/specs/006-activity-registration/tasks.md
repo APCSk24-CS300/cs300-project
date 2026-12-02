@@ -30,7 +30,7 @@
 
 ## Phase 3: US1 — Register for an activity (P1) 🎯 MVP
 
-- [X] T012 [US1] `RegistrationService.listOpenActivities`, `getActivity`, `register` (window, status, eligibility, duplicate, sessions, min-session warning, activity/session capacity, conflicts) 
+- [X] T012 [US1] `RegistrationService.listOpenActivities`, `getActivity`, `register` (window, status, eligibility, duplicate, sessions, min-session warning, activity/session capacity, conflicts)
 - [X] T013 [US1] Controller handlers `listOpen`, `getActivity`, `register`
 - [X] T014 [P] [US1] Unit tests: every UC-10 alternative flow (A2–A14) and the last-seat race (20 concurrent attempts → 1 confirmed)
 - [X] T015 [P] [US1] Integration tests: `/activities/open`, `/activities/{id}`, `POST /activities/{id}/registrations` (401/403/404/405/415/409/201)

@@ -1,10 +1,10 @@
 import type { MockDb, MockUser } from "@/mocks/db/types";
+import { getApiBaseUrl } from "@/libs/api-client";
 
 /** Builds contract-shaped payloads (openapi.yaml + gap fields) from mock records. */
 
 export function apiUrl(path: string): string {
-  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api/v1").replace(/\/+$/, "");
-  return `${base}${path}`;
+  return `${getApiBaseUrl()}${path}`;
 }
 
 function facultyOf(db: MockDb, user: MockUser) {

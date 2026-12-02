@@ -9,7 +9,7 @@ export interface SelectedSession {
   id: string;
   startsAt: Date;
   endsAt: Date;
-  location: string;
+  location: string | null;
 }
 
 export interface ActivitySession extends SelectedSession {
@@ -17,6 +17,7 @@ export interface ActivitySession extends SelectedSession {
   capacity: number | null;
   confirmedCount: number;
   isFull: boolean;
+  accessMode?: "online"|"offline"|"hybrid"; accessLink?: string|null;
 }
 
 export interface MyRegistrationRef {
@@ -34,9 +35,9 @@ export interface OpenActivity {
   endsAt: Date | null;
   location: string | null;
   sessionCount: number;
-  capacity: number;
+  capacity: number | null;
   confirmedCount: number;
-  availableSeats: number;
+  availableSeats: number | null;
   waitlistEnabled: boolean;
   waitlistCount: number;
   registrationOpensAt: Date;
@@ -50,13 +51,21 @@ export interface ActivityRegistrationDetail extends OpenActivity {
   eligibilityNotes: string | null;
   /** Empty means every faculty may register. */
   eligibleFaculties: { id: string; name: string }[];
-  eligible: boolean;
+  eligible: boolean | null;
   sessions: ActivitySession[];
   /** Sessions can be chosen when there is more than one. */
   hasSelectableSessions: boolean;
   minSessionsRequired: number | null;
   cancellationDeadline: Date | null;
   waitlistAvailable: boolean;
+  activityStatus?: ActivityStatus;
+  semester?: {id:number;name:string;startsAt:Date;endsAt:Date};
+  semesters?: {id:number;name:string;startsAt:Date;endsAt:Date}[];
+  scoringSemester?: {id:number;name:string}|null;
+  topic?: "a"|"b"|"neither"; eligibleEnrollmentYears?: number[];
+  minAttendedSessions?: number|null;
+  score?: {basePoints:number;criterionId:string;criterion:string}|null;
+  announcements?: {id:string;title:string;body:string;publishedAt:Date}[]; isFollowed?: boolean|null;
 }
 
 export interface MyRegistration {
@@ -99,7 +108,7 @@ export interface ManagedActivity {
   title: string;
   status: ActivityStatus;
   startsAt: Date | null;
-  capacity: number;
+  capacity: number | null;
   confirmedCount: number;
   waitlistedCount: number;
   cancelledCount: number;

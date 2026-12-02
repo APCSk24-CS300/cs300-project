@@ -41,6 +41,17 @@ describe("registration handlers: access", () => {
 });
 
 describe("registration handlers: UC-10 / UC-13", () => {
+  it("opens every homepage demo card and allows a student to act on its detail", async () => {
+    for (const id of ["act-001", "act-002", "act-003", "act-004", "act-005"]) {
+      const detail = await call(`/activities/${id}`, { as: null });
+      expect(detail.status, id).toBe(200);
+      expect((detail.data as { title: string; sessions: unknown[] }).title, id).toBeTruthy();
+      expect((detail.data as { sessions: unknown[] }).sessions.length, id).toBeGreaterThan(0);
+    }
+    expect((await call("/activities/act-001/follow", { method: "POST" })).status).toBe(200);
+    expect((await call("/activities/act-001/registrations", { method: "POST", body: {} })).status).toBe(201);
+  });
+
   it("lists open activities with state and the student's own entry", async () => {
     const r = await call("/activities/open");
     expect(r.status).toBe(200);

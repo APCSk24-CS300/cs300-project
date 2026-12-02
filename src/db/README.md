@@ -51,8 +51,8 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 - Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
 - A migration that has been pushed is never edited: fix forward with a new file.
 - `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
-- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
-- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
 - Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
@@ -65,6 +65,16 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
+
+### Permissions since 008
+
+- `RoleAllowedPermission` is the allowed set of a role (changed only by a migration), `RolePermission` its default for new accounts, `UserPermission` the set of one account. Authorization reads only the account set.
+- A migration that adds a permission must add it to the allowed set, the default, the accounts that need it, and the list in `apply_permission_catalogue()`; a grant in `RolePermission` alone reaches new accounts only, and is refused without an allowed row.
+- The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
+- A database migrated while it had no roles: seed it, then run `SELECT apply_permission_catalogue();`.
+- The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
+- Check script: `permission_model_test.sql` (scratch database, rolls back).
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 

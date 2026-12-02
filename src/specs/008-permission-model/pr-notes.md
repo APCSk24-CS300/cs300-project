@@ -25,3 +25,37 @@ Branched from `dev` at `ff1ca75`. Part A amends spec 007; Part B is spec 008.
 
 - On the real database: edit a club activity as a faculty manager, open its History tab as the club manager, and look at the badge and the values.
 - Activity discovery group: the real server answers `GET /activities/{activityId}` without a token with 401, while your mock shows the detail to a visitor.
+
+## Part B: account permission model (spec 008)
+
+### DB changes (affect every teammate's database)
+
+- `src/db/migrations/008_permission_model.sql`: tables `RoleAllowedPermission` and `UserPermission`, column `User.permissions_initialized`, permission `administrators.manage` (929), four triggers and the function `apply_permission_catalogue()`.
+- Authorization reads the account set only. A new permission needs a numbered migration (see `src/db/README.md`, "Permissions since 008").
+- The Docker init now applies the numbered migrations up to 007, then `activity_discovery_schema.sql`, then the rest.
+- Pre-existing bug repaired: `activity_discovery_schema.sql` writes its permission with id 920 and so renamed `users.manage`. After 008, running that file again is refused with a message. **Activity discovery group**: please give the permission another id in your file.
+
+### Supabase apply step (team action, not done)
+
+1. Look at what is recorded: `SELECT name FROM schema_migrations`.
+2. `registration_schema.sql` and `activity_discovery_schema.sql` must have been applied; 008 stops without `activity.discovery.read`.
+3. If the first administrator is not `SEED-ADMIN` there, set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
+4. Run `sh db/migrate.sh` (007 files first, as listed in the 007 notes, then 008) with the Supabase connection set.
+5. It stops, changing nothing, when a role grant is outside the allowed set (the message lists them) or a protected permission has no active administrator.
+6. Record here the date, time and who ran it. Deploy the server of this branch at the same time: the older server reads role grants, the newer one account grants.
+
+**Applied on Supabase at: not applied.** Nothing in this work connected to Supabase.
+
+### Database checks run (throwaway containers, 2026-12-03)
+
+| Check | Result |
+|---|---|
+| Fresh Docker initialisation | 001 to 008 and the discovery schema applied in the new order |
+| 008 on a database at 007 without the discovery schema | refused with the message, no table created |
+| Upgrade with 920 renamed, seven accounts (one disabled) | the five non-administrator accounts keep exactly their codes; the two administrators have `users.manage` back instead of the clobbering `activity.discovery.read`; `SEED-ADMIN` also gets `administrators.manage`; one audit row |
+| Second run, with one emptied account | no difference, no new audit row |
+| Empty database: migrations, then seed, then the other files, then the function | works, same catalogue |
+| `permission_model_test.sql` | passes |
+| `activity_schema_test.sql`, `hub_schema_test.sql` | pass |
+| `admin_schema_test.sql` | on a full database only its `activities` import check fails (known, the file is for 001 and 002); the other checks pass |
+| `schema_constraints_test.sql` (teammate's, issue #10) | fails on its table list, already before this branch; 008 adds `RoleAllowedPermission` and `UserPermission` to that list |

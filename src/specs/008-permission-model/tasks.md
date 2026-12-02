@@ -10,6 +10,7 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 |---|---|---|---|---|---|
 | 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | c80757f |
+| 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. T004 to T008 done. | D-031 | tasks.md, data-model.md, pr-notes.md | No task added or removed | pending |
 
 ## Phase 1: Contract and documents
 
@@ -19,11 +20,11 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 ## Phase 2: Database
 
-- [ ] T004 [US5] `src/db/migrations/008_permission_model.sql` as in `data-model.md` (FR-001, FR-002, FR-006, FR-011, FR-018; D-008, D-015, D-019), with `apply_permission_catalogue()` and the triggers on `"UserRole"` and `"Permission"` (D-022, D-027, D-029)
-- [ ] T005 [US5] Docker init order: `src/db/migrate.sh` optional `MIGRATE_UNTIL`; `src/db/docker-init/00-myhcmus.sh` applies the discovery schema between 007 and 008 (D-015)
-- [ ] T006 [US5] `src/db/permission_model_test.sql` (rolls back): upgrade keeps every account's codes, seed ceilings and defaults, triggers refuse a code outside the ceiling, bootstrap grant, invariants, the id repair, re-run changes nothing, a role inserted for a new account copies the default, a database migrated before seeding can be seeded, a permission code cannot be renamed (FR-002, FR-006, FR-018, SC-007)
-- [ ] T007 [US5] Run in a throwaway container: fresh initialisation, upgrade of a database at 007, second run; record the results in `pr-notes.md`
-- [ ] T008 [P] `src/db/README.md`: run order, the two tables, how a later permission migration adds ceiling, default and grants
+- [X] T004 [US5] `src/db/migrations/008_permission_model.sql` as in `data-model.md` (FR-001, FR-002, FR-006, FR-011, FR-018; D-008, D-015, D-019), with `apply_permission_catalogue()` and the triggers on `"UserRole"` and `"Permission"` (D-022, D-027, D-029)
+- [X] T005 [US5] Docker init order: `src/db/migrate.sh` optional `MIGRATE_UNTIL`; `src/db/docker-init/00-myhcmus.sh` applies the discovery schema between 007 and 008 (D-015)
+- [X] T006 [US5] `src/db/permission_model_test.sql` (rolls back): upgrade keeps every account's codes, seed ceilings and defaults, triggers refuse a code outside the ceiling, bootstrap grant, invariants, the id repair, re-run changes nothing, a role inserted for a new account copies the default, a database migrated before seeding can be seeded, a permission code cannot be renamed (FR-002, FR-006, FR-018, SC-007)
+- [X] T007 [US5] Run in a throwaway container: fresh initialisation, upgrade of a database at 007, second run; record the results in `pr-notes.md`
+- [X] T008 [P] `src/db/README.md`: run order, the two tables, how a later permission migration adds ceiling, default and grants
 
 ## Phase 3: Server
 

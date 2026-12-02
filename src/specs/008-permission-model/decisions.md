@@ -159,3 +159,9 @@ D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" m
 - **Why**: the trigger has no actor or reason, and the legacy registration surface is deprecated.
 - **Rejected**: audit rows with an invented actor.
 - **Link**: Change log: 2026-12-03, "Analyze round 1 fixes".
+
+## D-031 Database phase: how the catalogue is stored and applied
+- **Decision**: `"RoleAllowedPermission"` stores the permission **code**, not its id. The id-clash repair and the pre-checks live inside `apply_permission_catalogue()`. The code guard acts only once the catalogue has ceiling rows. `administrators.manage` has the fixed id 929. The function stops when `activity.discovery.read` is missing.
+- **Why**: a ceiling written by code can name a permission that a later seed creates; a database seeded after migrating needs the same repair; a fixed id in the administration range cannot collide with a seed.
+- **Rejected**: ceiling by permission id (needs every permission row before the migration); next free id (collides with a later seed).
+- **Link**: Change log: 2026-12-03, "Database phase: ceiling stored by code, repair inside the catalogue function".

@@ -14,7 +14,7 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-03 | Correction: D-062 says the audit marker is in `details.actorScope`; `AuditLog` has no such column, so it is in `after_values.actorScope` (see D-084). The row "Open points closed, rework phase and release-1 task list" is not changed. | D-084 | decisions.md (D-084) | None | 5bf2f23 |
 | 2026-12-03 | Numbered migrations: schema changes moved from `activity_schema.sql` and `admin_schema.sql` to `src/db/migrations/`; T104 and T116 will add files 006 and 007 | D-085 | decisions.md (D-085), pr-notes.md, `src/db/README.md` | T104, T116 target new numbered files | ffc5960 |
 | 2026-12-03 | Phase 9 notes: contract additions for the membership screen kept inside 1.6.0, scope line wording for no club or no membership | D-086 | decisions.md (D-086), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T095 to T102 done | 8c245ae |
-| 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | pending |
+| 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | f5667a0 |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 

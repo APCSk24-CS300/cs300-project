@@ -8,6 +8,7 @@
  * - profile/password                                  first-sign-in password change (003)
  * - admin/users[...] | admin/faculties | admin/roles[...]   account administration (UC-29, 003)
  * - activities/landing                                landing activities
+ * - activities/* | registrations/* | manager/*         Activity Registration, UC-10..UC-14 (spec 006, shapes below)
  * - profile | profile/avatar | profile/avatar/files/{name}   UC-03 (plan 006); `profile/password` above
  */
 const EXACT = new Set([
@@ -23,6 +24,21 @@ const EXACT = new Set([
 /** One avatar file name, as the BE makes them (`{uuid}.png|jpg`): no dots-only, no separators. */
 const AVATAR_FILE = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/;
 const PREFIXES = [["hub", "services"], ["admin", "services"], ["admin", "users"], ["admin", "roles"]];
+/**
+ * Activity Registration, UC-10..UC-14 (src/specs/006-activity-registration): exact shapes, `*` = one id segment.
+ * activities/open | activities/{id}[/registrations] | registrations/me | registrations/{id}[/cancel]
+ * manager/activities | manager/activities/{id}/registrations | manager/registrations/{id}/cancel
+ */
+const REGISTRATION_SHAPES = [
+  ["activities", "*"], ["activities", "*", "registrations"],
+  ["registrations", "*"], ["registrations", "*", "cancel"],
+  ["manager", "activities"], ["manager", "activities", "*", "registrations"], ["manager", "registrations", "*", "cancel"],
+];
+const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
+
+function matchesShape(segments: string[], shape: string[]): boolean {
+  return segments.length === shape.length && shape.every((part, i) => (part === "*" ? ID_SEGMENT.test(segments[i]!) : segments[i] === part));
+}
 
 export function isAllowedBackendPath(path: string): boolean {
   const segments = path.split("/");
@@ -33,6 +49,7 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments.length === 4 && segments[0] === "profile" && segments[1] === "avatar" && segments[2] === "files") {
     return AVATAR_FILE.test(segments[3]!);
   }
+  if (REGISTRATION_SHAPES.some((shape) => matchesShape(segments, shape))) return true;
   return PREFIXES.some((prefix) => prefix.every((part, i) => segments[i] === part));
 }
 

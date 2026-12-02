@@ -1,0 +1,23 @@
+import { formatActivityTime } from "@/libs/format";
+
+const TIME_ZONE = "Asia/Ho_Chi_Minh";
+
+/** "05 Dec 2026, 15:00" in Ho Chi Minh City time. */
+export function formatDateTime(value: Date | null): string {
+  if (!value || Number.isNaN(value.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(value);
+}
+
+/** A session or activity span, e.g. "05/12/2026, 8:00 - 11:00". */
+export function formatSpan(start: Date | null, end: Date | null): string {
+  if (!start || !end) return "Schedule to be announced";
+  return formatActivityTime(start, end);
+}

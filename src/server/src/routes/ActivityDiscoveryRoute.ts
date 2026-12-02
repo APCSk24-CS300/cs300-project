@@ -13,6 +13,7 @@ export function createActivityDiscoveryRoute(controller: ActivityDiscoveryContro
 	const router = Router();
 	const auth = [ValidatorMiddleware.validateAccessToken, mw.requirePermission(ACTIVITY_DISCOVERY_PERMISSION)];
     const student = [ValidatorMiddleware.validateAccessToken, mw.requirePermission(FOLLOW_PERMISSION)];
+	router.all('/landing', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), controller.landing);
 	router.all('/', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...auth, controller.list);
 	router.all('/me/followed', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...student, controller.followed);
 	router.all('/:activityId/follow', ValidatorMiddleware.validateMethod([HTTPMethod.POST, HTTPMethod.DELETE]), ...student,

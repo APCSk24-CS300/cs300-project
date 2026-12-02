@@ -4,9 +4,16 @@
  * and the session callbacks (401 / ACCOUNT_DISABLED / PASSWORD_CHANGE_REQUIRED).
  */
 
+import { getApiMode } from "@/libs/service-mode";
+
 const DEFAULT_BASE_URL = "http://localhost:8080/api/v1";
 
 export function getApiBaseUrl(): string {
+  // Production browser demos are answered by the same-origin MSW worker. A preview
+  // deployment must never send mock login requests to a visitor's localhost.
+  if (process.env.NODE_ENV === "production" && typeof window !== "undefined" && getApiMode() === "mock") {
+    return `${window.location.origin}/api/v1`;
+  }
   return (process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
 }
 

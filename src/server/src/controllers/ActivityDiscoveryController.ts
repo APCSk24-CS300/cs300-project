@@ -21,6 +21,27 @@ export class ActivityDiscoveryController {
     private readonly service: ActivityDiscoveryService;
 	constructor(store: ActivityDiscoveryStore) { this.store = store; this.service = new ActivityDiscoveryService(store); }
 
+	landing = async (_req: Request, res: Response): Promise<void> => {
+		try {
+			const all = await this.store.list('', {});
+			const homepage = all.filter((activity) => activity.id.startsWith('act-'));
+			const selected = (homepage.length ? homepage : all).filter((activity) => activity.startsAt && activity.endsAt).slice(0, 5);
+			const images: Record<string, string> = {
+				'act-001': '/images/landing/highlight-activities.png',
+				'act-002': '/images/landing/highlight-journey.png',
+				'act-003': '/images/landing/activity-placeholder.png',
+				'act-005': '/images/landing/highlight-campus.png'
+			};
+			const cards = selected.map((activity) => ({
+				id: activity.id, title: activity.title, image_url: images[activity.id] ?? null,
+				categories: [activity.category], start_time: activity.startsAt!, end_time: activity.endsAt!,
+				location: activity.location,
+				registration_status: activity.registrationState === 'full' ? 'closed' : activity.registrationState
+			}));
+			res.status(200).json({ data: { featured: cards.slice(0, 2), upcoming: cards.slice(2) } });
+		} catch (error) { failed(res, 'landing', error); }
+	};
+
 	list = async (req: Request, res: Response): Promise<void> => {
 		try {
             const parsed = validateActivityDiscoveryQuery(req.query as Record<string,unknown>);

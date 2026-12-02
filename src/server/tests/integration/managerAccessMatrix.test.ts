@@ -13,6 +13,7 @@ process.env.JWT_SECRET = 'manager-matrix-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
 const { ManagerWorld, ManagerImportFake, ManagerReportFake, MemoryFileStorage } = await import('../helpers/managerWorld.ts');
+const { FakeOrgMemberStore } = await import('../helpers/orgMemberFake.ts');
 
 let world: InstanceType<typeof ManagerWorld>;
 let access: ReturnType<InstanceType<typeof ManagerWorld>['accessStore']>;
@@ -24,7 +25,7 @@ before(() => {
 	console.error = () => {};
 	world = ManagerWorld.default();
 	access = world.accessStore();
-	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), quiet: true });
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), adminOrganizationMemberStore: new FakeOrgMemberStore(world), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), quiet: true });
 	server = app.listen(0);
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
 });
@@ -35,6 +36,7 @@ interface Op { key: string, method: string, path: string, body?: unknown, ifMatc
 
 const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200, MC: 200, MF: 200, MO: 200 };
 const NOT_MANAGER = { anon: 401, S1: 403, ADMIN: 403 };
+const ADMIN_ONLY = { anon: 401, S1: 403, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 };
 const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403, MC: 403, MF: 200, MO: 200 };
 
 // `key` is the route as the routers declare it, so the coverage scan below can tell when an operation is missing here.
@@ -53,10 +55,14 @@ const OPS: Op[] = [
 	{ key: 'POST /manager/activities/{activityId}/announcements', method: 'POST', path: '/manager/activities/ACT-1/announcements', body: { title: 'Matrix', message: 'Hello' }, expect: { ...NOT_MANAGER, M1: 201, M2: 403, M3: 404, M4: 404 } },
 	{ key: 'POST /manager/activities/{activityId}/announcements/{announcementId}/notifications/retry', method: 'POST', path: '/manager/activities/ACT-1/announcements/1/notifications/retry', expect: { ...NOT_MANAGER, M1: 404, M2: 403, M3: 404, M4: 404 } },
 	// attachments (spec 007 D-050 to D-052): reads need the scope, writes also the link (or office); no attachment exists in this fixture, so an allowed caller gets 404 (or 400 for the JSON body sent to the upload)
-	{ key: 'GET /manager/activities/{activityId}/attachments', method: 'GET', path: '/manager/activities/ACT-1/attachments', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
-	{ key: 'POST /manager/activities/{activityId}/attachments', method: 'POST', path: '/manager/activities/ACT-1/attachments', body: { x: 1 }, expect: { ...NOT_MANAGER, M1: 400, M2: 403, M3: 404, M4: 404 } },
-	{ key: 'GET /manager/activities/{activityId}/attachments/{attachmentId}', method: 'GET', path: '/manager/activities/ACT-1/attachments/1', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404 } },
-	{ key: 'DELETE /manager/activities/{activityId}/attachments/{attachmentId}', method: 'DELETE', path: '/manager/activities/ACT-1/attachments/1', expect: { ...NOT_MANAGER, M1: 404, M2: 403, M3: 404, M4: 404 } },
+	{ key: 'GET /manager/activities/{activityId}/attachments', method: 'GET', path: '/manager/activities/ACT-1/attachments', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404, MC: 404, MF: 200, MO: 200 } },
+	{ key: 'POST /manager/activities/{activityId}/attachments', method: 'POST', path: '/manager/activities/ACT-1/attachments', body: { x: 1 }, expect: { ...NOT_MANAGER, M1: 400, M2: 403, M3: 404, M4: 404, MC: 404, MF: 403, MO: 400 } },
+	{ key: 'GET /manager/activities/{activityId}/attachments/{attachmentId}', method: 'GET', path: '/manager/activities/ACT-1/attachments/1', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404, MC: 404, MF: 404, MO: 404 } },
+	{ key: 'DELETE /manager/activities/{activityId}/attachments/{attachmentId}', method: 'DELETE', path: '/manager/activities/ACT-1/attachments/1', expect: { ...NOT_MANAGER, M1: 404, M2: 403, M3: 404, M4: 404, MC: 404, MF: 403, MO: 404 } },
+	// the membership operations of the administrator (UC-29, spec 007 D-054): administrators with users.manage only, every kind of manager refused
+	{ key: 'GET /admin/organizations/{organizationId}/members', method: 'GET', path: '/admin/organizations/3/members', expect: { ...ADMIN_ONLY, ADMIN: 200 } },
+	{ key: 'POST /admin/organizations/{organizationId}/members', method: 'POST', path: '/admin/organizations/3/members', body: { userId: 'M3', responsibility: 'Matrix', startsAt: '2026-12-01T08:00:00+07:00', scopeLevel: 'club' }, expect: { ...ADMIN_ONLY, ADMIN: 201 } },
+	{ key: 'PATCH /admin/organizations/{organizationId}/members/{membershipId}', method: 'PATCH', path: '/admin/organizations/3/members/9999', body: { endsAt: '2026-12-02T08:00:00+07:00', reason: 'Matrix' }, expect: { ...ADMIN_ONLY, ADMIN: 404 } },
 	// reports and export (UC-20): the department report needs an active membership of that department, not a link to an activity
 	{ key: 'GET /manager/reports/activities', method: 'GET', path: '/manager/reports/activities?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	{ key: 'GET /manager/reports/activities/export', method: 'GET', path: '/manager/reports/activities/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
@@ -116,6 +122,15 @@ test('every operation answers every caller as the matrix says (401, 403, 404 and
 	assert.deepEqual(wrong, []);
 });
 
+test('every operation added for release 1 has an expectation for all ten callers (T131)', () => {
+	const added = OPS.filter(o => /attachments|organizations\/\{organizationId\}\/members/.test(o.key));
+	assert.equal(added.length, 8, 'four manager attachment operations, the student download and three membership operations');
+	for (const op of added) {
+		const missing = CALLERS.filter(c => (op.expect[c] ?? HIERARCHY[op.key]?.[c as 'MC']) === undefined);
+		assert.deepEqual(missing, [], op.key);
+	}
+});
+
 test('a refused write is audited: M2 (not linked), M3 and M4 each leave an access_denied entry', async () => {
 	for (const who of ['M2', 'M3', 'M4'] as const) {
 		Object.assign(world, ManagerWorld.default());
@@ -145,6 +160,7 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 		'ManagerActivitiesRoute.ts': '/manager/activities',
 		'ManagerAnnouncementsRoute.ts': '/manager/activities/:activityId/announcements',
 		'ManagerAttachmentsRoute.ts': '/manager/activities/:activityId/attachments',
+		'AdminOrganizationMembersRoute.ts': '/admin/organizations',
 		'ManagerLookupsRoute.ts': '/manager',
 		'ManagerImportRoute.ts': '/manager/imports',
 		'ManagerReportsRoute.ts': '/manager/reports',
@@ -154,7 +170,7 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 	const lookupPaths: Record<string, string> = { createManagerOrganizationsRoute: '/organizations', createManagerFacultiesRoute: '/faculties', createManagerCategoriesRoute: '/categories', createManagerSemestersRoute: '/semesters' };
 	const routesDir = new URL('../../src/routes/', import.meta.url);
 	const found = new Set<string>();
-	for (const file of readdirSync(routesDir).filter(f => /^(Manager.*Route|ActivityPublicRoute)\.ts$/.test(f))) {
+	for (const file of readdirSync(routesDir).filter(f => /^(Manager.*Route|ActivityPublicRoute|AdminOrganizationMembersRoute)\.ts$/.test(f))) {
 		const prefix = prefixes[file];
 		assert.ok(prefix !== undefined, `${file} has a mount prefix in this test`);
 		const source = readFileSync(new URL(file, routesDir), 'utf8');

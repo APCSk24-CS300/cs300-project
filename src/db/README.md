@@ -54,6 +54,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 - Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
 - Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
 - Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+- The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
 | File | Content |
 |---|---|

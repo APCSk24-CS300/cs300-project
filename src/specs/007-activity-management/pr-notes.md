@@ -1,6 +1,64 @@
 # PR notes: Activity Management (007)
 
-Kept current while the feature is built. Source for the PR description.
+Kept current while the feature is built. Source for the PR description. **Read this first; the dated sections further down are the history, and where they differ from this top section, this section is current.**
+
+## 1. Supabase: migrations to apply, in order (team action)
+
+| # | File in `src/db/migrations/` | Content |
+|---|---|---|
+| 1 | `001_schema_migrations.sql` | the `schema_migrations` table |
+| 2 | `002_system_admin.sql` | administration (spec 006); harmless if the former `admin_schema.sql` was applied |
+| 3 | `003_activity_management.sql` | activity columns, tables, indexes, permission `activity.reports.view`; harmless if the former `activity_schema.sql` was applied |
+| 4 | `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill |
+| 5 | `005_activity_organization_parents.sql` | data: the PROVISIONAL organization parents |
+| 6 | `006_activity_rich_content.sql` | `Activity.description_doc`, `ActivityAnnouncement.body_doc` |
+| 7 | `007_activity_attachments.sql` | table `ActivityAttachment` |
+
+**Team announcement step, before the push**: (1) look at what Supabase has recorded: `SELECT name FROM schema_migrations` (no such table means nothing); (2) tell the team which of the files above will run and agree a time; (3) at that time run `sh db/migrate.sh` with the Supabase connection set (`PGHOST`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE=require`, `MIGRATE_DB=postgres`); (4) record here the date, time and who ran it. Whoever deploys the server must also give it a persistent directory for attachments (`ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY`).
+
+**Applied on Supabase at: not applied.** Nothing in this work connected to Supabase.
+
+Verified locally: all seven on an empty database (fresh Docker init, 2026-12-02), run twice; `activity_schema_test.sql` and `hub_schema_test.sql` pass on it; `admin_schema_test.sql` passes on a database with 001 and 002 only.
+
+## 2. Overlap with the administration group (tell them in the PR)
+
+- **Test-only change to their file**: `C/src/features/admin-config/components/ConfigurationView.test.tsx`, one assertion now waits for the dialog to close (details below).
+- New administrator screen "Organization Managers" (`/admin/organizations`, navigation entry) and the three membership operations, implemented under `users.manage` (they were declared in the contract and not built).
+- `GET /admin/organizations` returns `parentOrganizationId`; the organization type value `faculty_unit` is now `faculty` (contract 1.6.0). Admin clients that send or compare `faculty_unit` must change.
+- The administrator area's schema file moved to `migrations/002_system_admin.sql`.
+- Server-wide: the JSON body limit is 256 KB (was 100 KB), for every route.
+
+## 3. BLOCKED: needs the developer at the screen. The push gate stays CLOSED
+
+| Task | What is missing | Why it is blocked |
+|---|---|---|
+| T070 | the browser walk-through of release 0 flows with stopwatch (SC-001, SC-010) | a person has to use the browser and time it; ticked only when T094 passes |
+| T094 | the walk-through again after the organization-tree rework | needs the user at the screen |
+| T132 | the release walk-through (rich text, files, admin memberships, student download, SC-001, SC-012 to SC-014) | needs the user at the screen |
+| T129 (part) | SC-010: a manager imports 100 rows in under 3 minutes | a stopwatch on a person; the automated and real-mode parts are done |
+
+The steps are in `quickstart.md`, section 8. **Nothing is pushed** (D-020); the only exception is a written decision of the user in `decisions.md`.
+
+## 4. Provisional parent mapping (T136)
+
+The parents of the seeded organizations (migration 005) come from a spreadsheet that has not been confirmed (D-082). Under the Faculty of Mathematics and Computer Science: Computer Science Club, Robotics and AI Club. Directly under the Student Affairs Office: the faculty and every other seeded unit. It decides who may manage what, so confirm it before relying on faculty scope. T136 stays open; a correction is a new migration (never an edit of 005 once pushed). Seed files are unchanged.
+
+## 5. PR description (release 1)
+
+- **Database**: migrations above. New permission codes: `users.manage` (920), `roles.manage` (921), `audit.read` (922) (administration), `activity.reports.view` (manager).
+- **Environment**: new server variable `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (default `data/activity-attachments`).
+- **Docker**: new named volume `activity_attachments` at `/app/data/activity-attachments`. Existing checkouts: `docker compose up -d` recreates the server container with it.
+- **Contract**: 1.6.0 (organization-tree scope, `faculty` value, scope fields, membership operations, `RichDocument`, attachments and downloads).
+- **Client packages**: `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-image`, all pinned `3.35.1`, licence MIT. `npm audit --omit=dev`: 0 findings; 11 findings in development tooling only, none from these packages. Server: `pdfkit` 0.21.0 (MIT).
+- **Bundle** (gzip first-load JS): `/manager/activities/new` 206,092 B before rich content, 209,983 B after phase 11 (+3.9 KB, budget +250 KB); `/manager/activities/[activityId]` 209,086 B, 215,561 B (+6.5 KB, budget +60 KB). The editor loads on demand and is in no first-load chunk.
+- **Other groups**: the student pages that show rich text and files belong to the landing and registration group (D-078); this PR gives them the API and `RichTextView`. `GET /activities/landing` stays theirs.
+- **Known limits**: the organization tree cannot be edited on screen (D-065); announcements cannot be edited (D-004); no notices for file changes (D-077); mock mode keeps attachment bytes only until a page reload, and offers no PDF export; the office-wide registrations PDF took 4.72 s of its 5 s limit with 203 rows.
+- **Cuts of the cut order**: none applied.
+- **Slow client test runs** on the developer's machine (2 to 18 minutes): investigated below, likely antivirus file scanning, not proven, no configuration changed to hide it. Two waits in editor-related tests can run out in a slow run (`ActivityDetailView` seen once).
+
+---
+
+# History
 
 ## Branch
 
@@ -222,3 +280,12 @@ Observed: the same 103 files (811 tests) took 118 s in one run and 1028 s and 10
 - **Migrations on an empty database**: the fresh container applied 001 to 007, `activity_schema_test.sql` and `hub_schema_test.sql` pass on it, and a second `migrate.sh` applies nothing.
 - **Gates**: server `npm test` 528 tests, 527 pass, 1 skipped; client `eslint`, `tsc --noEmit`, `npm run build` clean. Client suite alone: first run 809 of 811 (two first-render waits ran out: `RichTextEditor` first test, `ActivityDetailView` 'saves a change'; both files pass alone, 24 of 24); second run 810 of 811 (the same `RichTextEditor` test again); after loading the editor module once in `beforeAll` of that test file (test-only change, no timeout or config change) the third run passed 811 of 811 (103 files). All three were slow runs (12 to 17 minutes, see the investigation above). The `ActivityDetailView` wait is unchanged and can still run out on a slow run
 - **Not done**: SC-010 stopwatch (T129, needs the user).
+
+## Phase 13 results (release checks, 2026-12-02)
+
+- **T131**: the access matrix has MC, MF and MO rows for the four attachment operations, rows for the three membership operations (administrator only; every kind of manager and a student refused, anonymous 401), the route scan includes `AdminOrganizationMembersRoute.ts`, and a new test requires all ten callers for each of the eight release-1 operations.
+- **T133**: `quickstart.md` gained the flows of release 1 and section 8, the walk-through session; `samples/import-100-rows.csv` (100 valid and 3 invalid rows) added for the stopwatch and checked on a fresh scratch database: 103 rows, 100 valid, 3 invalid (unknown category, end before start, unknown organization), confirm creates 100.
+- **T134**: this file's top section is the PR description; the requirement-to-test map is in `decisions.md` (D-090).
+- **Repaired**: `samples/manager-report-timing.ps1` was deleted by the Phase 12 commit (`8a61c1b`): the file disappeared from disk after I ran it that day, and `git add` of the folder staged the removal. I did not delete it. It is restored unchanged from `55c1957` in the Phase 13 commit. The cause is not proven (an antivirus quarantine is likely; this machine runs Avast): check the Avast quarantine and history.
+- **Gates (T135)**: server `npm test` 529 tests, 528 pass, 1 skipped; client `eslint`, `tsc --noEmit`, `npm run build` clean; client suite alone 811 of 811 pass (103 files, 828 s, a slow run); `git diff --check` clean
+- **Not pushed.** No shared database was touched.

@@ -16,7 +16,8 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-03 | Phase 9 notes: contract additions for the membership screen kept inside 1.6.0, scope line wording for no club or no membership | D-086 | decisions.md (D-086), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | T095 to T102 done | 8c245ae |
 | 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | f5667a0 |
 | 2026-12-03 | Phase 11 notes: migration 007, soft delete keeps the file, check order of an upload, UTF-8 file names, student download reuses the activity read, Files tab | D-088 | decisions.md (D-088), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md`, `src/docker-compose.yml` | T115 to T128 done | c6c75db |
-| 2026-12-02 | Phase 12 import and export re-checks: scope tests, PDF read back, real-mode run on a throwaway database | D-089 | decisions.md (D-089), tasks.md, pr-notes.md | T130 done; T129 done except the SC-010 stopwatch | commit "feat(manager): verify activity import and export (Phase 12)" |
+| 2026-12-02 | Phase 12 import and export re-checks: scope tests, PDF read back, real-mode run on a throwaway database | D-089 | decisions.md (D-089), tasks.md, pr-notes.md | T130 done; T129 done except the SC-010 stopwatch | 8a61c1b |
+| 2026-12-02 | Release checks: access matrix completed, walk-through steps and sample file, PR description, requirement-to-test map, blocked tasks, timing script restored | D-090 | decisions.md (D-090), tasks.md, pr-notes.md, quickstart.md, samples/import-100-rows.csv, `src/db/README.md` | T131, T133, T134, T135 done; T070, T094, T132 blocked; T136 open | commit "chore(manager): release checks and polish (Phase 13)" |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -483,3 +484,30 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 - **No product code changed in Phase 12**; no cut of the cut order was applied (PDF export and import stay).
 - **Risk noted**: the office-wide registrations PDF took 4.72 s for 203 rows (limit 5 s, SC-011 is stated for the seed data; the rows included 100 bulk imports). If the data grows, that export is the first to pass the limit.
 - **Link**: Change log: 2026-12-02, "Phase 12 import and export re-checks".
+
+## D-090 Phase 13: release checks, the blocked tasks and the requirement-to-test map (2026-12-02)
+- **Blocked, not passed**: T070, T094, T132 and the SC-010 stopwatch of T129 need a person at the screen. They stay unticked and marked BLOCKED, and the push gate of D-020 stays closed. No written exception exists.
+- **T136** stays open and the mapping provisional; seeds and migration 005 are unchanged.
+- **Walk-through material**: `quickstart.md` section 8 and `samples/import-100-rows.csv` (organization 5 = Computer Science Club on a fresh seed).
+- **Timing script**: `samples/manager-report-timing.ps1` was removed by commit `8a61c1b` without my intent (it vanished from disk after being run; `git add` staged the removal) and is restored unchanged from `55c1957`. The commit was not amended. Cause not proven; an antivirus quarantine is the likely one.
+- **T135 push**: nothing is pushed.
+
+### Requirement to task and test map (release 1 additions; completes D-044)
+
+| Requirement | Where it is built | Where it is tested |
+|---|---|---|
+| FR-007 | `ManagerLookupService.scopeSummary`, `ScopeSummary.tsx`, owning-organization select in `ActivityForm.tsx` | `managerLookups.test.ts`, `ScopeSummary.test.tsx` |
+| FR-008 | `AdminOrganizationMember*` (route, controller, service, repository), `features/admin-organizations` | `adminMemberships.test.ts`, `OrganizationManagersView.test.tsx`, `admin-memberships.test.ts`, `managerAccessMatrix.test.ts` (membership rows) |
+| FR-009 | publish by owning scope, no approval step; `office-override` in `ManagerActivityService`, `ManagerAnnouncementService`, `ActivityAttachmentService` | `managerScopeHierarchy.test.ts`, `managerAttachments.test.ts` (office upload and delete marked) |
+| FR-021 | `helper/richDocument.ts`, `richText.ts`, migration 006, `RichTextEditor` | `RichDocument.test.ts` and `rich-document.test.ts` (shared `rich-doc-cases.json`), `managerRichContent.test.ts`, `ActivityFormRichText.test.tsx` |
+| FR-022 | `isHttpsUrl` (server and client), `RichTextView` | link cases of the shared vectors, `RichTextView.test.tsx`, `RichTextEditor.test.tsx` |
+| FR-023 | image nodes by attachment id, `RichTextView`, placeholder | image cases of the vectors, `managerRichContent.test.ts`, `RichTextView.test.tsx`, `no-raw-html.test.ts`. The student pages that use the renderer are another group's (D-078) |
+| FR-024 | `ActivityAttachmentService`, `fileSignature.ts`, `AttachmentUpload.ts`, `AttachmentsPanel` | `FileSignature.test.ts`, `managerAttachments.test.ts`, `manager-attachments.test.ts`, `AttachmentsPanel.test.tsx` |
+| FR-025 | `ActivityAttachmentStorage`, `ActivityAttachmentRepository` (soft delete, audit, status, in use), migration 007 | `managerAttachments.test.ts`, `activity_schema_test.sql` check 9 |
+| FR-026 | student download in `ActivityPublicRoute`, `ActivityPublicRepository.attachment` | `activityAttachmentsPublic.test.ts`, `manager-attachments.test.ts` (mock student download) |
+| FR-027 | `files` and `inlineImages` apart in the reads | `activityAttachmentsPublic.test.ts`, `managerAttachments.test.ts`. Showing them on student pages is D-078 |
+| SC-012 | as FR-021 to FR-023 | the shared vectors (59 cases), `managerRichContent.test.ts`, `no-raw-html.test.ts` |
+| SC-013 | as FR-024 to FR-026 | `managerAttachments.test.ts` (types, 10 MB, both caps), `activityAttachmentsPublic.test.ts` (draft, ineligible, deleted) |
+| SC-014 | scope resolution (D-055) | `managerAccessMatrix.test.ts`, `managerScopeHierarchy.test.ts` (refusals audited), `ManagerScope.test.ts`, `managerImports.test.ts` and `managerExport.test.ts` (Phase 12) |
+
+- **Link**: Change log: 2026-12-02, "Release checks".

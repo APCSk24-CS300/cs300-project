@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|
 | 2026-12-03 | Specification written and clarified | D-001 to D-019 | spec.md, data-model.md, decisions.md | New feature | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes | D-020 to D-030 | spec.md, plan.md, tasks.md, data-model.md, research.md, contracts/permission-api.md, decisions.md | T004, T006, T011, T013, T017 | c80757f |
+| 2026-12-03 | Client phase: mock account sets | D-032 | decisions.md, spec.md, plan.md | T020 | pending |
 
 D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" marks a choice made without a product answer; it is also listed in `pr-notes.md`.
 
@@ -165,3 +166,9 @@ D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" m
 - **Why**: a ceiling written by code can name a permission that a later seed creates; a database seeded after migrating needs the same repair; a fixed id in the administration range cannot collide with a seed.
 - **Rejected**: ceiling by permission id (needs every permission row before the migration); next free id (collides with a later seed).
 - **Link**: Change log: 2026-12-03, "Database phase: ceiling stored by code, repair inside the catalogue function".
+
+## D-032 Client phase: account sets in the mock
+- **Decision**: in mock mode an account without its own entry follows its role default; the mock handlers write the entry before a default is changed through the API, at account creation and at every account change. A browser store written before this feature is upgraded once and keeps its users and edits.
+- **Why**: the same visible behaviour as the server, without rewriting teammates' tests that set role permissions directly in the mock store.
+- **Rejected**: copying every account at seed time (breaks the hub and AI tests of other groups); resetting stored mock data.
+- **Link**: Change log: 2026-12-03, "Client phase: mock account sets".

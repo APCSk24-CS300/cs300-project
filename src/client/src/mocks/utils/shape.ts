@@ -1,5 +1,6 @@
 import type { MockDb, MockUser } from "@/mocks/db/types";
 import { getApiBaseUrl } from "@/libs/api-client";
+import { effectiveCodes } from "@/mocks/db/permissions";
 
 /** Builds contract-shaped payloads (openapi.yaml + gap fields) from mock records. */
 
@@ -12,12 +13,9 @@ function facultyOf(db: MockDb, user: MockUser) {
   return faculty ? { id: faculty.id, code: faculty.code, name: faculty.name } : null;
 }
 
+/** What the account may do now (specs/008-permission-model). */
 export function permissionsOf(db: MockDb, user: MockUser): string[] {
-  if (!user.role) {
-    return [];
-  }
-  const role = db.roles.find((r) => r.code === user.role);
-  return role ? (db.rolePermissions[role.id] ?? []) : [];
+  return effectiveCodes(db, user);
 }
 
 /** `Profile` + gap fields `role: null` (GAP-O) and `mustChangePassword` (GAP-M). */

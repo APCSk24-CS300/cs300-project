@@ -66,3 +66,14 @@ Branched from `dev` at `ff1ca75`. Part A amends spec 007; Part B is spec 008.
 - Server suite: 716 tests, 712 pass, 0 fail, 4 skipped. `tsc` with Node module settings reports four errors, all in files this branch does not change (`pdfReport.ts`, `ManagerActivityService.ts`, `ManagerAnnouncementService.ts`).
 - Client gates on this phase (client unchanged): eslint, `tsc`, build clean; 983 tests pass.
 - **Administration group (006)**: their tests changed because the rules changed: `adminUsers`, `adminAudit`, `adminLookups`, `adminReports`, `adminAccessMatrix` (integration), `AdminRepositories` and `importValidators` (unit). A role change or creation now audits the permission list; a manager can no longer be given `users.manage` or `reports.view`.
+
+### Client (T019 to T027)
+
+- Account page: edits that account's own permissions (reason, confirmation, `If-Match`), read-only with the reason for your own account, without `administrators.manage` on an administrator, or without `roles.manage`.
+- Create account and role change: the default of the role is pre-filled and the reviewed set is what gets saved; only the allowed set is offered. Without `roles.manage` the pre-filled set is read-only.
+- Role defaults: the allowed set is shown read-only; saving a default changes no existing account; "Apply default to existing accounts" lists the accounts first.
+- Mock mode follows the same rules. Data already in a browser is upgraded once (D-032).
+- Client gates: eslint, `tsc --noEmit`, build clean; client suite 1009 tests in 115 files, all pass; server suite 716 tests, 712 pass, 0 fail, 4 skipped.
+- **Administration group (006)**: `RolePermissionsPanel.tsx` and `useRolePermissions.ts` removed, `RolePermissionsEditor.tsx` now edits role defaults. Their tests changed: `AccountDetailsView`, `CreateAccountWizard`, `RolePermissionsEditor`, `admin-users.mapper`, `mocks/handlers/admin-users`, `mocks/handlers/admin-roles-audit`.
+- **Auth group**: `app/first-sign-in.integration.test.tsx` now waits until Confirm is enabled (the account cannot be confirmed before the role default is read).
+- **AI and hub groups**: no screen or test of theirs changed; please re-check the chatbot after the merge.

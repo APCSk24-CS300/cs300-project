@@ -11,7 +11,8 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 | 2026-12-03 | Tasks generated. | D-001 to D-019 | tasks.md | T001 to T030 | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | c80757f |
 | 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. T004 to T008 done. | D-031 | tasks.md, data-model.md, pr-notes.md | No task added or removed | 421b673 |
-| 2026-12-03 | Server phase done: T009 to T018. | D-006 to D-030 | tasks.md, pr-notes.md | No task added or removed | pending |
+| 2026-12-03 | Server phase done: T009 to T018. | D-006 to D-030 | tasks.md, pr-notes.md | No task added or removed | dfe1d9e |
+| 2026-12-03 | Client phase done: T019 to T027. | D-012, D-024, D-032 | tasks.md, decisions.md, pr-notes.md | No task added or removed | pending |
 
 ## Phase 1: Contract and documents
 
@@ -42,15 +43,15 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 ## Phase 4: Client
 
-- [ ] T019 [US1] Types, DTOs, mappers, service and error messages in `C/src/features/admin-users`, `C/src/libs/error-messages.ts` (FR-019)
-- [ ] T020 [US1] Mock database and handlers with the same rules `C/src/mocks/{db,handlers}`; session permissions from the account set (FR-017)
-- [ ] T021 [P] [US1] `C/src/features/admin-users/components/PermissionChecklist.tsx`: ceiling only
-- [ ] T022 [US1] Account page: edit the account's permissions, read-only with reason (FR-010, FR-013, FR-019)
-- [ ] T023 [US2] Create review and role change: pre-filled, editable, saved as reviewed (FR-008, FR-009)
-- [ ] T024 [US4] Role defaults editor with read-only ceiling and the apply dialog (FR-001, FR-003 to FR-005)
-- [ ] T025 [US1] Tests of the account editor and mock handlers: 401, 403, empty, error, pending, double submit, axe (FR-020)
-- [ ] T026 [US2] Tests of create and role change: default pre-filled, saved set equals reviewed set, nothing outside the ceiling offered (SC-003)
-- [ ] T027 [US4] Tests of the defaults editor and apply dialog, axe (FR-020)
+- [X] T019 [US1] Types, DTOs, mappers, service and error messages in `C/src/features/admin-users`, `C/src/libs/error-messages.ts` (FR-019)
+- [X] T020 [US1] Mock database and handlers with the same rules `C/src/mocks/{db,handlers}`; session permissions from the account set (FR-017)
+- [X] T021 [P] [US1] `C/src/features/admin-users/components/PermissionChecklist.tsx`: ceiling only
+- [X] T022 [US1] Account page: edit the account's permissions, read-only with reason (FR-010, FR-013, FR-019)
+- [X] T023 [US2] Create review and role change: pre-filled, editable, saved as reviewed (FR-008, FR-009)
+- [X] T024 [US4] Role defaults editor with read-only ceiling and the apply dialog (FR-001, FR-003 to FR-005)
+- [X] T025 [US1] Tests of the account editor and mock handlers: 401, 403, empty, error, pending, double submit, axe (FR-020)
+- [X] T026 [US2] Tests of create and role change: default pre-filled, saved set equals reviewed set, nothing outside the ceiling offered (SC-003)
+- [X] T027 [US4] Tests of the defaults editor and apply dialog, axe (FR-020)
 
 ## Phase 5: End-to-end checks and notes
 

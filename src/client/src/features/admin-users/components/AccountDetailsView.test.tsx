@@ -23,13 +23,13 @@ function setup(userId: string, as = "admin@example.invalid") {
 }
 
 describe("AccountDetailsView (UC-29)", () => {
-  it("shows a loading state, then the details and the permissions of the role", async () => {
+  it("shows a loading state, then the details and the permissions of the account", async () => {
     const { container } = setup(STUDENT);
     expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Nguyễn Văn An" })).toBeInTheDocument();
     expect(screen.getByText("student1@example.invalid")).toBeInTheDocument();
     expect(screen.getByText("23127001")).toBeInTheDocument();
-    expect(screen.getByText("Permissions of this role")).toBeInTheDocument();
+    expect(await screen.findByRole("form", { name: "Account permissions" })).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -66,6 +66,7 @@ describe("AccountDetailsView (UC-29)", () => {
     await screen.findByRole("heading", { name: "Nguyễn Văn An" });
     const form = screen.getByRole("form", { name: "Change role" });
     await userEvent.selectOptions(within(form).getByLabelText(/^Role/), "manager");
+    await waitFor(() => expect(within(form).getByRole("button", { name: "Review role change" })).toBeEnabled());
     await userEvent.type(within(form).getByLabelText(/Reason for the change/), "Promoted to manager");
     await userEvent.click(within(form).getByRole("button", { name: "Review role change" }));
     const dialog = await screen.findByRole("dialog");
@@ -80,6 +81,7 @@ describe("AccountDetailsView (UC-29)", () => {
     await screen.findByRole("heading", { name: "Nguyễn Văn An" });
     const form = screen.getByRole("form", { name: "Change role" });
     await userEvent.selectOptions(within(form).getByLabelText(/^Role/), "manager");
+    await waitFor(() => expect(within(form).getByRole("button", { name: "Review role change" })).toBeEnabled());
     await userEvent.click(within(form).getByRole("button", { name: "Review role change" }));
     expect(await within(form).findByText("Enter the reason for this change")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { hidden: false })).not.toBeInTheDocument();

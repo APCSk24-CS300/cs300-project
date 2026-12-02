@@ -56,6 +56,8 @@ export function CreateAccountWizard() {
   const [step, setStep] = useState<Step>("form");
   const [fields, setFields] = useState<AccountFields | null>(null);
   const [override, setOverride] = useState<string | null>(null);
+  // The reviewed permission set, kept per role: choosing another role starts again from its default.
+  const [selection, setSelection] = useState<{ role: RoleCode; ids: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedAccount | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -98,7 +100,7 @@ export function CreateAccountWizard() {
   });
 
   const confirm = async () => {
-    if (!fields) return;
+    if (!fields || selection?.role !== fields.role) return;
     const temporaryPassword = override ?? generatedPassword;
     setError(null);
     try {
@@ -106,6 +108,7 @@ export function CreateAccountWizard() {
         ...fields,
         temporaryPassword,
         passwordOverridden: override !== null,
+        permissionIds: selection.ids,
       });
       setCreated({ account, temporaryPassword });
       setStep("result");
@@ -135,6 +138,7 @@ export function CreateAccountWizard() {
     form.reset(DEFAULTS);
     setFields(null);
     setOverride(null);
+    setSelection(null);
     setError(null);
     setCreated(null);
     setDigitsByRole(newDigits());
@@ -201,6 +205,8 @@ export function CreateAccountWizard() {
           generatedPassword={generatedPassword}
           override={override}
           onOverrideChange={setOverride}
+          permissionIds={selection?.role === fields.role ? selection.ids : null}
+          onPermissionIdsChange={(ids) => setSelection({ role: fields.role, ids })}
           error={error}
           errorRef={errorRef}
           submitting={pending}

@@ -68,6 +68,10 @@ export type OperationName =
   | "changeUserRole"
   | "changeUserStatus"
   | "listPermissions"
+  | "getAccountPermissions"
+  | "replaceAccountPermissions"
+  | "previewDefaultApplication"
+  | "applyDefault"
   | "replaceRolePermissions"
   | "listAuditLogs"
   | "uploadImport"
@@ -173,7 +177,10 @@ export interface MockDb {
   faculties: MockFaculty[];
   roles: MockRole[];
   permissions: MockPermission[];
+  /** Role defaults (specs/008-permission-model). */
   rolePermissions: Record<string, string[]>;
+  /** Account sets; see mocks/db/permissions.ts. Older stores lack it; `readDb` migrates. */
+  userPermissions?: Record<string, string[]>;
   /** Tokens issued by the mock: jti -> user id. Unknown jti = forged token. */
   issuedTokens: Record<string, string>;
   revokedTokenIds: string[];

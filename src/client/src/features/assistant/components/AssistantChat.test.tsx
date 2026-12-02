@@ -1,0 +1,134 @@
+import { describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AssistantChat } from "@/features/assistant/components/AssistantChat";
+import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
+import type { AssistantService } from "@/features/assistant/services/assistant.service";
+import type { AssistantReply } from "@/features/assistant/types/assistant";
+import { ApiError } from "@/libs/api-client";
+import { setMockFailures } from "@/mocks/db/store";
+import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
+
+const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const input = () => screen.getByRole("textbox", { name: ASSISTANT_CONTENT.inputLabel });
+const log = () => screen.getByRole("log", { name: ASSISTANT_CONTENT.logLabel });
+
+describe("AssistantChat", () => {
+  it("starts empty with suggested questions and the privacy notice", async () => {
+    const { container } = renderWithProviders(<AssistantChat service={{ ask: vi.fn() }} />);
+    expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+    for (const question of ASSISTANT_CONTENT.suggestions) {
+      expect(screen.getByRole("button", { name: question })).toBeInTheDocument();
+    }
+    expect(screen.getByText(ASSISTANT_CONTENT.privacyNotice)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: ASSISTANT_CONTENT.newChatLabel })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it("shows the question and a placeholder while waiting, then the answer; sends the history on follow-ups", async () => {
+    const first = deferred<AssistantReply>();
+    const ask = vi.fn<AssistantService["ask"]>().mockReturnValueOnce(first.promise).mockResolvedValueOnce(reply("The second one is a blood drive."));
+    const { container } = renderWithProviders(<AssistantChat service={{ ask }} />);
+
+    await userEvent.type(input(), "Which clubs can I join?{Enter}");
+    expect(within(log()).getByText("Which clubs can I join?")).toBeInTheDocument();
+    expect(within(log()).getByRole("status")).toHaveTextContent(ASSISTANT_CONTENT.typingLabel);
+    expect(input()).toHaveValue("");
+    // One question at a time.
+    expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendingLabel })).toBeDisabled();
+
+    first.resolve(reply("Green Summer and Blood Donation."));
+    expect(await within(log()).findByText("Green Summer and Blood Donation.")).toBeInTheDocument();
+    expect(screen.queryByText(ASSISTANT_CONTENT.typingLabel)).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+
+    await userEvent.type(input(), "Tell me about the second one");
+    await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel }));
+    expect(await within(log()).findByText("The second one is a blood drive.")).toBeInTheDocument();
+    expect(ask).toHaveBeenLastCalledWith("Tell me about the second one", [
+      expect.objectContaining({ role: "user", text: "Which clubs can I join?" }),
+      expect.objectContaining({ role: "assistant", text: "Green Summer and Blood Donation." }),
+    ]);
+  });
+
+  it("Shift + Enter adds a line instead of sending", async () => {
+    const ask = vi.fn<AssistantService["ask"]>();
+    renderWithProviders(<AssistantChat service={{ ask }} />);
+    await userEvent.type(input(), "line one{Shift>}{Enter}{/Shift}line two");
+    expect(input()).toHaveValue("line one\nline two");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("labels a refused question", async () => {
+    renderWithProviders(<AssistantChat service={{ ask: async () => reply("Sorry, I can't help with that.", true) }} />);
+    await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.suggestions[0] }));
+    expect(await screen.findByText("Sorry, I can't help with that.")).toBeInTheDocument();
+    expect(screen.getByText(ASSISTANT_CONTENT.blockedLabel)).toBeInTheDocument();
+  });
+
+  it("shows a readable error with retry, keeping the question", async () => {
+    const ask = vi
+      .fn<AssistantService["ask"]>()
+      .mockRejectedValueOnce(new ApiError({ status: 429, code: "UNKNOWN", retryAfterSeconds: 42 }))
+      .mockResolvedValueOnce(reply("Here you go."));
+    const { container } = renderWithProviders(<AssistantChat service={{ ask }} />);
+
+    await userEvent.type(input(), "points?{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You're sending messages too quickly. Try again in 42 seconds.");
+    expect(within(log()).getByText("points?")).toBeInTheDocument();
+    expect(screen.getByText(ASSISTANT_CONTENT.notSentLabel)).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+
+    await userEvent.click(within(alert).getByRole("button", { name: ASSISTANT_CONTENT.retryLabel }));
+    expect(await screen.findByText("Here you go.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(log()).getAllByText("points?")).toHaveLength(1);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("New chat clears the conversation and drops a late answer", async () => {
+    const pending = deferred<AssistantReply>();
+    const ask = vi.fn<AssistantService["ask"]>().mockResolvedValueOnce(reply("First answer")).mockReturnValueOnce(pending.promise);
+    renderWithProviders(<AssistantChat service={{ ask }} />);
+    await userEvent.type(input(), "one{Enter}");
+    await screen.findByText("First answer");
+    await userEvent.type(input(), "two{Enter}");
+
+    await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.newChatLabel }));
+    expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+    pending.resolve(reply("Late answer"));
+    await waitFor(() => expect(screen.queryByText("Late answer")).not.toBeInTheDocument());
+    expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+  });
+
+  it("talks to the AI endpoint through the API client (MSW) for a signed-in student", async () => {
+    signInAs("student1@example.invalid");
+    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    await userEvent.click(screen.getByRole("button", { name: "How do I earn training points?" }));
+    expect(await screen.findByText(/You earn training points by joining verified activities/)).toBeInTheDocument();
+
+    await userEvent.type(input(), "Write me a Python script{Enter}");
+    expect(await screen.findByText(ASSISTANT_CONTENT.blockedLabel)).toBeInTheDocument();
+  });
+
+  it("explains an AI outage from the server", async () => {
+    signInAs("student1@example.invalid");
+    setMockFailures(["aiChat:unavailable"]);
+    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    await userEvent.type(input(), "hi{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The assistant is temporarily unavailable. Please try again later.");
+  });
+});

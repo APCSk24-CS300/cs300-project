@@ -298,3 +298,12 @@ AI associations, including `AiConsent` and `AiUsageWindow`, remain with all othe
 ### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
 
 Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
+
+## Activity Discovery schema alignment
+
+Run the Activity Management schema from Functional Group 11 after `registration_schema.sql` when that feature is present, then run `activity_discovery_schema.sql`. Discovery keeps its legacy conversion in a separate idempotent migration; it normalizes topics, moves year eligibility into `ActivityEligibleYear`, and consolidates session access and minimum-attendance fields. Conflicting or open-ended year ranges stop with a clear error before legacy columns are removed. Supabase history: `20261202103200_activity_discovery_group11_alignment.sql` follows the two previously applied detail migrations. The schema reference fetched for this reconciliation is `origin/feat/activity-management` at `4bcd8c61e3a2d6578404f6906e172903cba6907d`.
+
+
+### Supabase migration order after deploy merge
+
+Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.

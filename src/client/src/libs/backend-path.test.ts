@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isActivityIdSegment, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { isActivityIdSegment } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
   it("allows exactly the operations the client calls", () => {
@@ -7,7 +8,7 @@ describe("isAllowedBackendPath", () => {
       "hub/services", "hub/services/3", "admin/services", "admin/services/3",
       "auth/login", "auth/logout", "auth/me", "profile/password",
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
-      "activities/landing", "profile", "profile/avatar",
+      "activities/landing", "profile", "profile/avatar", "ai/chat",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
       "admin/semesters", "admin/organizations", "activities/ACT001/attachments/7", "manager/activities/ACT001/attachments", "manager/activities/ACT001/attachments/7", "admin/organizations/12/members", "admin/organizations/12/members/305", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
       "admin/activity-categories", "admin/activity-categories/2", "admin/score-criteria", "admin/score-criteria/1",
@@ -68,11 +69,29 @@ describe("isAllowedBackendPath", () => {
 
   it("blocks everything else", () => {
     for (const p of [
-      "", "hub", "admin", "admin/servicesX", "ai/chat", "auth/register", "auth", "profilex", "profile/avatars",
+      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
       "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
-      "manager/organizations/1", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities", "activities/ACT001/extra", "activities/a b",
+      "manager/organizations/1", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities/me/followed/extra", "activities/ACT001/extra", "activities/a b",
+    ]) {
+      expect(isAllowedBackendPath(p), p).toBe(false);
+    }
+  });
+
+  it("allows exactly the Activity Registration operations (spec 006)", () => {
+    for (const p of [
+      "activities", "activities/open", "activities/me/followed", "activities/ACT001", "activities/ACT001/follow", "activities/ACT001/registrations",
+      "registrations/me", "registrations/42", "registrations/42/cancel",
+      "manager/activities", "manager/activities/ACT001/registrations", "manager/registrations/42/cancel",
+      "manager/registrations/activities",
+    ]) {
+      expect(isAllowedBackendPath(p), p).toBe(true);
+    }
+    for (const p of [
+      "activities/ACT001/registrations/1", "activities/ACT001/x", "registrations", "registrations/42/delete",
+      "manager", "manager/registrations/42", "manager/users", "activities/..",
+      "activities/a%2Fb", "registrations/42/cancel/x",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
     }
@@ -91,5 +110,10 @@ describe("isAllowedBackendPath", () => {
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
     }
+  });
+
+  it("waits longer for the AI assistant than for other calls", () => {
+    expect(forwardTimeoutMs("ai/chat")).toBeGreaterThan(20_000);
+    expect(forwardTimeoutMs("hub/services")).toBe(10_000);
   });
 });

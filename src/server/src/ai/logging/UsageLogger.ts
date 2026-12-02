@@ -1,4 +1,4 @@
-import type { RequestLogRow, RequestLogStore } from '../../repositories/AiRequestLogRepository.ts';
+import type { RequestLogRow, RequestLogStore, ToolCallRow } from '../../repositories/AiRequestLogRepository.ts';
 import type { AISettingsSnapshot } from '../settings/AISettings.ts';
 
 export type UsageEntry = Omit<RequestLogRow, 'costUsd'>;
@@ -62,13 +62,16 @@ export class UsageLogger {
 	 * @example <caption>Console output when the database is down</caption>
 	 * [AI] 2026-11-18T09:40:00.000Z request=6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10 kind=usage_log_failed detail=Error
 	 */
-	async log(entry: UsageEntry, settings?: AISettingsSnapshot): Promise<void> {
+	async log(entry: UsageEntry, settings?: AISettingsSnapshot, toolCalls: ToolCallRow[] = []): Promise<void> {
 		const row: RequestLogRow = {
 			...entry,
 			costUsd: estimateCostUsd(settings, entry.model, entry.inputTokens, entry.outputTokens)
 		};
 		try {
 			await this.store.insert(row);
+			if (toolCalls.length > 0 && this.store.insertToolCalls) {
+				await this.store.insertToolCalls(entry.requestId, toolCalls);
+			}
 		} catch (err) {
 			this.lastFailureAt = new Date();
 			const name = err instanceof Error ? err.name : 'UnknownError';

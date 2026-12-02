@@ -175,3 +175,12 @@ test('003: identity lookup failure -> 503, not a crash', async () => {
 		identityStore.fail = false;
 	}
 });
+
+test('003: /api/v1/ai/chat answers like /api/ai/chat (the web client forwarder base)', async () => {
+	reset();
+	const res = await post({ message: 'How do I earn training points?' }, auth003, '/api/v1/ai/chat');
+	const json: any = await res.json();
+	assert.equal(res.status, 200);
+	assert.equal(json.payload.data.reply, 'OK answer');
+	assert.equal(json.payload.data.blocked, false);
+});

@@ -8,7 +8,7 @@
 // warning is logged each time. Off by default, so permission bugs are not hidden by everyone acting
 // as one seeded user. Without any token the request is forwarded as is and the backend answers 401.
 import type { NextRequest } from "next/server";
-import { MAX_FORWARDED_BODY_BYTES, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { MAX_FORWARDED_BODY_BYTES, forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
 
 /** Request headers passed on to the backend. `content-type` is kept whole (the multipart boundary). */
 const FORWARD_REQUEST_HEADERS = ["content-type", "if-match", "accept"];
@@ -117,7 +117,7 @@ async function forward(request: NextRequest, context: Context): Promise<Response
       headers,
       body: body && body.byteLength > 0 ? (body as BodyInit) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(forwardTimeoutMs(path)),
     });
   } catch {
     return envelope(502, "The backend could not be reached, please try again");

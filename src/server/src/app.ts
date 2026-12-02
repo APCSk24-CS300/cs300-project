@@ -36,10 +36,17 @@ import { ProfileController } from './controllers/ProfileController.ts';
 import { PasswordController } from './controllers/PasswordController.ts';
 import DbConnection from './connections/db.ts';
 import { getAiPool } from './connections/aiDb.ts';
+import { ToolRegistry } from './ai/tools/ToolRegistry.ts';
+import { AiToolViewsRepository } from './repositories/AiToolViewsRepository.ts';
+import type { ToolDataStore } from './repositories/AiToolViewsRepository.ts';
 import type { ServiceLinkStore } from './types/ServiceLink.ts';
 import { ServiceLinkRepository } from './repositories/ServiceLinkRepository.ts';
 import { HubService } from './services/HubService.ts';
 import { HubController } from './controllers/HubController.ts';
+import type { RegistrationStore } from './types/Registration.ts';
+import { RegistrationRepository } from './repositories/RegistrationRepository.ts';
+import { RegistrationService } from './services/RegistrationService.ts';
+import { RegistrationController } from './controllers/RegistrationController.ts';
 
 // routes
 import AuthRoute from './routes/AuthRoute.ts';
@@ -50,6 +57,9 @@ import { SessionController } from './controllers/SessionController.ts';
 import { SessionService } from './services/SessionService.ts';
 import { SessionRepository } from './repositories/SessionRepository.ts';
 import { createHubRoute, createAdminServicesRoute } from './routes/HubRoute.ts';
+import {
+	createActivityRegistrationRoute, createMyRegistrationsRoute, createManagerRegistrationRoute
+} from './routes/RegistrationRoute.ts';
 
 // System Administration (specs/006-system-admin)
 import { createRequireAdminAccess } from './middleware/RequireAdminAccess.ts';
@@ -133,12 +143,17 @@ import { ManagerExportController } from './controllers/ManagerExportController.t
 import { createManagerReportsRoute } from './routes/ManagerReportsRoute.ts';
 import { createManagerExportRoute } from './routes/ManagerExportRoute.ts';
 import { nonexistentRouteCallback } from './middleware/nonexistentRouteCallback.ts';
+import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryController.ts';
+import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
+import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
+import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
 	identityStore?: IdentityStore,       // tests pass fakes for these three;
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
+	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
@@ -157,6 +172,8 @@ export interface AppOptions {
 	attachmentFileStorage?: AttachmentFileStorage,
 	managerImportStore?: ManagerImportStore,
 	managerReportStore?: ManagerReportStore,
+	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
+	activityDiscoveryStore?: ActivityDiscoveryStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -176,7 +193,8 @@ export function createApp(options: AppOptions = {}) {
 	const gateway = new AIGateway({
 		llm,
 		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
-		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()))
+		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()))
 	});
 	const aiController = new AIController(new AIService(gateway));
 	const profileController = new ProfileController(new ProfileService(
@@ -191,6 +209,13 @@ export function createApp(options: AppOptions = {}) {
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
+	const discoveryStore = options.activityDiscoveryStore ?? new ActivityDiscoveryRepository(DbConnection.pool);
+	const activityPublicStore = options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool);
+    const registrationController = new RegistrationController(
+        new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool)),
+		options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore,
+		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
+    );
 
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
@@ -235,7 +260,7 @@ export function createApp(options: AppOptions = {}) {
 		options.attachmentFileStorage ?? new ActivityAttachmentStorage(config.attachments.directory)
 	);
 	const managerAttachmentController = new ManagerAttachmentController(activityAttachmentService);
-	const activityPublicController = new ActivityPublicController(new ActivityPublicService(options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool)), activityAttachmentService);
+	const activityPublicController = new ActivityPublicController(new ActivityPublicService(activityPublicStore), activityAttachmentService);
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -244,7 +269,9 @@ export function createApp(options: AppOptions = {}) {
 	))));
 	app.use('/api/auth', createSessionRoute(DbConnection.pool));
 	app.use('/api/auth', AuthRoute);
-	app.use('/api/ai', createAIRoute(aiController, {
+	// One router (and one rate limiter) on both paths: /api/v1/ai is the versioned base the web client's
+	// /api/backend forwarder reaches (client specs/007 issue #6); /api/ai stays for existing callers.
+	app.use(['/api/v1/ai', '/api/ai'], createAIRoute(aiController, {
 		rateLimit: createRateLimiter(PROMPT_LIMIT, PROMPT_WINDOW_MS),
 		loadIdentity: createLoadIdentity(identityStore),
 		requirePermission
@@ -281,7 +308,18 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerExportRoute(managerExportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerReportsRoute(managerReportController, adminAccess));
-	app.use('/api/v1/activities', createActivityPublicRoute(activityPublicController, adminAccess));
+	// Discovery routes precede Registration so the catalog and follow paths have one owner.
+	const activityPublicRoute = createActivityPublicRoute(activityPublicController, adminAccess);
+	const preferInjectedPublicStore = options.activityPublicStore !== undefined && options.registrationStore === undefined;
+	if (preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
+	app.use('/api/v1/activities', createActivityDiscoveryRoute(
+		new ActivityDiscoveryController(discoveryStore),
+		{ requirePermission }
+	));
+	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
+	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
+	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

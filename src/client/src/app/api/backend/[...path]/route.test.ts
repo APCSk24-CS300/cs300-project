@@ -126,9 +126,16 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     await DELETE(request("admin/users/1", { method: "DELETE" }), ctx("admin", "users", "1"));
     expect(fetchMock).toHaveBeenCalledOnce();
 
-    const refused = await GET(request("ai/chat"), ctx("ai", "chat"));
+    await POST(
+      request("ai/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"message":"hi"}' }),
+      ctx("ai", "chat"),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1]![0])).toBe("http://backend:8080/api/v1/ai/chat");
+
+    const refused = await GET(request("ai/prompt"), ctx("ai", "prompt"));
     expect(refused.status).toBe(404);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("answers 502 when the backend cannot be reached", async () => {

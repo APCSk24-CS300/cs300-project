@@ -1,0 +1,26 @@
+import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
+export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
+export interface DiscoveryScore { basePoints: number; criterionId: string; criterion: string }
+export interface ActivityDiscoverySummary {
+ id:string; title:string; category:string; organization:string; startsAt:string|null; endsAt:string|null; location:string|null;
+ activityStatus:'published'|'ongoing'|'completed'|'cancelled'; sessionCount:number; capacity:number|null; confirmedCount:number; availableSeats:number|null; waitlistEnabled:boolean; waitlistCount:number;
+ registrationOpensAt:string; registrationClosesAt:string; registrationState:DiscoveryState;
+ myRegistration:{id:string;status:string;queuePosition:number|null}|null; isFollowed:boolean|null;
+ semester:{id:number;name:string}; semesters:{id:number;name:string;startsAt?:string;endsAt?:string}[]; topic:'a'|'b'|'neither'; score:DiscoveryScore|null;
+}
+export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
+ description:string|null; eligibilityNotes:string|null; eligibleFaculties:{id:string;name:string}[]; eligible:boolean|null;
+ eligibleEnrollmentYears:number[]; scoringSemester:{id:number;name:string}|null;
+ sessions:{id:string;startsAt:string;endsAt:string;location:string|null;capacity:number|null;confirmedCount:number;
+ accessMode:'online'|'offline'|'hybrid';accessLink:string|null}[];
+ minAttendedSessions:number|null;cancellationDeadline:string|null;waitlistAvailable:boolean;
+ semester:{id:number;name:string;startsAt:string;endsAt:string};
+ announcements:{id:string;title:string;body:string;publishedAt:string}[];
+}
+export interface ActivityDiscoveryStore {
+ list(userId:string,filters:DiscoveryFilters):Promise<ActivityDiscoverySummary[]>;
+ get(userId:string,activityId:string):Promise<ActivityDiscoveryDetail|null>;
+ listFollowed(userId:string):Promise<ActivityDiscoverySummary[]>;
+ setFollow(userId:string,activityId:string,followed:boolean):Promise<boolean>;
+ followerIds(activityId:string):Promise<string[]>;
+}

@@ -22,18 +22,18 @@ export interface NavItem {
 export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   student: [
     { id: "dashboard", label: "Dashboard", href: "/student/dashboard", status: "available", ucId: "UC-32" },
-    { id: "activities", label: "Activities", href: "/student/activities", status: "coming-soon", ucId: "UC-04" },
+    { id: "activities", label: "Activities", href: "/student/activities", status: "available", ucId: "UC-04" },
     { id: "drs", label: "DRS Management", href: "/student/drs", status: "coming-soon", ucId: "UC-24" },
-    { id: "registrations", label: "My Registrations", href: "/student/registrations", status: "coming-soon", ucId: "UC-12" },
+    { id: "registrations", label: "My Registrations", href: "/student/registrations", status: "available", ucId: "UC-12" },
     { id: "calendar", label: "Calendar", href: "/student/calendar", status: "coming-soon", ucId: "UC-15" },
-    { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "coming-soon", ucId: "UC-06" },
+    { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
   ],
   manager: [
     { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
     { id: "activities", label: "Activity Management", href: "/manager/activities", status: "available", ucId: "UC-18" },
-    { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "coming-soon", ucId: "UC-14" },
+    { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "available", ucId: "UC-14" },
     { id: "attendance", label: "Attendance and Results", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
     { id: "appeals", label: "Appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
     { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },

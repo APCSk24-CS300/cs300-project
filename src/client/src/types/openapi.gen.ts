@@ -1350,6 +1350,245 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find visible activities
+         * @description Student and Activity Manager read. All optional filters combine with AND; text search ignores Vietnamese accents.
+         */
+        get: operations["discoverActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/me/followed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the current student's followed activities */
+        get: operations["listFollowedActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI Student Assistant
+         * @description Send one question plus the earlier turns of the conversation and get the assistant's answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.
+         */
+        post: operations["askAiAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List activities open for registration
+         * @description Published activities whose registration has not closed (open or opening soon), soonest closing first, with the caller's own active entry. Requires `registration.create` (UC-10 step 1).
+         */
+        get: operations["listOpenActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow a visible, not-closed activity */
+        post: operations["followActivity"];
+        /** Unfollow an activity */
+        delete: operations["unfollowActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register for an activity or join its waiting list
+         * @description UC-10 / UC-13. Confirms immediately when every rule passes. 409 codes: REGISTRATION_CLOSED, NOT_ELIGIBLE, ALREADY_REGISTERED, WAITLIST_AVAILABLE (resend with joinWaitlist), ACTIVITY_FULL, SESSION_FULL, SCHEDULE_CONFLICT (resend with acknowledgeConflicts). 400 codes: SESSION_REQUIRED, INVALID_SESSION, INVALID_TYPE.
+         */
+        post: operations["registerForActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my registrations
+         * @description The caller's registrations and waiting-list entries, newest first (UC-12).
+         */
+        get: operations["listMyRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of my registrations
+         * @description 403 for another student's registration (UC-12 A5).
+         */
+        get: operations["getMyRegistration"];
+        put?: never;
+        post?: never;
+        /**
+         * Leave a waiting list
+         * @description Removes the caller's Waitlisted entry without creating a Cancelled registration (UC-13 A7, BR-REG-20). 409 INVALID_STATE for other statuses.
+         */
+        delete: operations["leaveWaitlist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/{registrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel my registration
+         * @description Cancels a Confirmed registration before the cancellation deadline (default 72 hours before the first session) and promotes the first eligible waiting entry (UC-11). 409 CANCELLATION_CLOSED or INVALID_STATE.
+         */
+        post: operations["cancelMyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List registrations of an assigned activity
+         * @description Confirmed first, then the waiting list in FIFO order, then the rest (UC-14 steps 2-4). 403 when the activity is not assigned to the caller.
+         */
+        get: operations["listActivityRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/registrations/{registrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a registration as the activity manager
+         * @description Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+         */
+        post: operations["cancelRegistrationAsManager"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/registrations/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List activities I manage
+         * @description Activities assigned to the calling manager (ActivityManage) with registration counts. Requires `registration.review` (UC-14 step 1).
+         */
+        get: operations["listManagedActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1384,7 +1623,7 @@ export interface components {
         UpdateProfileRequest: {
             /**
              * @description Approved domestic or international phone format; null clears the saved number.
-             * @example 0901234567
+             * @example 901234567
              */
             phoneNumber?: string | null;
         };
@@ -1406,13 +1645,13 @@ export interface components {
             email: string;
             /** @example Nguyen Van A */
             readonly fullName: string;
-            /** @example 0901234567 */
+            /** @example 901234567 */
             phoneNumber: string | null;
             /** Format: uri-reference */
             avatarUrl?: string | null;
             readonly academicInfo: components["schemas"]["AcademicInfo"] | null;
             /** @description Null only for an account without a valid role (UC-01 A6). */
-            role?: components["schemas"]["UserRole"] | null;
+            role?: components["schemas"]["UserRole"];
             /** @description True until the account sets its own password (accounts created or imported by an administrator). */
             mustChangePassword?: boolean;
             interests?: components["schemas"]["ActivityCategorySummary"][];
@@ -1771,7 +2010,7 @@ export interface components {
             id?: string;
             name?: string;
             /** @enum {string} */
-            type?: "club" | "faculty" | "department" | "student_affairs_office";
+            type?: "club" | "faculty" | "department" | "student_affairs_office" | "faculty_unit";
             isActive?: boolean;
             /** @description The organization above this one in the organization tree (club to faculty, faculty to the Student Affairs Office); null at the top. Read only, no operation changes it (spec 007 D-065, D-083). */
             readonly parentOrganizationId?: string | null;
@@ -2318,28 +2557,10 @@ export interface components {
                 items: components["schemas"]["ManagerFaculty"][];
             };
         };
-        /** @description What a student sees (UC-18, UC-19). No manager-only fields. */
-        StudentActivityDetail: {
-            activityId: string;
-            title: string;
-            description?: string | null;
-            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+        StudentActivityDetail: (components["schemas"]["ActivityRegistrationDetail"] & {
             descriptionDoc?: components["schemas"]["RichDocument"] | null;
-            /** @description The downloadable files (not the inline images). */
             files?: components["schemas"]["ActivityAttachment"][];
-            /** @enum {string} */
-            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
-            organizationName: string;
-            /** Format: date-time */
-            registrationOpensAt: string;
-            /** Format: date-time */
-            registrationClosesAt: string;
-            /** Format: date-time */
-            cancellationDeadline?: string | null;
-            capacity: number | null;
-            sessions: components["schemas"]["ActivitySession"][];
-            announcements: components["schemas"]["ActivityAnnouncement"][];
-        };
+        }) | components["schemas"]["ManagerStudentActivityDetail"];
         StudentActivityDetailResponse: {
             /** @example true */
             success: boolean;
@@ -2506,6 +2727,255 @@ export interface components {
                 items: components["schemas"]["ManagerSemester"][];
             };
         };
+        /** @description One earlier turn, oldest first. */
+        AiChatTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text: string;
+            /** @description Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet. */
+            signature?: string;
+        };
+        AiChatRequest: {
+            /**
+             * @description The question; must not be blank after trimming.
+             * @example How do I earn training points?
+             */
+            message: string;
+            history?: components["schemas"]["AiChatTurn"][];
+        };
+        AiChatReply: {
+            /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
+            reply: string;
+            /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
+            blocked: boolean;
+            /**
+             * Format: uuid
+             * @description Id of the usage log row, for support.
+             */
+            request_id?: string;
+        };
+        AiChatResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example Prompt answered (OK) */
+                message: string;
+                data: components["schemas"]["AiChatReply"];
+            };
+        };
+        /** @description Backend ServiceResponse error envelope used by the AI endpoint. */
+        AiServiceError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example Too many requests, please try again in 42 seconds (TOO_MANY_REQUESTS) */
+                message: string;
+                data?: {
+                    details?: string[];
+                };
+            };
+        };
+        /**
+         * @description pending_approval and rejected exist for older data only; this API never creates them.
+         * @enum {string}
+         */
+        RegistrationStatus: "confirmed" | "waitlisted" | "cancelled" | "pending_approval" | "rejected";
+        SelectedSession: {
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string;
+        };
+        ActivityRegistrationSummary: {
+            id: string;
+            title: string;
+            category: string;
+            organization: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            location?: string | null;
+            sessionCount: number;
+            capacity: number;
+            confirmedCount: number;
+            availableSeats: number;
+            /** @description True only for single-session activities whose manager enabled the list (BR-REG-26). */
+            waitlistEnabled: boolean;
+            waitlistCount: number;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+            /** @enum {string} */
+            registrationState: "upcoming" | "open" | "closed" | "full";
+            myRegistration: {
+                id?: string;
+                status?: components["schemas"]["RegistrationStatus"];
+                queuePosition?: number | null;
+            } | null;
+        };
+        ActivityDiscoverySummary: components["schemas"]["ActivityRegistrationSummary"] & {
+            /** @enum {string} */
+            topic?: "A" | "B" | "neither";
+            semester?: Record<string, never>;
+            score?: Record<string, never> | null;
+            isFollowed?: boolean | null;
+        };
+        ActivityRegistrationDetail: components["schemas"]["ActivityRegistrationSummary"] & {
+            description?: string | null;
+            eligibilityNotes?: string | null;
+            /** @description Empty means every faculty. */
+            eligibleFaculties: {
+                id?: string;
+                name?: string;
+            }[];
+            eligible: boolean;
+            sessions: components["schemas"]["ActivityRegistrationSession"][];
+            minSessionsRequired: number | null;
+            /** Format: date-time */
+            cancellationDeadline: string | null;
+            waitlistAvailable: boolean;
+            /** @description Associated term and ISO start/end dates. */
+            semester?: Record<string, never>;
+            /** @enum {string} */
+            topic?: "A" | "B" | "neither";
+            eligibilityYears?: {
+                from?: number | null;
+                through?: number | null;
+            };
+            /** @description Null when no score is advertised. */
+            score?: Record<string, never> | null;
+            announcements?: Record<string, never>[];
+            isFollowed?: boolean | null;
+        };
+        RegisterRequest: {
+            /** @description Required (at least one) when the activity has more than one session. */
+            sessionIds?: string[];
+            joinWaitlist?: boolean;
+            acknowledgeConflicts?: boolean;
+        };
+        MyRegistration: {
+            id: string;
+            activityId: string;
+            activityTitle: string;
+            /** @enum {string} */
+            activityStatus: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            status: components["schemas"]["RegistrationStatus"];
+            attemptNumber: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            /** Format: date-time */
+            waitlistedAt?: string | null;
+            queuePosition?: number | null;
+            sessions: components["schemas"]["SelectedSession"][];
+            /** Format: date-time */
+            cancellationDeadline?: string | null;
+            canCancel: boolean;
+            canLeaveWaitlist: boolean;
+        };
+        RegisterResult: {
+            registration: components["schemas"]["MyRegistration"];
+            warnings: {
+                /** @enum {string} */
+                code?: "BELOW_MIN_SESSIONS" | "SCHEDULE_CONFLICT";
+                message?: string;
+            }[];
+        };
+        ManagedActivity: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            /** Format: date-time */
+            startsAt?: string | null;
+            capacity: number;
+            confirmedCount: number;
+            waitlistedCount: number;
+            cancelledCount: number;
+            waitlistEnabled: boolean;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+        };
+        ManagerRegistration: {
+            id: string;
+            status: components["schemas"]["RegistrationStatus"];
+            attemptNumber: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            queuePosition?: number | null;
+            student: {
+                id?: string;
+                fullName?: string;
+                email?: string;
+                facultyId?: string;
+                facultyName?: string;
+                enrollmentYear?: number;
+            };
+            sessions: components["schemas"]["SelectedSession"][];
+        };
+        ActivityRegistrationList: {
+            activity: components["schemas"]["ManagedActivity"];
+            items: components["schemas"]["ManagerRegistration"][];
+        };
+        ManagerCancelResult: {
+            registrationId: string;
+            /** @enum {string} */
+            outcome: "cancelled" | "removed";
+            /** @description Waiting students confirmed because of the released seat. */
+            promotedCount: number;
+        };
+        ActivityRegistrationSession: {
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string;
+            /** @description Null when only the activity capacity applies. */
+            capacity: number | null;
+            confirmedCount: number;
+            /** @enum {string} */
+            format?: "online" | "offline" | "hybrid";
+            campus?: string | null;
+            room?: string | null;
+            /** Format: uri */
+            onlineAccessUrl?: string | null;
+        };
+        /** @description What a student sees (UC-18, UC-19). No manager-only fields. */
+        ManagerStudentActivityDetail: {
+            activityId: string;
+            title: string;
+            description?: string | null;
+            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            /** @description The downloadable files (not the inline images). */
+            files?: components["schemas"]["ActivityAttachment"][];
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationName: string;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+            /** Format: date-time */
+            cancellationDeadline?: string | null;
+            capacity: number | null;
+            sessions: components["schemas"]["ActivitySession"][];
+            announcements: components["schemas"]["ActivityAnnouncement"][];
+        };
     };
     responses: {
         /** @description Authentication is required or the access token is invalid. */
@@ -2599,6 +3069,7 @@ export interface components {
         From: string;
         /** @description Inclusive end date; must not be earlier than `from`. */
         To: string;
+        /** @description Activity identifier, e.g. ACT001. */
         ActivityId: string;
         AttachmentId: string;
         AnnouncementId: string;
@@ -2617,6 +3088,8 @@ export interface components {
         ManagerTo: string;
         ExportFormat: "csv" | "pdf";
         ManagerTemplateFormat: "csv";
+        /** @description Registration identifier. */
+        RegistrationId: string;
     };
     requestBodies: never;
     headers: {
@@ -3237,14 +3710,7 @@ export interface operations {
                 };
             };
             /** @description Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy (`code: ROLE_POLICY_VIOLATION`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Email or student number already exists (`code: DUPLICATE_VALUE`). */
@@ -3598,14 +4064,7 @@ export interface operations {
                 };
             };
             /** @description Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the administrator role (`code: ROLE_POLICY_VIOLATION`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -3664,7 +4123,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
-                type?: "club" | "faculty" | "department" | "student_affairs_office";
+                type?: "club" | "faculty_unit" | "department" | "student_affairs_office";
                 isActive?: boolean;
                 page?: components["parameters"]["Page"];
                 limit?: components["parameters"]["Limit"];
@@ -4675,6 +5134,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4704,6 +5164,7 @@ export interface operations {
                 "If-Match"?: components["parameters"]["IfMatch"];
             };
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4774,6 +5235,7 @@ export interface operations {
                 "If-Match"?: components["parameters"]["IfMatch"];
             };
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4831,6 +5293,7 @@ export interface operations {
                 "If-Match"?: components["parameters"]["IfMatch"];
             };
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4901,6 +5364,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4935,6 +5399,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -4991,6 +5456,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
                 announcementId: components["parameters"]["AnnouncementId"];
             };
@@ -5411,6 +5877,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -5427,6 +5894,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -5435,6 +5903,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -5460,6 +5929,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
             };
             cookie?: never;
@@ -5521,6 +5991,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
                 attachmentId: components["parameters"]["AttachmentId"];
             };
@@ -5550,6 +6021,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
                 attachmentId: components["parameters"]["AttachmentId"];
             };
@@ -5583,6 +6055,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Activity identifier, e.g. ACT001. */
                 activityId: components["parameters"]["ActivityId"];
                 attachmentId: components["parameters"]["AttachmentId"];
             };
@@ -5758,6 +6231,474 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    discoverActivities: {
+        parameters: {
+            query?: {
+                q?: string;
+                facultyId?: string;
+                date?: string;
+                location?: string;
+                topic?: "A" | "B" | "neither";
+                scoreCriterionId?: string;
+                registrationStatus?: "upcoming" | "open" | "full" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible activities in a ServiceResponse envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        statusCode?: number;
+                        payload?: {
+                            message?: string;
+                            data?: {
+                                /** @description Accepted active query filters. */
+                                filters?: Record<string, never>;
+                                items?: components["schemas"]["ActivityDiscoverySummary"][];
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listFollowedActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed activity summaries in a ServiceResponse envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    askAiAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Answered, or refused by the safety filter (`blocked`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiChatResponse"];
+                };
+            };
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only POST is allowed (`Allow: POST` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Content-Type is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description More than 10 requests in a minute. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next request is allowed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
+            503: {
+                headers: {
+                    /** @description Sent (30) when the Gemini quota is used up. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+        };
+    };
+    listOpenActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ActivityRegistrationSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    followActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed or already following. No registration or seat is created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unfollowActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unfollowed or already unfollowed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerForActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Registration (confirmed or waitlisted) created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["RegisterResult"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listMyRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registrations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    leaveWaitlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entry removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelMyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listActivityRegistrations: {
+        parameters: {
+            query?: {
+                status?: "confirmed" | "waitlisted" | "cancelled";
+                facultyId?: string;
+                enrollmentYear?: number;
+                /** @description Name, email or student id contains (case-insensitive). */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registrations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ActivityRegistrationList"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelRegistrationAsManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registration cancelled or removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ManagerCancelResult"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listManagedActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ManagedActivity"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -2,42 +2,30 @@ openapi: 3.0.3
 info:
   title: myHCMUS API
   version: 1.6.0
-  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services
-    Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
+  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
-    Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant
-    organization, activity, or request assignment.
+    Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant organization, activity, or request assignment.
 
 
     Conventions:
 
     - Base path is versioned: `/api/v1`. Breaking changes require a new major path version.
 
-    - Every response uses the `{ success, data | message }` envelope. Errors use `ErrorResponse`, whose `code` is
-    the stable machine-readable value FE logic may branch on; `message` is for display only.
+    - Every response uses the `{ success, data | message }` envelope. Errors use `ErrorResponse`, whose `code` is the stable machine-readable value FE logic may branch on; `message` is for display only.
 
     - Property and query names are camelCase.
 
-    - Lists that can grow without bound (users, organizations, memberships, audit logs) are paginated with `page`/`limit`
-    and return `data.items` + `data.pagination`. Small reference lists (roles, permissions, faculties, semesters,
-    categories, service links) are returned whole.
+    - Lists that can grow without bound (users, organizations, memberships, audit logs) are paginated with `page`/`limit` and return `data.items` + `data.pagination`. Small reference lists (roles, permissions, faculties, semesters, categories, service links) are returned whole.
 
-    - Optimistic concurrency: single-resource admin responses carry an `ETag` header equal to the quoted `version`
-    field of the resource. Mutations accept `If-Match`; a stale value returns `412 PRECONDITION_FAILED` and the
-    FE must reload the latest state (UC-29 A8, UC-30 A9).
+    - Optimistic concurrency: single-resource admin responses carry an `ETag` header equal to the quoted `version` field of the resource. Mutations accept `If-Match`; a stale value returns `412 PRECONDITION_FAILED` and the FE must reload the latest state (UC-29 A8, UC-30 A9).
 
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
-    - Training-score awards, adjustments, appeals and student score views belong to the Participation/Training-Score
-    and Requests contracts, not to this file.
+    - Training-score awards, adjustments, appeals and student score views belong to the Participation/Training-Score and Requests contracts, not to this file.
 
 
-    - Administration permissions are checked by the server on every request, from the database, for the account''s
-    single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage`
-    (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports).
-    A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations
-    and by sign-in for a deactivated account.'
+    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), and the AI Student Assistant (UC-06).'
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
@@ -78,6 +66,12 @@ tags:
   description: Two-step CSV/XLSX import of activities for managers (UC-18 A11). Separate from the admin imports.
 - name: Manager - Lookups
   description: Read-only lists the manager forms need.
+- name: Activity Discovery
+  description: Find visible activities and follow them (UC-04/UC-05).
+- name: Activity Registration
+  description: Register for activities, waiting lists, cancellation and registration status (UC-10..UC-13); Activity Managers manage registrations of assigned activities (UC-14). Rule failures are 409 with a machine code in the error details (see API-GAP-REG-01).
+- name: AI Student Assistant
+  description: Chat with the AI Student Assistant (UC-06). Implementation notes in openapi-changes.md API-GAP-AI-01.
 security:
 - bearerAuth: []
 paths:
@@ -86,8 +80,7 @@ paths:
       tags:
       - Authentication & Session
       summary: Get current user context
-      description: Call after login and on page refresh to initialize role-aware navigation. Includes the user's
-        role, effective permission codes, and active operational assignments.
+      description: Call after login and on page refresh to initialize role-aware navigation. Includes the user's role, effective permission codes, and active operational assignments.
       operationId: getCurrentUserContext
       responses:
         '200':
@@ -118,8 +111,7 @@ paths:
       tags:
       - Profile
       summary: Update current user's profile
-      description: Update phone number only. Full name, student number, and faculty are read-only to the account
-        owner.
+      description: Update phone number only. Full name, student number, and faculty are read-only to the account owner.
       operationId: updateMyProfile
       requestBody:
         required: true
@@ -143,9 +135,7 @@ paths:
       tags:
       - Profile
       summary: Upload or update profile avatar
-      description: Upload a JPG or PNG image up to 10 MB inclusive. File content is validated, not only its filename
-        or client-provided media type. A successful upload replaces the authenticated user's current avatar. The
-        approved implementation stores validated image files in a configured persistent directory and stores only the authenticated same-origin image URL in PostgreSQL User.avatar_url.
+      description: Upload a JPG or PNG image up to 10 MB inclusive. File content is validated, not only its filename or client-provided media type. A successful upload replaces the authenticated user's current avatar. The approved implementation stores validated image files in a configured persistent directory and stores only the authenticated same-origin image URL in PostgreSQL User.avatar_url.
       operationId: uploadMyAvatar
       requestBody:
         required: true
@@ -164,8 +154,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AvatarResponse'
         '400':
-          description: 'File content is not JPG/PNG or file size exceeds 10 MB (`code: UNSUPPORTED_FILE`). The
-            existing avatar is kept (UC-03 A8).'
+          description: 'File content is not JPG/PNG or file size exceeds 10 MB (`code: UNSUPPORTED_FILE`). The existing avatar is kept (UC-03 A8).'
           content:
             application/json:
               schema:
@@ -188,8 +177,7 @@ paths:
       tags:
       - Profile
       summary: Remove profile avatar
-      description: No request body is accepted. Remove the authenticated user's current avatar and restore the default
-        avatar; the user ID is derived from authentication context.
+      description: No request body is accepted. Remove the authenticated user's current avatar and restore the default avatar; the user ID is derived from authentication context.
       operationId: deleteMyAvatar
       responses:
         '200':
@@ -263,8 +251,7 @@ paths:
       tags:
       - Profile
       summary: Replace current user's interests
-      description: Replaces optional ActivityCategory preferences for discovery and advisory recommendations. Every
-        id must be an active category from GET /activity-categories; an empty array clears interests.
+      description: Replaces optional ActivityCategory preferences for discovery and advisory recommendations. Every id must be an active category from GET /activity-categories; an empty array clears interests.
       operationId: replaceMyInterests
       requestBody:
         required: true
@@ -296,9 +283,7 @@ paths:
       tags:
       - Profile
       summary: Change current user's password
-      description: Verify the current password before setting a new password. The frontend validates new-password
-        confirmation, which is not sent in the request. The successful response contains only a message and never
-        returns password values.
+      description: Verify the current password before setting a new password. The frontend validates new-password confirmation, which is not sent in the request. The successful response contains only a message and never returns password values.
       operationId: changeMyPassword
       requestBody:
         required: true
@@ -310,8 +295,7 @@ paths:
         '200':
           $ref: '#/components/responses/MessageSuccess'
         '400':
-          description: 'Validation failed, or the current password is incorrect (`code: CURRENT_PASSWORD_INCORRECT`).
-            The password is unchanged (UC-03 A7).'
+          description: 'Validation failed, or the current password is incorrect (`code: CURRENT_PASSWORD_INCORRECT`). The password is unchanged (UC-03 A7).'
           content:
             application/json:
               schema:
@@ -368,8 +352,7 @@ paths:
       tags:
       - University Services Hub
       summary: List active university services
-      description: Retrieve active external service links ordered by displayOrder. An empty array means no links
-        are configured (UC-07 A1). Links open external sites; myHCMUS does not proxy or integrate with them.
+      description: Retrieve active external service links ordered by displayOrder. An empty array means no links are configured (UC-07 A1). Links open external sites; myHCMUS does not proxy or integrate with them.
       operationId: listUniversityServices
       responses:
         '200':
@@ -603,8 +586,7 @@ paths:
       tags:
       - Admin - Users
       summary: Create a user account
-      description: Provision one user account with one role. Student number and faculty are staff-controlled and
-        must be validated before eligibility-dependent actions.
+      description: Provision one user account with one role. Student number and faculty are staff-controlled and must be validated before eligibility-dependent actions.
       operationId: createUser
       requestBody:
         required: true
@@ -620,12 +602,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserResponse'
         '400':
-          description: 'Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy
-            (`code: ROLE_POLICY_VIOLATION`).'
+          description: 'Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy (`code: ROLE_POLICY_VIOLATION`).'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -720,8 +702,7 @@ paths:
       tags:
       - Admin - Users
       summary: Update user information
-      description: Update staff-controlled user fields. Academic identity and role changes use dedicated endpoints;
-        include an audit reason.
+      description: Update staff-controlled user fields. Academic identity and role changes use dedicated endpoints; include an audit reason.
       operationId: updateUser
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -757,8 +738,7 @@ paths:
       tags:
       - Admin - Users
       summary: Validate or update student academic identity
-      description: Staff-controlled student number and faculty. Must be validated before eligibility-dependent registration
-        or appeal submission. Changes require an audit reason.
+      description: Staff-controlled student number and faculty. Must be validated before eligibility-dependent registration or appeal submission. Changes require an audit reason.
       operationId: updateUserAcademicInfo
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -812,9 +792,7 @@ paths:
       tags:
       - Admin - Users
       summary: Change a user's role
-      description: Set the user's single role and record an audit reason. A role change that violates permission
-        policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request
-        (UC-29 A10).
+      description: Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
       operationId: updateUserRole
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -853,8 +831,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting
-            administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
           content:
             application/json:
               schema:
@@ -866,8 +843,7 @@ paths:
       tags:
       - Admin - Users
       summary: Activate or deactivate a user account
-      description: 'Activate or deactivate an account. This is how UC-29 ''delete user'' is implemented: accounts
-        are never physically deleted. Deactivation revokes active sessions and preserves historical records.'
+      description: 'Activate or deactivate an account. This is how UC-29 ''delete user'' is implemented: accounts are never physically deleted. Deactivation revokes active sessions and preserves historical records.'
       operationId: updateUserStatus
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -906,8 +882,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting
-            administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
           content:
             application/json:
               schema:
@@ -919,9 +894,7 @@ paths:
       tags:
       - Admin - Users
       summary: Re-issue a temporary password
-      description: Generates a new temporary password for one account, stores only its hash, marks the account as
-        requiring a password change and returns the value once. Used to recover when an import confirmation response
-        was lost. Audited without the password.
+      description: Generates a new temporary password for one account, stores only its hash, marks the account as requiring a password change and returns the value once. Used to recover when an import confirmation response was lost. Audited without the password.
       operationId: reissueTemporaryPassword
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -1044,13 +1017,12 @@ paths:
             ETag:
               $ref: '#/components/headers/ETag'
         '400':
-          description: 'Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for
-            administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the
-            administrator role (`code: ROLE_POLICY_VIOLATION`).'
+          description: 'Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the administrator role (`code: ROLE_POLICY_VIOLATION`).'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1088,16 +1060,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-      description: List permission codes such as registration.create, registration.review, activity.manage, attendance.record,
-        score.submit, score.adjust, appeal.submit, appeal.review, criteria.manage, and reports.view.
+      description: List permission codes such as registration.create, registration.review, activity.manage, attendance.record, score.submit, score.adjust, appeal.submit, appeal.review, criteria.manage, and reports.view.
   /admin/semesters:
     get:
       tags:
       - Reference Data
       summary: List semesters for administration selects
-      description: Read-only lookup behind the semester selects of the reports filters and the scoring rule form. Needs
-        the permission criteria.manage or reports.view. Newest semester first. isCurrent is true for the semester whose
-        dates contain today (Vietnam time), if any.
+      description: Read-only lookup behind the semester selects of the reports filters and the scoring rule form. Needs the permission criteria.manage or reports.view. Newest semester first. isCurrent is true for the semester whose dates contain today (Vietnam time), if any.
       operationId: listAdminSemesters
       responses:
         '200':
@@ -1115,9 +1084,7 @@ paths:
       tags:
       - Admin - Organizations
       summary: List organizations
-      description: Read-only list behind the organization selects of the reports filters. Needs the permission
-        users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the
-        system administration feature.
+      description: Read-only list behind the organization selects of the reports filters. Needs the permission users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the system administration feature.
       operationId: listOrganizations
       parameters:
       - name: search
@@ -1139,6 +1106,15 @@ paths:
           type: boolean
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/Limit'
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - club
+          - faculty_unit
+          - department
+          - student_affairs_office
       responses:
         '200':
           description: Organizations retrieved.
@@ -1256,13 +1232,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: 'UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager''s next request. Audited as `organization.member_assign`.'
+      description: UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
   /admin/organizations/{organizationId}/members/{membershipId}:
     patch:
       tags:
       - Admin - Organizations
       summary: End an organization membership
-      description: 'UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.'
+      description: UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
       operationId: endOrganizationMembership
       parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -1411,8 +1387,7 @@ paths:
       tags:
       - Admin - Activity Categories
       summary: Deactivate activity category
-      description: Deactivate the category (isActive=false). Categories are never physically deleted, so activities
-        and interests that reference them stay consistent (UC-30 A6).
+      description: Deactivate the category (isActive=false). Categories are never physically deleted, so activities and interests that reference them stay consistent (UC-30 A6).
       operationId: deactivateActivityCategory
       parameters:
       - $ref: '#/components/parameters/CategoryId'
@@ -1530,8 +1505,7 @@ paths:
       tags:
       - Admin - Score Criteria
       summary: Update training-score criterion
-      description: Updates identity fields only (name, description, isActive). Weights, ranges and caps change through
-        a new policy version so historical scores remain valid (NFR-SCA-INT-05).
+      description: Updates identity fields only (name, description, isActive). Weights, ranges and caps change through a new policy version so historical scores remain valid (NFR-SCA-INT-05).
       operationId: updateScoreCriterion
       parameters:
       - $ref: '#/components/parameters/CriteriaId'
@@ -1617,9 +1591,7 @@ paths:
       tags:
       - Admin - Score Criteria
       summary: Create a scoring policy version
-      description: 'Creates a new draft version for one semester. There is no endpoint to edit a version: a version
-        used by an award is immutable, and any rule change is a new version (NFR-SCA-INT-05). Returns 400 when minPoints
-        > maxPoints.'
+      description: 'Creates a new draft version for one semester. There is no endpoint to edit a version: a version used by an award is immutable, and any rule change is a new version (NFR-SCA-INT-05). Returns 400 when minPoints > maxPoints.'
       operationId: createScoringPolicyVersion
       parameters:
       - $ref: '#/components/parameters/CriteriaId'
@@ -1646,8 +1618,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: 'A version for the same criterion, semester and activation time already exists (`code: DUPLICATE_VALUE`),
-            or that version is already used by awards and cannot change (`code: POLICY_VERSION_IMMUTABLE`).'
+          description: 'A version for the same criterion, semester and activation time already exists (`code: DUPLICATE_VALUE`), or that version is already used by awards and cannot change (`code: POLICY_VERSION_IMMUTABLE`).'
           content:
             application/json:
               schema:
@@ -1659,9 +1630,7 @@ paths:
       tags:
       - Admin - Score Criteria
       summary: Activate a scoring policy version
-      description: Activates the version now or schedules it for activationAt. Call preview first and show it for
-        confirmation (NFR-USA-13). Existing awards keep the version originally applied. The previously active version
-        of the same criterion and semester becomes superseded.
+      description: Activates the version now or schedules it for activationAt. Call preview first and show it for confirmation (NFR-USA-13). Existing awards keep the version originally applied. The previously active version of the same criterion and semester becomes superseded.
       operationId: activateScoringPolicyVersion
       parameters:
       - $ref: '#/components/parameters/CriteriaId'
@@ -1709,8 +1678,7 @@ paths:
       tags:
       - Admin - Score Criteria
       summary: Preview scoring policy impact
-      description: Preview affected semesters and resulting score changes before activation. Does not overwrite
-        historical awards.
+      description: Preview affected semesters and resulting score changes before activation. Does not overwrite historical awards.
       operationId: previewScoringPolicyVersion
       parameters:
       - $ref: '#/components/parameters/CriteriaId'
@@ -1742,16 +1710,8 @@ paths:
       tags:
       - Admin - Imports
       summary: Upload and validate an import file
-      description: Step 1 of 2. Parses a CSV or XLSX file and validates every row without writing anything. Returns
-        row-level results for review (UC-29 steps 4-5, UC-30 steps 4-5, NFR-COM-04). Score-criteria rows create
-        new draft policy versions and never edit a used version (UC-30 A5). Files are limited to 2 MB and 5,000 rows.
-        The first row is a header (names are lowercase and case-insensitive; unknown columns are ignored). Columns per
-        resource - `users` (email, fullName, role required; studentNumber, facultyId, phoneNumber), `user-role` (email,
-        role), `activity-categories` (name required; description, isActive), `score-criteria` (code, name required;
-        description, semesterId, activationAt, weight, minPoints, maxPoints, semesterCap). Row error codes include
-        REQUIRED, DUPLICATE_VALUE, INVALID_ROLE, UNKNOWN_FACULTY, UNKNOWN_USER, ROLE_POLICY_VIOLATION, CATEGORY_IN_USE,
-        RANGE_CONFLICT (minimum above maximum, cap below zero, or a second version for the same criterion, semester and
-        activation time) and POLICY_VERSION_IMMUTABLE.
+      description: Step 1 of 2. Parses a CSV or XLSX file and validates every row without writing anything. Returns row-level results for review (UC-29 steps 4-5, UC-30 steps 4-5, NFR-COM-04). Score-criteria rows create new draft policy versions and never edit a used version (UC-30 A5). Files are limited to 2 MB and 5,000 rows. The first row is a header (names are lowercase and case-insensitive; unknown columns are ignored). Columns per resource - `users` (email, fullName, role required; studentNumber, facultyId, phoneNumber), `user-role` (email, role), `activity-categories` (name required; description, isActive), `score-criteria` (code, name required; description, semesterId, activationAt, weight, minPoints, maxPoints, semesterCap). Row error codes include REQUIRED, DUPLICATE_VALUE, INVALID_ROLE, UNKNOWN_FACULTY, UNKNOWN_USER, ROLE_POLICY_VIOLATION, CATEGORY_IN_USE, RANGE_CONFLICT (minimum above maximum, cap below zero, or a second version for the same criterion, semester and activation
+        time) and POLICY_VERSION_IMMUTABLE.
       operationId: createImport
       requestBody:
         required: true
@@ -1836,9 +1796,7 @@ paths:
       tags:
       - Admin - Imports
       summary: Confirm an import
-      description: 'Step 2 of 2. Applies valid rows in one transaction and writes audit entries; invalid rows are
-        skipped. Idempotent: confirming an already confirmed session returns the original result without applying
-        rows again, so a retry cannot import twice.'
+      description: 'Step 2 of 2. Applies valid rows in one transaction and writes audit entries; invalid rows are skipped. Idempotent: confirming an already confirmed session returns the original result without applying rows again, so a retry cannot import twice.'
       operationId: confirmImport
       parameters:
       - $ref: '#/components/parameters/ImportId'
@@ -1856,8 +1814,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Session is cancelled or expired (`code: IMPORT_EXPIRED`), or data changed since validation;
-            validate the file again.'
+          description: 'Session is cancelled or expired (`code: IMPORT_EXPIRED`), or data changed since validation; validate the file again.'
           content:
             application/json:
               schema:
@@ -1867,8 +1824,7 @@ paths:
       tags:
       - Admin - Audit Logs
       summary: List audit log entries
-      description: Read-only, newest first. Covers role/permission changes, configuration changes, imports, request
-        decisions and score changes (NFR-SEC-06). No endpoint can modify or delete entries.
+      description: Read-only, newest first. Covers role/permission changes, configuration changes, imports, request decisions and score changes (NFR-SEC-06). No endpoint can modify or delete entries.
       operationId: listAuditLogs
       parameters:
       - $ref: '#/components/parameters/Page'
@@ -1955,8 +1911,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
-        academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester, academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
   /admin/reports/overview:
     get:
       tags:
@@ -1989,8 +1944,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
-        academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester, academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
   /admin/reports/registrations:
     get:
       tags:
@@ -2023,8 +1977,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
-        academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester, academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
   /admin/reports/training-scores:
     get:
       tags:
@@ -2057,8 +2010,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester,
-        academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
+      description: 'Return aggregate values and chart-ready breakdowns for dashboard widgets. Filters: semester, academic year, date range and organization. No matching records returns zeros, not an error (UC-31 A3).'
   /manager/activities:
     get:
       tags:
@@ -2157,7 +2109,8 @@ paths:
       - Manager - Activities
       summary: Edit an activity
       operationId: updateManagerActivity
-      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s
+        organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/IfMatch'
@@ -2660,7 +2613,7 @@ paths:
       - Manager - Lookups
       summary: List the manager's organizations
       operationId: listManagerOrganizations
-      description: 'UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Every active organization in the caller''s scope (own memberships with a scope level, plus the organizations below a faculty or an office membership; an office membership covers every organization); a manager with none gets an empty list.'
+      description: UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Every active organization in the caller's scope (own memberships with a scope level, plus the organizations below a faculty or an office membership; an office membership covers every organization); a manager with none gets an empty list.
       responses:
         '200':
           description: Organizations retrieved.
@@ -2678,7 +2631,7 @@ paths:
       - Manager - Lookups
       summary: List faculties for eligibility
       operationId: listManagerFaculties
-      description: 'UC-18. Requires `activity.manage`. Read-only list of faculties for the eligibility selector.'
+      description: UC-18. Requires `activity.manage`. Read-only list of faculties for the eligibility selector.
       responses:
         '200':
           description: Faculties retrieved.
@@ -2696,7 +2649,7 @@ paths:
       - Manager - Lookups
       summary: List active activity categories for the activity form
       operationId: listManagerCategories
-      description: 'UC-18. Requires `activity.manage`. Active categories only, by name. A manager-scoped read, because the non-admin `GET /activity-categories` of the profile group is not served by this backend.'
+      description: UC-18. Requires `activity.manage`. Active categories only, by name. A manager-scoped read, because the non-admin `GET /activity-categories` of the profile group is not served by this backend.
       responses:
         '200':
           description: Categories retrieved.
@@ -2714,7 +2667,7 @@ paths:
       - Manager - Lookups
       summary: List semesters for the activity form
       operationId: listManagerSemesters
-      description: 'UC-18. Requires `activity.manage`. All semesters, newest first, with `isCurrent` by Vietnam date.'
+      description: UC-18. Requires `activity.manage`. All semesters, newest first, with `isCurrent` by Vietnam date.
       responses:
         '200':
           description: Semesters retrieved.
@@ -2730,9 +2683,11 @@ paths:
     get:
       tags:
       - Manager - Activities
+      - Activity Discovery
+      - Activity Registration
       summary: Read an activity as a student
       operationId: getStudentActivity
-      description: 'UC-18, UC-19 (BR-ACT-07, BR-ACT-15). Any signed-in account. Returns the activity only when its status is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible (faculty and enrollment year; no eligibility rows means everyone). Drafts, ineligible activities and unknown ids return 404. Published announcements are embedded, newest first. Read only; the list and landing views belong to the registration group.'
+      description: UC-18, UC-19 (BR-ACT-07, BR-ACT-15). Any signed-in account. Returns the activity only when its status is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible (faculty and enrollment year; no eligibility rows means everyone). Drafts, ineligible activities and unknown ids return 404. Published announcements are embedded, newest first. Read only; the list and landing views belong to the registration group.
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       responses:
@@ -2746,6 +2701,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /manager/activities/{activityId}/attachments:
     get:
       tags:
@@ -2922,7 +2879,8 @@ paths:
       - Manager - Imports
       summary: Upload and validate an activity import file
       operationId: createManagerImport
-      description: 'UC-18 A11. Step 1 of 2; requires `activity.manage`. Parses a CSV or XLSX file and validates every row with the same rules as a manual create, without writing any activity. The form field `resource` must equal `activities`. Columns (lowercase, case-insensitive, unknown columns ignored; list values separated by semicolons): title, organizationId, categoryId, topic, semesterId, secondSemesterId, scoringSemesterId, registrationOpensAt, registrationClosesAt, capacity (empty is unlimited), waitlistEnabled, sessionStartsAt, sessionEndsAt, accessMode, location, accessLink, description, eligibleEnrollmentYears, eligibleFacultyIds, minAttendedSessions. Dates are ISO 8601 or `YYYY-MM-DD HH:mm` read as Vietnam time. One row is one activity with one session; imports create Drafts and never publish. Row error codes: REQUIRED, INVALID_VALUE, UNKNOWN_CATEGORY, UNKNOWN_SEMESTER, UNKNOWN_ORGANIZATION, ORGANIZATION_NOT_ALLOWED, INVALID_RANGE, RULE_VIOLATION, DUPLICATE_ROW. Files are limited to 2 MB and 5,000 rows. This family is separate from `/admin/imports`; administrators cannot use it and the admin import operations refuse these sessions with 403.'
+      description: 'UC-18 A11. Step 1 of 2; requires `activity.manage`. Parses a CSV or XLSX file and validates every row with the same rules as a manual create, without writing any activity. The form field `resource` must equal `activities`. Columns (lowercase, case-insensitive, unknown columns ignored; list values separated by semicolons): title, organizationId, categoryId, topic, semesterId, secondSemesterId, scoringSemesterId, registrationOpensAt, registrationClosesAt, capacity (empty is unlimited), waitlistEnabled, sessionStartsAt, sessionEndsAt, accessMode, location, accessLink, description, eligibleEnrollmentYears, eligibleFacultyIds, minAttendedSessions. Dates are ISO 8601 or `YYYY-MM-DD HH:mm` read as Vietnam time. One row is one activity with one session; imports create Drafts and never publish. Row error codes: REQUIRED, INVALID_VALUE, UNKNOWN_CATEGORY, UNKNOWN_SEMESTER, UNKNOWN_ORGANIZATION, ORGANIZATION_NOT_ALLOWED, INVALID_RANGE, RULE_VIOLATION, DUPLICATE_ROW. Files are limited
+        to 2 MB and 5,000 rows. This family is separate from `/admin/imports`; administrators cannot use it and the admin import operations refuse these sessions with 403.'
       requestBody:
         required: true
         content:
@@ -2963,7 +2921,7 @@ paths:
       - Manager - Imports
       summary: Get an activity import session
       operationId: getManagerImport
-      description: 'UC-18 A11. Requires `activity.manage`. Visible only to the manager who created it; any other caller gets 404.'
+      description: UC-18 A11. Requires `activity.manage`. Visible only to the manager who created it; any other caller gets 404.
       parameters:
       - $ref: '#/components/parameters/ImportId'
       responses:
@@ -2984,7 +2942,7 @@ paths:
       - Manager - Imports
       summary: Cancel an activity import session
       operationId: cancelManagerImport
-      description: 'UC-18 A11. Discards a validated session; nothing is created. Creator only (404 for others).'
+      description: UC-18 A11. Discards a validated session; nothing is created. Creator only (404 for others).
       parameters:
       - $ref: '#/components/parameters/ImportId'
       responses:
@@ -3008,7 +2966,7 @@ paths:
       - Manager - Imports
       summary: Confirm an activity import
       operationId: confirmManagerImport
-      description: 'UC-18 A11. Step 2 of 2; requires `activity.manage`; creator only. Re-validates, then creates every valid row as a Draft in one transaction, all or none, linking the manager in ActivityManage and writing one audit entry per created activity. Rejected rows are not created. Confirming twice returns 409 ALREADY_CONFIRMED and creates nothing.'
+      description: UC-18 A11. Step 2 of 2; requires `activity.manage`; creator only. Re-validates, then creates every valid row as a Draft in one transaction, all or none, linking the manager in ActivityManage and writing one audit entry per created activity. Rejected rows are not created. Confirming twice returns 409 ALREADY_CONFIRMED and creates nothing.
       parameters:
       - $ref: '#/components/parameters/ImportId'
       responses:
@@ -3036,7 +2994,7 @@ paths:
       - Manager - Imports
       summary: Download the activity import template
       operationId: getManagerImportTemplate
-      description: 'UC-18 A11. Requires `activity.manage`. A CSV with the header row and one example row, UTF-8 with a byte order mark. `format` is `csv` (an XLSX template is not offered).'
+      description: UC-18 A11. Requires `activity.manage`. A CSV with the header row and one example row, UTF-8 with a byte order mark. `format` is `csv` (an XLSX template is not offered).
       parameters:
       - $ref: '#/components/parameters/ManagerTemplateFormat'
       responses:
@@ -3052,6 +3010,515 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /activities:
+    get:
+      tags:
+      - Activity Discovery
+      summary: Find visible activities
+      description: Student and Activity Manager read. All optional filters combine with AND; text search ignores Vietnamese accents.
+      operationId: discoverActivities
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: facultyId
+        in: query
+        schema:
+          type: string
+      - name: date
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: location
+        in: query
+        schema:
+          type: string
+      - name: topic
+        in: query
+        schema:
+          type: string
+          enum:
+          - A
+          - B
+          - neither
+      - name: scoreCriterionId
+        in: query
+        schema:
+          type: string
+      - name: registrationStatus
+        in: query
+        schema:
+          type: string
+          enum:
+          - upcoming
+          - open
+          - full
+          - closed
+      responses:
+        '200':
+          description: Visible activities in a ServiceResponse envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  statusCode:
+                    type: integer
+                  payload:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                      data:
+                        type: object
+                        properties:
+                          filters:
+                            type: object
+                            description: Accepted active query filters.
+                          items:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ActivityDiscoverySummary'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /activities/me/followed:
+    get:
+      tags:
+      - Activity Discovery
+      summary: List the current student's followed activities
+      operationId: listFollowedActivities
+      responses:
+        '200':
+          description: Followed activity summaries in a ServiceResponse envelope.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /ai/chat:
+    post:
+      tags:
+      - AI Student Assistant
+      summary: Ask the AI Student Assistant
+      description: 'Send one question plus the earlier turns of the conversation and get the assistant''s answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.'
+      operationId: askAiAssistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiChatRequest'
+      responses:
+        '200':
+          description: Answered, or refused by the safety filter (`blocked`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiChatResponse'
+        '400':
+          description: Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller's role does not have the `ai.chat` permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '405':
+          description: 'Only POST is allowed (`Allow: POST` header).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '415':
+          description: Content-Type is not `application/json`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '429':
+          description: More than 10 requests in a minute.
+          headers:
+            Retry-After:
+              description: Seconds until the next request is allowed.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '503':
+          description: The AI service is down, slow, out of quota or not configured. No provider error text is included.
+          headers:
+            Retry-After:
+              description: Sent (30) when the Gemini quota is used up.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+  /activities/open:
+    get:
+      tags:
+      - Activity Registration
+      summary: List activities open for registration
+      description: Published activities whose registration has not closed (open or opening soon), soonest closing first, with the caller's own active entry. Requires `registration.create` (UC-10 step 1).
+      operationId: listOpenActivities
+      responses:
+        '200':
+          description: Activities retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ActivityRegistrationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /activities/{activityId}/follow:
+    post:
+      tags:
+      - Activity Discovery
+      summary: Follow a visible, not-closed activity
+      operationId: followActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200':
+          description: Followed or already following. No registration or seat is created.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Activity Discovery
+      summary: Unfollow an activity
+      operationId: unfollowActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200':
+          description: Unfollowed or already unfollowed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /activities/{activityId}/registrations:
+    post:
+      tags:
+      - Activity Registration
+      summary: Register for an activity or join its waiting list
+      description: 'UC-10 / UC-13. Confirms immediately when every rule passes. 409 codes: REGISTRATION_CLOSED, NOT_ELIGIBLE, ALREADY_REGISTERED, WAITLIST_AVAILABLE (resend with joinWaitlist), ACTIVITY_FULL, SESSION_FULL, SCHEDULE_CONFLICT (resend with acknowledgeConflicts). 400 codes: SESSION_REQUIRED, INVALID_SESSION, INVALID_TYPE.'
+      operationId: registerForActivity
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registration (confirmed or waitlisted) created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/RegisterResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /registrations/me:
+    get:
+      tags:
+      - Activity Registration
+      summary: List my registrations
+      description: The caller's registrations and waiting-list entries, newest first (UC-12).
+      operationId: listMyRegistrations
+      responses:
+        '200':
+          description: Registrations retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /registrations/{registrationId}:
+    get:
+      tags:
+      - Activity Registration
+      summary: Get one of my registrations
+      description: 403 for another student's registration (UC-12 A5).
+      operationId: getMyRegistration
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Activity Registration
+      summary: Leave a waiting list
+      description: Removes the caller's Waitlisted entry without creating a Cancelled registration (UC-13 A7, BR-REG-20). 409 INVALID_STATE for other statuses.
+      operationId: leaveWaitlist
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '204':
+          description: Entry removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /registrations/{registrationId}/cancel:
+    post:
+      tags:
+      - Activity Registration
+      summary: Cancel my registration
+      description: Cancels a Confirmed registration before the cancellation deadline (default 72 hours before the first session) and promotes the first eligible waiting entry (UC-11). 409 CANCELLATION_CLOSED or INVALID_STATE.
+      operationId: cancelMyRegistration
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration cancelled.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/MyRegistration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /manager/activities/{activityId}/registrations:
+    get:
+      tags:
+      - Activity Registration
+      summary: List registrations of an assigned activity
+      description: Confirmed first, then the waiting list in FIFO order, then the rest (UC-14 steps 2-4). 403 when the activity is not assigned to the caller.
+      operationId: listActivityRegistrations
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - confirmed
+          - waitlisted
+          - cancelled
+      - name: facultyId
+        in: query
+        schema:
+          type: string
+      - name: enrollmentYear
+        in: query
+        schema:
+          type: integer
+          example: 2024
+      - name: q
+        in: query
+        description: Name, email or student id contains (case-insensitive).
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: Registrations retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ActivityRegistrationList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /manager/registrations/{registrationId}/cancel:
+    post:
+      tags:
+      - Activity Registration
+      summary: Cancel a registration as the activity manager
+      description: Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+      operationId: cancelRegistrationAsManager
+      parameters:
+      - $ref: '#/components/parameters/RegistrationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: Registration cancelled or removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ManagerCancelResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /manager/registrations/activities:
+    get:
+      tags:
+      - Activity Registration
+      summary: List activities I manage
+      description: Activities assigned to the calling manager (ActivityManage) with registration counts. Requires `registration.review` (UC-14 step 1).
+      operationId: listManagedActivities
+      responses:
+        '200':
+          description: Activities retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManagedActivity'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3131,8 +3598,7 @@ components:
       required: false
       schema:
         type: string
-      description: ETag of the version the administrator reviewed. Strongly recommended for every admin mutation;
-        a mismatch returns 412.
+      description: ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412.
     OrganizationId:
       name: organizationId
       in: path
@@ -3177,6 +3643,7 @@ components:
       required: true
       schema:
         type: string
+      description: Activity identifier, e.g. ACT001.
     AttachmentId:
       name: attachmentId
       in: path
@@ -3267,6 +3734,13 @@ components:
         enum:
         - csv
         default: csv
+    RegistrationId:
+      name: registrationId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Registration identifier.
   schemas:
     UserRole:
       type: string
@@ -3297,10 +3771,7 @@ components:
       - success
       - code
       - message
-      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND,
-        VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE,
-        ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR,
-        CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
+      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
       properties:
         success:
           type: boolean
@@ -3335,9 +3806,9 @@ components:
         phoneNumber:
           type: string
           nullable: true
-          pattern: '^(?:0\d{9}|\+84\d{9})$'
+          pattern: ^(?:0\d{9}|\+84\d{9})$
           description: Approved domestic or international phone format; null clears the saved number.
-          example: '0901234567'
+          example: 0901234567
       description: The account owner can edit phone number only. Full name and academic identity information are read-only.
     AcademicInfo:
       type: object
@@ -3390,7 +3861,7 @@ components:
         phoneNumber:
           type: string
           nullable: true
-          example: '0901234567'
+          example: 0901234567
         avatarUrl:
           type: string
           format: uri-reference
@@ -3406,6 +3877,7 @@ components:
           - $ref: '#/components/schemas/UserRole'
           nullable: true
           description: Null only for an account without a valid role (UC-01 A6).
+          $ref: '#/components/schemas/UserRole'
         mustChangePassword:
           type: boolean
           description: True until the account sets its own password (accounts created or imported by an administrator).
@@ -3471,8 +3943,7 @@ components:
           type: string
           format: password
           minLength: 6
-      description: The request contains only currentPassword and newPassword. New-password confirmation is checked
-        by the FE before sending. The new password must be at least 6 characters.
+      description: The request contains only currentPassword and newPassword. New-password confirmation is checked by the FE before sending. The new password must be at least 6 characters.
     UniversityService:
       type: object
       required:
@@ -3481,8 +3952,7 @@ components:
       - url
       - displayOrder
       - isActive
-      description: Matches the BR ServiceLink entity (service_id, name, url, description, display_order, is_active).
-        BR defines no organization, icon or category field.
+      description: Matches the BR ServiceLink entity (service_id, name, url, description, display_order, is_active). BR defines no organization, icon or category field.
       properties:
         id:
           type: string
@@ -3540,15 +4010,13 @@ components:
           type: string
           minLength: 8
           writeOnly: true
-          description: Temporary password chosen or generated by the administrator. Only its hash is stored. The account
-            must change it at first sign-in (`mustChangePassword`).
+          description: Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`).
       description: Create one user account with one role and a temporary password.
     AdminUpdateUserRequest:
       type: object
       required:
       - reason
-      description: Staff-controlled fields. At least one of fullName or phoneNumber must be present in addition
-        to reason.
+      description: Staff-controlled fields. At least one of fullName or phoneNumber must be present in addition to reason.
       properties:
         fullName:
           type: string
@@ -3592,8 +4060,7 @@ components:
           items:
             type: string
           readOnly: true
-          description: Effective permission codes, shown before an administrator changes the role (NFR-USA-13).
-            Included in single-user responses; may be omitted in list items.
+          description: Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items.
         createdAt:
           type: string
           format: date-time
@@ -3719,13 +4186,11 @@ components:
         activityCount:
           type: integer
           readOnly: true
-          description: Number of activities that use this category (shown before a change; a used category cannot be
-            deactivated).
+          description: Number of activities that use this category (shown before a change; a used category cannot be deactivated).
         version:
           type: integer
           readOnly: true
-      description: isActive=false hides the category from new activities and interest selection; existing references
-        stay valid.
+      description: isActive=false hides the category from new activities and interest selection; existing references stay valid.
     CreateActivityCategoryRequest:
       type: object
       required:
@@ -3861,8 +4326,7 @@ components:
         data:
           type: object
           additionalProperties: true
-          description: Report-specific aggregation fields. Formulas and granularity are TBD in UC-31; finalize with
-            the backend team.
+          description: Report-specific aggregation fields. Formulas and granularity are TBD in UC-31; finalize with the backend team.
     RegistrationReportResponse:
       type: object
       required:
@@ -3874,8 +4338,7 @@ components:
           example: true
         data:
           type: object
-          description: Confirmed, waitlisted and cancelled registrations are separate counts and are never summed into
-            one total. Weeks start on Monday and only weeks inside the selected scope appear.
+          description: Confirmed, waitlisted and cancelled registrations are separate counts and are never summed into one total. Weeks start on Monday and only weeks inside the selected scope appear.
           properties:
             totals:
               type: object
@@ -4048,8 +4511,7 @@ components:
           type: number
           minimum: 0
           example: 1.5
-          description: Multiplier, not a percentage. weightedPoints = basePoints x weight, rounded to 2 decimals
-            (BR).
+          description: Multiplier, not a percentage. weightedPoints = basePoints x weight, rounded to 2 decimals (BR).
         minPoints:
           type: number
           minimum: 0
@@ -4064,8 +4526,7 @@ components:
           type: number
           minimum: 0
           example: 20
-          description: Upper bound of a student's total for this criterion in the semester, after weights and approved
-            adjustments. Totals are bounded to [0, semesterCap].
+          description: Upper bound of a student's total for this criterion in the semester, after weights and approved adjustments. Totals are bounded to [0, semesterCap].
         isUsed:
           type: boolean
           readOnly: true
@@ -4077,8 +4538,7 @@ components:
           - scheduled
           - active
           - superseded
-          description: draft -> scheduled (activationAt in the future) or active; active -> superseded when a later
-            version activates.
+          description: draft -> scheduled (activationAt in the future) or active; active -> superseded when a later version activates.
         version:
           type: integer
           readOnly: true
@@ -4096,6 +4556,7 @@ components:
           - faculty
           - department
           - student_affairs_office
+          - faculty_unit
         isActive:
           type: boolean
         parentOrganizationId:
@@ -4223,8 +4684,7 @@ components:
           type: number
           minimum: 0
           example: 1.5
-          description: Multiplier, not a percentage. weightedPoints = basePoints x weight, rounded to 2 decimals
-            (BR).
+          description: Multiplier, not a percentage. weightedPoints = basePoints x weight, rounded to 2 decimals (BR).
         minPoints:
           type: number
           minimum: 0
@@ -4239,8 +4699,7 @@ components:
           type: number
           minimum: 0
           example: 20
-          description: Upper bound of a student's total for this criterion in the semester, after weights and approved
-            adjustments. Totals are bounded to [0, semesterCap].
+          description: Upper bound of a student's total for this criterion in the semester, after weights and approved adjustments. Totals are bounded to [0, semesterCap].
     ScoringPolicyVersionResponse:
       type: object
       required:
@@ -4254,8 +4713,7 @@ components:
           $ref: '#/components/schemas/ScoringPolicyVersion'
     PolicyImpactPreview:
       type: object
-      description: Impact of activating a version. Historical awards are never recalculated; they keep their applied
-        version.
+      description: Impact of activating a version. Historical awards are never recalculated; they keep their applied version.
       properties:
         versionId:
           type: string
@@ -4412,8 +4870,7 @@ components:
       - user-role
       - score-criteria
       - activity-categories
-      description: users and user-role serve UC-29; score-criteria and activity-categories serve UC-30. Activity
-        and attendance imports belong to the manager contracts.
+      description: users and user-role serve UC-29; score-criteria and activity-categories serve UC-30. Activity and attendance imports belong to the manager contracts.
     ImportRowResult:
       type: object
       properties:
@@ -4449,8 +4906,7 @@ components:
           additionalProperties: true
     ImportSession:
       type: object
-      description: Result of validation. Nothing is written until confirm. Invalid rows are excluded from confirm
-        (UC-29 A5, UC-30 A4).
+      description: Result of validation. Nothing is written until confirm. Invalid rows are excluded from confirm (UC-29 A5, UC-30 A4).
       properties:
         id:
           type: string
@@ -4489,8 +4945,7 @@ components:
               type: integer
             credentials:
               type: array
-              description: Temporary passwords of the accounts created by this confirm. Present only in the response
-                of the confirm call that created them and never returned again; only hashes are stored.
+              description: Temporary passwords of the accounts created by this confirm. Present only in the response of the confirm call that created them and never returned again; only hashes are stored.
               items:
                 type: object
                 properties:
@@ -4555,7 +5010,7 @@ components:
           $ref: '#/components/schemas/UniversityService'
     ActivitySession:
       type: object
-      description: 'One scheduled session. `sessionId` is assigned by the server.'
+      description: One scheduled session. `sessionId` is assigned by the server.
       required:
       - sessionId
       - startsAt
@@ -4587,7 +5042,7 @@ components:
           nullable: true
     ActivitySessionInput:
       type: object
-      description: 'Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive.'
+      description: Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive.
       required:
       - startsAt
       - endsAt
@@ -4616,7 +5071,7 @@ components:
           nullable: true
     ActivityEligibility:
       type: object
-      description: 'Empty arrays mean every enrollment year and every faculty. `enrollmentYears` holds enrollment years such as 2024, not years of study.'
+      description: Empty arrays mean every enrollment year and every faculty. `enrollmentYears` holds enrollment years such as 2024, not years of study.
       required:
       - enrollmentYears
       - facultyIds
@@ -4849,7 +5304,7 @@ components:
           type: integer
     ManagerActivity:
       type: object
-      description: 'Full activity. `cancellationDeadline` is calculated by the server (BR-REG-19) and read-only; `capacity` null means unlimited. A Draft (or an activity cancelled before it was published) may still lack the category, semesters and registration period, so those are null until they are filled in; every other status has them.'
+      description: Full activity. `cancellationDeadline` is calculated by the server (BR-REG-19) and read-only; `capacity` null means unlimited. A Draft (or an activity cancelled before it was published) may still lack the category, semesters and registration period, so those are null until they are filled in; every other status has them.
       required:
       - activityId
       - title
@@ -4971,7 +5426,7 @@ components:
           nullable: true
     ManagerActivityInput:
       type: object
-      description: 'Create a draft. Only `title` and `organizationId` are required to save a draft; everything else is checked when the draft is published. There is no field for the cancellation deadline.'
+      description: Create a draft. Only `title` and `organizationId` are required to save a draft; everything else is checked when the draft is published. There is no field for the cancellation deadline.
       required:
       - title
       - organizationId
@@ -4985,7 +5440,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
-          description: 'The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.'
+          description: The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
         organizationId:
           type: string
         categoryId:
@@ -5036,7 +5491,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
-          description: 'The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.'
+          description: The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
         categoryId:
           type: string
         topic:
@@ -5087,7 +5542,7 @@ components:
           - cancelled
     NotificationOutcome:
       type: object
-      description: 'Result of the notice step, which runs after the change is committed.'
+      description: Result of the notice step, which runs after the change is committed.
       required:
       - status
       - recipientCount
@@ -5165,7 +5620,7 @@ components:
           nullable: true
     ActivityAnnouncementInput:
       type: object
-      description: 'The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused.'
+      description: The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused.
       required:
       - title
       properties:
@@ -5348,67 +5803,21 @@ components:
               items:
                 $ref: '#/components/schemas/ManagerFaculty'
     StudentActivityDetail:
-      type: object
-      description: 'What a student sees (UC-18, UC-19). No manager-only fields.'
-      required:
-      - activityId
-      - title
-      - status
-      - organizationName
-      - registrationOpensAt
-      - registrationClosesAt
-      - capacity
-      - sessions
-      - announcements
-      properties:
-        activityId:
-          type: string
-        title:
-          type: string
-        description:
-          type: string
-          nullable: true
-        descriptionDoc:
-          allOf:
-          - $ref: '#/components/schemas/RichDocument'
-          nullable: true
-          description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
-        files:
-          type: array
-          items:
-            $ref: '#/components/schemas/ActivityAttachment'
-          description: The downloadable files (not the inline images).
-        status:
-          type: string
-          enum:
-          - draft
-          - published
-          - ongoing
-          - completed
-          - cancelled
-        organizationName:
-          type: string
-        registrationOpensAt:
-          type: string
-          format: date-time
-        registrationClosesAt:
-          type: string
-          format: date-time
-        cancellationDeadline:
-          type: string
-          format: date-time
-          nullable: true
-        capacity:
-          type: integer
-          nullable: true
-        sessions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ActivitySession'
-        announcements:
-          type: array
-          items:
-            $ref: '#/components/schemas/ActivityAnnouncement'
+      oneOf:
+      - allOf:
+        - $ref: '#/components/schemas/ActivityRegistrationDetail'
+        - type: object
+          description: The shared registration detail also includes the activity-management rich content.
+          properties:
+            descriptionDoc:
+              allOf:
+              - $ref: '#/components/schemas/RichDocument'
+              nullable: true
+            files:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityAttachment'
+      - $ref: '#/components/schemas/ManagerStudentActivityDetail'
     StudentActivityDetailResponse:
       type: object
       required:
@@ -5422,7 +5831,7 @@ components:
           $ref: '#/components/schemas/StudentActivityDetail'
     ManagerActivitiesReport:
       type: object
-      description: 'All counts are integers; no value is estimated.'
+      description: All counts are integers; no value is estimated.
       required:
       - scope
       - period
@@ -5485,7 +5894,7 @@ components:
                 type: string
     ManagerRegistrationsReport:
       type: object
-      description: 'All counts are integers; no value is estimated.'
+      description: All counts are integers; no value is estimated.
       required:
       - scope
       - period
@@ -5583,7 +5992,7 @@ components:
                 type: integer
     ManagerTrainingScoresReport:
       type: object
-      description: 'All counts are integers; no value is estimated.'
+      description: All counts are integers; no value is estimated.
       required:
       - scope
       - period
@@ -5626,11 +6035,11 @@ components:
               band:
                 type: string
                 enum:
-                - '0-49'
-                - '50-64'
-                - '65-79'
-                - '80-89'
-                - '90-100'
+                - 0-49
+                - 50-64
+                - 65-79
+                - 80-89
+                - 90-100
               students:
                 type: integer
     ManagerActivitiesReportResponse:
@@ -5701,7 +6110,7 @@ components:
           additionalProperties: true
     ManagerImportSession:
       type: object
-      description: 'Review of an activity import. Nothing is created until confirm; rejected rows are never created.'
+      description: Review of an activity import. Nothing is created until confirm; rejected rows are never created.
       required:
       - id
       - status
@@ -5822,6 +6231,616 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/ManagerSemester'
+    AiChatTurn:
+      type: object
+      description: One earlier turn, oldest first.
+      required:
+      - role
+      - text
+      properties:
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        signature:
+          type: string
+          description: Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet.
+    AiChatRequest:
+      type: object
+      required:
+      - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: The question; must not be blank after trimming.
+          example: How do I earn training points?
+        history:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AiChatTurn'
+    AiChatReply:
+      type: object
+      required:
+      - reply
+      - blocked
+      properties:
+        reply:
+          type: string
+          example: You earn training points by joining verified activities such as volunteering, clubs and academic events...
+        blocked:
+          type: boolean
+          description: True when the safety filter refused the question; `reply` is then a fixed refusal.
+        request_id:
+          type: string
+          format: uuid
+          description: Id of the usage log row, for support.
+    AiChatResponse:
+      type: object
+      required:
+      - success
+      - statusCode
+      - payload
+      properties:
+        success:
+          type: boolean
+          example: true
+        statusCode:
+          type: integer
+          example: 200
+        payload:
+          type: object
+          required:
+          - message
+          - data
+          properties:
+            message:
+              type: string
+              example: Prompt answered (OK)
+            data:
+              $ref: '#/components/schemas/AiChatReply'
+    AiServiceError:
+      type: object
+      description: Backend ServiceResponse error envelope used by the AI endpoint.
+      required:
+      - success
+      - statusCode
+      - payload
+      properties:
+        success:
+          type: boolean
+          example: false
+        statusCode:
+          type: integer
+          example: 429
+        payload:
+          type: object
+          required:
+          - message
+          properties:
+            message:
+              type: string
+              example: Too many requests, please try again in 42 seconds (TOO_MANY_REQUESTS)
+            data:
+              type: object
+              properties:
+                details:
+                  type: array
+                  items:
+                    type: string
+    RegistrationStatus:
+      type: string
+      enum:
+      - confirmed
+      - waitlisted
+      - cancelled
+      - pending_approval
+      - rejected
+      description: pending_approval and rejected exist for older data only; this API never creates them.
+    SelectedSession:
+      type: object
+      required:
+      - id
+      - startsAt
+      - endsAt
+      - location
+      properties:
+        id:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+    ActivityRegistrationSummary:
+      type: object
+      required:
+      - id
+      - title
+      - category
+      - organization
+      - sessionCount
+      - capacity
+      - confirmedCount
+      - availableSeats
+      - waitlistEnabled
+      - waitlistCount
+      - registrationOpensAt
+      - registrationClosesAt
+      - registrationState
+      - myRegistration
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        organization:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        sessionCount:
+          type: integer
+        capacity:
+          type: integer
+        confirmedCount:
+          type: integer
+        availableSeats:
+          type: integer
+        waitlistEnabled:
+          type: boolean
+          description: True only for single-session activities whose manager enabled the list (BR-REG-26).
+        waitlistCount:
+          type: integer
+        registrationOpensAt:
+          type: string
+          format: date-time
+        registrationClosesAt:
+          type: string
+          format: date-time
+        registrationState:
+          type: string
+          enum:
+          - upcoming
+          - open
+          - closed
+          - full
+        myRegistration:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            status:
+              $ref: '#/components/schemas/RegistrationStatus'
+            queuePosition:
+              type: integer
+              nullable: true
+    ActivityDiscoverySummary:
+      allOf:
+      - $ref: '#/components/schemas/ActivityRegistrationSummary'
+      - type: object
+        properties:
+          topic:
+            type: string
+            enum:
+            - A
+            - B
+            - neither
+          semester:
+            type: object
+          score:
+            type: object
+            nullable: true
+          isFollowed:
+            type: boolean
+            nullable: true
+    ActivityRegistrationDetail:
+      allOf:
+      - $ref: '#/components/schemas/ActivityRegistrationSummary'
+      - type: object
+        required:
+        - eligibleFaculties
+        - eligible
+        - sessions
+        - minSessionsRequired
+        - cancellationDeadline
+        - waitlistAvailable
+        properties:
+          description:
+            type: string
+            nullable: true
+          eligibilityNotes:
+            type: string
+            nullable: true
+          eligibleFaculties:
+            type: array
+            description: Empty means every faculty.
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+          eligible:
+            type: boolean
+          sessions:
+            type: array
+            items:
+              $ref: '#/components/schemas/ActivityRegistrationSession'
+          minSessionsRequired:
+            type: integer
+            nullable: true
+          cancellationDeadline:
+            type: string
+            format: date-time
+            nullable: true
+          waitlistAvailable:
+            type: boolean
+          semester:
+            type: object
+            description: Associated term and ISO start/end dates.
+          topic:
+            type: string
+            enum:
+            - A
+            - B
+            - neither
+          eligibilityYears:
+            type: object
+            properties:
+              from:
+                type: integer
+                nullable: true
+              through:
+                type: integer
+                nullable: true
+          score:
+            type: object
+            nullable: true
+            description: Null when no score is advertised.
+          announcements:
+            type: array
+            items:
+              type: object
+          isFollowed:
+            type: boolean
+            nullable: true
+    RegisterRequest:
+      type: object
+      properties:
+        sessionIds:
+          type: array
+          description: Required (at least one) when the activity has more than one session.
+          items:
+            type: string
+        joinWaitlist:
+          type: boolean
+        acknowledgeConflicts:
+          type: boolean
+    MyRegistration:
+      type: object
+      required:
+      - id
+      - activityId
+      - activityTitle
+      - activityStatus
+      - status
+      - attemptNumber
+      - registeredAt
+      - sessions
+      - canCancel
+      - canLeaveWaitlist
+      properties:
+        id:
+          type: string
+        activityId:
+          type: string
+        activityTitle:
+          type: string
+        activityStatus:
+          type: string
+          enum:
+          - draft
+          - published
+          - ongoing
+          - completed
+          - cancelled
+        status:
+          $ref: '#/components/schemas/RegistrationStatus'
+        attemptNumber:
+          type: integer
+        registeredAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        waitlistedAt:
+          type: string
+          format: date-time
+          nullable: true
+        queuePosition:
+          type: integer
+          nullable: true
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedSession'
+        cancellationDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        canCancel:
+          type: boolean
+        canLeaveWaitlist:
+          type: boolean
+    RegisterResult:
+      type: object
+      required:
+      - registration
+      - warnings
+      properties:
+        registration:
+          $ref: '#/components/schemas/MyRegistration'
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum:
+                - BELOW_MIN_SESSIONS
+                - SCHEDULE_CONFLICT
+              message:
+                type: string
+    ManagedActivity:
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - capacity
+      - confirmedCount
+      - waitlistedCount
+      - cancelledCount
+      - waitlistEnabled
+      - registrationOpensAt
+      - registrationClosesAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - ongoing
+          - completed
+          - cancelled
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        capacity:
+          type: integer
+        confirmedCount:
+          type: integer
+        waitlistedCount:
+          type: integer
+        cancelledCount:
+          type: integer
+        waitlistEnabled:
+          type: boolean
+        registrationOpensAt:
+          type: string
+          format: date-time
+        registrationClosesAt:
+          type: string
+          format: date-time
+    ManagerRegistration:
+      type: object
+      required:
+      - id
+      - status
+      - attemptNumber
+      - registeredAt
+      - student
+      - sessions
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/RegistrationStatus'
+        attemptNumber:
+          type: integer
+        registeredAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+        queuePosition:
+          type: integer
+          nullable: true
+        student:
+          type: object
+          properties:
+            id:
+              type: string
+            fullName:
+              type: string
+            email:
+              type: string
+            facultyId:
+              type: string
+            facultyName:
+              type: string
+            enrollmentYear:
+              type: integer
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectedSession'
+    ActivityRegistrationList:
+      type: object
+      required:
+      - activity
+      - items
+      properties:
+        activity:
+          $ref: '#/components/schemas/ManagedActivity'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagerRegistration'
+    ManagerCancelResult:
+      type: object
+      required:
+      - registrationId
+      - outcome
+      - promotedCount
+      properties:
+        registrationId:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - cancelled
+          - removed
+        promotedCount:
+          type: integer
+          description: Waiting students confirmed because of the released seat.
+    ActivityRegistrationSession:
+      type: object
+      required:
+      - id
+      - startsAt
+      - endsAt
+      - location
+      - capacity
+      - confirmedCount
+      properties:
+        id:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+        capacity:
+          type: integer
+          nullable: true
+          description: Null when only the activity capacity applies.
+        confirmedCount:
+          type: integer
+        format:
+          type: string
+          enum:
+          - online
+          - offline
+          - hybrid
+        campus:
+          type: string
+          nullable: true
+        room:
+          type: string
+          nullable: true
+        onlineAccessUrl:
+          type: string
+          format: uri
+          nullable: true
+    ManagerStudentActivityDetail:
+      type: object
+      description: What a student sees (UC-18, UC-19). No manager-only fields.
+      required:
+      - activityId
+      - title
+      - status
+      - organizationName
+      - registrationOpensAt
+      - registrationClosesAt
+      - capacity
+      - sessions
+      - announcements
+      properties:
+        activityId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        descriptionDoc:
+          allOf:
+          - $ref: '#/components/schemas/RichDocument'
+          nullable: true
+          description: The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAttachment'
+          description: The downloadable files (not the inline images).
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+          - ongoing
+          - completed
+          - cancelled
+        organizationName:
+          type: string
+        registrationOpensAt:
+          type: string
+          format: date-time
+        registrationClosesAt:
+          type: string
+          format: date-time
+        cancellationDeadline:
+          type: string
+          format: date-time
+          nullable: true
+        capacity:
+          type: integer
+          nullable: true
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivitySession'
+        announcements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityAnnouncement'
   responses:
     Unauthorized:
       description: Authentication is required or the access token is invalid.
@@ -5854,15 +6873,13 @@ components:
           schema:
             $ref: '#/components/schemas/ApiMessage'
     Conflict:
-      description: The request conflicts with the current state (duplicate value, invalid state transition, referenced
-        record).
+      description: The request conflicts with the current state (duplicate value, invalid state transition, referenced record).
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     PreconditionFailed:
-      description: If-Match does not match the current version; another administrator changed the resource. Reload
-        and review.
+      description: If-Match does not match the current version; another administrator changed the resource. Reload and review.
       content:
         application/json:
           schema:

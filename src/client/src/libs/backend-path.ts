@@ -8,6 +8,7 @@
  * - profile/password                                  first-sign-in password change (003)
  * - admin/users[...] | admin/faculties | admin/roles[...]   account administration (UC-29, 003)
  * - activities/landing                                landing activities
+ * - activities/* | registrations/* | manager/*         Activity Registration, UC-10..UC-14 (spec 006, shapes below)
  * - profile | profile/avatar | profile/avatar/files/{name}   UC-03 (plan 006); `profile/password` above
  * - admin/permissions | admin/audit-logs | admin/imports[...]          UC-29 (spec 006-system-admin)
  * - admin/activity-categories[...] | admin/score-criteria[...]         UC-30 (spec 006-system-admin)
@@ -19,6 +20,7 @@
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
+ * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
  */
 const EXACT = new Set([
   "auth/login",
@@ -37,6 +39,9 @@ const EXACT = new Set([
   "admin/reports/registrations",
   "admin/reports/training-scores",
   "activities/landing",
+  "activities",
+  "activities/me/followed",
+  "ai/chat",
   "manager/organizations",
   "manager/faculties",
   "manager/categories",
@@ -63,6 +68,22 @@ const PREFIXES = [
   ["admin", "imports"], ["admin", "activity-categories"], ["admin", "score-criteria"],
   ["manager", "activities"], ["manager", "imports"],
 ];
+/**
+ * Activity Registration, UC-10..UC-14 (src/specs/006-activity-registration): exact shapes, `*` = one id segment.
+ * activities/open | activities/{id}[/registrations] | registrations/me | registrations/{id}[/cancel]
+ * manager/activities | manager/activities/{id}/registrations | manager/registrations/{id}/cancel
+ */
+const REGISTRATION_SHAPES = [
+  ["activities", "*"], ["activities", "*", "registrations"], ["activities", "*", "follow"],
+  ["registrations", "*"], ["registrations", "*", "cancel"],
+  ["manager", "activities"], ["manager", "activities", "*", "registrations"], ["manager", "registrations", "*", "cancel"],
+  ["manager", "registrations", "activities"],
+];
+const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
+
+function matchesShape(segments: string[], shape: string[]): boolean {
+  return segments.length === shape.length && shape.every((part, i) => (part === "*" ? ID_SEGMENT.test(segments[i]!) : segments[i] === part));
+}
 
 export function isAllowedBackendPath(path: string): boolean {
   const segments = path.split("/");
@@ -78,6 +99,7 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments.length === 4 && segments[0] === "profile" && segments[1] === "avatar" && segments[2] === "files") {
     return AVATAR_FILE.test(segments[3]!);
   }
+  if (REGISTRATION_SHAPES.some((shape) => matchesShape(segments, shape))) return true;
   return PREFIXES.some((prefix) => prefix.every((part, i) => segments[i] === part));
 }
 
@@ -89,6 +111,14 @@ export function isAllowedBackendPath(path: string): boolean {
  * may only export its handlers.
  */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
+
+/**
+ * How long the forwarder waits for the backend. The AI assistant gets longer: the BE allows its Gemini
+ * call 20 s (ai-chatbot-design §7.5 layer A), so a 10 s cut would turn slow answers into 502s.
+ */
+export function forwardTimeoutMs(path: string): number {
+  return path === "ai/chat" ? 25_000 : 10_000;
+}
 
 /** Sign-in and session paths: the dev fallback token is never attached to them. */
 export function isAuthPath(path: string): boolean {

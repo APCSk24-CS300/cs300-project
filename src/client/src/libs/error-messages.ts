@@ -18,7 +18,9 @@ export type ErrorContext =
   /** UC-03 avatar upload (A8 / A9): the saved picture is always kept. */
   | "avatarUpload"
   /** UC-03 avatar removal (A9). */
-  | "avatarRemove";
+  | "avatarRemove"
+  /** UC-06 AI Student Assistant question (ai-chat-api.md: 400 / 403 / 429 / 503). */
+  | "aiChat";
 
 const UNAVAILABLE = "The service is unavailable. Please try again.";
 
@@ -45,6 +47,19 @@ const PROFILE_MESSAGES: Partial<Record<ErrorContext, Partial<Record<ApiErrorCode
     fallback: "Picture could not be removed. Please retry.",
   },
 };
+
+/** UC-06 copy. The BE sends 429 (rate limit, `Retry-After`) and 503 (AI down or out of quota). */
+function aiChatMessage(error: { status: number; code: ApiErrorCode; retryAfterSeconds?: number }): string {
+  if (error.status === 429) {
+    const seconds = error.retryAfterSeconds;
+    return seconds !== undefined && Number.isFinite(seconds) && seconds > 0
+      ? `You're sending messages too quickly. Try again in ${Math.ceil(seconds)} seconds.`
+      : "You're sending messages too quickly. Please wait a moment and try again.";
+  }
+  if (error.code === "FORBIDDEN") return "Your account can't use the AI Student Assistant.";
+  if (error.code === "VALIDATION_FAILED") return "This message couldn't be sent. Keep it under 2,000 characters and try again.";
+  return "The assistant is temporarily unavailable. Please try again later.";
+}
 
 function formatRetryTime(retryAfterSeconds: number | undefined): string | null {
   if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds)) {
@@ -92,6 +107,10 @@ export function toUserMessage(error: unknown, context: ErrorContext): string {
     return time
       ? `Too many failed attempts. Try again after ${time}.`
       : "Too many failed attempts. Try again later.";
+  }
+
+  if (context === "aiChat" && error.code !== "UNAUTHENTICATED" && error.code !== "ACCOUNT_DISABLED") {
+    return aiChatMessage(error);
   }
 
   const profileCopy = PROFILE_MESSAGES[context];

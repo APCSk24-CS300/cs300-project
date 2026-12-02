@@ -5,8 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/index.ts",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "start": "nodemon src/index.ts",
+    "start": "tsx src/index.ts",
     "generate-docs": "typedoc"
   },
   "keywords": [],
@@ -37,7 +38,8 @@
     "pdfkit": "0.21.0",
     "pg": "^8.23.1",
     "read-excel-file": "9.3.20",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "tsx": "^4.23.15"
   },
   "allowScripts": {
     "bcrypt@6.0.0": true

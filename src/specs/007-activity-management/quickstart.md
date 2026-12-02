@@ -143,6 +143,8 @@ Invoke-RestMethod -Method Post "$base/manager/activities" -Headers $m -ContentTy
 5. Before saving, add an image: a draft is saved, the image counts, "Save draft" keeps everything.
 6. "Preview description", "Preview page" (with images and an uploaded file), "Source" and "Copy source"; the network tab shows only image requests.
 
+7. Alignment (D-096): each value from the menu and with Ctrl+Shift+L, E, R, J. In Chrome and Firefox, Ctrl+Shift+R and Ctrl+Shift+J must align, not reload or open developer tools; if the browser keeps one of them, note it. Check the aligned text in both previews.
+
 ### 8.9 Record
 
 Write in `pr-notes.md`: the date, each step passed or failed, the SC-001 and SC-010 times. If everything passes, tick T094, T132, T070 and T129 in `tasks.md`. Only then is the push gate open. Put `src/client/.env.local` back to `mock` if you want the mock again.

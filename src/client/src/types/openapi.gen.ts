@@ -2063,7 +2063,7 @@ export interface components {
                 inlineImages: components["schemas"]["ActivityAttachment"][];
             };
         };
-        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
+        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
         RichDocument: {
             /** @enum {string} */
             type: "doc";
@@ -2079,6 +2079,11 @@ export interface components {
                 alt?: string;
                 /** @description First number of an `orderedList` (omitted when it is 1). */
                 start?: number;
+                /**
+                 * @description Alignment of a `paragraph` or `heading` that is not inside a list (D-096). Left is the default and the client omits it.
+                 * @enum {string}
+                 */
+                textAlign?: "left" | "center" | "right" | "justify";
             };
             content?: components["schemas"]["RichNode"][];
             text?: string;

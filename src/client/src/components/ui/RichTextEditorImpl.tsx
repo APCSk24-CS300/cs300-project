@@ -6,9 +6,10 @@ import { EditorContent, Mark, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { ALIGN_KEY, applyAlign, currentAlign, TextAlignment } from "@/components/ui/rich-text-align";
 import { TOOL_CLASS, ToolMenu } from "@/components/ui/ToolMenu";
 import { cn } from "@/libs/cn";
-import { imageIdsOf, isHttpsUrl, isTextColor, normalizeEditorDoc, TEXT_COLOR_CLASS, TEXT_COLOR_LABEL, TEXT_COLORS, type RichDoc, type TextColor } from "@/libs/rich-document";
+import { imageIdsOf, isHttpsUrl, isTextColor, normalizeEditorDoc, TEXT_COLOR_CLASS, TEXT_ALIGN_LABEL, TEXT_ALIGNS, TEXT_COLOR_LABEL, TEXT_COLORS, type RichDoc, type TextAlign, type TextColor } from "@/libs/rich-document";
 
 export interface RichTextEditorProps {
   /** The document to start from (the editor is not controlled after that). */
@@ -103,6 +104,23 @@ function Toggle({ label, shortcut, active, onClick, disabled, children }: { labe
   );
 }
 
+const ALIGN_LINES: Record<TextAlign, [number, number][]> = {
+  left: [[2, 14], [2, 10], [2, 14], [2, 10]],
+  center: [[2, 14], [4, 12], [2, 14], [4, 12]],
+  right: [[2, 14], [6, 14], [2, 14], [6, 14]],
+  justify: [[2, 14], [2, 14], [2, 14], [2, 14]],
+};
+
+function AlignIcon({ align }: { align: TextAlign }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" data-align-icon={align} className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      {ALIGN_LINES[align].map(([from, to], i) => (
+        <line key={i} x1={from} x2={to} y1={3 + i * 3.4} y2={3 + i * 3.4} />
+      ))}
+    </svg>
+  );
+}
+
 const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border-subtle" />;
 
 function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void }) {
@@ -170,7 +188,7 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
 
 /**
  * The writing area of a description or an announcement (spec 007 D-046, D-091, D-092): one box with a compact toolbar over a white canvas.
- * Text style (paragraph, headings 1 to 3), bold, italic, underline, strikethrough, one of eight text colours, lists, https links, inline
+ * Text style (paragraph, headings 1 to 3), bold, italic, underline, strikethrough, one of eight text colours, lists, alignment, https links, inline
  * images, horizontal rule and line break: exactly what the server accepts. It is a separate chunk, loaded only where something is written
  * (`RichTextEditor`). The document it reports has only allowed attributes.
  */
@@ -188,6 +206,7 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
       StarterKit.configure({ link: false, codeBlock: false, blockquote: false, code: false, trailingNode: false, heading: { levels: [1, 2, 3] } }),
       HttpsLink.configure({ openOnClick: false, autolink: false, linkOnPaste: false, protocols: ["https"], isAllowedUri: (url) => isHttpsUrl(url) }),
       TextColorMark,
+      TextAlignment,
       AttachmentImage,
     ],
     editorProps: {
@@ -222,6 +241,8 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
   const style = level ? `Heading ${level}` : "Paragraph";
   const color = editor.getAttributes("textColor").color as TextColor | undefined;
   const run = () => editor.chain().focus();
+  const align = currentAlign(editor.state);
+  const alignName = align === "mixed" ? "Mixed" : TEXT_ALIGN_LABEL[align ?? "left"];
 
   async function pickImage(file: File | undefined) {
     if (!file || !onUploadImage || uploading) return;
@@ -307,6 +328,22 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
               { key: "bullet", label: "Bulleted list", shortcut: "Ctrl+Shift+8", checked: editor.isActive("bulletList"), onSelect: () => run().toggleBulletList().run() },
               { key: "ordered", label: "Numbered list", shortcut: "Ctrl+Shift+7", checked: editor.isActive("orderedList"), onSelect: () => run().toggleOrderedList().run() },
             ]}
+          />
+          <Divider />
+          <ToolMenu
+            label={`Alignment: ${alignName}`}
+            tooltip={align === null ? "Alignment does not apply to lists or images" : `Alignment: ${alignName} (Ctrl/Cmd+Shift+L, E, R, J)`}
+            disabled={disabled || align === null}
+            active={align !== null && align !== "left"}
+            trigger={<AlignIcon align={align === null || align === "mixed" ? "left" : align} />}
+            items={TEXT_ALIGNS.map((a) => ({
+              key: a,
+              label: a === "justify" ? "Justify" : `Align ${a}`,
+              shortcut: `Ctrl/Cmd+Shift+${ALIGN_KEY[a]}`,
+              checked: align === a,
+              adornment: <AlignIcon align={a} />,
+              onSelect: () => applyAlign(editor, a),
+            }))}
           />
           <Divider />
           <Toggle label="Insert link" shortcut="Ctrl+K" active={editor.isActive("link")} disabled={disabled} onClick={() => setLinkOpen((open) => !open)}>

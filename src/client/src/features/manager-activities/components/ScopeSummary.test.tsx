@@ -5,7 +5,7 @@ import { CreateActivityView } from "@/features/manager-activities/components/Cre
 import { ScopeSummary } from "@/features/manager-activities/components/ScopeSummary";
 import { ensureManager } from "@/mocks/db/manager-activities";
 import { setMockFailures, updateDb } from "@/mocks/db/store";
-import { expectNoA11yViolations, renderWithProviders, screen, signInAs } from "../../../../tests/test-utils";
+import { expectNoA11yViolations, renderWithProviders, screen, signInAs, waitFor } from "../../../../tests/test-utils";
 
 /** Adds a club manager, a faculty manager and an office manager next to the seeded faculty manager (user-002). */
 function addManagers() {
@@ -79,7 +79,8 @@ describe("ScopeSummary (D-053, D-081)", () => {
     signInAs("manager1@example.invalid");
     renderWithProviders(<CreateActivityView />, { route: "/manager/activities/new" });
     const select = await screen.findByLabelText(/^Organization/);
-    expect(select).toHaveValue("1");
+    // the only organization is chosen by an effect, just after the select appears
+    await waitFor(() => expect(select).toHaveValue("1"));
     expect(Array.from(select.querySelectorAll("option")).map((o) => o.textContent)).toEqual(["Choose", "Faculty of IT (faculty)"]);
   });
 });

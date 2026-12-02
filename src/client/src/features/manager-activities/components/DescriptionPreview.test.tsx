@@ -236,6 +236,27 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     expect(saved.description).toContain("See this");
   });
 
+  it("both previews show the same alignment, from the same renderer and as fixed classes", async () => {
+    const aligned: RichDoc = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2, textAlign: "center" }, content: [{ type: "text", text: "Middle" }] },
+        { type: "paragraph", attrs: { textAlign: "right" }, content: [{ type: "text", text: "Far side" }] },
+        { type: "paragraph", attrs: { textAlign: "justify" }, content: [{ type: "text", text: "Both sides" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Default" }] },
+      ],
+    };
+    fillDraft(aligned);
+    const { user } = await openDraft();
+    const classes = () => Array.from(within(panel()).getByTestId("rich-text").children).map((el) => /text-(left|center|right|justify)/.exec(el.className)?.[0] ?? "none");
+    await user.click(tab("Preview description"));
+    const description = within(panel()).getByTestId("rich-text").outerHTML;
+    expect(classes()).toEqual(["text-center", "text-right", "text-justify", "none"]);
+    await user.click(tab("Preview page"));
+    expect(within(panel()).getByTestId("rich-text").outerHTML).toBe(description);
+    expect(description).not.toContain("style=");
+  });
+
   it("the deadline shown in a preview is the one the server rule gives", () => {
     const local = [{ startsAt: "2026-11-10T08:00", endsAt: "2026-11-10T10:00" }, { startsAt: "2026-11-12T08:00", endsAt: "2026-11-12T10:00" }];
     const iso = local.map((s) => ({ startsAt: `${s.startsAt}:00+07:00`, endsAt: `${s.endsAt}:00+07:00` }));

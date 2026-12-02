@@ -4,11 +4,14 @@
 export const TEXT_COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple'] as const;
 export type TextColor = typeof TEXT_COLORS[number];
 
+/** The alignments a paragraph or a heading may carry (D-096). Left is the default; the client does not store it. */
+export const TEXT_ALIGNS = ['left', 'center', 'right', 'justify'] as const;
+
 export interface RichMark { type: 'bold' | 'italic' | 'underline' | 'strike' | 'link' | 'textColor', attrs?: { href?: string, color?: string } }
 
 export interface RichNode {
 	type: string,
-	attrs?: { level?: number, attachmentId?: string, alt?: string, start?: number },
+	attrs?: { level?: number, attachmentId?: string, alt?: string, start?: number, textAlign?: string },
 	content?: RichNode[],
 	text?: string,
 	marks?: RichMark[]
@@ -100,6 +103,11 @@ class Checker {
 		});
 	}
 
+	/** `textAlign`, when present, is one of the four values; a missing value (null, empty) is not one of them. */
+	textAlign(path: string, attrs: Record<string, unknown>): void {
+		if ('textAlign' in attrs && !(TEXT_ALIGNS as readonly unknown[]).includes(attrs.textAlign)) this.add(`${path}.attrs.textAlign`, 'INVALID_VALUE', `textAlign is one of ${TEXT_ALIGNS.join(', ')}`);
+	}
+
 	node(path: string, value: unknown, parentAllows: Set<string>, depth: number): void {
 		if (!isRecord(value)) return this.add(path, 'INVALID_TYPE', 'A node must be an object');
 		if (depth > MAX_DEPTH) return this.add(path, 'TOO_DEEP', `Nesting is limited to ${MAX_DEPTH} levels`);
@@ -124,10 +132,12 @@ class Checker {
 		};
 		switch (type) {
 			case 'paragraph':
-				this.attrs(path, value.attrs, []);
+				// a paragraph of a list keeps the default alignment (D-096)
+				this.textAlign(path, this.attrs(path, value.attrs, parentAllows === BLOCKS_IN_ITEM ? [] : ['textAlign']));
 				return children(INLINE);
 			case 'heading': {
-				const attrs = this.attrs(path, value.attrs, ['level']);
+				const attrs = this.attrs(path, value.attrs, ['level', 'textAlign']);
+				this.textAlign(path, attrs);
 				if (attrs.level !== 1 && attrs.level !== 2 && attrs.level !== 3) this.add(`${path}.attrs.level`, 'NOT_ALLOWED', 'A heading is level 1, 2 or 3');
 				return children(INLINE);
 			}

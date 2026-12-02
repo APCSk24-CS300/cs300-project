@@ -146,3 +146,13 @@ test('the widened allowlist (D-091, D-092): underline, strike, a palette colour,
 	assert.deepEqual(res.body.data.descriptionDoc, doc);
 	assert.equal(res.body.data.description, ['Top', 'styled'].join(String.fromCharCode(10)));
 });
+
+test('text alignment (D-096): an aligned paragraph is stored unchanged; an unknown alignment refuses the whole document', async () => {
+	const aligned = { type: 'doc', content: [{ type: 'paragraph', attrs: { textAlign: 'justify' }, content: [{ type: 'text', text: 'Aligned' }] }] };
+	const ok = await call('POST', '/manager/activities', 'M1', { title: 'Aligned', organizationId: '1', descriptionDoc: aligned });
+	assert.equal(ok.status, 201, JSON.stringify(ok.body));
+	assert.deepEqual(ok.body.data.descriptionDoc, aligned);
+	const refused = await call('POST', '/manager/activities', 'M1', { title: 'Refused', organizationId: '1', descriptionDoc: { type: 'doc', content: [aligned.content[0], { type: 'paragraph', attrs: { textAlign: 'end' } }] } });
+	assert.equal(refused.status, 400);
+	assert.equal(refused.body.errors[0].field, 'descriptionDoc.content[1].attrs.textAlign');
+});

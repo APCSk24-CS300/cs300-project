@@ -49,6 +49,14 @@ The steps are in `quickstart.md`, section 8. **Nothing is pushed** (D-020); the 
 - Gates: client eslint, `tsc --noEmit`, build, tests 859 of 859 (104 files, run alone); server tests 550 pass, 1 skipped; local server restarted: `/health` 200, the running server accepts the new formats and refuses a free colour (checked with requests that store nothing).
 - Not checked in a browser: T146 (quickstart 8.8).
 
+## 3b. Text alignment (2026-12-02, D-096)
+
+- **Server change**: the rich-text allowlist accepts `textAlign` (`left`, `center`, `right`, `justify`) on paragraphs and headings outside lists. Deploy the server with the client; restart the local Docker server. No migration.
+- Gates: client tests 889 of 889 (104 files, run alone); server tests 574 pass, 1 skipped (575); eslint, `tsc --noEmit` and build pass.
+- Two earlier full runs failed on this slow machine (3 waits for first data over 4 s, all passing alone; then a real race in `ScopeSummary.test.tsx`, which read the organization select before the form filled it, now waited for). No timeout was raised.
+- Bundle (gzip): both manager form routes +189 bytes, lazy editor chunk 133209 to 133967 (+758), compared with the previous commit.
+- Browser check of the shortcuts: T146 (quickstart 8.8, step 7).
+
 ## 4. Provisional parent mapping (T136)
 
 The parents of the seeded organizations (migration 005) come from a spreadsheet that has not been confirmed (D-082). Under the Faculty of Mathematics and Computer Science: Computer Science Club, Robotics and AI Club. Directly under the Student Affairs Office: the faculty and every other seeded unit. It decides who may manage what, so confirm it before relying on faculty scope. T136 stays open; a correction is a new migration (never an edit of 005 once pushed). Seed files are unchanged.

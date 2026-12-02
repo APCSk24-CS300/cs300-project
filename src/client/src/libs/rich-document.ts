@@ -15,6 +15,14 @@ export const TEXT_COLOR_CLASS: Record<TextColor, string> = {
   green: "text-rich-green", teal: "text-rich-teal", blue: "text-rich-blue", purple: "text-rich-purple",
 };
 
+/** The alignments of a paragraph or a heading (D-096). Left is the default and is not stored. */
+export const TEXT_ALIGNS = ["left", "center", "right", "justify"] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+export const isTextAlign = (v: unknown): v is TextAlign => (TEXT_ALIGNS as readonly unknown[]).includes(v);
+export const TEXT_ALIGN_LABEL: Record<TextAlign, string> = { left: "Left", center: "Center", right: "Right", justify: "Justify" };
+/** A document value is only ever turned into one of these classes, never into a style string. */
+export const ALIGN_CLASS: Record<TextAlign, string> = { left: "text-left", center: "text-center", right: "text-right", justify: "text-justify" };
+
 export interface RichMark {
   type: "bold" | "italic" | "underline" | "strike" | "link" | "textColor";
   attrs?: { href?: string; color?: string };
@@ -22,7 +30,7 @@ export interface RichMark {
 
 export interface RichNode {
   type: string;
-  attrs?: { level?: number; attachmentId?: string; alt?: string; start?: number };
+  attrs?: { level?: number; attachmentId?: string; alt?: string; start?: number; textAlign?: string };
   content?: RichNode[];
   text?: string;
   marks?: RichMark[];
@@ -80,7 +88,7 @@ export function textToDoc(text: string): RichDoc {
 export function normalizeEditorDoc(doc: RichDoc): RichDoc {
   const mark = (m: RichMark): RichMark =>
     m.type === "link" ? { type: "link", attrs: { href: m.attrs?.href } } : m.type === "textColor" ? { type: "textColor", attrs: { color: m.attrs?.color } } : { type: m.type };
-  const node = (n: RichNode): RichNode => {
+  const node = (n: RichNode, inList: boolean): RichNode => {
     const out: RichNode = { type: n.type };
     if (n.type === "heading") out.attrs = { level: n.attrs?.level };
     else if (n.type === "orderedList" && typeof n.attrs?.start === "number" && n.attrs.start > 1) out.attrs = { start: n.attrs.start };
@@ -88,14 +96,17 @@ export function normalizeEditorDoc(doc: RichDoc): RichDoc {
       out.attrs = { attachmentId: n.attrs?.attachmentId };
       if (n.attrs?.alt) out.attrs.alt = n.attrs.alt;
     }
+    // alignment: paragraphs and headings outside lists only; left is the default and is not stored
+    const align = n.attrs?.textAlign;
+    if ((n.type === "paragraph" || n.type === "heading") && !inList && isTextAlign(align) && align !== "left") out.attrs = { ...out.attrs, textAlign: align };
     if (n.type === "text") {
       out.text = n.text;
       if (n.marks && n.marks.length > 0) out.marks = n.marks.map(mark);
     }
-    if (n.content && n.content.length > 0) out.content = n.content.map(node);
+    if (n.content && n.content.length > 0) out.content = n.content.map((child) => node(child, inList || n.type === "listItem"));
     return out;
   };
-  const content = (doc.content ?? []).map(node);
+  const content = (doc.content ?? []).map((n) => node(n, false));
   // blank paragraphs at the end are only the cursor's resting place: they are not part of what was written
   while (content.length > 1 && content[content.length - 1]!.type === "paragraph" && !content[content.length - 1]!.content) content.pop();
   return { type: "doc", content };

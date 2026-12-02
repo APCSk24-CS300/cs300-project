@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
-import { isHttpsUrl, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
+import { ALIGN_CLASS, isHttpsUrl, isTextAlign, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
 
 /** Loads the bytes of an inline image by attachment id. The caller picks the manager or the student path; both go through `api.blob` with the token (D-074). */
 export type ImageLoader = (attachmentId: string) => Promise<Blob>;
@@ -93,6 +93,8 @@ function Inline({ nodes, prefix }: { nodes: RichNode[] | undefined; prefix: stri
   );
 }
 
+const alignClass = (value: unknown) => (isTextAlign(value) ? ALIGN_CLASS[value] : undefined);
+
 type BlockOptions = { loadImage?: ImageLoader; missingImageLabel?: string; imagesAsReference?: boolean };
 
 function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; prefix: string; options: BlockOptions }) {
@@ -102,13 +104,20 @@ function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; pre
         const key = `${prefix}.${i}`;
         switch (n.type) {
           case "paragraph":
-            return (n.content ?? []).length === 0 ? <p key={key} className="min-h-[1.5em]" /> : <p key={key}><Inline nodes={n.content} prefix={key} /></p>;
+            return (n.content ?? []).length === 0 ? (
+              <p key={key} className={cn("min-h-[1.5em]", alignClass(n.attrs?.textAlign))} />
+            ) : (
+              <p key={key} className={alignClass(n.attrs?.textAlign)}>
+                <Inline nodes={n.content} prefix={key} />
+              </p>
+            );
           case "heading": {
             // the page title is the h1, so a heading of level 1 in a description is an h2, and so on down
             const content = <Inline nodes={n.content} prefix={key} />;
-            if (n.attrs?.level === 1) return <h2 key={key} className="mt-5 text-xl font-semibold text-heading">{content}</h2>;
-            if (n.attrs?.level === 2) return <h3 key={key} className="mt-4 text-lg font-semibold text-heading">{content}</h3>;
-            return <h4 key={key} className="mt-3 text-base font-semibold text-heading">{content}</h4>;
+            const align = alignClass(n.attrs?.textAlign);
+            if (n.attrs?.level === 1) return <h2 key={key} className={cn("mt-5 text-xl font-semibold text-heading", align)}>{content}</h2>;
+            if (n.attrs?.level === 2) return <h3 key={key} className={cn("mt-4 text-lg font-semibold text-heading", align)}>{content}</h3>;
+            return <h4 key={key} className={cn("mt-3 text-base font-semibold text-heading", align)}>{content}</h4>;
           }
           case "horizontalRule":
             return <hr key={key} className="border-divider" />;

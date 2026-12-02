@@ -690,7 +690,7 @@
      {
       "type": "paragraph",
       "attrs": {
-       "textAlign": "center"
+       "indent": 2
       },
       "content": [
        {
@@ -701,7 +701,7 @@
      }
     ]
    },
-   "firstPath": "content[0].attrs.textAlign"
+   "firstPath": "content[0].attrs.indent"
   },
   {
    "name": "an unknown node property",
@@ -2181,6 +2181,545 @@
     ]
    },
    "firstPath": "content[0].content[0].marks[0].type"
+  },
+  {
+   "name": "a paragraph aligned left",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "left"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a heading aligned left",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "left"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a paragraph aligned center",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a heading aligned center",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a paragraph aligned right",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a heading aligned right",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a paragraph aligned justify",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "justify"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a heading aligned justify",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "justify"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "paragraph alignment: start",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "start"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: end",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "end"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: an unknown value",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "middle"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: a wrong case",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "CENTER"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: a style string",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "center;color:red"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: a missing value (null)",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": null
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: a missing value (empty)",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": ""
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "paragraph alignment: a number",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": 1
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "heading alignment: end",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "end"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "heading alignment: start",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 2,
+       "textAlign": "start"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "alignment of a paragraph in a list",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "attrs": {
+           "textAlign": "center"
+          },
+          "content": [
+           {
+            "type": "text",
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].content[0].attrs.textAlign"
+  },
+  {
+   "name": "alignment of a list",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "attrs": {
+       "textAlign": "center"
+      }
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "alignment of a horizontal rule",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "horizontalRule",
+      "attrs": {
+       "textAlign": "center"
+      }
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.textAlign"
+  },
+  {
+   "name": "a style attribute beside the alignment",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "center",
+       "style": "text-align:center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.style"
+  },
+  {
+   "name": "one bad alignment refuses the whole document",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "end"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[1].attrs.textAlign"
   }
  ]
 }

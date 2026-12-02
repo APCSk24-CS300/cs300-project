@@ -69,7 +69,7 @@ describe("RichTextEditor (D-046, D-091, D-092)", { timeout: 30_000 }, () => {
     const { container } = await setup({ onUploadImage: vi.fn() });
     const toolbar = screen.getByRole("toolbar", { name: "Description formatting" });
     const names = Array.from(toolbar.querySelectorAll("button, input")).map((el) => el.getAttribute("aria-label"));
-    expect(names).toEqual(["Text style: Paragraph", "Bold", "Italic", "More formatting", "Text color: Default", "Lists", "Insert link", "Insert image", "Insert more"]);
+    expect(names).toEqual(["Text style: Paragraph", "Bold", "Italic", "More formatting", "Text color: Default", "Lists", "Alignment: Left", "Insert link", "Insert image", "Insert more"]);
     expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("title", "Bold (Ctrl/Cmd+B)");
     expect(screen.getByRole("button", { name: /Text style/ }).getAttribute("title")).toContain("Ctrl/Cmd+Alt+1, 2, 3");
     await expectNoA11yViolations(container);
@@ -196,6 +196,113 @@ describe("RichTextEditor (D-046, D-091, D-092)", { timeout: 30_000 }, () => {
     expect(screen.getByRole("menuitemcheckbox", { name: /Numbered list/ })).toHaveAttribute("aria-checked", "false");
   });
 
+  const ALIGNED: RichDoc = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2, textAlign: "center" }, content: [{ type: "text", text: "Head" }] },
+      { type: "paragraph", attrs: { textAlign: "right" }, content: [{ type: "text", text: "to the right" }] },
+      { type: "paragraph", attrs: { textAlign: "justify" }, content: [{ type: "text", text: "justified" }] },
+      { type: "paragraph", content: [{ type: "text", text: "plain" }] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "dot" }] }] }] },
+    ],
+  };
+  const aligns = (doc: RichDoc) => doc.content.map((n) => n.attrs?.textAlign ?? null);
+  const cursorIn = (editor: Editor, needle: string) =>
+    act(() => {
+      let at = 0;
+      editor.state.doc.descendants((n, p) => {
+        if (n.isText && n.text === needle) at = p + 2;
+      });
+      editor.commands.setTextSelection(at);
+    });
+
+  it("each alignment applies to the selected paragraphs and headings, not to lists; left is not stored", async () => {
+    const { onChange, user, selectAll } = await setup({ value: { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Head" }] }, ...ALIGNED.content.slice(3)] } });
+    selectAll();
+    for (const [item, value] of [["Align center", "center"], ["Align right", "right"], ["Justify", "justify"]] as const) {
+      await user.click(screen.getByRole("button", { name: /^Alignment/ }));
+      await user.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(`^${item}`) }));
+      expect(aligns(lastDoc(onChange))).toEqual([value, value, null]);
+      expect(JSON.stringify(lastDoc(onChange).content[2])).not.toContain("textAlign");
+      expect(validateRichDocument(lastDoc(onChange)).ok).toBe(true);
+    }
+    await user.click(screen.getByRole("button", { name: /^Alignment/ }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: /^Align left/ }));
+    expect(JSON.stringify(lastDoc(onChange))).not.toContain("textAlign");
+    expect(lastDoc(onChange).content[0]!.attrs).toEqual({ level: 2 });
+  });
+
+  it("the alignment menu shows the value at the cursor or selection, and is off inside a list", async () => {
+    const { editor, user, selectAll } = await setup({ value: ALIGNED });
+    for (const [needle, label, icon] of [["Head", "Center", "center"], ["to the right", "Right", "right"], ["justified", "Justify", "justify"], ["plain", "Left", "left"]] as const) {
+      cursorIn(editor, needle);
+      const button = screen.getByRole("button", { name: `Alignment: ${label}` });
+      expect(button.querySelector(`[data-align-icon="${icon}"]`)).not.toBeNull();
+      expect(button.getAttribute("title")).toContain("Ctrl/Cmd+Shift+L, E, R, J");
+    }
+    cursorIn(editor, "to the right");
+    await user.click(screen.getByRole("button", { name: "Alignment: Right" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: /^Align right/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: /^Align center/ })).toHaveAttribute("aria-checked", "false");
+    await user.keyboard("{Escape}");
+    selectAll();
+    expect(screen.getByRole("button", { name: "Alignment: Mixed" })).toBeEnabled();
+    cursorIn(editor, "dot");
+    expect(screen.getByRole("button", { name: /^Alignment/ })).toBeDisabled();
+  });
+
+  it("the shortcuts Ctrl+Shift+L, E, R and J align, and are taken even inside a list", async () => {
+    const { editor, box, onChange } = await setup({ value: ALIGNED });
+    // fireEvent returns false when the default action was prevented
+    const press = (letter: string) => fireEvent.keyDown(box, { key: letter, code: `Key${letter}`, keyCode: letter.charCodeAt(0), ctrlKey: true, shiftKey: true });
+    cursorIn(editor, "plain");
+    for (const [letter, value] of [["E", "center"], ["R", "right"], ["J", "justify"]] as const) {
+      expect(press(letter), `${letter} is prevented`).toBe(false);
+      expect(lastDoc(onChange).content[3]!.attrs).toEqual({ textAlign: value });
+    }
+    press("L");
+    expect(lastDoc(onChange).content[3]!.attrs).toBeUndefined();
+    cursorIn(editor, "dot");
+    expect(press("R")).toBe(false);
+    expect(JSON.stringify(editor.getJSON().content![4])).not.toContain('"textAlign":"right"');
+  });
+
+  it("round trip keeps alignment, drops a stored left, and a list made from an aligned paragraph loses it", async () => {
+    const { editor, onChange, choose } = await setup({ value: ALIGNED });
+    expect(normalizeEditorDoc(editor.getJSON() as RichDoc)).toEqual(ALIGNED);
+    expect(validateRichDocument(ALIGNED).ok).toBe(true);
+    act(() => void editor.commands.setContent({ type: "doc", content: [{ type: "paragraph", attrs: { textAlign: "left" }, content: [{ type: "text", text: "a" }] }] }));
+    expect(JSON.stringify(normalizeEditorDoc(editor.getJSON() as RichDoc))).not.toContain("textAlign");
+    act(() => void editor.commands.setContent(ALIGNED));
+    cursorIn(editor, "to the right");
+    await choose(/^Lists/, "Bulleted list");
+    expect(JSON.stringify(editor.getJSON())).not.toContain('"textAlign":"right"');
+    expect(validateRichDocument(lastDoc(onChange)).ok).toBe(true);
+  });
+
+  it("pasted alignment is kept only for the allowed values, as a class and never a style", async () => {
+    const { editor, box, onChange } = await setup({ value: null });
+    act(() => void editor.commands.focus());
+    // the first and last pasted blocks join the paragraph at the cursor, so the aligned ones sit in the middle
+    act(() => void editor.view.pasteHTML('<p>first</p><p style="text-align:center">mid</p><p style="text-align:end">far</p><p>last</p>'));
+    expect(aligns(lastDoc(onChange))).toEqual([null, "center", null, null]);
+    expect(box.querySelector('p[data-align="center"]')).toHaveClass("text-center");
+    expect(box.querySelector("p[style]")).toBeNull();
+  });
+
+  it("the alignment menu works with the keyboard and has no axe violations", async () => {
+    const { editor, user, onChange, container } = await setup({ value: ALIGNED });
+    cursorIn(editor, "plain");
+    screen.getByRole("button", { name: "Alignment: Left" }).focus();
+    await user.keyboard("{Enter}");
+    const items = screen.getAllByRole("menuitemcheckbox");
+    expect(items).toHaveLength(4);
+    expect(items[0]).toHaveFocus();
+    await expectNoA11yViolations(container);
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(lastDoc(onChange).content[3]!.attrs).toEqual({ textAlign: "right" });
+  });
+
   it("shows the muted placeholder only while empty", async () => {
     const { editor, box } = await setup({ value: null });
     expect(screen.getByTestId("editor-placeholder")).toHaveTextContent("Type your description here...");
@@ -277,12 +384,12 @@ describe("RichTextEditor (D-046, D-091, D-092)", { timeout: 30_000 }, () => {
   it("the whole toolbar is reachable with the keyboard; a menu opens, moves with arrows and closes with Escape", async () => {
     const { user } = await setup({ onUploadImage: vi.fn() });
     const reached: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await user.tab();
       reached.push(document.activeElement!.getAttribute("aria-label")!);
       expect(document.activeElement!.closest("[role=toolbar]")).not.toBeNull();
     }
-    expect(reached).toEqual(["Text style: Paragraph", "Bold", "Italic", "More formatting", "Text color: Default", "Lists", "Insert link", "Insert image", "Insert more"]);
+    expect(reached).toEqual(["Text style: Paragraph", "Bold", "Italic", "More formatting", "Text color: Default", "Lists", "Alignment: Left", "Insert link", "Insert image", "Insert more"]);
     for (const el of [screen.getByRole("button", { name: "Bold" }), screen.getByRole("button", { name: "Lists" })]) expect(el.className).toContain("focus-visible:outline");
     const more = screen.getByRole("button", { name: "Insert more" });
     await user.keyboard("{Enter}");

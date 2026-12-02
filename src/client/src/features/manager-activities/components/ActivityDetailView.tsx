@@ -12,7 +12,7 @@ import { toUserMessage } from "@/libs/error-messages";
 import { useActivity } from "@/features/manager-activities/hooks/useManagerActivities";
 import { ActivityForm } from "@/features/manager-activities/components/ActivityForm";
 import { LifecycleControls } from "@/features/manager-activities/components/LifecycleControls";
-import type { VersionedActivity } from "@/features/manager-activities/types/manager-activities";
+import type { ActivityAttachment, VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 
 /** One activity: status and lifecycle moves above, the edit form below (UC-18 A2, A7). A newer copy replaces the old one after a save or a move. */
 export function ActivityDetailView({ activityId }: { activityId: string }) {
@@ -20,6 +20,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const [override, setOverride] = useState<{ source: VersionedActivity; next: VersionedActivity } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<"details" | "files" | "announcements">("details");
+  const [files, setFiles] = useState<ActivityAttachment[]>();
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
   if (resource.status === "loading") return <LoadingState variant="page" label="Loading the activity" />;
@@ -74,6 +75,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
         <ActivityForm
           key={`${activity.activityId}-${version}`}
           activity={current}
+          files={files}
           readOnly={!activity.canManage || closed}
           onSaved={(saved) => {
             apply(saved);
@@ -84,7 +86,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
         />
       </div>
       <div role="tabpanel" id="panel-files" aria-labelledby="tab-files" hidden={tab !== "files"}>
-        {tab === "files" ? <AttachmentsPanel activityId={activity.activityId} canChange={activity.canManage && !closed} /> : null}
+        {tab === "files" ? <AttachmentsPanel activityId={activity.activityId} canChange={activity.canManage && !closed} onFiles={setFiles} /> : null}
       </div>
       <div role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" hidden={tab !== "announcements"}>
         {tab === "announcements" ? <AnnouncementsTab activityId={activity.activityId} canPublish={activity.canManage && (activity.status === "published" || activity.status === "ongoing")} /> : null}

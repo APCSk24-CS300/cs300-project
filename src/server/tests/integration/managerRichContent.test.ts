@@ -64,9 +64,10 @@ test('both forms at once, or a refused document, give 400 with the path and stor
 		['a code block', { type: 'doc', content: [{ type: 'codeBlock', content: [{ type: 'text', text: 'x' }] }] }, 'descriptionDoc.content[0].type'],
 		['an http link', DOC('x', { type: 'link', attrs: { href: 'http://example.com' } }), 'descriptionDoc.content[0].content[0].marks[0].attrs.href'],
 		['a javascript link', DOC('x', { type: 'link', attrs: { href: 'javascript:alert(1)' } }), 'descriptionDoc.content[0].content[0].marks[0].attrs.href'],
-		['strike', DOC('x', { type: 'strike' }), 'descriptionDoc.content[0].content[0].marks[0].type'],
+		['a code mark', DOC('x', { type: 'code' }), 'descriptionDoc.content[0].content[0].marks[0].type'],
+		['a free colour value', DOC('x', { type: 'textColor', attrs: { color: '#ff0000' } }), 'descriptionDoc.content[0].content[0].marks[0].attrs.color'],
 		['an image of no attachment', { type: 'doc', content: [{ type: 'image', attrs: { attachmentId: '5' } }] }, 'descriptionDoc.content[0].attrs.attachmentId'],
-		['a heading level 1', { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'x' }] }] }, 'descriptionDoc.content[0].attrs.level']
+		['a heading level 4', { type: 'doc', content: [{ type: 'heading', attrs: { level: 4 }, content: [{ type: 'text', text: 'x' }] }] }, 'descriptionDoc.content[0].attrs.level']
 	];
 	for (const [name, descriptionDoc, field] of cases) {
 		const res = await call('POST', '/manager/activities', 'M1', { title: 'x', organizationId: '1', descriptionDoc });
@@ -136,4 +137,12 @@ test('a document over 100 KB is refused', async () => {
 	const res = await call('POST', '/manager/activities', 'M1', { title: 'Big', organizationId: '1', descriptionDoc: big });
 	assert.equal(res.status, 400);
 	assert.equal(res.body.errors[0].code, 'TOO_LARGE');
+});
+
+test('the widened allowlist (D-091, D-092): underline, strike, a palette colour, heading 1 and a rule are stored unchanged', async () => {
+	const doc = { type: 'doc', content: [{ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Top' }] }, { type: 'horizontalRule' }, { type: 'paragraph', content: [{ type: 'text', text: 'styled', marks: [{ type: 'underline' }, { type: 'strike' }, { type: 'textColor', attrs: { color: 'teal' } }] }] }] };
+	const res = await call('POST', '/manager/activities', 'M1', { title: 'Styled', organizationId: '1', descriptionDoc: doc });
+	assert.equal(res.status, 201, JSON.stringify(res.body));
+	assert.deepEqual(res.body.data.descriptionDoc, doc);
+	assert.equal(res.body.data.description, ['Top', 'styled'].join(String.fromCharCode(10)));
 });

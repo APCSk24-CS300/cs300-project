@@ -31,6 +31,15 @@
   --color-page: #f8f8f8;
   --color-heading: #10132f;
   --color-placeholder: #8a8a8a;
+  /* The text colours of a rich description (spec 007 D-091): a document stores the key, never the value. All at least 4.5:1 on white. */
+  --color-rich-gray: #4b5563;
+  --color-rich-red: #b91c1c;
+  --color-rich-orange: #c2410c;
+  --color-rich-amber: #92400e;
+  --color-rich-green: #15803d;
+  --color-rich-teal: #0f766e;
+  --color-rich-blue: #1d4ed8;
+  --color-rich-purple: #7e22ce;
   /* C-VI: tokens for the values previously written as raw palette utilities (same values). */
   --color-on-primary: #ffffff; /* was white */
   --color-hover-tint: rgb(0 0 0 / 0.05); /* was black/5 */

@@ -2,7 +2,11 @@
 // The server checks the whole document against an allowlist with its own code (no Tiptap dependency on the server). Nothing is stripped or
 // repaired: a document with one disallowed part is refused as a whole, with the path of the first problems, and nothing is stored.
 
-export interface RichMark { type: 'bold' | 'italic' | 'link', attrs?: { href?: string } }
+/** The eight text colours a document may use, stored as these keys and never as a free colour value (D-091). */
+export const TEXT_COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple'] as const;
+export type TextColor = typeof TEXT_COLORS[number];
+
+export interface RichMark { type: 'bold' | 'italic' | 'underline' | 'strike' | 'link' | 'textColor', attrs?: { href?: string, color?: string } }
 
 export interface RichNode {
 	type: string,
@@ -33,7 +37,8 @@ const MAX_TEXT = 20_000;
 const MAX_HREF = 2_000;
 
 const INLINE = new Set(['text', 'hardBreak']);
-const BLOCKS_IN_DOC = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'image']);
+const BLOCKS_IN_DOC = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'image', 'horizontalRule']);
+const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'link', 'textColor']);
 const BLOCKS_IN_ITEM = new Set(['paragraph', 'bulletList', 'orderedList', 'image']);
 const NODE_KEYS = new Set(['type', 'attrs', 'content', 'text', 'marks']);
 const ATTACHMENT_ID = /^[0-9]{1,18}$/;
@@ -82,12 +87,15 @@ class Checker {
 			if (!isRecord(m)) return this.add(mp, 'INVALID_TYPE', 'A mark must be an object');
 			for (const key of Object.keys(m)) if (key !== 'type' && key !== 'attrs') this.add(`${mp}.${key}`, 'NOT_ALLOWED', `The property ${key} is not allowed`);
 			const type = m.type;
-			if (type !== 'bold' && type !== 'italic' && type !== 'link') return this.add(`${mp}.type`, 'NOT_ALLOWED', `The mark ${String(type)} is not allowed`);
+			if (typeof type !== 'string' || !MARKS.has(type)) return this.add(`${mp}.type`, 'NOT_ALLOWED', `The mark ${String(type)} is not allowed`);
 			if (seen.has(type)) this.add(mp, 'DUPLICATE', `The mark ${type} is repeated`);
 			seen.add(type);
 			if (type === 'link') {
 				const attrs = this.attrs(mp, m.attrs, ['href']);
 				if (!isHttpsUrl(attrs.href)) this.add(`${mp}.attrs.href`, 'INVALID_LINK', 'A link must be an absolute https address');
+			} else if (type === 'textColor') {
+				const attrs = this.attrs(mp, m.attrs, ['color']);
+				if (!(TEXT_COLORS as readonly unknown[]).includes(attrs.color)) this.add(`${mp}.attrs.color`, 'INVALID_VALUE', `A text colour is one of ${TEXT_COLORS.join(', ')}`);
 			} else if (m.attrs !== undefined && !(isRecord(m.attrs) && Object.keys(m.attrs).length === 0)) {
 				this.add(`${mp}.attrs`, 'NOT_ALLOWED', `The mark ${type} takes no attributes`);
 			}
@@ -122,7 +130,7 @@ class Checker {
 				return children(INLINE);
 			case 'heading': {
 				const attrs = this.attrs(path, value.attrs, ['level']);
-				if (attrs.level !== 2 && attrs.level !== 3) this.add(`${path}.attrs.level`, 'NOT_ALLOWED', 'A heading is level 2 or 3');
+				if (attrs.level !== 1 && attrs.level !== 2 && attrs.level !== 3) this.add(`${path}.attrs.level`, 'NOT_ALLOWED', 'A heading is level 1, 2 or 3');
 				return children(INLINE);
 			}
 			case 'bulletList':
@@ -137,6 +145,7 @@ class Checker {
 				this.attrs(path, value.attrs, []);
 				return children(BLOCKS_IN_ITEM, true);
 			case 'hardBreak':
+			case 'horizontalRule':
 				this.attrs(path, value.attrs, []);
 				return noChildren();
 			case 'text':

@@ -54,7 +54,7 @@ describe("the description of an activity is rich text (D-046)", { timeout: 30_00
     expect(screen.getByTestId("image-count")).toHaveTextContent("0 of 20 images");
     await userEvent.click(editor);
     await userEvent.type(editor, "See the poster");
-    await userEvent.upload(screen.getByLabelText("Add an image"), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])], "poster.png", { type: "image/png" }));
+    await userEvent.upload(screen.getByLabelText("Insert image"), new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])], "poster.png", { type: "image/png" }));
     await waitFor(() => expect(screen.getByTestId("image-count")).toHaveTextContent("1 of 20 images"));
     const inline = (ensureManager(readDb()).attachments ?? []).filter((a) => a.activityId === "ACT-DRAFT" && a.isInline);
     expect(inline).toHaveLength(1);

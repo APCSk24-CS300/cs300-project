@@ -39,7 +39,8 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 | 2026-12-02 | Analyze re-run fix N5: Checklist note records the open [NEEDS INPUT] marker of D-075 in the spec assumptions. | D-075 | checklists/requirements.md (Notes) | None | 399e69f |
 | 2026-12-02 | Final analyze fix U2: Provisional parent mapping (from the pending spreadsheet activity-parent-mapping.xlsx) written into the table; T078 unblocked; follow-up task T136 added. | D-082 | data-model.md (Seed organization parents); spec.md (Assumptions); tasks.md (T078, T136, Dependencies); pr-notes.md; decisions.md (D-082, D-075 heading marked) | T078 unblocked; T136 added (post-merge) | 08a94e9 |
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
-| 2026-12-02 | Release checks: T070, T094 and T132 marked BLOCKED (need the user at the screen), T129 blocked for the SC-010 stopwatch only, T136 stays open (provisional mapping) | D-089, D-090 | tasks.md (T070, T094, T129, T132, T136) | No task added or removed | commit "chore(manager): release checks and polish (Phase 13)" |
+| 2026-12-02 | Release checks: T070, T094 and T132 marked BLOCKED (need the user at the screen), T129 blocked for the SC-010 stopwatch only, T136 stays open (provisional mapping) | D-089, D-090 | tasks.md (T070, T094, T129, T132, T136) | No task added or removed | 3eea6cd |
+| 2026-12-02 | Editor refinement and previews: Phase 14 appended | D-091 to D-095 | tasks.md (Change Log; Phase 14) | T137 to T145 added and done; T146 added, blocked | commit "feat(manager): refine rich text editor and add previews" |
 
 ## Cut order (deadline, D-069)
 
@@ -381,6 +382,19 @@ If time runs short, cut in this order and record each cut as a decision in `SPEC
 **Checkpoint (commit)**: `chore(manager): verify release-1 additions end to end`
 
 ---
+
+## Phase 14: Editor refinement and previews (request of 2026-12-02; FR-028, FR-029)
+
+- [X] T137 Contract and rule cases: heading 1, `horizontalRule`, marks `underline`, `strike`, `textColor` with a palette key, in `docs/api/openapi.yaml`, `openapi-changes.md`, `SPEC/samples/rich-doc-cases.json` (80 cases) (D-091, D-092)
+- [X] T138 Server allowlist in `S/src/helper/richDocument.ts` with tests; the mock mirror `C/src/mocks/utils/rich-document.ts`
+- [X] T139 Editor: one box, toolbar in the agreed order, Aa, bold, italic, more, colour, lists, link box, image, "+", placeholder, shortcuts, paste notice (`C/src/components/ui/RichTextEditorImpl.tsx`, `ToolMenu.tsx`)
+- [X] T140 Read-only renderer for the new elements; palette tokens in `C/src/app/globals.css`
+- [X] T141 Loading skeleton and error with retry for the editor and the previews (`RenderBoundary.tsx`)
+- [X] T142 First image on the create form saves a draft (D-094) (`ActivityForm.tsx`, `useInlineImages.ts`)
+- [X] T143 "Preview description" and "Preview page" from the unsaved form (`DescriptionField.tsx`, `ActivityDetailLayout.tsx`, `activity-preview.ts`) (D-095)
+- [X] T144 "Source" tab, read only, with copy (`RichTextSource.tsx`) (D-093)
+- [X] T145 Tests: editor controls, shortcuts, state, round trip, paste, link, keyboard path, axe; previews, no requests, 401 and 403 on images, draft on first image
+- [ ] T146 BLOCKED (needs the developer at the screen): browser walk-through of the editor and previews, `SPEC/quickstart.md` section 8.8
 
 ## Dependencies and execution order
 

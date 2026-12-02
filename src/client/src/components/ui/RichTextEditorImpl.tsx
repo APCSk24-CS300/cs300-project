@@ -2,12 +2,13 @@
 
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, Mark, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { TOOL_CLASS, ToolMenu } from "@/components/ui/ToolMenu";
 import { cn } from "@/libs/cn";
-import { isHttpsUrl, normalizeEditorDoc, type RichDoc } from "@/libs/rich-document";
+import { imageIdsOf, isHttpsUrl, isTextColor, normalizeEditorDoc, TEXT_COLOR_CLASS, TEXT_COLOR_LABEL, TEXT_COLORS, type RichDoc, type TextColor } from "@/libs/rich-document";
 
 export interface RichTextEditorProps {
   /** The document to start from (the editor is not controlled after that). */
@@ -15,6 +16,7 @@ export interface RichTextEditorProps {
   onChange: (doc: RichDoc) => void;
   /** Accessible name of the writing area. */
   label: string;
+  placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
   /** With it, the toolbar shows an image button; it uploads the file as an inline attachment and returns its id (T126). */
@@ -26,6 +28,8 @@ export interface RichTextEditorProps {
   onReady?: (editor: Editor) => void;
 }
 
+export const PASTE_NOTICE = "Some pasted formatting is not allowed here and was removed. Your text was kept.";
+
 /** A link keeps only its address: no `target`, `rel` or `class` is stored (D-047); the view adds `rel` and `target` when it renders. */
 const HttpsLink = Link.extend({
   addAttributes() {
@@ -33,7 +37,27 @@ const HttpsLink = Link.extend({
   },
 });
 
-/** An image is an attachment id, never an address (D-048). In the editor it shows as a labelled block; the reader view loads the file. */
+/** A text colour is one of eight palette keys (D-091). Pasted colours of other pages are not read. */
+const TextColorMark = Mark.create({
+  name: "textColor",
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-color"),
+        renderHTML: (attrs: Record<string, unknown>) => (isTextColor(attrs.color) ? { "data-color": attrs.color, class: TEXT_COLOR_CLASS[attrs.color] } : {}),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-color]", getAttrs: (el) => (isTextColor((el as HTMLElement).getAttribute("data-color")) ? null : false) }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0];
+  },
+});
+
+/** An image is an attachment id, never an address (D-048). In the editor it shows as a labelled block; the previews load the file. */
 const AttachmentImage = Image.extend({
   addAttributes() {
     return { attachmentId: { default: null }, alt: { default: null } };
@@ -43,152 +67,302 @@ const AttachmentImage = Image.extend({
   },
   renderHTML({ node }) {
     const alt = node.attrs.alt as string | null;
-    return ["div", { "data-attachment-id": String(node.attrs.attachmentId), "data-alt": alt ?? "", class: "my-2 rounded-lg border border-dashed border-divider px-3 py-2 text-sm text-text-muted" }, `Image ${String(node.attrs.attachmentId)}${alt ? `: ${alt}` : ""}`];
+    return ["div", { "data-attachment-id": String(node.attrs.attachmentId), "data-alt": alt ?? "", class: "rounded-lg border border-dashed border-border-subtle px-3 py-2 text-sm text-text-muted" }, `Image ${String(node.attrs.attachmentId)}${alt ? `: ${alt}` : ""}`];
   },
 });
 
-function ToolButton({ label, active, onClick, disabled, children }: { label: string; active?: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+const NOT_ALLOWED = "table, iframe, script, style, video, audio, img, pre, code, blockquote, h4, h5, h6, input, button, form, font";
+
+/**
+ * What pasted HTML loses: the editor's schema keeps only the allowed elements by itself; this finds out whether anything will be dropped, so
+ * the writer is told, and removes images that belong to another activity (their ids would be refused on save).
+ */
+export function cleanPastedHtml(html: string, ownImageIds: ReadonlySet<string>): { html: string; removed: boolean } {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  let removed = parsed.body.querySelector(NOT_ALLOWED) !== null;
+  parsed.body.querySelectorAll("a[href]").forEach((a) => {
+    if (!isHttpsUrl(a.getAttribute("href"))) removed = true;
+  });
+  parsed.body.querySelectorAll("[data-attachment-id]").forEach((el) => {
+    if (!ownImageIds.has(el.getAttribute("data-attachment-id") ?? "")) {
+      el.remove();
+      removed = true;
+    }
+  });
+  return { html: parsed.body.innerHTML, removed };
+}
+
+const EDITOR_CLASS =
+  "min-h-60 space-y-2 p-4 text-[15px] leading-relaxed text-text outline-none break-words [&_p]:min-h-[1.5em] [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-heading [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-heading [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-heading [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary [&_a]:underline [&_hr]:my-3 [&_hr]:border-divider";
+
+function Toggle({ label, shortcut, active, onClick, disabled, children }: { label: string; shortcut: string; active: boolean; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={active ?? false}
-      title={label}
-      disabled={disabled}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      className={cn("min-h-9 min-w-9 rounded-md border px-2 text-sm font-semibold transition-colors disabled:opacity-50", active ? "border-primary bg-primary/10 text-primary" : "border-divider text-text hover:bg-skeleton/60")}
-    >
+    <button type="button" aria-label={label} aria-pressed={active} title={`${label} (${shortcut.replace("Ctrl", "Ctrl/Cmd")})`} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick} className={cn(TOOL_CLASS, active && "bg-info-surface text-primary")}>
       {children}
     </button>
   );
 }
 
+const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border-subtle" />;
+
+function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const [href, setHref] = useState(() => (editor.getAttributes("link").href as string | undefined) ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+
+  function apply(event: FormEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const url = href.trim();
+    if (!isHttpsUrl(url)) {
+      setError("Use a full address that starts with https://");
+      return;
+    }
+    const chain = editor.chain().focus().extendMarkRange("link");
+    // with nothing selected and no link under the cursor, the address itself becomes the linked text
+    if (editor.state.selection.empty && !editor.isActive("link")) chain.insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
+    else chain.setLink({ href: url }).run();
+    onClose();
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Insert link"
+      className="absolute left-2 right-2 top-full z-20 mt-1 max-w-md rounded-lg border border-border-subtle bg-surface p-3 shadow-card"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onClose();
+          editor.commands.focus();
+        }
+        if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") apply(e);
+      }}
+    >
+      <label htmlFor={id} className="text-xs font-medium text-text-muted">
+        Link address (https only)
+      </label>
+      <input id={id} autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://" aria-invalid={error ? true : undefined} className="mt-1 h-9 w-full rounded-md border border-border-subtle bg-surface px-2 text-sm text-text" />
+      {error ? (
+        <p role="alert" className="mt-1 text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-2 flex justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            editor.chain().focus().extendMarkRange("link").unsetLink().run();
+            onClose();
+          }}
+        >
+          Remove
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={apply}>
+          Apply
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * The writing area of a description or an announcement (spec 007 D-046, D-076): headings 2 and 3, bold, italic, bullet and numbered lists,
- * https links and inline images. Loaded only on the pages that edit (next/dynamic in `RichTextEditor`). StarterKit is cut down to the allowlist:
- * link and underline (Tiptap 3 adds both), code block, quote, strike, code and rule are off. The document it reports has only allowed attributes.
+ * The writing area of a description or an announcement (spec 007 D-046, D-091, D-092): one box with a compact toolbar over a white canvas.
+ * Text style (paragraph, headings 1 to 3), bold, italic, underline, strikethrough, one of eight text colours, lists, https links, inline
+ * images, horizontal rule and line break: exactly what the server accepts. It is a separate chunk, loaded only where something is written
+ * (`RichTextEditor`). The document it reports has only allowed attributes.
  */
-export default function RichTextEditorImpl({ value, onChange, label, disabled, invalid, onUploadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
+export default function RichTextEditorImpl({ value, onChange, label, placeholder = "Type your description here...", disabled, invalid, onUploadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false);
-  const [href, setHref] = useState("");
-  const [linkError, setLinkError] = useState<string | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const linkId = useId();
 
   const editor = useEditor({
     immediatelyRender: false,
+    shouldRerenderOnTransaction: true,
     editable: !disabled,
     content: value ?? undefined,
     extensions: [
-      StarterKit.configure({ link: false, underline: false, codeBlock: false, blockquote: false, strike: false, code: false, horizontalRule: false, trailingNode: false, heading: { levels: [2, 3] } }),
+      StarterKit.configure({ link: false, codeBlock: false, blockquote: false, code: false, trailingNode: false, heading: { levels: [1, 2, 3] } }),
       HttpsLink.configure({ openOnClick: false, autolink: false, linkOnPaste: false, protocols: ["https"], isAllowedUri: (url) => isHttpsUrl(url) }),
+      TextColorMark,
       AttachmentImage,
     ],
-    editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": label, ...(invalid ? { "aria-invalid": "true" } : {}), class: "min-h-40 px-3 py-3 outline-none text-[15px] leading-relaxed text-text" } },
+    editorProps: {
+      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-placeholder": placeholder, ...(invalid ? { "aria-invalid": "true" } : {}), class: EDITOR_CLASS },
+      handleKeyDown: (_view, event) => {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          setLinkOpen(true);
+          return true;
+        }
+        return false;
+      },
+      transformPastedHTML: (html, view) => {
+        const own = new Set<string>();
+        view.state.doc.descendants((node) => {
+          if (node.type.name === "image") own.add(String(node.attrs.attachmentId));
+        });
+        for (const id of imageIdsOf(value)) own.add(id);
+        const out = cleanPastedHtml(html, own);
+        setNotice(out.removed ? PASTE_NOTICE : null);
+        return out.html;
+      },
+    },
     onUpdate: ({ editor: e }) => onChange(normalizeEditorDoc(e.getJSON() as RichDoc)),
     onCreate: ({ editor: e }) => onReady?.(e),
   });
 
-  if (!editor) return <div aria-busy="true" className="min-h-40 rounded-lg border border-divider" />;
+  if (!editor) return <div aria-busy="true" aria-label={`Loading ${label}`} className="min-h-72 rounded-lg border border-border-subtle bg-surface" />;
 
   const atCap = maxImages !== undefined && imageCount >= maxImages;
-
-  function applyLink(event: FormEvent) {
-    event.preventDefault();
-    if (href.trim() === "") {
-      editor?.chain().focus().extendMarkRange("link").unsetLink().run();
-      setLinkOpen(false);
-      setLinkError(null);
-      return;
-    }
-    if (!isHttpsUrl(href.trim())) {
-      setLinkError("Use a full address that starts with https://");
-      return;
-    }
-    editor?.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
-    setLinkOpen(false);
-    setLinkError(null);
-    setHref("");
-  }
+  const level = ([1, 2, 3] as const).find((l) => editor.isActive("heading", { level: l }));
+  const style = level ? `Heading ${level}` : "Paragraph";
+  const color = editor.getAttributes("textColor").color as TextColor | undefined;
+  const run = () => editor.chain().focus();
 
   async function pickImage(file: File | undefined) {
     if (!file || !onUploadImage || uploading) return;
-    setImageError(null);
+    setNotice(null);
     setUploading(true);
     try {
       const out = await onUploadImage(file);
       editor?.chain().focus().insertContent({ type: "image", attrs: { attachmentId: out.attachmentId, alt: out.alt ?? null } }).run();
     } catch (error) {
-      setImageError(error instanceof Error && error.message ? error.message : "The image could not be added.");
+      setNotice(error instanceof Error && error.message ? error.message : "The image could not be added.");
     } finally {
       setUploading(false);
     }
   }
 
   return (
-    <div className={cn("rounded-lg border bg-surface", invalid ? "border-danger" : "border-divider")}>
-      <div role="toolbar" aria-label={`${label} formatting`} className="flex flex-wrap items-center gap-1.5 border-b border-divider p-2">
-        <ToolButton label="Heading 2" active={editor.isActive("heading", { level: 2 })} disabled={disabled} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</ToolButton>
-        <ToolButton label="Heading 3" active={editor.isActive("heading", { level: 3 })} disabled={disabled} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</ToolButton>
-        <ToolButton label="Bold" active={editor.isActive("bold")} disabled={disabled} onClick={() => editor.chain().focus().toggleBold().run()}>B</ToolButton>
-        <ToolButton label="Italic" active={editor.isActive("italic")} disabled={disabled} onClick={() => editor.chain().focus().toggleItalic().run()}><em>I</em></ToolButton>
-        <ToolButton label="Bullet list" active={editor.isActive("bulletList")} disabled={disabled} onClick={() => editor.chain().focus().toggleBulletList().run()}>• List</ToolButton>
-        <ToolButton label="Numbered list" active={editor.isActive("orderedList")} disabled={disabled} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1. List</ToolButton>
-        <ToolButton
-          label="Link"
-          active={editor.isActive("link")}
-          disabled={disabled}
-          onClick={() => {
-            setHref((editor.getAttributes("link").href as string | undefined) ?? "");
-            setLinkError(null);
-            setLinkOpen((open) => !open);
-          }}
-        >
-          Link
-        </ToolButton>
-        {onUploadImage ? (
-          <>
-            <label className={cn("inline-flex min-h-9 cursor-pointer items-center rounded-md border border-divider px-2 text-sm font-semibold text-text hover:bg-skeleton/60", (disabled || atCap || uploading) && "pointer-events-none opacity-50")}>
-              {uploading ? "Adding…" : "Image"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                aria-label="Add an image"
-                disabled={disabled || atCap || uploading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  void pickImage(file);
-                }}
-              />
-            </label>
-            {maxImages !== undefined ? (
-              <span className="text-xs text-text-muted" data-testid="image-count">
-                {imageCount} of {maxImages} images
+    <div className={cn("rounded-lg border bg-surface focus-within:ring-2 focus-within:ring-focus-ring", invalid ? "border-danger" : "border-border-subtle")}>
+      <div className="relative">
+        <div role="toolbar" aria-label={`${label} formatting`} className="flex min-h-9 flex-wrap items-center gap-0.5 border-b border-border-subtle px-1.5 py-0.5">
+          <ToolMenu
+            label={`Text style: ${style}`}
+            tooltip={`Text style: ${style} (headings: Ctrl/Cmd+Alt+1, 2, 3; paragraph: Ctrl/Cmd+Alt+0)`}
+            disabled={disabled}
+            active={Boolean(level)}
+            trigger={
+              <span className="flex items-baseline gap-1">
+                <span className="font-semibold">Aa</span>
+                <span className="text-xs text-text-muted">{level ? `H${level}` : "Paragraph"}</span>
               </span>
-            ) : null}
-          </>
-        ) : null}
+            }
+            items={[
+              { key: "p", label: "Paragraph", shortcut: "Ctrl+Alt+0", checked: !level, onSelect: () => run().setParagraph().run() },
+              ...([1, 2, 3] as const).map((l) => ({ key: `h${l}`, label: `Heading ${l}`, shortcut: `Ctrl+Alt+${l}`, checked: level === l, onSelect: () => run().setHeading({ level: l }).run() })),
+            ]}
+          />
+          <Divider />
+          <Toggle label="Bold" shortcut="Ctrl+B" active={editor.isActive("bold")} disabled={disabled} onClick={() => run().toggleBold().run()}>
+            <span className="font-bold">B</span>
+          </Toggle>
+          <Toggle label="Italic" shortcut="Ctrl+I" active={editor.isActive("italic")} disabled={disabled} onClick={() => run().toggleItalic().run()}>
+            <span className="font-serif italic">I</span>
+          </Toggle>
+          <Divider />
+          <ToolMenu
+            label="More formatting"
+            disabled={disabled}
+            active={editor.isActive("underline") || editor.isActive("strike")}
+            trigger={<span aria-hidden="true">…</span>}
+            items={[
+              { key: "underline", label: "Underline", shortcut: "Ctrl+U", checked: editor.isActive("underline"), className: "underline", onSelect: () => run().toggleUnderline().run() },
+              { key: "strike", label: "Strikethrough", shortcut: "Ctrl+Shift+S", checked: editor.isActive("strike"), className: "line-through", onSelect: () => run().toggleStrike().run() },
+            ]}
+          />
+          <Divider />
+          <ToolMenu
+            label={`Text color: ${color ? TEXT_COLOR_LABEL[color] : "Default"}`}
+            disabled={disabled}
+            active={Boolean(color)}
+            trigger={
+              <span className="flex flex-col items-center leading-none">
+                <span className={cn("font-semibold", color && TEXT_COLOR_CLASS[color])}>A</span>
+                <span aria-hidden="true" className={cn("mt-0.5 h-1 w-4 rounded-sm bg-current", color ? TEXT_COLOR_CLASS[color] : "text-text")} />
+              </span>
+            }
+            items={[
+              { key: "default", label: "Default color", checked: !color, onSelect: () => run().unsetMark("textColor").run() },
+              ...TEXT_COLORS.map((c) => ({
+                key: c,
+                label: TEXT_COLOR_LABEL[c],
+                checked: color === c,
+                adornment: <span aria-hidden="true" className={cn("size-3 rounded-full bg-current", TEXT_COLOR_CLASS[c])} />,
+                onSelect: () => run().setMark("textColor", { color: c }).run(),
+              })),
+            ]}
+          />
+          <Divider />
+          <ToolMenu
+            label="Lists"
+            disabled={disabled}
+            active={editor.isActive("bulletList") || editor.isActive("orderedList")}
+            trigger={<span aria-hidden="true">☰</span>}
+            items={[
+              { key: "bullet", label: "Bulleted list", shortcut: "Ctrl+Shift+8", checked: editor.isActive("bulletList"), onSelect: () => run().toggleBulletList().run() },
+              { key: "ordered", label: "Numbered list", shortcut: "Ctrl+Shift+7", checked: editor.isActive("orderedList"), onSelect: () => run().toggleOrderedList().run() },
+            ]}
+          />
+          <Divider />
+          <Toggle label="Insert link" shortcut="Ctrl+K" active={editor.isActive("link")} disabled={disabled} onClick={() => setLinkOpen((open) => !open)}>
+            <span aria-hidden="true">🔗</span>
+          </Toggle>
+          {onUploadImage ? (
+            <>
+              <Divider />
+              <label title="Insert image (PNG, JPEG or WEBP)" className={cn(TOOL_CLASS, "cursor-pointer focus-within:outline-2 focus-within:outline-focus-ring", (disabled || atCap || uploading) && "pointer-events-none opacity-50")}>
+                <span aria-hidden="true">{uploading ? "…" : "🖼"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  aria-label="Insert image"
+                  disabled={disabled || atCap || uploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    void pickImage(file);
+                  }}
+                />
+              </label>
+              {maxImages !== undefined ? (
+                <span className="px-1 text-xs text-text-muted" data-testid="image-count">
+                  {imageCount} of {maxImages} images
+                </span>
+              ) : null}
+            </>
+          ) : null}
+          <Divider />
+          <ToolMenu
+            label="Insert more"
+            disabled={disabled}
+            trigger={<span aria-hidden="true">+</span>}
+            items={[
+              { key: "rule", label: "Horizontal rule", onSelect: () => run().setHorizontalRule().run() },
+              { key: "break", label: "Line break", shortcut: "Shift+Enter", onSelect: () => run().setHardBreak().run() },
+            ]}
+          />
+        </div>
+        {linkOpen ? <LinkPopover editor={editor} onClose={() => setLinkOpen(false)} /> : null}
       </div>
-      {linkOpen ? (
-        <form onSubmit={applyLink} noValidate className="flex flex-wrap items-start gap-2 border-b border-divider p-2" aria-label="Add a link">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={linkId} className="text-xs font-medium text-text-muted">
-              Link address (https only)
-            </label>
-            <input id={linkId} value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://" className="min-h-9 rounded-md border border-divider bg-surface px-2 text-sm text-text" aria-invalid={linkError ? true : undefined} />
-            {linkError ? <p role="alert" className="text-xs text-danger">{linkError}</p> : null}
-          </div>
-          <Button type="submit" size="sm" variant="outline" className="mt-5">
-            Apply
-          </Button>
-        </form>
+      {notice ? (
+        <p role="alert" className="border-b border-border-subtle px-4 py-2 text-sm text-danger">
+          {notice}
+        </p>
       ) : null}
-      {imageError ? <p role="alert" className="border-b border-divider px-3 py-2 text-sm text-danger">{imageError}</p> : null}
-      <EditorContent editor={editor} />
+      <div className="relative">
+        {editor.isEmpty ? (
+          <p aria-hidden="true" data-testid="editor-placeholder" className="pointer-events-none absolute left-4 top-4 text-[15px] leading-relaxed text-text-muted">
+            {placeholder}
+          </p>
+        ) : null}
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }

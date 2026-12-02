@@ -134,6 +134,15 @@ $m = @{ Authorization = "Bearer $(tok 'manager@example.com')" }
 Invoke-RestMethod -Method Post "$base/manager/activities" -Headers $m -ContentType 'application/json' -Body '{"title":"x","organizationId":"5","descriptionDoc":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"x","marks":[{"type":"link","attrs":{"href":"javascript:alert(1)"}}]}]}]}}'
 ```
 
-### 8.8 Record
+### 8.8 Editor and previews (T146; run with 8.2)
+
+1. Create activity: the description is one white box with one toolbar; compare with the reference screenshot (height, dividers, padding, muted placeholder, focus ring).
+2. Each menu opens under its button and is not cut off, also at phone width. Colours are readable.
+3. Shortcuts in a real browser: Ctrl+B, Ctrl+I, Ctrl+K (must not jump to the address bar), Ctrl+Alt+1/2/3 (check with the Vietnamese keyboard layout, where Ctrl+Alt can act as AltGr).
+4. Paste from Word and from a web page with a table: the notice shows and the text stays.
+5. Before saving, add an image: a draft is saved, the image counts, "Save draft" keeps everything.
+6. "Preview description", "Preview page" (with images and an uploaded file), "Source" and "Copy source"; the network tab shows only image requests.
+
+### 8.9 Record
 
 Write in `pr-notes.md`: the date, each step passed or failed, the SC-001 and SC-010 times. If everything passes, tick T094, T132, T070 and T129 in `tasks.md`. Only then is the push gate open. Put `src/client/.env.local` back to `mock` if you want the mock again.

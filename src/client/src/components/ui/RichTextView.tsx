@@ -2,15 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
-import { isHttpsUrl, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
+import { isHttpsUrl, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
 
 /** Loads the bytes of an inline image by attachment id. The caller picks the manager or the student path; both go through `api.blob` with the token (D-074). */
 export type ImageLoader = (attachmentId: string) => Promise<Blob>;
 
 type Props = {
   doc: RichDoc | null | undefined;
-  /** Without it, or when it fails, an image shows the "image removed" placeholder. */
+  /** Without it, or when it fails, an image shows a placeholder. */
   loadImage?: ImageLoader;
+  /** What the placeholder says when an image cannot be shown. A preview of unsaved work says "Image not saved yet". */
+  missingImageLabel?: string;
+  /** For the HTML source: an image is an inert element carrying its attachment id, with no address and nothing fetched. */
+  imagesAsReference?: boolean;
   className?: string;
 };
 
@@ -20,7 +24,7 @@ type ImageState = { id: string; status: "loading" } | { id: string; status: "rea
  * An inline image. The file is fetched with the bearer token and shown through a blob URL; the URL is revoked when the image unmounts or its id
  * changes (D-074). A missing, deleted or failing image is a visible placeholder, never a broken icon.
  */
-function RichImage({ attachmentId, alt, loadImage }: { attachmentId: string; alt?: string; loadImage?: ImageLoader }) {
+function RichImage({ attachmentId, alt, loadImage, missingImageLabel = "Image removed" }: { attachmentId: string; alt?: string; loadImage?: ImageLoader; missingImageLabel?: string }) {
   const [state, setState] = useState<ImageState>({ id: attachmentId, status: "loading" });
   useEffect(() => {
     let active = true;
@@ -45,8 +49,8 @@ function RichImage({ attachmentId, alt, loadImage }: { attachmentId: string; alt
     return <img src={current.url} alt={alt ?? ""} className="my-3 max-h-96 max-w-full rounded-lg border border-divider" />;
   }
   return (
-    <div role="img" aria-label={current.status === "loading" ? "Loading image" : "Image removed"} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
-      {current.status === "loading" ? "Loading image…" : "Image removed"}
+    <div role="img" aria-label={current.status === "loading" ? "Loading image" : missingImageLabel} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
+      {current.status === "loading" ? "Loading image…" : missingImageLabel}
     </div>
   );
 }
@@ -55,6 +59,15 @@ function withMarks(text: string, marks: RichMark[] | undefined, key: string): Re
   let out: ReactNode = text;
   for (const mark of marks ?? []) {
     if (mark.type === "bold") out = <strong key={key}>{out}</strong>;
+    else if (mark.type === "underline") out = <u key={key}>{out}</u>;
+    else if (mark.type === "strike") out = <s key={key}>{out}</s>;
+    else if (mark.type === "textColor" && isTextColor(mark.attrs?.color)) {
+      out = (
+        <span key={key} data-color={mark.attrs!.color} className={TEXT_COLOR_CLASS[mark.attrs!.color as keyof typeof TEXT_COLOR_CLASS]}>
+          {out}
+        </span>
+      );
+    }
     else if (mark.type === "italic") out = <em key={key}>{out}</em>;
     else if (mark.type === "link" && isHttpsUrl(mark.attrs?.href)) {
       out = (
@@ -80,7 +93,9 @@ function Inline({ nodes, prefix }: { nodes: RichNode[] | undefined; prefix: stri
   );
 }
 
-function Blocks({ nodes, prefix, loadImage }: { nodes: RichNode[] | undefined; prefix: string; loadImage?: ImageLoader }) {
+type BlockOptions = { loadImage?: ImageLoader; missingImageLabel?: string; imagesAsReference?: boolean };
+
+function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; prefix: string; options: BlockOptions }) {
   return (
     <>
       {(nodes ?? []).map((n, i) => {
@@ -88,20 +103,28 @@ function Blocks({ nodes, prefix, loadImage }: { nodes: RichNode[] | undefined; p
         switch (n.type) {
           case "paragraph":
             return (n.content ?? []).length === 0 ? <p key={key} className="min-h-[1.5em]" /> : <p key={key}><Inline nodes={n.content} prefix={key} /></p>;
-          case "heading":
-            return n.attrs?.level === 2 ? (
-              <h3 key={key} className="mt-4 text-lg font-semibold text-heading"><Inline nodes={n.content} prefix={key} /></h3>
-            ) : (
-              <h4 key={key} className="mt-3 text-base font-semibold text-heading"><Inline nodes={n.content} prefix={key} /></h4>
-            );
+          case "heading": {
+            // the page title is the h1, so a heading of level 1 in a description is an h2, and so on down
+            const content = <Inline nodes={n.content} prefix={key} />;
+            if (n.attrs?.level === 1) return <h2 key={key} className="mt-5 text-xl font-semibold text-heading">{content}</h2>;
+            if (n.attrs?.level === 2) return <h3 key={key} className="mt-4 text-lg font-semibold text-heading">{content}</h3>;
+            return <h4 key={key} className="mt-3 text-base font-semibold text-heading">{content}</h4>;
+          }
+          case "horizontalRule":
+            return <hr key={key} className="border-divider" />;
           case "bulletList":
-            return <ul key={key} className="list-disc space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} loadImage={loadImage} /></ul>;
+            return <ul key={key} className="list-disc space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} options={options} /></ul>;
           case "orderedList":
-            return <ol key={key} start={n.attrs?.start} className="list-decimal space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} loadImage={loadImage} /></ol>;
+            return <ol key={key} start={n.attrs?.start} className="list-decimal space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} options={options} /></ol>;
           case "listItem":
-            return <li key={key}><Blocks nodes={n.content} prefix={key} loadImage={loadImage} /></li>;
+            return <li key={key}><Blocks nodes={n.content} prefix={key} options={options} /></li>;
           case "image":
-            return n.attrs?.attachmentId ? <RichImage key={key} attachmentId={n.attrs.attachmentId} alt={n.attrs.alt} loadImage={loadImage} /> : null;
+            if (!n.attrs?.attachmentId) return null;
+            if (options.imagesAsReference) {
+              // eslint-disable-next-line @next/next/no-img-element -- source view only: an inert element without an address
+              return <img key={key} data-attachment-id={n.attrs.attachmentId} alt={n.attrs.alt ?? ""} />;
+            }
+            return <RichImage key={key} attachmentId={n.attrs.attachmentId} alt={n.attrs.alt} loadImage={options.loadImage} missingImageLabel={options.missingImageLabel} />;
           default:
             return null;
         }
@@ -116,11 +139,11 @@ function Blocks({ nodes, prefix, loadImage }: { nodes: RichNode[] | undefined; p
  * whatever the document stores, shows only https links, and shows an image through the loader or a placeholder. The student pages of the
  * landing and registration group use this same component (D-078).
  */
-export function RichTextView({ doc, loadImage, className }: Props) {
+export function RichTextView({ doc, loadImage, missingImageLabel, imagesAsReference, className }: Props) {
   if (!doc || doc.content.length === 0) return null;
   return (
     <div data-testid="rich-text" className={cn("flex flex-col gap-3 text-[15px] leading-relaxed text-text break-words", className)}>
-      <Blocks nodes={doc.content} prefix="n" loadImage={loadImage} />
+      <Blocks nodes={doc.content} prefix="n" options={{ loadImage, missingImageLabel, imagesAsReference }} />
     </div>
   );
 }

@@ -39,6 +39,7 @@
 | 2026-12-02 | Analyze re-run fix N5: Checklist note records the open [NEEDS INPUT] marker of D-075 in the spec assumptions. | D-075 | checklists/requirements.md (Notes) | None | 399e69f |
 | 2026-12-02 | Final analyze fix U2: Provisional parent mapping (from the pending spreadsheet activity-parent-mapping.xlsx) written into the table; T078 unblocked; follow-up task T136 added. | D-082 | data-model.md (Seed organization parents); spec.md (Assumptions); tasks.md (T078, T136, Dependencies); pr-notes.md; decisions.md (D-082, D-075 heading marked) | T078 unblocked; T136 added (post-merge) | 08a94e9 |
 | 2026-12-02 | Final analyze fix A2: The "Organization managers" admin screen shows each organization's parent as read-only. | D-083 | spec.md (FR-008); plan.md (overlap row); tasks.md (T095, T101); contracts/manager-api.md; decisions.md (D-083) | T095, T101 changed | 08a94e9 |
+| 2026-12-02 | Refined rich-text editor and previews: underline, strikethrough, eight text colours, heading 1 and horizontal rule allowed; description and page previews; read-only HTML source; the first image saves a draft. | D-091 to D-095 | spec.md (Change Log; Edge Cases; FR-021 changed; FR-028, FR-029 added); decisions.md; plan.md; tasks.md; samples/rich-doc-cases.json | T137 to T146 added and done; browser checks join the walk-through | commit "feat(manager): refine rich text editor and add previews" |
 
 ## Overview
 
@@ -168,7 +169,7 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 - A cell that starts with `=`, `+`, `-` or `@` in a CSV export is written as text so a spreadsheet does not run it.
 - Vietnamese names, titles and filters appear correctly in both the CSV and the PDF.
 
-- Rich text with a script tag, an unknown node, a heading of level 1 or 4, an http or javascript link, or an external image is refused as a whole; the typed text stays in the form (FR-021 to FR-023).
+- Rich text with a script tag, an unknown node, a heading of level 4, a colour outside the palette, an http or javascript link, or an external image is refused as a whole; the typed text stays in the form (FR-021 to FR-023).
 - An upload renamed from `.exe` to `.pdf`, a file over 10 MB, an 11th downloadable file, a 21st inline image, or a declared type that disagrees with the content is refused with the reason (FR-024).
 - An upload or delete on a Completed or Cancelled activity is refused (FR-025). Deleting an inline image that a published description or an announcement uses is refused (FR-025).
 - An eligible student opens a published activity whose description has an inline image: the image shows, and it is not in the downloadable list (FR-026, FR-027).
@@ -208,13 +209,15 @@ A manager opens **Activity Reports**, chooses a scope (one of their activities, 
 
 **Rich content and attachments (UC-18, UC-19)**
 
-- **FR-021**: The activity description and the announcement message MUST be stored as a structured rich-text document limited to paragraphs, headings of levels 2 and 3, bold, italic, bullet and numbered lists, links and images (format in D-046). A document with anything else MUST be refused as a whole with the position named; nothing is stored partially or silently cleaned. A plain-text copy is kept for notices, search and import.
+- **FR-021**: The activity description and the announcement message MUST be stored as a structured rich-text document limited to paragraphs, headings of levels 1 to 3, bold, italic, underline, strikethrough, a text colour from a fixed palette of eight, bullet and numbered lists, links, images, horizontal rules and line breaks (format in D-046, D-091, D-092). A document with anything else MUST be refused as a whole with the position named; nothing is stored partially or silently cleaned. A plain-text copy is kept for notices, search and import.
 - **FR-022**: Links MUST use https; any other scheme (http, javascript, data, relative) MUST be refused. Links open in a new tab without giving the target page access to the opener (D-047).
 - **FR-023**: Images in rich text MUST reference an attachment of the same activity; external image addresses MUST be refused. Manager and student views MUST render the document with the same read-only renderer and MUST NOT insert raw HTML. An image whose attachment was deleted shows a placeholder (D-048).
 - **FR-024**: While the activity is Draft, Published or Ongoing (D-077), a manager with write access MUST be able to upload attachments to it: PDF, PNG, JPEG or WEBP only, at most 10 MB each; at most 10 downloadable files and, counted separately, 20 inline images per activity (D-063). The type MUST be decided from the file content and agree with the declared type; the file name extension is not trusted. A refused file names the reason (type, size, count).
 - **FR-025**: Attachments MUST be stored outside any publicly served location. Deleting an attachment MUST be a soft delete; upload and delete MUST write audit entries; a deleted attachment is never served (D-051). Attachments of Completed and Cancelled activities are read-only, and file changes send no notices in this release (D-077). Deleting an inline image used by the description of a Published, Ongoing or Completed activity, or by an announcement, MUST be refused and say where it is used (D-079).
 - **FR-026**: A student MUST be able to download an attachment only when the activity is visible to students and the student is eligible (the same rule as the detail page, D-052); otherwise the answer MUST not reveal that the file or a draft exists. The file MUST be sent as a download with its original name, the browser told not to guess its type, and not cached by shared caches. Managers in scope can open attachments in any status. Inline images are served to students under the same rule, so they show in the student view, but are not listed as downloadable files (D-073).
 - **FR-027**: Images used inside rich text MUST be marked inline and listed apart from the downloadable files on the manager and student pages.
+- **FR-028**: The description editor MUST be one component with one toolbar offering only what FR-021 accepts, show the state of the selection, work with the keyboard, and keep the typed text when a paste is stripped or a link is refused. On the create form the first image MUST save a draft (D-094).
+- **FR-029**: A manager MUST be able to preview the unsaved description, the whole activity page as a student would read it, and the read-only HTML source, without anything being saved, sent or audited (D-093, D-095).
 
 **UC-19 Announcements**
 

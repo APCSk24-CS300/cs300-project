@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -10,8 +10,6 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { RichTextEditor } from "@/components/ui/RichTextEditor";
-import { RichTextView } from "@/components/ui/RichTextView";
 import { Select } from "@/components/ui/Select";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { UnsavedChangesDialog } from "@/components/ui/UnsavedChangesDialog";
@@ -19,6 +17,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
+import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
 import {
@@ -26,7 +25,7 @@ import {
 } from "@/features/manager-activities/mappers/activity-form";
 import { organizationOptionLabel, vnDateTime } from "@/features/manager-activities/mappers/format";
 import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
-import { ACCESS_LABEL, TOPIC_LABEL, type AccessMode, type ActivityTopic, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
+import { ACCESS_LABEL, TOPIC_LABEL, type AccessMode, type ActivityAttachment, type ActivityTopic, type VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 
 type Props = {
   /** Absent when creating. */
@@ -36,6 +35,8 @@ type Props = {
   onSaved: (saved: VersionedActivity, created: boolean) => void;
   /** Reload the latest copy after a conflict (UC-18 A10). */
   onReload?: () => void;
+  /** The files as last listed in the Files tab, when newer than the ones read with the activity. */
+  files?: ActivityAttachment[];
 };
 
 type Banner = { kind: "error" | "warning"; text: string; reload?: boolean } | null;
@@ -53,13 +54,30 @@ function fieldOf(path: string): string {
  * shown next to the fields, every typed value is kept on any failure, the button is disabled while a save is pending, and a lowered
  * capacity below the confirmed count asks for confirmation before it is applied.
  */
-export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: Props) {
+export function ActivityForm({ activity, readOnly = false, onSaved, onReload, files }: Props) {
   const lookups = useActivityLookups();
   const [banner, setBanner] = useState<Banner>(null);
   const [ask, setAsk] = useState<{ confirmedCount: number; excessCount: number; values: ActivityFormValues } | null>(null);
   const [pending, setPending] = useState(false);
   const editing = Boolean(activity);
-  const images = useInlineImages(activity?.activity.activityId, activity?.activity.inlineImages?.length ?? 0);
+  // On the create form the first image saves a draft (D-094); from then on the form writes to that draft.
+  const [autoDraft, setAutoDraft] = useState<VersionedActivity | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const current = activity ?? autoDraft ?? undefined;
+  const draftValues = useRef<(() => { title: string; organizationId: string }) | null>(null);
+  const createDraft = useCallback(async () => {
+    const { title, organizationId } = draftValues.current!();
+    if (!title || !organizationId) throw new Error("Add a title and choose the organization first. The first image saves the activity as a draft.");
+    setDrafting(true);
+    try {
+      const saved = await managerActivityService.create({ title, organizationId } as Parameters<typeof managerActivityService.create>[0]);
+      setAutoDraft(saved);
+      return saved.activity.activityId;
+    } finally {
+      setDrafting(false);
+    }
+  }, []);
+  const images = useInlineImages(current?.activity.activityId, activity?.activity.inlineImages?.length ?? 0, activity ? undefined : createDraft);
 
   const form = useForm<ActivityFormValues>({
     defaultValues: activity ? toFormValues(activity.activity) : emptyForm(),
@@ -67,6 +85,9 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
   });
   const { register, control, handleSubmit, setError, setValue, getValues, reset, formState: { errors, isDirty } } = form;
   const guard = useUnsavedChangesGuard(isDirty && !readOnly);
+  useEffect(() => {
+    draftValues.current = () => ({ title: getValues("title").trim(), organizationId: getValues("organizationId") });
+  }, [getValues]);
   const knownOrganizations = lookups.data?.organizations;
   // A manager of one organization does not have to choose it.
   useEffect(() => {
@@ -77,12 +98,12 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
   const sessionCount = useWatch({ control, name: "sessions" }).length;
 
   async function save(values: ActivityFormValues, confirmCapacityReduction = false) {
-    if (pending || readOnly) return;
+    if (pending || drafting || readOnly) return;
     setPending(true);
     setBanner(null);
     try {
-      const saved = activity
-        ? await managerActivityService.update(activity.activity.activityId, { ...toPayload(values), ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, activity.version)
+      const saved = current
+        ? await managerActivityService.update(current.activity.activityId, { ...toPayload(values), ...(confirmCapacityReduction ? { confirmCapacityReduction: true } : {}) }, current.version)
         : await managerActivityService.create(toCreateInput(values));
       setAsk(null);
       reset(values); // saved: nothing is unsaved any more, so leaving is not blocked
@@ -136,28 +157,35 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
       <UnsavedChangesDialog open={guard.open} onStay={guard.stay} onLeave={guard.leave} />
       {readOnly ? <Alert variant="info">This activity is shown read-only: you cannot change it.</Alert> : null}
 
-      <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
+      {autoDraft ? (
+        <Alert variant="info">A draft was saved so the image could be uploaded. It stays under Manage Activities even if you leave now; choose Save draft to store the rest.</Alert>
+      ) : null}
+
+      <div className="flex flex-col gap-6">
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Basics</h2>
-          <FormField label="Title" size="comfortable" required error={err("title")}>
-            <TextInput {...register("title")} maxLength={200} />
-          </FormField>
-          <FormField label="Description" size="comfortable" hint={editing ? "Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP." : "Required before the activity is published. Save the draft first to add images."} error={err("descriptionDoc")}>
-            <Controller
-              control={control}
-              name="descriptionDoc"
-              render={({ field }) =>
-                readOnly ? (
-                  field.value ? <RichTextView doc={field.value} loadImage={images.loadImage} /> : <p className="text-sm text-text-muted">No description.</p>
-                ) : (
-                  <RichTextEditor value={field.value} onChange={field.onChange} label="Description" invalid={Boolean(err("descriptionDoc"))} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
-                )
-              }
-            />
-          </FormField>
+          <fieldset disabled={readOnly || pending}>
+            <FormField label="Title" size="comfortable" required error={err("title")}>
+              <TextInput {...register("title")} maxLength={200} />
+            </FormField>
+          </fieldset>
+          <DescriptionField
+            control={control}
+            lookups={lookups.data}
+            readOnly={readOnly}
+            disabled={pending}
+            hint={`Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP.${current ? "" : " The first image saves the activity as a draft."}`}
+            error={err("descriptionDoc")}
+            loadImage={images.loadImage}
+            onUploadImage={images.onUploadImage}
+            imageCount={images.imageCount}
+            maxImages={images.maxImages}
+            files={current ? (files ?? current.activity.files ?? []) : null}
+          />
+          <fieldset disabled={readOnly || pending}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Organization" size="comfortable" required error={err("organizationId")}>
-              <Select {...register("organizationId")} disabled={editing || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: organizationOptionLabel(o) }))} placeholder="Choose" />
+              <Select {...register("organizationId")} disabled={Boolean(current) || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: organizationOptionLabel(o) }))} placeholder="Choose" />
             </FormField>
             <FormField label="Category" size="comfortable" error={err("categoryId")}>
               <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder="Choose" />
@@ -166,7 +194,10 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
               <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: TOPIC_LABEL[v] }))} />
             </FormField>
           </div>
+          </fieldset>
         </SurfaceCard>
+
+        <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <h2 className="text-lg font-semibold text-heading">Semesters and scoring</h2>
@@ -284,11 +315,12 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload }: 
             <TextInput {...register("minAttendedSessions")} inputMode="numeric" className="max-w-40" />
           </FormField>
         </SurfaceCard>
-      </fieldset>
+        </fieldset>
+      </div>
 
       {readOnly ? null : (
         <div className="flex flex-wrap gap-3 border-t border-divider pt-4">
-          <Button type="submit" isLoading={pending} disabled={pending}>
+          <Button type="submit" isLoading={pending} disabled={pending || drafting}>
             {pending ? "Saving…" : editing ? "Save changes" : "Save draft"}
           </Button>
           <Button href="/manager/activities" variant="outline">

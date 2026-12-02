@@ -1,16 +1,32 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useState } from "react";
+import { RenderBoundary } from "@/components/ui/RenderBoundary";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { RichTextEditorProps } from "@/components/ui/RichTextEditorImpl";
 
+const load = () => lazy(() => import("@/components/ui/RichTextEditorImpl"));
+
 /**
- * The rich-text writing area, loaded on demand (next/dynamic) so the Tiptap code is only in the first-load JS of nothing: it is fetched when
- * a page that edits a description or an announcement renders it (D-049, bundle gate T114). Pages that only read use `RichTextView`.
+ * The rich-text writing area, loaded on demand: the Tiptap code is a separate chunk, fetched only when a page that writes a description or an
+ * announcement renders it (D-049). While it loads a placeholder box shows; if it cannot load or render, an error with a retry, never a blank
+ * area. Pages that only read use `RichTextView`.
  */
-export const RichTextEditor = dynamic<RichTextEditorProps>(() => import("@/components/ui/RichTextEditorImpl"), {
-  ssr: false,
-  loading: () => <Skeleton className="h-48 w-full" />,
-});
+export function RichTextEditor(props: RichTextEditorProps) {
+  const [Editor, setEditor] = useState(load);
+  return (
+    <RenderBoundary what="The editor" onRetry={() => setEditor(load)}>
+      <Suspense
+        fallback={
+          <div role="status" aria-label="Loading the editor">
+            <Skeleton className="h-72 w-full" />
+          </div>
+        }
+      >
+        <Editor {...props} />
+      </Suspense>
+    </RenderBoundary>
+  );
+}
 
 export type { RichTextEditorProps };

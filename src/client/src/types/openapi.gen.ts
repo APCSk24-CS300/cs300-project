@@ -2063,7 +2063,7 @@ export interface components {
                 inlineImages: components["schemas"]["ActivityAttachment"][];
             };
         };
-        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
+        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
         RichDocument: {
             /** @enum {string} */
             type: "doc";
@@ -2071,10 +2071,10 @@ export interface components {
         };
         RichNode: {
             /** @enum {string} */
-            type: "paragraph" | "heading" | "bulletList" | "orderedList" | "listItem" | "text" | "hardBreak" | "image";
+            type: "paragraph" | "heading" | "bulletList" | "orderedList" | "listItem" | "text" | "hardBreak" | "image" | "horizontalRule";
             attrs?: {
                 /** @enum {integer} */
-                level?: 2 | 3;
+                level?: 1 | 2 | 3;
                 attachmentId?: string;
                 alt?: string;
                 /** @description First number of an `orderedList` (omitted when it is 1). */
@@ -2084,10 +2084,15 @@ export interface components {
             text?: string;
             marks?: {
                 /** @enum {string} */
-                type: "bold" | "italic" | "link";
+                type: "bold" | "italic" | "link" | "underline" | "strike" | "textColor";
                 attrs?: {
                     /** @description Absolute https URL. */
                     href?: string;
+                    /**
+                     * @description Palette key of a text colour (D-091).
+                     * @enum {string}
+                     */
+                    color?: "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple";
                 };
             }[];
         };

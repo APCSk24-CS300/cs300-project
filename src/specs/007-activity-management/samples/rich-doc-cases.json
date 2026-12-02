@@ -478,7 +478,7 @@
   },
   {
    "name": "heading level 1",
-   "valid": false,
+   "valid": true,
    "doc": {
     "type": "doc",
     "content": [
@@ -496,7 +496,7 @@
      }
     ]
    },
-   "firstPath": "content[0].attrs.level"
+   "plainText": "x"
   },
   {
    "name": "heading level 4",
@@ -584,7 +584,7 @@
   },
   {
    "name": "a horizontal rule",
-   "valid": false,
+   "valid": true,
    "doc": {
     "type": "doc",
     "content": [
@@ -593,7 +593,7 @@
      }
     ]
    },
-   "firstPath": "content[0].type"
+   "plainText": ""
   },
   {
    "name": "a table",
@@ -611,7 +611,7 @@
   },
   {
    "name": "strike",
-   "valid": false,
+   "valid": true,
    "doc": {
     "type": "doc",
     "content": [
@@ -631,11 +631,11 @@
      }
     ]
    },
-   "firstPath": "content[0].content[0].marks[0].type"
+   "plainText": "x"
   },
   {
    "name": "underline",
-   "valid": false,
+   "valid": true,
    "doc": {
     "type": "doc",
     "content": [
@@ -655,7 +655,7 @@
      }
     ]
    },
-   "firstPath": "content[0].content[0].marks[0].type"
+   "plainText": "x"
   },
   {
    "name": "code",
@@ -1614,6 +1614,573 @@
     ]
    },
    "firstPath": ""
+  },
+  {
+   "name": "text colour gray",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "gray"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour red",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "red"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour orange",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "orange"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour amber",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "amber"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour green",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "green"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour teal",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "teal"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour blue",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "blue"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "text colour purple",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "c",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "purple"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "c"
+  },
+  {
+   "name": "all marks together",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "bold"
+         },
+         {
+          "type": "italic"
+         },
+         {
+          "type": "underline"
+         },
+         {
+          "type": "strike"
+         },
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "red"
+          }
+         },
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://example.com"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "x"
+  },
+  {
+   "name": "a rule between two paragraphs",
+   "valid": true,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "a"
+       }
+      ]
+     },
+     {
+      "type": "horizontalRule"
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "b"
+       }
+      ]
+     }
+    ]
+   },
+   "plainText": "a\nb"
+  },
+  {
+   "name": "a free colour value",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "#ff0000"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].attrs.color"
+  },
+  {
+   "name": "an unknown colour key",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "pink"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].attrs.color"
+  },
+  {
+   "name": "a colour without a key",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {}
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].attrs.color"
+  },
+  {
+   "name": "a colour with an extra attribute",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "red",
+           "style": "color:red"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].attrs.style"
+  },
+  {
+   "name": "two text colours on one text",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "red"
+          }
+         },
+         {
+          "type": "textColor",
+          "attrs": {
+           "color": "blue"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[1]"
+  },
+  {
+   "name": "underline with attributes",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "underline",
+          "attrs": {
+           "style": "x"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].attrs"
+  },
+  {
+   "name": "a rule with content",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "horizontalRule",
+      "content": [
+       {
+        "type": "paragraph"
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content"
+  },
+  {
+   "name": "a rule with attributes",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "horizontalRule",
+      "attrs": {
+       "width": 2
+      }
+     }
+    ]
+   },
+   "firstPath": "content[0].attrs.width"
+  },
+  {
+   "name": "a rule inside a list item",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "horizontalRule"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].content[0].type"
+  },
+  {
+   "name": "highlight",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "highlight"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].type"
+  },
+  {
+   "name": "a font family mark",
+   "valid": false,
+   "doc": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "x",
+        "marks": [
+         {
+          "type": "textStyle",
+          "attrs": {
+           "fontFamily": "x"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "firstPath": "content[0].content[0].marks[0].type"
   }
  ]
 }

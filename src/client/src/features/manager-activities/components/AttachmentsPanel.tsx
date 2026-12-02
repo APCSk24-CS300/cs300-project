@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +21,8 @@ type Props = {
   activityId: string;
   /** The manager is linked (or office) and the activity is Draft, Published or Ongoing; the server checks both again. */
   canChange: boolean;
+  /** Told the downloadable files whenever the list is read, so the page preview shows what is there now. */
+  onFiles?: (files: ActivityAttachment[]) => void;
 };
 
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -31,7 +33,7 @@ const KIND: Record<string, string> = { "application/pdf": "PDF", "image/png": "P
  * size are checked before sending and the server's reason is shown when it refuses; a file is fetched with the token and handed to the browser
  * through a blob URL that is revoked right after (D-074). Nothing here notifies anyone (D-077).
  */
-export function AttachmentsPanel({ activityId, canChange }: Props) {
+export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
   const list = useAsyncResource(() => managerAttachmentService.list(activityId), [activityId]);
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
@@ -39,6 +41,10 @@ export function AttachmentsPanel({ activityId, canChange }: Props) {
   const [done, setDone] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ActivityAttachment | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const listed = list.data?.files;
+  useEffect(() => {
+    if (listed) onFiles?.(listed);
+  }, [listed, onFiles]);
 
   if (forbidden || list.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
 

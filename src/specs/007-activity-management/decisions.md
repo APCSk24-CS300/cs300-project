@@ -17,7 +17,8 @@ Each entry records a decision, who made it and why. Entries D-001 to D-006 are t
 | 2026-12-03 | Phase 10 notes: custom read-only renderer, one request form at a time, `orderedList.start`, request size 256 KB, migration 006 | D-087 | decisions.md (D-087), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md` | T103 to T114 done | f5667a0 |
 | 2026-12-03 | Phase 11 notes: migration 007, soft delete keeps the file, check order of an upload, UTF-8 file names, student download reuses the activity read, Files tab | D-088 | decisions.md (D-088), `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/db/README.md`, `src/docker-compose.yml` | T115 to T128 done | c6c75db |
 | 2026-12-02 | Phase 12 import and export re-checks: scope tests, PDF read back, real-mode run on a throwaway database | D-089 | decisions.md (D-089), tasks.md, pr-notes.md | T130 done; T129 done except the SC-010 stopwatch | 8a61c1b |
-| 2026-12-02 | Release checks: access matrix completed, walk-through steps and sample file, PR description, requirement-to-test map, blocked tasks, timing script restored | D-090 | decisions.md (D-090), tasks.md, pr-notes.md, quickstart.md, samples/import-100-rows.csv, `src/db/README.md` | T131, T133, T134, T135 done; T070, T094, T132 blocked; T136 open | commit "chore(manager): release checks and polish (Phase 13)" |
+| 2026-12-02 | Release checks: access matrix completed, walk-through steps and sample file, PR description, requirement-to-test map, blocked tasks, timing script restored | D-090 | decisions.md (D-090), tasks.md, pr-notes.md, quickstart.md, samples/import-100-rows.csv, `src/db/README.md` | T131, T133, T134, T135 done; T070, T094, T132 blocked; T136 open | 3eea6cd |
+| 2026-12-02 | Refined rich-text editor and previews: single toolbar editor, wider allowlist, previews, HTML source, draft on first image | D-091 to D-095 | decisions.md, spec.md, plan.md, tasks.md, pr-notes.md, quickstart.md, samples/rich-doc-cases.json, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md` | Phase 14 added (T137 to T146) | commit "feat(manager): refine rich text editor and add previews" |
 
 Decision numbering: the request asked for D-013 onward, but D-013 to D-045 were already used during implementation, so the entries of 2026-12-02 start at D-046. Old entries are never edited; a later entry supersedes them and the old heading is marked.
 
@@ -256,7 +257,7 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 
 ## Rich content, attachments and scope hierarchy (2026-12-02, product owner, final for release 1)
 
-## D-046 Rich content is a Tiptap JSON document stored as JSONB (StarterKit list completed by D-076)
+## D-046 Rich content is a Tiptap JSON document stored as JSONB (StarterKit list completed by D-076; allowlist widened by D-091 and D-092)
 - **Decision**: the activity description and the announcement message are stored as a Tiptap (ProseMirror) JSON document in a JSONB column, never as HTML or Markdown. The server checks the whole document against an allowlist: nodes `doc`, `paragraph`, `heading` (levels 2 and 3 only), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image`; marks `bold`, `italic`, `link`. Any other node, mark, attribute or level is refused with 400 `VALIDATION_FAILED` naming the path, and nothing is stored (no partial document, no silent stripping). The server also writes a plain-text copy into the existing TEXT columns (`Activity.description`, `ActivityAnnouncement.body`) so notifications, search, the CSV import and the AI view (`ai_activity_public_v`, another group) keep working unchanged.
 - **Judgment calls inside the decision**: `doc`, `text`, `listItem` and `hardBreak` are not in the request's list, but every document with lists or line breaks needs them. Size limits are 100 KB of JSON and a nesting depth of 10 (my numbers, to bound validation cost). The server validates with its own code and takes no Tiptap dependency.
 - **Deferred**: video or embed nodes, tables, custom blocks.
@@ -511,3 +512,29 @@ Operations: the 25 operations of `docs/api/openapi.yaml` 1.5.0 under `/manager` 
 | SC-014 | scope resolution (D-055) | `managerAccessMatrix.test.ts`, `managerScopeHierarchy.test.ts` (refusals audited), `ManagerScope.test.ts`, `managerImports.test.ts` and `managerExport.test.ts` (Phase 12) |
 
 - **Link**: Change log: 2026-12-02, "Release checks".
+
+## D-091 Underline, strikethrough and a fixed text colour palette (D-A1; supersedes D-046 in part)
+- **Decision**: the allowlist of D-046 gains the marks `underline`, `strike` and `textColor`. A `textColor` mark stores `attrs.color`, one of exactly eight keys: `gray`, `red`, `orange`, `amber`, `green`, `teal`, `blue`, `purple`. A free colour value (hex, rgb, name) and any other attribute are refused. At most one `textColor` per text. The eight values are the `--color-rich-*` tokens in `app/globals.css` (`#4b5563`, `#b91c1c`, `#c2410c`, `#92400e`, `#15803d`, `#0f766e`, `#1d4ed8`, `#7e22ce`), each at least 4.5:1 on white. The colour control is kept (the request allowed dropping it; nobody asked to).
+- **Effect**: server validator, mock mirror, contract `RichNode`, shared rule cases (80 now) and the read-only renderer changed together. Plain-text copies are unchanged. No migration: the column is JSONB and old documents stay valid.
+- **Link**: Change log: 2026-12-02, "Refined rich-text editor and previews".
+
+## D-092 Heading 1 and horizontal rule are allowed; the toolbar offers only what the server accepts (supersedes D-046 and D-076 in part)
+- **Decision**: heading level 1 and the node `horizontalRule` (top level only, no attributes, no content) join the allowlist. The request did not tag them [DECISION], but its typography menu lists Heading 1 and its "+" menu names the horizontal rule, and the server would otherwise refuse both. The "+" menu holds the horizontal rule and the line break (already allowed). Tables, quotes, code, video and embeds stay refused.
+- **Rendering**: the page title is the only `h1`, so a description heading 1, 2, 3 renders as `h2`, `h3`, `h4`.
+- **Link**: Change log: 2026-12-02, "Refined rich-text editor and previews".
+
+## D-093 The "Source" tab is read-only HTML; editable HTML is refused (D-B4)
+- **Decision**: the Source tab shows the markup that the read-only renderer produces from the Tiptap JSON: the renderer draws into a hidden element and its markup is read back as text, with a copy button. Nothing in the client turns a string into markup. Images appear as `<img data-attachment-id="…">` without an address. **Editing HTML is refused**: there is no raw HTML input, now or as a fallback, because it would bypass the allowlist and open script injection.
+- **Link**: Change log: 2026-12-02, "Refined rich-text editor and previews".
+
+## D-094 The first image on the create form saves the draft (D-IMG, the recommended choice)
+- **Decision**: on the create form the image button works at once. The first image checks the file, then creates a draft with the title and the organization only, uploads the image to it, and the form keeps writing to that draft; "Save draft" then stores the rest with `If-Match`. The hint "Save the draft first to add images" is removed. A message on the form says that a draft was saved.
+- **Consequences**: title and organization must be filled first (the server requires both); otherwise a message asks for them and nothing is created. A wrong file creates nothing. A manager who leaves afterwards leaves a draft in the list (there is no delete for activities in this release; it can be cancelled). The draft creation is audited like any create.
+- **[CLARIFY]**: confirm that a leftover draft is acceptable. If not, the alternative is to bring the old hint back.
+- **Link**: Change log: 2026-12-02, "Refined rich-text editor and previews".
+
+## D-095 How the two previews are built (B1 to B3, B5)
+- **Decision**: tabs "Write", "Preview description", "Preview page" and "Source" above the description (read-only activities: "Description", "Preview page", "Source"). The editor stays mounted behind the other tabs. Previews read the unsaved form values and the lists the form already loaded: no save, no notice, no audit row, no request except saved images (token, blob URL, revoked).
+- **No student detail page exists in the client yet** (registration group), so there was no student component to reuse for the whole page. `features/activities/components/ActivityDetailLayout.tsx` is a new presentational layout that reuses `ActivityMeta` and `RichTextView`; that group should use it for their page, so there is only one student layout.
+- **Reading of B3**: "organization and scope label" is the organization name with its kind, for example "(club)". Inline images appear inside the description where a student sees them, not as a second block after the files (they are not downloads, D-073). The cancellation deadline is worked out in the browser with the server's rule (BR-REG-19). Unsaved activity: "Attachments: not saved yet"; an image that cannot be shown is a labelled placeholder.
+- **Link**: Change log: 2026-12-02, "Refined rich-text editor and previews".

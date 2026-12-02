@@ -39,6 +39,16 @@ Verified locally: all seven on an empty database (fresh Docker init, 2026-12-02)
 
 The steps are in `quickstart.md`, section 8. **Nothing is pushed** (D-020); the only exception is a written decision of the user in `decisions.md`.
 
+## 3a. Editor refinement and previews (2026-12-02, D-091 to D-095)
+
+- Server allowlist is wider (underline, strike, eight palette colours, heading 1, horizontal rule): deploy the server together with the client, or the new formats are refused. Local Docker needs a server restart. No migration.
+- Registration group: build the student activity page on `features/activities/components/ActivityDetailLayout.tsx` and `RichTextView`; the manager's "Preview page" shows exactly that layout. This adds one file to `features/activities`; nothing of theirs changed.
+- New theme tokens `--color-rich-*` in `app/globals.css`.
+- To confirm (D-094): the first image on the create form saves a draft that stays if the manager leaves.
+- Bundle (gzip, first load): `/manager/activities/new` 209983 to 212786 bytes (+2803), `/manager/activities/[activityId]` 215561 to 217826 (+2265); other routes within 62 bytes apart from unrelated administrator changes; the lazy editor chunk 131027 to 133209 (+2182) and in no route's first load.
+- Gates: client eslint, `tsc --noEmit`, build, tests 859 of 859 (104 files, run alone); server tests 550 pass, 1 skipped; local server restarted: `/health` 200, the running server accepts the new formats and refuses a free colour (checked with requests that store nothing).
+- Not checked in a browser: T146 (quickstart 8.8).
+
 ## 4. Provisional parent mapping (T136)
 
 The parents of the seeded organizations (migration 005) come from a spreadsheet that has not been confirmed (D-082). Under the Faculty of Mathematics and Computer Science: Computer Science Club, Robotics and AI Club. Directly under the Student Affairs Office: the faculty and every other seeded unit. It decides who may manage what, so confirm it before relying on faculty scope. T136 stays open; a correction is a new migration (never an edit of 005 once pushed). Seed files are unchanged.

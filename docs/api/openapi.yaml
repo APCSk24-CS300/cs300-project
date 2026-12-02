@@ -4699,7 +4699,7 @@ components:
                 $ref: '#/components/schemas/ActivityAttachment'
     RichDocument:
       type: object
-      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `link` (`attrs.href`, absolute https only). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
+      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
       required:
       - type
       - content
@@ -4728,12 +4728,14 @@ components:
           - text
           - hardBreak
           - image
+          - horizontalRule
         attrs:
           type: object
           properties:
             level:
               type: integer
               enum:
+              - 1
               - 2
               - 3
             attachmentId:
@@ -4764,12 +4766,27 @@ components:
                 - bold
                 - italic
                 - link
+                - underline
+                - strike
+                - textColor
               attrs:
                 type: object
                 properties:
                   href:
                     type: string
                     description: Absolute https URL.
+                  color:
+                    type: string
+                    description: Palette key of a text colour (D-091).
+                    enum:
+                    - gray
+                    - red
+                    - orange
+                    - amber
+                    - green
+                    - teal
+                    - blue
+                    - purple
     ManagerActivitySummary:
       type: object
       required:

@@ -3,9 +3,21 @@
  * small allowlist. The server checks it on every write; the renderer and the editor here use the same few node types.
  */
 
+/** The eight text colours a document may use. The document stores the key; the colour itself is a theme token (D-091). */
+export const TEXT_COLORS = ["gray", "red", "orange", "amber", "green", "teal", "blue", "purple"] as const;
+export type TextColor = (typeof TEXT_COLORS)[number];
+export const isTextColor = (v: unknown): v is TextColor => (TEXT_COLORS as readonly unknown[]).includes(v);
+
+export const TEXT_COLOR_LABEL: Record<TextColor, string> = { gray: "Gray", red: "Red", orange: "Orange", amber: "Amber", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple" };
+/** The class of each colour, written out so the styles are generated. The values are the `--color-rich-*` tokens of globals.css. */
+export const TEXT_COLOR_CLASS: Record<TextColor, string> = {
+  gray: "text-rich-gray", red: "text-rich-red", orange: "text-rich-orange", amber: "text-rich-amber",
+  green: "text-rich-green", teal: "text-rich-teal", blue: "text-rich-blue", purple: "text-rich-purple",
+};
+
 export interface RichMark {
-  type: "bold" | "italic" | "link";
-  attrs?: { href?: string };
+  type: "bold" | "italic" | "underline" | "strike" | "link" | "textColor";
+  attrs?: { href?: string; color?: string };
 }
 
 export interface RichNode {
@@ -66,7 +78,8 @@ export function textToDoc(text: string): RichDoc {
  * removes what the editor adds by itself.
  */
 export function normalizeEditorDoc(doc: RichDoc): RichDoc {
-  const mark = (m: RichMark): RichMark => (m.type === "link" ? { type: "link", attrs: { href: m.attrs?.href } } : { type: m.type });
+  const mark = (m: RichMark): RichMark =>
+    m.type === "link" ? { type: "link", attrs: { href: m.attrs?.href } } : m.type === "textColor" ? { type: "textColor", attrs: { color: m.attrs?.color } } : { type: m.type };
   const node = (n: RichNode): RichNode => {
     const out: RichNode = { type: n.type };
     if (n.type === "heading") out.attrs = { level: n.attrs?.level };
@@ -86,4 +99,17 @@ export function normalizeEditorDoc(doc: RichDoc): RichDoc {
   // blank paragraphs at the end are only the cursor's resting place: they are not part of what was written
   while (content.length > 1 && content[content.length - 1]!.type === "paragraph" && !content[content.length - 1]!.content) content.pop();
   return { type: "doc", content };
+}
+
+/** The ids of the images a document uses, in order of appearance. */
+export function imageIdsOf(doc: RichDoc | null | undefined): string[] {
+  const ids: string[] = [];
+  const walk = (nodes: RichNode[] | undefined) => {
+    for (const n of nodes ?? []) {
+      if (n.type === "image" && n.attrs?.attachmentId) ids.push(n.attrs.attachmentId);
+      walk(n.content);
+    }
+  };
+  walk(doc?.content);
+  return ids;
 }

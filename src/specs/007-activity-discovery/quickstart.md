@@ -1,24 +1,26 @@
 # Activity Discovery validation guide
 
-This guide validates the combined Activity Discovery and Activity Registration result described in [plan.md](./plan.md) and [activity-discovery-api.md](./contracts/activity-discovery-api.md). Run it after the planned additive migration and branch integration are implemented.
+This guide validates Activity Discovery against the canonical Activity Management schema and the shared Activity Registration experience. See [plan.md](./plan.md), [data-model.md](./data-model.md), and [activity-discovery-api.md](./contracts/activity-discovery-api.md).
 
 ## Prerequisites
 
-- PostgreSQL initialized from the repository schema and seed scripts, then `db/registration_schema.sql` and `db/activity_discovery_schema.sql` applied in that order. The Docker first-start script does this automatically.
-- Server and client dependencies installed; valid Student and Activity Manager test accounts available.
-- The shared detail route is mounted once and the student detail page contains the existing Register panel.
+- For Supabase, apply the deploy baseline (`20261130074049`–`20261201000000`), then Activity Registration (`20261202103000`), legacy Discovery (`20261202103100`), canonical alignment (`20261202103200`), and eligible-year runtime access (`20261202103300`). For Docker, run the documented schema/seed/hub/registration/discovery order. The same canonical fields and runtime access must be present in both environments.
+- Have an isolated PostgreSQL database with published, ongoing, completed, cancelled-after-publish, cancelled-draft, unlimited-capacity, single/multi-semester, and eligibility fixtures.
+- Install server/client dependencies; use Student and Activity Manager accounts plus an unauthenticated browser session.
+- Ensure the shared `/activities/{activityId}` handler is mounted once and the public activity page reuses `ActivityRegistrationView`.
 
 ## Automated checks
 
-From `src/server`, run `npm test`. Set `DISCOVERY_TEST_DATABASE_URL` to an isolated PostgreSQL database with Registration and Discovery migrations to include the persistence and follower-recipient tests. From `src/client`, run `npm test`, `npx tsc --noEmit`, and `npm run lint`. These checks must cover both actors, all filters and invalid values, accent-insensitive search, detail announcements and score, follow/unfollow idempotency, denied writes, and preserved registration behavior.
+From `src/server`, run `npm test`; run the Discovery persistence suite against the isolated PostgreSQL database. From `src/client`, run `npm test`, `npx tsc --noEmit`, and `npm run lint`. Migration checks apply the alignment script twice, verify data conversion, verify clear aborts for conflicting or unbounded legacy year data, and confirm no duplicate Discovery columns/check constraints remain.
 
 ## End-to-end scenarios
 
-1. Sign in as a Student. Open Activities, find a Vietnamese-titled activity by typing its title without diacritics, combine faculty/date/location/topic/score/status filters, then clear them. Confirm capacity, deadline, and score on each matching card.
-2. Open detail. Confirm semester, all sessions, physical or online access, faculty/year eligibility, registration/cancellation deadlines, waiting-list availability, status, and published announcements. Confirm the existing Register panel still works.
-3. Follow the activity twice, reload, and confirm one persisted follow. Confirm no registration or seat change. Unfollow and reload; confirm the state clears.
-4. Sign in as an Activity Manager. Confirm catalog and detail read access, including filters, while follow writes are denied.
-5. Hide/cancel or close an activity and confirm new Follow is denied; test expired session, invalid filters, no results, and retrieval failure states.
-6. Trigger a relevant announcement or activity update through the owning feature and confirm UC-17 selects current followers, excludes users who unfollowed, and creates no duplicate recipient notification.
+1. As Student and Activity Manager, search a Vietnamese title without diacritics and combine faculty/date/location/topic/score/status filters. Confirm topic values map to lowercase storage and invalid filters retain prior valid selections.
+2. Open a detail page signed out. Confirm description, all semesters, scoring semester, sessions/access, eligibility, capacity or Unlimited, deadlines, status, score/minimum sessions and announcements load; private registration/follow state and actions are absent.
+3. Open a published activity while signed in as Student. Confirm registration state, selection and Register panel retain existing behavior. Follow, reload, Unfollow, then confirm no registration or capacity change.
+4. Open a previously published cancelled activity directly. Confirm public detail and final status remain visible, it is absent from registrable catalog results, no new Follow/registration is offered, and an existing follower can Unfollow. A cancelled draft and an unpublished activity show the unavailable fallback.
+5. Open activities with limited and unlimited capacity, one/two semesters, no eligibility rows and explicit enrollment-year rows. Confirm null capacity never appears Full and student eligibility is correct.
+6. Sign in as Activity Manager. Confirm catalog/detail reads work, student-specific state is absent, and Follow endpoints remain denied.
+7. Trigger an activity change, announcement or deadline through the owning feature. Confirm UC-17 receives current follower IDs once each and excludes users who unfollowed before the event.
 
-Expected result: all UC-04/UC-05 acceptance scenarios in [spec.md](./spec.md) pass, with the existing Activity Registration flows unchanged.
+Expected result: all UC-04/UC-05 acceptance scenarios pass, Activity Management schema constraints remain authoritative, and Registration flows remain intact. Activity records are not seeded from incomplete homepage fixtures; missing records exercise the unavailable fallback until authoritative content exists.

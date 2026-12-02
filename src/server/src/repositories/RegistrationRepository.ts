@@ -9,15 +9,15 @@ import { DuplicateRegistrationError } from '../types/Registration.ts';
 type Queryable = Pick<Pool, 'query'> | PoolClient;
 
 interface ActivityRow {
-	activity_id: string, title: string, description: string | null, eligibility_notes: string | null, eligible_year_from: number | null, eligible_year_through: number | null,
-	category: string, organization: string, status: ActivityStatus, capacity: number,
+	activity_id: string, title: string, description: string | null, eligibility_notes: string | null, eligible_years:number[],
+	category: string, organization: string, status: ActivityStatus, was_published:boolean, capacity: number | null,
 	registration_opens_at: Date, registration_closes_at: Date, waitlist_enabled: boolean,
-	cancellation_deadline: Date | null, min_sessions_required: number | null,
+	cancellation_deadline: Date | null, min_attended_sessions: number | null,
 	confirmed_count: number, waitlisted_count: number, cancelled_count: number
 }
 
 interface SessionRow {
-	id: string, activity_id: string, starts_at: Date, ends_at: Date, location: string, capacity: number | null, confirmed_count: number
+	id: string, activity_id: string, starts_at: Date, ends_at: Date, location: string | null, capacity: number | null, confirmed_count: number
 }
 
 interface RegistrationRow {
@@ -31,9 +31,11 @@ interface StudentRow {
 }
 
 const ACTIVITY_SELECT = `
-	SELECT a.activity_id, a.title, a.description, a.eligibility_notes, a.eligible_year_from, a.eligible_year_through, c.name AS category, o.name AS organization,
-	       a.status, a.capacity, a.registration_opens_at, a.registration_closes_at,
-	       a.waitlist_enabled, a.cancellation_deadline, a.min_sessions_required,
+	SELECT a.activity_id, a.title, a.description, a.eligibility_notes,
+	       COALESCE((SELECT array_agg(y.enrollment_year ORDER BY y.enrollment_year) FROM "ActivityEligibleYear" y WHERE y.activity_id=a.activity_id), ARRAY[]::int[]) AS eligible_years, c.name AS category, o.name AS organization,
+	       a.status, EXISTS(SELECT 1 FROM "AuditLog" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish') AS was_published,
+	       a.capacity, a.registration_opens_at, a.registration_closes_at,
+	       a.waitlist_enabled, a.cancellation_deadline, a.min_attended_sessions,
 	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'confirmed') AS confirmed_count,
 	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'waitlisted') AS waitlisted_count,
 	       (SELECT count(*)::int FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'cancelled') AS cancelled_count
@@ -106,16 +108,17 @@ async function loadActivities(db: Queryable, where: string, params: unknown[]): 
 		id: row.activity_id,
 		title: row.title,
 		description: row.description,
-		eligibilityNotes: row.eligibility_notes, eligibleYearFrom: row.eligible_year_from, eligibleYearThrough: row.eligible_year_through,
+		eligibilityNotes: row.eligibility_notes, eligibleYears: row.eligible_years,
 		category: row.category,
 		organization: row.organization,
 		status: row.status,
+		wasPublished: row.was_published,
 		capacity: row.capacity,
 		registrationOpensAt: row.registration_opens_at,
 		registrationClosesAt: row.registration_closes_at,
 		waitlistEnabled: row.waitlist_enabled,
 		cancellationDeadline: row.cancellation_deadline,
-		minSessionsRequired: row.min_sessions_required,
+		minSessionsRequired: row.min_attended_sessions,
 		confirmedCount: row.confirmed_count,
 		waitlistedCount: row.waitlisted_count,
 		cancelledCount: row.cancelled_count,

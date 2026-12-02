@@ -11,7 +11,6 @@ export interface RegistrationRouteMiddleware {
 /** Existing permissions (src/db/seed_lookups_and_junctions.sql): students register, managers review. */
 export const REGISTRATION_CREATE = 'registration.create';
 export const REGISTRATION_REVIEW = 'registration.review';
-export const DISCOVERY_READ = 'activity.discovery.read';
 
 /** Checks Content-Type only for methods that carry a JSON body. */
 function jsonBodyFor(methods: string[]): RequestHandler {
@@ -29,7 +28,9 @@ export function createActivityRegistrationRoute(controller: RegistrationControll
 
 	// Declared before '/:activityId' so "open" is never read as an activity id.
 	router.all('/open', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listOpen);
-	router.all('/:activityId', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ValidatorMiddleware.validateAccessToken, mw.requirePermission(DISCOVERY_READ), controller.getActivity);
+	// Activity descriptions are public. When a caller is signed in, the optional token adds their
+	// own registration and Follow state to the response; mutations below remain permission guarded.
+	router.all('/:activityId', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ValidatorMiddleware.validateOptionalAccessToken, controller.getActivity);
 	router.all('/:activityId/registrations',
 		ValidatorMiddleware.validateMethod([HTTPMethod.POST]), ...guard, jsonBodyFor([HTTPMethod.POST]), controller.register);
 

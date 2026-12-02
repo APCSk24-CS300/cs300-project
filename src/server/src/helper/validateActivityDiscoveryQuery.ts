@@ -1,5 +1,5 @@
 export interface DiscoveryFilters {
- q?: string; facultyId?: string; date?: string; location?: string; topic?: 'A'|'B'|'neither';
+ q?: string; facultyId?: string; date?: string; location?: string; topic?: 'a'|'b'|'neither';
  scoreCriterionId?: string; registrationStatus?: 'upcoming'|'open'|'full'|'closed';
  category?: string; semester?: string;
 }
@@ -16,7 +16,7 @@ export function validateActivityDiscoveryQuery(query: Record<string, unknown>):
   value[key] = raw.trim();
  }
  if (value.date && (!/^\d{4}-\d{2}-\d{2}$/.test(value.date) || Number.isNaN(Date.parse(`${value.date}T00:00:00Z`)) || new Date(`${value.date}T00:00:00Z`).toISOString().slice(0,10) !== value.date)) errors.push({field:'date',code:'INVALID_DATE',message:'Use a valid date in YYYY-MM-DD format'});
- if (value.topic && !['A','B','neither'].includes(value.topic)) errors.push({field:'topic',code:'INVALID_TOPIC',message:'Choose A, B or neither'});
+ if (value.topic && !['a','b','neither'].includes(value.topic)) errors.push({field:'topic',code:'INVALID_TOPIC',message:'Choose a, b or neither'});
  if (value.registrationStatus && !['upcoming','open','full','closed'].includes(value.registrationStatus)) errors.push({field:'registrationStatus',code:'INVALID_STATUS',message:'Choose upcoming, open, full or closed'});
  for (const key of ['facultyId','scoreCriterionId'] as const) if (value[key] && !(key==='scoreCriterionId'?/^\d{1,18}$/:/^[A-Za-z0-9_-]{1,80}$/).test(value[key])) errors.push({field:key,code:'INVALID_ID',message:'Choose a valid identifier'});
  return errors.length ? {ok:false,errors} : {ok:true,value:value as DiscoveryFilters};

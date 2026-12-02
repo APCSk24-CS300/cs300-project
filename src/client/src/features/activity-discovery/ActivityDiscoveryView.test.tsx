@@ -3,8 +3,8 @@ import {screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ActivityDiscoveryView} from './ActivityDiscoveryView';
 import {ActivityRegistrationView} from '@/features/registrations/components/ActivityRegistrationView';
-import {readRegistrationDb,resetRegistrationDb} from '@/mocks/db/registration-store';
-import {resetActivityDiscoveryFollows} from '@/mocks/handlers/activity-discovery';
+import {readRegistrationDb,resetRegistrationDb,updateRegistrationDb} from '@/mocks/db/registration-store';
+import {markMockActivityPreviouslyPublished,resetActivityDiscoveryFollows,setMockDiscoveryCapacity} from '@/mocks/handlers/activity-discovery';
 import {expectNoA11yViolations,renderWithProviders,signInAs} from '../../../tests/test-utils';
 const STUDENT='student1@example.invalid'; const MANAGER='manager1@example.invalid';
 beforeEach(()=>{resetRegistrationDb();resetActivityDiscoveryFollows();});
@@ -17,12 +17,13 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
-  await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Topic'}),'A');
+  await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Topic'}),'a');
   await userEvent.type(within(form).getByRole('textbox',{name:'Score criterion ID'}),'99');
   await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Registration status'}),'open');
   await userEvent.type(within(form).getByLabelText('Session date'),activity.sessions[0]!.startsAt.slice(0,10));
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
+  expect(screen.getByText('published')).toBeInTheDocument();
   await userEvent.clear(within(form).getByRole('textbox',{name:'Search title or organizer'}));
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'No such activity');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
@@ -30,6 +31,16 @@ describe('Activity Discovery',()=>{
   await userEvent.click(within(form).getByRole('button',{name:'Clear'}));
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
   await expectNoA11yViolations(container);
+ });
+ it('renders unlimited capacity and excludes cancelled activities from the catalog',async()=>{
+  setMockDiscoveryCapacity('ACT-M01',null);
+  updateRegistrationDb(db=>{db.activities.find(a=>a.id==='ACT-M03')!.status='cancelled';});
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  const heading=await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  const card=heading.closest('li')!;
+  expect(within(card).getByText('Unlimited')).toBeInTheDocument();
+  expect(within(card).queryByText('Full')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading',{name:'Blood Donation Day'})).not.toBeInTheDocument();
  });
  it('matches Vietnamese titles when accents are omitted',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
@@ -69,7 +80,7 @@ describe('Activity Discovery',()=>{
 describe('Shared activity detail',()=>{
  it('keeps registration controls beside discovery facts and Follow',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
-  expect(await screen.findByText('Current semester')).toBeInTheDocument();
+  expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Register'})).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Follow activity'}));
@@ -77,8 +88,25 @@ describe('Shared activity detail',()=>{
  });
  it('shows manager detail without student registration controls',async()=>{
   signInAs(MANAGER);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
-  expect(await screen.findByText('Current semester')).toBeInTheDocument();
+  expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();
+ });
+ it('keeps a previously published cancellation readable and allows only an existing Follow to be removed',async()=>{
+  signInAs(STUDENT);
+  const first=renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+  await userEvent.click(await screen.findByRole('button',{name:'Follow activity'}));
+  expect(await screen.findByRole('button',{name:'Following'})).toBeInTheDocument();
+  first.unmount();
+  updateRegistrationDb(db=>{db.activities.find(a=>a.id==='ACT-M01')!.status='cancelled';});
+  markMockActivityPreviouslyPublished('ACT-M01');
+  renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+  expect(await screen.findByText('cancelled')).toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
+  const following=await screen.findByRole('button',{name:'Following'});
+  expect(following).toBeEnabled();
+  await userEvent.click(following);
+  expect(await screen.findByText('Removed from followed activities.')).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Follow closed'})).toBeDisabled();
  });
 });

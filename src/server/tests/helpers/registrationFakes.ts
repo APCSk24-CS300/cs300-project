@@ -8,11 +8,11 @@ import type {
 import { ACTIVE_STATUSES, DuplicateRegistrationError } from '../../src/types/Registration.ts';
 
 export interface FakeActivity {
-	id: string, title: string, status: ActivityStatus, capacity: number,
+	id: string, title: string, status: ActivityStatus, capacity: number | null, wasPublished?: boolean,
 	registrationOpensAt: Date, registrationClosesAt: Date,
 	waitlistEnabled: boolean, cancellationDeadline: Date | null, minSessionsRequired: number | null,
-	sessions: { id: string, startsAt: Date, endsAt: Date, location: string, capacity: number | null }[],
-	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, managers: string[]
+	sessions: { id: string, startsAt: Date, endsAt: Date, location: string | null, capacity: number | null }[],
+	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[], managers: string[]
 }
 
 export interface FakeRegistration {
@@ -107,7 +107,8 @@ export class FakeRegistrationStore implements RegistrationStore {
 		const confirmed = regs.filter((r) => r.status === 'confirmed');
 		return {
 			id: a.id, title: a.title, description: `About ${a.title}`, eligibilityNotes: null, eligibleYearFrom:a.eligibleYearFrom??null, eligibleYearThrough:a.eligibleYearThrough??null,
-			category: 'Community Service', organization: 'Student Union', status: a.status, capacity: a.capacity,
+			category: 'Community Service', organization: 'Student Union', status: a.status, wasPublished: a.wasPublished, capacity: a.capacity,
+			eligibleYears:a.eligibleYears,
 			registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
 			waitlistEnabled: a.waitlistEnabled, cancellationDeadline: a.cancellationDeadline, minSessionsRequired: a.minSessionsRequired,
 			confirmedCount: confirmed.length,

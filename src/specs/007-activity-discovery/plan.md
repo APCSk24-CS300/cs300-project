@@ -1,99 +1,87 @@
 # Implementation Plan: Activity Discovery
 
-**Branch**: `feat/functional-group-5` (feature directory `007-activity-discovery`) | **Date**: 2026-12-01 | **Spec**: [spec.md](./spec.md)
+**Branch**: `007-activity-discovery` | **Date**: 2026-12-02 | **Spec**: [spec.md](./spec.md)
 
-**Input**: UC-04 and UC-05 from `docs/requirements/use-case-specifications.md`, reconciled into the feature specification and its UI clarification.
+**Input**: UC-04/UC-05 requirements, Activity Registration detail integration, and deploy branch Supabase baseline.
 
 ## Summary
 
-Complete Activity Discovery for authenticated Students and Activity Managers: visible catalog, all UC-04 search/filter dimensions, detailed schedules/eligibility/score/announcements, and student Follow/Unfollow with UC-17 recipient handoff. Extend existing UI and PostgreSQL entities. Integrate with `origin/feat/activity-registration` through one shared detail response and one student detail page that retains its Register panel. Current in-tree Discovery code is a partial starting point; it does not yet satisfy the newly corrected UC-04/UC-05 scope.
+Provide searchable activity discovery, public activity details, and student Follow/Unfollow while preserving the Activity Registration panel. Use Activity Management's canonical persistence fields and reconcile legacy Discovery columns in a transaction. Deploy's migrations establish the core schema and `app_runtime` grants first; Activity Registration, Discovery, canonical alignment, and the new eligibility-year runtime grants follow in timestamp order. Keep anonymous responses free of caller-specific registration or Follow data. Public details for activities cancelled after publication remain readable.
 
 ## Technical Context
 
-**Language/Version**: Client TypeScript 5, Next.js 16.4.6, React 19.3; server TypeScript 6/Node 22 ESM.
+**Language/Version**: TypeScript 5 (client), TypeScript 6 / Node.js 22 (server), SQL (PostgreSQL 17)
 
-**Primary Dependencies**: Existing Next.js, Express 5, `pg`, auth/session and shared UI libraries; no new runtime package planned.
+**Primary Dependencies**: Next.js 16, React 19, Express 5, `pg`, existing session/auth middleware, MSW, Vitest/Testing Library
 
-**Storage**: PostgreSQL 18, existing Activity/Follow/Announcement/Notification tables plus an additive Discovery migration for missing structured activity fields.
+**Storage**: PostgreSQL managed through ordered Supabase SQL migrations; local Docker initialization remains supported through `db/docker-init/00-myhcmus.sh`.
 
-**Testing**: Server `node --test` with HTTP integration and PostgreSQL persistence; client Vitest/Testing Library; manual student/manager flow and accessibility review. Existing focused Discovery tests cover only a subset and must expand.
+**Testing**: Client `tsc` and Vitest; server TypeScript and Node integration tests; migration application and rerun against PostgreSQL; manual public, Student, and Activity Manager scenarios.
 
-**Target Platform**: Existing Docker Compose server/database and Next.js web client; desktop and narrow mobile layouts.
+**Target Platform**: Existing Next.js web client, Express API, Docker development database, hosted Supabase PostgreSQL.
 
-**Project Type**: Web application with existing client/server/database split.
+**Project Type**: Web application with client, server, and database layers.
 
-**Performance Goals**: Main catalog page loads within 2 seconds on stable connection (NFR-PER-02); 20-activity discovery task under 60 seconds (SC-001).
+**Performance Goals**: Meet UC-04/UC-05 acceptance criteria; catalog and detail should remain responsive for the current seeded dataset.
 
-**Constraints**: Preserve Khoi's registration rules and Register panel; one detail route; student-only Follow writes; Vietnamese accent-insensitive search and Vietnam date/time formatting; no notification-delivery reimplementation.
+**Constraints**: Public read-only details; student-only registration and Follow; maintain caller privacy; preserve existing Activity Registration flows; no fabricated activity content; protect existing data during schema conversion; never commit dotenv secrets.
 
-**Scale/Scope**: Existing 100 seeded activities, two UC-04 actor roles, seven filter dimensions, one follow relation per student/activity, one catalog and one shared detail experience.
+**Scale/Scope**: Existing Activity, ActivitySchedule, ActivityEligibleYear, ActivityEligibility, ActivityScore, ActivityFollow, Registration, Semester, ActivityAnnouncement, and Notification records.
 
 ## Constitution Check
 
-*Gate evaluated before research and re-evaluated after design.*
+- Architecture: PASS — persistence/repository, service rules, HTTP route, and UI responsibilities remain separated and documented in `docs/`.
+- Maintainability: PASS — reuse existing discovery and registration contracts/components; no new runtime dependency.
+- Specification/workflow: PASS — feature requirements and clarified cancellation behavior are captured in `spec.md`.
+- Testing: NEEDS COMPLETION — add regression/integration coverage for canonical migrations, public detail, cancellation, nullable capacity, and Follow.
+- Security/data integrity: PASS WITH VALIDATION REQUIRED — optional authentication applies only to reads; mutations stay protected; migration preflights nonrepresentable/conflicting values.
+- Simplicity: PASS — use additive, ordered SQL and existing UI/API layers.
 
-| Principle | Plan response | Gate |
-|---|---|---|
-| Architecture and `docs/` alignment | UC-04/UC-05, vision NFRs, BR-ACT rules, existing schema and registration branch are cited; one detail interface is designated. | Pass |
-| Clear interfaces and UI/business separation | Catalog/follow rules live behind service/repository interfaces; HTTP validates boundaries; presentational UI uses hooks/services and shared components. | Pass |
-| Maintainability | Reuse registration detail and panel, shared activity DTO and formatting; avoid a second competing detail route or duplicate registration rule calculations. | Pass |
-| Reviewed spec and acceptance | Corrected spec is the source of design; integration tasks must close current code gaps before completion. | Pass |
-| Automated and integration testing | Add missing filter, manager, announcement, notification-recipient and database tests; preserve registration regression coverage. | Pass |
-| Security and data integrity | Server-side read/follow authorization, bound queries, unique follow key, additive migration with existing-row defaults, no secrets. | Pass |
-| Simplicity | Extend existing entities and UI; no new client framework or delivery worker. | Pass |
-| UI consistency | Student catalog/detail follow existing Activity Registration layout, cards, badges, states and Register panel placement. | Pass |
-| Constitution says Flutter; repository client is Next.js | User explicitly requires existing pages/components. This plan uses the repository's working client and records the pre-existing constitution mismatch without introducing another frontend. | Documented existing mismatch |
+**Gate result**: Planning may proceed. Implementation completion remains gated on the required tests and schema checks.
 
-**Post-design re-check**: Decisions R1–R6 and the data model preserve each gate. The only existing mismatch is the constitution's Flutter line; changing the app stack is outside this feature and would conflict with the user's direction.
+## Deployment migration order
+
+1. `20261130074049_initial_schema.sql`
+2. `20261130080000_service_hub.sql`
+3. `20261130090000_ai_assistant.sql`
+4. `20261201000000_app_runtime_access.sql`
+5. `20261202103000_activity_registration_details.sql`
+6. `20261202103100_activity_discovery_details.sql` (legacy Discovery fields)
+7. `20261202103200_activity_discovery_group11_alignment.sql` (canonical shared schema)
+8. `20261202103300_activity_eligible_year_runtime_access.sql` (RLS/grants for the newly introduced table)
+
+New migration timestamps must follow the deployed baseline and preserve dependency order. The four deploy migrations and first three Activity migrations are already recorded in hosted `supabase_migrations.schema_migrations`; migration 03300 is applied and recorded as part of this pass.
 
 ## Project Structure
 
-### Documentation (this feature)
-
 ```text
-specs/007-activity-discovery/
-├── spec.md
-├── plan.md
-├── research.md
-├── data-model.md
-├── quickstart.md
-├── contracts/activity-discovery-api.md
-└── checklists/requirements.md
+src/
+├── client/src/app/(public)/activities/[activityId]/page.tsx
+├── client/src/features/activity-discovery/
+├── client/src/features/registrations/
+├── client/src/mocks/handlers/
+├── db/activity_discovery_schema.sql
+├── db/docker-init/00-myhcmus.sh
+├── server/src/{controllers,helper,middleware,repositories,routes,services,types}/
+├── server/tests/{integration,unit}/
+├── specs/007-activity-discovery/{contracts,checklists}/
+└── supabase/migrations/
 ```
 
-### Source Code (repository `src/`)
+**Structure Decision**: Extend the existing split client/server/database structure and reuse the shared Activity Registration detail component. Keep Supabase migration scripts in timestamp order with deployment runtime access before activity schema additions.
 
-```text
-db/
-├── schema.sql                         # existing entity definitions, retained
-└── activity_discovery_schema.sql      # planned additive fields/indexes
-server/src/
-├── app.ts                              # compose one activity route after branch integration
-├── routes/ActivityDiscoveryRoute.ts    # catalog and follow; shared detail delegated to Registration
-├── controllers/ActivityDiscoveryController.ts
-├── services/ActivityDiscoveryService.ts
-├── repositories/ActivityDiscoveryRepository.ts
-└── types/ActivityDiscovery.ts
-server/tests/integration/activityDiscovery.test.ts
-client/src/
-├── app/(protected)/student/activities/{page.tsx,[activityId]/page.tsx}
-├── app/(protected)/manager/activities/page.tsx
-├── features/activity-discovery/{components,hooks,services,types}
-├── features/registrations/components/ActivityRegistrationView.tsx  # extend existing detail, retain RegisterPanel
-└── mocks/handlers/activity-discovery.ts
-```
+## Phase 0: Research
 
-**Structure Decision**: Keep the existing split. During branch integration resolve overlapping `app.ts`, navigation, mock handler index, and activity page files by composing features. Registration keeps `/activities/open`, POST registration and the Register panel. Discovery keeps the full catalog and follow actions. There must be exactly one mounted GET detail route and one detail mock.
+Resolved design decisions are recorded in [research.md](./research.md): deploy migration baseline and hosted history; canonical Group 11 field mapping; guarded legacy range conversion; anonymous response privacy; audit-backed visibility for cancelled-after-publish records; and no content seeding without authoritative activity details.
 
-## Delivery sequence
+## Phase 1: Design
 
-1. Apply the additive schema change and seed representative topic/year/access/announcement cases while keeping existing rows readable.
-2. Complete backend catalog and follow service rules, manager read authorization, all filters and accent-insensitive search; expose announcement and score detail fields.
-3. Merge the registration branch into the feature integration branch and compose a single detail controller/DTO and page; preserve its registration panel and all registration mutations.
-4. Extend catalog and detail UI from existing components; handle filter validation, loading/empty/error, Follow state, Vietnam time, keyboard and narrow layouts.
-5. Wire current follower membership to UC-17 event handling without taking over UC-17 delivery; document the event/recipient contract.
-6. Run the quickstart scenarios and relevant server/client/database and registration regression checks.
+The shared entities and conversion rules are in [data-model.md](./data-model.md). Public catalog/detail/follow behavior is in [contracts/activity-discovery-api.md](./contracts/activity-discovery-api.md). Runnable verification scenarios are in [quickstart.md](./quickstart.md).
+
+## Post-design Constitution Check
+
+PASS — design reuses the approved module boundaries and schema, documents migration safety and runtime grants, and introduces no new dependencies. Test and runtime verification work remains in the implementation tasks.
 
 ## Complexity Tracking
 
-None introduced beyond the additive schema required by UC-04 and the shared detail composition required by the two overlapping functional groups.
+No constitutional exceptions or additional architectural components are introduced.

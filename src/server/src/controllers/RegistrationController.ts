@@ -86,7 +86,25 @@ export class RegistrationController {
 		const activity = id ? await this.service.getActivity(id, userId(res)) : null;
 		if (!activity) return send(res, generate404Response(ACTIVITY_NOT_FOUND));
 		const metadata = this.discovery ? await this.discovery.get(userId(res), id!) : null;
-        send(res, generate200Response(metadata ? { ...activity, semester: metadata.semester, topic: metadata.topic, eligibilityYears: metadata.eligibilityYears, score: metadata.score, announcements: metadata.announcements, isFollowed: metadata.isFollowed, sessions: activity.sessions.map(session => { const access=metadata.sessions.find(item=>item.id===session.id); return { ...session, format: access?.format ?? 'offline', campus: access?.campus ?? null, room: access?.room ?? null, onlineAccessUrl: access?.onlineAccessUrl ?? null }; }) } : activity));
+		const data = metadata ? {
+			...activity,
+			activityStatus: metadata.activityStatus,
+			eligible: metadata.eligible,
+			semester: metadata.semester,
+			semesters: metadata.semesters,
+			scoringSemester: metadata.scoringSemester,
+			topic: metadata.topic,
+			eligibleEnrollmentYears: metadata.eligibleEnrollmentYears,
+			minAttendedSessions: metadata.minAttendedSessions,
+			score: metadata.score,
+			announcements: metadata.announcements,
+			isFollowed: metadata.isFollowed,
+			sessions: activity.sessions.map((session) => {
+				const details = metadata.sessions.find((item) => item.id === session.id);
+				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null };
+			})
+		} : activity;
+		send(res, generate200Response(data));
 	});
 
 	/**

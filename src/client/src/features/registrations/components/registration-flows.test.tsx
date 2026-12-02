@@ -7,7 +7,7 @@ import { MyRegistrationsView } from "@/features/registrations/components/MyRegis
 import { OpenActivitiesView } from "@/features/registrations/components/OpenActivitiesView";
 import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { RealRegistrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
-import { readRegistrationDb, resetRegistrationDb } from "@/mocks/db/registration-store";
+import { readRegistrationDb, resetRegistrationDb, updateRegistrationDb } from "@/mocks/db/registration-store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
 /**
@@ -119,6 +119,17 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
 
     renderWithProviders(<ActivityRegistrationView activityId="NOPE" />);
     expect(await screen.findByText(REGISTRATION_CONTENT.detail.notFoundTitle)).toBeInTheDocument();
+  });
+
+  it("shows public activity detail anonymously and the unavailable fallback when requested", async () => {
+    updateRegistrationDb(db => { db.activities.find(activity => activity.id === "ACT-M01")!.waitlistEnabled = true; });
+    renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+    expect(await screen.findByText("Community Service")).toBeInTheDocument();
+    expect(screen.getByText("Enabled when full")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Register" })).not.toBeInTheDocument();
+
+    renderWithProviders(<ActivityRegistrationView activityId="NOPE" unavailableFallback />);
+    expect(await screen.findByText("Activity information is unavailable.")).toBeInTheDocument();
   });
 });
 

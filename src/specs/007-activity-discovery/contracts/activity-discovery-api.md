@@ -1,6 +1,6 @@
 # Activity Discovery API contract (planned combined state)
 
-Base path: `/api/v1`. Responses use the server's `ServiceResponse` envelope. All reads require a valid bearer token and `activity.discovery.read`, granted to Student and Activity Manager by an additive permission seed. Follow reads/writes also require a Student identity; registration writes continue to require `registration.create`. Invalid filters return 400 with field-specific details; inaccessible/unknown activity returns 404; unavailable storage returns 503.
+Base path: `/api/v1`. Responses use the server's `ServiceResponse` envelope. Catalog reads require a valid bearer token and `activity.discovery.read`, granted to Student and Activity Manager by an additive permission seed. Activity detail reads are public; a supplied bearer token is validated and adds only that caller's registration and Follow state. Follow reads/writes require a Student identity; registration writes continue to require `registration.create`. Invalid filters return 400 with field-specific details; inaccessible/unknown activity returns 404; unavailable storage returns 503.
 
 | Method | Path | Owner and response |
 |---|---|---|
@@ -14,7 +14,7 @@ Base path: `/api/v1`. Responses use the server's `ServiceResponse` envelope. All
 
 ## Catalog query
 
-`q` searches title and organizer without regard to case or Vietnamese diacritics. `facultyId`, `date` (`YYYY-MM-DD`), `location`, `topic` (`A`, `B`, `neither`), `scoreCriterionId`, and `registrationStatus` (`upcoming`, `open`, `full`, `closed`) are optional and combine with AND. Unknown IDs/enums and invalid dates return a field error for the offending filter. Clearing all parameters returns the unfiltered visible catalog. The response data is `{ items, filters }`, where `filters` echoes the accepted active query. The items include activity cards with title, organization, schedule, location/access summary, capacity or unlimited indicator, registration deadline, score value when present, status, and the student's own Follow state (manager receives no private student state).
+`q` searches title and organizer without regard to case or Vietnamese diacritics. `facultyId`, `date` (`YYYY-MM-DD`), `location`, `topic` (`a`, `b`, `neither`), `scoreCriterionId`, and `registrationStatus` (`upcoming`, `open`, `full`, `closed`) are optional and combine with AND. Unknown IDs/enums and invalid dates return a field error for the offending filter. Clearing all parameters returns the unfiltered visible catalog. The response data is `{ items, filters }`, where `filters` echoes the accepted active query. The items include activity cards with title, organization, schedule, location/access summary, nullable capacity (`null` means unlimited), registration deadline, score value when present, lifecycle and registration state, and the student's own Follow state (manager receives no private student state).
 
 ## Shared detail additions
 
@@ -22,20 +22,25 @@ Preserve every field in Activity Registration's `ActivityRegistrationDetail`, in
 
 ```ts
 {
-  semester: { id: number; name: string; startsAt: string; endsAt: string };
-  topic: 'A' | 'B' | 'neither';
-  eligibilityYears: { from: number | null; through: number | null };
+  activityStatus: 'published' | 'ongoing' | 'completed' | 'cancelled';
+  semesters: Array<{ id: number; name: string; startsAt: string; endsAt: string }>;
+  scoringSemester: { id: number; name: string } | null;
+  topic: 'a' | 'b' | 'neither';
+  eligibleEnrollmentYears: number[];
+  minAttendedSessions: number | null;
+  capacity: number | null;
   score: { basePoints: number; criterionId: string; criterion: string } | null;
   announcements: { id: string; title: string; body: string; publishedAt: string }[];
-  isFollowed: boolean | null; // null for Activity Manager
-  sessions: Array<ActivityRegistrationDetail['sessions'][number] & {
-    format: 'online' | 'offline' | 'hybrid'; campus: string | null;
-    room: string | null; onlineAccessUrl: string | null;
+  isFollowed: boolean | null; // null for anonymous callers and Activity Managers
+  sessions: Array<Omit<ActivityRegistrationDetail['sessions'][number], 'location' | 'capacity' | 'format' | 'onlineAccessUrl'> & {
+    location: string | null;
+    accessMode: 'online' | 'offline' | 'hybrid'; accessLink: string | null;
+    capacity: number | null;
   }>;
 }
 ```
 
-One route and one mock GET detail must return this union. In the client, extend the existing `ActivityRegistrationView` detail content and retain its `RegisterPanel` and interaction behavior. Catalog may replace the registration branch's limited open-list page while `/activities/open` remains available to its other flows.
+One public route and one mock GET detail must return this union. For anonymous callers, `myRegistration` and `isFollowed` are null, and no student-only controls are rendered. A cancelled activity is detail-readable only if an activity `publish` audit event exists; it is excluded from the catalog and cannot be registered for or newly followed, while an existing follower may Unfollow. In the client, extend the existing `ActivityRegistrationView` and retain its `RegisterPanel` behavior for eligible signed-in students. Catalog may replace the registration branch's limited open-list page while `/activities/open` remains available to its other flows.
 
 ## Follow and UC-17 handoff
 

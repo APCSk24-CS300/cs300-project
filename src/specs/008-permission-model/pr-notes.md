@@ -77,3 +77,51 @@ Branched from `dev` at `ff1ca75`. Part A amends spec 007; Part B is spec 008.
 - **Administration group (006)**: `RolePermissionsPanel.tsx` and `useRolePermissions.ts` removed, `RolePermissionsEditor.tsx` now edits role defaults. Their tests changed: `AccountDetailsView`, `CreateAccountWizard`, `RolePermissionsEditor`, `admin-users.mapper`, `mocks/handlers/admin-users`, `mocks/handlers/admin-roles-audit`.
 - **Auth group**: `app/first-sign-in.integration.test.tsx` now waits until Confirm is enabled (the account cannot be confirmed before the role default is read).
 - **AI and hub groups**: no screen or test of theirs changed; please re-check the chatbot after the merge.
+
+### Real mode check (T028, throwaway stack, 2026-12-03)
+
+A temporary `pgvector` container initialised by `docker-init`, the server of this branch on port 18080 and the built client (`next start`, real mode) on port 3108; every call went through `/api/backend`. All checks passed; the stack was removed afterwards.
+
+- `/health`; sign-in; the session of `SEED-ADMIN` carries `administrators.manage`.
+- A manager created without `activity.reports.view` has exactly the reviewed set.
+- `ai.usage.read` for a student: `422 PERMISSION_NOT_ALLOWED_FOR_ROLE`.
+- `activity.manage` removed from a signed-in manager: the same token gets `403` on the next request; the other manager keeps it.
+- A second administrator without `administrators.manage` sees other administrators read-only and cannot disable the first (`403 ADMINISTRATORS_MANAGE_REQUIRED`).
+- Last holder of `audit.read`: `409 LAST_PERMISSION_HOLDER`; own set: `409 SELF_PROTECTION`.
+- Student default saved without `ai.chat`: signed-in student unchanged; preview, then apply changed exactly the listed accounts.
+- The audit log holds `user.create`, `user.permissions.replace`, `administrator.governance.update`, `role.permissions.replace` and `role.default.apply` with before, after and reason.
+
+Not run: `docker compose up --build` on your own stack, because your containers are running on your data volume and that volume has neither the discovery schema nor 008.
+
+### Overlaps with other groups (Part B)
+
+| Group | Effect | What they should do |
+|---|---|---|
+| Administration (006) | The role-wide editor is replaced: account permissions, reviewed sets, role defaults. `RolePermissionsPanel` removed. Their server and client tests changed (lists above). | review the three screens |
+| Activity management (007) | Manager checks read the account set; no 007 route changed. Part A ships here. | nothing beyond Part A checks |
+| AI | `ai.*` codes are in the catalogue; AI checks read the account set. Behaviour unchanged. | **re-check the chatbot after the merge** |
+| Auth / session | Both session routes read the account set; accounts from the older registration get the role default by a database trigger. | check sign-in and registration |
+| University Service Hub | Hub checks read the account set. | check hub administration |
+| Registration and activity discovery | Their routes read the account set. `activity_discovery_schema.sql` reuses permission id 920. | give that permission another id in their file |
+
+### Provisional decisions (please confirm)
+
+| ID | Choice made |
+|---|---|
+| D-007 | Each allowed set is what the role holds today: administrators cannot hold `ai.chat` or `activity.discovery.read`; managers cannot hold `hub.services.manage` or `reports.view`. |
+| D-008 | Migration 008 stops and lists grants that fall outside an allowed set; it removes nothing. |
+| D-009 | Disabling, enabling or reissuing the password of another administrator also needs `administrators.manage`. |
+| D-010 | `administrators.manage` is never part of a default; it is given account by account. |
+| D-011 | `users.manage` is enough to create or change a role with exactly the role default; any other set also needs `roles.manage`. |
+| D-024 | The interface reflects a change on next load; navigation stays by role. |
+
+### Please check by hand (Part B)
+
+- In a browser, with a database that has 008: the account page, the Create Account review, the role change review, the role defaults and the apply dialog (layout, keyboard, focus after the dialogs).
+- Apply 008 to your local database: `registration_schema.sql`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`; restart the server container so it runs this branch. Do not run the new server against a database without 008.
+- The Supabase apply step above.
+- The AI group's chatbot check.
+
+### Issue to open: design documents
+
+`docs/analysis-and-design/db/` still describes permissions by role only. The needed changes are listed in `docs-changes.md`; `docs/analysis-and-design/` was not edited.

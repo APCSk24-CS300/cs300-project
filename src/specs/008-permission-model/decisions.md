@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|
 | 2026-12-03 | Specification written and clarified | D-001 to D-019 | spec.md, data-model.md, decisions.md | New feature | 3486ea3 |
 | 2026-12-03 | Analyze round 1 fixes | D-020 to D-030 | spec.md, plan.md, tasks.md, data-model.md, research.md, contracts/permission-api.md, decisions.md | T004, T006, T011, T013, T017 | c80757f |
-| 2026-12-03 | Client phase: mock account sets | D-032 | decisions.md, spec.md, plan.md | T020 | pending |
+| 2026-12-03 | Client phase: mock account sets | D-032 | decisions.md, spec.md, plan.md | T020 | 1202700 |
 
 D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" marks a choice made without a product answer; it is also listed in `pr-notes.md`.
 

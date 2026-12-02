@@ -12,7 +12,8 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 | 2026-12-03 | Analyze round 1 fixes: extended T004, T006, T011, T013, T017. | D-021, D-022, D-025 to D-029 | tasks.md | No task added or removed | c80757f |
 | 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function. T004 to T008 done. | D-031 | tasks.md, data-model.md, pr-notes.md | No task added or removed | 421b673 |
 | 2026-12-03 | Server phase done: T009 to T018. | D-006 to D-030 | tasks.md, pr-notes.md | No task added or removed | dfe1d9e |
-| 2026-12-03 | Client phase done: T019 to T027. | D-012, D-024, D-032 | tasks.md, decisions.md, pr-notes.md | No task added or removed | pending |
+| 2026-12-03 | Client phase done: T019 to T027. | D-012, D-024, D-032 | tasks.md, decisions.md, pr-notes.md | No task added or removed | 1202700 |
+| 2026-12-03 | End-to-end checks and notes: T028 to T030. | D-007 to D-011, D-024 | tasks.md, pr-notes.md, docs-changes.md | No task added or removed | pending |
 
 ## Phase 1: Contract and documents
 
@@ -55,9 +56,9 @@ Paths: `S` = `src/server`, `C` = `src/client`. One commit per phase; every phase
 
 ## Phase 5: End-to-end checks and notes
 
-- [ ] T028 Real mode in a throwaway stack: `/health`, sign-in, a revoked permission refused on the next request, last-holder refusal, apply default, audit entries (`quickstart.md`)
-- [ ] T029 `pr-notes.md`: Supabase apply step, overlaps, provisional decisions, manual checks, design-doc issue
-- [ ] T030 `docs-changes.md` for the design documents that do not describe the new tables
+- [X] T028 Real mode in a throwaway stack: `/health`, sign-in, a revoked permission refused on the next request, last-holder refusal, apply default, audit entries (`quickstart.md`)
+- [X] T029 `pr-notes.md`: Supabase apply step, overlaps, provisional decisions, manual checks, design-doc issue
+- [X] T030 `docs-changes.md` for the design documents that do not describe the new tables
 
 ## Dependencies and execution order
 

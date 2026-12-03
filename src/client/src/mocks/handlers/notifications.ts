@@ -49,7 +49,7 @@ const notifications: NotificationItem[] = [
 ];
 
 export const notificationHandlers = [
-	http.get('/api/v1/notifications', ({ request }) => {
+	http.get('http://localhost:8080/api/v1/notifications', ({ request }) => {
 		const url = new URL(request.url);
 		const page = Math.max(1, Number(url.searchParams.get('page') ?? 1));
 		const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 20)));
@@ -67,19 +67,19 @@ export const notificationHandlers = [
 			}
 		});
 	}),
-	http.get('/api/v1/notifications/unread-count', () =>
+	http.get('http://localhost:8080/api/v1/notifications/unread-count', () =>
 		HttpResponse.json({
 			success: true,
 			data: { unreadCount: notifications.filter(item => item.readAt === null).length }
 		})
 	),
-	http.patch('/api/v1/notifications/:notificationId/read', ({ params }) => {
+	http.patch('http://localhost:8080/api/v1/notifications/:notificationId/read', ({ params }) => {
 		const item = notifications.find(value => value.notificationId === String(params.notificationId));
 		if (!item) return HttpResponse.json({ success: false, code: 'NOT_FOUND', message: 'Notification not found' }, { status: 404 });
 		item.readAt ??= new Date().toISOString();
 		return HttpResponse.json({ success: true, data: item });
 	}),
-	http.post('/api/v1/notifications/:notificationId/delivery/retry', ({ params }) => {
+	http.post('http://localhost:8080/api/v1/notifications/:notificationId/delivery/retry', ({ params }) => {
 		const item = notifications.find(value => value.notificationId === String(params.notificationId));
 		if (!item || !item.delivery) return HttpResponse.json({ success: false, code: 'NOT_FOUND', message: 'Notification not found' }, { status: 404 });
 		if (item.delivery.status === 'sent') return HttpResponse.json({ success: false, code: 'DELIVERY_ALREADY_SENT', message: 'Email delivery is already sent' }, { status: 409 });

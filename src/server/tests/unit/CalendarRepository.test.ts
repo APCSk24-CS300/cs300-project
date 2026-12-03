@@ -71,10 +71,16 @@ test('calendar repository propagates database failures', async () => {
 	await assert.rejects(new CalendarRepository(pool).listForStudent('student-1'), /database unavailable/);
 });
 
-test('calendar export source restricts registrations to Confirmed status', async () => {
+test("calendar export source reads only the current student's Confirmed, eligible schedules", async () => {
 	const { pool, calls } = scriptedPool([[ /FROM "Registration" r/, { rows: [sessionRow()] } ]]);
 	const entries = await new CalendarRepository(pool).listConfirmedForExport('student-1');
 
 	assert.equal(entries.length, 1);
 	assert.deepEqual(calls[0]?.params, ['student-1', ['confirmed']]);
+	assert.match(calls[0]!.sql, /r\.user_id = \$1/);
+	assert.match(calls[0]!.sql, /r\.status = ANY\(\$2::text\[\]\)/);
+	assert.match(calls[0]!.sql, /a\.status IN \('published', 'ongoing', 'completed'\)/);
+	assert.match(calls[0]!.sql, /JOIN "ActivitySchedule" s ON s\.activity_id = r\.activity_id/);
+	assert.match(calls[0]!.sql, /EXISTS \(SELECT 1 FROM "RegistrationSession" rs/);
+	assert.doesNotMatch(calls[0]!.sql, /FROM "ActivityFollow"/);
 });

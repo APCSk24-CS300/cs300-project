@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/libs/api-client";
-import { calendarJsonResponseFixture, calendarLoadStateFixtures } from "../mocks/calendarFixtures";
+import {
+  CALENDAR_ICS_FIXTURE,
+  calendarJsonResponseFixture,
+  calendarLoadStateFixtures,
+} from "../mocks/calendarFixtures";
 import { MockCalendarService } from "../mocks/calendar.mock";
 import { RealCalendarService } from "./calendar.service";
 
@@ -62,6 +66,27 @@ describe("RealCalendarService", () => {
       fileName: "myHCMUS-calendar.ics",
     });
     expect(second).toBe(first);
+  });
+
+  it("keeps real and mock export files aligned with the OpenAPI download contract", async () => {
+    requestMock.mockResolvedValueOnce({
+      data: new Blob([CALENDAR_ICS_FIXTURE], { type: "text/calendar; charset=utf-8" }),
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="myHCMUS-calendar.ics"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      }),
+    });
+
+    const real = await new RealCalendarService().exportCalendar();
+    const mock = await new MockCalendarService(calendarJsonResponseFixture, 0).exportCalendar();
+
+    expect(await real.blob.text()).toBe(await mock.blob.text());
+    expect(await mock.blob.text()).toBe(CALENDAR_ICS_FIXTURE);
+    expect(real.contentType).toBe("text/calendar; charset=utf-8");
+    expect(mock.contentType).toBe(real.contentType);
+    expect(real.fileName).toBe("myHCMUS-calendar.ics");
+    expect(mock.fileName).toBe(real.fileName);
   });
 });
 

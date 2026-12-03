@@ -103,7 +103,7 @@
 - [X] T035 [P] Update `src/specs/008-calendar-management/quickstart.md` with final endpoint, fixture, download, and ownership validation commands if implementation findings change the current guide.
 - [X] T036 [P] Add no-mutation assertions for calendar read/export in `src/server/tests/integration/calendar.test.ts` and `src/server/tests/unit/CalendarExport.test.ts`.
 - [X] T037 [P] Audit the Student-only My Calendar UI for keyboard, focus, status announcements, loading/empty/error accessibility, and shared component reuse in `src/client/src/features/calendar/`.
-- [ ] T038 [P] Verify mock and real service parity against `docs/api/openapi.yaml` in `src/client/src/features/calendar/services/calendar.service.test.ts`.
+- [X] T038 [P] Verify mock and real service parity against `docs/api/openapi.yaml` in `src/client/src/features/calendar/services/calendar.service.test.ts`.
 - [ ] T039 Run `npm run gen:api`, `npm test`, `npm run lint`, and `npm run build` in `src/client/`.
 - [ ] T040 Run `npm test` and contract checks in `src/server/`.
 - [ ] T041 Run the UC-15/UC-16 scenarios and real-mode Docker smoke check; record results in `src/specs/008-calendar-management/quickstart.md`.

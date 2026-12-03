@@ -50,7 +50,7 @@
 
 ### Tests for User Story 1
 
-- [ ] T013 [P] [US1] Add server contract tests for `GET /calendar` in `src/server/tests/contract/calendar.test.ts`, covering 200, 401, 403, 503, and owner isolation.
+- [X] T013 [P] [US1] Add server contract tests for `GET /calendar` in `src/server/tests/contract/calendar.test.ts`, covering 200, 401, 403, 503, and owner isolation.
 - [ ] T014 [P] [US1] Add server integration tests for eligibility/status filtering and pairwise conflict assembly in `src/server/tests/integration/calendar.test.ts`.
 - [ ] T015 [P] [US1] Add client component tests for loading, empty, success, error/retry, period/view, status labels, conflict flags, and multi-date ranges in `src/client/src/features/calendar/components/calendar.test.tsx`.
 - [ ] T016 [P] [US1] Add client service tests for mock/real mode parity and DTO mapping in `src/client/src/features/calendar/services/calendar.service.test.ts`.

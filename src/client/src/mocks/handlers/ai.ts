@@ -32,7 +32,7 @@ const ANSWERS: { pattern: RegExp; reply: string }[] = [
   {
     pattern: /register|registration|sign up|đăng ký/i,
     reply:
-      "Open Activities, choose an activity that is open for registration and select Register. You can see the seats left and the registration deadline on each activity. Your registrations are listed under My Registrations.",
+      "To register for an activity:\n1. Open **Activities**.\n2. Choose an activity that is *open for registration*.\n3. Select **Register**.\n\nEach activity shows the seats left and the registration deadline. Your registrations are listed under **My Registrations**.",
   },
   {
     pattern: /appeal|khiếu nại|wrong|missing/i,

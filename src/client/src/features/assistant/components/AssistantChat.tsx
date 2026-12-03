@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChatBubble } from "@/features/assistant/components/ChatBubble";
+import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
@@ -83,7 +84,7 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   role={message.role}
                   blocked={message.role === "assistant" && message.blocked}
                 >
-                  {message.text}
+                  {message.role === "assistant" ? <ChatMarkdown text={message.text} /> : message.text}
                 </ChatBubble>
               ))}
               {chat.pendingText !== null ? (

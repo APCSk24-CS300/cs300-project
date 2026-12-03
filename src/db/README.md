@@ -65,6 +65,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_calendar_participation_windows.sql` | table `RegistrationParticipationWindow` for confirmed registration-owned calendar intervals (spec 008, UC-15/UC-16; runs after 007) |
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 

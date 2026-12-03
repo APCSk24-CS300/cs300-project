@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.7.0
+  version: 1.8.0
   description: 'FE-oriented API contract for Profile Management (UC-03), University Services Hub (UC-07), System Administration (UC-29, UC-30, UC-31), manager Activity Management (UC-18, UC-19, UC-20, added in 1.5.0), and student Calendar Management (UC-15, UC-16, added in 1.7.0).
 
 
@@ -3285,7 +3285,7 @@ paths:
       tags:
       - Calendar
       summary: Get my activity calendar
-      description: Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries.
+      description: Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
       operationId: getMyCalendar
       responses:
         '200':
@@ -3303,6 +3303,8 @@ paths:
                     example: true
                   data:
                     $ref: '#/components/schemas/CalendarView'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3318,7 +3320,7 @@ paths:
       tags:
       - Calendar
       summary: Export my activity calendar
-      description: Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file.
+      description: Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
       operationId: exportMyCalendar
       responses:
         '200':
@@ -3347,6 +3349,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

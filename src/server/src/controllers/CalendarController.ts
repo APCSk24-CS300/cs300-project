@@ -4,8 +4,21 @@ import type { CalendarStore } from '../types/Calendar.ts';
 import type { CalendarExportService } from '../services/CalendarExportService.ts';
 import { fail, ok } from '../helper/adminResponses.ts';
 
+const ownerQueryParams = ['studentId', 'userId'] as const;
+
 function userId(res: Response): string {
 	return String((res.locals.user as { sub?: unknown } | undefined)?.sub);
+}
+
+function rejectOwnerOverride(req: Request, res: Response): boolean {
+	const field = ownerQueryParams.find((name) => Object.hasOwn(req.query, name));
+	if (!field) return false;
+	fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', [{
+		field,
+		code: 'NOT_ALLOWED',
+		message: 'Calendar ownership is derived from the authenticated identity'
+	}]);
+	return true;
 }
 
 /** HTTP handling for the authenticated student's read-only calendar. */
@@ -20,7 +33,8 @@ export class CalendarController {
 		this.exportService = exportService;
 	}
 
-	getCalendar = async (_req: Request, res: Response): Promise<void> => {
+	getCalendar = async (req: Request, res: Response): Promise<void> => {
+		if (rejectOwnerOverride(req, res)) return;
 		try {
 			const calendar = await this.service.getCalendar(userId(res));
 			ok(res, calendar);
@@ -30,7 +44,8 @@ export class CalendarController {
 		}
 	};
 
-	exportCalendar = async (_req: Request, res: Response): Promise<void> => {
+	exportCalendar = async (req: Request, res: Response): Promise<void> => {
+		if (rejectOwnerOverride(req, res)) return;
 		let file;
 		try {
 			const entries = await this.store.listConfirmedForExport(userId(res));

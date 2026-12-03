@@ -297,6 +297,16 @@ Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /man
 - `GET /calendar/export` returns `text/calendar; charset=utf-8` with attachment filename `myHCMUS-calendar.ics`, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It exports only Confirmed sessions/windows, serializes `DTSTART`/`DTEND` as UTC instants ending in `Z`, and returns a valid empty calendar when there are no eligible events.
 - Both operations document 401, 403 and 503 responses. Export generation failures return JSON `ErrorResponse`, never partial file bytes.
 
+## Version 1.8.0 — Calendar owner query rejection
+
+| | |
+|---|---|
+| Feature | Calendar Management (`src/specs/008-calendar-management`) |
+| Version | 1.7.0 to 1.8.0 |
+| Status | `accepted`, applied in 1.8.0 |
+
+- Both `GET /calendar` and `GET /calendar/export` reject supplied `studentId` or `userId` query parameters with `400 VALIDATION_FAILED`. Ownership remains derived solely from the authenticated identity.
+
 ## API-GAP-AI-01 — AI Student Assistant implementation notes
 
 | Field | Value |

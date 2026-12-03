@@ -57,14 +57,14 @@ let base: string;
 const secret = 'calendar-export-contract-test-secret';
 const token = (sub: string) => jwt.sign({ sub }, secret);
 
-async function call(sub?: string, ownerOverride?: string) {
+async function call(sub?: string, query?: Record<string, string>) {
 	const url = new URL(`${base}/calendar/export`);
-	if (ownerOverride) url.searchParams.set('studentId', ownerOverride);
+	for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
 	const response = await fetch(url, {
 		headers: sub ? { Authorization: `Bearer ${token(sub)}` } : {}
 	});
 	return { response, body: response.headers.get('content-type')?.includes('application/json')
-		? await response.json() as Record<string, unknown>
+		? await response.json() as { code?: string, errors?: Array<{ field?: string }> }
 		: null };
 }
 
@@ -116,24 +116,31 @@ test('GET /calendar/export requires authentication and the Student role', async 
 	assertMatchesContract('GET', '/calendar/export', 403, manager.body);
 });
 
-test('GET /calendar/export uses only the authenticated student and ignores owner overrides', async () => {
+test('GET /calendar/export rejects owner overrides and scopes data to the authenticated student', async () => {
+	const studentIdOverride = await call('student', { studentId: 'student-2' });
+	const userIdOverride = await call('student', { userId: 'student-2' });
 	const own = await call('student');
-	const attemptedOverride = await call('student', 'student-2');
 	const otherStudent = await call('student-2');
+	const studentIdError = studentIdOverride.body;
+	const userIdError = userIdOverride.body;
 	const ownText = await own.response.text();
-	const overrideText = await attemptedOverride.response.text();
 	const otherText = await otherStudent.response.text();
 
+	assert.equal(studentIdOverride.response.status, 400);
+	assertMatchesContract('GET', '/calendar/export', 400, studentIdError);
+	assert.equal(studentIdError?.code, 'VALIDATION_FAILED');
+	assert.equal(studentIdError?.errors?.[0]?.field, 'studentId');
+	assert.equal(userIdOverride.response.status, 400);
+	assertMatchesContract('GET', '/calendar/export', 400, userIdError);
+	assert.equal(userIdError?.code, 'VALIDATION_FAILED');
+	assert.equal(userIdError?.errors?.[0]?.field, 'userId');
 	assert.equal(own.response.status, 200);
-	assert.equal(attemptedOverride.response.status, 200);
 	assert.equal(otherStudent.response.status, 200);
 	assert.match(ownText, /Campus Volunteer Day/);
 	assert.doesNotMatch(ownText, /Another Student Private Schedule/);
-	assert.match(overrideText, /Campus Volunteer Day/);
-	assert.doesNotMatch(overrideText, /Another Student Private Schedule/);
 	assert.match(otherText, /Another Student Private Schedule/);
 	assert.doesNotMatch(otherText, /Campus Volunteer Day/);
-	assert.deepEqual(exportReads, ['student', 'student', 'student-2']);
+	assert.deepEqual(exportReads, ['student', 'student-2']);
 });
 
 test('GET /calendar/export returns JSON when the source is unavailable', async () => {

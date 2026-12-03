@@ -1474,7 +1474,7 @@ export interface paths {
         };
         /**
          * Get my activity calendar
-         * @description Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries.
+         * @description Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
          */
         get: operations["getMyCalendar"];
         put?: never;
@@ -1494,7 +1494,7 @@ export interface paths {
         };
         /**
          * Export my activity calendar
-         * @description Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file.
+         * @description Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
          */
         get: operations["exportMyCalendar"];
         put?: never;
@@ -6582,6 +6582,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Calendar source data is temporarily unavailable. */
@@ -6619,6 +6620,7 @@ export interface operations {
                     "text/calendar; charset=utf-8": string;
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description Calendar source data is unavailable or export generation failed; no partial file is returned. */

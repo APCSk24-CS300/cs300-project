@@ -57,8 +57,10 @@ const secret = 'calendar-contract-test-secret';
 const token = (sub: string) => jwt.sign({ sub }, secret);
 const auth = (sub: string) => ({ Authorization: `Bearer ${token(sub)}` });
 
-async function call(sub?: string) {
-	const response = await fetch(`${base}/calendar`, { headers: sub ? auth(sub) : {} });
+async function call(sub?: string, query?: Record<string, string>) {
+	const url = new URL(`${base}/calendar`);
+	for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
+	const response = await fetch(url, { headers: sub ? auth(sub) : {} });
 	return { status: response.status, body: await response.json() as any };
 }
 
@@ -121,4 +123,15 @@ test('GET /calendar scopes each response to the authenticated student', async ()
 	assert.deepEqual(first.body.data.entries.map((item: CalendarSourceEntry) => item.id), ['student1-session']);
 	assert.deepEqual(second.body.data.entries.map((item: CalendarSourceEntry) => item.id), ['student2-session']);
 	assert.deepEqual(reads, ['student1', 'student2']);
+});
+
+test('GET /calendar rejects supplied owner identifiers before reading calendar data', async () => {
+	for (const field of ['studentId', 'userId']) {
+		const response = await call('student1', { [field]: 'student2' });
+		assert.equal(response.status, 400);
+		assertMatchesContract('GET', '/calendar', 400, response.body);
+		assert.equal(response.body.code, 'VALIDATION_FAILED');
+		assert.equal(response.body.errors[0].field, field);
+	}
+	assert.deepEqual(reads, []);
 });

@@ -180,3 +180,13 @@
 - [X] T048 Extend the calendar performance benchmark to use an isolated PostgreSQL-backed dataset of 1,000 eligible sessions and 10 concurrent requests per endpoint, measuring through complete response-body receipt and asserting p95 ≤ 2 seconds in `src/server/tests/performance/calendar-performance.test.ts` per SC-007 and the plan performance goal (partial).
 - [ ] T049 Run and record the real-mode Docker Compose `/health`, student authorization, calendar-read, and export smoke flow in `src/specs/008-calendar-management/quickstart.md` per Constitution's real-mode end-to-end requirement (partial).
 - [X] T050 Verify RFC 5545 escaping and UTF-8 75-octet line folding, plus standards-valid parsing or equivalent complete fixtures, in `src/server/tests/unit/CalendarExport.test.ts` per SC-005 and the plan verification decision (partial).
+
+## Phase 7: Convergence
+
+**Purpose**: Resolve remaining migration governance, owner-override, performance, and real-mode verification gaps.
+
+- [X] T051 [CRITICAL] Add migration `008_calendar_participation_windows.sql` to the numbered migration inventory and clarify its application order in `src/db/README.md` per Constitution VII (partial).
+- [ ] T052 [CRITICAL] Record an issue to reconcile the approved `RegistrationParticipationWindow` schema with the read-only database design documents; do not edit `docs/analysis-and-design/` in place per Constitution I and VII (missing).
+- [X] T053 [HIGH] Update OpenAPI first to document rejection of supplied owner identifiers, then reject `studentId`/`userId` overrides on calendar read and export; assert the documented denial and no cross-student disclosure in contract tests per SC-001 and FR-002 (partial).
+- [ ] T054 [HIGH] Run the isolated PostgreSQL benchmark with 1,000 eligible sessions and 10 concurrent requests per endpoint, record both complete-body p95 results in `src/specs/008-calendar-management/quickstart.md`, and resolve any threshold failures per SC-007 and the plan performance goal (partial).
+- [ ] T055 [HIGH] Run the real-mode Docker Compose smoke flow after database configuration is available; verify `/health`, Student authorization, calendar read and export with migration 008 applied, then record results in `src/specs/008-calendar-management/quickstart.md` per Constitution's real-mode end-to-end requirement and T049 (partial).

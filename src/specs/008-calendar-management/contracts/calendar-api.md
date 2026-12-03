@@ -11,7 +11,7 @@ The implementation must update `docs/api/openapi.yaml` before server or client c
 - Role: Student only.
 - Response: `{ success: true, data: CalendarView }`.
 - `CalendarView` contains `timezone`, `entries`, and no records belonging to another student.
-- `entries` contains Confirmed, Waitlisted, and permitted Followed entries as applicable.
+- `entries` contains Confirmed and Waitlisted registrations, plus any activity currently followed by the student that has an available schedule, whether or not the student has a registration.
 - Cancelled and unavailable entries are omitted.
 - Conflict flags are calculated only from Confirmed entries.
 - 401: unauthenticated.
@@ -32,6 +32,7 @@ The implementation must update `docs/api/openapi.yaml` before server or client c
   - `X-Content-Type-Options: nosniff`
   - Body: RFC 5545 iCalendar bytes.
 - Export only Confirmed sessions/windows.
+- Serialize `DTSTART` and `DTEND` as UTC timestamps with the `Z` suffix, preserving the instants from the Vietnam-time schedule.
 - No eligible Confirmed entries: return a valid calendar body with no VEVENT entries.
 - 401: unauthenticated.
 - 403: authenticated non-student or forbidden account.

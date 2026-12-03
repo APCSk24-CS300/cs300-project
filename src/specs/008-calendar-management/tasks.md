@@ -16,7 +16,7 @@
 
 **Purpose**: Establish the feature structure and confirm existing project conventions.
 
-- [ ] T001 Create the feature-first client directories `src/client/src/features/calendar/{components,services,types,mappers,mocks}` and confirm the route location for My Calendar in `src/client/src/app/`.
+- [X] T001 Create the feature-first client directories `src/client/src/features/calendar/{components,services,types,mappers,mocks}` and confirm the route location for My Calendar in `src/client/src/app/`.
 - [ ] T002 [P] Review existing shared date/time, API client, loading/empty/error, badge, and download patterns in `src/client/src/libs/`, `src/client/src/features/registrations/`, and `src/client/src/components/`.
 - [ ] T003 [P] Review existing route-controller-service-repository layering and file-download response helpers in `src/server/src/{routes,controllers,services,repositories,helper}/`.
 - [ ] T004 [P] Confirm active selected-session coverage and owner scoping in `src/db/registration_schema.sql`, `src/db/schema.sql`, `src/server/src/repositories/RegistrationRepository.ts`, and `src/server/src/repositories/ActivityDiscoveryRepository.ts`.
@@ -75,12 +75,12 @@
 
 **Goal**: An authenticated Student can download a valid, fresh `.ics` containing only eligible Confirmed sessions/windows, or a valid empty calendar.
 
-**Independent Test**: Export fixtures with multiple sessions, stale/cancelled records, Waitlisted/followed records, no Confirmed entries, and generation failure; verify distinct VEVENTs, fresh data, timezone/location details, valid empty calendar, and no partial file or source mutation.
+**Independent Test**: Export fixtures with multiple sessions, stale/cancelled records, Waitlisted/followed records, no Confirmed entries, and generation failure; verify distinct VEVENTs, fresh data, UTC `DTSTART`/`DTEND` values preserving Vietnam-time instants, location/access details, valid empty calendar, and no partial file or source mutation.
 
 ### Tests for User Story 2
 
 - [ ] T026 [P] [US2] Add server contract tests for `GET /calendar/export` in `src/server/tests/contract/calendar-export.test.ts`, covering content type, attachment headers, no-store, 401/403/503, and JSON-vs-file behavior.
-- [ ] T027 [P] [US2] Add server export tests for separate VEVENTs, Confirmed-only eligibility, valid empty `.ics`, UTC/timezone semantics, location/access details, and stale/cancelled exclusion in `src/server/tests/unit/CalendarExport.test.ts`.
+- [ ] T027 [P] [US2] Add server export tests for separate VEVENTs, Confirmed-only eligibility, valid empty `.ics`, UTC `DTSTART`/`DTEND` timestamps preserving Vietnam-time instants, location/access details, and stale/cancelled exclusion in `src/server/tests/unit/CalendarExport.test.ts`.
 - [ ] T028 [P] [US2] Add client export tests for pending, downloaded, empty, cancellation, blocked download, and retry states in `src/client/src/features/calendar/components/calendar-export.test.tsx`.
 
 ### Implementation for User Story 2
@@ -107,6 +107,7 @@
 - [ ] T039 Run `npm run gen:api`, `npm test`, `npm run lint`, and `npm run build` in `src/client/`.
 - [ ] T040 Run `npm test` and contract checks in `src/server/`.
 - [ ] T041 Run the UC-15/UC-16 scenarios and real-mode Docker smoke check; record results in `src/specs/008-calendar-management/quickstart.md`.
+- [ ] T042 Add a repeatable performance test for `GET /calendar` and `GET /calendar/export` using 1,000 eligible sessions and 10 concurrent requests; measure end-to-end latency through complete response-body receipt and assert p95 is at most 2 seconds in a production-like test environment in `src/server/tests/performance/calendar-performance.test.ts`.
 
 ---
 

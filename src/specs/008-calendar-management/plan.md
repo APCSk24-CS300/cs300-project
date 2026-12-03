@@ -22,7 +22,7 @@ Deliver the two student-facing Calendar Management use cases only: a read-only p
 
 **Project Type**: Web application (Next.js frontend + Express backend + PostgreSQL).
 
-**Performance Goals**: Calendar read and export should complete within 2 seconds for 1,000 eligible sessions in normal service conditions, with a single grouped read or bounded batch queries rather than per-entry database queries.
+**Performance Goals**: With 1,000 eligible sessions and 10 concurrent requests in a production-like test environment, calendar read and export must each achieve a 95th-percentile end-to-end HTTP response time of at most 2 seconds, measured until the complete response body is received. Use a single grouped read or bounded batch queries rather than per-entry database queries.
 
 **Constraints**:
 
@@ -32,7 +32,7 @@ Deliver the two student-facing Calendar Management use cases only: a read-only p
 - Reuse existing registration/activity services and their interfaces; do not change unrelated registration behavior.
 - Dates display as `dd/MM/yyyy`, 24-hour time, Vietnam time (UTC+7), per NFR-LOC-04.
 - Export current eligible schedule data into `.ics`; do not change external calendars or emit stale/partial files.
-- No eligible Confirmed entries produce a valid empty `.ics` calendar. Permitted followed entries are display-only and excluded from export and conflict detection.
+- No eligible Confirmed entries produce a valid empty `.ics` calendar. Any activity currently followed by the student with an available schedule is display-only, whether or not the student has a registration, and is excluded from export and conflict detection.
 - If a database migration is needed, follow the current constitution's numbered, ordered, idempotent migration discipline. Do not assume a schema change before verifying deployed schema and data.
 - Do not add a runtime package unless implementation research demonstrates that existing platform/project utilities are insufficient and records the rationale.
 
@@ -84,17 +84,17 @@ src/db/migrations/                                   # Only if required by verif
 ## Delivery Sequence
 
 1. **Foundation and contract review**: Verify deployed schema/migrations and existing `GET /registrations/me` and `GET /activities/me/followed` response data. Followed entries are display-only; no eligible Confirmed entries produce a valid empty `.ics`. Identify existing date/time and `.ics` utilities before choosing an implementation.
-2. **Contract first**: Define the authenticated calendar read model and export/download response in OpenAPI, including ownership, errors, time-zone representation, and cache/download behavior. Update mock contracts before code.
+2. **Contract first**: Define the authenticated calendar read model and export/download response in OpenAPI, including ownership, errors, UTC `DTSTART`/`DTEND` encoding, and cache/download behavior. Update mock contracts before code.
 3. **US1 - View personal calendar**: Implement a student-only, server-authorized calendar data read and accessible UI with current status, actual per-session ranges, conflict flags, period/view changes, and loading/empty/error states.
-4. **US2 - Export calendar**: Generate a valid `.ics` file from current eligible records, keeping separate sessions distinct and preserving times, location/access details, and time-zone information; provide download and failure feedback.
+4. **US2 - Export calendar**: Generate a valid `.ics` file from current eligible records, keeping separate sessions distinct and preserving times, location/access details, and UTC `DTSTART`/`DTEND` instants; provide download and failure feedback.
 5. **Verification**: Run focused client/server/contract tests, validate `.ics` output with an independent parser or standards-focused fixtures, and confirm viewing/export do not mutate source records.
 
 ## Decisions and Blockers to Resolve
 
 - Confirm whether active deployed schema/migrations provide selected sessions and flexible participation windows needed by UC-15/16. The base schema contains `ActivitySchedule`, `Registration`, and `ActivityFollow`; the active deployment path for registration-session data must be checked.
-- Permitted followed activities count only as display entries. They are excluded from export and conflict detection. Waitlisted registrations are display-only and also excluded from export and conflict detection.
+- Any activity currently followed by the student with an available schedule counts as a display entry, whether or not the student has a registration; it is excluded from export and conflict detection. Waitlisted registrations are display-only and also excluded from export and conflict detection.
 - UC-16 empty-export behavior is fixed: generate a valid empty `.ics` calendar.
-- Confirm `.ics` time-zone encoding for the Vietnam-time requirement and the applicable timezone of stored timestamps.
+- `.ics` time-zone encoding is resolved: serialize `DTSTART` and `DTEND` as UTC timestamps with the `Z` suffix, preserving the instants from the Vietnam-time schedule.
 - No dedicated calendar path was found in the OpenAPI contract. Endpoint path(s) and response shapes must be approved in the contract before implementation.
 
 ## Complexity Tracking

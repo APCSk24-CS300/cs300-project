@@ -22,7 +22,7 @@ Derived read-only view assembled from registrations, followed activities, and sc
 
 - Confirmed registration: calendar eligible and export eligible.
 - Waitlisted registration: calendar eligible only if permitted by UC-15; excluded from export and conflict detection.
-- Permitted followed activity: calendar eligible with Followed status; excluded from export and conflict detection.
+- Any activity currently followed by the student with an available schedule is calendar eligible with Followed status, whether or not the student has a registration; cancelled or unavailable schedules are excluded. Followed entries are excluded from export and conflict detection.
 - Cancelled registration: excluded.
 - Unavailable, deleted, or stale schedule: excluded.
 - For Confirmed entries with selected sessions, expose only selected schedules.
@@ -46,7 +46,7 @@ Derived iCalendar document; not persisted.
 | `BEGIN:VCALENDAR` | Required iCalendar wrapper |
 | Events | One `VEVENT` per eligible Confirmed session/window |
 | UID | Stable unique event identity |
-| DTSTART/DTEND | Start/end instant in standards-valid UTC or timezone form |
+| DTSTART/DTEND | Start/end instant serialized as UTC timestamps with the `Z` suffix, preserving the Vietnam-time schedule instants |
 | SUMMARY | Activity title |
 | LOCATION | Location or online access; online-only uses access link |
 | Description | Optional access/location detail; must not leak private data |

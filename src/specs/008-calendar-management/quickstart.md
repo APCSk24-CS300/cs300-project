@@ -36,7 +36,7 @@ npm run build
 1. Select Export Calendar.
 2. Confirm the browser receives `text/calendar` attachment bytes with `Content-Disposition` and `no-store`.
 3. Parse the `.ics` file and confirm each exported Confirmed session/window is one distinct `VEVENT`.
-4. Confirm title, start/end, timezone semantics, location or access details are current.
+4. Confirm title, UTC `DTSTART`/`DTEND` timestamps preserving Vietnam-time instants, and current location or access details.
 5. Confirm Waitlisted and followed entries are absent.
 6. Confirm no eligible Confirmed entries produces a valid `.ics` with zero `VEVENT` entries.
 7. Confirm export failure returns a retryable JSON error and never partial/corrupt file bytes.

@@ -2,7 +2,7 @@
 
 ## Decision 1: Reuse existing registration and follow data
 
-**Decision:** Use `GET /registrations/me` for registration status and selected sessions, and `GET /activities/me/followed` for permitted followed activities. Do not create a persisted Calendar entity.
+**Decision:** Use `GET /registrations/me` for registration status and selected sessions, and `GET /activities/me/followed` for activities currently followed by the student. Include followed activities only when they have an available schedule; registration is not required. Do not create a persisted Calendar entity.
 
 **Rationale:** The database already has `Registration`, `RegistrationSession`, `ActivitySchedule`, and `ActivityFollow`. The existing API returns registration and followed activity state, but the calendar contract must verify that selected sessions expose location/access details and current schedules.
 
@@ -18,7 +18,7 @@
 
 ## Decision 3: Eligibility and status
 
-**Decision:** Confirmed registrations are calendar and export eligible. Permitted followed activities are calendar-only display entries with Followed status. Waitlisted registrations are calendar-only display entries with Waitlisted status. Cancelled and unavailable entries are excluded.
+**Decision:** Confirmed registrations are calendar and export eligible. Any activity currently followed by the student with an available schedule is a calendar-only display entry with Followed status, whether or not the student has a registration. Waitlisted registrations are calendar-only display entries with Waitlisted status. Cancelled and unavailable schedules are excluded.
 
 **Rationale:** The clarifications resolved export and conflict scope. BR-REG-17 permits Waitlisted and followed entries in the calendar, while the clarified export and conflict behavior limits them from export and overlap detection.
 
@@ -34,7 +34,7 @@
 
 ## Decision 5: Time and iCalendar serialization
 
-**Decision:** Store and transport timestamps as ISO 8601 date-time values. Display in `Asia/Ho_Chi_Minh` as `dd/MM/yyyy`, 24-hour time. Export UTC or RFC 5545 `VALUE=DATE-TIME` instants with the applicable timezone semantics; implement a standards-valid iCalendar document without adding a new runtime package unless needed.
+**Decision:** Store and transport timestamps as ISO 8601 date-time values. Display in `Asia/Ho_Chi_Minh` as `dd/MM/yyyy`, 24-hour time. Serialize exported `DTSTART` and `DTEND` as UTC timestamps with the `Z` suffix, preserving source instants; implement a standards-valid iCalendar document without adding a new runtime package unless needed.
 
 **Rationale:** Existing project code already uses `Asia/Ho_Chi_Minh`, and PostgreSQL timestamps are `TIMESTAMPTZ`. `UTC` serialization avoids ambiguous local conversion, while the API can retain source ISO instants.
 

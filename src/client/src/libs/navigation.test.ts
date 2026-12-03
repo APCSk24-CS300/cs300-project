@@ -36,7 +36,7 @@ describe("navigation", () => {
       [
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
         "/manager/dashboard", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
-        "/student/assistant", "/student/activities", "/student/registrations",
+        "/student/assistant", "/student/activities", "/student/registrations", "/student/calendar",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

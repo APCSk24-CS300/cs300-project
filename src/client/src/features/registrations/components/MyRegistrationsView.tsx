@@ -47,10 +47,7 @@ function RegistrationItem({ registration, busy, onAction }: {
     <li>
       <SurfaceCard className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-heading">{registration.activityTitle}</h2>
-            <RegistrationStatusBadge status={registration.status} queuePosition={registration.queuePosition} />
-          </div>
+          <div className="space-y-2"><h2 className="text-base font-semibold leading-6 text-heading">{registration.activityTitle}</h2><RegistrationStatusBadge status={registration.status} queuePosition={registration.queuePosition} /></div>
           {registration.sessions.length > 0 ? (
             <ul className="text-sm text-text">
               {registration.sessions.map((s) => (

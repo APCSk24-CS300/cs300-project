@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { ActivityDiscoveryDetail, ActivityDiscoveryStore, ActivityDiscoverySummary } from '../types/ActivityDiscovery.ts';
 import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
 import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery.ts';
+import { textToDoc } from '../helper/richDocument.ts';
 
 type SummaryRow = {
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
@@ -96,7 +97,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 		const item = list.find((row) => row.id === activityId);
 		if (!item) return null;
 		const [{ rows: activities }, { rows: sessions }, { rows: eligibleFaculties }, { rows: announcements }] = await Promise.all([
-			this.pool.query<any>(`SELECT a.description, a.eligibility_notes, a.min_attended_sessions,
+			this.pool.query<any>(`SELECT a.description, a.description_doc, a.eligibility_notes, a.min_attended_sessions,
 				COALESCE((SELECT array_agg(y.enrollment_year ORDER BY y.enrollment_year) FROM "ActivityEligibleYear" y WHERE y.activity_id=a.activity_id), ARRAY[]::int[]) AS eligible_years,
 				(to_jsonb(a)->>'cancellation_deadline')::timestamptz AS cancellation_deadline,
 				sem.starts_at::timestamptz AS semester_starts_at, sem.ends_at::timestamptz AS semester_ends_at,
@@ -117,7 +118,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         const studentYear = facultyResult.rows[0]?.enrollment_year;
 		const eligibles = eligibleFaculties.map((f: any) => ({ id: f.id, name: f.name }));
 		return {
-			...item, description: activity.description, eligibilityNotes: activity.eligibility_notes,
+			...item, description: activity.description, descriptionDoc: activity.description_doc ?? (activity.description ? textToDoc(activity.description) : null), eligibilityNotes: activity.eligibility_notes,
 			eligibleFaculties: eligibles, eligible: studentFaculty == null ? null : (eligibles.length === 0 || eligibles.some((f: any) => f.id === studentFaculty))
 				&& (activity.eligible_years.length === 0 || (studentYear != null && activity.eligible_years.includes(studentYear))),
             eligibleEnrollmentYears: activity.eligible_years,

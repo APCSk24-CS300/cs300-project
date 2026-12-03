@@ -48,6 +48,7 @@ export interface OpenActivity {
 
 export interface ActivityRegistrationDetail extends OpenActivity {
   description: string | null;
+  descriptionDoc?: import('@/libs/rich-document').RichDoc | null;
   eligibilityNotes: string | null;
   /** Empty means every faculty may register. */
   eligibleFaculties: { id: string; name: string }[];

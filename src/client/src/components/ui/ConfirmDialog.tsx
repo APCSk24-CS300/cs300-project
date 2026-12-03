@@ -8,6 +8,7 @@ type ConfirmDialogProps = {
   title: string;
   children?: ReactNode;
   confirmLabel: string;
+  confirmDisabled?: boolean;
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmDisabled = false,
   cancelLabel = "Cancel",
   onConfirm,
   onCancel,
@@ -59,7 +61,7 @@ export function ConfirmDialog({
         <Button variant="ghost" onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button onClick={onConfirm}>{confirmLabel}</Button>
+        <Button onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</Button>
       </div>
     </dialog>
   );

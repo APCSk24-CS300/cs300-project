@@ -5,7 +5,7 @@ export { parseIfMatch } from './validateServiceLinkRequest.ts';
 /** A field problem in an `ErrorResponse.errors[]` entry (openapi.yaml). */
 export interface FieldError {
 	field: string,
-	code?: string,
+	code: string,
 	message: string
 }
 

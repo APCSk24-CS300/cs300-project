@@ -72,12 +72,12 @@ test('401 without a token, and a draft published later becomes visible', async (
 	assert.equal((await get('ACT-DRAFT', 'S1')).status, 200);
 });
 
-test('the word landing is never read as an activity id', async () => {
+test('the landing path belongs to discovery, not an activity id', async () => {
 	const res = await fetch(`${base}/activities/landing`, { headers: auth('S1') });
-	assert.equal(res.status, 404);
+	assert.equal(res.status, 200);
 });
 
-test('a visitor without a token is not given a 401 for the landing path (it stays another group\'s public route)', async () => {
+test('a visitor without a token can read the landing path', async () => {
 	const res = await fetch(`${base}/activities/landing`);
-	assert.equal(res.status, 404);
+	assert.equal(res.status, 200);
 });

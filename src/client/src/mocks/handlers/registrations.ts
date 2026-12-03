@@ -14,6 +14,9 @@ import { delay } from "@/mocks/utils/latency";
 import { apiUrl, permissionsOf } from "@/mocks/utils/shape";
 import { hubFail, hubOk, type HubFieldError } from "@/mocks/utils/service-response";
 import { withAuth, type AuthContext } from "@/mocks/handlers/guards";
+import { textToDoc } from "@/libs/rich-document";
+import { ensureManager } from "@/mocks/db/manager-activities";
+import { fail } from "@/mocks/utils/envelope";
 
 /**
  * Activity Registration (UC-10..UC-14), answering like src/server RegistrationRoute / RegistrationController /
@@ -144,7 +147,7 @@ function detail(db: MockDb, rdb: MockRegistrationDb, a: MockActivity, userId: st
   const eligible = isEligible(a, studentOf(db, rdb, userId));
   return {
     ...base,
-    description: a.description, eligibilityNotes: a.eligibilityNotes,
+    description: a.description, descriptionDoc: textToDoc(a.description ?? ''), eligibilityNotes: a.eligibilityNotes,
     eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: db.faculties.find((f) => f.id === id)?.name ?? id })),
     eligible,
     sessions: sessionsOf(a).map((s) => ({ ...selected(s), capacity: s.capacity, confirmedCount: sessionConfirmed(rdb, a, s) })),
@@ -334,7 +337,8 @@ export const registrationHandlers = [
     const { params } = info;
     const rdb = readRegistrationDb();
     const a = rdb.activities.find((x) => x.id === params.activityId);
-    if (!a || (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    if (!a) return ensureManager(readDb()).activities.some(row=>row.activityId===params.activityId) ? undefined : fail(404,"NOT_FOUND",ACTIVITY_NOT_FOUND);
+    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id))) return hubFail(404, ACTIVITY_NOT_FOUND);
     const db = readDb();
     const now = Date.now();
     const base = detail(db, rdb, a, "", now);
@@ -358,7 +362,8 @@ export const registrationHandlers = [
     if (!(["student","manager"] as string[]).includes(user.role??"")) return hubFail(403,"Forbidden");
     const rdb = readRegistrationDb();
     const a = rdb.activities.find((x) => x.id === params.activityId);
-    if (!a || (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    if (!a) return ensureManager(db).activities.some(row=>row.activityId===params.activityId) ? undefined : fail(404,"NOT_FOUND",ACTIVITY_NOT_FOUND);
+    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id))) return hubFail(404, ACTIVITY_NOT_FOUND);
     return hubOk({ ...detail(db, rdb, a, user.id, Date.now()), activityStatus:a.status, semester:{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}, semesters:[{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}], scoringSemester:{id:1,name:"Current semester"}, topic:a.id==="ACT-M01"?"a":"neither", eligibleEnrollmentYears:[], minAttendedSessions:null, score:a.id==="ACT-M01"?{basePoints:5,criterionId:"99",criterion:"Community Service"}:null, announcements:[], isFollowed:user.role==="student"?isMockFollowed(user.id,a.id):null, sessions: detail(db,rdb,a,user.id,Date.now()).sessions.map(s=>({...s,accessMode:"offline",accessLink:null})) });
   })),
 

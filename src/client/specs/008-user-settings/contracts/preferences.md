@@ -1,0 +1,20 @@
+# Contract: browser storage and document attributes
+
+No HTTP operation is added or used.
+
+## Storage
+
+Key `myhcmus.settings`, value a JSON object with the fields of [data-model.md](../data-model.md).
+
+## Attributes on `<html>`
+
+| Attribute | Value | When |
+|-----------|-------|------|
+| `data-theme` | `light` or `dark` (resolved) | always |
+| `data-text-size` | `small`, `large` | only when not default |
+| `data-motion` | `reduce` | only for "Reduce motion always" |
+| `data-density` | `compact` | only for compact |
+
+## Route
+
+`/settings`: signed-in, any role; same guard rules as `/profile`.

@@ -14,10 +14,10 @@
 
 | Date | Change | Decision IDs | Files touched | Impact on tasks/plan | Commit |
 |------|--------|--------------|---------------|----------------------|--------|
-| 2026-12-04 | First draft of the personal Settings specification. | D-001 to D-008 | spec.md (all), decisions.md, docs-changes.md, checklists/requirements.md | No plan or tasks yet | pending |
-| 2026-12-04 | Clarification session: recorded the answers listed under Clarifications. | D-009 to D-013 | spec.md (Clarifications, User Stories 2 to 5, Edge Cases, FR-008, FR-009, FR-012, FR-019, FR-021, Key Entities, SC-008, SC-009, Assumptions, Documentation gaps), decisions.md, docs-changes.md | No plan or tasks yet | pending |
-| 2026-12-04 | Autonomous clarification: six smaller questions decided without the user. | D-014 to D-019 | spec.md (Clarifications), decisions.md | Planned in plan.md | pending |
-| 2026-12-04 | Analysis round 1: made SC-003, SC-006 and SC-008 testable. | D-023, D-024 | spec.md (SC-003, SC-006, SC-008), tasks.md, plan.md, decisions.md, pr-notes.md | T007, T015, T020 reworded | pending |
+| 2026-12-04 | First draft of the personal Settings specification. | D-001 to D-008 | spec.md (all), decisions.md, docs-changes.md, checklists/requirements.md | No plan or tasks yet | e59bd74 |
+| 2026-12-04 | Clarification session: recorded the answers listed under Clarifications. | D-009 to D-013 | spec.md (Clarifications, User Stories 2 to 5, Edge Cases, FR-008, FR-009, FR-012, FR-019, FR-021, Key Entities, SC-008, SC-009, Assumptions, Documentation gaps), decisions.md, docs-changes.md | No plan or tasks yet | e59bd74 |
+| 2026-12-04 | Autonomous clarification: six smaller questions decided without the user. | D-014 to D-019 | spec.md (Clarifications), decisions.md | Planned in plan.md | e59bd74 |
+| 2026-12-04 | Analysis round 1: made SC-003, SC-006 and SC-008 testable. | D-023, D-024 | spec.md (SC-003, SC-006, SC-008), tasks.md, plan.md, decisions.md, pr-notes.md | T007, T015, T020 reworded | e59bd74 |
 
 ## Clarifications
 

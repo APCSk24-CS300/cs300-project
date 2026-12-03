@@ -5,12 +5,12 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Button } from "@/components/ui/Button";
-import type { CalendarViewDTO } from "../types";
+import type { CalendarView } from "../types";
 
 export type CalendarState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "success"; calendar: CalendarViewDTO };
+  | { kind: "success"; calendar: CalendarView };
 
 export type CalendarDisplayView = "month" | "week";
 export type CalendarPeriodDirection = "previous" | "next";
@@ -19,12 +19,13 @@ export interface CalendarViewProps {
   state: CalendarState;
   view: CalendarDisplayView;
   periodLabel: string;
+  period?: { startsAt: Date; endsAt: Date };
   onRetry: () => void;
   onViewChange: (view: CalendarDisplayView) => void;
   onPeriodChange: (direction: CalendarPeriodDirection) => void;
 }
 
-function formatRange(startsAt: string, endsAt: string, timezone: string): string {
+function formatRange(startsAt: Date, endsAt: Date, timezone: string): string {
   const formatter = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone,
     day: "2-digit",
@@ -37,10 +38,10 @@ function formatRange(startsAt: string, endsAt: string, timezone: string): string
   return `${formatter.format(new Date(startsAt))} – ${formatter.format(new Date(endsAt))}`;
 }
 
-function CalendarEntries({ calendar }: { calendar: CalendarViewDTO }) {
+function CalendarEntries({ calendar, entries }: { calendar: CalendarView; entries: CalendarView["entries"] }) {
   return (
     <ul aria-label="Calendar activities" className="flex flex-col gap-3">
-      {calendar.entries.map((entry) => (
+      {entries.map((entry) => (
         <li key={entry.id}>
           <SurfaceCard className="flex flex-col gap-2 p-5">
             <h2 className="text-base font-semibold leading-6 text-heading">{entry.activityTitle}</h2>
@@ -64,7 +65,11 @@ function CalendarEntries({ calendar }: { calendar: CalendarViewDTO }) {
 }
 
 /** Renders the loading, empty, retryable-error, and successful calendar states. */
-export function CalendarView({ state, view, periodLabel, onRetry, onViewChange, onPeriodChange }: CalendarViewProps) {
+export function CalendarView({ state, view, periodLabel, period, onRetry, onViewChange, onPeriodChange }: CalendarViewProps) {
+  const entries = state.kind === "success"
+    ? state.calendar.entries.filter((entry) =>
+      !period || (entry.startsAt < period.endsAt && entry.endsAt > period.startsAt))
+    : [];
   let content;
   if (state.kind === "loading") {
     content = (
@@ -86,7 +91,7 @@ export function CalendarView({ state, view, periodLabel, onRetry, onViewChange, 
         />
       </div>
     );
-  } else if (state.calendar.entries.length === 0) {
+  } else if (entries.length === 0) {
     content = (
       <EmptyState
         title="No activities scheduled"
@@ -94,7 +99,7 @@ export function CalendarView({ state, view, periodLabel, onRetry, onViewChange, 
       />
     );
   } else {
-    content = <CalendarEntries calendar={state.calendar} />;
+    content = <CalendarEntries calendar={state.calendar} entries={entries} />;
   }
 
   return (

@@ -65,7 +65,7 @@
 - [X] T022 [P] [US1] Implement the shared API/MSW calendar service in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/mocks/calendar.mock.ts`.
 - [X] T023 [US1] Implement the loading, empty, error/retry, and success calendar view in `src/client/src/features/calendar/components/CalendarView.tsx`.
 - [X] T024 [US1] Add accessible period/view controls and multi-date/Confirmed conflict presentation to `src/client/src/features/calendar/components/CalendarView.tsx`.
-- [ ] T025 [US1] Add My Calendar route and page integration in `src/client/src/app/(protected)/student/calendar/page.tsx` and register the feature navigation entry.
+- [X] T025 [US1] Add My Calendar route and page integration in `src/client/src/app/(protected)/student/calendar/page.tsx` and register the feature navigation entry.
 
 **Checkpoint**: User Story 1 is independently functional and testable.
 

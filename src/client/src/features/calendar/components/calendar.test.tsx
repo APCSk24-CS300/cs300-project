@@ -1,6 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { CalendarEntryDTO, CalendarViewDTO } from "../types";
+import type { CalendarEntry, CalendarView as CalendarData } from "../types";
 import { CalendarView } from "./CalendarView";
 import { render, screen } from "../../../../tests/test-utils";
 
@@ -9,24 +9,24 @@ type CalendarPeriodDirection = "previous" | "next";
 type CalendarState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "success"; calendar: CalendarViewDTO };
+  | { kind: "success"; calendar: CalendarData };
 
 function entry(
   id: string,
-  status: CalendarEntryDTO["status"],
+  status: CalendarEntry["status"],
   startsAt: string,
   endsAt: string,
   conflict: boolean,
-  entryType: CalendarEntryDTO["entryType"] = "SelectedSession",
-): CalendarEntryDTO {
+  entryType: CalendarEntry["entryType"] = "SelectedSession",
+): CalendarEntry {
   return {
     id,
     activityId: `activity-${id}`,
     activityTitle: `Activity ${id}`,
     status,
     entryType,
-    startsAt,
-    endsAt,
+    startsAt: new Date(startsAt),
+    endsAt: new Date(endsAt),
     location: "Room 101",
     accessMode: "offline",
     accessLink: null,
@@ -34,7 +34,7 @@ function entry(
   };
 }
 
-const calendar: CalendarViewDTO = {
+const calendar: CalendarData = {
   timezone: "Asia/Ho_Chi_Minh",
   entries: [
     entry("confirmed-a", "Confirmed", "2026-12-10T03:00:00.000Z", "2026-12-10T04:00:00.000Z", true),
@@ -52,6 +52,7 @@ function renderCalendar(
   options: {
     view?: CalendarDisplayView;
     periodLabel?: string;
+    period?: { startsAt: Date; endsAt: Date };
     onRetry?: () => void;
     onViewChange?: (view: CalendarDisplayView) => void;
     onPeriodChange?: (direction: CalendarPeriodDirection) => void;
@@ -61,6 +62,7 @@ function renderCalendar(
     state,
     view: options.view ?? "month",
     periodLabel: options.periodLabel ?? "December 2026",
+    period: options.period,
     onRetry: options.onRetry ?? vi.fn(),
     onViewChange: options.onViewChange ?? vi.fn(),
     onPeriodChange: options.onPeriodChange ?? vi.fn(),
@@ -118,5 +120,17 @@ describe("CalendarView", () => {
     );
     expect(screen.getByRole("button", { name: "Week view" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("7-13 December 2026")).toBeInTheDocument();
+  });
+
+  it("keeps multi-date entries visible whenever their full range overlaps the selected period", () => {
+    renderCalendar({ kind: "success", calendar }, {
+      period: {
+        startsAt: new Date("2026-12-16T00:00:00.000Z"),
+        endsAt: new Date("2026-12-17T00:00:00.000Z"),
+      },
+    });
+
+    expect(screen.getByText("Activity multi-date")).toBeInTheDocument();
+    expect(screen.queryByText("Activity confirmed-a")).not.toBeInTheDocument();
   });
 });

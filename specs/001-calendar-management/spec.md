@@ -14,6 +14,8 @@
 
 - Q: Which registrations should appear in the exported `.ics` file? → A: Confirmed-only
 - Q: What should happen when the student has no Confirmed entries to export? → A: Generate a valid empty calendar
+- Q: Which registrations should participate in conflict detection? → A: Confirmed-only
+- Q: Should permitted followed activities appear in the student calendar? → A: Show with followed status
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -23,7 +25,7 @@ A student opens My Calendar to review all authorized, registration-related activ
 
 **Why this priority**: Viewing the student's complete personal schedule is the primary calendar outcome in UC-15 and is the prerequisite for exporting it in UC-16.
 
-**Independent Test**: Authenticate as a student with Confirmed, Waitlisted, and Cancelled registrations, open My Calendar, and verify that eligible entries are shown separately, Cancelled entries are excluded, Waitlisted entries are clearly flagged, and conflicts are identified.
+**Independent Test**: Authenticate as a student with Confirmed, Waitlisted, followed, and Cancelled registrations, open My Calendar, and verify that eligible entries are shown separately, Cancelled entries are excluded, Waitlisted and followed entries are clearly flagged, and conflicts among Confirmed entries are identified.
 
 **Acceptance Scenarios**:
 
@@ -57,6 +59,8 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 ### Edge Cases
 
 - The student has only Waitlisted registrations: show them with an explicit Waitlisted status and do not treat them as Confirmed.
+- The student follows activities: show permitted followed entries with an explicit Followed status and exclude them from export and conflict detection.
+- Waitlisted entries MUST NOT create or participate in conflict warnings; conflict detection applies only to Confirmed entries.
 - The student has only Cancelled registrations or cancelled sessions: show no eligible entry and present the empty calendar state.
 - A registration or session is rescheduled, relocated, or cancelled while the calendar is open: refresh the entry to show its current state and recompute conflict status.
 - The schedule data cannot be loaded or an entry is no longer available: show a clear error or unavailable state with retry or navigation.
@@ -70,12 +74,12 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 
 - **FR-001**: The system MUST allow an authenticated student to open a personal activity calendar view.
 - **FR-002**: The calendar MUST include Confirmed registrations and associated selected sessions or flexible participation windows.
-- **FR-003**: The calendar MAY include permitted followed or Waitlisted activities, but MUST display them with a status that clearly distinguishes them from Confirmed entries.
+- **FR-003**: The calendar MUST include permitted followed activities and MAY include Waitlisted activities, but MUST display both with statuses that clearly distinguish them from Confirmed entries.
 - **FR-004**: The calendar MUST exclude Cancelled registrations and unavailable entries.
 - **FR-004A**: Calendar export MUST include only Confirmed registrations and their selected sessions or flexible participation windows; Waitlisted and followed entries MUST NOT be exported.
 - **FR-005**: Each calendar entry MUST show the activity title, actual start and end times, registration status, and applicable location or online access information.
 - **FR-006**: Selecting a calendar entry MUST show current details for that schedule, including schedule updates or cancellation or relocation status.
-- **FR-007**: The system MUST detect and display scheduling conflicts for overlapping eligible entries without modifying registration records.
+- **FR-007**: The system MUST detect and display scheduling conflicts for overlapping Confirmed entries without modifying registration records; Waitlisted entries MUST NOT participate in conflict detection.
 - **FR-008**: The student MUST be able to change calendar period or view, and the result MUST update the displayed eligible entries.
 - **FR-009**: Sessions spanning multiple dates MUST be represented using their true start and end range and MUST remain distinct from other sessions.
 - **FR-010**: The system MUST provide an export action on the personal calendar for an authenticated student.
@@ -98,7 +102,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 
 ### Measurable Outcomes
 
-- **SC-001**: 95% of tested authenticated students can open My Calendar and identify their eligible Confirmed or Waitlisted entries on the first attempt.
+- **SC-001**: 95% of tested authenticated students can open My Calendar and distinguish Confirmed, Waitlisted, and permitted followed entries on the first attempt.
 - **SC-002**: 100% of tested overlapping eligible entries are identified as conflicts without any registration status being changed.
 - **SC-003**: 100% of tested cancelled or unavailable entries are excluded from a freshly loaded calendar and fresh export.
 - **SC-004**: 95% of tested export attempts result in a valid downloadable `.ics` file containing the current eligible sessions within one minute.
@@ -108,7 +112,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 ## Assumptions
 
 - The feature is student-facing and applies only to the authenticated student's authorized records.
-- Confirmed registrations are eligible calendar and export entries; Waitlisted registrations are visible as non-confirmed calendar entries when permitted but are excluded from export; followed activities are not included unless the existing product rules permit them.
+- Confirmed registrations are eligible calendar and export entries; Waitlisted registrations are visible as non-confirmed calendar entries when permitted but are excluded from export; permitted followed activities are shown with a Followed status but are excluded from export and conflict detection.
 - The existing `/registrations/me` operation is the current source for registration status and selected session schedule information, but it must be rechecked for complete flexible participation window and online access fields during planning.
 - Calendar periods and views use the student's applicable timezone and locale.
 - The existing browser session and bearer-authentication behavior is reused.

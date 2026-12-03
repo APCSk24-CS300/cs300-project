@@ -65,7 +65,8 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
         />
 
         <div className="relative z-10">
-          <div className="inline-flex rounded-xl bg-surface px-3.5 py-2 shadow-xs">
+          {/* The logo is drawn for a light plate, in both themes. */}
+          <div className="inline-flex rounded-xl bg-on-primary px-3.5 py-2 shadow-xs">
             <Image
               src="/images/logo.svg"
               alt="myHCMUS Logo"

@@ -12,7 +12,8 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 | 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | 38fc0fb |
 | 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | c4e4db4 |
 | 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | 50a307e |
-| 2026-12-04 | Phase C done; the planned-items component is `PlannedItem.tsx` with `PlannedSection.tsx`. | D-016, D-019 | T016 to T019 | pending |
+| 2026-12-04 | Phase C done; the planned-items component is `PlannedItem.tsx` with `PlannedSection.tsx`. | D-016, D-019 | T016 to T019 | b222f68 |
+| 2026-12-04 | Phase D: automated checks done; manual checks marked BLOCKED, T026 added. | D-028, D-029 | T020 to T026 | this commit |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -66,12 +67,13 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 
 ## Phase 8: Verification and notes (plan phase D)
 
-- [ ] T020 Run headless-browser checks on a production mock build: stored theme present when the body starts, on 20 loads of public and signed-in pages (SC-003); axe serious and critical violations, including contrast, on `/`, `/login`, every side-navigation page of each role, `/profile` and `/settings` in both themes (SC-006, FR-023); Large text at 360 px and 1920 px (SC-007); compact row count (SC-008); reduced motion; keyboard order; fix what they find and record results in `specs/008-user-settings/pr-notes.md`
-- [ ] T021 Confirm dates render as before (SC-009: existing tests unchanged, no date helper edited), update `README.md` and finish `specs/008-user-settings/{pr-notes.md,docs-changes.md,quickstart.md}`
+- [X] T020 Run headless-browser checks on a production mock build: stored theme present when the body starts, on 20 loads of public and signed-in pages (SC-003); axe serious and critical violations, including contrast, on `/`, `/login`, every side-navigation page of each role, `/profile` and `/settings` in both themes (SC-006, FR-023); Large text at 360 px and 1920 px (SC-007); compact row count (SC-008); reduced motion; keyboard order; fix what they find and record results in `specs/008-user-settings/pr-notes.md`
+- [X] T021 Confirm dates render as before (SC-009: existing tests unchanged, no date helper edited), update `README.md` and finish `specs/008-user-settings/{pr-notes.md,docs-changes.md,quickstart.md}`
 - [ ] T022 **BLOCKED** (needs a person): visual review of both themes on every screen. Steps: follow quickstart.md, choose Dark, and visit each side-navigation item as student, manager and administrator, then repeat in Light; look for unreadable text, light patches, and logos or photos that disappear
 - [ ] T023 **BLOCKED** (needs a person): no flash on reload. Steps: choose Dark while the operating system is light; in DevTools set network to "Slow 4G" and disable cache; reload `/`, `/login`, `/settings` 20 times in total and watch for any light frame; repeat with Light on a dark system
 - [ ] T024 **BLOCKED** (needs a person): reduced motion and screen reader. Steps: choose "Reduce motion always", navigate between pages and open dialogs, menu and drawer; then turn on the system setting with "Follow system"; with NVDA or Narrator read the planned items and change one setting
 - [ ] T025 **BLOCKED** (needs a person): Firefox. Steps: repeat quickstart.md steps 1 to 6 in current Firefox
+- [ ] T026 **BLOCKED** (needs a person): end-to-end in real mode, not run in this session. Steps: from `src/`, `docker compose up --build`, run the client with `NEXT_PUBLIC_API_MODE=real`, sign in with a seeded account, open Settings, follow "Change password", sign out and in again; do not run `docker compose down -v` unless you mean to delete the data
 
 ## Dependencies and order
 

@@ -151,7 +151,7 @@
   --foreground: #e3e8f4;
 
   --color-primary: #3a6fd0;
-  --color-primary-dark: #2a57ab;
+  --color-primary-dark: #23488f;
   --color-primary-navy: #0a1738;
   --color-primary-bright: #6a9cf0;
   --text-color-primary: #93b6ff;
@@ -246,6 +246,10 @@ html[data-text-size="large"] {
 /* Density (FR-008): tables only, vertical padding only; buttons keep their size. */
 :root[data-density="compact"] table :where(th, td) {
   padding-block: 0.5rem;
+}
+/* The small report and criteria tables are already that tight, so they go one step further. */
+:root[data-density="compact"] table.text-sm :where(th, td) {
+  padding-block: 0.25rem;
 }
 
 @layer components {

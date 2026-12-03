@@ -18,6 +18,7 @@
 | 2026-12-04 | Clarification session: recorded the answers listed under Clarifications. | D-009 to D-013 | spec.md (Clarifications, User Stories 2 to 5, Edge Cases, FR-008, FR-009, FR-012, FR-019, FR-021, Key Entities, SC-008, SC-009, Assumptions, Documentation gaps), decisions.md, docs-changes.md | No plan or tasks yet | e59bd74 |
 | 2026-12-04 | Autonomous clarification: six smaller questions decided without the user. | D-014 to D-019 | spec.md (Clarifications), decisions.md | Planned in plan.md | e59bd74 |
 | 2026-12-04 | Analysis round 1: made SC-003, SC-006 and SC-008 testable. | D-023, D-024 | spec.md (SC-003, SC-006, SC-008), tasks.md, plan.md, decisions.md, pr-notes.md | T007, T015, T020 reworded | e59bd74 |
+| 2026-12-04 | Phase D: SC-006 names the wordmark exemption. | D-028 | spec.md (SC-006) | T020 | this commit |
 
 ## Clarifications
 
@@ -200,7 +201,7 @@ A user sees which preferences are planned but not yet available.
 - **SC-003**: Across 20 consecutive loads of public and signed-in pages with a stored theme that differs from the operating system's, no load shows the other theme first; in particular the stored theme is already in place when the page body begins to be built.
 - **SC-004**: 100% of settings keep their value after reload and after sign-out and sign-in on the same browser.
 - **SC-005**: With any stored value replaced by invalid data, every page still opens with no visible error.
-- **SC-006**: The public pages, every page reachable from each role's side navigation, My profile and Settings have no automated accessibility violation of serious or critical impact, including WCAG AA contrast, in both themes; the Settings page can be completed with the keyboard alone.
+- **SC-006**: The public pages, every page reachable from each role's side navigation, My profile and Settings have no automated accessibility violation of serious or critical impact, including WCAG AA contrast, in both themes (the myHCMUS wordmark, a logotype that WCAG 1.4.3 exempts, is not counted); the Settings page can be completed with the keyboard alone.
 - **SC-007**: With Large text, no page between 360 px and 1920 px loses content or actions.
 - **SC-008**: With Compact density, a data table whose rows are one line of text or badges shows at least 25% more rows in the same height than with Comfortable. Rows that hold buttons shrink only as far as those buttons, which keep their size.
 - **SC-009**: Whatever is chosen on Settings, 100% of dates and times keep the format they had before this feature.

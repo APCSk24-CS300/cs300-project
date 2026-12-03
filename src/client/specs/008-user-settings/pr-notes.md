@@ -7,6 +7,7 @@ Work is on `feat/settings` (already a settings branch, so no new branch). At the
 ## PROVISIONAL, confirm with user
 
 - D-027: phases are committed although the full test run is not always clean; see Phase gates.
+- D-028: the wordmark's gold "my" is excluded from the contrast criterion.
 - D-023: the 25% extra rows of Compact density is measured on rows of text and badges; rows with buttons keep button sizes.
 
 ## Needs team agreement
@@ -40,7 +41,51 @@ The planning commits (specify and clarify, plan, tasks, analyze) change document
 | A (theme) | pass | pass | pass | 1051 of 1052 | `RichTextEditor` "lists toggle from the Lists menu..." did not find the opened menu. Its file imports nothing this feature changed; alone it passed 5 of 5 as a single test, and the whole file passed 2 of 3 runs. A first run of this phase also failed on a type error and on the raw-HTML guard; both were fixed (D-025) |
 | B (text size, motion, density) | pass | pass | pass | 1062 of 1062 | 43 component files touched only to write pixel font sizes as rem (D-021) |
 | C (date and time, security, restore, planned) | pass | pass | pass | 1068 of 1069 | the `RichTextEditor` list-menu test again (D-027). Its file then failed once alone (28 of 29) and passed 6 of 6 further runs alone |
+| D (browser check fixes) | pass | pass | pass | 1069 of 1069 | server tests not run: no server file changed |
 
 ### About the intermittent `RichTextEditor` test
 
 "lists toggle from the Lists menu, and the + menu adds a rule and a line break" fails now and then because the menu is not found after "Insert more". At the phase A run every file it imports was identical to the starting commit (`14b15fe`), so the intermittence is older than this feature. Since phase B three of those files differ from `14b15fe` only in font size units. The likely cause, not proven, is the editor's delayed `focus("end")` taking focus just after the menu opens. Worth a separate fix by its owner.
+
+## Browser checks (headless Edge, production mock build)
+
+| Check | Result |
+|-------|--------|
+| Stored theme already set when `<body>` is created (SC-003) | 20 of 20 loads for dark on a light system and 20 of 20 for light on a dark system; also signed-out `/` and `/login`. This reads the page state, not the screen: see T023 |
+| System theme change while open (FR-005) | followed without reload |
+| axe serious and critical, contrast included, 74 page loads in both themes (SC-006) | dark: none. Light: only the wordmark (D-028). Account menu in dark and the restore dialog with Settings: none |
+| Large text at 360 px and 1920 px, 30 pages each (SC-007) | no sideways scrolling; this does not detect clipped content inside a card (T022) |
+| Compact rows (SC-008) | user list 56.9 to 40.9 px (39% more rows); report tables 36.8 to 28.8 (28%); criteria tables 36.5 to 28.5 (28%). Rows with buttons 77 to 61, buttons stay 44 px. Audit logs and organization managers had no rows in the mock data, so were not measured |
+| Reduced motion | "Reduce motion always" and the system setting both cut animations to 0.01 ms; "Follow system" leaves them |
+| Keyboard order on Settings | section links, each choice group, change password, restore; all with a visible outline |
+| Change password shortcut | opens `/profile#change-password` with that section focused and in view |
+| Console errors | none in the final runs; one service worker update error on `/login` appeared once in the first scan |
+
+Not scanned: dialogs and tabs inside detail pages, import wizard steps after file selection, editor pop-ups, and the registration detail (no link in the mock list).
+
+## Manual checks left for you
+
+T022 (look at both themes), T023 (flash on reload), T024 (reduced motion and screen reader), T025 (Firefox), T026 (real mode with Docker). Steps are in tasks.md.
+
+## New dependencies and environment variables
+
+None. No server, database, migration or contract change.
+
+## Files touched in other groups or shared code
+
+| Area | Files | Change |
+|------|-------|--------|
+| Account menu | `components/layout/AccountMenu.tsx`, `components/icons/NavIcons.tsx` | "Settings" item and icon |
+| Root layout | `app/layout.tsx` | before-paint script, preference sync, default page title, `suppressHydrationWarning` |
+| Route guards | `libs/route-access.ts` (`proxy.ts` itself unchanged) | `/settings` protected for every role; password section anchor |
+| Theme tokens | `app/globals.css` | dark tokens, separate blue and red text tokens, text size, density, reduced motion |
+| Date formatting helpers | none | unchanged (SC-009) |
+| Profile | `features/profile/components/ProfilePage.tsx` | anchor and focus for the password section |
+| Auth | `features/auth/components/AuthLayout.tsx` | logo plate stays light |
+| Activity discovery | `features/activity-discovery/ActivityDiscoveryView.tsx` | literal white replaced by the surface token |
+| Shared components | `components/ui/RadioGroup.tsx` | optional `requirementNote` |
+| Motion helpers | `hooks/useReducedMotion.ts`, `libs/scroll.ts` | honor the Settings choice |
+| Pixel text sizes | 43 `.tsx` files across layout, ui, activities, admin, assistant, auth, dashboard, landing, manager, profile and services | `text-[15px]` written as `text-[0.9375rem]` and the like; identical at Default |
+
+`public/settings-boot.js` and `features/settings/` are new.
+

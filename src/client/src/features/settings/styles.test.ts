@@ -25,6 +25,7 @@ describe("settings style rules", () => {
 
   it("tightens table cells only in compact density (FR-008)", () => {
     expect(rule(':root[data-density="compact"] table :where(th, td) {')).toContain("padding-block: 0.5rem");
+    expect(rule(':root[data-density="compact"] table.text-sm :where(th, td) {')).toContain("padding-block: 0.25rem");
   });
 
   it("reduces motion for the user's own choice as well as the system's (FR-007)", () => {

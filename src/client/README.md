@@ -14,6 +14,10 @@ npm run dev
 - **API types**: run `npm run gen:api` after `docs/api/openapi.yaml` changes. It regenerates `src/types/openapi.gen.ts`.
 - **Quality gates**: `npm run lint`, `npm run test` and `npm run build`.
 
+## Personal settings
+
+`/settings` (account menu) keeps theme, text size, motion, density and first day of week in this browser only (`myhcmus.settings`). `public/settings-boot.js` applies them before the first paint; keep it in step with `src/features/settings/` (a test checks it). Style with the theme tokens so both themes work, and size text in rem.
+
 ## Getting Started (Next.js template)
 
 First, run the development server:

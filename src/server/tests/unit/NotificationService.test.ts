@@ -68,3 +68,23 @@ test('marking or retrying another recipient notification is denied', async () =>
 	assert.deepEqual(await service.markRead('STUDENT-2', '1'), { kind: 'not_found' });
 	assert.deepEqual(await service.retryEmail('STUDENT-2', '1'), { kind: 'not_found' });
 });
+
+test('a 1,000-recipient wave creates distinct in-app records without cross-recipient leakage', async () => {
+	const store = new NotificationFakeStore();
+	const service = new NotificationService(store);
+	const recipients = Array.from({ length: 1000 }, (_, index) => `STUDENT-${index + 1}`);
+	const inputs = recipients.map(recipientUserId => ({
+		recipientUserId,
+		eventKey: `activity_announcement:ACT-WAVE:${recipientUserId}`,
+		activityId: 'ACT-WAVE',
+		targetType: 'announcement' as const,
+		targetId: 'ACT-WAVE',
+		type: 'activity_announcement',
+		message: 'Wave notification'
+	}));
+	assert.equal(await service.queueMany(inputs), 1000);
+	assert.equal(store.items.length, 1000);
+	assert.equal(await service.unreadCount('STUDENT-1'), 1);
+	assert.equal(await service.unreadCount('STUDENT-1000'), 1);
+	assert.equal(await service.unreadCount('OUTSIDE-WAVE'), 0);
+});

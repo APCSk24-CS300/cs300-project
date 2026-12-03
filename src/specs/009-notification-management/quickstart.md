@@ -47,3 +47,9 @@ npm test
 ```
 
 DB and contract checks should include the migration constraint suite and a server contract test that compares UC-17 responses to `docs/api/openapi.yaml`.
+
+```powershell
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f src/db/notification_schema_test.sql
+npm test --prefix src/server -- --test-name-pattern='notification|1,000-recipient'
+npm run test --prefix src/client -- src/mocks/handlers/notifications.test.ts src/features/notifications/notification-panel.test.tsx src/libs/navigation.test.ts
+```

@@ -147,6 +147,12 @@ import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryCont
 import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
 import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
 import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
+import type { CalendarStore } from './types/Calendar.ts';
+import { CalendarRepository } from './repositories/CalendarRepository.ts';
+import { CalendarService } from './services/CalendarService.ts';
+import { CalendarController } from './controllers/CalendarController.ts';
+import { createCalendarRoute } from './routes/CalendarRoute.ts';
+import { createRequireStudent } from './middleware/RequireStudent.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -174,6 +180,7 @@ export interface AppOptions {
 	managerReportStore?: ManagerReportStore,
 	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
 	activityDiscoveryStore?: ActivityDiscoveryStore,
+	calendarStore?: CalendarStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -206,6 +213,7 @@ export function createApp(options: AppOptions = {}) {
 		new PasswordAuthService(options.passwordCredentialStore ?? new PasswordCredentialRepository(DbConnection.pool))
 	);
 	const requirePermission = createRequirePermission(identityStore);
+	const requireStudent = createRequireStudent(identityStore);
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
@@ -215,6 +223,9 @@ export function createApp(options: AppOptions = {}) {
         new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool)),
 		options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore,
 		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
+    );
+    const calendarController = new CalendarController(
+        new CalendarService(options.calendarStore ?? new CalendarRepository(DbConnection.pool))
     );
 
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
@@ -319,6 +330,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
 	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
 	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/calendar', createCalendarRoute(calendarController, { requireStudent }));
 	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);

@@ -26,3 +26,12 @@ export interface CalendarExportFile {
 	contentType: 'text/calendar; charset=utf-8',
 	fileName: 'myHCMUS-calendar.ics'
 }
+
+export type CalendarSourceEntry = Omit<CalendarEntry, 'conflict'>;
+
+export interface CalendarStore {
+	/** Reads current registrations, follows and schedules for the authenticated subject's student. */
+	listForStudent(userId: string): Promise<CalendarSourceEntry[]>,
+	/** Reads the same current schedule sources, restricted to Confirmed export-eligible entries. */
+	listConfirmedForExport(userId: string): Promise<CalendarSourceEntry[]>
+}

@@ -1,0 +1,73 @@
+import type {
+	NotificationStore,
+	NotificationView,
+	NotificationPage,
+	NotificationDeliveryView,
+	QueueNotificationInput
+} from '../../src/types/Notification.ts';
+
+export class NotificationFakeStore implements NotificationStore {
+	items: NotificationView[] = [];
+
+	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
+		const owned = this.items.filter(item => item.recipientUserId === recipientUserId && (!unreadOnly || item.readAt === null));
+		const offset = (page - 1) * limit;
+		return {
+			items: owned.slice(offset, offset + limit),
+			page,
+			limit,
+			total: owned.length,
+			unreadCount: owned.filter(item => item.readAt === null).length
+		};
+	}
+
+	async unreadCount(recipientUserId: string): Promise<number> {
+		return this.items.filter(item => item.recipientUserId === recipientUserId && item.readAt === null).length;
+	}
+
+	async markRead(recipientUserId: string, notificationId: string): Promise<NotificationView | null> {
+		const item = this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId);
+		if (!item) return null;
+		item.readAt ??= new Date().toISOString();
+		return item;
+	}
+
+	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null> {
+		const item = this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId);
+		return item?.delivery ?? null;
+	}
+
+	async queue(input: QueueNotificationInput): Promise<boolean> {
+		if (this.items.some(item => item.recipientUserId === input.recipientUserId && item.eventKey === input.eventKey)) return false;
+		this.items.push({
+			notificationId: String(this.items.length + 1),
+			recipientUserId: input.recipientUserId,
+			activityId: input.activityId ?? null,
+			announcementId: input.announcementId?.toString() ?? null,
+			appealId: input.appealId?.toString() ?? null,
+			eventKey: input.eventKey,
+			targetType: input.targetType ?? null,
+			targetId: input.targetId ?? null,
+			type: input.type,
+			message: input.message,
+			createdAt: new Date().toISOString(),
+			readAt: null,
+			delivery: {
+				deliveryId: String(this.items.length + 1),
+				notificationId: String(this.items.length + 1),
+				channel: 'email',
+				status: 'pending',
+				attemptCount: 0,
+				lastError: null,
+				sentAt: null
+			}
+		});
+		return true;
+	}
+
+	async queueMany(inputs: QueueNotificationInput[]): Promise<number> {
+		let created = 0;
+		for (const input of inputs) if (await this.queue(input)) created++;
+		return created;
+	}
+}

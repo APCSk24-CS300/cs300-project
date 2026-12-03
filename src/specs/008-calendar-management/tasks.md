@@ -33,7 +33,7 @@
 - [X] T006 [P] Add calendar and export contract types to `src/server/src/types/Calendar.ts`, including `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, and `CalendarEntry.conflict` from `data-model.md` as canonical fields.
 - [X] T007 [P] Add calendar read/export contract types or generated integration types in `src/client/src/features/calendar/types.ts`; keep server and client DTO fields aligned with `docs/api/openapi.yaml`.
 - [X] T008 [P] Implement a shared calendar read/export repository interface in `src/server/src/types/Calendar.ts` for owner-derived reads and latest current schedule assembly.
-- [ ] T009 [P] Add contract fixtures and helpers for JSON and iCalendar responses in `src/server/tests/helpers/` and `src/client/src/features/calendar/mocks/`.
+- [X] T009 [P] Add contract fixtures and helpers for JSON and iCalendar responses in `src/server/tests/helpers/` and `src/client/src/features/calendar/mocks/`.
 - [ ] T010 Regenerate client types against the versioned OpenAPI contract with `cd src/client && npm run gen:api`.
 - [ ] T011 [P] Add server unit fixtures for Confirmed, Waitlisted, Followed, Cancelled, unavailable, and multi-date calendar records in `src/server/tests/helpers/`.
 - [ ] T012 [P] Add client fixtures for loading, empty, success, error, period/view changes, and export states in `src/client/src/features/calendar/mocks/`.

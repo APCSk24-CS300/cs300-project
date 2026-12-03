@@ -17,7 +17,7 @@ function renderButton(exportCalendar: () => Promise<ReturnType<typeof calendarEx
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  saveMock.mockReset();
   saveMock.mockImplementation((_file, fallbackName) => fallbackName);
 });
 
@@ -51,7 +51,8 @@ describe("CalendarExportButton", () => {
 
   it("downloads a valid empty calendar and explains that there were no Confirmed entries", async () => {
     const user = userEvent.setup();
-    renderButton(vi.fn().mockResolvedValue(calendarExportStateFixtures.emptyDownloaded.file));
+    const file = calendarExportStateFixtures.emptyDownloaded.file;
+    renderButton(vi.fn().mockResolvedValue(file));
 
     await user.click(screen.getByRole("button", { name: "Export calendar" }));
 

@@ -19,6 +19,19 @@ function exportFailureMessage(error: unknown): string {
   return "The calendar export could not be generated. Please try again.";
 }
 
+function readBlobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === "function") return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("The calendar file could not be read."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The calendar file could not be read."));
+    reader.readAsText(blob);
+  });
+}
+
 export function CalendarExportButton({
   service = calendarService,
 }: {
@@ -46,7 +59,7 @@ export function CalendarExportButton({
       }
 
       try {
-        const hasEvents = (await file.blob.text()).includes("BEGIN:VEVENT");
+        const hasEvents = (await readBlobText(file.blob)).includes("BEGIN:VEVENT");
         const fileName = saveDownloadedFile(
           {
             data: file.blob,

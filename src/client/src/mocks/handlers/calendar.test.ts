@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CALENDAR_ICS_FIXTURE, calendarExportFailureFixture } from "@/features/calendar/mocks/calendarFixtures";
-import { resetMockDb, setMockFailures } from "@/mocks/db/store";
+import { setMockFailures } from "@/mocks/db/store";
 import { issueToken } from "@/mocks/utils/token";
 import { readDb } from "@/mocks/db/store";
 
@@ -15,7 +15,6 @@ function exportCalendar(token?: string) {
 }
 
 beforeEach(() => {
-  resetMockDb();
   setMockFailures([]);
 });
 

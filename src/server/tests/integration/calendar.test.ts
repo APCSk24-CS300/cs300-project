@@ -74,6 +74,7 @@ after(async () => {
 });
 
 test('GET /calendar includes eligible statuses and marks conflicts only between overlapping Confirmed entries', async () => {
+	const sourceSnapshot = entries.map((item) => ({ ...item }));
 	const response = await fetch(`${base}/calendar`, { headers: { Authorization: `Bearer ${token('student')}` } });
 	assert.equal(response.status, 200);
 	const body = await response.json() as { success: boolean, data: { entries: CalendarEntry[] } };
@@ -93,4 +94,5 @@ test('GET /calendar includes eligible statuses and marks conflicts only between 
 		['2026-12-15T03:00:00.000Z', '2026-12-17T05:00:00.000Z', true]
 	);
 	assert.equal(byId['confirmed-within-window']?.conflict, true);
+	assert.deepEqual(entries, sourceSnapshot, 'calendar reads must not mutate source records');
 });

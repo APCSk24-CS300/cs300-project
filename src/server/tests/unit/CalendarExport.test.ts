@@ -35,12 +35,14 @@ function entryWithStatus(status: CalendarSourceEntry['status'], id: string): Cal
 }
 
 test('calendar export creates separate VEVENTs for Confirmed sessions and participation windows only', () => {
-	const file = new CalendarExportService().generate([
+	const sources = [
 		confirmedSession,
 		confirmedWindow,
 		entryWithStatus('Waitlisted', 'waitlisted-session'),
 		entryWithStatus('Followed', 'followed-session')
-	]);
+	];
+	const sourceSnapshot = sources.map((item) => ({ ...item }));
+	const file = new CalendarExportService().generate(sources);
 	const text = file.buffer.toString('utf8');
 
 	assert.equal(file.contentType, 'text/calendar; charset=utf-8');
@@ -51,6 +53,7 @@ test('calendar export creates separate VEVENTs for Confirmed sessions and partic
 	assert.match(text, /LOCATION:Science Building\\, Room 12/);
 	assert.match(text, /LOCATION:https:\/\/meet\.example\.edu\/mentoring/);
 	assert.doesNotMatch(text, /waitlisted-session|followed-session/);
+	assert.deepEqual(sources, sourceSnapshot, 'export generation must not mutate source records');
 });
 
 test('calendar export serializes schedule instants as UTC and retains complete multi-date ranges', () => {

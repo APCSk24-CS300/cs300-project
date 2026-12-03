@@ -104,6 +104,7 @@ export function CalendarPageView({ service = calendarService }: { service?: Cale
       onRetry={resource.retry}
       onViewChange={setView}
       onPeriodChange={(direction) => setAnchor((current) => shiftAnchor(current, view, direction))}
+      exportService={service}
     />
   );
 }

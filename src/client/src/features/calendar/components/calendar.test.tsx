@@ -1,8 +1,14 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { CalendarService } from "../services/calendar.service";
+import { calendarExportFileFixture } from "../mocks/calendarFixtures";
 import type { CalendarEntry, CalendarView as CalendarData } from "../types";
 import { CalendarView } from "./CalendarView";
 import { render, screen } from "../../../../tests/test-utils";
+
+vi.mock("@/libs/downloadFile", () => ({
+  saveDownloadedFile: vi.fn((_file: unknown, fallbackName: string) => fallbackName),
+}));
 
 type CalendarDisplayView = "month" | "week";
 type CalendarPeriodDirection = "previous" | "next";
@@ -56,6 +62,7 @@ function renderCalendar(
     onRetry?: () => void;
     onViewChange?: (view: CalendarDisplayView) => void;
     onPeriodChange?: (direction: CalendarPeriodDirection) => void;
+    exportService?: Pick<CalendarService, "exportCalendar">;
   } = {},
 ) {
   const props = {
@@ -66,6 +73,7 @@ function renderCalendar(
     onRetry: options.onRetry ?? vi.fn(),
     onViewChange: options.onViewChange ?? vi.fn(),
     onPeriodChange: options.onPeriodChange ?? vi.fn(),
+    exportService: options.exportService,
   };
   return { ...render(<CalendarView {...props} />), props };
 }
@@ -88,6 +96,20 @@ describe("CalendarView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Calendar data is temporarily unavailable.");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("integrates calendar export and reports download feedback", async () => {
+    const user = userEvent.setup();
+    const exportCalendar = vi.fn().mockResolvedValue(calendarExportFileFixture());
+    renderCalendar(
+      { kind: "success", calendar },
+      { exportService: { exportCalendar } },
+    );
+
+    await user.click(screen.getByRole("button", { name: "Export calendar" }));
+
+    expect(await screen.findByText("myHCMUS-calendar.ics was downloaded.")).toHaveAttribute("role", "status");
+    expect(exportCalendar).toHaveBeenCalledOnce();
   });
 
   it("renders status labels, Confirmed-only conflicts, and full multi-date ranges", () => {

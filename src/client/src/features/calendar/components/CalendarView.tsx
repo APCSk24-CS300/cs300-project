@@ -5,7 +5,9 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Button } from "@/components/ui/Button";
+import type { CalendarService } from "../services/calendar.service";
 import type { CalendarView } from "../types";
+import { CalendarExportButton } from "./CalendarExportButton";
 
 export type CalendarState =
   | { kind: "loading" }
@@ -23,6 +25,7 @@ export interface CalendarViewProps {
   onRetry: () => void;
   onViewChange: (view: CalendarDisplayView) => void;
   onPeriodChange: (direction: CalendarPeriodDirection) => void;
+  exportService?: Pick<CalendarService, "exportCalendar">;
 }
 
 function formatRange(startsAt: Date, endsAt: Date, timezone: string): string {
@@ -65,7 +68,16 @@ function CalendarEntries({ calendar, entries }: { calendar: CalendarView; entrie
 }
 
 /** Renders the loading, empty, retryable-error, and successful calendar states. */
-export function CalendarView({ state, view, periodLabel, period, onRetry, onViewChange, onPeriodChange }: CalendarViewProps) {
+export function CalendarView({
+  state,
+  view,
+  periodLabel,
+  period,
+  onRetry,
+  onViewChange,
+  onPeriodChange,
+  exportService,
+}: CalendarViewProps) {
   const entries = state.kind === "success"
     ? state.calendar.entries.filter((entry) =>
       !period || (entry.startsAt < period.endsAt && entry.endsAt > period.startsAt))
@@ -138,6 +150,7 @@ export function CalendarView({ state, view, periodLabel, period, onRetry, onView
           </Button>
         </div>
       </div>
+      <CalendarExportButton service={exportService} />
       {content}
     </div>
   );

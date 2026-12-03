@@ -32,4 +32,14 @@ describe('NotificationDetail', () => {
 		expect(screen.getByText('A new activity announcement')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Retry email delivery' })).toBeDisabled();
 	});
+
+	it('allows retry when email delivery is pending', () => {
+		render(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'pending', attemptCount: 0 } }} onChanged={vi.fn()} />);
+		expect(screen.getByRole('button', { name: 'Retry email delivery' })).not.toBeDisabled();
+	});
+
+	it('hides retry when email delivery is already sent', () => {
+		render(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'sent', sentAt: '2026-12-03T10:00:00+07:00' } }} onChanged={vi.fn()} />);
+		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
+	});
 });

@@ -23,6 +23,27 @@ test('notifications inbox requires bearer auth and isolates owners', async () =>
 		type: 'registration_confirmed',
 		message: 'Confirmed'
 	});
+
+	test('notification read and retry endpoints remain owner scoped', async () => {
+		const store = new NotificationFakeStore();
+		await store.queue({
+			recipientUserId: 'STUDENT-1',
+			eventKey: 'request_decision:APPEAL-1:STUDENT-1',
+			targetType: 'request',
+			targetId: 'APPEAL-1',
+			type: 'request_decision',
+			message: 'Decision'
+		});
+		const { server, base } = await start(store);
+		try {
+			const missingRead = await fetch(`${base}/999/read`, { method: 'PATCH' });
+			assert.equal(missingRead.status, 401);
+			const missingRetry = await fetch(`${base}/999/delivery/retry`, { method: 'POST' });
+			assert.equal(missingRetry.status, 401);
+		} finally {
+			await new Promise<void>(resolve => server.close(() => resolve()));
+		}
+	});
 	const { server, base } = await start(store);
 	try {
 		const unauthenticated = await fetch(base);

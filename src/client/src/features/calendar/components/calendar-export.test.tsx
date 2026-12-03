@@ -47,6 +47,7 @@ describe("CalendarExportButton", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("myHCMUS-calendar.ics was downloaded.");
     expect(saveMock).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "Download calendar file manually" })).toHaveAttribute("download", "myHCMUS-calendar.ics");
   });
 
   it("downloads a valid empty calendar and explains that there were no Confirmed entries", async () => {
@@ -79,7 +80,7 @@ describe("CalendarExportButton", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("reports a blocked browser download and allows retry", async () => {
+  it("retains a manual download fallback when automatic download fails and allows retry", async () => {
     const user = userEvent.setup();
     saveMock.mockImplementationOnce(() => {
       throw new Error("blocked");
@@ -88,12 +89,27 @@ describe("CalendarExportButton", () => {
     renderButton(exportCalendar);
 
     await user.click(screen.getByRole("button", { name: "Export calendar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The browser blocked the calendar download.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The automatic download may have been blocked.");
+    expect(screen.getByRole("link", { name: "Download calendar file manually" }).getAttribute("href")).toMatch(/^blob:test-/);
     expect(saveMock).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("status")).toHaveTextContent("myHCMUS-calendar.ics was downloaded.");
     expect(exportCalendar).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases a retained manual download when dismissed", async () => {
+    const user = userEvent.setup();
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    renderButton(vi.fn().mockResolvedValue(calendarExportFileFixture()));
+
+    await user.click(screen.getByRole("button", { name: "Export calendar" }));
+    const link = await screen.findByRole("link", { name: "Download calendar file manually" });
+    const url = link.getAttribute("href");
+    await user.click(screen.getByRole("button", { name: "Dismiss manual download" }));
+
+    expect(screen.queryByRole("link", { name: "Download calendar file manually" })).not.toBeInTheDocument();
+    expect(revokeObjectURL).toHaveBeenCalledWith(url);
   });
 
   it("shows a retryable generation error without saving a partial file", async () => {

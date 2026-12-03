@@ -8,8 +8,8 @@
 
 | Date | Change | Decision IDs | Sections touched | Commit |
 |------|--------|--------------|------------------|--------|
-| 2026-12-04 | First plan. | D-014 to D-022 | all | pending |
-| 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | pending |
+| 2026-12-04 | First plan. | D-014 to D-022 | all | a11e981 |
+| 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | a11e981 |
 
 ## Summary
 

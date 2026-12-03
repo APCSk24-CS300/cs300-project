@@ -10,6 +10,7 @@
 |------|--------|--------------|------------------|--------|
 | 2026-12-04 | First plan. | D-014 to D-022 | all | a11e981 |
 | 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | a11e981 |
+| 2026-12-04 | Phase A: the before-paint script became a static file; test gate uses 4 workers. | D-025 to D-027 | Design 2, Source Code | pending |
 
 ## Summary
 
@@ -50,7 +51,7 @@ Re-checked after design: no violation, so Complexity Tracking is empty.
 See [research.md](research.md) for the choices and [data-model.md](data-model.md) for the record.
 
 1. **Preference core** (`src/features/settings/`): types and defaults, a tolerant parser, a store with `useSyncExternalStore` (cross-tab `storage` event, in-memory fallback), and `applyPreferences` which sets the `<html>` attributes.
-2. **Before first paint**: `boot-script.ts` builds a self-contained script from the same constants; `app/layout.tsx` renders it in `<head>` and marks `<html suppressHydrationWarning>`. `PreferencesSync`, mounted once in the root layout, keeps attributes current (system theme changes, other tabs).
+2. **Before first paint**: `public/settings-boot.js` repeats the preference rules (D-025); `app/layout.tsx` loads it as a blocking script in `<head>` and marks `<html suppressHydrationWarning>`. `PreferencesSync`, mounted once in the root layout, keeps attributes current (system theme changes, other tabs).
 3. **Dark theme**: `:root[data-theme="dark"]` overrides the color tokens in `globals.css`. Blue and red are both fills (under white text) and text; text utilities get their own tokens (`--text-color-primary`, `--text-color-primary-dark`, `--text-color-danger`) so fills stay dark enough and text light enough. Border utilities for blue follow the text shade.
 4. **Text size**: root font size 93.75% or 112.5%. Pixel font sizes (`text-[15px]`) become the same value in rem, so they follow it; nothing changes at Default.
 5. **Motion**: `data-motion="reduce"` gets the same rules as the system's reduced-motion block; the `motion-reduce:` variant, `useReducedMotion` and `libs/scroll.ts` honor it too.
@@ -79,7 +80,7 @@ app/(protected)/settings/{page,loading}.tsx
 features/settings/
 ├── preferences.ts                     # types, defaults, parse
 ├── store.ts                           # storage, subscription, apply
-├── boot-script.ts                     # before-paint script
+├── (../../../public/settings-boot.js) # before-paint script, D-025
 ├── hooks/usePreferences.ts
 └── components/                        # PreferencesSync, SettingsPage and sections
 components/layout/AccountMenu.tsx      # "Settings" item

@@ -8,6 +8,8 @@ npm run build; npm run start
 
 A production build is used because reloading a signed-in page in `npm run dev` mock mode shows a session error that also happens without this feature.
 
+The theme is applied by `public/settings-boot.js` before the first paint.
+
 Sign in as `student1@`, `manager1@` or `admin@example.invalid`, password `demo2026`.
 
 1. Account menu shows My profile, Settings, Log out.

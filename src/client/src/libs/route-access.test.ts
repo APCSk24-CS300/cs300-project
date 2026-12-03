@@ -103,6 +103,16 @@ describe("resolveRouteAccess", () => {
       expect(resolveRouteAccess("/servicesX", null, NOW)).toEqual({ type: "allow", noStore: false });
     });
   });
+  describe("Settings (specs/008-user-settings, FR-002)", () => {
+    it("/settings follows the same rules as /profile for every role", () => {
+      expect(resolveRouteAccess("/settings", null, NOW)).toEqual({ type: "redirect", to: "/login?redirectTo=%2Fsettings" });
+      for (const role of ["student", "manager", "administrator"] as const) {
+        expect(resolveRouteAccess("/settings", hint(role), NOW)).toEqual({ type: "allow", noStore: true });
+        expect(resolveRouteAccess("/settings", hint(role, true), NOW)).toEqual({ type: "redirect", to: "/change-password" });
+      }
+    });
+  });
+
   describe("My profile (plan 006 step 3)", () => {
     it("/profile needs a session, is open to every role and honors a pending password change", () => {
       expect(resolveRouteAccess("/profile", null, NOW)).toEqual({ type: "redirect", to: "/login?redirectTo=%2Fprofile" });

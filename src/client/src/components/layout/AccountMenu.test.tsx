@@ -6,14 +6,15 @@ import { expectNoA11yViolations, render, screen } from "../../../tests/test-util
 const user = { fullName: "Lê Quốc Huy", email: "admin@example.invalid", role: "administrator" as const };
 
 describe("AccountMenu (UC-02 step 1, A1)", () => {
-  it("shows name, role, My profile and Log out; focus starts on the first item", async () => {
+  it("shows name, role, My profile, Settings and Log out in that order; focus starts on the first item", async () => {
     const { container } = render(<AccountMenu user={user} onLogout={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: /account menu/i }));
     expect(screen.getByRole("menu")).toHaveTextContent("Administrator");
     const profile = screen.getByRole("menuitem", { name: "My profile" });
     expect(profile).toHaveAttribute("href", "/profile");
     expect(profile).toHaveFocus();
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["My profile", "Log out"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["My profile", "Settings", "Log out"]);
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/settings");
     await expectNoA11yViolations(container);
   });
 
@@ -41,7 +42,8 @@ describe("AccountMenu (UC-02 step 1, A1)", () => {
     const onLogout = vi.fn();
     const { rerender } = render(<AccountMenu user={user} onLogout={onLogout} />);
     await userEvent.click(screen.getByRole("button", { name: /account menu/i }));
-    await userEvent.tab(); // from "My profile" to "Log out"
+    await userEvent.tab();
+    await userEvent.tab(); // from "My profile" past "Settings" to "Log out"
     expect(screen.getByRole("menuitem", { name: /log out/i })).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     expect(onLogout).toHaveBeenCalledTimes(1);

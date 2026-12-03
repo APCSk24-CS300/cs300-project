@@ -14,12 +14,14 @@ type RadioGroupProps = {
   value: string | undefined;
   onChange: (value: string) => void;
   required?: boolean;
+  /** Hides the "Required" / "Optional" note, for choices that always have a value (Settings). */
+  requirementNote?: boolean;
   error?: string;
   className?: string;
 };
 
 /** Single-choice group (fieldset/legend). Used for the one-role rule (FR-031). */
-export function RadioGroup({ legend, name, options, value, onChange, required = false, error, className }: RadioGroupProps) {
+export function RadioGroup({ legend, name, options, value, onChange, required = false, requirementNote = true, error, className }: RadioGroupProps) {
   const id = useId();
   const errorId = error ? `${id}-error` : undefined;
 
@@ -31,7 +33,7 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
     >
       <legend className="mb-1.5 flex w-full items-baseline justify-between gap-3 text-[15px] font-semibold text-heading">
         <span>{legend}</span>
-        <span className="text-[13px] font-normal text-text-muted">{required ? "Required" : "Optional"}</span>
+        {requirementNote ? <span className="text-[13px] font-normal text-text-muted">{required ? "Required" : "Optional"}</span> : null}
       </legend>
       <div className="grid gap-3 sm:grid-cols-3">
         {options.map((option) => {

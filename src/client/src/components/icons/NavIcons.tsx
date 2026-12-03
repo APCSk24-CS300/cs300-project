@@ -119,6 +119,13 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
           <path strokeLinecap="round" strokeLinejoin="round" d="M10 5.5V10l2.75 1.75M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
         </svg>
       );
+    case "settings":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <circle cx="10" cy="10" r="2.5" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 2.75v2M10 15.25v2M17.25 10h-2M4.75 10h-2M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4M15.1 15.1l-1.4-1.4M6.3 6.3 4.9 4.9" />
+        </svg>
+      );
     case "profile":
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>

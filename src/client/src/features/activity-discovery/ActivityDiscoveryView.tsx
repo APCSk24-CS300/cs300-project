@@ -19,7 +19,7 @@ import { isApiError } from '@/libs/api-client';
 import { listActivities,setActivityFollow } from './service';
 import type { DiscoveryFilters,DiscoverySummary } from './types';
 const format=(value:string|null)=>value ? new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : 'To be announced';
-const input='h-11 w-full rounded-lg border border-border bg-white px-3 text-sm text-text';
+const input='h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text';
 const filtersEmpty:DiscoveryFilters={};
 const properCase=(value:string)=>value.toLocaleLowerCase().replace(/(^|\s)\p{L}/gu,letter=>letter.toLocaleUpperCase());
 export function ActivityDiscoveryView(){

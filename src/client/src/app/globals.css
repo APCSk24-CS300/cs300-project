@@ -55,6 +55,12 @@
   --color-divider: #dfe5f1;
   --color-hero-headline: #ffa800;
   --color-hero-shadow: rgb(0 0 0 / 0.9);
+  /* Blue and red are both fills (under white text) and text. Text and borders take these, so a theme can set them apart. */
+  --text-color-primary: var(--color-primary);
+  --text-color-primary-dark: var(--color-primary-dark);
+  --text-color-danger: var(--color-danger);
+  --text-color-info: var(--color-info);
+  --border-color-primary: var(--color-primary);
 
   /* Type */
   --tracking-tight: -0.022em;
@@ -126,6 +132,59 @@
     from { transform: translateX(-100%); }
     to { transform: translateX(250%); }
   }
+}
+
+/* Dark theme (specs/008-user-settings): token values only, so no component carries its own dark styles. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #141b2d;
+  --foreground: #e3e8f4;
+
+  --color-primary: #3a6fd0;
+  --color-primary-dark: #2a57ab;
+  --color-primary-navy: #0a1738;
+  --color-primary-bright: #6a9cf0;
+  --text-color-primary: #93b6ff;
+  --text-color-primary-dark: #bcd1ff;
+  --border-color-primary: #7ea6fb;
+  --color-accent-gold-strong: #ffcb52;
+  --color-text: #e3e8f4;
+  --color-text-muted: #b0bad2;
+  --color-heading: #f5f7ff;
+  --color-placeholder: #98a3bd;
+  --color-page: #0b1020;
+  --color-surface: #141b2d;
+  --color-surface-muted: #1d263c;
+  --color-divider: #2b3551;
+  --color-border-subtle: #354060;
+  --color-border: #6e7b9e;
+  --color-border-strong: #8e9abb;
+  --color-hover-tint: rgb(147 182 255 / 0.12);
+  --color-overlay: #000000;
+  --color-skeleton: #232d46;
+  --color-skeleton-highlight: #323e5e;
+  --color-guide-gradient-from: #141b2d;
+  --color-guide-gradient-to: #1c2745;
+  --color-focus-ring: #ffcb52;
+
+  --color-success: #6fd694;
+  --color-warning: #ffb86f;
+  --color-neutral-status: #b0bad2;
+  --color-danger: #c93636;
+  --text-color-danger: #ffa3a3;
+  --color-danger-surface: #331a21;
+  --color-info: #93b6ff;
+  --text-color-info: #93b6ff;
+  --color-info-surface: #1a2748;
+
+  --color-rich-gray: #b9c1d1;
+  --color-rich-red: #ffa3a3;
+  --color-rich-orange: #ffae7d;
+  --color-rich-amber: #f2c456;
+  --color-rich-green: #70d796;
+  --color-rich-teal: #62d6c6;
+  --color-rich-blue: #93b6ff;
+  --color-rich-purple: #d6aaff;
 }
 
 @theme inline {

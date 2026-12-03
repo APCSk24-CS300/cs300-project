@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDownIcon, LogoutIcon, NavItemIcon } from "@/components/icons/NavIcons";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
-import { PROFILE_PATH } from "@/libs/route-access";
+import { PROFILE_PATH, SETTINGS_PATH } from "@/libs/route-access";
 import { cn } from "@/libs/cn";
 import { ROLE_LABEL, type RoleCode } from "@/libs/roles";
 
@@ -28,7 +28,7 @@ type AccountMenuProps = {
   renderAvatar?: (size: AccountAvatarSize) => ReactNode;
 };
 
-/** Menu-button with the account name, role label, "My profile" (UC-03) and "Log out" (UC-02 step 1, A1). */
+/** Menu-button with the account name, role label, "My profile" (UC-03), "Settings" and "Log out" (UC-02 step 1, A1). */
 export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -131,6 +131,16 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
             >
               <NavItemIcon id="profile" className="size-4 shrink-0" />
               <span>My profile</span>
+              <LinkPending />
+            </Link>
+            <Link
+              href={SETTINGS_PATH}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-heading transition-colors hover:bg-surface-muted"
+            >
+              <NavItemIcon id="settings" className="size-4 shrink-0" />
+              <span>Settings</span>
               <LinkPending />
             </Link>
             <button

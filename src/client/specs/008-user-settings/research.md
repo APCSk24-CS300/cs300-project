@@ -1,7 +1,7 @@
 # Research: Personal Settings
 
 ## R1. Applying the theme before the first paint
-- **Decision**: an inline script in `<head>` reading browser storage, with `suppressHydrationWarning` on `<html>`.
+- **Decision**: a blocking script in `<head>` reading browser storage, with `suppressHydrationWarning` on `<html>`; served as a static file because the project forbids inline raw HTML (D-025).
 - **Rationale**: the approach in Next's guide `preventing-flash-before-hydration.md` ("Themes"); pages stay statically prerendered.
 - **Rejected**: a cookie read on the server (makes every page dynamic); applying in an effect (visible flash).
 

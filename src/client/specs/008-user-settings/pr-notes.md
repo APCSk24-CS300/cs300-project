@@ -6,6 +6,7 @@ Work is on `feat/settings` (already a settings branch, so no new branch). At the
 
 ## PROVISIONAL, confirm with user
 
+- D-027: phases are committed although the full test run is not always clean; see Phase gates.
 - D-023: the 25% extra rows of Compact density is measured on rows of text and badges; rows with buttons keep button sizes.
 
 ## Needs team agreement
@@ -31,3 +32,9 @@ Work is on `feat/settings` (already a settings branch, so no new branch). At the
 | tests (`vitest run --maxWorkers=6`, D-022) | 1009 of 1010; `UniversityLinks` "an administrator sees the links first..." failed with the table still loading, and passed 6 of 6 when its file ran alone |
 
 The planning commits (specify and clarify, plan, tasks, analyze) change documents only, so they rest on this run; no separate run was made for each.
+
+## Phase gates
+
+| Phase | eslint | tsc | build | tests | Notes |
+|-------|--------|-----|-------|-------|-------|
+| A (theme) | pass | pass | pass | 1051 of 1052 | `RichTextEditor` "lists toggle from the Lists menu..." did not find the opened menu. Its file imports nothing this feature changed; alone it passed 5 of 5 as a single test, and the whole file passed 2 of 3 runs. A first run of this phase also failed on a type error and on the raw-HTML guard; both were fixed (D-025) |

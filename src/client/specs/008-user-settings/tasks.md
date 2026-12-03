@@ -10,6 +10,7 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 |------|--------|--------------|---------------|--------|
 | 2026-12-04 | First task list. | D-014 to D-022 | all | 38fc0fb |
 | 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | 38fc0fb |
+| 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | pending |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -17,21 +18,21 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 
 ## Phase 2: Foundational (plan phase A)
 
-- [ ] T002 [P] Write tests for parsing, defaults, storage failure, cross-tab updates and `<html>` attributes in `src/features/settings/store.test.ts` (FR-012, FR-013, FR-015 to FR-017)
-- [ ] T003 Create types, defaults and the field-by-field parser (theme light|dark|system, textSize small|default|large, motion system|reduce, density comfortable|compact, weekStart monday|sunday; unknown values become the default) in `src/features/settings/preferences.ts`
-- [ ] T004 Create the store over key `myhcmus.settings` with subscribe, update, reset, memory fallback, cross-tab and system-theme listeners, and attribute application in `src/features/settings/store.ts` and `src/features/settings/hooks/usePreferences.ts`
+- [X] T002 [P] Write tests for parsing, defaults, storage failure, cross-tab updates and `<html>` attributes in `src/features/settings/store.test.ts` (FR-012, FR-013, FR-015 to FR-017)
+- [X] T003 Create types, defaults and the field-by-field parser (theme light|dark|system, textSize small|default|large, motion system|reduce, density comfortable|compact, weekStart monday|sunday; unknown values become the default) in `src/features/settings/preferences.ts`
+- [X] T004 Create the store over key `myhcmus.settings` with subscribe, update, reset, memory fallback, cross-tab and system-theme listeners, and attribute application in `src/features/settings/store.ts` and `src/features/settings/hooks/usePreferences.ts`
 
 ## Phase 3: User Story 1 - Settings page and theme (P1, plan phase A) 🎯 MVP
 
 **Independent test**: open Settings from the account menu with each role, choose Dark, reload public and signed-in pages.
 
-- [ ] T005 [P] [US1] Test the before-paint script (stored values, system theme, corrupt data, storage that throws, same result as the store, size under 2 KB) and its place in `<head>` in `src/features/settings/boot-script.test.ts` (FR-014, FR-015)
-- [ ] T006 [US1] Create the before-paint script from the shared constants in `src/features/settings/boot-script.ts`, render it in `src/app/layout.tsx` with `suppressHydrationWarning` on `<html>`, and mount `src/features/settings/components/PreferencesSync.tsx` (FR-005, FR-014)
-- [ ] T007 [US1] Add dark color tokens (including the rich-text `--color-rich-*` tokens, status colors, skeletons and overlays) and the separate blue and red text tokens to `src/app/globals.css`; replace the one literal white in `src/features/activity-discovery/ActivityDiscoveryView.tsx` with the surface token (FR-023)
-- [ ] T008 [P] [US1] Test the menu order and the route rules for `/settings` in `src/components/layout/AccountMenu.test.tsx`, `src/libs/route-access.test.ts` and `src/proxy.test.ts` (FR-001, FR-002)
-- [ ] T009 [US1] Add the "Settings" menu item in `src/components/layout/AccountMenu.tsx`, an icon in `src/components/icons/NavIcons.tsx`, and `SETTINGS_PATH` to the shared protected paths in `src/libs/route-access.ts`
-- [ ] T010 [P] [US1] Test the page for all three roles: sections, theme choice applied at once, announced confirmation without focus change, storage warning, axe, in `src/features/settings/components/SettingsPage.test.tsx` (FR-003, FR-004, FR-011, FR-016, FR-022)
-- [ ] T011 [US1] Create the page with section navigation, loading placeholder, status line and Theme group in `src/features/settings/components/SettingsPage.tsx`, with `src/app/(protected)/settings/page.tsx` and `loading.tsx`; give `src/components/ui/RadioGroup.tsx` an option to omit the Required/Optional note
+- [X] T005 [P] [US1] Test the before-paint script (stored values, system theme, corrupt data, storage that throws, same result as the store, size under 2 KB) and its place in `<head>` in `src/features/settings/boot-script.test.ts`, for the static file of D-025 (FR-014, FR-015)
+- [X] T006 [US1] Create the before-paint script `public/settings-boot.js`, load it in `src/app/layout.tsx` with `suppressHydrationWarning` on `<html>`, and mount `src/features/settings/components/PreferencesSync.tsx` (FR-005, FR-014)
+- [X] T007 [US1] Add dark color tokens (including the rich-text `--color-rich-*` tokens, status colors, skeletons and overlays) and the separate blue and red text tokens to `src/app/globals.css`; replace the one literal white in `src/features/activity-discovery/ActivityDiscoveryView.tsx` with the surface token (FR-023)
+- [X] T008 [P] [US1] Test the menu order and the route rules for `/settings` in `src/components/layout/AccountMenu.test.tsx`, `src/libs/route-access.test.ts` and `src/proxy.test.ts` (FR-001, FR-002)
+- [X] T009 [US1] Add the "Settings" menu item in `src/components/layout/AccountMenu.tsx`, an icon in `src/components/icons/NavIcons.tsx`, and `SETTINGS_PATH` to the shared protected paths in `src/libs/route-access.ts`
+- [X] T010 [P] [US1] Test the page for all three roles: sections, theme choice applied at once, announced confirmation without focus change, storage warning, axe, in `src/features/settings/components/SettingsPage.test.tsx` (FR-003, FR-004, FR-011, FR-016, FR-022)
+- [X] T011 [US1] Create the page with section navigation, loading placeholder, status line and Theme group in `src/features/settings/components/SettingsPage.tsx`, with `src/app/(protected)/settings/page.tsx` and `loading.tsx`; give `src/components/ui/RadioGroup.tsx` an option to omit the Required/Optional note
 
 ## Phase 4: User Story 2 - Text size, motion, density (P2, plan phase B)
 

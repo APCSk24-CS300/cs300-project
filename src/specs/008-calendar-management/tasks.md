@@ -35,7 +35,7 @@
 - [X] T008 [P] Implement a shared calendar read/export repository interface in `src/server/src/types/Calendar.ts` for owner-derived reads and latest current schedule assembly.
 - [X] T009 [P] Add contract fixtures and helpers for JSON and iCalendar responses in `src/server/tests/helpers/` and `src/client/src/features/calendar/mocks/`.
 - [X] T010 Regenerate client types against the versioned OpenAPI contract with `cd src/client && npm run gen:api`.
-- [ ] T011 [P] Add server unit fixtures for Confirmed, Waitlisted, Followed, Cancelled, unavailable, and multi-date calendar records in `src/server/tests/helpers/`.
+- [X] T011 [P] Add server unit fixtures for Confirmed, Waitlisted, Followed, Cancelled, unavailable, and multi-date calendar records in `src/server/tests/helpers/`.
 - [ ] T012 [P] Add client fixtures for loading, empty, success, error, period/view changes, and export states in `src/client/src/features/calendar/mocks/`.
 
 **Checkpoint**: Contract, types, fixtures, and owner-derived read/export foundations are ready.

@@ -1,5 +1,3 @@
-import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
-
 /** Text of the AI Student Assistant (UC-06), kept in one place so it can be translated later (UC-08). */
 export const ASSISTANT_CONTENT = {
   title: "AI Student Assistant",
@@ -15,7 +13,6 @@ export const ASSISTANT_CONTENT = {
   ],
   inputLabel: "Your question",
   inputPlaceholder: "Ask about activities, training points or procedures…",
-  inputHint: `Press Enter to send, Shift + Enter for a new line. Up to ${CHAT_LIMITS.maxMessageLength.toLocaleString("en-US")} characters.`,
   sendLabel: "Send",
   sendingLabel: "Sending",
   typingLabel: "The assistant is writing an answer",

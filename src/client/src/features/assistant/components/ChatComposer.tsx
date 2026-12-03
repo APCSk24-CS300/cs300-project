@@ -41,7 +41,6 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
       <FormField
         label={ASSISTANT_CONTENT.inputLabel}
-        hint={ASSISTANT_CONTENT.inputHint}
         hideRequirementBadge
         className="flex-1"
       >
@@ -55,7 +54,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
           className={cn(inputClasses, "h-auto resize-none py-3")}
         />
       </FormField>
-      <Button type="submit" disabled={!canSend} isLoading={busy} className="sm:mb-7">
+      <Button type="submit" disabled={!canSend} isLoading={busy}>
         {busy ? ASSISTANT_CONTENT.sendingLabel : ASSISTANT_CONTENT.sendLabel}
       </Button>
     </form>

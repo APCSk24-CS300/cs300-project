@@ -30,7 +30,7 @@
 **CRITICAL**: No user-story implementation starts until this phase is complete.
 
 - [X] T005 Update `docs/api/openapi.yaml` and `docs/api/openapi-changes.md` first with `GET /calendar`, `GET /calendar/export`, CalendarEntry/CalendarView schemas, 401/403/503 responses, iCalendar download headers, and the 1.7.0 version bump based on `src/specs/008-calendar-management/contracts/calendar-api.md`.
-- [ ] T006 [P] Add calendar and export contract types to `src/server/src/types/Calendar.ts`, including `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, and `CalendarEntry.conflict` from `data-model.md` as canonical fields.
+- [X] T006 [P] Add calendar and export contract types to `src/server/src/types/Calendar.ts`, including `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, and `CalendarEntry.conflict` from `data-model.md` as canonical fields.
 - [ ] T007 [P] Add calendar read/export contract types or generated integration types in `src/client/src/features/calendar/types.ts`; keep server and client DTO fields aligned with `docs/api/openapi.yaml`.
 - [ ] T008 [P] Implement a shared calendar read/export repository interface in `src/server/src/types/Calendar.ts` for owner-derived reads and latest current schedule assembly.
 - [ ] T009 [P] Add contract fixtures and helpers for JSON and iCalendar responses in `src/server/tests/helpers/` and `src/client/src/features/calendar/mocks/`.

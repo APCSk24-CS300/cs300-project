@@ -5,6 +5,7 @@ import type {
   ReactNode,
 } from "react";
 import { cn } from "@/libs/cn";
+import { LinkPending } from "@/components/ui/progress/LinkPending";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "white" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
@@ -28,7 +29,7 @@ type ButtonProps = {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-on-primary shadow-sm hover:bg-primary-dark disabled:hover:bg-primary",
+    "bg-primary text-on-primary shadow-sm hover:bg-primary-dark hover:shadow-card disabled:hover:bg-primary disabled:hover:shadow-sm",
   secondary:
     "bg-primary-dark text-on-primary shadow-sm hover:bg-primary disabled:hover:bg-primary-dark",
   outline:
@@ -65,9 +66,11 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = Boolean(disabled) || isLoading;
   const classes = cn(
-    "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+    "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold transition-[color,background-color,border-color,box-shadow,outline-offset,scale] active:scale-[0.97] disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none",
     variantClasses[variant],
     sizeClasses[size],
+    // Anchors the spinner, which sits in the padding so the button keeps its width while pending.
+    isLoading && !leftIcon && "relative",
     className,
   );
 
@@ -76,13 +79,22 @@ export function Button({
       {isLoading ? (
         <span
           aria-hidden="true"
-          className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+          className={cn(
+            "animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none",
+            leftIcon ? "size-4" : "absolute left-1 size-3.5",
+          )}
         />
       ) : (
         leftIcon
       )}
       <span>{children}</span>
-      {!isLoading && rightIcon}
+      {isLoading && rightIcon ? (
+        <span aria-hidden="true" className="invisible inline-flex">
+          {rightIcon}
+        </span>
+      ) : (
+        rightIcon
+      )}
     </>
   );
 
@@ -97,6 +109,7 @@ export function Button({
         aria-busy={isLoading || undefined}
       >
         {content}
+        <LinkPending />
       </Link>
     );
   }

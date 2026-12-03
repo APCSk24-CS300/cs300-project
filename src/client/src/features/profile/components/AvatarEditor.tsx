@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { IndeterminateBar } from "@/components/ui/IndeterminateBar";
 import { profileService } from "@/features/profile/services/profile.service";
 import { getAvatarError } from "@/features/profile/validation/avatar.validation";
 import { toUserMessage } from "@/libs/error-messages";
@@ -129,6 +130,8 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
           </Button>
         </div>
       ) : null}
+
+      {busy ? <IndeterminateBar label="Updating your picture" /> : null}
 
       {error ? <Alert variant="error">{error}</Alert> : null}
       {message ? <Alert variant="success">{message}</Alert> : null}

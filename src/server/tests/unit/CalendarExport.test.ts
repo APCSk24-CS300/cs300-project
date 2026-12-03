@@ -34,6 +34,36 @@ function entryWithStatus(status: CalendarSourceEntry['status'], id: string): Cal
 	return { ...confirmedSession, id, status };
 }
 
+function parseCalendar(text: string): string[] {
+	assert.ok(text.endsWith('\r\n'));
+	assert.doesNotMatch(text.replace(/\r\n/g, ''), /[\r\n]/);
+	const physicalLines = text.slice(0, -2).split('\r\n');
+	for (const line of physicalLines) {
+		assert.ok(Buffer.byteLength(line, 'utf8') <= 75, `folded content line exceeds 75 octets: ${line}`);
+	}
+
+	const logicalLines: string[] = [];
+	for (const line of physicalLines) {
+		if (/^[ \t]/.test(line)) {
+			assert.ok(logicalLines.length > 0, 'a continuation line must follow a content line');
+			logicalLines[logicalLines.length - 1] += line.slice(1);
+		} else {
+			logicalLines.push(line);
+		}
+	}
+
+	assert.equal(logicalLines[0], 'BEGIN:VCALENDAR');
+	assert.ok(logicalLines.includes('VERSION:2.0'));
+	assert.equal(logicalLines[logicalLines.length - 1], 'END:VCALENDAR');
+	assert.equal(logicalLines.filter((line) => line === 'BEGIN:VEVENT').length, logicalLines.filter((line) => line === 'END:VEVENT').length);
+	for (const line of logicalLines) {
+		if (!line.startsWith('BEGIN:') && !line.startsWith('END:')) {
+			assert.match(line, /^[A-Z0-9-]+:/, `invalid content line: ${line}`);
+		}
+	}
+	return logicalLines;
+}
+
 test('calendar export creates separate VEVENTs for Confirmed sessions and participation windows only', () => {
 	const sources = [
 		confirmedSession,
@@ -54,6 +84,36 @@ test('calendar export creates separate VEVENTs for Confirmed sessions and partic
 	assert.match(text, /LOCATION:https:\/\/meet\.example\.edu\/mentoring/);
 	assert.doesNotMatch(text, /waitlisted-session|followed-session/);
 	assert.deepEqual(sources, sourceSnapshot, 'export generation must not mutate source records');
+});
+
+test('calendar export escapes RFC 5545 text values and parses as a complete calendar', () => {
+	const entry: CalendarSourceEntry = {
+		...confirmedSession,
+		activityTitle: 'Campus, Team; A\\B\nSecond line',
+		location: 'Room, 12; Wing\\West'
+	};
+	const text = new CalendarExportService().generate([entry]).buffer.toString('utf8');
+	const logicalLines = parseCalendar(text);
+
+	assert.ok(logicalLines.includes('SUMMARY:Campus\\, Team\\; A\\\\B\\nSecond line'));
+	assert.ok(logicalLines.includes('LOCATION:Room\\, 12\\; Wing\\\\West'));
+	assert.equal(logicalLines.filter((line) => line.startsWith('UID:')).length, 1);
+	assert.equal(logicalLines.filter((line) => line.startsWith('DTSTART:')).length, 1);
+	assert.equal(logicalLines.filter((line) => line.startsWith('DTEND:')).length, 1);
+});
+
+test('calendar export folds long UTF-8 lines at 75 octets without splitting code points', () => {
+	const title = '活動'.repeat(45);
+	const text = new CalendarExportService().generate([{
+		...confirmedSession,
+		activityTitle: title
+	}]).buffer.toString('utf8');
+	const decoded = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(text, 'utf8'));
+	const physicalLines = decoded.slice(0, -2).split('\r\n');
+	const logicalLines = parseCalendar(decoded);
+
+	assert.ok(physicalLines.some((line) => line.startsWith(' ')), 'long content lines must be folded');
+	assert.equal(logicalLines.find((line) => line.startsWith('SUMMARY:')), `SUMMARY:${title}`);
 });
 
 test('calendar export serializes schedule instants as UTC and retains complete multi-date ranges', () => {

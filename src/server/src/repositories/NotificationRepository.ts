@@ -69,7 +69,11 @@ const SELECT_NOTIFICATIONS = `
 	LEFT JOIN "NotificationDelivery" d ON d.notification_id=n.notification_id AND d.channel='email'`;
 
 export class NotificationRepository implements NotificationStore {
-	constructor(private readonly pool: Pool) {}
+	private readonly pool: Pool;
+
+	constructor(pool: Pool) {
+		this.pool = pool;
+	}
 
 	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
 		const offset = (page - 1) * limit;

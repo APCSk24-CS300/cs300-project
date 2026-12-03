@@ -18,7 +18,11 @@ function guarded(res: Response, kind: string, work: () => Promise<void>): Promis
 }
 
 export class NotificationController {
-	constructor(private readonly service: NotificationService) {}
+	private readonly service: NotificationService;
+
+	constructor(service: NotificationService) {
+		this.service = service;
+	}
 
 	list = (req: Request, res: Response): Promise<void> => guarded(res, 'list', async () => {
 		const page = Math.max(1, Number(req.query.page ?? 1) || 1);

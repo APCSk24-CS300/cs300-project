@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import { readDb } from '@/mocks/db/store';
 import { issueToken } from '@/mocks/utils/token';
@@ -20,9 +20,9 @@ async function call(path: string, method = 'GET', body?: unknown) {
 }
 
 describe('UC-17 notification handlers', () => {
-	it.beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
-	it.afterEach(() => server.resetHandlers());
-	it.afterAll(() => server.close());
+	beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+	afterEach(() => server.resetHandlers());
+	afterAll(() => server.close());
 
 	it('lists notifications and unread count', async () => {
 		const list = await call('/notifications?page=1&limit=20');

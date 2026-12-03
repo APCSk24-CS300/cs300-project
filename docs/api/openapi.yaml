@@ -213,14 +213,6 @@ paths:
       description: Reads the file only when it matches the authenticated user's current avatar URL.
       operationId: readMyAvatarFile
       parameters:
-        NotificationId:
-          name: notificationId
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[1-9][0-9]*$'
-          description: Notification identifier.
       - name: fileName
         in: path
         required: true
@@ -3641,6 +3633,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[1-9][0-9]*$'
+      description: Notification identifier.
     UserId:
       name: userId
       in: path

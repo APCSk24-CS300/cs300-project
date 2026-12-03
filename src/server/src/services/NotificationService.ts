@@ -12,7 +12,11 @@ export type NotificationError =
 	| { kind: 'delivery_exhausted' };
 
 export class NotificationService {
-	constructor(private readonly store: NotificationStore) {}
+	private readonly store: NotificationStore;
+
+	constructor(store: NotificationStore) {
+		this.store = store;
+	}
 
 	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
 		return this.store.list(recipientUserId, page, limit, unreadOnly);

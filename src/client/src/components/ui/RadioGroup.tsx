@@ -42,8 +42,8 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
               key={option.value}
               htmlFor={optionId}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-[15px] transition-colors",
-                checked ? "border-primary bg-info-surface/30 text-primary" : "border-border text-heading hover:border-primary",
+                "flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-[15px] transition-[border-color,background-color,box-shadow,scale] active:scale-[0.99]",
+                checked ? "border-primary bg-info-surface text-primary shadow-card" : "border-border text-heading hover:border-primary",
               )}
             >
               <input

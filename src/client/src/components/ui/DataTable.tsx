@@ -52,7 +52,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
     rows.map((row) => (
       <tr
         key={rowKey(row)}
-        className={cn("border-t border-divider transition-colors hover:bg-surface-muted/40", onRowClick && "cursor-pointer")}
+        className={cn("animate-fade-in border-t border-divider transition-colors hover:bg-info-surface/60", onRowClick && "cursor-pointer")}
         onClick={
           onRowClick
             ? (e) => {
@@ -72,7 +72,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   );
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-divider bg-surface shadow-xs">
+    <div className="overflow-x-auto rounded-2xl border border-divider bg-surface shadow-card">
       <table className="w-full min-w-[640px] border-collapse text-left" aria-busy={loading || undefined}>
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 border-b border-divider bg-surface-muted/95 backdrop-blur-xs">

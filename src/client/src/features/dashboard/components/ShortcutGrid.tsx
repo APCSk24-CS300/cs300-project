@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { NavItemIcon } from "@/components/icons/NavIcons";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
+import { LinkPending } from "@/components/ui/progress/LinkPending";
 import type { NavItem } from "@/libs/navigation";
 
 /** Shortcuts derived from the role navigation (FR-024a): separates active actions from upcoming modules. */
@@ -24,15 +25,16 @@ export function ShortcutGrid({ items }: { items: NavItem[] }) {
             <li key={item.id}>
               <Link
                 href={item.href}
-                className="group flex min-h-18 items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-info-surface/40 px-4 py-3.5 text-[15px] font-semibold text-heading shadow-xs transition-all hover:border-primary hover:bg-info-surface/80 hover:text-primary"
+                className="lift group flex min-h-18 items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-surface px-4 py-3.5 text-[15px] font-semibold text-heading shadow-card hover:border-primary hover:text-primary"
               >
                 <span className="flex items-center gap-3">
-                  <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-xs">
+                  <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-dark text-on-primary shadow-sm">
                     <NavItemIcon id={item.id} className="size-4.5" />
                   </span>
                   <span>{item.label}</span>
                 </span>
-                <ArrowRightIcon className="size-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5" />
+                <ArrowRightIcon className="size-4 shrink-0 text-primary transition-transform duration-(--duration-base) group-hover:translate-x-1" />
+                <LinkPending />
               </Link>
             </li>
           ))}

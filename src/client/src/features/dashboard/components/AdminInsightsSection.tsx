@@ -109,7 +109,7 @@ export function AdminInsightsSection() {
         {kpis.map((kpi) => (
           <div
             key={kpi.id}
-            className="flex flex-col justify-between gap-3 rounded-2xl border border-divider bg-surface p-5 shadow-xs"
+            className="lift flex flex-col justify-between gap-3 rounded-card border border-divider bg-surface p-5 shadow-card"
           >
             <div className="flex items-center justify-between gap-3">
               <span className="text-[13px] font-semibold uppercase tracking-wider text-text-muted">{kpi.label}</span>

@@ -41,8 +41,14 @@ export interface CalendarView {
 }
 
 export interface CalendarViewResponseDTO {
-  success: boolean;
+  success: true;
   data: CalendarViewDTO;
+}
+
+export interface CalendarErrorResponseDTO {
+  success: false;
+  code: string;
+  message: string;
 }
 
 export interface CalendarExportFile {

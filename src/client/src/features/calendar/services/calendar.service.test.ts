@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/libs/api-client";
-import { calendarJsonResponseFixture } from "../mocks/calendarFixtures";
+import { calendarJsonResponseFixture, calendarLoadStateFixtures } from "../mocks/calendarFixtures";
 import { MockCalendarService } from "../mocks/calendar.mock";
 import { RealCalendarService } from "./calendar.service";
 
@@ -49,5 +49,19 @@ describe("MockCalendarService", () => {
     const mock = await new MockCalendarService(calendarJsonResponseFixture, 0).getCalendar();
 
     expect(mock).toEqual(real);
+  });
+
+  it("propagates fixture errors", async () => {
+    const mock = new MockCalendarService(calendarLoadStateFixtures.error.response, 0);
+
+    await expect(mock.getCalendar()).rejects.toThrow("Calendar data is temporarily unavailable.");
+  });
+
+  it("aborts a pending mock request", async () => {
+    const controller = new AbortController();
+    const pending = new MockCalendarService(calendarJsonResponseFixture, 1000).getCalendar(controller.signal);
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
 });

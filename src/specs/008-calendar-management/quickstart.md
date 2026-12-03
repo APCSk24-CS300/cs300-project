@@ -9,14 +9,21 @@
 
 ## Contract and generation
 
+Calendar read and export use `GET /api/v1/calendar` and
+`GET /api/v1/calendar/export`; the authenticated identity is the only owner
+input. The export response is a `text/calendar; charset=utf-8` attachment named
+`myHCMUS-calendar.ics`, with `Cache-Control: no-store`. Mock mode serves the
+same iCalendar bytes and download headers through the calendar MSW handler.
+
 ```powershell
 python .specify/scripts/python/check_prerequisites.py --json --paths-only
 Set-Location src/client
 npm run gen:api
+npm test -- src/features/calendar/components/calendar.test.tsx src/features/calendar/components/calendar-export.test.tsx src/features/calendar/services/calendar.service.test.ts src/mocks/handlers/calendar.test.ts src/libs/backend-path.test.ts
 Set-Location ../server
 npm test
 Set-Location ../client
-npm run test
+npm test
 npm run lint
 npm run build
 ```
@@ -46,3 +53,4 @@ npm run build
 - Unauthenticated read/export requests return 401.
 - Non-students and disallowed accounts cannot access personal calendar operations.
 - Requests cannot supply a target student ID to read or export another student's data.
+- Verify the Student subject from the bearer token is passed to the calendar store; neither endpoint accepts an owner query or path parameter.

@@ -1,12 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import type { CalendarService } from "../services/calendar.service";
-import type { CalendarView } from "../types";
+import type { CalendarEntry, CalendarView } from "../types";
 import { CalendarExportButton } from "./CalendarExportButton";
 
 export type CalendarState =
@@ -41,13 +43,31 @@ function formatRange(startsAt: Date, endsAt: Date, timezone: string): string {
   return `${formatter.format(new Date(startsAt))} – ${formatter.format(new Date(endsAt))}`;
 }
 
-function CalendarEntries({ calendar, entries }: { calendar: CalendarView; entries: CalendarView["entries"] }) {
+function CalendarEntries({
+  calendar,
+  entries,
+  onSelect,
+}: {
+  calendar: CalendarView;
+  entries: CalendarView["entries"];
+  onSelect: (entry: CalendarEntry) => void;
+}) {
   return (
     <ul aria-label="Calendar activities" className="flex flex-col gap-3">
       {entries.map((entry) => (
         <li key={entry.id}>
           <SurfaceCard className="flex flex-col gap-2 p-5">
-            <h2 className="text-base font-semibold leading-6 text-heading">{entry.activityTitle}</h2>
+            <h2 className="text-base font-semibold leading-6 text-heading">
+              <button
+                type="button"
+                aria-label={`View details for ${entry.activityTitle}`}
+                aria-haspopup="dialog"
+                className="rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                onClick={() => onSelect(entry)}
+              >
+                {entry.activityTitle}
+              </button>
+            </h2>
             <span className="w-fit rounded-pill bg-surface-muted px-3 py-1 text-sm font-medium text-text">
               {entry.status}
             </span>
@@ -78,6 +98,7 @@ export function CalendarView({
   onPeriodChange,
   exportService,
 }: CalendarViewProps) {
+  const [selectedEntry, setSelectedEntry] = useState<CalendarEntry | null>(null);
   const entries = state.kind === "success"
     ? state.calendar.entries.filter((entry) =>
       !period || (entry.startsAt < period.endsAt && entry.endsAt > period.startsAt))
@@ -111,7 +132,7 @@ export function CalendarView({
       />
     );
   } else {
-    content = <CalendarEntries calendar={state.calendar} entries={entries} />;
+  content = <CalendarEntries calendar={state.calendar} entries={entries} onSelect={setSelectedEntry} />;
   }
 
   return (
@@ -152,6 +173,32 @@ export function CalendarView({
       </div>
       <CalendarExportButton service={exportService} />
       {content}
+      <Dialog
+        open={selectedEntry !== null}
+        title={selectedEntry?.activityTitle ?? ""}
+        description="Calendar activity details"
+        onClose={() => setSelectedEntry(null)}
+      >
+        {selectedEntry ? (
+          <div className="space-y-3">
+            <p><span className="font-semibold">Status:</span> {selectedEntry.status}</p>
+            <p>
+              <span className="font-semibold">Session time:</span>{" "}
+              {formatRange(selectedEntry.startsAt, selectedEntry.endsAt, state.kind === "success" ? state.calendar.timezone : "UTC")}
+            </p>
+            {selectedEntry.location ? <p><span className="font-semibold">Location:</span> {selectedEntry.location}</p> : null}
+            {selectedEntry.accessLink ? (
+              <p>
+                <span className="font-semibold">Online access:</span>{" "}
+                <a className="underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href={selectedEntry.accessLink} target="_blank" rel="noopener noreferrer">
+                  Open activity link
+                </a>
+              </p>
+            ) : null}
+            <Button variant="outline" onClick={() => setSelectedEntry(null)}>Close</Button>
+          </div>
+        ) : null}
+      </Dialog>
     </div>
   );
 }

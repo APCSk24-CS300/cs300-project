@@ -4,7 +4,7 @@ import type { CalendarService } from "../services/calendar.service";
 import { calendarExportFileFixture } from "../mocks/calendarFixtures";
 import type { CalendarEntry, CalendarView as CalendarData } from "../types";
 import { CalendarView } from "./CalendarView";
-import { render, screen } from "../../../../tests/test-utils";
+import { fireEvent, render, screen } from "../../../../tests/test-utils";
 
 vi.mock("@/libs/downloadFile", () => ({
   saveDownloadedFile: vi.fn((_file: unknown, fallbackName: string) => fallbackName),
@@ -120,6 +120,25 @@ describe("CalendarView", () => {
     expect(screen.getAllByText(/schedule conflict/i)).toHaveLength(4);
     expect(screen.getByText(/15\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByText(/17\/12\/2026/)).toBeInTheDocument();
+  });
+
+  it("opens accessible activity details by keyboard and restores focus on Escape", async () => {
+    const user = userEvent.setup();
+    renderCalendar({ kind: "success", calendar });
+    const opener = screen.getByRole("button", { name: "View details for Activity confirmed-a" });
+
+    opener.focus();
+    await user.keyboard("{Enter}");
+
+    const dialog = await screen.findByRole("dialog", { name: "Activity confirmed-a" });
+    expect(dialog).toHaveTextContent("Status: Confirmed");
+    expect(dialog).toHaveTextContent("Location: Room 101");
+    expect(dialog).toHaveTextContent("10/12/2026");
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 
   it("requests period and view changes and reflects the controlled selection", async () => {

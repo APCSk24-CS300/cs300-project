@@ -47,3 +47,9 @@
 **Rationale:** This is testable and follows UC-15 while avoiding waitlist/followed registration changes.
 
 **Alternatives considered:** Conflicts for every displayed status; rejected by clarification.
+
+## Verified gap: confirmed participation windows
+
+The current schema does not identify a confirmed registration's flexible participation window. `ActivitySchedule` stores activity-level scheduled intervals, while `RegistrationSession` only associates a registration with an `ActivitySchedule`. The `Participation` table records post-activity verification and has no interval fields. The calendar repository therefore emits confirmed rows only from selected or legacy activity schedules; it cannot safely infer a distinct `ParticipationWindow` entry.
+
+No schema migration or API contract change is made without approval. T044 remains pending until the participation-window data model and its migration/API implications are approved.

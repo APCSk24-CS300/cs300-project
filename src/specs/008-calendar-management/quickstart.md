@@ -38,6 +38,10 @@ npm run build
 6. Confirm changing period/view updates entries and loading/empty/error states remain usable.
 7. Confirm viewing data does not change registration, session, follow, or external-calendar state.
 
+### Participation-window limitation
+
+The current database model has no registration-owned confirmed participation-window interval: `RegistrationSession` points to activity schedules, and `Participation` records verification rather than a time range. The calendar does not infer a participation window from those records. T044 remains pending approval for a schema/API change before this scenario can be implemented.
+
 ## UC-16 validation
 
 1. Select Export Calendar.

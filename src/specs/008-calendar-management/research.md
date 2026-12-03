@@ -2,11 +2,11 @@
 
 ## Decision 1: Reuse existing registration and follow data
 
-**Decision:** Use `GET /registrations/me` for registration status and selected sessions, and `GET /activities/me/followed` for activities currently followed by the student. Include followed activities only when they have an available schedule; registration is not required. Do not create a persisted Calendar entity.
+**Decision:** Reuse registration and follow records as the underlying calendar data sources; expose a normalized calendar through the dedicated read/export operations in Decision 2 rather than assembling existing endpoint responses in the client. Include activities currently followed by the student only when they have an available schedule; registration is not required. Do not create a persisted Calendar entity.
 
-**Rationale:** The database already has `Registration`, `RegistrationSession`, `ActivitySchedule`, and `ActivityFollow`. The existing API returns registration and followed activity state, but the calendar contract must verify that selected sessions expose location/access details and current schedules.
+**Rationale:** `registration_schema.sql` defines `RegistrationSession` with composite foreign keys tying each selected schedule to the registration's activity and backfills session rows for active registrations. `RegistrationRepository` returns selected session IDs and filters student-registration reads by `r.user_id`; its compatibility path treats all activity sessions as booked when a legacy registration has no selection rows. `ActivityFollow.user_id` references `Student`, and `ActivityDiscoveryRepository.listFollowed(userId)` scopes results to that user. Migration `003_activity_management.sql` adds `access_mode` and `access_link`, but the discovery summary query aggregates schedule times and location instead of returning each session with access details; registration reads only provide selected IDs. The dedicated calendar read must assemble current selected schedules and their access information.
 
-**Alternatives considered:** A dedicated aggregation endpoint without existing reads; rejected for now because no implementation data gap is proven. A separate Calendar table; rejected because UC-15/16 are derived views of existing records.
+**Alternatives considered:** Client-side composition from the existing registration and followed-activity endpoints; rejected because those responses do not provide a complete per-session calendar model. A separate Calendar table; rejected because UC-15/16 are derived views of existing records.
 
 ## Decision 2: Read/export operations
 

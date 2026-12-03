@@ -13,6 +13,7 @@
 ### Session 2026-12-03
 
 - Q: Which registrations should appear in the exported `.ics` file? → A: Confirmed-only
+- Q: What should happen when the student has no Confirmed entries to export? → A: Generate a valid empty calendar
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -48,7 +49,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 1. **Given** the student is in My Calendar and has eligible entries, **When** the student selects Export Calendar, **Then** the browser receives a valid `.ics` file and the student sees an export success result.
 2. **Given** separate sessions belong to the same activity, **When** the file is generated, **Then** the file contains one distinct event for each session rather than merging sessions.
 3. **Given** an entry was cancelled or rescheduled after the calendar was loaded, **When** the export is requested, **Then** the file is generated from the latest authorized schedule and excluded or updated entries are handled as current.
-4. **Given** the student has no eligible export entries, **When** export is requested, **Then** the system shows an empty-export message or produces a valid empty calendar according to the approved product behavior.
+4. **Given** the student has no eligible Confirmed export entries, **When** export is requested, **Then** the system generates and downloads a valid empty `.ics` calendar.
 5. **Given** export generation fails or the browser blocks the download, **When** the failure is reported, **Then** the student receives clear retry guidance and no corrupt file is offered.
 
 ---
@@ -78,7 +79,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 - **FR-008**: The student MUST be able to change calendar period or view, and the result MUST update the displayed eligible entries.
 - **FR-009**: Sessions spanning multiple dates MUST be represented using their true start and end range and MUST remain distinct from other sessions.
 - **FR-010**: The system MUST provide an export action on the personal calendar for an authenticated student.
-- **FR-011**: Export MUST generate an iCalendar (.ics) file containing the latest eligible selected sessions and flexible participation windows authorized for the student.
+- **FR-011**: Export MUST generate an iCalendar (.ics) file containing the latest eligible Confirmed selected sessions and flexible participation windows authorized for the student, or a valid empty calendar when no eligible entries exist.
 - **FR-012**: Export MUST create a distinct event for each session or participation window and preserve timezone, start/end times, title, location or online access details.
 - **FR-013**: Export MUST exclude stale, cancelled, and unavailable entries and MUST not modify an external calendar directly.
 - **FR-014**: The system MUST prevent a completed export from offering corrupted or partial file content if generation fails.
@@ -107,7 +108,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 ## Assumptions
 
 - The feature is student-facing and applies only to the authenticated student's authorized records.
-- Confirmed registrations are eligible calendar entries; Waitlisted registrations are visible as non-confirmed entries when permitted; followed activities are not included unless the existing product rules permit them.
+- Confirmed registrations are eligible calendar and export entries; Waitlisted registrations are visible as non-confirmed calendar entries when permitted but are excluded from export; followed activities are not included unless the existing product rules permit them.
 - The existing `/registrations/me` operation is the current source for registration status and selected session schedule information, but it must be rechecked for complete flexible participation window and online access fields during planning.
 - Calendar periods and views use the student's applicable timezone and locale.
 - The existing browser session and bearer-authentication behavior is reused.

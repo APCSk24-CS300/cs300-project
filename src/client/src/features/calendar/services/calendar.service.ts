@@ -1,8 +1,6 @@
 import { api } from "@/libs/api-client";
-import { getDataSource } from "@/libs/service-mode";
 import { fileNameFromDisposition } from "@/libs/downloadFile";
 import { mapCalendarView } from "../mappers/calendar.mapper";
-import { MockCalendarService } from "../mocks/calendar.mock";
 import type { CalendarExportFile, CalendarView, CalendarViewResponseDTO } from "../types";
 
 export interface CalendarService {
@@ -43,9 +41,7 @@ export class RealCalendarService implements CalendarService {
 }
 
 export function createCalendarService(): CalendarService {
-  return getDataSource() === "api"
-    ? new RealCalendarService()
-    : new MockCalendarService();
+  return new RealCalendarService();
 }
 
 export const calendarService: CalendarService = createCalendarService();

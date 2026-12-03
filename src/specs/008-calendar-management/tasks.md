@@ -167,3 +167,16 @@
 - Developer A: OpenAPI/server calendar foundation.
 - Developer B: US1 client view and fixtures.
 - Developer C: US2 export generation and download handling.
+
+## Phase 6: Convergence
+
+**Purpose**: Close the remaining contract, data-source, cancellation, ownership, download, and production-verification gaps found against the specification and constitution.
+
+- [X] T043 [CRITICAL] Route calendar mock and real modes through the shared API client and complete OpenAPI-aligned MSW handlers for `GET /calendar` and `GET /calendar/export`, including documented 401/403/503 responses and file headers; cover parity in `src/client/src/features/calendar/services/calendar.service.ts`, `src/client/src/features/calendar/mocks/calendar.mock.ts`, `src/client/src/mocks/handlers/calendar.ts`, and their tests per Constitution VIII (contradicts).
+- [ ] T044 Implement and test confirmed participation-window sourcing and mapping for calendar read/export; if the active schema cannot represent those windows, document the gap and obtain approval for a schema/API change before implementing it in `src/server/src/repositories/CalendarRepository.ts`, `src/server/src/services/CalendarService.ts`, and calendar tests per US1/AC2, US2/AC1-2, and `data-model.md` `CalendarEntry.entryType` (partial).
+- [ ] T045 Add a user-visible export cancellation action and propagate `AbortSignal` through the button, service, shared API request, and mock delay; verify cancellation creates no file in `src/client/src/features/calendar/components/CalendarExportButton.tsx`, `src/client/src/features/calendar/services/calendar.service.ts`, `src/client/src/features/calendar/mocks/calendar.mock.ts`, and their tests per US2/AC6 (missing).
+- [ ] T046 Provide an accessible manual-download fallback when automatic browser download is silently blocked, retaining the file until the fallback is used or dismissed; cover the fallback in `src/client/src/features/calendar/components/CalendarExportButton.tsx` and `src/client/src/features/calendar/components/calendar-export.test.tsx` per US2/AC5 and FR-012 (partial).
+- [ ] T047 Add export contract tests proving the authenticated Student identity scopes export data and an attempted owner override cannot expose another student's entries in `src/server/tests/contract/calendar-export.test.ts` per SC-001 (partial).
+- [ ] T048 Extend the calendar performance benchmark to use an isolated PostgreSQL-backed dataset of 1,000 eligible sessions and 10 concurrent requests per endpoint, measuring through complete response-body receipt and asserting p95 ≤ 2 seconds in `src/server/tests/performance/calendar-performance.test.ts` per SC-007 and the plan performance goal (partial).
+- [ ] T049 Run and record the real-mode Docker Compose `/health`, student authorization, calendar-read, and export smoke flow in `src/specs/008-calendar-management/quickstart.md` per Constitution's real-mode end-to-end requirement (partial).
+- [ ] T050 Verify RFC 5545 escaping and UTF-8 75-octet line folding, plus standards-valid parsing or equivalent complete fixtures, in `src/server/tests/unit/CalendarExport.test.ts` per SC-005 and the plan verification decision (partial).

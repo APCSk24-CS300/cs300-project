@@ -116,6 +116,6 @@ export const calendarExportStateFixtures = {
 
 export const calendarExportFailureFixture = {
 success: false,
-code: "UNKNOWN",
-message: "Simulated server error.",
+code: "SERVICE_UNAVAILABLE",
+message: "Calendar data is temporarily unavailable.",
 } as const;

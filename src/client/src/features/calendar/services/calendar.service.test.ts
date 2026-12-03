@@ -3,10 +3,8 @@ import { api } from "@/libs/api-client";
 import {
   CALENDAR_ICS_FIXTURE,
   calendarJsonResponseFixture,
-  calendarLoadStateFixtures,
 } from "../mocks/calendarFixtures";
-import { MockCalendarService } from "../mocks/calendar.mock";
-import { RealCalendarService } from "./calendar.service";
+import { createCalendarService, RealCalendarService } from "./calendar.service";
 
 vi.mock("@/libs/api-client", () => ({
   api: {
@@ -79,38 +77,13 @@ describe("RealCalendarService", () => {
     });
 
     const real = await new RealCalendarService().exportCalendar();
-    const mock = await new MockCalendarService(calendarJsonResponseFixture, 0).exportCalendar();
 
-    expect(await real.blob.text()).toBe(await mock.blob.text());
-    expect(await mock.blob.text()).toBe(CALENDAR_ICS_FIXTURE);
+    expect(await real.blob.text()).toBe(CALENDAR_ICS_FIXTURE);
     expect(real.contentType).toBe("text/calendar; charset=utf-8");
-    expect(mock.contentType).toBe(real.contentType);
     expect(real.fileName).toBe("myHCMUS-calendar.ics");
-    expect(mock.fileName).toBe(real.fileName);
-  });
-});
-
-describe("MockCalendarService", () => {
-  it("maps the same JSON fixture to the same calendar model as the real service", async () => {
-    getMock.mockResolvedValueOnce(calendarJsonResponseFixture);
-
-    const real = await new RealCalendarService().getCalendar();
-    const mock = await new MockCalendarService(calendarJsonResponseFixture, 0).getCalendar();
-
-    expect(mock).toEqual(real);
   });
 
-  it("propagates fixture errors", async () => {
-    const mock = new MockCalendarService(calendarLoadStateFixtures.error.response, 0);
-
-    await expect(mock.getCalendar()).rejects.toThrow("Calendar data is temporarily unavailable.");
-  });
-
-  it("aborts a pending mock request", async () => {
-    const controller = new AbortController();
-    const pending = new MockCalendarService(calendarJsonResponseFixture, 1000).getCalendar(controller.signal);
-    controller.abort();
-
-    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  it("uses the shared API service factory for both mock and real application modes", () => {
+    expect(createCalendarService()).toBeInstanceOf(RealCalendarService);
   });
 });

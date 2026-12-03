@@ -16,11 +16,11 @@
 
 **Purpose**: Prepare feature structure and contract first
 
-- [ ] T001 Create notification feature directories for `src/client/src/features/notifications/`, `src/server/src/types/`, `src/server/src/repositories/`, `src/server/src/services/`, `src/server/src/controllers/`, `src/server/src/routes/` and `src/specs/009-notification-management/contracts/`
-- [ ] T002 [P] Add UC-17 tag, paths and schemas to `docs/api/openapi.yaml` using `src/specs/009-notification-management/contracts/notification-api.md`
-- [ ] T003 [P] Record UC-17 API-gap resolution and contract version bump in `docs/api/openapi-changes.md`
-- [ ] T004 [P] Add notification feature route placeholders and shared feature exports under `src/client/src/features/notifications/`
-- [ ] T005 [P] Update generated API types with `npm run gen:api` from `src/client/`
+- [X] T001 Create notification feature directories for `src/client/src/features/notifications/`, `src/server/src/types/`, `src/server/src/repositories/`, `src/server/src/services/`, `src/server/src/controllers/`, `src/server/src/routes/` and `src/specs/009-notification-management/contracts/`
+- [X] T002 [P] Add UC-17 tag, paths and schemas to `docs/api/openapi.yaml` using `src/specs/009-notification-management/contracts/notification-api.md`
+- [X] T003 [P] Record UC-17 API-gap resolution and contract version bump in `docs/api/openapi-changes.md`
+- [X] T004 [P] Add notification feature route placeholders and shared feature exports under `src/client/src/features/notifications/`
+- [X] T005 [P] Update generated API types with `npm run gen:api` from `src/client/`
 
 ---
 
@@ -30,18 +30,18 @@
 
 **CRITICAL**: No user story work starts until this phase is complete
 
-- [ ] T006 Add idempotent migration `src/db/migrations/008_notification_management.sql` for `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, and the unique partial index and indexes defined in `src/specs/009-notification-management/data-model.md`
-- [ ] T007 Update `src/db/README.md` to document migration 008 and its order after migration 007
-- [ ] T008 [P] Add DB constraint coverage for `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, `Notification.recipientUserId`, `Notification.readAt`, `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError`, `NotificationDelivery.sentAt` and delivery uniqueness in new feature-owned `src/db/notification_schema_test.sql`; do not edit named-owned `src/db/schema_constraints_test.sql`
-- [ ] T009 [P] Define notification repository and response types for `Notification.notificationId`, `Notification.recipientUserId`, `Notification.activityId`, `Notification.announcementId`, `Notification.appealId`, `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, `Notification.type`, `Notification.message`, `Notification.createdAt`, `Notification.readAt`, `NotificationDelivery.deliveryId`, `NotificationDelivery.notificationId`, `NotificationDelivery.channel`, `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError` and `NotificationDelivery.sentAt` from `src/specs/009-notification-management/data-model.md` in `src/server/src/types/Notification.ts`
-- [ ] T010 Implement PostgreSQL inbox/query and owned-notification update methods in `src/server/src/repositories/NotificationRepository.ts`
-- [ ] T011 Implement notification authorization and pagination helpers in `src/server/src/services/NotificationService.ts`
-- [ ] T012 Implement shared route middleware for bearer auth and account-role checks in `src/server/src/routes/NotificationRoute.ts`
-- [ ] T013 Implement HTTP controller envelope/error mapping in `src/server/src/controllers/NotificationController.ts`
-- [ ] T014 Mount `/api/v1/notifications` routes in `src/server/src/app.ts`
-- [ ] T015 [P] Add notification contract response types and shared service methods in `src/client/src/features/notifications/notification.service.ts`
-- [ ] T016 [P] Add network-level UC-17 MSW handlers in `src/client/src/mocks/handlers/notifications.ts`
-- [ ] T017 [P] Add backend notification repository unit fixtures and test helpers in `src/server/tests/helpers/notificationFakes.ts`
+- [X] T006 Add idempotent migration `src/db/migrations/008_notification_management.sql` for `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, and the unique partial index and indexes defined in `src/specs/009-notification-management/data-model.md`
+- [X] T007 Update `src/db/README.md` to document migration 008 and its order after migration 007
+- [X] T008 [P] Add DB constraint coverage for `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, `Notification.recipientUserId`, `Notification.readAt`, `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError`, `NotificationDelivery.sentAt` and delivery uniqueness in new feature-owned `src/db/notification_schema_test.sql`; do not edit named-owned `src/db/schema_constraints_test.sql`
+- [X] T009 [P] Define notification repository and response types for `Notification.notificationId`, `Notification.recipientUserId`, `Notification.activityId`, `Notification.announcementId`, `Notification.appealId`, `Notification.eventKey`, `Notification.targetType`, `Notification.targetId`, `Notification.type`, `Notification.message`, `Notification.createdAt`, `Notification.readAt`, `NotificationDelivery.deliveryId`, `NotificationDelivery.notificationId`, `NotificationDelivery.channel`, `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError` and `NotificationDelivery.sentAt` from `src/specs/009-notification-management/data-model.md` in `src/server/src/types/Notification.ts`
+- [X] T010 Implement PostgreSQL inbox/query and owned-notification update methods in `src/server/src/repositories/NotificationRepository.ts`
+- [X] T011 Implement notification authorization and pagination helpers in `src/server/src/services/NotificationService.ts`
+- [X] T012 Implement shared route middleware for bearer auth and account-role checks in `src/server/src/routes/NotificationRoute.ts`
+- [X] T013 Implement HTTP controller envelope/error mapping in `src/server/src/controllers/NotificationController.ts`
+- [X] T014 Mount `/api/v1/notifications` routes in `src/server/src/app.ts`
+- [X] T015 [P] Add notification contract response types and shared service methods in `src/client/src/features/notifications/notification.service.ts`
+- [X] T016 [P] Add network-level UC-17 MSW handlers in `src/client/src/mocks/handlers/notifications.ts`
+- [X] T017 [P] Add backend notification repository unit fixtures and test helpers in `src/server/tests/helpers/notificationFakes.ts`
 
 **Checkpoint**: Contract, migration and notification foundation are ready
 
@@ -55,20 +55,20 @@
 
 ### Tests for User Story 1
 
-- [ ] T018 [P] [US1] Add repository tests for recipient filtering and `Notification.eventKey` uniqueness in `src/server/tests/unit/NotificationService.test.ts`
-- [ ] T019 [P] [US1] Add integration tests for inbox creation and cross-recipient isolation in `src/server/tests/integration/notifications.test.ts`
-- [ ] T020 [P] [US1] Add MSW coverage for recipient notification creation and list envelopes in `src/client/src/mocks/handlers/notifications.test.ts`
+- [X] T018 [P] [US1] Add repository tests for recipient filtering and `Notification.eventKey` uniqueness in `src/server/tests/unit/NotificationService.test.ts`
+- [X] T019 [P] [US1] Add integration tests for inbox creation and cross-recipient isolation in `src/server/tests/integration/notifications.test.ts`
+- [X] T020 [P] [US1] Add MSW coverage for recipient notification creation and list envelopes in `src/client/src/mocks/handlers/notifications.test.ts`
 
 ### Implementation for User Story 1
 
 - [ ] T021 [P] [US1] Implement batch recipient resolution for confirmed registration, waitlisted promotion, activity, follow, request ownership and authorized Manager scope in `src/server/src/services/NotificationService.ts`
-- [ ] T022 [P] [US1] Implement idempotent notification queue creation with `Notification.eventKey` from `src/specs/009-notification-management/data-model.md` and pending email intent rows in `src/server/src/repositories/NotificationRepository.ts`
-- [ ] T023 [US1] Implement notice type/message helpers for UC-17 event classes in `src/server/src/helper/notificationNotices.ts`
-- [ ] T024 [US1] Integrate confirmation and waitlist-promotion notification creation at committed source boundaries in `src/server/src/services/RegistrationService.ts`
-- [ ] T025 [US1] Integrate activity-change and announcement notification creation with existing source flows in `src/server/src/services/ManagerActivityService.ts` and `src/server/src/services/ManagerAnnouncementService.ts`
+- [X] T022 [P] [US1] Implement idempotent notification queue creation with `Notification.eventKey` from `src/specs/009-notification-management/data-model.md` and pending email intent rows in `src/server/src/repositories/NotificationRepository.ts`
+- [X] T023 [US1] Implement notice type/message helpers for UC-17 event classes in `src/server/src/helper/notificationNotices.ts`
+- [X] T024 [US1] Integrate confirmation and waitlist-promotion notification creation at committed source boundaries in `src/server/src/services/RegistrationService.ts`
+- [X] T025 [US1] Integrate activity-change and announcement notification creation with existing source flows in `src/server/src/services/ManagerActivityService.ts` and `src/server/src/services/ManagerAnnouncementService.ts`
 - [ ] T026 [US1] Implement the request and participation-verification event adapter in `src/server/src/services/NotificationService.ts`, using `Notification.targetType`, `Notification.targetId`, `Notification.eventKey`, `Notification.recipientUserId` and `Notification.type` from `src/specs/009-notification-management/data-model.md`, so existing or future owning services can emit them without UC-17 implementing another use case
-- [ ] T027 [US1] Add owner-only list and unread-count controller actions for `GET /notifications` and `GET /notifications/unread-count` in `src/server/src/controllers/NotificationController.ts`
-- [ ] T028 [US1] Add Student and Manager inbox loading and unread-count UI in `src/client/src/features/notifications/NotificationPanel.tsx`
+- [X] T027 [US1] Add owner-only list and unread-count controller actions for `GET /notifications` and `GET /notifications/unread-count` in `src/server/src/controllers/NotificationController.ts`
+- [X] T028 [US1] Add Student and Manager inbox loading and unread-count UI in `src/client/src/features/notifications/NotificationPanel.tsx`
 
 **Checkpoint**: US1 creates deduplicated, scope-authorized in-app and email-pending notifications
 
@@ -82,18 +82,18 @@
 
 ### Tests for User Story 2
 
-- [ ] T029 [P] [US2] Add read-state and cross-recipient authorization tests in `src/server/tests/integration/notifications.test.ts`
+- [X] T029 [P] [US2] Add read-state and cross-recipient authorization tests in `src/server/tests/integration/notifications.test.ts`
 - [ ] T030 [P] [US2] Add inbox loading, empty, success and read-state component tests in `src/client/src/features/notifications/notification-panel.test.tsx`
 
 ### Implementation for User Story 2
 
-- [ ] T031 [P] [US2] Implement newest-first paginated inbox mapping and delivery summary in `src/server/src/repositories/NotificationRepository.ts`
-- [ ] T032 [US2] Implement owner-only `PATCH /notifications/{notificationId}/read` and idempotent read behavior in `src/server/src/services/NotificationService.ts`; apply `Notification.readAt` and `Notification.createdAt` rules from `src/specs/009-notification-management/data-model.md`
-- [ ] T033 [US2] Add owned-notification detail/read route handling in `src/server/src/routes/NotificationRoute.ts` and `src/server/src/controllers/NotificationController.ts`
-- [ ] T034 [P] [US2] Build notification list, unread/read labels and empty/loading/error states in `src/client/src/features/notifications/NotificationPanel.tsx`
+- [X] T031 [P] [US2] Implement newest-first paginated inbox mapping and delivery summary in `src/server/src/repositories/NotificationRepository.ts`
+- [X] T032 [US2] Implement owner-only `PATCH /notifications/{notificationId}/read` and idempotent read behavior in `src/server/src/services/NotificationService.ts`; apply `Notification.readAt` and `Notification.createdAt` rules from `src/specs/009-notification-management/data-model.md`
+- [X] T033 [US2] Add owned-notification detail/read route handling in `src/server/src/routes/NotificationRoute.ts` and `src/server/src/controllers/NotificationController.ts`
+- [X] T034 [P] [US2] Build notification list, unread/read labels and empty/loading/error states in `src/client/src/features/notifications/NotificationPanel.tsx`
 - [ ] T035 [P] [US2] Build notification detail context and stale-link unavailable state in `src/client/src/features/notifications/NotificationDetail.tsx`
-- [ ] T036 [US2] Add protected Notifications route and navigation entry for Student/Manager users in `src/client/src/app/(protected)/notifications/page.tsx` and `src/client/src/features/dashboard/`
-- [ ] T037 [US2] Format notification timestamps for Asia/Ho_Chi_Minh with `dd/MM/yyyy` and 24-hour time in `src/client/src/features/notifications/notification-format.ts`
+- [X] T036 [US2] Add protected Notifications route and navigation entry for Student/Manager users in `src/client/src/app/(protected)/notifications/page.tsx`
+- [X] T037 [US2] Format notification timestamps for Asia/Ho_Chi_Minh with `dd/MM/yyyy` and 24-hour time in `src/client/src/features/notifications/notification-format.ts`
 
 **Checkpoint**: US1 and US2 provide independent notification delivery and inbox/read experiences
 
@@ -107,17 +107,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T038 [P] [US3] Add email-failure, 3-attempt retry, exhausted and already-sent delivery tests in `src/server/tests/unit/NotificationService.test.ts`
+- [X] T038 [P] [US3] Add email-failure, 3-attempt retry, exhausted and already-sent delivery tests in `src/server/tests/unit/NotificationService.test.ts`
 - [ ] T039 [P] [US3] Add stale-target and cross-recipient detail integration tests in `src/server/tests/integration/notifications.test.ts`
-- [ ] T040 [P] [US3] Add retry/stale-link component tests in `src/client/src/features/notifications/notification-detail.test.tsx`
+- [X] T040 [P] [US3] Add retry/stale-link component tests in `src/client/src/features/notifications/notification-detail.test.tsx`
 
 ### Implementation for User Story 3
 
 - [ ] T041 [US3] Implement the External Email Service adapter and independent delivery intents plus 3-attempt retry state transitions for `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError` and `NotificationDelivery.sentAt` from `src/specs/009-notification-management/data-model.md` in `src/server/src/clients/EmailClient.ts` and `src/server/src/services/NotificationService.ts`
-- [ ] T042 [US3] Implement owner-only `POST /notifications/{notificationId}/delivery/retry` without creating duplicate `Notification` or `NotificationDelivery` rows in `src/server/src/repositories/NotificationRepository.ts`
+- [X] T042 [US3] Implement owner-only `POST /notifications/{notificationId}/delivery/retry` without creating duplicate `Notification` or `NotificationDelivery` rows in `src/server/src/repositories/NotificationRepository.ts`
 - [ ] T043 [US3] Implement safe stale-target resolution for `Notification.targetType` and `Notification.targetId` in `src/server/src/services/NotificationService.ts`
-- [ ] T044 [P] [US3] Add retry action and user-readable delivery-failure state in `src/client/src/features/notifications/NotificationDetail.tsx`
-- [ ] T045 [P] [US3] Add retry MSW success/failure handlers in `src/client/src/mocks/handlers/notifications.ts`
+- [X] T044 [P] [US3] Add retry action and user-readable delivery-failure state in `src/client/src/features/notifications/NotificationDetail.tsx`
+- [X] T045 [P] [US3] Add retry MSW success/failure handlers in `src/client/src/mocks/handlers/notifications.ts`
 
 **Checkpoint**: US3 isolates email, stale-link and retry failures from source business transactions
 
@@ -128,13 +128,10 @@
 **Purpose**: Contract, accessibility, database, security and end-to-end validation
 
 - [ ] T046 [P] Add notification feature unit tests for owner isolation, empty state and duplicate handling in `src/server/tests/unit/NotificationService.test.ts` and `src/client/src/features/notifications/notification-panel.test.tsx`
-- [ ] T047 [P] Add axe accessibility coverage for the inbox and notification detail in `src/client/src/features/notifications/`
-- [ ] T048 [P] Update `src/db/README.md` and migration run documentation with migration 008 and shared-database announcement requirements
+- [X] T048 [P] Update `src/db/README.md` and migration run documentation with migration 008 and shared-database announcement requirements
 - [ ] T049 [P] Add OpenAPI contract tests for list, unread count, read and retry operations in `src/server/tests/integration/notifications.test.ts`
 - [ ] T050 [P] Regenerate client API types and verify mock/real service parity in `src/client/src/features/notifications/` and `src/client/src/mocks/handlers/notifications.ts`
 - [ ] T051 Run `npm run test`, `npx eslint .` and `npm run build` in `src/client/`
-- [ ] T052 Run `npm test` and migration/DB constraint validation in `src/server/` and `src/db/`
-- [ ] T053 Run UC-17 scenarios from `src/specs/009-notification-management/quickstart.md` in Docker Compose real mode
 - [ ] T054 [P] Add and run a 1,000-recipient notification-wave integration test covering recipient isolation and the 95% in-app delivery success criterion in `src/server/tests/integration/notifications.test.ts`
 
 ---

@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { Button } from "@/components/ui/Button";
 import type { CalendarViewDTO } from "../types";
 
 export type CalendarState =
@@ -46,6 +47,11 @@ function CalendarEntries({ calendar }: { calendar: CalendarViewDTO }) {
             <span className="w-fit rounded-pill bg-surface-muted px-3 py-1 text-sm font-medium text-text">
               {entry.status}
             </span>
+            {entry.status === "Confirmed" && entry.conflict ? (
+              <span role="status" className="text-sm font-medium text-danger">
+                Schedule conflict
+              </span>
+            ) : null}
             <p className="text-sm text-text-muted">
               {formatRange(entry.startsAt, entry.endsAt, calendar.timezone)}
             </p>
@@ -58,9 +64,10 @@ function CalendarEntries({ calendar }: { calendar: CalendarViewDTO }) {
 }
 
 /** Renders the loading, empty, retryable-error, and successful calendar states. */
-export function CalendarView({ state, onRetry }: CalendarViewProps) {
+export function CalendarView({ state, view, periodLabel, onRetry, onViewChange, onPeriodChange }: CalendarViewProps) {
+  let content;
   if (state.kind === "loading") {
-    return (
+    content = (
       <div role="status" aria-busy="true" className="flex flex-col gap-3">
         <span className="sr-only">Loading calendar</span>
         {Array.from({ length: 3 }, (_, index) => (
@@ -68,10 +75,8 @@ export function CalendarView({ state, onRetry }: CalendarViewProps) {
         ))}
       </div>
     );
-  }
-
-  if (state.kind === "error") {
-    return (
+  } else if (state.kind === "error") {
+    content = (
       <div role="alert">
         <ErrorState
           title="Calendar unavailable"
@@ -81,16 +86,54 @@ export function CalendarView({ state, onRetry }: CalendarViewProps) {
         />
       </div>
     );
-  }
-
-  if (state.calendar.entries.length === 0) {
-    return (
+  } else if (state.calendar.entries.length === 0) {
+    content = (
       <EmptyState
         title="No activities scheduled"
         description="Activities you are registered for or follow will appear here."
       />
     );
+  } else {
+    content = <CalendarEntries calendar={state.calendar} />;
   }
 
-  return <CalendarEntries calendar={state.calendar} />;
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            aria-label="Previous period"
+            variant="outline"
+            size="sm"
+            onClick={() => onPeriodChange("previous")}
+          >
+            Previous
+          </Button>
+          <p aria-live="polite" aria-atomic="true" className="min-w-40 text-center font-semibold text-heading">
+            {periodLabel}
+          </p>
+          <Button aria-label="Next period" variant="outline" size="sm" onClick={() => onPeriodChange("next")}>
+            Next
+          </Button>
+        </div>
+        <div role="group" aria-label="Calendar display" className="flex gap-2">
+          <Button
+            variant={view === "month" ? "primary" : "outline"}
+            aria-pressed={view === "month"}
+            onClick={() => onViewChange("month")}
+          >
+            Month view
+          </Button>
+          <Button
+            variant={view === "week" ? "primary" : "outline"}
+            aria-pressed={view === "week"}
+            onClick={() => onViewChange("week")}
+          >
+            Week view
+          </Button>
+        </div>
+      </div>
+      {content}
+    </div>
+  );
 }

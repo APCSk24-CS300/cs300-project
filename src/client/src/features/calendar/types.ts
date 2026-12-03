@@ -21,6 +21,25 @@ export interface CalendarViewDTO {
   entries: CalendarEntryDTO[];
 }
 
+export interface CalendarEntry {
+  id: string;
+  activityId: string;
+  activityTitle: string;
+  status: CalendarEntryStatusDTO;
+  entryType: CalendarEntryTypeDTO;
+  startsAt: Date;
+  endsAt: Date;
+  location: string | null;
+  accessMode: CalendarAccessModeDTO | null;
+  accessLink: string | null;
+  conflict: boolean;
+}
+
+export interface CalendarView {
+  timezone: string;
+  entries: CalendarEntry[];
+}
+
 export interface CalendarViewResponseDTO {
   success: boolean;
   data: CalendarViewDTO;

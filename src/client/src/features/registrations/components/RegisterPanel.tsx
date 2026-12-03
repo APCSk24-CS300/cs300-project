@@ -21,6 +21,7 @@ type RegisterPanelProps = {
   onChanged: (result: RegisterResult | null) => void;
   /** A failed attempt to show above the page (kept by the page across reloads); null clears it. */
   onProblem: (problem: RegistrationProblem | null) => void;
+  followAction?: ReactNode;
 };
 
 type Pending = { joinWaitlist: boolean } | null;
@@ -30,7 +31,7 @@ type Pending = { joinWaitlist: boolean } | null;
  * (A2 closed, A3 not eligible, A5 full), lets the student pick sessions (A11, A12 warning), confirms
  * (A1: dismissing creates nothing), and handles the schedule-conflict warning (A6: continue or cancel).
  */
-export function RegisterPanel({ activity, service, onChanged, onProblem }: RegisterPanelProps) {
+export function RegisterPanel({ activity, service, onChanged, onProblem, followAction }: RegisterPanelProps) {
   const [sessionIds, setSessionIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<Pending>(null);
   const [conflict, setConflict] = useState<{ joinWaitlist: boolean; problem: RegistrationProblem } | null>(null);
@@ -108,9 +109,7 @@ export function RegisterPanel({ activity, service, onChanged, onProblem }: Regis
           You can join the waiting list. When a place opens, the first eligible student on the list is confirmed automatically.
           {activity.waitlistCount > 0 ? ` ${activity.waitlistCount} already waiting.` : ""}
         </Alert>
-        <Button className="self-start" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>
-          Join waiting list
-        </Button>
+        <div className="grid grid-cols-2 gap-2"><Button className="w-full" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>Join waitlist</Button>{followAction}</div>
       </div>
     ) : (
       <Alert variant="info">This activity is full.</Alert>
@@ -156,15 +155,15 @@ export function RegisterPanel({ activity, service, onChanged, onProblem }: Regis
             You selected {sessionIds.length} of the {activity.minSessionsRequired} sessions needed for training-score credit. You can still register.
           </Alert>
         ) : null}
-        <Button
-          className="self-start"
+        <div className="grid grid-cols-2 gap-2"><Button
+          className="w-full"
           isLoading={busy}
           disabled={missingSession}
           aria-describedby={missingSession ? "register-hint" : undefined}
           onClick={() => setConfirming({ joinWaitlist: false })}
         >
           Register
-        </Button>
+        </Button>{followAction}</div>
         {missingSession ? (
           <p id="register-hint" className="text-sm text-text-muted">
             Choose at least one session to register.
@@ -199,6 +198,7 @@ export function RegisterPanel({ activity, service, onChanged, onProblem }: Regis
       ) : (
         body
       )}
+      {followAction && (mine || activity.registrationState === "upcoming" || activity.registrationState === "closed" || !activity.eligible || (activity.registrationState === "full" && !activity.waitlistAvailable)) ? <div className="grid grid-cols-2 gap-2"><span />{followAction}</div> : null}
       <ConfirmDialog
         open={confirming !== null}
         title={confirming?.joinWaitlist ? "Join the waiting list?" : "Confirm registration"}

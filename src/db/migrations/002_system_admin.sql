@@ -136,12 +136,20 @@ END $$;
 CREATE INDEX IF NOT EXISTS audit_log_occurred ON "AuditLog" (occurred_at DESC);
 CREATE INDEX IF NOT EXISTS audit_log_entity ON "AuditLog" (entity_type, entity_id);
 
--- Permissions. IDs 920-929 are reserved for administration. criteria.manage and reports.view already exist (seed).
-INSERT INTO "Permission" (permission_id, code, description) VALUES
-    (920, 'users.manage', 'Manage user accounts, roles of accounts and user imports'),
-    (921, 'roles.manage', 'View and edit the permissions of each role'),
-    (922, 'audit.read',   'Read the audit trail')
-ON CONFLICT (permission_id) DO NOTHING;
+-- Allocate above the current maximum: deployed databases may already use 920+ for other features.
+-- criteria.manage and reports.view already exist (seed).
+WITH missing(code, description) AS (
+    SELECT v.code, v.description FROM (VALUES
+        ('users.manage', 'Manage user accounts, roles of accounts and user imports'),
+        ('roles.manage', 'View and edit the permissions of each role'),
+        ('audit.read',   'Read the audit trail')
+    ) v(code, description)
+    WHERE NOT EXISTS (SELECT 1 FROM "Permission" p WHERE p.code = v.code)
+)
+INSERT INTO "Permission" (permission_id, code, description)
+SELECT (SELECT COALESCE(MAX(permission_id), 0) FROM "Permission") + ROW_NUMBER() OVER (ORDER BY code), code, description
+FROM missing
+ON CONFLICT DO NOTHING;
 
 -- All five administration permissions belong to the administrator role only.
 INSERT INTO "RolePermission" (role_id, permission_id)

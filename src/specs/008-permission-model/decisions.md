@@ -172,3 +172,9 @@ D-001 to D-005 are the defaults D1 to D5 given with the request. "PROVISIONAL" m
 - **Why**: the same visible behaviour as the server, without rewriting teammates' tests that set role permissions directly in the mock store.
 - **Rejected**: copying every account at seed time (breaks the hub and AI tests of other groups); resetting stored mock data.
 - **Link**: Change log: 2026-12-03, "Client phase: mock account sets".
+
+## D-033 Merge of `dev` at `0ae2df2`
+- **Decision**: in `registrations.ts` and `profilePersistence.test.ts` the version of `dev` replaces the Part A fixes (007 D-103, D-104). The two landing checks of `activityPublic.test.ts` stay as on this branch. `permission_model_test.sql` finds permissions by code, because migration 002 of `dev` no longer gives `users.manage` the id 920; it builds the old clash itself to test the repair. Migration 008 is unchanged.
+- **Why**: the other group fixed the same two failures in their own files. Their two new landing checks expect 200 and get 503 without a database, on `dev` as well.
+- **Rejected**: keeping both fixes (duplicate code); taking the failing checks.
+- **Link**: Change log: 2026-12-03, "Merge of `dev` (`0ae2df2`)".

@@ -1,13 +1,6 @@
 import AuthRoute from '../../src/routes/AuthRoute.ts';
 import DbConnection from '../../src/connections/db.ts';
-import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-
-// The client's API client imports through the `@/` alias of the client build, which Node does not know: resolve it for this test.
-registerHooks({
-	resolve: (specifier, context, next) => next(specifier.startsWith('@/') ? new URL(`../../../client/src/${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context)
-});
-const { api } = await import('../../../client/src/libs/api-client.ts');
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -94,13 +87,12 @@ test('real schema: profile/password/avatar persistence, ownership, failures and 
   assert.equal(login.status,200); const loginToken=(await login.json()).payload.data.token;
   assert.equal(jwt.verify(loginToken,secret).sub,id);
   const nativeFetch=globalThis.fetch;
-  // Browser-origin adapter only: the actual API client constructs method/body,
-  // then native HTTP, JWT middleware, service and PostgreSQL execute unchanged.
+  // Exercise the same authenticated HTTP calls against the local server.
   globalThis.fetch = (input, options) => nativeFetch(`${base}${String(input)}`, { ...options, headers: { ...Object.fromEntries(new Headers(options?.headers)), Authorization: `Bearer ${loginToken}` } });
   try {
-   const saved=await api.patch<{payload:{data:{phoneNumber:string}}}>('/api/v1/profile',{phoneNumber:'0945678901'});
+   const saved=await (await fetch('/api/v1/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({phoneNumber:'0945678901'})})).json();
    assert.equal(saved.payload.data.phoneNumber,'0945678901');
-   const reread=await api.get<{payload:{data:{phoneNumber:string}}}>('/api/v1/profile');
+   const reread=await (await fetch('/api/v1/profile')).json();
    assert.equal(reread.payload.data.phoneNumber,'0945678901');
   } finally { globalThis.fetch=nativeFetch; }
 

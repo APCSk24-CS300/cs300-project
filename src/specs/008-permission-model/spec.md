@@ -16,7 +16,8 @@
 | 2026-12-03 | Analyze round 1 fixes: screens section, invariant wording, every account creation path, same-role changes, backfill audit. | D-020 to D-030 | spec.md (Screens, FR-005, FR-006, FR-009, FR-014, FR-016, Use cases) | T004, T006, T011, T013, T017 | c80757f |
 | 2026-12-03 | Database phase: ceiling stored by code, repair inside the catalogue function; no requirement changed. | D-031 | decisions.md, data-model.md | None | 421b673 |
 | 2026-12-03 | Client phase: no requirement changed. | D-032 | decisions.md | None | 1202700 |
-| 2026-12-03 | End-to-end checks: no requirement changed. | None | pr-notes.md, docs-changes.md | None | pending |
+| 2026-12-03 | End-to-end checks: no requirement changed. | None | pr-notes.md, docs-changes.md | None | 438de2b |
+| 2026-12-03 | Merge of `dev` (`0ae2df2`): no requirement changed. | D-033 | decisions.md, pr-notes.md, `db/permission_model_test.sql` | None | pending |
 
 ## Clarifications
 

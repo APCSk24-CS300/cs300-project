@@ -47,7 +47,8 @@ SELECT pg_temp.expect(pg_temp.role_codes('administrator', 'ceiling') = 'administ
 SELECT pg_temp.expect(pg_temp.role_codes('student', 'default') = pg_temp.role_codes('student', 'ceiling'), 'student default');
 SELECT pg_temp.expect(pg_temp.role_codes('manager', 'default') = pg_temp.role_codes('manager', 'ceiling'), 'manager default');
 SELECT pg_temp.expect(pg_temp.role_codes('administrator', 'default') = replace(pg_temp.role_codes('administrator', 'ceiling'), 'administrators.manage,', ''), 'administrator default is the ceiling without administrators.manage');
-SELECT pg_temp.expect((SELECT code FROM "Permission" WHERE permission_id = 920) = 'users.manage', 'permission 920 is users.manage');
+SELECT pg_temp.expect((SELECT count(DISTINCT permission_id) FROM "Permission" WHERE code IN ('users.manage', 'activity.discovery.read')) = 2,
+    'users.manage and activity.discovery.read have their own permissions');
 
 -- The upgrade: forget every account set, apply again, compare with what each role gives (SC-007).
 DELETE FROM "UserPermission";
@@ -69,7 +70,7 @@ SELECT pg_temp.expect(pg_temp.codes('SEED-MANAGER') = '', 'an emptied account st
 SELECT pg_temp.refused($q$ INSERT INTO "UserPermission" (user_id, permission_id) SELECT user_id, 902 FROM "UserRole" ur JOIN "Role" r ON r.role_id = ur.role_id WHERE r.code = 'student' LIMIT 1 $q$, 'a student cannot hold ai.usage.read');
 SELECT pg_temp.refused($q$ INSERT INTO "RolePermission" (role_id, permission_id) SELECT role_id, 902 FROM "Role" WHERE code = 'student' $q$, 'the student default cannot contain ai.usage.read');
 SELECT pg_temp.refused($q$ INSERT INTO "RolePermission" (role_id, permission_id) SELECT role_id, 929 FROM "Role" WHERE code = 'administrator' $q$, 'administrators.manage is never a default');
-SELECT pg_temp.refused($q$ UPDATE "Permission" SET code = 'activity.discovery.read.x' WHERE permission_id = 920 $q$, 'a permission code cannot be renamed');
+SELECT pg_temp.refused($q$ UPDATE "Permission" SET code = 'users.manage.x' WHERE code = 'users.manage' $q$, 'a permission code cannot be renamed');
 
 -- A new account, by any path, receives the default of its role.
 INSERT INTO "User" (user_id, is_active, email, password_hash, full_name) VALUES ('T-008', TRUE, 't008@example.invalid', 'x', 'Test 008');
@@ -93,15 +94,18 @@ ROLLBACK TO SAVEPOINT outside;
 
 -- The permission id clash of the discovery schema is repaired (D-015).
 SAVEPOINT clash;
-DELETE FROM "UserPermission" WHERE permission_id IN (SELECT permission_id FROM "Permission" WHERE code = 'activity.discovery.read');
-DELETE FROM "RolePermission" WHERE permission_id IN (SELECT permission_id FROM "Permission" WHERE code = 'activity.discovery.read');
-DELETE FROM "Permission" WHERE code = 'activity.discovery.read';
-ALTER TABLE "Permission" DISABLE TRIGGER permission_code_fixed;
-UPDATE "Permission" SET code = 'activity.discovery.read' WHERE permission_id = 920;
-ALTER TABLE "Permission" ENABLE TRIGGER permission_code_fixed;
+-- Rebuild the state of a database numbered before migration 002 allocated its ids: 920 was users.manage, and the discovery
+-- schema then renamed it, so the one row 920 is called activity.discovery.read and is held by students, managers and admins.
+DELETE FROM "UserPermission" WHERE permission_id IN (SELECT permission_id FROM "Permission" WHERE code IN ('users.manage', 'activity.discovery.read'));
+DELETE FROM "RolePermission" WHERE permission_id IN (SELECT permission_id FROM "Permission" WHERE code IN ('users.manage', 'activity.discovery.read'));
+DELETE FROM "Permission" WHERE code IN ('users.manage', 'activity.discovery.read');
+INSERT INTO "Permission" (permission_id, code, description) VALUES (920, 'activity.discovery.read', 'Discover published activities');
 ALTER TABLE "RolePermission" DISABLE TRIGGER role_default_ceiling;
-INSERT INTO "RolePermission" (role_id, permission_id) SELECT role_id, 920 FROM "Role" WHERE code IN ('student', 'manager');
+INSERT INTO "RolePermission" (role_id, permission_id) SELECT role_id, 920 FROM "Role" WHERE code IN ('student', 'manager', 'administrator');
 ALTER TABLE "RolePermission" ENABLE TRIGGER role_default_ceiling;
+ALTER TABLE "UserPermission" DISABLE TRIGGER account_permission_ceiling;
+INSERT INTO "UserPermission" (user_id, permission_id) VALUES ('SEED-ADMIN', 920);
+ALTER TABLE "UserPermission" ENABLE TRIGGER account_permission_ceiling;
 SELECT apply_permission_catalogue();
 SELECT pg_temp.expect((SELECT code FROM "Permission" WHERE permission_id = 920) = 'users.manage', 'repair: 920 is users.manage again');
 SELECT pg_temp.expect(pg_temp.role_codes('student', 'default') LIKE 'activity.discovery.read,%', 'repair: students keep activity discovery');

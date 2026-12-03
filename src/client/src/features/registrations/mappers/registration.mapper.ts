@@ -82,6 +82,7 @@ export function mapActivityDetail(dto: ActivityDetailDTO): ActivityRegistrationD
   return {
     ...mapOpenActivity(dto),
     description: dto.description ?? null,
+    descriptionDoc: dto.descriptionDoc ?? null,
     eligibilityNotes: dto.eligibilityNotes ?? null,
     eligibleFaculties: (dto.eligibleFaculties ?? []).map((f) => ({ id: f.id, name: f.name })),
     eligible: dto.eligible,

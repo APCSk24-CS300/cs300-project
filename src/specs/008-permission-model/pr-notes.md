@@ -125,3 +125,14 @@ Not run: `docker compose up --build` on your own stack, because your containers 
 ### Issue to open: design documents
 
 `docs/analysis-and-design/db/` still describes permissions by role only. The needed changes are listed in `docs-changes.md`; `docs/analysis-and-design/` was not edited.
+
+## Merge of `dev` (`0ae2df2`, 2026-12-03)
+
+- Conflicts: `client/src/mocks/handlers/registrations.ts` and `server/tests/integration/profilePersistence.test.ts` now equal `dev`, so the Part A rows for them above no longer apply. `server/tests/integration/activityPublic.test.ts` keeps this branch's two landing checks (D-033).
+- **Activity discovery group**: your two landing checks on `dev` (expect 200) fail with 503 without a database.
+- Migration 002 of `dev` now allocates its permission ids. On a database built from now on, `users.manage` is not 920 and the discovery schema renames nothing. The 920 repair in 008 still matters for databases numbered the old way.
+- Checked after the merge: fresh Docker initialisation applies 001 to 008; `permission_model_test.sql` passes there and on an upgraded old-numbered copy of a local database; `admin_schema_test.sql` fails only its import check, as before.
+
+### Open before Supabase
+
+`dev` added `src/supabase/migrations/` with a copy of each numbered migration up to 007 and grants for the `app_runtime` role. **008 has no copy there yet, and no grants or row-level security policies for `RoleAllowedPermission` and `UserPermission`.** Applying 008 with `migrate.sh` alone would leave a server that connects as `app_runtime` unable to read permissions. Add that Supabase migration before the apply step above.

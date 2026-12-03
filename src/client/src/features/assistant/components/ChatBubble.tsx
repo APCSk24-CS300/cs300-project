@@ -16,7 +16,7 @@ type ChatBubbleProps = {
 export function ChatBubble({ role, children, blocked = false, notSent = false }: ChatBubbleProps) {
   const isUser = role === "user";
   return (
-    <li className={cn("flex flex-col gap-1", isUser ? "items-end" : "items-start")}>
+    <li className={cn("flex animate-fade-up flex-col gap-1", isUser ? "items-end" : "items-start")}>
       <span className="sr-only">{isUser ? ASSISTANT_CONTENT.youLabel : ASSISTANT_CONTENT.assistantLabel}:</span>
       <div
         className={cn(

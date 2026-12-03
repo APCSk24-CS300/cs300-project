@@ -72,7 +72,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="panel-details" aria-labelledby="tab-details" hidden={tab !== "details"}>
+      <div role="tabpanel" id="panel-details" aria-labelledby="tab-details" hidden={tab !== "details"} className="animate-fade-in">
         <ActivityForm
           key={`${activity.activityId}-${version}`}
           activity={current}
@@ -86,13 +86,13 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           onReload={resource.retry}
         />
       </div>
-      <div role="tabpanel" id="panel-files" aria-labelledby="tab-files" hidden={tab !== "files"}>
+      <div role="tabpanel" id="panel-files" aria-labelledby="tab-files" hidden={tab !== "files"} className="animate-fade-in">
         {tab === "files" ? <AttachmentsPanel activityId={activity.activityId} canChange={activity.canManage && !closed} onFiles={setFiles} /> : null}
       </div>
-      <div role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" hidden={tab !== "announcements"}>
+      <div role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" hidden={tab !== "announcements"} className="animate-fade-in">
         {tab === "announcements" ? <AnnouncementsTab activityId={activity.activityId} canPublish={activity.canManage && (activity.status === "published" || activity.status === "ongoing")} /> : null}
       </div>
-      <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden={tab !== "history"}>
+      <div role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden={tab !== "history"} className="animate-fade-in">
         {tab === "history" ? <HistoryTab activityId={activity.activityId} /> : null}
       </div>
     </div>

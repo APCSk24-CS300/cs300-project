@@ -140,7 +140,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
     );
   } else {
     content = (
-      <ul aria-label={COPY.listLabel} className="flex flex-col gap-3">
+      <ul aria-label={COPY.listLabel} className="stagger flex flex-col gap-3">
         {state.registrations.map((r) => (
           <RegistrationItem
             key={r.id}

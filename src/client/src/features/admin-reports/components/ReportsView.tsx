@@ -77,7 +77,7 @@ function ActivitiesBody({ report }: { report: Extract<ReportData, { area: "activ
   const { totals, byStatus, byCategory, byOrganization } = report.data;
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <dl className="stagger grid grid-cols-2 gap-3 md:grid-cols-3">
         <Metric label="Activities" value={totals.activities} />
         <Metric label="Published" value={totals.published} />
         <Metric label="Completed" value={totals.completed} />
@@ -99,7 +99,7 @@ function RegistrationsBody({ report }: { report: Extract<ReportData, { area: "re
   const max = Math.max(0, ...weekly.map((w) => w.confirmed + w.waitlisted + w.cancelled));
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="stagger grid grid-cols-3 gap-3">
         <Metric label="Confirmed" value={totals.confirmed} />
         <Metric label="Waitlisted" value={totals.waitlisted} />
         <Metric label="Cancelled" value={totals.cancelled} />
@@ -139,7 +139,7 @@ function ScoresBody({ report }: { report: Extract<ReportData, { area: "training-
   const max = Math.max(0, ...distribution.map((b) => b.studentCount));
   return (
     <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-2 gap-3">
+      <dl className="stagger grid grid-cols-2 gap-3">
         <Metric label="Students" value={totalStudents} />
         <Metric label="Average score" value={averageScore} />
       </dl>

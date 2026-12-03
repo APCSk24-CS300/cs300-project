@@ -65,7 +65,7 @@ function ActivitiesBody({ report }: { report: ManagerActivitiesReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Activities" value={report.totals.activities} />
         <Metric label="Sessions" value={report.totals.sessions} />
         {Object.entries(report.byStatus).map(([status, n]) => (
@@ -95,7 +95,7 @@ function RegistrationsBody({ report }: { report: ManagerRegistrationsReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Confirmed" value={r.confirmed} />
         <Metric label="Waitlisted" value={r.waitlisted} />
         <Metric label="Cancelled" value={r.cancelled} />
@@ -122,7 +122,7 @@ function ScoresBody({ report }: { report: ManagerTrainingScoresReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="stagger grid gap-4 sm:grid-cols-2">
         <Metric label="Students" value={students} />
         <Metric label="Verified awards" value={report.verifiedAwards} />
       </dl>
@@ -245,7 +245,7 @@ export function ManagerReportsView() {
               </button>
             ))}
           </div>
-          <div role="tabpanel" aria-label={REPORT_AREA_LABEL[area]}>
+          <div role="tabpanel" aria-label={REPORT_AREA_LABEL[area]} key={area} className="animate-fade-in">
             <AreaBody key={`${area}-${JSON.stringify(applied)}`} area={area} query={applied} />
           </div>
         </section>

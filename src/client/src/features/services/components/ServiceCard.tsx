@@ -51,7 +51,7 @@ export function ServiceCard({ service, locked = false, showDescription = false }
   );
 
   const baseClasses =
-    "flex min-h-[76px] w-full items-center gap-4 rounded-2xl bg-surface px-4 py-3 shadow-card";
+    "flex min-h-[76px] w-full items-center gap-4 rounded-2xl border border-divider/70 bg-surface px-4 py-3 shadow-card";
 
   if (locked || !service.href) {
     return (
@@ -73,7 +73,7 @@ export function ServiceCard({ service, locked = false, showDescription = false }
       aria-label={`${service.name} (${HUB_CONTENT.externalLinkLabel})`}
       className={cn(
         baseClasses,
-        "transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none",
+        "lift h-full hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
       )}
     >
       {content}

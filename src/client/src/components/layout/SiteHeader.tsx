@@ -159,7 +159,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
       <Container>
         <nav
           aria-label="Primary"
-          className="mx-auto flex h-14 max-w-landing items-center justify-between gap-4 rounded-pill bg-surface/95 px-4 shadow-card backdrop-blur"
+          className="mx-auto flex h-14 max-w-landing items-center justify-between gap-4 rounded-pill border border-surface/60 bg-surface/90 px-4 shadow-lg backdrop-blur-md"
         >
           <Logo
             href="#home"
@@ -223,7 +223,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
         }}
         onClick={handleBackdropClick}
         onKeyDown={handleDialogKeyDown}
-        className="m-0 ml-auto h-dvh max-h-none w-[min(86vw,360px)] max-w-none border-0 bg-surface p-0 text-text shadow-2xl backdrop:bg-overlay/40"
+        className="motion-sheet m-0 ml-auto h-dvh max-h-none w-[min(86vw,360px)] max-w-none border-0 bg-surface p-0 text-text shadow-2xl backdrop:bg-overlay/40"
       >
         {menuOpen ? (
           <div className="flex min-h-full flex-col px-5 py-4">
@@ -246,7 +246,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
               </button>
             </div>
 
-            <ul className="mt-8 space-y-1">
+            <ul className="stagger mt-8 space-y-1">
               {links.map((link) => (
                 <li key={link.id}>
                   <Link

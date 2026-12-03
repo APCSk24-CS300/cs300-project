@@ -51,7 +51,7 @@ export function ConfirmDialog({
         event.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[min(92vw,28rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/40 sm:p-7"
+      className="motion-dialog motion-dialog-exit m-auto w-[min(92vw,28rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/45 backdrop:backdrop-blur-[2px] sm:p-7"
     >
       <h2 id={titleId} className="text-xl font-semibold text-heading">
         {title}

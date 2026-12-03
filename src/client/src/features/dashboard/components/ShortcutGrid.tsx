@@ -20,7 +20,7 @@ export function ShortcutGrid({ items }: { items: NavItem[] }) {
       </div>
 
       {available.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {available.map((item) => (
             <li key={item.id}>
               <Link

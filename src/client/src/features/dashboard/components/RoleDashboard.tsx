@@ -46,7 +46,7 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
           </h2>
           <span className="text-sm text-text-muted">{overviewSubtitle}</span>
         </div>
-        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map((section) => (
             <UnavailableSection
               key={section.id}

@@ -18,7 +18,7 @@
 
 - [X] T001 Create the feature-first client directories `src/client/src/features/calendar/{components,services,types,mappers,mocks}` and confirm the route location for My Calendar in `src/client/src/app/`.
 - [X] T002 [P] Review existing shared date/time, API client, loading/empty/error, badge, and download patterns in `src/client/src/libs/`, `src/client/src/features/registrations/`, and `src/client/src/components/`.
-- [ ] T003 [P] Review existing route-controller-service-repository layering and file-download response helpers in `src/server/src/{routes,controllers,services,repositories,helper}/`.
+- [X] T003 [P] Review existing route-controller-service-repository layering and file-download response helpers in `src/server/src/{routes,controllers,services,repositories,helper}/`.
 - [ ] T004 [P] Confirm active selected-session coverage and owner scoping in `src/db/registration_schema.sql`, `src/db/schema.sql`, `src/server/src/repositories/RegistrationRepository.ts`, and `src/server/src/repositories/ActivityDiscoveryRepository.ts`.
 
 ---

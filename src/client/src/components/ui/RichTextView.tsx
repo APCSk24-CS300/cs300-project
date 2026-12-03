@@ -158,7 +158,7 @@ function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; pre
 export function RichTextView({ doc, loadImage, missingImageLabel, imagesAsReference, className }: Props) {
   if (!doc || doc.content.length === 0) return null;
   return (
-    <div data-testid="rich-text" className={cn("flex flex-col gap-3 text-[15px] leading-relaxed text-text break-words", className)}>
+    <div data-testid="rich-text" className={cn("flex flex-col gap-3 text-[0.9375rem] leading-relaxed text-text break-words", className)}>
       <Blocks nodes={doc.content} prefix="n" options={{ loadImage, missingImageLabel, imagesAsReference }} />
     </div>
   );

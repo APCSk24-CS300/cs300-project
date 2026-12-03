@@ -78,7 +78,7 @@ export function ServiceLinkForm({ initial, submitLabel, onSubmit, onCancel }: Se
         <TextInput inputMode="numeric" {...register("displayOrder")} />
       </FormField>
       <div className="flex items-end">
-        <label className="inline-flex min-h-12 items-center gap-2 text-[15px] text-heading">
+        <label className="inline-flex min-h-12 items-center gap-2 text-[0.9375rem] text-heading">
           <input type="checkbox" className="size-4 accent-primary" {...register("isActive")} />
           Show in the hub
         </label>

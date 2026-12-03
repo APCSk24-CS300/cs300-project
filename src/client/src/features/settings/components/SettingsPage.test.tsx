@@ -79,3 +79,25 @@ describe("SettingsPage: access and theme (US1)", () => {
     expect(screen.getByText(/will not be remembered/i)).toBeInTheDocument();
   });
 });
+
+describe("SettingsPage: text size, motion and density (US2)", () => {
+  it.each([
+    [/^text size/i, /^large/i, "textSize", "large", "Text size set to Large."],
+    [/^text size/i, /^small/i, "textSize", "small", "Text size set to Small."],
+    [/^motion/i, /^reduce motion always/i, "motion", "reduce", "Motion set to Reduce motion always."],
+    [/^density/i, /^compact/i, "density", "compact", "Density set to Compact."],
+  ])("applies %s %s at once and stores it (FR-006 to FR-008)", async (groupName, option, field, value, message) => {
+    setup();
+    await userEvent.click(radio(groupName, option));
+    expect(document.documentElement.dataset[field]).toBe(value);
+    expect(stored()[field]).toBe(value);
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it("starts from the defaults (FR-012)", () => {
+    setup();
+    expect(radio(/^text size/i, /^default/i)).toBeChecked();
+    expect(radio(/^motion/i, /^follow system/i)).toBeChecked();
+    expect(radio(/^density/i, /^comfortable/i)).toBeChecked();
+  });
+});

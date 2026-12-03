@@ -221,11 +221,11 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <TextInput {...register("enrollmentYears")} inputMode="numeric" placeholder="2024, 2025" />
           </FormField>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-[15px] font-semibold text-heading">Faculties</legend>
+            <legend className="text-[0.9375rem] font-semibold text-heading">Faculties</legend>
             <p className="text-sm text-text-muted">None selected means every faculty.</p>
             <div className="flex flex-wrap gap-4">
               {faculties.map((f) => (
-                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
                   <input type="checkbox" className="size-4 accent-primary" value={f.facultyId} {...register("facultyIds")} />
                   {f.name}
                 </label>
@@ -253,12 +253,12 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <FormField label="Capacity" size="comfortable" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
               <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
             </FormField>
-            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[15px] text-text">
+            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[0.9375rem] text-text">
               <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
               Unlimited capacity
             </label>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+          <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
             <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
             Enable a waiting list {sessionCount > 1 ? "(only available with one session)" : ""}
           </label>

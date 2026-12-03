@@ -38,3 +38,4 @@ The planning commits (specify and clarify, plan, tasks, analyze) change document
 | Phase | eslint | tsc | build | tests | Notes |
 |-------|--------|-----|-------|-------|-------|
 | A (theme) | pass | pass | pass | 1051 of 1052 | `RichTextEditor` "lists toggle from the Lists menu..." did not find the opened menu. Its file imports nothing this feature changed; alone it passed 5 of 5 as a single test, and the whole file passed 2 of 3 runs. A first run of this phase also failed on a type error and on the raw-HTML guard; both were fixed (D-025) |
+| B (text size, motion, density) | pass | pass | pass | 1062 of 1062 | 43 component files touched only to write pixel font sizes as rem (D-021) |

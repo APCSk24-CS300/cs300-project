@@ -56,7 +56,7 @@ export function ConfirmDialog({
       <h2 id={titleId} className="text-xl font-semibold text-heading">
         {title}
       </h2>
-      {children ? <div className="mt-2 text-[15px] leading-relaxed text-text-muted">{children}</div> : null}
+      {children ? <div className="mt-2 text-[0.9375rem] leading-relaxed text-text-muted">{children}</div> : null}
       <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-divider pt-4">
         <Button variant="ghost" onClick={onCancel}>
           {cancelLabel}

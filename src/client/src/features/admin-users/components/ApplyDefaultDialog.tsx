@@ -81,7 +81,7 @@ function Body({ set, onClose, onApplied }: BodyProps) {
   if (accounts.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-[15px] text-text">No account would change.</p>
+        <p className="text-[0.9375rem] text-text">No account would change.</p>
         <div className="flex justify-end">{close}</div>
       </div>
     );
@@ -89,7 +89,7 @@ function Body({ set, onClose, onApplied }: BodyProps) {
   return (
     <form onSubmit={submit} noValidate aria-label="Apply default to existing accounts" className="flex flex-col gap-4">
       {changed ? <Alert variant="warning">The list changed. Review it again before applying.</Alert> : null}
-      <p className="text-[15px] text-text">
+      <p className="text-[0.9375rem] text-text">
         {accounts.length} {accounts.length === 1 ? "account" : "accounts"} will change.
       </p>
       <ul className="max-h-56 divide-y divide-divider overflow-y-auto rounded-xl border border-divider" tabIndex={0} aria-label="Accounts that will change">

@@ -19,7 +19,7 @@ export function GuideCard({ guide }: GuideCardProps) {
         <h3 className="text-base font-bold text-text">{guide.title}</h3>
         <p className="mt-1 text-sm text-text-muted">{guide.subtitle}</p>
         {!guide.available ? (
-          <Badge tone="neutral" className="mt-2 text-[11px]">
+          <Badge tone="neutral" className="mt-2 text-[0.6875rem]">
             {HELP_CONTENT.unavailableLabel}
           </Badge>
         ) : null}

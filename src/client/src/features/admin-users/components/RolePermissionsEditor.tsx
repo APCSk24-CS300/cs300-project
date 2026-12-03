@@ -64,7 +64,7 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
         <h3 className="text-lg font-semibold text-heading">{label}</h3>
         <p className="text-sm text-text-muted">
           Allowed for this role (fixed, changed only by a database migration):{" "}
-          <span className="font-mono text-[13px]">{set.allowed.map((p) => p.code).join(", ") || "none"}</span>
+          <span className="font-mono text-[0.8125rem]">{set.allowed.map((p) => p.code).join(", ") || "none"}</span>
         </p>
         <PermissionChecklist
           legend={`Default permissions of ${label}`}
@@ -123,7 +123,7 @@ export function RolePermissionsEditor() {
   }
   const roles = resource.data;
   if (roles.length === 0) {
-    return <p className="text-[15px] text-text-muted">No roles are configured.</p>;
+    return <p className="text-[0.9375rem] text-text-muted">No roles are configured.</p>;
   }
 
   return (

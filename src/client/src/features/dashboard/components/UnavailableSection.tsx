@@ -23,7 +23,7 @@ export function UnavailableSection({
       </div>
       <div className="flex items-center gap-2 border-t border-divider pt-3">
         <span aria-hidden="true" className="size-2 rounded-full bg-border-strong" />
-        <p className="text-[13px] font-medium text-text-muted">Not yet available</p>
+        <p className="text-[0.8125rem] font-medium text-text-muted">Not yet available</p>
       </div>
     </div>
   );

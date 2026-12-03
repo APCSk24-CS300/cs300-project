@@ -78,7 +78,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
   return (
     <section aria-label="Manage profile picture" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={inputId} className="text-[15px] font-semibold text-heading">
+        <label htmlFor={inputId} className="text-[0.9375rem] font-semibold text-heading">
           Choose profile picture
         </label>
         <input

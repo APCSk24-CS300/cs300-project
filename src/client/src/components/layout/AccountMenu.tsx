@@ -88,8 +88,8 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
           </span>
         )}
         <span className="hidden flex-col sm:flex">
-          <span className="text-[15px] font-semibold leading-tight text-heading">{user.fullName}</span>
-          <span className="text-[13px] text-text-muted">{ROLE_LABEL[user.role]}</span>
+          <span className="text-[0.9375rem] font-semibold leading-tight text-heading">{user.fullName}</span>
+          <span className="text-[0.8125rem] text-text-muted">{ROLE_LABEL[user.role]}</span>
         </span>
         <ChevronDownIcon className={cn("hidden size-4 text-text-muted transition-transform duration-(--duration-base) sm:block", open && "rotate-180")} />
         <span className="sr-only">Account menu</span>
@@ -114,8 +114,8 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-semibold text-heading">{user.fullName}</p>
-              <p className="truncate text-[13px] text-text-muted">{user.email}</p>
+              <p className="truncate text-[0.9375rem] font-semibold text-heading">{user.fullName}</p>
+              <p className="truncate text-[0.8125rem] text-text-muted">{user.email}</p>
               <span className="mt-1.5 inline-flex rounded-pill bg-info-surface px-2.5 py-0.5 text-xs font-semibold text-primary">
                 {ROLE_LABEL[user.role]}
               </span>
@@ -127,7 +127,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               href={PROFILE_PATH}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-heading transition-colors hover:bg-surface-muted"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-heading transition-colors hover:bg-surface-muted"
             >
               <NavItemIcon id="profile" className="size-4 shrink-0" />
               <span>My profile</span>
@@ -137,7 +137,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               href={SETTINGS_PATH}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-heading transition-colors hover:bg-surface-muted"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-heading transition-colors hover:bg-surface-muted"
             >
               <NavItemIcon id="settings" className="size-4 shrink-0" />
               <span>Settings</span>
@@ -151,7 +151,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
                 setOpen(false);
                 onLogout();
               }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-danger transition-colors hover:bg-danger-surface disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-danger transition-colors hover:bg-danger-surface disabled:cursor-not-allowed disabled:opacity-60"
             >
               <LogoutIcon className="size-4 shrink-0" />
               <span>{pending ? "Logging out…" : "Log out"}</span>

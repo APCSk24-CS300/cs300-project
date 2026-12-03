@@ -10,7 +10,7 @@
 |------|--------|--------------|------------------|--------|
 | 2026-12-04 | First plan. | D-014 to D-022 | all | a11e981 |
 | 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | a11e981 |
-| 2026-12-04 | Phase A: the before-paint script became a static file; test gate uses 4 workers. | D-025 to D-027 | Design 2, Source Code | pending |
+| 2026-12-04 | Phase A: the before-paint script became a static file; test gate uses 4 workers. | D-025 to D-027 | Design 2, Source Code | c4e4db4 |
 
 ## Summary
 

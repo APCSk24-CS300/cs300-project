@@ -37,7 +37,7 @@ export function AppHeader({ user, homeHref, onLogout, logoutPending, demoMode = 
             </button>
           ) : null}
           <Logo href={homeHref} />
-          <span className="hidden rounded-pill bg-surface-muted px-3 py-1 text-[13px] font-medium text-text-muted md:inline-flex">
+          <span className="hidden rounded-pill bg-surface-muted px-3 py-1 text-[0.8125rem] font-medium text-text-muted md:inline-flex">
             {ROLE_LABEL[user.role]} Portal
           </span>
           {demoMode ? (

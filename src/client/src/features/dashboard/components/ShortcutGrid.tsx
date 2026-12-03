@@ -25,7 +25,7 @@ export function ShortcutGrid({ items }: { items: NavItem[] }) {
             <li key={item.id}>
               <Link
                 href={item.href}
-                className="lift group flex min-h-18 items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-surface px-4 py-3.5 text-[15px] font-semibold text-heading shadow-card hover:border-primary hover:text-primary"
+                className="lift group flex min-h-18 items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-surface px-4 py-3.5 text-[0.9375rem] font-semibold text-heading shadow-card hover:border-primary hover:text-primary"
               >
                 <span className="flex items-center gap-3">
                   <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-dark text-on-primary shadow-sm">
@@ -43,7 +43,7 @@ export function ShortcutGrid({ items }: { items: NavItem[] }) {
 
       {upcoming.length > 0 ? (
         <div className="rounded-2xl border border-divider bg-surface p-5 shadow-xs">
-          <p className="mb-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted">
+          <p className="mb-3.5 text-[0.8125rem] font-semibold uppercase tracking-wider text-text-muted">
             Upcoming Platform Modules
           </p>
           <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -51,7 +51,7 @@ export function ShortcutGrid({ items }: { items: NavItem[] }) {
               <li key={item.id}>
                 <div
                   aria-disabled="true"
-                  className="flex items-center justify-between gap-2 rounded-xl bg-surface-muted/50 px-3.5 py-3 text-[15px] text-text-muted"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-surface-muted/50 px-3.5 py-3 text-[0.9375rem] text-text-muted"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <NavItemIcon id={item.id} className="size-4.5 shrink-0 text-text-muted/70" />

@@ -194,12 +194,12 @@ export function ManagerReportsView() {
       <SurfaceCard className="p-6">
         <form onSubmit={apply} noValidate aria-label="Report filters" className="flex flex-col gap-4">
           <fieldset className="flex flex-wrap gap-6">
-            <legend className="mb-1.5 text-[15px] font-semibold text-heading">Scope</legend>
-            <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <legend className="mb-1.5 text-[0.9375rem] font-semibold text-heading">Scope</legend>
+            <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
               <input type="radio" className="accent-primary" name="scope" value="department" checked={draft.scope === "department"} onChange={() => setDraft((d) => ({ ...d, scope: "department" }))} />
               My department
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
               <input type="radio" className="accent-primary" name="scope" value="activity" checked={draft.scope === "activity"} onChange={() => setDraft((d) => ({ ...d, scope: "activity" }))} />
               One activity
             </label>
@@ -239,7 +239,7 @@ export function ManagerReportsView() {
                 role="tab"
                 aria-selected={area === a}
                 onClick={() => setArea(a)}
-                className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[15px] font-semibold transition-colors ${area === a ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
+                className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[0.9375rem] font-semibold transition-colors ${area === a ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
               >
                 {REPORT_AREA_LABEL[a]}
               </button>

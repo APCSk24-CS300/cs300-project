@@ -64,12 +64,12 @@ export function AccountReview({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[15px] text-text-muted">Review the new account details below. Nothing is saved until you confirm.</p>
+      <p className="text-[0.9375rem] text-text-muted">Review the new account details below. Nothing is saved until you confirm.</p>
       <dl className="grid gap-4 rounded-2xl border border-divider bg-surface-muted/40 p-5 sm:grid-cols-2">
         {rows.map(([term, value]) => (
           <div key={term}>
             <dt className="text-xs font-semibold uppercase tracking-wider text-text-muted">{term}</dt>
-            <dd className="mt-1 break-words text-[15px] font-medium text-heading">{value}</dd>
+            <dd className="mt-1 break-words text-[0.9375rem] font-medium text-heading">{value}</dd>
           </div>
         ))}
       </dl>

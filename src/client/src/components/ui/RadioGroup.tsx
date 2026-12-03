@@ -31,9 +31,9 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
       aria-describedby={errorId}
       aria-invalid={error ? true : undefined}
     >
-      <legend className="mb-1.5 flex w-full items-baseline justify-between gap-3 text-[15px] font-semibold text-heading">
+      <legend className="mb-1.5 flex w-full items-baseline justify-between gap-3 text-[0.9375rem] font-semibold text-heading">
         <span>{legend}</span>
-        {requirementNote ? <span className="text-[13px] font-normal text-text-muted">{required ? "Required" : "Optional"}</span> : null}
+        {requirementNote ? <span className="text-[0.8125rem] font-normal text-text-muted">{required ? "Required" : "Optional"}</span> : null}
       </legend>
       <div className="grid gap-3 sm:grid-cols-3">
         {options.map((option) => {
@@ -44,7 +44,7 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
               key={option.value}
               htmlFor={optionId}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-[15px] transition-[border-color,background-color,box-shadow,scale] active:scale-[0.99]",
+                "flex cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-[0.9375rem] transition-[border-color,background-color,box-shadow,scale] active:scale-[0.99]",
                 checked ? "border-primary bg-info-surface text-primary shadow-card" : "border-border text-heading hover:border-primary",
               )}
             >
@@ -59,7 +59,7 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
               />
               <span>
                 <span className="block font-semibold">{option.label}</span>
-                {option.description ? <span className="mt-0.5 block text-[13px] leading-snug text-text-muted">{option.description}</span> : null}
+                {option.description ? <span className="mt-0.5 block text-[0.8125rem] leading-snug text-text-muted">{option.description}</span> : null}
               </span>
             </label>
           );

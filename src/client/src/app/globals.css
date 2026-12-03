@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* `motion-reduce:` answers to the system setting and to the user's own choice. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-motion="reduce"] *) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: light;
   --background: #ffffff;
@@ -225,6 +235,19 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Text size (specs/008-user-settings, FR-006): everything sized in rem follows the root size. */
+html[data-text-size="small"] {
+  font-size: 93.75%;
+}
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+/* Density (FR-008): tables only, vertical padding only; buttons keep their size. */
+:root[data-density="compact"] table :where(th, td) {
+  padding-block: 0.5rem;
+}
+
 @layer components {
   /* Skeleton shimmer: a highlight sweeps across the block. */
   .skeleton {
@@ -432,4 +455,42 @@ html {
   ::view-transition-new(*) {
     animation: none !important;
   }
+}
+
+/* The same rules when the user chose "Reduce motion always" (FR-007). */
+html[data-motion="reduce"] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion="reduce"],
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after,
+:root[data-motion="reduce"] *::backdrop {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  translate: none !important;
+}
+
+:root[data-motion="reduce"] .skeleton::after {
+  display: none;
+}
+
+:root[data-motion="reduce"] .reveal {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .lift:hover,
+:root[data-motion="reduce"] .lift:active {
+  transform: none;
+}
+
+:root[data-motion="reduce"]::view-transition-group(*),
+:root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) {
+  animation: none !important;
 }

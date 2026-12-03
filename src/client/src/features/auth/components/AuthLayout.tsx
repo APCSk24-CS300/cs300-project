@@ -82,7 +82,7 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
 
         <ul className="relative z-10 hidden flex-col gap-3.5 lg:flex">
           {VALUE_POINTS.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 text-[15px] text-on-primary/95">
+            <li key={item.id} className="flex items-center gap-3 text-[0.9375rem] text-on-primary/95">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-on-primary/15 text-accent-gold">
                 {item.icon}
               </span>

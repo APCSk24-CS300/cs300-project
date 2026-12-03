@@ -62,7 +62,7 @@ function Editor({ account, data, onSaved, onConflict }: EditorProps) {
 
   return (
     <form onSubmit={review} noValidate aria-label="Account permissions" className="flex flex-col gap-4">
-      {data.permissions.length === 0 ? <p className="text-[15px] text-text-muted">This account has no permissions.</p> : null}
+      {data.permissions.length === 0 ? <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p> : null}
       <PermissionChecklist
         legend={`Permissions of ${account.fullName}`}
         allowed={data.allowed}
@@ -99,7 +99,7 @@ function ReadOnly({ data, reason }: { data: AccountPermissions; reason: Permissi
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-muted">{READ_ONLY[reason]}</p>
       {data.permissions.length === 0 ? (
-        <p className="text-[15px] text-text-muted">This account has no permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {data.permissions.map((p) => (
@@ -121,14 +121,14 @@ export function AccountPermissionsSection({ account, onSaved, onConflict }: Sect
     <SurfaceCard className="flex flex-col gap-4 p-6">
       <h2 className="text-lg font-semibold text-heading">Permissions</h2>
       {!account.role ? (
-        <p className="text-[15px] text-text-muted">This account has no permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p>
       ) : resource.status === "loading" ? (
         <LoadingState label="Loading permissions…" />
       ) : resource.status === "forbidden" ? (
-        <p className="text-[15px] text-text-muted">You don&apos;t have permission to view these permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">You don&apos;t have permission to view these permissions.</p>
       ) : resource.status === "error" || !resource.data ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p role="alert" className="text-[15px] text-danger">
+          <p role="alert" className="text-[0.9375rem] text-danger">
             The permissions of this account could not be loaded. {toUserMessage(resource.error, "load")}
           </p>
           <Button variant="ghost" size="sm" className="border border-divider" onClick={resource.retry}>

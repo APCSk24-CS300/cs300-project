@@ -35,7 +35,7 @@ export function AccountDetailsCard({ user }: { user: DashboardUser }) {
           <h2 id="account-details-heading" className="text-base font-semibold text-heading">
             Account details
           </h2>
-          <p className="text-[13px] text-text-muted">VNU-HCM University of Science</p>
+          <p className="text-[0.8125rem] text-text-muted">VNU-HCM University of Science</p>
         </div>
       </div>
 
@@ -43,7 +43,7 @@ export function AccountDetailsCard({ user }: { user: DashboardUser }) {
         {rows.map(([term, value]) => (
           <div key={term} className="flex flex-col">
             <dt className="text-xs font-semibold uppercase tracking-wider text-text-muted">{term}</dt>
-            <dd className="text-[15px] font-medium text-heading">{value}</dd>
+            <dd className="text-[0.9375rem] font-medium text-heading">{value}</dd>
           </div>
         ))}
       </dl>

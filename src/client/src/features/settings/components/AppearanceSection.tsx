@@ -21,6 +21,33 @@ export function AppearanceSection({ preferences, onChange }: SectionProps) {
           system: { label: "System", description: "Follows your device." },
         }}
       />
+      <PreferenceChoice
+        name="textSize"
+        legend="Text size"
+        value={preferences.textSize}
+        onChange={onChange}
+        labels={{ small: { label: "Small" }, default: { label: "Default" }, large: { label: "Large" } }}
+      />
+      <PreferenceChoice
+        name="motion"
+        legend="Motion"
+        value={preferences.motion}
+        onChange={onChange}
+        labels={{
+          system: { label: "Follow system", description: "Uses your device's motion setting." },
+          reduce: { label: "Reduce motion always", description: "Turns off non-essential animation." },
+        }}
+      />
+      <PreferenceChoice
+        name="density"
+        legend="Density"
+        value={preferences.density}
+        onChange={onChange}
+        labels={{
+          comfortable: { label: "Comfortable" },
+          compact: { label: "Compact", description: "Tighter rows in tables." },
+        }}
+      />
     </SettingsSection>
   );
 }

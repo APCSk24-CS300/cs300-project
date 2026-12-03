@@ -14,7 +14,7 @@ type PermissionChecklistProps = {
 
 export function PermissionChecklist({ legend, allowed, selected, onChange, disabled }: PermissionChecklistProps) {
   if (allowed.length === 0) {
-    return <p className="text-[15px] text-text-muted">This role allows no permissions.</p>;
+    return <p className="text-[0.9375rem] text-text-muted">This role allows no permissions.</p>;
   }
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
 
@@ -22,10 +22,10 @@ export function PermissionChecklist({ legend, allowed, selected, onChange, disab
     <fieldset className="flex flex-col gap-2.5" disabled={disabled}>
       <legend className="sr-only">{legend}</legend>
       {allowed.map((p) => (
-        <label key={p.id} className="flex cursor-pointer items-start gap-3 text-[15px] text-text">
+        <label key={p.id} className="flex cursor-pointer items-start gap-3 text-[0.9375rem] text-text">
           <input type="checkbox" className="mt-1 size-4 accent-primary" checked={selected.includes(p.id)} onChange={() => toggle(p.id)} />
           <span>
-            {p.description || p.code} <span className="font-mono text-[13px] text-text-muted">({p.code})</span>
+            {p.description || p.code} <span className="font-mono text-[0.8125rem] text-text-muted">({p.code})</span>
           </span>
         </label>
       ))}

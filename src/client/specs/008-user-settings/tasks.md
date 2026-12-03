@@ -10,7 +10,8 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 |------|--------|--------------|---------------|--------|
 | 2026-12-04 | First task list. | D-014 to D-022 | all | 38fc0fb |
 | 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | 38fc0fb |
-| 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | pending |
+| 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | c4e4db4 |
+| 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | pending |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -38,10 +39,10 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 
 **Independent test**: change each option and see it on a dashboard, a manager table and an administrator table, then reload.
 
-- [ ] T012 [P] [US2] Test the three groups, the `<html>` attributes, the style rules and `useReducedMotion` in `src/features/settings/components/SettingsPage.test.tsx`, `src/features/settings/styles.test.ts` and `src/hooks/useReducedMotion.test.ts` (FR-006 to FR-008)
-- [ ] T013 [US2] Add the Text size group, root font size rules in `src/app/globals.css`, and rewrite pixel font sizes as the same rem value across `src/**/*.tsx` (FR-006)
-- [ ] T014 [US2] Add the Motion group; apply the reduced-motion rules and variant to `data-motion="reduce"` in `src/app/globals.css`, `src/hooks/useReducedMotion.ts` and `src/libs/scroll.ts` (FR-007)
-- [ ] T015 [US2] Add the Density group and the compact table rule in `src/app/globals.css`: tighter vertical cell padding only, buttons keep their size, single-line rows at least 20% shorter (FR-008, SC-008)
+- [X] T012 [P] [US2] Test the three groups, the `<html>` attributes, the style rules and `useReducedMotion` in `src/features/settings/components/SettingsPage.test.tsx`, `src/features/settings/styles.test.ts` and `src/hooks/useReducedMotion.test.ts` (FR-006 to FR-008)
+- [X] T013 [US2] Add the Text size group, root font size rules in `src/app/globals.css`, and rewrite pixel font sizes as the same rem value across `src/**/*.tsx` (FR-006)
+- [X] T014 [US2] Add the Motion group; apply the reduced-motion rules and variant to `data-motion="reduce"` in `src/app/globals.css`, `src/hooks/useReducedMotion.ts` and `src/libs/scroll.ts` (FR-007)
+- [X] T015 [US2] Add the Density group and the compact table rule in `src/app/globals.css`: tighter vertical cell padding only, buttons keep their size, single-line rows at least 20% shorter (FR-008, SC-008)
 
 ## Phase 5: User Story 3 - Date and time (P3, plan phase C)
 

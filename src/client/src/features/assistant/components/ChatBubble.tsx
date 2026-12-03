@@ -20,7 +20,7 @@ export function ChatBubble({ role, children, blocked = false, notSent = false }:
       <span className="sr-only">{isUser ? ASSISTANT_CONTENT.youLabel : ASSISTANT_CONTENT.assistantLabel}:</span>
       <div
         className={cn(
-          "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[15px] leading-relaxed sm:max-w-[75%]",
+          "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[0.9375rem] leading-relaxed sm:max-w-[75%]",
           isUser ? "rounded-br-md bg-primary text-on-primary" : "rounded-bl-md bg-surface-muted text-text",
           notSent && "opacity-70",
         )}

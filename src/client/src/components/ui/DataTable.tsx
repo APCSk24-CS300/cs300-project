@@ -63,7 +63,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         }
       >
         {columns.map((column) => (
-          <td key={column.key} className={cn("px-5 py-4 align-middle text-[15px] text-heading", column.className)}>
+          <td key={column.key} className={cn("px-5 py-4 align-middle text-[0.9375rem] text-heading", column.className)}>
             {column.cell(row)}
           </td>
         ))}
@@ -81,7 +81,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
               <th
                 key={column.key}
                 scope="col"
-                className={cn("px-5 py-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted", column.className)}
+                className={cn("px-5 py-3.5 text-[0.8125rem] font-semibold uppercase tracking-wider text-text-muted", column.className)}
               >
                 {column.header}
               </th>

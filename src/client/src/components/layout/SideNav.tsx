@@ -65,7 +65,7 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
             <li key={item.id}>
               <span
                 aria-disabled="true"
-                className="flex min-h-10.5 cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3 py-2 text-[15px] text-text-muted/85"
+                className="flex min-h-10.5 cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.9375rem] text-text-muted/85"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <NavItemIcon id={item.id} className="size-4.5 shrink-0 text-text-muted/65" />
@@ -85,7 +85,7 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
               className={cn(
-                "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] font-semibold transition-[color,background-color,outline-offset,scale] duration-(--duration-base) active:scale-[0.98]",
+                "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[0.9375rem] font-semibold transition-[color,background-color,outline-offset,scale] duration-(--duration-base) active:scale-[0.98]",
                 current
                   ? "bg-primary text-on-primary shadow-xs"
                   : "text-heading hover:bg-surface-muted hover:text-primary",

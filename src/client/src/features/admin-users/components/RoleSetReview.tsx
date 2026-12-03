@@ -55,7 +55,7 @@ export function RoleSetReview({ role, selected, onChange, disabled }: RoleSetRev
           </div>
         </>
       ) : set.status === "success" ? (
-        <p className="text-[15px] text-text-muted">This role is not configured.</p>
+        <p className="text-[0.9375rem] text-text-muted">This role is not configured.</p>
       ) : (
         <Alert variant="error">
           <span>{set.status === "forbidden" ? toUserMessage(set.error, "load") : "The permissions could not be loaded."} </span>

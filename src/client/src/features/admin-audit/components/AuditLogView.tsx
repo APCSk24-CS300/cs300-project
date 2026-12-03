@@ -29,7 +29,7 @@ const show = (values: Record<string, unknown> | null) => (values ? JSON.stringif
 const COLUMNS: Column<AuditEntry>[] = [
   { key: "when", header: "When", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (e) => timeFormat.format(e.occurredAt) },
   { key: "who", header: "Who", className: "whitespace-nowrap", cell: (e) => <span className="font-medium text-heading">{e.actorName}</span> },
-  { key: "what", header: "What", className: "whitespace-nowrap", cell: (e) => <span className="font-mono text-[13px]">{e.action}</span> },
+  { key: "what", header: "What", className: "whitespace-nowrap", cell: (e) => <span className="font-mono text-[0.8125rem]">{e.action}</span> },
   { key: "entity", header: "On", className: "whitespace-nowrap", cell: (e) => `${e.entityType} ${e.entityId}` },
   { key: "reason", header: "Reason", cell: (e) => e.reason || "—" },
   {

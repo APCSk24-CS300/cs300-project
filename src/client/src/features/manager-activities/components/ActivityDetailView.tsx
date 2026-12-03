@@ -66,7 +66,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             onClick={() => setTab(id)}
-            className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[15px] font-semibold transition-colors ${tab === id ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
+            className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[0.9375rem] font-semibold transition-colors ${tab === id ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
           >
             {id === "details" ? "Details" : id === "files" ? "Files" : id === "announcements" ? "Announcements" : "History"}
           </button>

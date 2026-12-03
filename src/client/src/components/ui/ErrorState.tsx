@@ -19,7 +19,7 @@ export function ErrorState({
   return (
     <div
       className={cn(
-        "flex min-h-[360px] animate-fade-up flex-col items-center justify-center rounded-card border border-border bg-surface px-6 py-12 text-center",
+        "flex min-h-[360px] animate-fade-up flex-col items-center justify-center rounded-card border border-divider bg-surface px-6 py-12 text-center",
         className,
       )}
     >

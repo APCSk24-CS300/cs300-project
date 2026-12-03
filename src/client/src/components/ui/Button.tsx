@@ -35,7 +35,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     "border border-border bg-surface text-heading shadow-xs hover:bg-surface-muted hover:border-border-strong disabled:hover:bg-surface",
   white:
-    "bg-surface text-primary shadow-card hover:bg-guide-gradient-to disabled:hover:bg-surface",
+    "bg-surface text-primary shadow-card ring-1 ring-inset ring-divider hover:bg-guide-gradient-to disabled:hover:bg-surface",
   ghost:
     "bg-transparent text-text hover:bg-hover-tint disabled:hover:bg-transparent",
   danger:

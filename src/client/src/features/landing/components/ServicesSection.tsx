@@ -34,7 +34,7 @@ export function ServicesSection({ service }: ServicesSectionProps) {
 
   return (
     <Section id="services" labelledBy="services-heading" background="primary-dark">
-      <Container>
+      <Container className="reveal">
         <SectionHeader
           id="services-heading"
           eyebrow={SERVICES_CONTENT.eyebrow}

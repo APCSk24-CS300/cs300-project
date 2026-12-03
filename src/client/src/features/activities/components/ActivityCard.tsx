@@ -21,7 +21,7 @@ export function ActivityCard({ activity, variant }: ActivityCardProps) {
     return (
       <Link
         href={activity.href}
-        className="group flex gap-3 rounded-2xl bg-surface p-3 shadow-card transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none"
+        className="group flex gap-3 rounded-2xl bg-surface p-3 shadow-card lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         <ActivityImage
           src={activity.imageUrl}
@@ -47,7 +47,7 @@ export function ActivityCard({ activity, variant }: ActivityCardProps) {
   return (
     <Link
       href={activity.href}
-      className="group flex h-full flex-col overflow-hidden rounded-card bg-surface p-4 shadow-card transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none"
+      className="group flex h-full flex-col overflow-hidden rounded-card bg-surface p-4 shadow-card lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     >
       <ActivityImage
         src={activity.imageUrl}

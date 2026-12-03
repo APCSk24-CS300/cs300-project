@@ -386,9 +386,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (people.length === 0) return 0;
 		await withTransaction(this.pool, async client => {
 			const created = await client.query<{ notification_id: string }>(
-				`INSERT INTO "Notification" (recipient_user_id, activity_id, announcement_id, type, message)
-				 SELECT u, $2, $3, $4, $5 FROM unnest($1::text[]) AS u
-				 ON CONFLICT DO NOTHING RETURNING notification_id::text AS notification_id`,
+				`INSERT INTO "Notification"
+				 (recipient_user_id, activity_id, announcement_id, event_key, target_type, target_id, type, message)
+				 SELECT u, $2, $3,
+				        $4 || ':' || $2 || ':' || u,
+				        CASE WHEN $4='activity_announcement' THEN 'announcement' ELSE 'activity' END,
+				        $2, $4, $5
+				 FROM unnest($1::text[]) AS u
+				 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+				 RETURNING notification_id::text AS notification_id`,
 				[people, input.activityId, input.announcementId ? Number(input.announcementId) : null, input.type, input.message]);
 			if (created.rows.length > 0) {
 				await client.query(

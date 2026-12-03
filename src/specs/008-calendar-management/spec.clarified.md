@@ -1,6 +1,6 @@
 # Feature Specification: Calendar Management
 
-**Feature Branch**: `[###-feature-name]`
+**Feature Branch**: `008-calendar-management`
 
 **Created**: 2026-12-03
 

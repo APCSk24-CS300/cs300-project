@@ -38,9 +38,9 @@ npm run build
 6. Confirm changing period/view updates entries and loading/empty/error states remain usable.
 7. Confirm viewing data does not change registration, session, follow, or external-calendar state.
 
-### Participation-window limitation
+### Participation-window support
 
-The current database model has no registration-owned confirmed participation-window interval: `RegistrationSession` points to activity schedules, and `Participation` records verification rather than a time range. The calendar does not infer a participation window from those records. T044 remains pending approval for a schema/API change before this scenario can be implemented.
+Migration `008_calendar_participation_windows.sql` adds the registration-owned time-window source. Apply it with `sh src/db/migrate.sh` after the registration schema, then ensure the registration workflow populates `RegistrationParticipationWindow`; calendar read and export map confirmed windows separately from selected sessions. The existing CalendarEntry OpenAPI contract already permits `ParticipationWindow`, so no response-shape change is required.
 
 ## UC-16 validation
 

@@ -60,6 +60,15 @@ before(async () => {
 			user_id TEXT NOT NULL,
 			activity_id TEXT NOT NULL
 		);
+		CREATE TABLE "RegistrationParticipationWindow" (
+			participation_window_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+			registration_id BIGINT NOT NULL,
+			starts_at TIMESTAMPTZ NOT NULL,
+			ends_at TIMESTAMPTZ NOT NULL,
+			location TEXT,
+			access_mode TEXT,
+			access_link TEXT
+		);
 		CREATE INDEX ON "ActivitySchedule" (activity_id);
 		CREATE INDEX ON "Registration" (user_id, status);
 		CREATE INDEX ON "RegistrationSession" (registration_id, schedule_id);

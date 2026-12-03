@@ -27,7 +27,9 @@ Derived read-only view assembled from registrations, followed activities, and sc
 - Unavailable, deleted, or stale schedule: excluded.
 - For Confirmed entries with selected sessions, expose only selected schedules.
 - For older registrations without selected-session rows, the registration repository currently treats the activity's sessions as booked; the calendar read must use the same compatibility rule or state the contract gap.
-- Flexible participation windows remain a separate entry type and retain full start/end range.
+- Confirmed flexible participation windows are stored in `RegistrationParticipationWindow`, keyed to their registration, with their own start/end and optional location/access details. Multiple windows may belong to one registration.
+- If a Confirmed registration has participation-window rows, expose those as `ParticipationWindow` entries instead of falling back to its activity schedules; this prevents duplicate representations of the same registration.
+- Waitlisted registrations do not contribute participation-window entries.
 
 ## ConflictPair
 

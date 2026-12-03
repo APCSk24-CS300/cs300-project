@@ -48,8 +48,8 @@
 
 **Alternatives considered:** Conflicts for every displayed status; rejected by clarification.
 
-## Verified gap: confirmed participation windows
+## Decision 7: Confirmed participation windows
 
-The current schema does not identify a confirmed registration's flexible participation window. `ActivitySchedule` stores activity-level scheduled intervals, while `RegistrationSession` only associates a registration with an `ActivitySchedule`. The `Participation` table records post-activity verification and has no interval fields. The calendar repository therefore emits confirmed rows only from selected or legacy activity schedules; it cannot safely infer a distinct `ParticipationWindow` entry.
+**Decision:** Add the idempotent migration `008_calendar_participation_windows.sql` with a `RegistrationParticipationWindow` table. It stores one or more registration-owned intervals, separate from selected `ActivitySchedule` rows, including optional location and access details. When a confirmed registration has window rows, calendar read/export returns those windows instead of activity schedule rows. The OpenAPI shape already supports `ParticipationWindow`, so no API contract change is needed.
 
-No schema migration or API contract change is made without approval. T044 remains pending until the participation-window data model and its migration/API implications are approved.
+**Rationale:** Existing `ActivitySchedule` and `RegistrationSession` records cannot distinguish flexible participation windows. `Participation` records post-activity verification and has no interval fields. The user approved this schema model before implementation; the calendar feature itself remains read-only and does not create or modify registrations or windows.

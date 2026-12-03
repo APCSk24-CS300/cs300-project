@@ -31,6 +31,9 @@ const REGISTRATION_SELECT = `
 	WHERE r.user_id = $1
 	  AND r.status = ANY($2::text[])
 	  AND a.status IN ('published', 'ongoing', 'completed')
+	  AND (r.status <> 'confirmed' OR NOT EXISTS (
+	      SELECT 1 FROM "RegistrationParticipationWindow" pw
+	      WHERE pw.registration_id = r.registration_id))
 	  AND (
 	      EXISTS (SELECT 1 FROM "RegistrationSession" rs
 	              WHERE rs.registration_id = r.registration_id AND rs.schedule_id = s.schedule_id)
@@ -48,6 +51,18 @@ const FOLLOWED_SELECT = `
 	WHERE f.user_id = $1
 	  AND a.status IN ('published', 'ongoing', 'completed')
 	ORDER BY s.starts_at, a.activity_id, s.schedule_id`;
+
+const PARTICIPATION_WINDOW_SELECT = `
+	SELECT 'registration:' || r.registration_id::text || ':window:' || pw.participation_window_id::text AS id,
+	       a.activity_id, a.title AS activity_title, 'confirmed' AS status, 'ParticipationWindow' AS entry_type,
+	       pw.starts_at, pw.ends_at, pw.location, pw.access_mode, pw.access_link
+	FROM "RegistrationParticipationWindow" pw
+	JOIN "Registration" r ON r.registration_id = pw.registration_id
+	JOIN "Activity" a ON a.activity_id = r.activity_id
+	WHERE r.user_id = $1
+	  AND r.status = 'confirmed'
+	  AND a.status IN ('published', 'ongoing', 'completed')
+	ORDER BY pw.starts_at, a.activity_id, r.registration_id, pw.participation_window_id`;
 
 function mapCalendarRow(row: CalendarRow): CalendarSourceEntry {
 	const status: CalendarEntryStatus = row.status === 'confirmed' ? 'Confirmed' : 'Waitlisted';
@@ -89,19 +104,27 @@ export class CalendarRepository implements CalendarStore {
 	}
 
 	async listForStudent(userId: string): Promise<CalendarSourceEntry[]> {
-		const [registrations, followed] = await Promise.all([
+		const [registrations, followed, windows] = await Promise.all([
 			this.pool.query<CalendarRow>(REGISTRATION_SELECT, [userId, ['confirmed', 'waitlisted']]),
-			this.pool.query<FollowedCalendarRow>(FOLLOWED_SELECT, [userId])
+			this.pool.query<FollowedCalendarRow>(FOLLOWED_SELECT, [userId]),
+			this.pool.query<CalendarRow>(PARTICIPATION_WINDOW_SELECT, [userId])
 		]);
 
 		return [
 			...registrations.rows.map(mapCalendarRow),
-			...followed.rows.map(mapFollowedRow)
+			...followed.rows.map(mapFollowedRow),
+			...windows.rows.map(mapCalendarRow)
 		].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
 	}
 
 	async listConfirmedForExport(userId: string): Promise<CalendarSourceEntry[]> {
-		const { rows } = await this.pool.query<CalendarRow>(REGISTRATION_SELECT, [userId, ['confirmed']]);
-		return rows.map(mapCalendarRow);
+		const [registrations, windows] = await Promise.all([
+			this.pool.query<CalendarRow>(REGISTRATION_SELECT, [userId, ['confirmed']]),
+			this.pool.query<CalendarRow>(PARTICIPATION_WINDOW_SELECT, [userId])
+		]);
+		return [
+			...registrations.rows.map(mapCalendarRow),
+			...windows.rows.map(mapCalendarRow)
+		].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id));
 	}
 }

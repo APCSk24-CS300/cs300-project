@@ -127,16 +127,18 @@ export class NotificationRepository implements NotificationStore {
 		const delivery = view(rows[0]).delivery!;
 		if (delivery.status === 'sent') return delivery;
 		if (delivery.attemptCount >= 3) return delivery;
-		const nextStatus = delivery.status === 'pending' ? 'retrying' : delivery.status;
+		const nextAttempt = delivery.attemptCount + 1;
+		const nextStatus = nextAttempt >= 3 ? 'exhausted' : 'retrying';
+		const nextError = nextAttempt >= 3 ? 'External email retry limit reached' : null;
 		const { rows: updated } = await this.pool.query<{
 			delivery_id: string; notification_id: string; channel: 'email'; status: NotificationDeliveryView['status'];
 			attempt_count: number; last_error: string | null; sent_at: Date | null
 		}>(
 			`UPDATE "NotificationDelivery"
-			 SET status=$2, attempt_count=attempt_count+1, last_error=NULL
+			 SET status=$2, attempt_count=$3, last_error=$4
 			 WHERE notification_id=$1::bigint AND channel='email'
 			 RETURNING delivery_id::text, notification_id::text, channel, status, attempt_count, last_error, sent_at`,
-			[notificationId, nextStatus]
+			[notificationId, nextStatus, nextAttempt, nextError]
 		);
 		const row = updated[0];
 		return row ? {

@@ -34,7 +34,17 @@ export class NotificationFakeStore implements NotificationStore {
 
 	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null> {
 		const item = this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId);
-		return item?.delivery ?? null;
+		if (!item?.delivery) return null;
+		if (item.delivery.status === 'sent') return item.delivery;
+		item.delivery.attemptCount += 1;
+		if (item.delivery.attemptCount >= 3) {
+			item.delivery.status = 'exhausted';
+			item.delivery.lastError = 'External email retry limit reached';
+		} else {
+			item.delivery.status = 'retrying';
+			item.delivery.lastError = null;
+		}
+		return item.delivery;
 	}
 
 	async queue(input: QueueNotificationInput): Promise<boolean> {

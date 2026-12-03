@@ -88,3 +88,21 @@ test('a 1,000-recipient wave creates distinct in-app records without cross-recip
 	assert.equal(await service.unreadCount('STUDENT-1000'), 1);
 	assert.equal(await service.unreadCount('OUTSIDE-WAVE'), 0);
 });
+
+test('email delivery exhausts after three retry attempts', async () => {
+	const store = new NotificationFakeStore();
+	await store.queue({
+		recipientUserId: 'STUDENT-1',
+		eventKey: 'activity_announcement:ACT-1:STUDENT-1',
+		activityId: 'ACT-1',
+		targetType: 'announcement',
+		targetId: 'ACT-1',
+		type: 'activity_announcement',
+		message: 'Retry test'
+	});
+	const service = new NotificationService(store);
+	await service.retryEmail('STUDENT-1', '1');
+	await service.retryEmail('STUDENT-1', '1');
+	const exhausted = await service.retryEmail('STUDENT-1', '1');
+	assert.deepEqual(exhausted, { kind: 'delivery_exhausted' });
+});

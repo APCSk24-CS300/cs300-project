@@ -11,7 +11,8 @@ export interface CalendarRouteMiddleware {
 /** The authenticated student's read-only calendar, mounted at /api/v1/calendar. */
 export function createCalendarRoute(controller: CalendarController, mw: CalendarRouteMiddleware): Router {
 	const router = Router();
-	router.all('/', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ValidatorMiddleware.validateContractAccessToken,
-		mw.requireStudent, controller.getCalendar);
+	const guard = [ValidatorMiddleware.validateContractAccessToken, mw.requireStudent];
+	router.all('/export', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.exportCalendar);
+	router.all('/', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.getCalendar);
 	return router;
 }

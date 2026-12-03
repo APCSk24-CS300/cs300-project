@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import type { CalendarService } from '../services/CalendarService.ts';
+import type { CalendarStore } from '../types/Calendar.ts';
+import type { CalendarExportService } from '../services/CalendarExportService.ts';
 import { fail, ok } from '../helper/adminResponses.ts';
 
 function userId(res: Response): string {
@@ -9,9 +11,13 @@ function userId(res: Response): string {
 /** HTTP handling for the authenticated student's read-only calendar. */
 export class CalendarController {
 	private readonly service: CalendarService;
+	private readonly store: CalendarStore;
+	private readonly exportService: CalendarExportService;
 
-	constructor(service: CalendarService) {
+	constructor(service: CalendarService, store: CalendarStore, exportService: CalendarExportService) {
 		this.service = service;
+		this.store = store;
+		this.exportService = exportService;
 	}
 
 	getCalendar = async (_req: Request, res: Response): Promise<void> => {
@@ -22,5 +28,26 @@ export class CalendarController {
 			console.error(`[CALENDAR] ${new Date().toISOString()} user=${userId(res)} kind=read_failed`, error);
 			fail(res, 503, 'SERVICE_UNAVAILABLE', 'Calendar data is temporarily unavailable, please try again later');
 		}
+	};
+
+	exportCalendar = async (_req: Request, res: Response): Promise<void> => {
+		let file;
+		try {
+			const entries = await this.store.listConfirmedForExport(userId(res));
+			file = this.exportService.generate(entries);
+		} catch (error) {
+			console.error(`[CALENDAR] ${new Date().toISOString()} user=${userId(res)} kind=export_failed`, error);
+			fail(res, 503, 'SERVICE_UNAVAILABLE', 'Calendar export is temporarily unavailable, please try again later');
+			return;
+		}
+
+		res.status(200)
+			.set({
+				'Content-Type': file.contentType,
+				'Content-Disposition': `attachment; filename="${file.fileName}"`,
+				'Cache-Control': 'no-store',
+				'X-Content-Type-Options': 'nosniff'
+			})
+			.send(file.buffer);
 	};
 }

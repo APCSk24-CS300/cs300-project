@@ -150,6 +150,7 @@ import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
 import type { CalendarStore } from './types/Calendar.ts';
 import { CalendarRepository } from './repositories/CalendarRepository.ts';
 import { CalendarService } from './services/CalendarService.ts';
+import { CalendarExportService } from './services/CalendarExportService.ts';
 import { CalendarController } from './controllers/CalendarController.ts';
 import { createCalendarRoute } from './routes/CalendarRoute.ts';
 import { createRequireStudent } from './middleware/RequireStudent.ts';
@@ -224,8 +225,11 @@ export function createApp(options: AppOptions = {}) {
 		options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore,
 		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
     );
+    const calendarStore = options.calendarStore ?? new CalendarRepository(DbConnection.pool);
     const calendarController = new CalendarController(
-        new CalendarService(options.calendarStore ?? new CalendarRepository(DbConnection.pool))
+        new CalendarService(calendarStore),
+        calendarStore,
+        new CalendarExportService()
     );
 
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));

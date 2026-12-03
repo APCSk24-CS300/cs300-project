@@ -8,6 +8,12 @@
 
 **Input**: User description: "cho tính năng Calendar Management chỉ làm theo UC-15, UC-16 trong file docs/management/requirements/use-case-specification.md"
 
+## Clarifications
+
+### Session 2026-12-03
+
+- Q: Which registrations should appear in the exported `.ics` file? → A: Confirmed-only
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - View My Personal Activity Calendar (Priority: P1)
@@ -65,6 +71,7 @@ From My Calendar, a student selects Export Calendar to receive an iCalendar (.ic
 - **FR-002**: The calendar MUST include Confirmed registrations and associated selected sessions or flexible participation windows.
 - **FR-003**: The calendar MAY include permitted followed or Waitlisted activities, but MUST display them with a status that clearly distinguishes them from Confirmed entries.
 - **FR-004**: The calendar MUST exclude Cancelled registrations and unavailable entries.
+- **FR-004A**: Calendar export MUST include only Confirmed registrations and their selected sessions or flexible participation windows; Waitlisted and followed entries MUST NOT be exported.
 - **FR-005**: Each calendar entry MUST show the activity title, actual start and end times, registration status, and applicable location or online access information.
 - **FR-006**: Selecting a calendar entry MUST show current details for that schedule, including schedule updates or cancellation or relocation status.
 - **FR-007**: The system MUST detect and display scheduling conflicts for overlapping eligible entries without modifying registration records.

@@ -1,6 +1,6 @@
 # Implementation Plan: Calendar Management
 
-**Branch**: `feat/calendar-management` | **Date**: 2026-12-03 | **Spec**: [spec.md](spec.md)
+**Branch**: `008-calendar-management` | **Date**: 2026-12-03 | **Spec**: [spec.md](spec.md)
 
 **Input**: UC-15 - View personal activity calendar; UC-16 - Export activity calendar in `docs/requirements/use-case-specifications.md`
 
@@ -22,7 +22,7 @@ Deliver the two student-facing Calendar Management use cases only: a read-only p
 
 **Project Type**: Web application (Next.js frontend + Express backend + PostgreSQL).
 
-**Performance Goals**: No calendar-specific numeric performance target is stated by UC-15/16. Measure the authorized read/export path during implementation and avoid duplicate per-entry queries.
+**Performance Goals**: Calendar read and export should complete within 2 seconds for 1,000 eligible sessions in normal service conditions, with a single grouped read or bounded batch queries rather than per-entry database queries.
 
 **Constraints**:
 
@@ -32,7 +32,7 @@ Deliver the two student-facing Calendar Management use cases only: a read-only p
 - Reuse existing registration/activity services and their interfaces; do not change unrelated registration behavior.
 - Dates display as `dd/MM/yyyy`, 24-hour time, Vietnam time (UTC+7), per NFR-LOC-04.
 - Export current eligible schedule data into `.ics`; do not change external calendars or emit stale/partial files.
-- The empty-export behavior in UC-16 A2 and any unresolved followed-activity eligibility must be decided before implementation.
+- No eligible Confirmed entries produce a valid empty `.ics` calendar. Permitted followed entries are display-only and excluded from export and conflict detection.
 - If a database migration is needed, follow the current constitution's numbered, ordered, idempotent migration discipline. Do not assume a schema change before verifying deployed schema and data.
 - Do not add a runtime package unless implementation research demonstrates that existing platform/project utilities are insufficient and records the rationale.
 
@@ -43,14 +43,14 @@ Deliver the two student-facing Calendar Management use cases only: a read-only p
 | Principle | Plan alignment | Status |
 |---|---|---|
 | I. Scoped full-stack ownership | Keep all changes within calendar-required client/server/API/database paths; do not edit requirements or unrelated functional groups. | Pass |
-| II. OpenAPI-first traceability | Cite UC-15/16; define missing read/export contracts before implementation and keep UI, API, and mock behavior aligned. | Required gate |
+| II. OpenAPI-first traceability | UC-15/16 are traced. Missing read/export contracts are documented; implementation remains blocked until OpenAPI is updated. | Pass after contract |
 | III. Single role per account | Calendar screen is for the Student role only; do not introduce new roles or multi-role logic. | Pass |
-| IV. Server-side enforcement | Verify the JWT identity and return only the authenticated student's authorized records; UI role checks are not authorization. | Required gate |
-| V. Complete screen states | Specify and test loading, empty, error/retry, and success states for calendar data and export. | Required |
-| VI. Consistent UI and behavior | Reuse existing shared layout/state components, date/time helpers, and API client; keep business and export logic out of presentation components. | Required |
-| VII. Database and migration discipline | Prefer a derived read model over new persistence; any required migration must follow numbered migration rules and be justified. | Pending schema verification |
-| VIII. Contract-tested backend | Add tests for OpenAPI response/error shape, owner scoping, export type/content, and mock parity. | Required |
-| Frontend constitution | Use feature-first App Router TypeScript, service interfaces, DTO/domain mappers, centralized API client, deterministic mock behavior, and accessible interactions. | Required |
+| IV. Server-side enforcement | JWT subject owns all calendar queries and export assembly; no target student ID is accepted. | Pass |
+| V. Complete screen states | Loading, empty, success, error/retry, export generating, downloaded, and blocked-download states are specified. | Pass |
+| VI. Consistent UI and behavior | Reuse shared API client, UI states, date helpers, mappers, and feature-first structure. | Pass |
+| VII. Database and migration discipline | No migration is planned. Existing registration, schedule, session, and follow tables remain read-only unless implementation verification proves a gap. | Pass |
+| VIII. Contract-tested backend | Read/export contracts require server tests, OpenAPI response checks, export parsing, ownership tests, and mock parity. | Pass after implementation |
+| Frontend constitution | Feature-first App Router/TypeScript, shared service, DTO/domain mapper, and MSW mock pattern are planned. | Pass |
 
 ## Project Structure
 
@@ -83,7 +83,7 @@ src/db/migrations/                                   # Only if required by verif
 
 ## Delivery Sequence
 
-1. **Foundation and contract review**: Verify deployed schema/migrations and existing `GET /registrations/me` and `GET /activities/me/followed` response data. Resolve followed-entry eligibility and empty-export behavior. Identify existing date/time and `.ics` utilities before choosing an implementation.
+1. **Foundation and contract review**: Verify deployed schema/migrations and existing `GET /registrations/me` and `GET /activities/me/followed` response data. Followed entries are display-only; no eligible Confirmed entries produce a valid empty `.ics`. Identify existing date/time and `.ics` utilities before choosing an implementation.
 2. **Contract first**: Define the authenticated calendar read model and export/download response in OpenAPI, including ownership, errors, time-zone representation, and cache/download behavior. Update mock contracts before code.
 3. **US1 - View personal calendar**: Implement a student-only, server-authorized calendar data read and accessible UI with current status, actual per-session ranges, conflict flags, period/view changes, and loading/empty/error states.
 4. **US2 - Export calendar**: Generate a valid `.ics` file from current eligible records, keeping separate sessions distinct and preserving times, location/access details, and time-zone information; provide download and failure feedback.
@@ -92,8 +92,8 @@ src/db/migrations/                                   # Only if required by verif
 ## Decisions and Blockers to Resolve
 
 - Confirm whether active deployed schema/migrations provide selected sessions and flexible participation windows needed by UC-15/16. The base schema contains `ActivitySchedule`, `Registration`, and `ActivityFollow`; the active deployment path for registration-session data must be checked.
-- Confirm which followed activities count as calendar entries and which, if any, are exportable. UC-15 says permitted followed/Waitlisted activities; UC-16 limits export to eligible sessions/windows belonging to authorized calendar records.
-- Choose and document UC-16 A2 behavior: empty-export message or valid empty `.ics`.
+- Permitted followed activities count only as display entries. They are excluded from export and conflict detection. Waitlisted registrations are display-only and also excluded from export and conflict detection.
+- UC-16 empty-export behavior is fixed: generate a valid empty `.ics` calendar.
 - Confirm `.ics` time-zone encoding for the Vietnam-time requirement and the applicable timezone of stored timestamps.
 - No dedicated calendar path was found in the OpenAPI contract. Endpoint path(s) and response shapes must be approved in the contract before implementation.
 

@@ -1,0 +1,168 @@
+# Tasks: Calendar Management
+
+**Input**: Design documents from `src/specs/008-calendar-management/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/calendar-api.md, quickstart.md
+
+**Organization**: Tasks are grouped by user story so UC-15 and UC-16 can be implemented and validated independently.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (US1 or US2)
+- Every task includes an exact file path
+
+## Phase 1: Setup
+
+**Purpose**: Establish the feature structure and confirm existing project conventions.
+
+- [ ] T001 Create the feature-first client directories `src/client/src/features/calendar/{components,services,types,mappers,mocks}` and confirm the route location for My Calendar in `src/client/src/app/`.
+- [ ] T002 [P] Review existing shared date/time, API client, loading/empty/error, badge, and download patterns in `src/client/src/libs/`, `src/client/src/features/registrations/`, and `src/client/src/components/`.
+- [ ] T003 [P] Review existing route-controller-service-repository layering and file-download response helpers in `src/server/src/{routes,controllers,services,repositories,helper}/`.
+- [ ] T004 [P] Confirm active selected-session coverage and owner scoping in `src/db/registration_schema.sql`, `src/db/schema.sql`, `src/server/src/repositories/RegistrationRepository.ts`, and `src/server/src/repositories/ActivityDiscoveryRepository.ts`.
+
+---
+
+## Phase 2: Foundational (Blocking)
+
+**Purpose**: Resolve and contract the read/export API before application code.
+
+**CRITICAL**: No user-story implementation starts until this phase is complete.
+
+- [ ] T005 Update `docs/api/openapi.yaml` and `docs/api/openapi-changes.md` first with `GET /calendar`, `GET /calendar/export`, CalendarEntry/CalendarView schemas, 401/403/503 responses, and iCalendar download headers based on `src/specs/008-calendar-management/contracts/calendar-api.md`.
+- [ ] T006 [P] Add calendar and export contract types to `src/server/src/types/Calendar.ts`, including `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, and `CalendarEntry.conflict` from `data-model.md` as canonical fields.
+- [ ] T007 [P] Add calendar read/export contract types or generated integration types in `src/client/src/features/calendar/types.ts`; keep server and client DTO fields aligned with `docs/api/openapi.yaml`.
+- [ ] T008 [P] Implement a shared calendar read/export repository interface in `src/server/src/types/Calendar.ts` for owner-derived reads and latest current schedule assembly.
+- [ ] T009 [P] Add contract fixtures and helpers for JSON and iCalendar responses in `src/server/tests/helpers/` and `src/client/src/features/calendar/mocks/`.
+- [ ] T010 Bump the tracked OpenAPI contract version and regenerate client types with `cd src/client && npm run gen:api`.
+- [ ] T011 [P] Add server unit fixtures for Confirmed, Waitlisted, Followed, Cancelled, unavailable, and multi-date calendar records in `src/server/tests/helpers/`.
+- [ ] T012 [P] Add client fixtures for loading, empty, success, error, period/view changes, and export states in `src/client/src/features/calendar/mocks/`.
+
+**Checkpoint**: Contract, types, fixtures, and owner-derived read/export foundations are ready.
+
+---
+
+## Phase 3: User Story 1 - View Personal Activity Calendar (Priority: P1) MVP
+
+**Goal**: An authenticated Student can view only authorized current registration and followed schedules, with Confirmed conflict flags and complete states.
+
+**Independent Test**: Sign in as a Student with Confirmed, Waitlisted, Followed, Cancelled, overlapping, multi-date, empty, and unavailable fixtures; verify owner scoping, distinct entries, status labels, Confirmed-only conflicts, and no registration mutation.
+
+### Tests for User Story 1
+
+- [ ] T013 [P] [US1] Add server contract tests for `GET /calendar` in `src/server/tests/contract/calendar.test.ts`, covering 200, 401, 403, 503, and owner isolation.
+- [ ] T014 [P] [US1] Add server integration tests for eligibility/status filtering and pairwise conflict assembly in `src/server/tests/integration/calendar.test.ts`.
+- [ ] T015 [P] [US1] Add client component tests for loading, empty, success, error/retry, period/view, status labels, conflict flags, and multi-date ranges in `src/client/src/features/calendar/components/calendar.test.tsx`.
+- [ ] T016 [P] [US1] Add client service tests for mock/real mode parity and DTO mapping in `src/client/src/features/calendar/services/calendar.service.test.ts`.
+
+### Implementation for User Story 1
+
+- [ ] T017 [P] [US1] Implement `data-model.md` `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, `CalendarEntry.location`, `CalendarEntry.accessMode`, and `CalendarEntry.accessLink` mapping in `src/server/src/services/CalendarService.ts`.
+- [ ] T018 [P] [US1] Implement grouped selected-session and followed-schedule reads in `src/server/src/repositories/CalendarRepository.ts`, excluding Cancelled/unavailable records and deriving owner identity from the JWT subject.
+- [ ] T019 [US1] Implement `GET /calendar` route/controller wiring in `src/server/src/routes/CalendarRoute.ts` and `src/server/src/controllers/CalendarController.ts`, applying server-side Student authorization.
+- [ ] T020 [P] [US1] Implement pairwise Confirmed-only interval conflict detection and adjacent/non-overlap rules using `data-model.md` `ConflictPair` in `src/server/src/services/CalendarService.ts`.
+- [ ] T021 [P] [US1] Implement DTO-to-domain mappers for `CalendarEntry` and `CalendarEntry.conflict` in `src/client/src/features/calendar/mappers/calendar.mapper.ts`.
+- [ ] T022 [P] [US1] Implement the shared API/MSW calendar service in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/mocks/calendar.mock.ts`.
+- [ ] T023 [US1] Implement the loading, empty, error/retry, and success calendar view in `src/client/src/features/calendar/components/CalendarView.tsx`.
+- [ ] T024 [US1] Add accessible period/view controls and multi-date/Confirmed conflict presentation to `src/client/src/features/calendar/components/CalendarView.tsx`.
+- [ ] T025 [US1] Add My Calendar route and page integration in `src/client/src/app/(protected)/student/calendar/page.tsx` and register the feature navigation entry.
+
+**Checkpoint**: User Story 1 is independently functional and testable.
+
+---
+
+## Phase 4: User Story 2 - Export Activity Calendar (Priority: P2)
+
+**Goal**: An authenticated Student can download a valid, fresh `.ics` containing only eligible Confirmed sessions/windows, or a valid empty calendar.
+
+**Independent Test**: Export fixtures with multiple sessions, stale/cancelled records, Waitlisted/followed records, no Confirmed entries, and generation failure; verify distinct VEVENTs, fresh data, timezone/location details, valid empty calendar, and no partial file or source mutation.
+
+### Tests for User Story 2
+
+- [ ] T026 [P] [US2] Add server contract tests for `GET /calendar/export` in `src/server/tests/contract/calendar-export.test.ts`, covering content type, attachment headers, no-store, 401/403/503, and JSON-vs-file behavior.
+- [ ] T027 [P] [US2] Add server export tests for separate VEVENTs, Confirmed-only eligibility, valid empty `.ics`, UTC/timezone semantics, location/access details, and stale/cancelled exclusion in `src/server/tests/unit/CalendarExport.test.ts`.
+- [ ] T028 [P] [US2] Add client export tests for pending, downloaded, empty, cancellation, blocked download, and retry states in `src/client/src/features/calendar/components/calendar-export.test.tsx`.
+
+### Implementation for User Story 2
+
+- [ ] T029 [P] [US2] Implement standards-valid iCalendar generation for `data-model.md` `ExportFile`, including BEGIN/END, UID, DTSTART/DTEND, SUMMARY, LOCATION, and zero-VEVENT empty output in `src/server/src/services/CalendarExportService.ts`.
+- [ ] T030 [P] [US2] Implement latest-Confirmed-only repository selection for export in `src/server/src/repositories/CalendarRepository.ts`, excluding Waitlisted, Followed, Cancelled, unavailable, and stale entries.
+- [ ] T031 [US2] Implement `GET /calendar/export` route/controller file response in `src/server/src/routes/CalendarRoute.ts` and `src/server/src/controllers/CalendarController.ts`, with no partial file on generation failure.
+- [ ] T032 [P] [US2] Implement export download handling and duplicate-request suppression in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/components/CalendarExportButton.tsx`.
+- [ ] T033 [US2] Integrate export feedback and blocked-download guidance into `src/client/src/features/calendar/components/CalendarView.tsx`.
+- [ ] T034 [US2] Add aligned MSW export bytes/headers and failure fixtures in `src/client/src/features/calendar/mocks/calendar.mock.ts`.
+
+**Checkpoint**: User Stories 1 and 2 are independently functional and can be demonstrated separately.
+
+---
+
+## Phase 5: Polish and Cross-Cutting Verification
+
+**Purpose**: Close contract, accessibility, state, and implementation quality gaps across both stories.
+
+- [ ] T035 [P] Update `src/specs/008-calendar-management/quickstart.md` with final endpoint, fixture, download, and ownership validation commands if implementation findings change the current guide.
+- [ ] T036 [P] Add no-mutation assertions for calendar read/export in `src/server/tests/integration/calendar.test.ts` and `src/server/tests/unit/CalendarExport.test.ts`.
+- [ ] T037 [P] Audit the Student-only My Calendar UI for keyboard, focus, status announcements, loading/empty/error accessibility, and shared component reuse in `src/client/src/features/calendar/`.
+- [ ] T038 [P] Verify mock and real service parity against `docs/api/openapi.yaml` in `src/client/src/features/calendar/services/calendar.service.test.ts`.
+- [ ] T039 Run `npm run gen:api`, `npm test`, `npm run lint`, and `npm run build` in `src/client/`.
+- [ ] T040 Run `npm test` and contract checks in `src/server/`.
+- [ ] T041 Run the UC-15/UC-16 scenarios and real-mode Docker smoke check; record results in `src/specs/008-calendar-management/quickstart.md`.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- Phase 1 Setup: no dependencies.
+- Phase 2 Foundational: depends on Phase 1; blocks all user-story work.
+- Phase 3 US1: depends on Phase 2.
+- Phase 4 US2: depends on Phase 2 and may reuse US1 calendar assembly, but remains independently testable.
+- Phase 5: depends on the desired user stories.
+
+### User Story Dependencies
+
+- **US1 (P1)**: Independent after the shared contract and calendar foundations.
+- **US2 (P2)**: Independent of US1 UI implementation, but should integrate with the US1 CalendarView after the shared read model exists.
+
+### Within Each Story
+
+- Contract or integration tests before implementation.
+- Repository and service/model work before route/controller and UI integration.
+- Core view/export behavior before cross-story polish.
+
+## Parallel Execution Examples
+
+### User Story 1
+
+- T013-T016 tests can run in parallel.
+- T017, T018, T020-T022 may run in parallel in separate server/client files.
+- T019, T023-T025 integrate the already-defined read model and UI service.
+
+### User Story 2
+
+- T026-T028 tests can run in parallel.
+- T029-T30 and T32/T34 may run in parallel.
+- T31 and T33 integrate server download behavior and client feedback.
+
+## Implementation Strategy
+
+### MVP First
+
+1. Complete Phases 1-2.
+2. Complete Phase 3 User Story 1.
+3. Stop and validate UC-15 independently.
+4. Demo or deliver the read-only calendar MVP.
+
+### Incremental Delivery
+
+1. Deliver the shared contract and foundation.
+2. Add US1 calendar view.
+3. Add US2 export.
+4. Complete cross-cutting verification.
+
+### Parallel Team Strategy
+
+- Developer A: OpenAPI/server calendar foundation.
+- Developer B: US1 client view and fixtures.
+- Developer C: US2 export generation and download handling.

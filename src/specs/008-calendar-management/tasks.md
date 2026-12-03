@@ -63,7 +63,7 @@
 - [X] T020 [P] [US1] Implement pairwise Confirmed-only interval conflict detection and adjacent/non-overlap rules using `data-model.md` `ConflictPair` in `src/server/src/services/CalendarService.ts`.
 - [X] T021 [P] [US1] Implement DTO-to-domain mappers for `CalendarEntry` and `CalendarEntry.conflict` in `src/client/src/features/calendar/mappers/calendar.mapper.ts`.
 - [X] T022 [P] [US1] Implement the shared API/MSW calendar service in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/mocks/calendar.mock.ts`.
-- [ ] T023 [US1] Implement the loading, empty, error/retry, and success calendar view in `src/client/src/features/calendar/components/CalendarView.tsx`.
+- [X] T023 [US1] Implement the loading, empty, error/retry, and success calendar view in `src/client/src/features/calendar/components/CalendarView.tsx`.
 - [ ] T024 [US1] Add accessible period/view controls and multi-date/Confirmed conflict presentation to `src/client/src/features/calendar/components/CalendarView.tsx`.
 - [ ] T025 [US1] Add My Calendar route and page integration in `src/client/src/app/(protected)/student/calendar/page.tsx` and register the feature navigation entry.
 

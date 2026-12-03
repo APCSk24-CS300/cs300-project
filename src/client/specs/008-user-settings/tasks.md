@@ -8,8 +8,8 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 
 | Date | Change | Decision IDs | Tasks touched | Commit |
 |------|--------|--------------|---------------|--------|
-| 2026-12-04 | First task list. | D-014 to D-022 | all | pending |
-| 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | pending |
+| 2026-12-04 | First task list. | D-014 to D-022 | all | 38fc0fb |
+| 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | 38fc0fb |
 
 ## Phase 1: Setup (plan phase A)
 

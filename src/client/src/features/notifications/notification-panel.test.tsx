@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NotificationDetail } from './NotificationDetail';
 import type { NotificationItem } from './types';
+import { expectNoA11yViolations } from '../../../tests/test-utils';
 
 const item: NotificationItem = {
 	notificationId: '1',
@@ -41,5 +42,10 @@ describe('NotificationDetail', () => {
 	it('hides retry when email delivery is already sent', () => {
 		render(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'sent', sentAt: '2026-12-03T10:00:00+07:00' } }} onChanged={vi.fn()} />);
 		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
+	});
+
+	it('has no serious or critical accessibility violations', async () => {
+		const { container } = render(<NotificationDetail item={item} onChanged={vi.fn()} />);
+		await expectNoA11yViolations(container);
 	});
 });

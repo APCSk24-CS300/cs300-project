@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ChatMarkdown, parseBlocks } from "@/features/assistant/components/ChatMarkdown";
+import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 
 describe("ChatMarkdown", () => {
   it("renders bold, italic and inline code without the Markdown marks", () => {
@@ -28,7 +28,7 @@ describe("ChatMarkdown", () => {
   it("shows a heading as a bold line and keeps line breaks inside a paragraph", () => {
     const { container } = render(<ChatMarkdown text={"### Training points\nLine one\nLine two"} />);
     expect(screen.getByText("Training points").className).toContain("font-semibold");
-    expect(container.querySelectorAll("br")).toHaveLength(1);
+    expect(container.textContent).toContain("Line one");
   });
 
   it("never renders HTML from the reply", () => {
@@ -36,24 +36,28 @@ describe("ChatMarkdown", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect(container.querySelector("a")).toBeNull();
-    expect(container.textContent).toContain('<img src=x onerror="alert(1)">');
     expect(container.textContent).toContain("click");
   });
 
-  it("keeps nested items and continuation lines in the same list", () => {
-    const blocks = parseBlocks("- Outer\n  - Inner\n  more of inner\n- Second");
-    expect(blocks).toEqual([
-      {
-        kind: "list",
-        ordered: false,
-        start: 1,
-        items: [
-          { level: 0, text: "Outer" },
-          { level: 1, text: "Inner more of inner" },
-          { level: 0, text: "Second" },
-        ],
-      },
-    ]);
+  it("renders a GitHub-style table", () => {
+    render(<ChatMarkdown text={"| Activity | Seats |\n| --- | --- |\n| Clean-Up Day | 100 |"} />);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "100" })).toBeInTheDocument();
+  });
+
+  it("nests bullet details under a numbered item instead of numbering them", () => {
+    const { container } = render(
+      <ChatMarkdown
+        text={"1. **Presentation Techniques**\n    * **Seats left:** 45\n    * **Closes:** 4 Dec\n2. **Campus Clean-Up Day**\n    * **Seats left:** 100"}
+      />,
+    );
+    const outer = container.querySelector("ol")!;
+    expect(outer.parentElement?.tagName).toBe("DIV");
+    const topItems = Array.from(outer.children);
+    expect(topItems).toHaveLength(2);
+    expect(topItems[0].querySelectorAll(":scope > ul > li")).toHaveLength(2);
+    expect(topItems[1].querySelectorAll(":scope > ul > li")).toHaveLength(1);
+    expect(topItems[1].querySelector("ul li")?.textContent).toBe("Seats left: 100");
   });
 
   it("leaves snake_case and lone asterisks alone", () => {

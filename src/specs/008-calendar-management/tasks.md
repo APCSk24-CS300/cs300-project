@@ -57,7 +57,7 @@
 
 ### Implementation for User Story 1
 
-- [ ] T017 [P] [US1] Implement `data-model.md` `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, `CalendarEntry.location`, `CalendarEntry.accessMode`, and `CalendarEntry.accessLink` mapping in `src/server/src/services/CalendarService.ts`.
+- [X] T017 [P] [US1] Implement `data-model.md` `CalendarEntry.status`, `CalendarEntry.entryType`, `CalendarEntry.startsAt`, `CalendarEntry.endsAt`, `CalendarEntry.location`, `CalendarEntry.accessMode`, and `CalendarEntry.accessLink` mapping in `src/server/src/services/CalendarService.ts`.
 - [ ] T018 [P] [US1] Implement grouped selected-session and followed-schedule reads in `src/server/src/repositories/CalendarRepository.ts`, excluding Cancelled/unavailable records and deriving owner identity from the JWT subject.
 - [ ] T019 [US1] Implement `GET /calendar` route/controller wiring in `src/server/src/routes/CalendarRoute.ts` and `src/server/src/controllers/CalendarController.ts`, applying server-side Student authorization.
 - [ ] T020 [P] [US1] Implement pairwise Confirmed-only interval conflict detection and adjacent/non-overlap rules using `data-model.md` `ConflictPair` in `src/server/src/services/CalendarService.ts`.

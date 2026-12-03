@@ -13,6 +13,7 @@ import { MenuIcon } from "@/components/icons/MenuIcon";
 import { Logo } from "@/components/layout/Logo";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { scrollToSection, useHashScroll, useScrollSpy } from "@/libs/scroll";
 import { cn } from "@/libs/cn";
@@ -145,10 +146,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
       data-testid="auth-skeleton"
       className="inline-flex h-11 w-24 items-center justify-center"
     >
-      <span
-        aria-hidden="true"
-        className="h-9 w-24 animate-pulse rounded-pill bg-skeleton motion-reduce:animate-none"
-      />
+      <Skeleton className="h-9 w-24 rounded-pill" />
     </span>
   ) : (
     <Button href={loginHref} size="sm">

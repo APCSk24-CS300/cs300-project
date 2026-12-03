@@ -1,0 +1,168 @@
+import type { ReactNode } from "react";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/libs/cn";
+
+/** Route-level placeholders used by `loading.tsx`. Each follows the layout of its page to avoid layout shift. */
+function PageFrame({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="status" aria-busy="true" className={cn("flex flex-col gap-6", className)}>
+      <span className="sr-only">{label}</span>
+      <ProgressSignal />
+      {children}
+    </div>
+  );
+}
+
+function HeaderBlock({ actions = false }: { actions?: boolean }) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <Skeleton className="h-9 w-56 max-w-full sm:h-10" />
+        <Skeleton className="mt-2.5 h-5 w-80 max-w-full" />
+      </div>
+      {actions ? <Skeleton className="h-11 w-40 rounded-pill" /> : null}
+    </div>
+  );
+}
+
+const panel = "rounded-2xl border border-divider bg-surface shadow-xs";
+
+function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn(panel, className)}>{children}</div>;
+}
+
+export function GenericPageSkeleton() {
+  return (
+    <PageFrame label="Loading page">
+      <HeaderBlock />
+      <Card className="flex flex-col gap-4 p-6">
+        <Skeleton className="h-5 w-1/3" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+      </Card>
+    </PageFrame>
+  );
+}
+
+export function DashboardSkeleton({ insights = false }: { insights?: boolean }) {
+  return (
+    <PageFrame label="Loading dashboard">
+      <HeaderBlock actions={insights} />
+      <Card className="flex flex-wrap items-center gap-4 px-5 py-3.5">
+        <Skeleton className="size-11 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-52 max-w-full" />
+        </div>
+      </Card>
+      {insights ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Card key={i} className="p-5">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="mt-4 h-9 w-16" />
+              <Skeleton className="mt-2 h-4 w-3/4" />
+            </Card>
+          ))}
+        </div>
+      ) : null}
+      <div>
+        <Skeleton className="mb-3.5 h-7 w-32" />
+        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Card key={i} className="min-h-40 p-5">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="mt-3 h-4 w-full" />
+              <Skeleton className="mt-2 h-4 w-4/5" />
+            </Card>
+          ))}
+        </div>
+      </div>
+      <div>
+        <Skeleton className="mb-4 h-7 w-32" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-18 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    </PageFrame>
+  );
+}
+
+export function ServicesPageSkeleton() {
+  return (
+    <PageFrame label="Loading university services">
+      <HeaderBlock />
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-[76px] rounded-2xl" />
+        ))}
+      </div>
+    </PageFrame>
+  );
+}
+
+export function TablePageSkeleton({ filters = false }: { filters?: boolean }) {
+  return (
+    <PageFrame label="Loading list">
+      <HeaderBlock actions />
+      {filters ? (
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-12 rounded-2xl" />
+          ))}
+        </div>
+      ) : null}
+      <Card className="overflow-hidden">
+        <Skeleton className="h-12 rounded-none" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 border-t border-divider px-5 py-4">
+            <Skeleton className="h-5 w-1/4" />
+            <Skeleton className="h-5 w-1/3" />
+            <Skeleton className="ml-auto h-5 w-20" />
+          </div>
+        ))}
+      </Card>
+    </PageFrame>
+  );
+}
+
+export function ProfilePageSkeleton() {
+  return (
+    <PageFrame label="Loading your profile">
+      <HeaderBlock />
+      <div className="flex items-center gap-5 rounded-card bg-surface p-6 shadow-card sm:p-8">
+        <Skeleton className="size-20 rounded-full" />
+        <div className="flex-1 space-y-3">
+          <Skeleton className="h-6 w-48 max-w-full" />
+          <Skeleton className="h-4 w-56 max-w-full" />
+        </div>
+      </div>
+      <div className="grid gap-4 rounded-card bg-surface p-6 shadow-card sm:grid-cols-2 sm:p-8">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-16" />
+        ))}
+      </div>
+    </PageFrame>
+  );
+}
+
+export function FormPageSkeleton({ fields = 3 }: { fields?: number }) {
+  return (
+    <PageFrame label="Loading form">
+      <HeaderBlock />
+      <div className="flex max-w-2xl flex-col gap-5 rounded-card bg-surface p-6 shadow-card sm:p-8">
+        {Array.from({ length: fields }, (_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-2 h-12 rounded-2xl" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-40 rounded-pill" />
+      </div>
+    </PageFrame>
+  );
+}

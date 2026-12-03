@@ -62,4 +62,14 @@ export interface NotificationStore {
 	retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null>;
 	queue(input: QueueNotificationInput): Promise<boolean>;
 	queueMany(inputs: QueueNotificationInput[]): Promise<number>;
+	resolveRecipients(input: {
+		activityId?: string;
+		includeConfirmed?: boolean;
+		includeWaitlisted?: boolean;
+		includeFollowers?: boolean;
+		requestOwnerId?: string;
+		managerUserId?: string;
+	}): Promise<string[]>;
+	resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean>;
+	markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null>;
 }

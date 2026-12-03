@@ -199,4 +199,108 @@ export class NotificationRepository implements NotificationStore {
 			client.release();
 		}
 	}
+
+	async resolveRecipients(input: {
+		activityId?: string;
+		includeConfirmed?: boolean;
+		includeWaitlisted?: boolean;
+		includeFollowers?: boolean;
+		requestOwnerId?: string;
+		managerUserId?: string;
+	}): Promise<string[]> {
+		const users = new Set<string>();
+		if (input.requestOwnerId) users.add(input.requestOwnerId);
+		if (input.managerUserId) users.add(input.managerUserId);
+		if (input.activityId) {
+			const statuses: string[] = [];
+			if (input.includeConfirmed) statuses.push('confirmed');
+			if (input.includeWaitlisted) statuses.push('waitlisted');
+			if (statuses.length > 0) {
+				const { rows } = await this.pool.query<{ user_id: string }>(
+					`SELECT user_id FROM "Registration"
+					 WHERE activity_id=$1 AND status = ANY($2::text[])`,
+					[input.activityId, statuses]
+				);
+				rows.forEach(row => users.add(row.user_id));
+			}
+			if (input.includeFollowers) {
+				const { rows } = await this.pool.query<{ user_id: string }>(
+					`SELECT user_id FROM "ActivityFollow" WHERE activity_id=$1`,
+					[input.activityId]
+				);
+				rows.forEach(row => users.add(row.user_id));
+			}
+		}
+		return [...users];
+	}
+
+	async resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean> {
+		switch (targetType) {
+			case 'activity':
+			case 'announcement':
+				return (await this.pool.query<{ exists: boolean }>(
+					`SELECT EXISTS(
+						SELECT 1 FROM "Activity" a
+						WHERE a.activity_id=$1 AND a.status IN ('published','ongoing','completed','cancelled')
+					) AS exists`,
+					[targetId]
+				)).rows[0]?.exists ?? false;
+			case 'registration':
+			case 'waiting_list':
+				return (await this.pool.query<{ exists: boolean }>(
+					`SELECT EXISTS(
+						SELECT 1 FROM "Registration" r
+						WHERE r.activity_id=$1 AND r.user_id=$2
+					) AS exists`,
+					[targetId, recipientUserId]
+				)).rows[0]?.exists ?? false;
+			case 'request':
+			case 'appeal':
+				return (await this.pool.query<{ exists: boolean }>(
+					`SELECT EXISTS(
+						SELECT 1 FROM "Appeal" a
+						WHERE a.appeal_id=$1::bigint
+						  AND (a.submitted_by_user_id=$2 OR EXISTS(
+							SELECT 1 FROM "RequestAssignment" ra
+							WHERE ra.appeal_id=a.appeal_id AND ra.manager_user_id=$2 AND ra.ended_at IS NULL
+						  ))
+					) AS exists`,
+					[targetId, recipientUserId]
+				)).rows[0]?.exists ?? false;
+			case 'participation_verification':
+				return (await this.pool.query<{ exists: boolean }>(
+					`SELECT EXISTS(
+						SELECT 1 FROM "Participation" p
+						WHERE p.participation_id=$1::bigint
+						  AND p.verified_by_user_id=$2
+					) AS exists`,
+					[targetId, recipientUserId]
+				)).rows[0]?.exists ?? false;
+		}
+	}
+
+	async markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null> {
+		const { rows } = await this.pool.query<{
+			delivery_id: string; notification_id: string; channel: 'email';
+			status: NotificationDeliveryView['status']; attempt_count: number;
+			last_error: string | null; sent_at: Date | null
+		}>(
+			`UPDATE "NotificationDelivery"
+			 SET status='sent', sent_at=CURRENT_TIMESTAMP, last_error=NULL
+			 WHERE notification_id=$1::bigint AND channel='email'
+			 RETURNING delivery_id::text, notification_id::text, channel, status,
+			           attempt_count, last_error, sent_at`,
+			[notificationId]
+		);
+		const row = rows[0];
+		return row ? {
+			deliveryId: row.delivery_id,
+			notificationId: row.notification_id,
+			channel: row.channel,
+			status: row.status,
+			attemptCount: row.attempt_count,
+			lastError: row.last_error,
+			sentAt: row.sent_at?.toISOString() ?? null
+		} : null;
+	}
 }

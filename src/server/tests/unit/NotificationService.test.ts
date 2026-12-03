@@ -106,3 +106,25 @@ test('email delivery exhausts after three retry attempts', async () => {
 	const exhausted = await service.retryEmail('STUDENT-1', '1');
 	assert.deepEqual(exhausted, { kind: 'delivery_exhausted' });
 });
+
+test('request and participation verification events queue for the intended actor', async () => {
+	const store = new NotificationFakeStore();
+	const service = new NotificationService(store);
+	assert.equal(await service.queueRequestEvent({
+		recipientUserId: 'STUDENT-1',
+		requestId: 'APPEAL-1',
+		eventKey: 'request_decision:APPEAL-1:STUDENT-1',
+		type: 'request_decision',
+		message: 'Your request was decided'
+	}), true);
+	assert.equal(await service.queueVerificationEvent({
+		managerUserId: 'MANAGER-1',
+		verificationId: 'PART-1',
+		eventKey: 'participation_verification_overdue:PART-1:MANAGER-1',
+		overdue: true,
+		message: 'Participation verification is overdue'
+	}), true);
+	assert.equal(store.items.length, 2);
+	assert.equal(await service.resolveTarget('STUDENT-1', 'request', 'APPEAL-1'), true);
+	assert.equal(await service.resolveTarget('MANAGER-1', 'participation_verification', 'PART-1'), true);
+});

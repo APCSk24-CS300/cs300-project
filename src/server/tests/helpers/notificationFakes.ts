@@ -9,6 +9,36 @@ import type {
 export class NotificationFakeStore implements NotificationStore {
 	items: NotificationView[] = [];
 
+	async resolveRecipients(input: {
+		activityId?: string;
+		includeConfirmed?: boolean;
+		includeWaitlisted?: boolean;
+		includeFollowers?: boolean;
+		requestOwnerId?: string;
+		managerUserId?: string;
+	}): Promise<string[]> {
+		const result = new Set<string>();
+		if (input.requestOwnerId) result.add(input.requestOwnerId);
+		if (input.managerUserId) result.add(input.managerUserId);
+		return [...result];
+	}
+
+	async resolveTarget(recipientUserId: string, _targetType: import('../../src/types/Notification.ts').NotificationTargetType, targetId: string): Promise<boolean> {
+		return this.items.some(item =>
+			item.recipientUserId === recipientUserId &&
+			(item.targetId === targetId || item.activityId === targetId)
+		);
+	}
+
+	async markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null> {
+		const item = this.items.find(value => value.notificationId === notificationId);
+		if (!item?.delivery) return null;
+		item.delivery.status = 'sent';
+		item.delivery.sentAt = new Date().toISOString();
+		item.delivery.lastError = null;
+		return item.delivery;
+	}
+
 	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
 		const owned = this.items.filter(item => item.recipientUserId === recipientUserId && (!unreadOnly || item.readAt === null));
 		const offset = (page - 1) * limit;

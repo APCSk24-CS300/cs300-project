@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { inputClasses } from "@/components/ui/TextInput";
@@ -17,7 +17,16 @@ type ChatComposerProps = {
 /** The question box. Enter sends, Shift + Enter adds a line; IME composition (Vietnamese input) is never cut off. */
 export function ChatComposer({ onSend, busy }: ChatComposerProps) {
   const [text, setText] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !busy && text.trim().length > 0;
+
+  // One line tall, the same height as the Send button; grows with the text up to the CSS max height, then scrolls.
+  useLayoutEffect(() => {
+    const box = textareaRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+  }, [text]);
 
   function submit() {
     if (!canSend) return;
@@ -45,16 +54,17 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
         className="flex-1"
       >
         <textarea
-          rows={2}
+          ref={textareaRef}
+          rows={1}
           value={text}
           maxLength={CHAT_LIMITS.maxMessageLength}
           placeholder={ASSISTANT_CONTENT.inputPlaceholder}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
-          className={cn(inputClasses, "h-auto resize-none py-3")}
+          className={cn(inputClasses, "max-h-40 resize-none py-2.5 leading-6")}
         />
       </FormField>
-      <Button type="submit" disabled={!canSend} isLoading={busy}>
+      <Button type="submit" size="lg" disabled={!canSend} isLoading={busy}>
         {busy ? ASSISTANT_CONTENT.sendingLabel : ASSISTANT_CONTENT.sendLabel}
       </Button>
     </form>

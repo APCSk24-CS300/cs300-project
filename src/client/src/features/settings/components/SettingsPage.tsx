@@ -4,12 +4,23 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
 import { FormPageSkeleton } from "@/components/ui/skeletons/PageSkeletons";
+import { useAuth } from "@/hooks/useAuth";
 import { usePreferences } from "../hooks/usePreferences";
 import type { Preferences } from "../preferences";
 import { updatePreferences } from "../store";
 import { AppearanceSection } from "./AppearanceSection";
+import { DateTimeSection } from "./DateTimeSection";
+import { PlannedSection } from "./PlannedSection";
+import { RestoreSection } from "./RestoreSection";
+import { SecuritySection } from "./SecuritySection";
 
-const SECTIONS = [{ id: "appearance", label: "Appearance" }];
+const SECTIONS = [
+  { id: "appearance", label: "Appearance" },
+  { id: "date-time", label: "Date and time" },
+  { id: "security", label: "Security" },
+  { id: "restore", label: "Restore defaults" },
+  { id: "planned", label: "Planned" },
+];
 
 const CONFIRMATION_MS = 4000;
 
@@ -19,6 +30,7 @@ const CONFIRMATION_MS = 4000;
  */
 export function SettingsPage() {
   const { ready, preferences, storageWorking } = usePreferences();
+  const { user } = useAuth();
   const [confirmation, setConfirmation] = useState<{ text: string; at: number } | null>(null);
 
   useEffect(() => {
@@ -60,6 +72,10 @@ export function SettingsPage() {
 
         <div className="flex max-w-3xl flex-col gap-6">
           <AppearanceSection preferences={preferences} onChange={change} />
+          <DateTimeSection preferences={preferences} onChange={change} />
+          {user ? <SecuritySection user={user} /> : null}
+          <RestoreSection onRestored={confirm} />
+          <PlannedSection />
         </div>
       </div>
 

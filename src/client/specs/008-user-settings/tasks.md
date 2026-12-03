@@ -11,7 +11,8 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 | 2026-12-04 | First task list. | D-014 to D-022 | all | 38fc0fb |
 | 2026-12-04 | Analysis round 1. | D-023, D-024 | T007, T015, T020 | 38fc0fb |
 | 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | c4e4db4 |
-| 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | pending |
+| 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | 50a307e |
+| 2026-12-04 | Phase C done; the planned-items component is `PlannedItem.tsx` with `PlannedSection.tsx`. | D-016, D-019 | T016 to T019 | pending |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -48,20 +49,20 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 
 **Independent test**: both format choices cannot be operated; week start Sunday survives a reload.
 
-- [ ] T016 [US3] Test and build the Date and time section (two "Coming soon" formats stating dd/MM/yyyy and 24-hour; week start group with its note) in `src/features/settings/components/DateTimeSection.tsx` (FR-009, FR-010)
+- [X] T016 [US3] Test and build the Date and time section (two "Coming soon" formats stating dd/MM/yyyy and 24-hour; week start group with its note) in `src/features/settings/components/DateTimeSection.tsx` (FR-009, FR-010)
 
 ## Phase 6: User Story 4 - Security and restore (P4, plan phase C)
 
 **Independent test**: follow the password shortcut; restore defaults, cancel once, confirm once.
 
-- [ ] T017 [US4] Test and build the read-only account, email and role and the shortcut to `/profile#change-password` in `src/features/settings/components/SecuritySection.tsx`; scroll to and focus that section in `src/features/profile/components/ProfilePage.tsx` (FR-018, FR-019)
-- [ ] T018 [US4] Test and build "Restore defaults" with the shared ConfirmDialog, removing only the settings record, in `src/features/settings/components/RestoreSection.tsx` (FR-020)
+- [X] T017 [US4] Test and build the read-only account, email and role and the shortcut to `/profile#change-password` in `src/features/settings/components/SecuritySection.tsx`; scroll to and focus that section in `src/features/profile/components/ProfilePage.tsx` (FR-018, FR-019)
+- [X] T018 [US4] Test and build "Restore defaults" with the shared ConfirmDialog, removing only the settings record, in `src/features/settings/components/RestoreSection.tsx` (FR-020)
 
 ## Phase 7: User Story 5 - Planned items (P5, plan phase C)
 
 **Independent test**: planned items are listed, take no focus and read as unavailable.
 
-- [ ] T019 [US5] Test and build the planned items with the shared ComingSoonBadge, announced as unavailable, in `src/features/settings/components/PlannedItem.tsx` (FR-021, FR-022)
+- [X] T019 [US5] Test and build the planned items with the shared ComingSoonBadge, announced as unavailable, in `src/features/settings/components/PlannedItem.tsx` (FR-021, FR-022)
 
 ## Phase 8: Verification and notes (plan phase D)
 

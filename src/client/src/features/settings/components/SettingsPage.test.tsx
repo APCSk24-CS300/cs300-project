@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
+import { getToken } from "@/libs/token-store";
 import { STORAGE_KEY } from "../preferences";
 import { resetPreferences } from "../store";
 import { setSystemTheme } from "../test-utils";
@@ -99,5 +100,75 @@ describe("SettingsPage: text size, motion and density (US2)", () => {
     expect(radio(/^text size/i, /^default/i)).toBeChecked();
     expect(radio(/^motion/i, /^follow system/i)).toBeChecked();
     expect(radio(/^density/i, /^comfortable/i)).toBeChecked();
+  });
+});
+
+describe("SettingsPage: date and time (US3)", () => {
+  it("shows both formats as unavailable, with nothing to operate (FR-009, FR-021)", () => {
+    setup();
+    const section = screen.getByRole("region", { name: "Date and time" });
+    expect(section).toHaveTextContent("In use: dd/MM/yyyy.");
+    expect(section).toHaveTextContent("In use: 24-hour.");
+    for (const name of ["Date format", "Time format"]) {
+      const item = within(section).getByText(name).closest("li")!;
+      expect(item).toHaveTextContent(/coming soon, unavailable/i);
+      expect(item.querySelectorAll("a, button, input, select, [tabindex]")).toHaveLength(0);
+    }
+  });
+
+  it("keeps the first day of week (FR-010)", async () => {
+    setup();
+    expect(radio(/^first day of week/i, /^monday/i)).toBeChecked();
+    await userEvent.click(radio(/^first day of week/i, /^sunday/i));
+    expect(stored().weekStart).toBe("sunday");
+    expect(screen.getByText(/no screen uses it yet/i)).toBeInTheDocument();
+  });
+});
+
+describe("SettingsPage: security and restore (US4)", () => {
+  it("shows the account and role read-only and links to the password form (FR-018, FR-019)", async () => {
+    setup("manager1@example.invalid");
+    const section = await screen.findByRole("region", { name: "Security" });
+    expect(section).toHaveTextContent("manager1@example.invalid");
+    expect(section).toHaveTextContent("Manager");
+    expect(section.querySelectorAll("input, select, textarea")).toHaveLength(0);
+    expect(within(section).getByRole("link", { name: "Change password" })).toHaveAttribute("href", "/profile#change-password");
+  });
+
+  it("restores nothing when cancelled and everything when confirmed (FR-020)", async () => {
+    const token = signInAs(ACCOUNTS[0]);
+    renderWithProviders(<SettingsPage />, { route: "/settings" });
+    await userEvent.click(radio(/^theme/i, /^dark/i));
+    await userEvent.click(radio(/^first day of week/i, /^sunday/i));
+
+    await userEvent.click(screen.getByRole("button", { name: "Restore defaults" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(stored()).toMatchObject({ theme: "dark", weekStart: "sunday" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Restore defaults" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(stored()).toBeNull();
+    expect(radio(/^theme/i, /^system/i)).toBeChecked();
+    expect(radio(/^first day of week/i, /^monday/i)).toBeChecked();
+    expect(screen.getByText("Default settings restored.")).toBeInTheDocument();
+    expect(getToken()).toBe(token);
+  });
+});
+
+describe("SettingsPage: planned items (US5)", () => {
+  it("lists them as unavailable, with nothing to focus (FR-021, FR-022)", async () => {
+    const { container } = setup();
+    const section = screen.getByRole("region", { name: "Planned" });
+    for (const name of ["Language", "Notifications", "Activity preferences", "AI Assistant history", "Active sessions"]) {
+      expect(within(section).getByText(name).closest("li")).toHaveTextContent(/coming soon, unavailable/i);
+    }
+    expect(section.querySelectorAll("a, button, input, select, [tabindex]")).toHaveLength(0);
+    await expectNoA11yViolations(container);
+  });
+
+  it("offers a link to every section (FR-004)", () => {
+    setup();
+    const links = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#appearance", "#date-time", "#security", "#restore", "#planned"]);
   });
 });

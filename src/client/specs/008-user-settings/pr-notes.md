@@ -39,3 +39,8 @@ The planning commits (specify and clarify, plan, tasks, analyze) change document
 |-------|--------|-----|-------|-------|-------|
 | A (theme) | pass | pass | pass | 1051 of 1052 | `RichTextEditor` "lists toggle from the Lists menu..." did not find the opened menu. Its file imports nothing this feature changed; alone it passed 5 of 5 as a single test, and the whole file passed 2 of 3 runs. A first run of this phase also failed on a type error and on the raw-HTML guard; both were fixed (D-025) |
 | B (text size, motion, density) | pass | pass | pass | 1062 of 1062 | 43 component files touched only to write pixel font sizes as rem (D-021) |
+| C (date and time, security, restore, planned) | pass | pass | pass | 1068 of 1069 | the `RichTextEditor` list-menu test again (D-027). Its file then failed once alone (28 of 29) and passed 6 of 6 further runs alone |
+
+### About the intermittent `RichTextEditor` test
+
+"lists toggle from the Lists menu, and the + menu adds a rule and a line break" fails now and then because the menu is not found after "Insert more". At the phase A run every file it imports was identical to the starting commit (`14b15fe`), so the intermittence is older than this feature. Since phase B three of those files differ from `14b15fe` only in font size units. The likely cause, not proven, is the editor's delayed `focus("end")` taking focus just after the menu opens. Worth a separate fix by its owner.

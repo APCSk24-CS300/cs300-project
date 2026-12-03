@@ -17,6 +17,8 @@ export const CHANGE_PASSWORD_PATH = "/change-password";
 export const UNIVERSITY_SERVICES_PATH = "/services";
 /** UC-03 "My profile", shared by every role (plan 006 O9). */
 export const PROFILE_PATH = "/profile";
+/** The "Change password" section of My profile, linked from Settings (specs/008-user-settings, FR-019). */
+export const CHANGE_PASSWORD_ANCHOR = "change-password";
 /** Personal Settings (specs/008-user-settings), shared by every role with the same rules as My profile. */
 export const SETTINGS_PATH = "/settings";
 const PROTECTED_SHARED_PATHS = [CHANGE_PASSWORD_PATH, "/forbidden", UNIVERSITY_SERVICES_PATH, PROFILE_PATH, SETTINGS_PATH];

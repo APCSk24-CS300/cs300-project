@@ -81,7 +81,7 @@
 
 - [X] T026 [P] [US2] Add server contract tests for `GET /calendar/export` in `src/server/tests/contract/calendar-export.test.ts`, covering content type, attachment headers, no-store, 401/403/503, and JSON-vs-file behavior.
 - [X] T027 [P] [US2] Add server export tests for separate VEVENTs, Confirmed-only eligibility, valid empty `.ics`, UTC `DTSTART`/`DTEND` timestamps preserving Vietnam-time instants, location/access details, and stale/cancelled exclusion in `src/server/tests/unit/CalendarExport.test.ts`.
-- [ ] T028 [P] [US2] Add client export tests for pending, downloaded, empty, cancellation, blocked download, and retry states in `src/client/src/features/calendar/components/calendar-export.test.tsx`.
+- [X] T028 [P] [US2] Add client export tests for pending, downloaded, empty, cancellation, blocked download, and retry states in `src/client/src/features/calendar/components/calendar-export.test.tsx`.
 
 ### Implementation for User Story 2
 

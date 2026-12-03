@@ -113,3 +113,9 @@ export const calendarExportStateFixtures = {
     message: "The calendar export could not be generated.",
   },
 } as const;
+
+export const calendarExportFailureFixture = {
+success: false,
+code: "UNKNOWN",
+message: "Simulated server error.",
+} as const;

@@ -18,6 +18,7 @@
  * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
+ * - calendar | calendar/export                           UC-15 / UC-16 (008)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
@@ -42,6 +43,8 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "calendar",
+  "calendar/export",
   "manager/organizations",
   "manager/faculties",
   "manager/categories",

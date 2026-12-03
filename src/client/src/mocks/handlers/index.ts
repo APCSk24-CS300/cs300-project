@@ -14,6 +14,7 @@ import { adminImportHandlers } from "@/mocks/handlers/admin-imports";
 import { adminRoleHandlers } from "@/mocks/handlers/admin-roles";
 import { adminUserWriteHandlers } from "@/mocks/handlers/admin-users-write";
 import { authHandlers } from "@/mocks/handlers/auth";
+import { calendarHandlers } from "@/mocks/handlers/calendar";
 import { activityDiscoveryHandlers } from "@/mocks/handlers/activity-discovery";
 import { hubHandlers } from "@/mocks/handlers/hub";
 import { profileHandlers } from "@/mocks/handlers/profile";
@@ -23,6 +24,7 @@ import { registrationHandlers } from "@/mocks/handlers/registrations";
 /** One handler set for the browser worker (mock mode) and Vitest (msw/node). */
 export const handlers = [
   ...authHandlers,
+  ...calendarHandlers,
   ...activityDiscoveryHandlers,
   ...profileHandlers,
   ...adminUserHandlers,

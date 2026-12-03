@@ -69,8 +69,8 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
 
   const back=backHref??(user?.role==="manager"?"/manager/activities":BACK);
   const header = (title: string, description?: string, badges?: ReactNode) => (
-    <div className="mb-7 border-b border-border pb-6">
-      <Button href={back} variant="white" size="sm" leftIcon={<ArrowLeftIcon className="size-4" />} className="mb-5 border border-border shadow-sm">
+    <div className="mb-8 border-b border-border pb-7">
+      <Button href={back} variant="activity" size="sm" leftIcon={<ArrowLeftIcon className="size-4" />} className="mb-6">
         {COPY.backLabel}
       </Button>
       {badges ? <div className="mb-3 flex flex-wrap items-center gap-2">{badges}</div> : null}
@@ -85,7 +85,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
     return (
       <>
         {header("Activity")}
-        <EmptyState title={COPY.notFoundTitle} description={COPY.notFoundDescription} action={<Button href={BACK}>{COPY.backLabel}</Button>} />
+        <EmptyState title={COPY.notFoundTitle} description={COPY.notFoundDescription} action={<Button href={BACK} variant="activity">{COPY.backLabel}</Button>} />
       </>
     );
   }
@@ -105,7 +105,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
     <>
       {header(activity.title, activity.organization, <>
         <Tag>{properCase(activity.category)}</Tag>
-        {activity.activityStatus && <Tag>{properCase(activity.activityStatus)}</Tag>}
+        {activity.activityStatus && activity.activityStatus !== "published" && <Tag>{properCase(activity.activityStatus)}</Tag>}
         <RegistrationStateBadge state={activity.registrationState} />
       </>)}
       {result ? (
@@ -134,7 +134,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
           ) : null}
         </Alert>
       ) : null}
-      <SurfaceCard className="mb-6 overflow-hidden border border-border">
+      <SurfaceCard className="mb-7 overflow-hidden border border-border">
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3">
           <div className="border-b border-border bg-guide-gradient-from px-5 py-5 sm:border-r lg:border-b-0">
             <dt className="text-xs font-bold text-primary-dark">Date and Time</dt>
@@ -151,11 +151,11 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
         </dl>
       </SurfaceCard>
       {activity.capacity !== null && <SurfaceCard className="mb-6 border border-border px-5 py-4"><div className="flex justify-between gap-3 text-sm font-semibold text-heading"><span>Places</span><span>{activity.confirmedCount} / {activity.capacity}{activity.waitlistEnabled ? ` · ${activity.waitlistCount} waiting` : ""}</span></div><progress className="mt-3 h-3 w-full overflow-hidden rounded-full accent-primary" value={activity.confirmedCount} max={Math.max(activity.capacity, 1)} aria-label="Places taken" /></SurfaceCard>}
-      <div className={user?.role === "student" ? "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]" : "grid gap-6"}>
-        <SurfaceCard className="order-2 flex min-w-0 flex-col gap-7 border border-border p-5 sm:p-7 lg:order-1">
+      <div className={user?.role === "student" ? "grid items-start gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]" : "grid gap-7"}>
+        <SurfaceCard className="order-2 flex min-w-0 flex-col gap-8 border border-border p-5 sm:p-8 lg:order-1">
           <section aria-labelledby="about-heading">
             <h2 id="about-heading" className="text-lg font-bold text-heading">About This Activity</h2>
-            <div className={descriptionExpanded ? "mt-3" : "mt-3 max-h-36 overflow-hidden"}><RichTextView doc={activity.descriptionDoc ?? textToDoc(activity.description ?? "More information will be announced soon.")} loadImage={(id)=>api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(id)}`)} /></div>
+            <div className={descriptionExpanded ? "mt-4 leading-7 tracking-normal" : "mt-4 max-h-36 overflow-hidden leading-7 tracking-normal"}><RichTextView doc={activity.descriptionDoc ?? textToDoc(activity.description ?? "More information will be announced soon.")} loadImage={(id)=>api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(id)}`)} /></div>
             {(activity.description?.length ?? 0) > 230 || (activity.descriptionDoc?.content.length ?? 0) > 2 || activity.descriptionDoc?.content.some(node=>node.type==='image') ? <button type="button" className="mt-2 font-semibold text-primary underline underline-offset-2" onClick={()=>setDescriptionExpanded(x=>!x)} aria-expanded={descriptionExpanded}>{descriptionExpanded ? "Show less" : "... Show more"}</button> : null}
             {activity.eligibilityNotes ? <p className="mt-3 text-sm leading-6 text-text-muted">{activity.eligibilityNotes}</p> : null}
           </section>
@@ -188,7 +188,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
             key={`${activity.id}-${activity.myRegistration?.id ?? "none"}-${activity.registrationState}`}
             activity={activity}
             service={service}
-            followAction={<Button variant={isFollowing ? "secondary" : "white"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow activity"}</Button>}
+            followAction={<Button variant={isFollowing ? "activitySelected" : "activity"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow activity"}</Button>}
             onChanged={(next) => {
               if (next) setResult(next);
               state.reload();
@@ -199,7 +199,7 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
             }}
           />}
           <div className={activity.activityStatus === "cancelled" ? "" : "mt-4"}>
-            {activity.activityStatus === "cancelled" && <Button variant={isFollowing ? "secondary" : "white"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow closed"}</Button>}
+            {activity.activityStatus === "cancelled" && <Button variant={isFollowing ? "activitySelected" : "activity"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? "Following" : "Follow closed"}</Button>}
             <p role="status" aria-live="polite" className="mt-2 text-sm text-text-muted">{followMessage}</p>
           </div>
         </SurfaceCard>}

@@ -59,5 +59,6 @@ npm run build
 
 - The focused client UC-15/UC-16 suite passed: CalendarView/export UI, real/mock services, MSW export handler, and backend path allowlist (33 tests).
 - The focused server UC-15/UC-16 suite passed: calendar read integration, export contract, generation, and source selection (8 tests).
+- `node --test --test-reporter=spec tests/performance/calendar-performance.test.ts` exercises the HTTP endpoints with 1,000 entries and 10 concurrent requests per endpoint, consuming each complete response body. The latest full-server-suite run measured p95 at 285.9 ms for `GET /calendar` and 296.8 ms for `GET /calendar/export`, below the 2-second threshold. Its source is an in-memory fixture, so this does not measure PostgreSQL latency.
 - The client production build and ESLint passed. The full client test suite reported 991 passing and 7 failing tests outside Calendar Management (Activity Discovery and SideNav). The full server suite reported 671 passing and 2 failing tests in `activityPublic.test.ts` (landing route returned 503).
 - Docker CLI and Compose are installed, but the real-mode smoke check could not start: `docker compose ps` could not connect to `dockerDesktopLinuxEngine` because the Docker daemon is not running. Start Docker Desktop and rerun the real-mode smoke steps above.

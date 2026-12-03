@@ -107,7 +107,7 @@
 - [X] T039 Run `npm run gen:api`, `npm test`, `npm run lint`, and `npm run build` in `src/client/`.
 - [X] T040 Run `npm test` and contract checks in `src/server/`.
 - [X] T041 Run the UC-15/UC-16 scenarios and real-mode Docker smoke check; record results in `src/specs/008-calendar-management/quickstart.md`.
-- [ ] T042 Add a repeatable performance test for `GET /calendar` and `GET /calendar/export` using 1,000 eligible sessions and 10 concurrent requests; measure end-to-end latency through complete response-body receipt and assert p95 is at most 2 seconds in a production-like test environment in `src/server/tests/performance/calendar-performance.test.ts`.
+- [X] T042 Add a repeatable performance test for `GET /calendar` and `GET /calendar/export` using 1,000 eligible sessions and 10 concurrent requests; measure end-to-end latency through complete response-body receipt and assert p95 is at most 2 seconds in a production-like test environment in `src/server/tests/performance/calendar-performance.test.ts`.
 
 ---
 

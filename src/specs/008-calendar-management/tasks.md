@@ -88,7 +88,7 @@
 - [X] T029 [P] [US2] Implement standards-valid iCalendar generation for `data-model.md` `ExportFile`, including BEGIN/END, UID, DTSTART/DTEND, SUMMARY, LOCATION, and zero-VEVENT empty output in `src/server/src/services/CalendarExportService.ts`.
 - [X] T030 [P] [US2] Implement latest-Confirmed-only repository selection for export in `src/server/src/repositories/CalendarRepository.ts`, excluding Waitlisted, Followed, Cancelled, unavailable, and stale entries.
 - [X] T031 [US2] Implement `GET /calendar/export` route/controller file response in `src/server/src/routes/CalendarRoute.ts` and `src/server/src/controllers/CalendarController.ts`, with no partial file on generation failure.
-- [ ] T032 [P] [US2] Implement export download handling and duplicate-request suppression in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/components/CalendarExportButton.tsx`.
+- [X] T032 [P] [US2] Implement export download handling and duplicate-request suppression in `src/client/src/features/calendar/services/calendar.service.ts` and `src/client/src/features/calendar/components/CalendarExportButton.tsx`.
 - [ ] T033 [US2] Integrate export feedback and blocked-download guidance into `src/client/src/features/calendar/components/CalendarView.tsx`.
 - [ ] T034 [US2] Add aligned MSW export bytes/headers and failure fixtures in `src/client/src/features/calendar/mocks/calendar.mock.ts`.
 

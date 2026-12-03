@@ -54,5 +54,5 @@ export interface CalendarErrorResponseDTO {
 export interface CalendarExportFile {
   blob: Blob;
   contentType: "text/calendar; charset=utf-8";
-  fileName: "myHCMUS-calendar.ics";
+  fileName: string;
 }

@@ -7,10 +7,12 @@ import { RealCalendarService } from "./calendar.service";
 vi.mock("@/libs/api-client", () => ({
   api: {
     get: vi.fn(),
+    request: vi.fn(),
   },
 }));
 
 const getMock = vi.mocked(api.get);
+const requestMock = vi.mocked(api.request);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,6 +40,28 @@ describe("RealCalendarService", () => {
     const error = new Error("Calendar unavailable");
     getMock.mockRejectedValueOnce(error);
     await expect(new RealCalendarService().getCalendar()).rejects.toBe(error);
+  });
+
+  it("downloads the iCalendar blob and suppresses duplicate in-flight exports", async () => {
+    const blob = new Blob(["BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"]);
+    requestMock.mockResolvedValueOnce({
+      data: blob,
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="myHCMUS-calendar.ics"',
+      }),
+    });
+    const service = new RealCalendarService();
+
+    const [first, second] = await Promise.all([service.exportCalendar(), service.exportCalendar()]);
+
+    expect(requestMock).toHaveBeenCalledOnce();
+    expect(requestMock).toHaveBeenCalledWith("/calendar/export", "GET", { responseType: "blob" });
+    expect(first).toMatchObject({
+      blob,
+      contentType: "text/calendar; charset=utf-8",
+      fileName: "myHCMUS-calendar.ics",
+    });
+    expect(second).toBe(first);
   });
 });
 

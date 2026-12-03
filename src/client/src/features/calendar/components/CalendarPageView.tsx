@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
-import { createCalendarService, type CalendarService } from "../services/calendar.service";
+import { calendarService, type CalendarService } from "../services/calendar.service";
 import type { CalendarView as CalendarData } from "../types";
 import { CalendarView, type CalendarDisplayView, type CalendarPeriodDirection, type CalendarState } from "./CalendarView";
 
 const TIMEZONE = "Asia/Ho_Chi_Minh";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const calendarService = createCalendarService();
 
 interface CalendarPeriod {
   startsAt: Date;

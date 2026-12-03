@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/libs/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 
 export interface Column<T> {
   key: string;
@@ -90,6 +91,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         <tbody>{body}</tbody>
       </table>
       {loading ? <span className="sr-only" role="status">Loading…</span> : null}
+      {loading ? <ProgressSignal /> : null}
     </div>
   );
 }

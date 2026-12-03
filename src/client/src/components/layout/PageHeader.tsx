@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "@/components/icons/NavIcons";
+import { LinkPending } from "@/components/ui/progress/LinkPending";
 
 type PageHeaderProps = {
   title: string;
@@ -22,6 +23,7 @@ export function PageHeader({ title, description, actions, backHref, backLabel = 
           >
             <ArrowLeftIcon className="size-4" />
             <span>{backLabel}</span>
+            <LinkPending />
           </Link>
         </div>
       ) : null}

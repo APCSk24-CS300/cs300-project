@@ -105,6 +105,7 @@ vi.mock("next/link", async () => {
   const React = await import("react");
 
   return {
+    useLinkStatus: () => ({ pending: false }),
     default: React.forwardRef<HTMLAnchorElement, Record<string, unknown>>(
       function MockLink(props, ref) {
         const rest = { ...props };

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordForm";
@@ -45,6 +46,7 @@ function ReadOnlyField({ label, value }: { label: string; value: string | null }
 function ProfileLoading() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-6">
+      <ProgressSignal />
       <SurfaceCard className="flex items-center gap-5 p-6 sm:p-8">
         <Skeleton className="size-20 rounded-full" />
         <div className="flex-1 space-y-3">

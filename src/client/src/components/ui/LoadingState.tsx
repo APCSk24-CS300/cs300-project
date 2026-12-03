@@ -1,5 +1,6 @@
 import { cn } from "@/libs/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 
 type LoadingStateProps = {
   variant?: "page" | "section";
@@ -20,6 +21,7 @@ export function LoadingState({ variant = "section", label = "Loading…", classN
       )}
     >
       <span className="sr-only">{label}</span>
+      <ProgressSignal />
       {variant === "page" ? (
         <div className="flex w-full max-w-md flex-col gap-3">
           <Skeleton className="h-8 w-1/2" />

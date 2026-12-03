@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
+import { RouteProgressBar } from "@/components/ui/progress/RouteProgressBar";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ROLE_LABEL } from "@/libs/roles";
@@ -53,6 +54,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-page">
+      <RouteProgressBar />
       <a
         href="#main"
         className="sr-only z-50 rounded-pill bg-surface px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4"

@@ -11,7 +11,7 @@ vi.mock("@/libs/downloadFile", () => ({
 
 const saveMock = vi.mocked(saveDownloadedFile);
 
-function renderButton(exportCalendar: () => Promise<ReturnType<typeof calendarExportFileFixture>>) {
+function renderButton(exportCalendar: (signal?: AbortSignal) => Promise<ReturnType<typeof calendarExportFileFixture>>) {
   const service = { exportCalendar };
   return render(<CalendarExportButton service={service} />);
 }
@@ -60,13 +60,22 @@ describe("CalendarExportButton", () => {
     expect(saveMock).toHaveBeenCalledOnce();
   });
 
-  it("treats a cancelled request as cancellation rather than an export failure", async () => {
+  it("cancels an in-flight export without saving a file", async () => {
     const user = userEvent.setup();
-    renderButton(vi.fn().mockRejectedValue(new DOMException("Aborted", "AbortError")));
+    const exportCalendar = vi.fn((signal?: AbortSignal) =>
+      new Promise<ReturnType<typeof calendarExportFileFixture>>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+    renderButton(exportCalendar);
 
     await user.click(screen.getByRole("button", { name: "Export calendar" }));
+    await user.click(screen.getByRole("button", { name: "Cancel export" }));
 
     expect(await screen.findByRole("button", { name: "Export calendar" })).toBeEnabled();
+    expect(await screen.findByRole("status")).toHaveTextContent("Calendar export cancelled.");
+    expect(exportCalendar.mock.calls[0]?.[0]?.aborted).toBe(true);
+    expect(saveMock).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

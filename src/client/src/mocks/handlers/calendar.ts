@@ -7,6 +7,23 @@ import { apiUrl } from "@/mocks/utils/shape";
 
 type CalendarOperation = Extract<OperationName, "getCalendar" | "exportCalendar">;
 
+function waitForExport(signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(true);
+    }, process.env.NODE_ENV === "test" ? 5 : 350);
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      resolve(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 function guarded(
   operation: CalendarOperation,
   resolver: Parameters<typeof withAuth>[0],
@@ -17,6 +34,9 @@ function guarded(
     }
     if (context.db.failures.includes(operation)) {
       return fail(503, "SERVICE_UNAVAILABLE", "Calendar data is temporarily unavailable.");
+    }
+    if (operation === "exportCalendar" && !(await waitForExport(info.request.signal))) {
+      return HttpResponse.error();
     }
     return resolver(info, context);
   }, { requireRole: "student" });

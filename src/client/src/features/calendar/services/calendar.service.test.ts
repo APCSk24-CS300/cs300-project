@@ -66,6 +66,23 @@ describe("RealCalendarService", () => {
     expect(second).toBe(first);
   });
 
+  it("passes the cancellation signal to the shared API request", async () => {
+    const controller = new AbortController();
+    requestMock.mockResolvedValueOnce({
+      data: new Blob(["BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"]),
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="myHCMUS-calendar.ics"',
+      }),
+    });
+
+    await new RealCalendarService().exportCalendar(controller.signal);
+
+    expect(requestMock).toHaveBeenCalledWith("/calendar/export", "GET", {
+      responseType: "blob",
+      signal: controller.signal,
+    });
+  });
+
   it("keeps real and mock export files aligned with the OpenAPI download contract", async () => {
     requestMock.mockResolvedValueOnce({
       data: new Blob([CALENDAR_ICS_FIXTURE], { type: "text/calendar; charset=utf-8" }),

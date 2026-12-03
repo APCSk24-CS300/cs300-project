@@ -5,7 +5,7 @@ import type { CalendarExportFile, CalendarView, CalendarViewResponseDTO } from "
 
 export interface CalendarService {
   getCalendar(signal?: AbortSignal): Promise<CalendarView>;
-  exportCalendar(): Promise<CalendarExportFile>;
+  exportCalendar(signal?: AbortSignal): Promise<CalendarExportFile>;
 }
 
 export class RealCalendarService implements CalendarService {
@@ -18,17 +18,20 @@ export class RealCalendarService implements CalendarService {
     return mapCalendarView(response.data);
   }
 
-  exportCalendar(): Promise<CalendarExportFile> {
+  exportCalendar(signal?: AbortSignal): Promise<CalendarExportFile> {
     if (!this.exportInFlight) {
-      this.exportInFlight = this.requestExport().finally(() => {
+      this.exportInFlight = this.requestExport(signal).finally(() => {
         this.exportInFlight = null;
       });
     }
     return this.exportInFlight;
   }
 
-  private async requestExport(): Promise<CalendarExportFile> {
-    const response = await api.request<Blob>("/calendar/export", "GET", { responseType: "blob" });
+  private async requestExport(signal?: AbortSignal): Promise<CalendarExportFile> {
+    const response = await api.request<Blob>("/calendar/export", "GET", {
+      responseType: "blob",
+      ...(signal ? { signal } : {}),
+    });
     return {
       blob: response.data,
       contentType: "text/calendar; charset=utf-8",

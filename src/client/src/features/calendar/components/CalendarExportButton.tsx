@@ -41,9 +41,12 @@ export function CalendarExportButton({
   const [failed, setFailed] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const pendingRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   async function run(): Promise<void> {
     if (pendingRef.current) return;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     pendingRef.current = true;
     setPending(true);
     setFailed(null);
@@ -52,7 +55,7 @@ export function CalendarExportButton({
     try {
       let file: CalendarExportFile;
       try {
-        file = await service.exportCalendar();
+        file = await service.exportCalendar(controller.signal);
       } catch (error) {
         if (!isAbortError(error)) setFailed(exportFailureMessage(error));
         return;
@@ -60,6 +63,7 @@ export function CalendarExportButton({
 
       try {
         const hasEvents = (await readBlobText(file.blob)).includes("BEGIN:VEVENT");
+        if (controller.signal.aborted) return;
         const fileName = saveDownloadedFile(
           {
             data: file.blob,
@@ -74,9 +78,15 @@ export function CalendarExportButton({
         setFailed("The browser blocked the calendar download.");
       }
     } finally {
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
       pendingRef.current = false;
       setPending(false);
     }
+  }
+
+  function cancel(): void {
+    abortControllerRef.current?.abort();
+    setDone("Calendar export cancelled.");
   }
 
   return (
@@ -90,6 +100,11 @@ export function CalendarExportButton({
       >
         {pending ? "Preparing calendar…" : "Export calendar"}
       </Button>
+      {pending ? (
+        <Button type="button" variant="outline" onClick={cancel}>
+          Cancel export
+        </Button>
+      ) : null}
       {done ? <p role="status" className="text-sm font-medium text-success">{done}</p> : null}
       {failed ? (
         <Alert variant="error">

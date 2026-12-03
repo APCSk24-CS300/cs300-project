@@ -96,4 +96,14 @@ describe("Calendar MSW handlers", () => {
     expect(await file.blob.text()).toBe(CALENDAR_ICS_FIXTURE);
     expect(file.fileName).toBe("myHCMUS-calendar.ics");
   });
+
+  it("aborts the mock export delay when the shared request is cancelled", async () => {
+    setTokenProvider(studentToken);
+    const controller = new AbortController();
+    const pending = new RealCalendarService().exportCalendar(controller.signal);
+
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
 });

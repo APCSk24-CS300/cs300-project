@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.6.0
-  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
+  version: 1.7.0
+  description: 'FE-oriented API contract for Profile Management (UC-03), University Services Hub (UC-07), System Administration (UC-29, UC-30, UC-31), manager Activity Management (UC-18, UC-19, UC-20, added in 1.5.0), and student Calendar Management (UC-15, UC-16, added in 1.7.0).
 
 
     Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant organization, activity, or request assignment.
@@ -25,7 +25,7 @@ info:
     - Training-score awards, adjustments, appeals and student score views belong to the Participation/Training-Score and Requests contracts, not to this file.
 
 
-    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), and the AI Student Assistant (UC-06).'
+    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).'
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
@@ -70,6 +70,8 @@ tags:
   description: Find visible activities and follow them (UC-04/UC-05).
 - name: Activity Registration
   description: Register for activities, waiting lists, cancellation and registration status (UC-10..UC-13); Activity Managers manage registrations of assigned activities (UC-14). Rule failures are 409 with a machine code in the error details (see API-GAP-REG-01).
+- name: Calendar
+  description: Read and export the current student's activity calendar (UC-15/UC-16).
 - name: AI Student Assistant
   description: Chat with the AI Student Assistant (UC-06). Implementation notes in openapi-changes.md API-GAP-AI-01.
 security:
@@ -3278,6 +3280,83 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /calendar:
+    get:
+      tags:
+      - Calendar
+      summary: Get my activity calendar
+      description: Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries.
+      operationId: getMyCalendar
+      responses:
+        '200':
+          description: Calendar entries retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/CalendarView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Calendar source data is temporarily unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /calendar/export:
+    get:
+      tags:
+      - Calendar
+      summary: Export my activity calendar
+      description: Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file.
+      operationId: exportMyCalendar
+      responses:
+        '200':
+          description: iCalendar file generated.
+          headers:
+            Content-Disposition:
+              description: Download filename.
+              required: true
+              schema:
+                type: string
+                example: attachment; filename="myHCMUS-calendar.ics"
+            Cache-Control:
+              description: Prevents caching of the personal calendar export.
+              required: true
+              schema:
+                type: string
+                example: no-store
+            X-Content-Type-Options:
+              description: Prevents MIME-type sniffing.
+              required: true
+              schema:
+                type: string
+                example: nosniff
+          content:
+            'text/calendar; charset=utf-8':
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Calendar source data is unavailable or export generation failed; no partial file is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /registrations/me:
     get:
       tags:
@@ -6539,6 +6618,75 @@ components:
           type: boolean
         acknowledgeConflicts:
           type: boolean
+    CalendarEntry:
+      type: object
+      required:
+      - id
+      - activityId
+      - activityTitle
+      - status
+      - entryType
+      - startsAt
+      - endsAt
+      - location
+      - accessMode
+      - accessLink
+      - conflict
+      properties:
+        id:
+          type: string
+          description: Stable identity derived from the registration/session or follow/activity schedule.
+        activityId:
+          type: string
+        activityTitle:
+          type: string
+        status:
+          type: string
+          enum:
+          - Confirmed
+          - Waitlisted
+          - Followed
+        entryType:
+          type: string
+          enum:
+          - SelectedSession
+          - ParticipationWindow
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+          nullable: true
+        accessMode:
+          type: string
+          nullable: true
+          enum:
+          - online
+          - offline
+          - hybrid
+        accessLink:
+          type: string
+          nullable: true
+        conflict:
+          type: boolean
+          description: True only when this Confirmed entry overlaps another Confirmed entry.
+    CalendarView:
+      type: object
+      required:
+      - timezone
+      - entries
+      properties:
+        timezone:
+          type: string
+          description: IANA time zone used to display the calendar.
+          example: Asia/Ho_Chi_Minh
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarEntry'
     MyRegistration:
       type: object
       required:

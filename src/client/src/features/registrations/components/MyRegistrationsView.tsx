@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { RegistrationStatusBadge } from "@/features/registrations/components/RegistrationBadges";
 import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
@@ -119,6 +120,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
     content = (
       <div role="status" aria-busy="true" className="flex flex-col gap-3">
         <span className="sr-only">Loading your registrations…</span>
+        <ProgressSignal />
         {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} className="h-32 w-full rounded-card" />
         ))}

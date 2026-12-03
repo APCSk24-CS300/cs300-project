@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Tag } from "@/components/ui/Tag";
 import { RegistrationStateBadge, RegistrationStatusBadge } from "@/features/registrations/components/RegistrationBadges";
@@ -81,6 +82,7 @@ function ListSkeleton() {
   return (
     <div role="status" aria-busy="true" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <span className="sr-only">Loading activities…</span>
+      <ProgressSignal />
       {Array.from({ length: 6 }, (_, i) => (
         <Skeleton key={i} className="h-64 w-full rounded-card" />
       ))}

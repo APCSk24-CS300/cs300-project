@@ -166,3 +166,77 @@ export function FormPageSkeleton({ fields = 3 }: { fields?: number }) {
     </PageFrame>
   );
 }
+
+export function DetailPageSkeleton() {
+  return (
+    <PageFrame label="Loading details">
+      <HeaderBlock />
+      <div className="flex gap-3 border-b border-divider pb-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-6 w-24" />
+        ))}
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+        <Card className="flex flex-col gap-4 p-6">
+          <Skeleton className="h-6 w-1/2" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="mt-2 h-40" />
+        </Card>
+        <Card className="flex flex-col gap-4 p-6">
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-11 rounded-pill" />
+        </Card>
+      </div>
+    </PageFrame>
+  );
+}
+
+export function CardGridPageSkeleton({ filters = false }: { filters?: boolean }) {
+  return (
+    <PageFrame label="Loading cards">
+      <HeaderBlock />
+      {filters ? <Skeleton className="h-28 rounded-card" /> : null}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-64 rounded-card" />
+        ))}
+      </div>
+    </PageFrame>
+  );
+}
+
+export function ReportsPageSkeleton() {
+  return (
+    <PageFrame label="Loading reports">
+      <HeaderBlock />
+      <Card className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-12 rounded-2xl" />
+        ))}
+      </Card>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-24 rounded-2xl" />
+        ))}
+      </div>
+      <Skeleton className="h-64 rounded-2xl" />
+    </PageFrame>
+  );
+}
+
+export function ChatPageSkeleton() {
+  return (
+    <PageFrame label="Loading the assistant">
+      <HeaderBlock />
+      <Card className="flex flex-col gap-4 p-4 sm:p-6">
+        <Skeleton className="h-16 w-3/5 rounded-2xl" />
+        <Skeleton className="ml-auto h-12 w-2/5 rounded-2xl" />
+        <Skeleton className="h-24 w-3/4 rounded-2xl" />
+        <Skeleton className="mt-8 h-14 rounded-2xl" />
+      </Card>
+    </PageFrame>
+  );
+}

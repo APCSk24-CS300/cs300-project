@@ -8,6 +8,8 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { FormField } from '@/components/ui/FormField';
 import { Select } from '@/components/ui/Select';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { ProgressSignal } from '@/components/ui/progress/ProgressSignal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Tag } from '@/components/ui/Tag';
 import { registrationService } from '@/features/registrations/services/registration.service';
@@ -52,7 +54,7 @@ export function ActivityDiscoveryView(){
  </form>
  {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">Active filters: {Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${key}: ${value}`).join(" · ")}</p>}
  <p aria-live="polite" role="status" className="text-sm text-text-muted">{message||`${items.length} activities`}</p>
- {status==='loading'&&<div aria-busy="true" className="h-48 animate-pulse rounded-card bg-surface-muted" />}
+ {status==='loading'&&<div aria-busy="true" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-64 rounded-card" />)}</div>}
  {status==='error'&&<ErrorState title="Activities could not be loaded" description={message} onRetry={()=>{setStatus('loading');setRevision(n=>n+1);}} />}
  {status==='ready'&&items.length===0&&<EmptyState title="No activities match" description="Try other filters or clear them." action={<Button variant="secondary" onClick={reset}>Clear filters</Button>} />}
  {status==='ready'&&items.length>0&&<ul aria-label="Activities" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map(item=><li key={item.id}><SurfaceCard className="flex h-full min-w-0 flex-col gap-4 p-5">

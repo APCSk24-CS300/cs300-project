@@ -18,6 +18,8 @@ export function AppearanceSection({ preferences, onChange }: SectionProps) {
         labels={{
           light: { label: "Light" },
           dark: { label: "Dark" },
+          blossom: { label: "Blossom", description: "Soft pastel pink." },
+          mint: { label: "Mint", description: "Soft pastel green." },
           system: { label: "System", description: "Follows your device." },
         }}
       />

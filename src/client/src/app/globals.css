@@ -197,6 +197,67 @@
   --color-rich-purple: #d6aaff;
 }
 
+/* Pastel themes: light surfaces tinted, with a deeper shade of the same hue under white text. */
+:root[data-theme="blossom"] {
+  --background: #fffafc;
+  --foreground: #432238;
+  --color-primary: #9d3a6e;
+  --color-primary-dark: #7e2c57;
+  --color-primary-navy: #58203f;
+  --color-primary-bright: #c4608f;
+  --color-text: #432238;
+  --color-text-muted: #6e4a5e;
+  --color-heading: #3d1830;
+  --color-placeholder: #7a586b;
+  --color-page: #fdeef5;
+  --color-surface: #fffafc;
+  --color-surface-muted: #fbe6f0;
+  --color-divider: #f4d6e4;
+  --color-border-subtle: #ecc6da;
+  --color-border: #a8798f;
+  --color-border-strong: #8a5b72;
+  --color-info: #9d3a6e;
+  --color-info-surface: #fce3ef;
+  --color-neutral-status: #6e4a5e;
+  --color-hover-tint: rgb(157 58 110 / 0.08);
+  --color-skeleton: #f6dfea;
+  --color-skeleton-highlight: #fdf1f7;
+  --color-guide-gradient-from: #fffafc;
+  --color-guide-gradient-to: #fde2ef;
+  --color-auth-overlay-from: rgb(88 32 63 / 0.86);
+  --color-auth-overlay-to: rgb(157 58 110 / 0.74);
+}
+
+:root[data-theme="mint"] {
+  --background: #fbfffd;
+  --foreground: #17382f;
+  --color-primary: #1d6b5c;
+  --color-primary-dark: #145246;
+  --color-primary-navy: #0e3b33;
+  --color-primary-bright: #3a9784;
+  --color-text: #17382f;
+  --color-text-muted: #416156;
+  --color-heading: #0f2f27;
+  --color-placeholder: #527166;
+  --color-page: #ecf8f2;
+  --color-surface: #fbfffd;
+  --color-surface-muted: #e1f3ea;
+  --color-divider: #cfe9dc;
+  --color-border-subtle: #bde0d0;
+  --color-border: #679583;
+  --color-border-strong: #4f7a69;
+  --color-info: #1d6b5c;
+  --color-info-surface: #d9f1e6;
+  --color-neutral-status: #416156;
+  --color-hover-tint: rgb(29 107 92 / 0.08);
+  --color-skeleton: #d9ede4;
+  --color-skeleton-highlight: #eefaf5;
+  --color-guide-gradient-from: #fbfffd;
+  --color-guide-gradient-to: #dcf3e9;
+  --color-auth-overlay-from: rgb(14 59 51 / 0.86);
+  --color-auth-overlay-to: rgb(29 107 92 / 0.74);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

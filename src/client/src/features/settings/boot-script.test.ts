@@ -27,6 +27,8 @@ describe("before-paint script (FR-014, FR-015)", () => {
     "null",
     "[]",
     '{"theme":"dark"}',
+    '{"theme":"blossom"}',
+    '{"theme":"mint","density":"compact"}',
     '{"theme":"light","textSize":"large","motion":"reduce","density":"compact"}',
     '{"theme":"neon","textSize":"small","motion":false}',
   ];

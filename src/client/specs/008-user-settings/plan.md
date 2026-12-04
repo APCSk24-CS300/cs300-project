@@ -11,7 +11,9 @@
 | 2026-12-04 | First plan. | D-014 to D-022 | all | a11e981 |
 | 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | a11e981 |
 | 2026-12-04 | Phase A: the before-paint script became a static file; test gate uses 4 workers. | D-025 to D-027 | Design 2, Source Code | c4e4db4 |
-| 2026-12-04 | Phase D: fixes from the browser checks (small tables in compact, dark footer shade, page titles, sign-in logo plate). | D-028, D-029 | none | this commit |
+| 2026-12-04 | Phase D: fixes from the browser checks (small tables in compact, dark footer shade, page titles, sign-in logo plate). | D-028, D-029 | none | fb8aea4 |
+| 2026-12-04 | Side navigation entry and gear icon. | D-030 | Design 8 | pending |
+| 2026-12-04 | Two pastel themes as further token sets. | D-031 | Design 3 | pending |
 
 ## Summary
 
@@ -53,12 +55,12 @@ See [research.md](research.md) for the choices and [data-model.md](data-model.md
 
 1. **Preference core** (`src/features/settings/`): types and defaults, a tolerant parser, a store with `useSyncExternalStore` (cross-tab `storage` event, in-memory fallback), and `applyPreferences` which sets the `<html>` attributes.
 2. **Before first paint**: `public/settings-boot.js` repeats the preference rules (D-025); `app/layout.tsx` loads it as a blocking script in `<head>` and marks `<html suppressHydrationWarning>`. `PreferencesSync`, mounted once in the root layout, keeps attributes current (system theme changes, other tabs).
-3. **Dark theme**: `:root[data-theme="dark"]` overrides the color tokens in `globals.css`. Blue and red are both fills (under white text) and text; text utilities get their own tokens (`--text-color-primary`, `--text-color-primary-dark`, `--text-color-danger`) so fills stay dark enough and text light enough. Border utilities for blue follow the text shade.
+3. **Themes** (Blossom and Mint override the same tokens, D-031). **Dark theme**: `:root[data-theme="dark"]` overrides the color tokens in `globals.css`. Blue and red are both fills (under white text) and text; text utilities get their own tokens (`--text-color-primary`, `--text-color-primary-dark`, `--text-color-danger`) so fills stay dark enough and text light enough. Border utilities for blue follow the text shade.
 4. **Text size**: root font size 93.75% or 112.5%. Pixel font sizes (`text-[15px]`) become the same value in rem, so they follow it; nothing changes at Default.
 5. **Motion**: `data-motion="reduce"` gets the same rules as the system's reduced-motion block; the `motion-reduce:` variant, `useReducedMotion` and `libs/scroll.ts` honor it too.
 6. **Density**: one CSS rule on `data-density="compact"` tightens the cells of every table.
 7. **Page**: `/settings` with `loading.tsx`; side section links from the `lg` breakpoint, stacked sections below it.
-8. **Entry and access**: account menu item; `/settings` added to the shared protected paths; My profile scrolls to its password section when asked by the address.
+8. **Entry and access**: account menu item; last item of each role's side navigation (D-030); `/settings` added to the shared protected paths; My profile scrolls to its password section when asked by the address.
 
 ## Project Structure
 

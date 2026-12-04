@@ -5,7 +5,7 @@
  */
 (function () {
   var options = {
-    theme: ["light", "dark", "system"],
+    theme: ["light", "dark", "blossom", "mint", "system"],
     textSize: ["small", "default", "large"],
     motion: ["system", "reduce"],
     density: ["comfortable", "compact"],

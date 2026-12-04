@@ -61,6 +61,8 @@ The planning commits (specify and clarify, plan, tasks, analyze) change document
 | Change password shortcut | opens `/profile#change-password` with that section focused and in view |
 | Console errors | none in the final runs; one service worker update error on `/login` appeared once in the first scan |
 
+Blossom and Mint (D-031): 74 page loads. Reported: the exempt wordmark, and the white label of the current side-navigation item, where the scanner cannot see the gradient highlight behind the text (checked on screenshots: white on the deep theme color).
+
 Not scanned: dialogs and tabs inside detail pages, import wizard steps after file selection, editor pop-ups, and the registration detail (no link in the mock list).
 
 ## Manual checks left for you
@@ -75,6 +77,7 @@ None. No server, database, migration or contract change.
 
 | Area | Files | Change |
 |------|-------|--------|
+| Side navigation and dashboard | `libs/navigation.ts`, `features/dashboard/components/RoleDashboard.tsx` | "Settings" last in each role's list; left out of shortcuts (D-030) |
 | Account menu | `components/layout/AccountMenu.tsx`, `components/icons/NavIcons.tsx` | "Settings" item and icon |
 | Root layout | `app/layout.tsx` | before-paint script, preference sync, default page title, `suppressHydrationWarning` |
 | Route guards | `libs/route-access.ts` (`proxy.ts` itself unchanged) | `/settings` protected for every role; password section anchor |

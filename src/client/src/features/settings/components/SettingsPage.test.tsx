@@ -48,6 +48,13 @@ describe("SettingsPage: access and theme (US1)", () => {
     expect(screen.getByText("Theme set to Dark.").closest('[role="status"]')).not.toBeNull();
   });
 
+  it.each(["Blossom", "Mint"])("applies the pastel theme %s at once", async (name) => {
+    setup();
+    await userEvent.click(radio(/^theme/i, new RegExp(`^${name}`, "i")));
+    expect(document.documentElement.dataset.theme).toBe(name.toLowerCase());
+    expect(stored().theme).toBe(name.toLowerCase());
+  });
+
   it("removes the confirmation after a moment", () => {
     vi.useFakeTimers();
     setup();

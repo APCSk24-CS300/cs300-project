@@ -4,7 +4,7 @@ export const STORAGE_KEY = "myhcmus.settings";
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export const OPTIONS = {
-  theme: ["light", "dark", "system"],
+  theme: ["light", "dark", "blossom", "mint", "system"],
   textSize: ["small", "default", "large"],
   motion: ["system", "reduce"],
   density: ["comfortable", "compact"],

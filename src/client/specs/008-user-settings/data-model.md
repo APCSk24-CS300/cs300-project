@@ -4,7 +4,7 @@ No database entity. One record per browser.
 
 | Field | Values | Default |
 |-------|--------|---------|
-| `theme` | `light`, `dark`, `system` | `system` |
+| `theme` | `light`, `dark`, `blossom`, `mint`, `system` | `system` |
 | `textSize` | `small`, `default`, `large` | `default` |
 | `motion` | `system`, `reduce` | `system` |
 | `density` | `comfortable`, `compact` | `comfortable` |

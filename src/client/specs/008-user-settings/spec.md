@@ -18,7 +18,9 @@
 | 2026-12-04 | Clarification session: recorded the answers listed under Clarifications. | D-009 to D-013 | spec.md (Clarifications, User Stories 2 to 5, Edge Cases, FR-008, FR-009, FR-012, FR-019, FR-021, Key Entities, SC-008, SC-009, Assumptions, Documentation gaps), decisions.md, docs-changes.md | No plan or tasks yet | e59bd74 |
 | 2026-12-04 | Autonomous clarification: six smaller questions decided without the user. | D-014 to D-019 | spec.md (Clarifications), decisions.md | Planned in plan.md | e59bd74 |
 | 2026-12-04 | Analysis round 1: made SC-003, SC-006 and SC-008 testable. | D-023, D-024 | spec.md (SC-003, SC-006, SC-008), tasks.md, plan.md, decisions.md, pr-notes.md | T007, T015, T020 reworded | e59bd74 |
-| 2026-12-04 | Phase D: SC-006 names the wordmark exemption. | D-028 | spec.md (SC-006) | T020 | this commit |
+| 2026-12-04 | Phase D: SC-006 names the wordmark exemption. | D-028 | spec.md (SC-006) | T020 | fb8aea4 |
+| 2026-12-04 | Requested by the user: Settings is also the last item of the side navigation; its icon is a gear. | D-030 | spec.md (FR-001) | T027 | pending |
+| 2026-12-04 | Requested by the user: two pastel themes, Blossom and Mint. | D-031 | spec.md (FR-005, FR-023) | T028 | pending |
 
 ## Clarifications
 
@@ -142,14 +144,14 @@ A user sees which preferences are planned but not yet available.
 
 **Access and layout**
 
-- **FR-001**: The account menu MUST offer "Settings" between "My profile" and "Log out" for every signed-in role.
+- **FR-001**: The account menu MUST offer "Settings" between "My profile" and "Log out" for every signed-in role, and the side navigation of every role MUST end with "Settings" (it is not repeated among the dashboard shortcuts).
 - **FR-002**: The Settings page MUST follow the same access rules as My profile: no session leads to sign-in (returning to Settings afterwards), and a pending password change leads to the change-password page.
 - **FR-003**: Every role MUST see the same Settings content; only the account and role information differs.
 - **FR-004**: The page MUST be organized into sections (Appearance, Date and time, Security, Restore defaults, and the planned items), with section navigation at the side on wide screens and stacked sections on narrow screens, usable from 360 px to 1920 px.
 
 **Settings and behavior**
 
-- **FR-005**: Users MUST be able to set Theme to Light, Dark or System; System MUST follow the operating system, including changes while the app is open.
+- **FR-005**: Users MUST be able to set Theme to Light, Dark, Blossom (pastel pink), Mint (pastel green) or System; System MUST follow the operating system, including changes while the app is open.
 - **FR-006**: Users MUST be able to set Text size to Small, Default or Large, applied to the whole app.
 - **FR-007**: Users MUST be able to set Motion to "Follow system" or "Reduce motion always"; when motion is reduced, non-essential animation MUST be disabled while progress and state changes remain perceivable.
 - **FR-008**: Users MUST be able to set Density to Comfortable or Compact, changing the row spacing of every data table (activities, registrations, accounts, audit logs, reports and any other) without hiding content or removing actions. Cards, forms, menus and navigation MUST NOT change.
@@ -179,7 +181,7 @@ A user sees which preferences are planned but not yet available.
 **Accessibility**
 
 - **FR-022**: Every control MUST be usable by keyboard, have a visible focus indicator, a text label, and belong to a named group.
-- **FR-023**: Both the light and the dark appearance MUST meet WCAG AA contrast on every screen of the app, at all text sizes and densities.
+- **FR-023**: Every theme MUST meet WCAG AA contrast on every screen of the app, at all text sizes and densities.
 
 ### Screen states
 
@@ -201,7 +203,7 @@ A user sees which preferences are planned but not yet available.
 - **SC-003**: Across 20 consecutive loads of public and signed-in pages with a stored theme that differs from the operating system's, no load shows the other theme first; in particular the stored theme is already in place when the page body begins to be built.
 - **SC-004**: 100% of settings keep their value after reload and after sign-out and sign-in on the same browser.
 - **SC-005**: With any stored value replaced by invalid data, every page still opens with no visible error.
-- **SC-006**: The public pages, every page reachable from each role's side navigation, My profile and Settings have no automated accessibility violation of serious or critical impact, including WCAG AA contrast, in both themes (the myHCMUS wordmark, a logotype that WCAG 1.4.3 exempts, is not counted); the Settings page can be completed with the keyboard alone.
+- **SC-006**: The public pages, every page reachable from each role's side navigation, My profile and Settings have no automated accessibility violation of serious or critical impact, including WCAG AA contrast, in every theme (the myHCMUS wordmark, a logotype that WCAG 1.4.3 exempts, is not counted); the Settings page can be completed with the keyboard alone.
 - **SC-007**: With Large text, no page between 360 px and 1920 px loses content or actions.
 - **SC-008**: With Compact density, a data table whose rows are one line of text or badges shows at least 25% more rows in the same height than with Comfortable. Rows that hold buttons shrink only as far as those buttons, which keep their size.
 - **SC-009**: Whatever is chosen on Settings, 100% of dates and times keep the format they had before this feature.

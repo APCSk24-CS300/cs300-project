@@ -15,7 +15,7 @@ export interface NavItem {
  * Role navigation (spec FR-024, user-flow.md §1.5; its second list is the manager's).
  * University Links (`/services`, UC-07) is shared by every role; the administrator manages the
  * links on that same page (BR-ADM-01), so there is no separate Service Links item. Profile (`/profile`, UC-03) is shared by every
- * role too (plan 006). docs-changes DOC-11.
+ * role too (plan 006). docs-changes DOC-11. Settings closes every list (specs/008-user-settings, D-030).
  * Only destinations built in this phase are `available`; switching an item on later
  * is a one-line change here (FR-024, FR-024a).
  */
@@ -29,6 +29,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   manager: [
     { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
@@ -39,6 +40,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   administrator: [
     { id: "dashboard", label: "Dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
@@ -50,6 +52,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "audit", label: "Audit Logs", href: "/admin/audit-logs", status: "available", ucId: "UC-29" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
 };
 

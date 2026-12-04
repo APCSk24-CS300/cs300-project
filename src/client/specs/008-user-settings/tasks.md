@@ -13,7 +13,9 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 | 2026-12-04 | Phase A done; script location changed. | D-025 to D-027 | T002 to T011 | c4e4db4 |
 | 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | 50a307e |
 | 2026-12-04 | Phase C done; the planned-items component is `PlannedItem.tsx` with `PlannedSection.tsx`. | D-016, D-019 | T016 to T019 | b222f68 |
-| 2026-12-04 | Phase D: automated checks done; manual checks marked BLOCKED, T026 added. | D-028, D-029 | T020 to T026 | this commit |
+| 2026-12-04 | Phase D: automated checks done; manual checks marked BLOCKED, T026 added. | D-028, D-029 | T020 to T026 | fb8aea4 |
+| 2026-12-04 | Added T027. | D-030 | T027 | pending |
+| 2026-12-04 | Added T028. | D-031 | T028 | pending |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -74,6 +76,8 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 - [ ] T024 **BLOCKED** (needs a person): reduced motion and screen reader. Steps: choose "Reduce motion always", navigate between pages and open dialogs, menu and drawer; then turn on the system setting with "Follow system"; with NVDA or Narrator read the planned items and change one setting
 - [ ] T025 **BLOCKED** (needs a person): Firefox. Steps: repeat quickstart.md steps 1 to 6 in current Firefox
 - [ ] T026 **BLOCKED** (needs a person): end-to-end in real mode, not run in this session. Steps: from `src/`, `docker compose up --build`, run the client with `NEXT_PUBLIC_API_MODE=real`, sign in with a seeded account, open Settings, follow "Change password", sign out and in again; do not run `docker compose down -v` unless you mean to delete the data
+- [X] T027 [US1] Add "Settings" as the last side-navigation item of each role with a gear icon, kept out of the dashboard shortcuts, in `src/libs/navigation.ts`, `src/components/icons/NavIcons.tsx` and `src/features/dashboard/components/RoleDashboard.tsx` (FR-001)
+- [X] T028 [US1] Add the pastel themes Blossom and Mint to `src/features/settings/preferences.ts`, `public/settings-boot.js`, `src/features/settings/components/AppearanceSection.tsx` and `src/app/globals.css` (FR-005, FR-023)
 
 ## Dependencies and order
 

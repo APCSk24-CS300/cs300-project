@@ -23,6 +23,10 @@ describe("settings style rules", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("defines every theme the settings offer", () => {
+    for (const theme of ["dark", "blossom", "mint"]) expect(rule(`:root[data-theme="${theme}"] {`)).toContain("--color-primary:");
+  });
+
   it("tightens table cells only in compact density (FR-008)", () => {
     expect(rule(':root[data-density="compact"] table :where(th, td) {')).toContain("padding-block: 0.5rem");
     expect(rule(':root[data-density="compact"] table.text-sm :where(th, td) {')).toContain("padding-block: 0.25rem");

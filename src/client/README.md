@@ -51,7 +51,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Tailwind build integration
 
-Tailwind runs through `postcss.config.mjs` for both `next dev` (Turbopack)
-and `next build --webpack` (Vercel production). Keep the PostCSS plugin enabled
-when changing bundlers. `npm run build` checks the emitted CSS for compiled
-layout and theme utilities so a build cannot silently ship an unstyled UI.
+Development and production both use Turbopack with the `@tailwindcss/turbopack`
+loader configured in `next.config.ts`. `npm run build` explicitly selects Turbopack
+and checks the emitted CSS for compiled layout and theme utilities. Keep this
+configuration consistent when changing build commands on Vercel.

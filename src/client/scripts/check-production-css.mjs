@@ -13,7 +13,7 @@ async function stylesIn(directory) {
 }
 
 const css = await stylesIn(staticDirectory);
-// A successful Webpack build alone does not prove Tailwind processed globals.css.
+// A successful Next.js build alone does not prove Tailwind processed globals.css.
 assert(css.length > 0, "Production build emitted no CSS");
 assert(!/@theme\s*(?:inline\s*)?\{/.test(css), "Tailwind @theme directives were not compiled");
 for (const utility of ["flex", "grid", "min-h-screen", "bg-primary", "text-heading", "rounded-lg"]) {

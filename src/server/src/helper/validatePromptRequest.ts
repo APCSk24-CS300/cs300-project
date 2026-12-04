@@ -1,5 +1,7 @@
 import { PROMPT_LIMITS } from '../types/PromptRequest.ts';
-import type { ConversationTurn, PromptRequest } from '../types/PromptRequest.ts';
+import type { ActionResult, ConversationTurn, PromptRequest, RegistrationActionResult } from '../types/PromptRequest.ts';
+
+const OUTCOMES = ['confirmed', 'pending_approval', 'waitlisted', 'failed'] as const;
 
 export type PromptValidation =
 	| { ok: true, value: PromptRequest }
@@ -55,8 +57,45 @@ export function validatePromptRequest(body: unknown): PromptValidation {
 		}
 	}
 
+	const actionResult = readActionResult(input.action_result, details);
+
 	if (details.length > 0) {
 		return { ok: false, details };
 	}
-	return { ok: true, value: { message: (input.message as string).trim(), history } };
+	return { ok: true, value: { message: (input.message as string).trim(), history, ...(actionResult ? { actionResult } : {}) } };
+}
+
+function shortText(value: unknown, label: string, details: string[]): string | null {
+	if (typeof value !== 'string' || value.trim() === '' || value.length > PROMPT_LIMITS.maxActionText) {
+		details.push(`${label} must be text of 1 to ${PROMPT_LIMITS.maxActionText} characters`);
+		return null;
+	}
+	return value.trim();
+}
+
+/** Optional `action_result`: what happened to the registrations the student just confirmed. */
+function readActionResult(value: unknown, details: string[]): ActionResult | undefined {
+	if (value === undefined || value === null) return undefined;
+	const v = value as Record<string, unknown>;
+	if (typeof value !== 'object' || Array.isArray(value) || v.kind !== 'registration') {
+		details.push('action_result must be an object with kind "registration"');
+		return undefined;
+	}
+	if (!Array.isArray(v.results) || v.results.length < 1 || v.results.length > PROMPT_LIMITS.maxActionResults) {
+		details.push(`action_result.results must have 1 to ${PROMPT_LIMITS.maxActionResults} items`);
+		return undefined;
+	}
+	const results: RegistrationActionResult[] = [];
+	v.results.forEach((item: unknown, i: number) => {
+		const r = (item !== null && typeof item === 'object' && !Array.isArray(item) ? item : {}) as Record<string, unknown>;
+		const label = `action_result.results[${i}]`;
+		const id = shortText(r.activity_id, `${label}.activity_id`, details);
+		const title = shortText(r.title, `${label}.title`, details);
+		if (!(OUTCOMES as readonly unknown[]).includes(r.outcome)) details.push(`${label}.outcome must be one of ${OUTCOMES.join(', ')}`);
+		const reason = r.reason === undefined || r.reason === null ? undefined : shortText(r.reason, `${label}.reason`, details) ?? undefined;
+		if (id && title && (OUTCOMES as readonly unknown[]).includes(r.outcome)) {
+			results.push({ activity_id: id, title, outcome: r.outcome as RegistrationActionResult['outcome'], ...(reason ? { reason } : {}) });
+		}
+	});
+	return { kind: 'registration', results };
 }

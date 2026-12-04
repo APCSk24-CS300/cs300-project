@@ -34,5 +34,12 @@ export interface ChatResult {
 	blocked: boolean,            // true when reply is one of the fixed refusal or unavailable texts
 	message?: string,            // error message for non-200 results
 	retryAfterSeconds?: number,
-	activities?: ActivityCard[]  // on an answered 200, the activities the reply names, in the order it names them
+	activities?: ActivityCard[], // on an answered 200, the activities to show as cards
+	proposal?: RegistrationProposal
+}
+
+/** Registrations the model proposed. Nothing is registered: the client asks the student to confirm. */
+export interface RegistrationProposal {
+	kind: 'registration',
+	activities: ActivityCard[]
 }

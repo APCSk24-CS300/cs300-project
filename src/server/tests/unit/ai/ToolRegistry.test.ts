@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
+import { newToolSession, ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
 import { FakeToolDataStore } from '../../helpers/fakes.ts';
 
@@ -12,10 +12,10 @@ function names(r: ToolRegistry, who: AIIdentity) {
 	return r.forIdentity(who).map(d => d.name).sort();
 }
 
-test('tools offered by role: student both, manager search only, administrator none', () => {
+test('tools offered by role: student all, manager search and show, administrator none', () => {
 	const r = new ToolRegistry(new FakeToolDataStore());
-	assert.deepEqual(names(r, student), ['get_my_registrations', 'search_activities']);
-	assert.deepEqual(names(r, manager), ['search_activities']);
+	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
+	assert.deepEqual(names(r, manager), ['search_activities', 'show_activities']);
 	assert.deepEqual(names(r, admin), []);
 });
 
@@ -90,4 +90,52 @@ test('get_my_registrations: dates in Vietnam time and no activity cards', async 
 	const out = await new ToolRegistry(data).run(student, { name: 'get_my_registrations', args: {} });
 	assert.equal((out.result as any).rows[0].registered_at, '2026-12-02 00:30 (Vietnam time)');
 	assert.equal(out.activities, undefined);
+});
+
+function rowOf(id: string, seats: number | null = 5) {
+	return { activity_id: id, title: `Activity ${id}`, category: 'C', organization: 'O', description: null,
+		registration_opens_at: null, registration_closes_at: null, seats_left: seats, schedule: [] };
+}
+
+test('show_activities accepts only ids looked up in this question and records them in order', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [rowOf('A1'), rowOf('A2')];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	await r.run(student, { name: 'search_activities', args: {} }, session);
+
+	const bad = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A2', 'MADE-UP'] } }, session);
+	assert.equal(bad.allowed, false);
+	assert.match((bad.result as any).error, /MADE-UP/);
+	assert.deepEqual(session.shown, []);
+
+	const ok = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A2', 'A1', 'A2'] } }, session);
+	assert.equal(ok.allowed, true);
+	assert.deepEqual(session.shown, ['A2', 'A1']);
+	assert.equal(data.searches.length, 1);          // display tools never query
+});
+
+test('propose_registrations: students only, looked-up open activities with seats, at most 5, registers nothing', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [rowOf('A1'), rowOf('FULL', 0), rowOf('A3', null)];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	await r.run(student, { name: 'search_activities', args: {} }, session);
+
+	assert.equal((await r.run(manager, { name: 'propose_registrations', args: { activity_ids: ['A1'] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['FULL'] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: [] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['A1', 'X'] } }, session)).allowed, false);
+	assert.equal(session.proposed, null);
+
+	const ok = await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['A1', 'A3'] } }, session);
+	assert.equal(ok.allowed, true);
+	assert.equal((ok.result as any).status, 'waiting_for_student');
+	assert.deepEqual(session.proposed, ['A1', 'A3']);
+});
+
+test('a fresh session knows no activities, so ids from history or messages are refused', async () => {
+	const r = new ToolRegistry(new FakeToolDataStore());
+	const out = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A1'] } });
+	assert.equal(out.allowed, false);
 });

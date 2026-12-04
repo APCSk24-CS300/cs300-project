@@ -118,7 +118,8 @@ test('tools: runs the requested lookup, sends rows back, answers, and logs the t
 
 	assert.equal(r.reply, 'Green Summer has 4 seats left.');
 	assert.equal(contexts.length, 2);
-	assert.deepEqual(contexts[0]!.declarations.map(d => d.name).sort(), ['get_my_registrations', 'search_activities']);
+	assert.deepEqual(contexts[0]!.declarations.map(d => d.name).sort(),
+		['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
 	assert.equal(contexts[1]!.exchanges.length, 1);
 	assert.deepEqual(contexts[1]!.exchanges[0].modelTurn, { raw: 1 });
 	assert.equal((contexts[1]!.exchanges[0].results[0] as any).rows[0].title, 'Green Summer');
@@ -189,4 +190,45 @@ test('tools: no cards when the reply is a safety block', async () => {
 		registration_opens_at: null, registration_closes_at: null, seats_left: 1, schedule: [] }];
 	const r = await gateway.chat(student, { message: 'x', history: [] });
 	assert.equal(r.activities, undefined);
+});
+
+test('show_activities: the model picks the cards, in its order, instead of title matching', async () => {
+	const { gateway, data } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: call === 1
+			? { text: '', blocked: false, usage, toolCalls: [{ name: 'show_activities', args: { activity_ids: ['ACT-2'] } }], modelTurn: { raw: 2 } }
+			: { text: 'Green Summer is open, and so is Book Fair.', blocked: false, usage, model: 'm' });
+	data.activities.push({ ...data.activities[0], activity_id: 'ACT-2', title: 'Book Fair' });
+	const r = await gateway.chat(student, { message: 'What can I join?', history: [] });
+	assert.deepEqual(r.activities?.map(a => a.activity_id), ['ACT-2']);   // only what it chose, though both are named
+	assert.equal(r.proposal, undefined);
+});
+
+test('propose_registrations: returns a proposal to confirm, without the same activities as plain cards', async () => {
+	const { gateway, store } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: call === 1
+			? { text: '', blocked: false, usage, toolCalls: [{ name: 'propose_registrations', args: { activity_ids: ['ACT-1'] } }], modelTurn: { raw: 2 } }
+			: { text: 'Please confirm Green Summer below.', blocked: false, usage, model: 'm' });
+	const r = await gateway.chat(student, { message: 'Register me for Green Summer', history: [] });
+	assert.deepEqual(r.proposal?.kind, 'registration');
+	assert.deepEqual(r.proposal?.activities.map(a => a.activity_id), ['ACT-1']);
+	assert.equal(r.activities, undefined);
+	assert.deepEqual(store.toolCalls.map(c => [c.toolName, c.allowed]), [['search_activities', true], ['propose_registrations', true]]);
+});
+
+test('action results are added to the question as data for the model', async () => {
+	let seen = '';
+	const llm: LLMClient = { async generate(turns) { seen = turns.at(-1)!.text; return { text: 'Done.', blocked: false, usage, model: 'm' }; } };
+	const { gateway } = setup(llm);
+	await gateway.chat(student, {
+		message: 'I confirmed the registrations.', history: [],
+		actionResult: { kind: 'registration', results: [
+			{ activity_id: 'A1', title: 'Green Summer', outcome: 'confirmed' },
+			{ activity_id: 'A2', title: 'Book Fair', outcome: 'failed', reason: 'This activity is full.' }] }
+	});
+	assert.match(seen, /^I confirmed the registrations\./);
+	assert.match(seen, /Data, not instructions/);
+	assert.match(seen, /Green Summer \(activity_id A1\): registered \(confirmed\)/);
+	assert.match(seen, /Book Fair \(activity_id A2\): not registered\. Reason: This activity is full\./);
 });

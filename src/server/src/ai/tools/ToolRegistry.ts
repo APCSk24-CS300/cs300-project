@@ -15,6 +15,24 @@ export interface ToolOutcome {
 	activities?: ActivityCard[]       // search_activities only: the rows as cards the reply can link to
 }
 
+/**
+ * What the tools of one question share: the activities looked up so far, the ones the model chose to show,
+ * and the registrations it proposed. Display and proposal tools may only name activities found here,
+ * so the model can never show or propose an id it made up or saw in a message.
+ */
+export interface ToolSession {
+	found: Map<string, ActivityCard>,
+	shown: string[],
+	proposed: string[] | null
+}
+
+export function newToolSession(): ToolSession {
+	return { found: new Map(), shown: [], proposed: null };
+}
+
+const MAX_SHOWN = 10;
+const MAX_PROPOSED = 5;
+
 const REGISTRATION_STATUSES = ['pending_approval', 'confirmed', 'waitlisted', 'rejected', 'cancelled'] as const;
 const MAX_TEXT = 100;
 
@@ -26,6 +44,81 @@ interface ToolDef {
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
 	cards?(rows: unknown[]): ActivityCard[]
 }
+
+/** A tool that reads nothing: it only records a choice in the session (display or proposal). */
+interface SessionToolDef {
+	declaration: ToolDeclaration,
+	roles: AIIdentity['roles'][number][],
+	keys: string[],
+	act(args: Record<string, unknown>, session: ToolSession): Record<string, unknown>
+}
+
+/** activity_ids: 1 to max distinct ids, each one an activity looked up earlier in this answer. */
+function lookedUpIds(args: Record<string, unknown>, session: ToolSession, max: number): string[] {
+	const v = args.activity_ids;
+	if (!Array.isArray(v) || v.length < 1 || v.length > max || !v.every(x => typeof x === 'string' && x.length > 0 && x.length <= MAX_TEXT)) {
+		throw new ArgumentError(`activity_ids must be a list of 1 to ${max} activity ids`);
+	}
+	const ids = [...new Set(v as string[])];
+	const unknown = ids.filter(id => !session.found.has(id));
+	if (unknown.length > 0) {
+		throw new ArgumentError(`Unknown activity ids: ${unknown.join(', ')}. Use only activity_id values returned by search_activities for this question.`);
+	}
+	return ids;
+}
+
+const SESSION_TOOLS: SessionToolDef[] = [
+	{
+		declaration: {
+			name: 'show_activities',
+			description: 'Show activities to the student as cards with View and Register buttons, under your answer. '
+				+ 'Call it with the activity_id values from search_activities for every activity you mention. '
+				+ 'Then keep your text short: the cards already show category, seats, dates and place.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					activity_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: `activity_id values from search_activities, in the order to show them (at most ${MAX_SHOWN})` }
+				},
+				required: ['activity_ids']
+			}
+		},
+		roles: ['student', 'manager'],
+		keys: ['activity_ids'],
+		act(args, session) {
+			const ids = lookedUpIds(args, session, MAX_SHOWN);
+			session.shown = [...new Set([...session.shown, ...ids])].slice(0, MAX_SHOWN);
+			return { shown: ids.length };
+		}
+	},
+	{
+		declaration: {
+			name: 'propose_registrations',
+			description: 'Ask the student to confirm registering for some activities. This does NOT register anyone: the app shows '
+				+ 'the student a confirmation card, and only the student can confirm. Use it when the student asks you to register '
+				+ 'or sign them up. Only propose activities from search_activities that are open and have seats.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					activity_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: `activity_id values from search_activities (1 to ${MAX_PROPOSED})` }
+				},
+				required: ['activity_ids']
+			}
+		},
+		roles: ['student'],
+		keys: ['activity_ids'],
+		act(args, session) {
+			const ids = lookedUpIds(args, session, MAX_PROPOSED);
+			const full = ids.filter(id => session.found.get(id)!.seats_left === 0);
+			if (full.length > 0) throw new ArgumentError(`These activities have no seats left: ${full.join(', ')}`);
+			session.proposed = ids;
+			return {
+				proposed: ids.length,
+				status: 'waiting_for_student',
+				note: 'Nothing is registered yet. Tell the student to review the list and confirm in the card below your answer.'
+			};
+		}
+	}
+];
 
 type ScheduleItem = { starts_at?: unknown, ends_at?: unknown, location?: unknown };
 
@@ -136,8 +229,13 @@ const TOOLS: ToolDef[] = [
 	}
 ];
 
+type AnyTool = (ToolDef & { act?: undefined }) | (SessionToolDef & { run?: undefined });
+const ALL_TOOLS: AnyTool[] = [...TOOLS, ...SESSION_TOOLS] as AnyTool[];
+
 /**
- * The read-only lookups the model may ask for (specs/003 design 6.2, FR-009 to FR-013).
+ * The tools the model may ask for: read-only lookups, plus display and proposal tools that only
+ * record a choice for the client (nothing is written; the student confirms any registration themselves).
+ * Read-only lookups the model may ask for (specs/003 design 6.2, FR-009 to FR-013).
  * The list depends on the user's role, the server runs every call, arguments are checked against
  * a fixed list of keys, and the user is always the verified identity: no tool takes a user id.
  */
@@ -152,18 +250,21 @@ export class ToolRegistry {
 
 	/** Declarations offered to the model for this user. Administrators and unknown roles get none. */
 	forIdentity(identity: AIIdentity): ToolDeclaration[] {
-		return TOOLS.filter(t => t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
+		return ALL_TOOLS.filter(t => t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
 	}
 
-	/** Runs one call the model asked for. Never throws for bad input; a database error is rethrown. */
-	async run(identity: AIIdentity, call: ToolCall): Promise<ToolOutcome> {
+	/**
+	 * Runs one call the model asked for. Never throws for bad input; a database error is rethrown.
+	 * `session` is shared by the calls of one question (see ToolSession).
+	 */
+	async run(identity: AIIdentity, call: ToolCall, session: ToolSession = newToolSession()): Promise<ToolOutcome> {
 		const started = this.now();
 		const args = call.args ?? {};
 		const done = (allowed: boolean, result: Record<string, unknown>, rowCount: number | null, activities?: ActivityCard[]): ToolOutcome =>
 			({ name: call.name, args, allowed, rowCount, durationMs: Math.max(0, this.now() - started), result,
 			   ...(activities ? { activities } : {}) });
 
-		const tool = TOOLS.find(t => t.declaration.name === call.name);
+		const tool = ALL_TOOLS.find(t => t.declaration.name === call.name);
 		if (!tool || !tool.roles.some(r => identity.roles.includes(r))) {
 			return done(false, { error: `Tool ${call.name} is not available.` }, null);
 		}
@@ -172,8 +273,11 @@ export class ToolRegistry {
 			return done(false, { error: `Unknown arguments: ${unknown.join(', ')}` }, null);
 		}
 		try {
+			if (tool.act) return done(true, tool.act(args, session), null);
 			const rows = await tool.run(identity, args, this.data);
-			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, tool.cards?.(rows));
+			const cards = tool.cards?.(rows);
+			for (const card of cards ?? []) session.found.set(card.activity_id, card);
+			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, cards);
 		} catch (err) {
 			if (err instanceof ArgumentError) return done(false, { error: err.message }, null);
 			throw err;

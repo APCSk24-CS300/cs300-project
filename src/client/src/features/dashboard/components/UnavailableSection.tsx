@@ -1,14 +1,19 @@
 import { NavItemIcon } from "@/components/icons/NavIcons";
+import { Button } from "@/components/ui/Button";
 
 /** A summary without a contract endpoint: never shows invented numbers (UC-32 A2, FR-025). */
 export function UnavailableSection({
   id,
   title,
   description,
+  href,
+  actionLabel,
 }: {
   id?: string;
   title: string;
   description?: string;
+  href?: string;
+  actionLabel?: string;
 }) {
   return (
     <div className="flex min-h-40 flex-col justify-between gap-4 rounded-card border border-divider bg-surface p-5 shadow-card">
@@ -22,8 +27,7 @@ export function UnavailableSection({
         </span>
       </div>
       <div className="flex items-center gap-2 border-t border-divider pt-3">
-        <span aria-hidden="true" className="size-2 rounded-full bg-border-strong" />
-        <p className="text-[0.8125rem] font-medium text-text-muted">Not yet available</p>
+        {href ? <Button href={href} variant="outline" size="sm">{actionLabel ?? "View details"}</Button> : <><span aria-hidden="true" className="size-2 rounded-full bg-border-strong" /><p className="text-[0.8125rem] font-medium text-text-muted">Not yet available</p></>}
       </div>
     </div>
   );

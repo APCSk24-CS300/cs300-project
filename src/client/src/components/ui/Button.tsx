@@ -7,7 +7,7 @@ import type {
 import { cn } from "@/libs/cn";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "white" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "white" | "ghost" | "danger" | "activity" | "activitySelected";
 type ButtonSize = "sm" | "md" | "lg";
 
 type ButtonProps = {
@@ -40,6 +40,10 @@ const variantClasses: Record<ButtonVariant, string> = {
     "bg-transparent text-text hover:bg-hover-tint disabled:hover:bg-transparent",
   danger:
     "bg-danger text-on-primary shadow-sm hover:bg-danger/90 disabled:hover:bg-danger",
+  activity:
+    "border-2 border-primary bg-surface text-primary hover:bg-guide-gradient-to disabled:opacity-100 disabled:hover:bg-surface",
+  activitySelected:
+    "border-2 border-primary bg-primary text-on-primary hover:bg-primary-dark disabled:opacity-100 disabled:hover:bg-primary",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

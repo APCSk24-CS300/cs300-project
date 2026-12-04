@@ -66,17 +66,17 @@ function RegistrationItem({ registration, busy, onAction }: {
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {registration.status !== "cancelled" ? (
-            <Button href={`/student/activities/${encodeURIComponent(registration.activityId)}`} variant="ghost" size="sm">
+            <Button href={`/student/activities/${encodeURIComponent(registration.activityId)}`} variant="activity" size="sm">
               View activity<span className="sr-only"> {registration.activityTitle}</span>
             </Button>
           ) : null}
           {registration.canCancel ? (
-            <Button variant="secondary" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
+            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
               Cancel registration<span className="sr-only"> for {registration.activityTitle}</span>
             </Button>
           ) : null}
           {registration.canLeaveWaitlist ? (
-            <Button variant="secondary" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
+            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
               Leave waiting list<span className="sr-only"> of {registration.activityTitle}</span>
             </Button>
           ) : null}
@@ -135,7 +135,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
       <EmptyState
         title={COPY.emptyTitle}
         description={COPY.emptyDescription}
-        action={<Button href="/student/activities">{COPY.emptyAction}</Button>}
+        action={<Button href="/student/activities" variant="activity">{COPY.emptyAction}</Button>}
       />
     );
   } else {
@@ -166,6 +166,8 @@ export function MyRegistrationsView({ service = registrationService }: { service
         title={pending?.kind === "leave" ? "Leave the waiting list?" : "Cancel this registration?"}
         confirmLabel={pending?.kind === "leave" ? "Leave waiting list" : "Cancel registration"}
         cancelLabel="Keep it"
+        confirmVariant="activity"
+        cancelVariant="activity"
         onConfirm={() => pending && void run(pending)}
         onCancel={() => setPending(null)}
       >

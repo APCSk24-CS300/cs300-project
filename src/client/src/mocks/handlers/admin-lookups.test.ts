@@ -25,7 +25,7 @@ describe("lookups (D-021)", () => {
   it("semesters: newest first, named from the code, isCurrent by date", async () => {
     const res = await get("/admin/semesters");
     expect(res.body.data.map((s: { semesterId: string }) => s.semesterId)).toEqual(["20262", "20261"]);
-    expect(res.body.data[1]).toMatchObject({ code: "12026", name: "Semester 1, 2026-2027", startDate: "2026-09-01", endDate: "2027-01-31" });
+    expect(res.body.data[1]).toMatchObject({ code: "Q32026", name: "Q3/2026", startDate: "2026-09-01", endDate: "2027-01-31" });
     expect(res.body.data.every((s: { isCurrent: unknown }) => typeof s.isCurrent === "boolean")).toBe(true);
   });
 

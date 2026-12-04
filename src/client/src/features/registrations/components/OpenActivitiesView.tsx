@@ -69,7 +69,7 @@ function ActivityRow({ activity }: { activity: OpenActivity }) {
           </div>
         </dl>
         <div className="mt-auto">
-          <Button href={`/student/activities/${encodeURIComponent(activity.id)}`} variant="secondary" size="sm">
+          <Button href={`/student/activities/${encodeURIComponent(activity.id)}`} variant="activity" size="sm">
             View and register<span className="sr-only"> for {activity.title}</span>
           </Button>
         </div>

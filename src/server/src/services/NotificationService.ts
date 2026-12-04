@@ -47,7 +47,9 @@ export class NotificationService {
 	}
 
 	async queueMany(inputs: QueueNotificationInput[]): Promise<number> {
-		return this.store.queueMany(inputs);
+		const unique = new Map<string, QueueNotificationInput>();
+		for (const input of inputs) unique.set(`${input.recipientUserId}\u0000${input.eventKey}`, input);
+		return this.store.queueMany([...unique.values()]);
 	}
 
 	async resolveRecipients(input: {

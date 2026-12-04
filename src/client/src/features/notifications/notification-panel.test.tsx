@@ -49,3 +49,48 @@ describe('NotificationDetail', () => {
 		await expectNoA11yViolations(container);
 	});
 });
+
+import { beforeEach } from 'vitest';
+import { NotificationPanel } from './NotificationPanel';
+import { notificationService } from './notification.service';
+import { fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+
+vi.mock('./notification.service', () => ({
+	notificationService: { list: vi.fn(), markRead: vi.fn(), unreadCount: vi.fn() }
+}));
+
+const page = {
+	items: [{
+		notificationId: '101', recipientUserId: 'STUDENT-1', activityId: 'ACT-1',
+		announcementId: null, appealId: null, targetType: 'activity' as const,
+		targetId: 'ACT-1', type: 'activity_changed', message: 'Activity time changed',
+		createdAt: '2026-12-03T09:00:00+07:00', readAt: null, delivery: null
+	}],
+	pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 }, unreadCount: 1
+};
+
+describe('NotificationPanel', () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it('shows a loading state while the inbox request is pending', () => {
+		vi.mocked(notificationService.list).mockReturnValue(new Promise(() => {}));
+		render(<NotificationPanel />);
+		expect(screen.getByText('Loading notifications')).toBeTruthy();
+	});
+
+	it('shows an empty state when there are no notifications', async () => {
+		vi.mocked(notificationService.list).mockResolvedValue({ ...page, items: [], unreadCount: 0 });
+		render(<NotificationPanel />);
+		expect(await screen.findByText('No notifications')).toBeTruthy();
+	});
+
+	it('shows inbox items and marks an opened item read', async () => {
+		vi.mocked(notificationService.list).mockResolvedValueOnce(page).mockResolvedValueOnce({ ...page, items: [{ ...page.items[0]!, readAt: '2026-12-03T09:01:00+07:00' }], unreadCount: 0 });
+		vi.mocked(notificationService.markRead).mockResolvedValue({ ...page.items[0]!, readAt: '2026-12-03T09:01:00+07:00' });
+		render(<NotificationPanel />);
+		fireEvent.click(await screen.findByRole('button', { name: /Activity time changed/ }));
+		await waitFor(() => expect(notificationService.markRead).toHaveBeenCalledWith('101'));
+		expect(await screen.findByText(/Read/)).toBeTruthy();
+	});
+});

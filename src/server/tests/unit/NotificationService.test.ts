@@ -128,3 +128,19 @@ test('request and participation verification events queue for the intended actor
 	assert.equal(await service.resolveTarget('STUDENT-1', 'request', 'APPEAL-1'), true);
 	assert.equal(await service.resolveTarget('MANAGER-1', 'participation_verification', 'PART-1'), true);
 });
+
+test('queueMany deduplicates repeated recipient and event pairs before persistence', async () => {
+	const store = new NotificationFakeStore();
+	const service = new NotificationService(store);
+	const notification = {
+		recipientUserId: 'STUDENT-1',
+		eventKey: 'activity_changed:ACT-1:STUDENT-1',
+		activityId: 'ACT-1',
+		targetType: 'activity' as const,
+		targetId: 'ACT-1',
+		type: 'activity_changed',
+		message: 'Activity changed'
+	};
+	assert.equal(await service.queueMany([notification, notification]), 1);
+	assert.equal(store.items.length, 1);
+});

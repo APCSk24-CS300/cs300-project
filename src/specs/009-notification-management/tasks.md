@@ -66,7 +66,7 @@
 - [X] T023 [US1] Implement notice type/message helpers for UC-17 event classes in `src/server/src/helper/notificationNotices.ts`
 - [X] T024 [US1] Integrate confirmation and waitlist-promotion notification creation at committed source boundaries in `src/server/src/services/RegistrationService.ts`
 - [X] T025 [US1] Integrate activity-change and announcement notification creation with existing source flows in `src/server/src/services/ManagerActivityService.ts` and `src/server/src/services/ManagerAnnouncementService.ts`
-- [ ] T026 [US1] Implement the request and participation-verification event adapter in `src/server/src/services/NotificationService.ts`, using `Notification.targetType`, `Notification.targetId`, `Notification.eventKey`, `Notification.recipientUserId` and `Notification.type` from `src/specs/009-notification-management/data-model.md`, so existing or future owning services can emit them without UC-17 implementing another use case
+- [X] T026 [US1] Implement the request and participation-verification event adapter in `src/server/src/services/NotificationService.ts`, using `Notification.targetType`, `Notification.targetId`, `Notification.eventKey`, `Notification.recipientUserId` and `Notification.type` from `src/specs/009-notification-management/data-model.md`, so existing or future owning services can emit them without UC-17 implementing another use case
 - [X] T027 [US1] Add owner-only list and unread-count controller actions for `GET /notifications` and `GET /notifications/unread-count` in `src/server/src/controllers/NotificationController.ts`
 - [X] T028 [US1] Add Student and Manager inbox loading and unread-count UI in `src/client/src/features/notifications/NotificationPanel.tsx`
 

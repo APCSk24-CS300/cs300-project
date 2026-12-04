@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
 import { inputClasses } from "@/components/ui/TextInput";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
@@ -48,22 +47,20 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-      <FormField
-        label={ASSISTANT_CONTENT.inputLabel}
-        hideRequirementBadge
-        className="flex-1"
-      >
+      {/* No visible label: the placeholder says what to type; screen readers get the label through aria-label. */}
+      <div className="flex-1">
         <textarea
           ref={textareaRef}
+          aria-label={ASSISTANT_CONTENT.inputLabel}
           rows={1}
           value={text}
           maxLength={CHAT_LIMITS.maxMessageLength}
           placeholder={ASSISTANT_CONTENT.inputPlaceholder}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
-          className={cn(inputClasses, "max-h-40 resize-none py-2.5 leading-6")}
+          className={cn(inputClasses, "block max-h-40 resize-none py-2.5 leading-6")}
         />
-      </FormField>
+      </div>
       <Button type="submit" size="lg" disabled={!canSend} isLoading={busy}>
         {busy ? ASSISTANT_CONTENT.sendingLabel : ASSISTANT_CONTENT.sendLabel}
       </Button>

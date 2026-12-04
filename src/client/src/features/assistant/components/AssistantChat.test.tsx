@@ -9,7 +9,7 @@ import { ApiError } from "@/libs/api-client";
 import { setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
-const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null });
+const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [] });
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

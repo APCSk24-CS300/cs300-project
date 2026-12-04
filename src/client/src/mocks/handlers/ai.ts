@@ -1,6 +1,7 @@
 import { http, type HttpResponseResolver } from "msw";
 import { AI_CHAT } from "@/mocks/db/seed";
 import { readDb } from "@/mocks/db/store";
+import { readRegistrationDb } from "@/mocks/db/registration-store";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
 import { delay } from "@/mocks/utils/latency";
 import { hubFail, hubOk } from "@/mocks/utils/service-response";
@@ -30,11 +31,6 @@ const ANSWERS: { pattern: RegExp; reply: string }[] = [
       "You earn training points by joining verified activities such as volunteering, clubs, academic events and sports. Each activity lists the criterion it counts towards and its points. After the organizer confirms your attendance, the points appear in your training score.",
   },
   {
-    pattern: /register|registration|sign up|đăng ký/i,
-    reply:
-      "Here are the activities you can still register for:\n\n1. **Effective Presentation Techniques**\n    * **Organizer:** English Speaking Club\n    * **Seats left:** 45\n2. **Campus Clean-Up Day**\n    * **Organizer:** Student Volunteer Network\n    * **Seats left:** 100\n\nOpen **Activities** and select **Register** on the one you want.",
-  },
-  {
     pattern: /appeal|khiếu nại|wrong|missing/i,
     reply:
       "If points are missing or wrong, submit an appeal from your training score page within the appeal period. Attach any evidence you have, such as a certificate or a photo from the event. The Student Affairs Office reviews it and you are notified of the result.",
@@ -49,8 +45,49 @@ const ANSWERS: { pattern: RegExp; reply: string }[] = [
 const FALLBACK_REPLY =
   "I don't have that information yet. For questions about university procedures, please contact the Student Affairs Office.";
 
-function answerFor(message: string): { reply: string; blocked: boolean } {
+const REGISTER_QUESTION = /register|registration|sign up|đăng ký/i;
+const MAX_LISTED = 3;
+
+/**
+ * Like the BE's search_activities answer: open activities with seats from the mock registration store,
+ * named in the reply and returned as `activities` cards (contract ai-chat-api.md, times in ISO UTC).
+ */
+function openActivitiesAnswer() {
+  const now = Date.now();
+  const rdb = readRegistrationDb();
+  const open = rdb.activities
+    .filter((a) => (a.status === "published" || a.status === "ongoing") && a.eligibleFacultyIds.length === 0)
+    .filter((a) => Date.parse(a.registrationOpensAt) <= now && Date.parse(a.registrationClosesAt) > now)
+    .map((a) => {
+      const taken = rdb.registrations.filter((r) => r.activityId === a.id && (r.status === "confirmed" || r.status === "pending_approval")).length;
+      return { a, seatsLeft: Math.max(0, a.capacity - taken) };
+    })
+    .filter((x) => x.seatsLeft > 0)
+    .slice(0, MAX_LISTED);
+  if (open.length === 0) {
+    return { reply: "There are no activities open for registration right now.", blocked: false, activities: [] };
+  }
+  const lines = open.map(({ a, seatsLeft }, i) =>
+    `${i + 1}. **${a.title}**\n    * **Organizer:** ${a.organization}\n    * **Seats left:** ${seatsLeft}`);
+  return {
+    reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nSelect **Register** on the one you want.`,
+    blocked: false,
+    activities: open.map(({ a, seatsLeft }) => ({
+      activity_id: a.id,
+      title: a.title,
+      category: a.category,
+      organization: a.organization,
+      seats_left: seatsLeft,
+      registration_closes_at: a.registrationClosesAt,
+      starts_at: a.sessions[0]?.startsAt ?? null,
+      location: a.sessions[0]?.location ?? null,
+    })),
+  };
+}
+
+function answerFor(message: string): { reply: string; blocked: boolean; activities?: unknown[] } {
   if (OFF_TOPIC.test(message)) return { reply: AI_REFUSAL, blocked: true };
+  if (REGISTER_QUESTION.test(message)) return openActivitiesAnswer();
   const match = ANSWERS.find((a) => a.pattern.test(message));
   return { reply: match?.reply ?? FALLBACK_REPLY, blocked: false };
 }

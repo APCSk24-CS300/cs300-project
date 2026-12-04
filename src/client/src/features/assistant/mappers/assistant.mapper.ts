@@ -1,9 +1,35 @@
 import { unwrapServiceResponse, type ServiceResponseEnvelope } from "@/libs/api-client";
-import { CHAT_LIMITS, type AssistantReply, type ChatMessage } from "@/features/assistant/types/assistant";
+import { CHAT_LIMITS, type AssistantActivity, type AssistantReply, type ChatMessage } from "@/features/assistant/types/assistant";
 import type { ChatReplyDTO, ChatRequestDTO, ChatTurnDTO } from "@/features/assistant/types/assistant.dto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toDate(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** Maps the activity cards; entries without an id or title are dropped, so a bad entry never breaks the answer. */
+export function mapChatActivities(value: unknown): AssistantActivity[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).flatMap((a) => {
+    if (typeof a.activity_id !== "string" || a.activity_id === "" || typeof a.title !== "string" || a.title === "") return [];
+    return [{
+      id: a.activity_id,
+      title: a.title,
+      category: text(a.category),
+      organization: text(a.organization),
+      seatsLeft: typeof a.seats_left === "number" ? a.seats_left : null,
+      registrationClosesAt: toDate(a.registration_closes_at),
+      startsAt: toDate(a.starts_at),
+      location: typeof a.location === "string" && a.location !== "" ? a.location : null,
+    }];
+  });
 }
 
 /** Maps `payload.data` of a 200 answer; rejects anything malformed. */
@@ -18,6 +44,7 @@ export function mapChatReply(envelope: ServiceResponseEnvelope<unknown> | undefi
     blocked: dto.blocked,
     requestId: typeof dto.request_id === "string" ? dto.request_id : null,
     signature: typeof dto.signature === "string" ? dto.signature : null,
+    activities: dto.blocked ? [] : mapChatActivities(dto.activities),
   };
 }
 

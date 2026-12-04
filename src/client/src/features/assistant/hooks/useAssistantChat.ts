@@ -56,7 +56,7 @@ export function useAssistantChat(service: AssistantService = assistantService): 
           setMessages((current) => [
             ...current,
             { id: `m${id}`, role: "user", text },
-            { id: `m${id + 1}`, role: "assistant", text: reply.text, blocked: reply.blocked, signature: reply.signature },
+            { id: `m${id + 1}`, role: "assistant", text: reply.text, blocked: reply.blocked, signature: reply.signature, activities: reply.activities },
           ]);
           setPending(null);
         })

@@ -16,10 +16,23 @@ export type ChatRequestDTO = {
   history?: ChatTurnDTO[];
 };
 
+/** One activity the answer names. Times are ISO 8601 UTC. */
+export type ChatActivityDTO = {
+  activity_id: string;
+  title: string;
+  category: string;
+  organization: string;
+  seats_left: number | null;
+  registration_closes_at: string | null;
+  starts_at: string | null;
+  location: string | null;
+};
+
 /** `payload.data` of a 200 answer. `signature` is not sent by the BE yet (contract R6). */
 export type ChatReplyDTO = {
   reply: string;
   blocked: boolean;
   request_id?: string;
   signature?: string;
+  activities?: ChatActivityDTO[];
 };

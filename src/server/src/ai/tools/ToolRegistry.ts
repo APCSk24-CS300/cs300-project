@@ -1,6 +1,8 @@
 import type { ToolCall, ToolDeclaration } from '../../clients/LLMClient.ts';
-import type { ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
+import type { ActivityRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
+import type { ActivityCard } from '../../types/ChatResult.ts';
+import { toIso, toVietnamTime } from './vietnamTime.ts';
 
 /** What happened when the server ran one tool call; becomes one AiToolCall row. */
 export interface ToolOutcome {
@@ -9,7 +11,8 @@ export interface ToolOutcome {
 	allowed: boolean,        // false when the tool is unknown, not offered to this role, or the arguments are invalid
 	rowCount: number | null,
 	durationMs: number,
-	result: Record<string, unknown>   // sent back to the model
+	result: Record<string, unknown>,  // sent back to the model
+	activities?: ActivityCard[]       // search_activities only: the rows as cards the reply can link to
 }
 
 const REGISTRATION_STATUSES = ['pending_approval', 'confirmed', 'waitlisted', 'rejected', 'cancelled'] as const;
@@ -19,7 +22,42 @@ interface ToolDef {
 	declaration: ToolDeclaration,
 	roles: AIIdentity['roles'][number][],
 	keys: string[],
-	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore): Promise<unknown[]>
+	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore): Promise<unknown[]>,
+	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
+	cards?(rows: unknown[]): ActivityCard[]
+}
+
+type ScheduleItem = { starts_at?: unknown, ends_at?: unknown, location?: unknown };
+
+function scheduleOf(row: ActivityRow): ScheduleItem[] {
+	return Array.isArray(row.schedule) ? row.schedule as ScheduleItem[] : [];
+}
+
+function activityForModel(row: ActivityRow) {
+	return {
+		...row,
+		registration_opens_at: toVietnamTime(row.registration_opens_at),
+		registration_closes_at: toVietnamTime(row.registration_closes_at),
+		schedule: scheduleOf(row).map(s => ({ ...s, starts_at: toVietnamTime(s.starts_at), ends_at: toVietnamTime(s.ends_at) }))
+	};
+}
+
+function activityCard(row: ActivityRow): ActivityCard {
+	const first = scheduleOf(row)[0];
+	return {
+		activity_id: row.activity_id,
+		title: row.title,
+		category: row.category,
+		organization: row.organization,
+		seats_left: row.seats_left,
+		registration_closes_at: toIso(row.registration_closes_at),
+		starts_at: toIso(first?.starts_at),
+		location: typeof first?.location === 'string' ? first.location : null
+	};
+}
+
+function registrationForModel(row: RegistrationRow) {
+	return { ...row, registered_at: toVietnamTime(row.registered_at), confirmed_at: toVietnamTime(row.confirmed_at) };
 }
 
 class ArgumentError extends Error {}
@@ -68,7 +106,9 @@ const TOOLS: ToolDef[] = [
 				openOnly,
 				limit: optLimit(args, 10, 5)
 			});
-		}
+		},
+		forModel: row => activityForModel(row as ActivityRow),
+		cards: rows => (rows as ActivityRow[]).map(activityCard)
 	},
 	{
 		declaration: {
@@ -91,7 +131,8 @@ const TOOLS: ToolDef[] = [
 				throw new ArgumentError(`status must be one of ${REGISTRATION_STATUSES.join(', ')}`);
 			}
 			return data.myRegistrations(identity.userId, status, optLimit(args, 20, 10));   // user id from the token only
-		}
+		},
+		forModel: row => registrationForModel(row as RegistrationRow)
 	}
 ];
 
@@ -118,8 +159,9 @@ export class ToolRegistry {
 	async run(identity: AIIdentity, call: ToolCall): Promise<ToolOutcome> {
 		const started = this.now();
 		const args = call.args ?? {};
-		const done = (allowed: boolean, result: Record<string, unknown>, rowCount: number | null): ToolOutcome =>
-			({ name: call.name, args, allowed, rowCount, durationMs: Math.max(0, this.now() - started), result });
+		const done = (allowed: boolean, result: Record<string, unknown>, rowCount: number | null, activities?: ActivityCard[]): ToolOutcome =>
+			({ name: call.name, args, allowed, rowCount, durationMs: Math.max(0, this.now() - started), result,
+			   ...(activities ? { activities } : {}) });
 
 		const tool = TOOLS.find(t => t.declaration.name === call.name);
 		if (!tool || !tool.roles.some(r => identity.roles.includes(r))) {
@@ -131,7 +173,7 @@ export class ToolRegistry {
 		}
 		try {
 			const rows = await tool.run(identity, args, this.data);
-			return done(true, { rows, count: rows.length }, rows.length);
+			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, tool.cards?.(rows));
 		} catch (err) {
 			if (err instanceof ArgumentError) return done(false, { error: err.message }, null);
 			throw err;

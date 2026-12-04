@@ -67,3 +67,27 @@ test('a database error is rethrown for the gateway to handle', async () => {
 	data.fail = true;
 	await assert.rejects(new ToolRegistry(data).run(student, { name: 'search_activities', args: {} }));
 });
+
+test('search_activities: the model gets Vietnam time, the cards get ISO times and the first session', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community', organization: 'Volunteer Network',
+		description: null, registration_opens_at: null, registration_closes_at: new Date('2026-12-05T01:00:00Z'), seats_left: 100,
+		schedule: [{ starts_at: '2026-12-06T01:00:00+00:00', ends_at: '2026-12-06T04:00:00+00:00', location: 'Main Hall' }] } as any];
+	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: {} });
+	const row = (out.result as any).rows[0];
+	assert.equal(row.registration_closes_at, '2026-12-05 08:00 (Vietnam time)');
+	assert.equal(row.schedule[0].starts_at, '2026-12-06 08:00 (Vietnam time)');
+	assert.equal(row.schedule[0].ends_at, '2026-12-06 11:00 (Vietnam time)');
+	assert.deepEqual(out.activities, [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community',
+		organization: 'Volunteer Network', seats_left: 100, registration_closes_at: '2026-12-05T01:00:00.000Z',
+		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall' }]);
+});
+
+test('get_my_registrations: dates in Vietnam time and no activity cards', async () => {
+	const data = new FakeToolDataStore();
+	data.registrations = [{ activity_title: 'Green Summer', status: 'confirmed', registered_at: '2026-12-01T17:30:00Z' as any,
+		confirmed_at: null, sessions_attended: 0, sessions_total: 2 }];
+	const out = await new ToolRegistry(data).run(student, { name: 'get_my_registrations', args: {} });
+	assert.equal((out.result as any).rows[0].registered_at, '2026-12-02 00:30 (Vietnam time)');
+	assert.equal(out.activities, undefined);
+});

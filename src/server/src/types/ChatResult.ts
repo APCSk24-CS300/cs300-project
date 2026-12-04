@@ -9,6 +9,22 @@ export type AIOutcome =
 
 export type ChatRequest = PromptRequest;
 
+/**
+ * An activity the reply talks about, shown as a card with View and Register under the answer.
+ * Built from search_activities rows (never from the model's text), so it always names a real, visible activity.
+ * Times are ISO 8601 (UTC); the client shows them in Vietnam time.
+ */
+export interface ActivityCard {
+	activity_id: string,
+	title: string,
+	category: string,
+	organization: string,
+	seats_left: number | null,
+	registration_closes_at: string | null,
+	starts_at: string | null,
+	location: string | null
+}
+
 /** What AIGateway.chat returns. The controller turns it into a ServiceResponse. */
 export interface ChatResult {
 	statusCode: number,
@@ -17,5 +33,6 @@ export interface ChatResult {
 	reply?: string,              // present on 200
 	blocked: boolean,            // true when reply is one of the fixed refusal or unavailable texts
 	message?: string,            // error message for non-200 results
-	retryAfterSeconds?: number
+	retryAfterSeconds?: number,
+	activities?: ActivityCard[]  // on an answered 200, the activities the reply names, in the order it names them
 }

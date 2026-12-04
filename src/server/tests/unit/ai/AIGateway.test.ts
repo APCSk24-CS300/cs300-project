@@ -169,3 +169,24 @@ test('tools: administrators are offered no tools', async () => {
 	await gateway.chat({ userId: 'A1', roles: ['administrator'], facultyId: null }, ask);
 	assert.equal(contexts[0], undefined);
 });
+
+test('tools: returns cards only for looked-up activities the reply names, in the order it names them', async () => {
+	const { gateway, data } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: 'Try **Workshop \u201cB\u00fat ph\u00e1\u201d** or Green Summer. Also Made Up Fair.', blocked: false, usage, model: 'm' });
+	const row = (id: string, title: string) => ({ activity_id: id, title, category: 'C', organization: 'O', description: null,
+		registration_opens_at: null, registration_closes_at: null, seats_left: 1, schedule: [] });
+	data.activities = [row('A1', 'Green Summer'), row('A2', 'Workshop "B\u00fat ph\u00e1"'), row('A3', 'Not Mentioned')];
+	const r = await gateway.chat(student, { message: 'Which activities can I still register for?', history: [] });
+	assert.deepEqual(r.activities?.map(a => a.activity_id), ['A2', 'A1']);
+});
+
+test('tools: no cards when the reply is a safety block', async () => {
+	const { gateway, data } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: '', blocked: true, usage, model: 'm' });
+	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'C', organization: 'O', description: null,
+		registration_opens_at: null, registration_closes_at: null, seats_left: 1, schedule: [] }];
+	const r = await gateway.chat(student, { message: 'x', history: [] });
+	assert.equal(r.activities, undefined);
+});

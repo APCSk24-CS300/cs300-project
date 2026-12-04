@@ -10,13 +10,33 @@ import type { UsageEntry } from './logging/UsageLogger.ts';
 import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
 import { primaryRole } from '../helper/primaryRole.ts';
 import type { AIIdentity } from '../types/AIIdentity.ts';
-import type { AIOutcome, ChatRequest, ChatResult } from '../types/ChatResult.ts';
+import type { ActivityCard, AIOutcome, ChatRequest, ChatResult } from '../types/ChatResult.ts';
 
 export const UNAVAILABLE_MESSAGE = 'AI assistant is temporarily unavailable, please try again later';
 const QUOTA_RETRY_AFTER_SECONDS = 30;
 const MAX_TOOL_ROUNDS = 3;          // design 3.2: at most 3 lookup rounds per question
 const MAX_CALLS_PER_ROUND = 3;
 const TOOL_FAILED = { error: 'The lookup is temporarily unavailable.' };
+const MAX_CARDS = 10;
+
+// Lower case, one space, no quote marks: the model may restyle quotes or wrap a title in **bold**.
+function normalize(text: string): string {
+	return text.normalize('NFC').toLowerCase().replace(/["'\u2018\u2019\u201C\u201D`*_]/g, '').replace(/\s+/g, ' ');
+}
+
+/**
+ * The looked-up activities whose title appears in the reply, in the order the reply names them.
+ * Cards come only from tool rows, so a title the model invented never becomes a link.
+ */
+export function mentionedActivities(found: Map<string, ActivityCard>, reply: string): ActivityCard[] {
+	const text = normalize(reply);
+	return [...found.values()]
+		.map(card => ({ card, at: text.indexOf(normalize(card.title).trim()) }))
+		.filter(x => x.at >= 0 && x.card.title.trim() !== '')
+		.sort((a, b) => a.at - b.at)
+		.slice(0, MAX_CARDS)
+		.map(x => x.card);
+}
 
 export interface AIGatewayDeps {
 	llm: LLMClient,
@@ -154,6 +174,7 @@ export class AIGateway {
 		const declarations = tools ? tools.forIdentity(identity) : [];
 		const systemPrompt = withToday(AI_SYSTEM_PROMPT, now());
 		const exchanges: ToolExchange[] = [];
+		const found = new Map<string, ActivityCard>();
 		let inputTokens = 0, outputTokens = 0, sourceCount = 0;
 		const llmStartedAt = now();
 		let result: LLMResult;
@@ -182,6 +203,7 @@ export class AIGateway {
 					toolLog.push({ toolName: outcome.name, arguments: outcome.args, allowed: outcome.allowed,
 						rowCount: outcome.rowCount, durationMs: outcome.durationMs });
 					sourceCount += outcome.rowCount ?? 0;
+					for (const card of 'activities' in outcome ? outcome.activities ?? [] : []) found.set(card.activity_id, card);
 					results.push(outcome.result);
 				}
 				exchanges.push({ modelTurn: result.modelTurn, calls, results });
@@ -196,10 +218,12 @@ export class AIGateway {
 		}
 
 		const outcome: AIOutcome = result.blocked ? 'blocked_output' : 'answered';
+		const activities = result.blocked ? [] : mentionedActivities(found, result.text);
 		return finish(
 			{
 				statusCode: 200, requestId, outcome, blocked: result.blocked,
-				reply: result.blocked ? BLOCKED_REPLY : result.text
+				reply: result.blocked ? BLOCKED_REPLY : result.text,
+				...(activities.length > 0 ? { activities } : {})
 			},
 			{
 				model: result.model ?? null,

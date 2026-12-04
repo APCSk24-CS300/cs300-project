@@ -139,7 +139,7 @@ export class AIService {
 		response.statusCode = 200;
 		response.payload = {
 			message: 'Prompt answered',
-			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId }
+			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId, activities: result.activities ?? [] }
 		};
 		return { response };
 	}

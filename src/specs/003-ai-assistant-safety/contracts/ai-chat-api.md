@@ -62,6 +62,11 @@ The first step that fails sends the response (design 3.2).
         { "type": "activity", "id": "ACT-2026-014", "title": "Green Summer 2026" },
         { "type": "scoring_policy", "id": "5.2", "title": "Volunteer activities" }
       ],
+      "activities": [
+        { "activity_id": "ACT-2026-014", "title": "Green Summer 2026", "category": "Volunteering",
+          "organization": "Youth Union", "seats_left": 12, "registration_closes_at": "2026-12-05T01:00:00.000Z",
+          "starts_at": "2026-12-06T01:00:00.000Z", "location": "Main Hall" }
+      ],
       "request_id": "6f1c…",
       "signature": "b64url…",
       "usage": {
@@ -79,7 +84,9 @@ When `blocked` is `true`, `reply` is one of the fixed texts:
 - Flagged: the off-topic text plus "This request was blocked and saved for review." and `flagged: true`.
 - Unavailable: "The assistant is temporarily unavailable. Please try again later."
 
-`sources` is empty for refusals. `signature` is present on every `200` so the client can send the turn back.
+`sources` is empty for refusals.
+
+`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. The client shows them as cards with View and Register. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
 
 ### 429 response (bar full)
 

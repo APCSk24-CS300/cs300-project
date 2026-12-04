@@ -147,4 +147,25 @@ describe("AssistantChat", () => {
     await userEvent.type(input(), "hi{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("The assistant is temporarily unavailable. Please try again later.");
   });
+
+  it("keeps the conversation when the student leaves the page and comes back, until New chat", async () => {
+    signInAs("student1@example.invalid");
+    const ask = vi.fn<AssistantService["ask"]>().mockResolvedValue(reply("Green Summer is open."));
+    const first = renderWithProviders(<AssistantChat service={{ ask }} />);
+    await waitFor(() => expect(input()).toBeEnabled());
+    await userEvent.type(input(), "What is open?{Enter}");
+    expect(await within(log()).findByText("Green Summer is open.")).toBeInTheDocument();
+    first.unmount();
+
+    const second = renderWithProviders(<AssistantChat service={{ ask }} />);
+    expect(await within(log()).findByText("Green Summer is open.")).toBeInTheDocument();
+    expect(within(log()).getByText("What is open?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.newChatLabel }));
+    expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+    second.unmount();
+
+    renderWithProviders(<AssistantChat service={{ ask }} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+  });
 });

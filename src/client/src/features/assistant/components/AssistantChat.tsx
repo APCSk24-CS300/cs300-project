@@ -10,12 +10,13 @@ import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChatBubble } from "@/features/assistant/components/ChatBubble";
 import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 import { RegistrationProposal } from "@/features/assistant/components/RegistrationProposal";
-import type { AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
+import type { ChatMessage, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { useAssistantChat } from "@/features/assistant/hooks/useAssistantChat";
 import type { AssistantService } from "@/features/assistant/services/assistant.service";
+import { useAuth } from "@/hooks/useAuth";
 import { toUserMessage } from "@/libs/error-messages";
 
 type AssistantChatProps = {
@@ -29,24 +30,36 @@ type AssistantChatProps = {
  */
 /** Proposed activities first (ticked), then the other activities the answer names (unticked), in one checklist. */
 function AnswerChecklist({
-  proposal,
-  activities,
+  message,
   disabled,
   onDone,
+  onDismiss,
 }: {
-  proposal: readonly AssistantActivity[];
-  activities: readonly AssistantActivity[];
+  message: Extract<ChatMessage, { role: "assistant" }>;
   disabled: boolean;
   onDone: (outcomes: RegistrationOutcome[]) => void;
+  onDismiss: () => void;
 }) {
+  const proposal = message.proposal ?? [];
   const proposedIds = proposal.map((a) => a.id);
-  const all = [...proposal, ...activities.filter((a) => !proposedIds.includes(a.id))];
+  const all = [...proposal, ...(message.activities ?? []).filter((a) => !proposedIds.includes(a.id))];
   if (all.length === 0) return null;
-  return <RegistrationProposal activities={all} preselected={proposedIds} disabled={disabled} onDone={onDone} />;
+  return (
+    <RegistrationProposal
+      activities={all}
+      preselected={proposedIds}
+      disabled={disabled}
+      initialOutcomes={message.outcomes}
+      initiallyDismissed={message.dismissed}
+      onDone={onDone}
+      onDismiss={onDismiss}
+    />
+  );
 }
 
 export function AssistantChat({ service }: AssistantChatProps) {
-  const chat = useAssistantChat(service);
+  const { user } = useAuth();
+  const chat = useAssistantChat(service, user?.id ?? null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = chat.status === "sending";
 
@@ -106,10 +119,13 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   footer={
                     message.role === "assistant" ? (
                       <AnswerChecklist
-                        proposal={message.proposal ?? []}
-                        activities={message.activities ?? []}
+                        message={message}
                         disabled={busy}
-                        onDone={(outcomes) => chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes)}
+                        onDone={(outcomes) => {
+                          chat.recordChecklist(message.id, { outcomes });
+                          chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes);
+                        }}
+                        onDismiss={() => chat.recordChecklist(message.id, { dismissed: true })}
                       />
                     ) : null
                   }

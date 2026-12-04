@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { assistantService, type AssistantService } from "@/features/assistant/services/assistant.service";
+import { loadChat, saveChat } from "@/features/assistant/storage/chatStorage";
 import { CHAT_LIMITS, type ChatMessage, type RegistrationOutcome } from "@/features/assistant/types/assistant";
 
 export type ChatStatus = "empty" | "sending" | "error" | "success";
@@ -22,13 +23,16 @@ export interface AssistantChatState {
   retry: () => void;
   /** Starts a new conversation. */
   reset: () => void;
+  /** Remembers what happened in an answer's checklist (registered, or "Not now"), so it shows again on return. */
+  recordChecklist: (messageId: string, result: { outcomes?: RegistrationOutcome[]; dismissed?: boolean }) => void;
 }
 
 /**
- * The conversation of UC-06. It lives only in this hook: the server stores no chats
- * (design 7.1), so leaving the page ends the conversation.
+ * The conversation of UC-06. The server stores no chats (design 7.1); with a `userId`, the conversation is
+ * kept in this tab's sessionStorage so it survives leaving the page (for example to open an activity) and
+ * coming back. It ends when the tab closes, on "New chat" and on sign-out.
  */
-export function useAssistantChat(service: AssistantService = assistantService): AssistantChatState {
+export function useAssistantChat(service: AssistantService = assistantService, userId: string | null = null): AssistantChatState {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pending, setPending] = useState<{
     text: string;
@@ -47,6 +51,20 @@ export function useAssistantChat(service: AssistantService = assistantService): 
       current.current++;
     };
   }, []);
+
+  // Restore after mount (sessionStorage does not exist during server rendering), then save every change.
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId || restoredFor === userId) return;
+    const saved = loadChat(userId);
+    nextId.current = saved.reduce((max, m) => Math.max(max, Number(m.id.slice(1)) + 1 || 0), nextId.current);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from browser storage
+    setMessages((current) => (current.length === 0 ? saved : current));
+    setRestoredFor(userId);
+  }, [userId, restoredFor]);
+  useEffect(() => {
+    if (userId && restoredFor === userId) saveChat(userId, messages);
+  }, [userId, restoredFor, messages]);
 
   const send = useCallback(
     (raw: string, outcomes?: readonly RegistrationOutcome[]) => {
@@ -91,6 +109,15 @@ export function useAssistantChat(service: AssistantService = assistantService): 
     setPending(null);
   }, []);
 
+  const recordChecklist = useCallback(
+    (messageId: string, result: { outcomes?: RegistrationOutcome[]; dismissed?: boolean }) => {
+      setMessages((current) =>
+        current.map((m) => (m.id === messageId && m.role === "assistant" ? { ...m, ...result } : m)),
+      );
+    },
+    [],
+  );
+
   const status: ChatStatus = pending
     ? pending.failed
       ? "error"
@@ -99,5 +126,5 @@ export function useAssistantChat(service: AssistantService = assistantService): 
       ? "empty"
       : "success";
 
-  return { status, messages, pendingText: pending?.text ?? null, error: pending?.error ?? null, send, retry, reset };
+  return { status, messages, pendingText: pending?.text ?? null, error: pending?.error ?? null, send, retry, reset, recordChecklist };
 }

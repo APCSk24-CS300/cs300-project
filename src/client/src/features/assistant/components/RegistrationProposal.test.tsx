@@ -85,4 +85,18 @@ describe("RegistrationProposal", () => {
     await userEvent.click(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(1) }));
     expect(register.mock.calls.map((c) => c[0])).toEqual(["A1"]);
   });
+
+  it("shows earlier results instead of the checkboxes when the student comes back to the chat", () => {
+    renderWithProviders(
+      <RegistrationProposal
+        activities={activities}
+        preselected={["A1"]}
+        onDone={vi.fn()}
+        initialOutcomes={[{ activityId: "A1", title: "Green Summer", outcome: "confirmed" }]}
+      />,
+    );
+    expect(screen.getByText("Registered")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Register for/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox").every((b) => (b as HTMLInputElement).disabled)).toBe(true);
+  });
 });

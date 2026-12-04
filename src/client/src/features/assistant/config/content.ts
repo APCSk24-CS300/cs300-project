@@ -44,6 +44,6 @@ export const ASSISTANT_CONTENT = {
     failed: "Not registered",
   },
   /** Design 7.1: the line under the input box. */
-  privacyNotice: "Chats are not saved, except messages flagged for misuse. Don't share personal information.",
+  privacyNotice: "Chats stay in this tab until you close it or start a new chat. They aren't saved on our servers, except messages flagged for misuse. Don't share personal information.",
   accuracyNotice: "Answers may be incomplete. Confirm important details with the Student Affairs Office.",
 } as const;

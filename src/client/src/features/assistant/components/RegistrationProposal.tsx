@@ -48,6 +48,9 @@ export function RegistrationProposal({
   disabled = false,
   service = registrationService,
   now: nowProp,
+  initialOutcomes,
+  initiallyDismissed = false,
+  onDismiss,
 }: {
   activities: readonly AssistantActivity[];
   /** Ids the assistant proposed; they start ticked. */
@@ -57,15 +60,23 @@ export function RegistrationProposal({
   disabled?: boolean;
   service?: RegistrationService;
   now?: number;
+  /** Results from an earlier visit: the card shows them instead of the checkboxes. */
+  initialOutcomes?: readonly RegistrationOutcome[];
+  initiallyDismissed?: boolean;
+  onDismiss?: () => void;
 }) {
   const proposal = preselected.length > 0;
   // Read the clock once, when the card first appears (tests pass a fixed time).
   const [now] = useState(() => nowProp ?? Date.now());
   const [selected, setSelected] = useState<string[]>(() =>
-    activities.filter((a) => preselected.includes(a.id) && !unavailable(a, now)).map((a) => a.id),
+    initialOutcomes
+      ? initialOutcomes.map((o) => o.activityId)
+      : activities.filter((a) => preselected.includes(a.id) && !unavailable(a, now)).map((a) => a.id),
   );
-  const [phase, setPhase] = useState<Phase>("choosing");
-  const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>({});
+  const [phase, setPhase] = useState<Phase>(initialOutcomes ? "done" : initiallyDismissed ? "dismissed" : "choosing");
+  const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>(() =>
+    Object.fromEntries((initialOutcomes ?? []).map((o) => [o.activityId, o])),
+  );
   const title = proposal ? ASSISTANT_CONTENT.proposalTitle : ASSISTANT_CONTENT.pickTitle;
 
   function toggle(id: string) {
@@ -152,7 +163,14 @@ export function RegistrationProposal({
             {ASSISTANT_CONTENT.proposalConfirmLabel(selected.length)}
           </Button>
           {proposal ? (
-            <Button size="sm" variant="outline" onClick={() => setPhase("dismissed")}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setPhase("dismissed");
+                onDismiss?.();
+              }}
+            >
               {ASSISTANT_CONTENT.proposalDismissLabel}
             </Button>
           ) : null}

@@ -40,6 +40,7 @@ beforeEach(() => {
   if (typeof window === "undefined") return;
   resetMockDb();
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.sessionStorage.clear();
   document.cookie = `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0`;
   resetMockNavigation();
 });

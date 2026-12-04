@@ -102,6 +102,18 @@ describe('Activity Discovery',()=>{
   expect(await within(card).findByText('Confirmed')).toBeInTheDocument();
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M01'&&r.status==='confirmed')).toBe(true);
  });
+ it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest('li')!;
+  await userEvent.click(within(card).getByRole('button',{name:'Register'}));
+  await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
+  const warning=await screen.findByText('Schedule conflict');
+  expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');
+  expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(false);
+  await userEvent.click(screen.getByRole('button',{name:'Register anyway'}));
+  expect(await within(card).findByRole('button',{name:'Registered'})).toBeDisabled();
+  expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(true);
+ });
 });
 
 describe('Shared activity detail',()=>{

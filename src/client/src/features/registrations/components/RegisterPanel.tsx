@@ -87,13 +87,10 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
         </p>
         <div className="grid gap-2">
           <Button variant="activitySelected" className="w-full" disabled>
-            {mine.status === "waitlisted" ? "Waitlisted" : mine.status === "pending_approval" ? "Pending approval" : "Registered"}
+            {mine.status === "waitlisted" ? "Join waitlist" : "Register"}
           </Button>
           {followAction}
         </div>
-        <Button href="/student/registrations" variant="activity" size="sm" className="self-start">
-          Manage in My Registrations
-        </Button>
       </div>
     );
   } else if (activity.registrationState === "upcoming") {

@@ -53,6 +53,8 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
               id={section.id}
               title={section.title}
               description={section.description}
+              href={user.role === "student" && section.id === "registrations" ? "/student/registrations" : undefined}
+              actionLabel={user.role === "student" && section.id === "registrations" ? "View my registrations" : undefined}
             />
           ))}
         </div>

@@ -92,3 +92,13 @@ None. No server, database, migration or contract change.
 
 `public/settings-boot.js` and `features/settings/` are new.
 
+## UI refinement batch (D-032 to D-036)
+
+- **Team members**: taken from `docs/management/team-contract.md` (names and primary roles). No placeholders. Student numbers and phones are left out. Please confirm that "Group 1" is correct (the contract gives a team name, not a number) and that everyone agrees to be named on a public page.
+- **No Contact section** on About: no team contact or repository link exists in the repo documents. Add one if you want it.
+- **New asset**: `public/images/hcmus-logo.svg` (150 KB, supplied by you, unmodified).
+- **Other groups touched**: University Service Hub cards (`ServiceCard`, `ServiceGrid`, `ServiceGridSkeleton`, new `card-styles.ts`), landing (`ServicesSection` grid class, footer config), auth layout, signed-in shell, public activity page, `types/site.ts` footer link type.
+- **Test changes, intentional**: the Settings tests for the old motion radio buttons now test the switch; `ServiceHub.test.tsx` gained a shared-style test.
+- **Browser checks** (headless Edge, mock build; light, dark, Blossom): `/about`, sign-in, services at 375/768/1280, signed-in footer, settings, admin link list: no page-level sideways scrolling; cards in a row have equal height, 16 px padding and gap, actions aligned; the credit line is hidden in print; no new axe findings beyond the two known ones (wordmark, current navigation label).
+- **Check by eye**: the school logo is small (36 px tall) and its ring text is hard to read at that size; the About page; Mint theme on the new footer.
+

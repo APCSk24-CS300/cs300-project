@@ -19,8 +19,9 @@
 | 2026-12-04 | Autonomous clarification: six smaller questions decided without the user. | D-014 to D-019 | spec.md (Clarifications), decisions.md | Planned in plan.md | e59bd74 |
 | 2026-12-04 | Analysis round 1: made SC-003, SC-006 and SC-008 testable. | D-023, D-024 | spec.md (SC-003, SC-006, SC-008), tasks.md, plan.md, decisions.md, pr-notes.md | T007, T015, T020 reworded | e59bd74 |
 | 2026-12-04 | Phase D: SC-006 names the wordmark exemption. | D-028 | spec.md (SC-006) | T020 | fb8aea4 |
-| 2026-12-04 | Requested by the user: Settings is also the last item of the side navigation; its icon is a gear. | D-030 | spec.md (FR-001) | T027 | pending |
-| 2026-12-04 | Requested by the user: two pastel themes, Blossom and Mint. | D-031 | spec.md (FR-005, FR-023) | T028 | pending |
+| 2026-12-04 | Requested by the user: Settings is also the last item of the side navigation; its icon is a gear. | D-030 | spec.md (FR-001) | T027 | 6d1c209 |
+| 2026-12-04 | Requested by the user: two pastel themes, Blossom and Mint. | D-031 | spec.md (FR-005, FR-023) | T028 | 6d1c209 |
+| 2026-12-04 | UI refinement batch: motion becomes one switch. Branding, About page and card spacing are recorded in decisions only. | D-032 to D-036 | spec.md (FR-007, FR-012, US2) | T029 to T032 | pending |
 
 ## Clarifications
 
@@ -75,8 +76,8 @@ A user makes text smaller or larger, turns animations down, or switches data tab
 
 1. **Given** the Settings page, **When** the user selects Large or Small text, **Then** text across the whole app changes size immediately and stays changed after a reload.
 2. **Given** Large text on a 360 px wide screen, **When** any page is used, **Then** no content or action is lost and the page does not scroll sideways.
-3. **Given** motion is "Reduce motion always", **When** the user moves around the app, **Then** non-essential animation is disabled even if the operating system allows motion.
-4. **Given** motion is "Follow system" and the operating system asks for reduced motion, **When** the app is used, **Then** non-essential animation is disabled.
+3. **Given** the "Reduce motion" switch is on, **When** the user moves around the app, **Then** non-essential animation is disabled even if the operating system allows motion.
+4. **Given** the "Reduce motion" switch is off and the operating system asks for reduced motion, **When** the app is used, **Then** non-essential animation is disabled.
 5. **Given** density is Compact, **When** a data table is shown, **Then** its rows take less vertical space, nothing is hidden, and controls stay easy to select; cards, forms and menus look as before.
 
 ---
@@ -153,12 +154,12 @@ A user sees which preferences are planned but not yet available.
 
 - **FR-005**: Users MUST be able to set Theme to Light, Dark, Blossom (pastel pink), Mint (pastel green) or System; System MUST follow the operating system, including changes while the app is open.
 - **FR-006**: Users MUST be able to set Text size to Small, Default or Large, applied to the whole app.
-- **FR-007**: Users MUST be able to set Motion to "Follow system" or "Reduce motion always"; when motion is reduced, non-essential animation MUST be disabled while progress and state changes remain perceivable.
+- **FR-007**: Users MUST have one "Reduce motion" switch, off by default (off follows the device setting, on always reduces); when motion is reduced, non-essential animation MUST be disabled while progress and state changes remain perceivable.
 - **FR-008**: Users MUST be able to set Density to Comfortable or Compact, changing the row spacing of every data table (activities, registrations, accounts, audit logs, reports and any other) without hiding content or removing actions. Cards, forms, menus and navigation MUST NOT change.
 - **FR-009**: Date format and Time format MUST be shown as "Coming soon" under the rules of FR-021, stating the formats in use (dd/MM/yyyy, 24-hour). This feature MUST NOT change how any date or time is displayed; they stay in Vietnam time (UTC+7).
 - **FR-010**: Users MUST be able to set the first day of week to Monday or Sunday; the value is kept for future calendar views.
 - **FR-011**: Every change MUST take effect immediately without a Save action; any confirmation MUST be brief, MUST NOT move focus or block use, and MUST be announced to assistive technology.
-- **FR-012**: The defaults MUST be: Theme System, Text size Default, Motion Follow system, Density Comfortable, Week starts Monday.
+- **FR-012**: The defaults MUST be: Theme System, Text size Default, Reduce motion off, Density Comfortable, Week starts Monday.
 
 **Storage**
 

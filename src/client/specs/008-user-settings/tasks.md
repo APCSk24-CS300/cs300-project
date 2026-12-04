@@ -14,8 +14,9 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 | 2026-12-04 | Phase B done. | D-020, D-021 | T012 to T015 | 50a307e |
 | 2026-12-04 | Phase C done; the planned-items component is `PlannedItem.tsx` with `PlannedSection.tsx`. | D-016, D-019 | T016 to T019 | b222f68 |
 | 2026-12-04 | Phase D: automated checks done; manual checks marked BLOCKED, T026 added. | D-028, D-029 | T020 to T026 | fb8aea4 |
-| 2026-12-04 | Added T027. | D-030 | T027 | pending |
-| 2026-12-04 | Added T028. | D-031 | T028 | pending |
+| 2026-12-04 | Added T027. | D-030 | T027 | 6d1c209 |
+| 2026-12-04 | Added T028. | D-031 | T028 | 6d1c209 |
+| 2026-12-04 | Added T029 to T032. | D-032 to D-036 | T029 to T032 | pending |
 
 ## Phase 1: Setup (plan phase A)
 
@@ -73,11 +74,15 @@ Paths are relative to `src/client`. `[X]` done and verified, `[ ]` open, **BLOCK
 - [X] T021 Confirm dates render as before (SC-009: existing tests unchanged, no date helper edited), update `README.md` and finish `specs/008-user-settings/{pr-notes.md,docs-changes.md,quickstart.md}`
 - [ ] T022 **BLOCKED** (needs a person): visual review of both themes on every screen. Steps: follow quickstart.md, choose Dark, and visit each side-navigation item as student, manager and administrator, then repeat in Light; look for unreadable text, light patches, and logos or photos that disappear
 - [ ] T023 **BLOCKED** (needs a person): no flash on reload. Steps: choose Dark while the operating system is light; in DevTools set network to "Slow 4G" and disable cache; reload `/`, `/login`, `/settings` 20 times in total and watch for any light frame; repeat with Light on a dark system
-- [ ] T024 **BLOCKED** (needs a person): reduced motion and screen reader. Steps: choose "Reduce motion always", navigate between pages and open dialogs, menu and drawer; then turn on the system setting with "Follow system"; with NVDA or Narrator read the planned items and change one setting
+- [ ] T024 **BLOCKED** (needs a person): reduced motion and screen reader. Steps: turn "Reduce motion" on, navigate between pages and open dialogs, menu and drawer; then turn on the system setting with the switch off; with NVDA or Narrator read the planned items and change one setting
 - [ ] T025 **BLOCKED** (needs a person): Firefox. Steps: repeat quickstart.md steps 1 to 6 in current Firefox
 - [ ] T026 **BLOCKED** (needs a person): end-to-end in real mode, not run in this session. Steps: from `src/`, `docker compose up --build`, run the client with `NEXT_PUBLIC_API_MODE=real`, sign in with a seeded account, open Settings, follow "Change password", sign out and in again; do not run `docker compose down -v` unless you mean to delete the data
 - [X] T027 [US1] Add "Settings" as the last side-navigation item of each role with a gear icon, kept out of the dashboard shortcuts, in `src/libs/navigation.ts`, `src/components/icons/NavIcons.tsx` and `src/features/dashboard/components/RoleDashboard.tsx` (FR-001)
 - [X] T028 [US1] Add the pastel themes Blossom and Mint to `src/features/settings/preferences.ts`, `public/settings-boot.js`, `src/features/settings/components/AppearanceSection.tsx` and `src/app/globals.css` (FR-005, FR-023)
+- [X] T029 Add the group credit line, About Us link and school co-branding to the footers, from `src/config/branding.ts` (D-032, D-034)
+- [X] T030 Add the public `/about` page from `src/features/about/` with its test (D-033)
+- [X] T031 [US2] Replace the motion choice with the shared `src/components/ui/Switch.tsx` (D-035)
+- [X] T032 Give every university link card one shared style in `src/features/services/components/card-styles.ts` (D-036)
 
 ## Dependencies and order
 

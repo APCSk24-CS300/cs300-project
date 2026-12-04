@@ -6,6 +6,7 @@ import { RouteProgressBar } from "@/components/ui/progress/RouteProgressBar";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ROLE_LABEL } from "@/libs/roles";
+import { CompactFooter } from "@/components/layout/CompactFooter";
 import { AppHeader } from "@/components/layout/AppHeader";
 import type { AccountAvatarSize, AccountMenuUser } from "@/components/layout/AccountMenu";
 import { Logo } from "@/components/layout/Logo";
@@ -53,7 +54,7 @@ export function AppShell({
   }, [drawerOpen]);
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="flex min-h-screen flex-col bg-page">
       <RouteProgressBar />
       <a
         href="#main"
@@ -70,7 +71,7 @@ export function AppShell({
         renderAvatar={renderAvatar}
         nav={hasNav ? { open: drawerOpen, controlsId: navId, onToggle: () => setDrawerOpen((v) => !v) } : undefined}
       />
-      <div className="mx-auto flex w-full max-w-[1440px] gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
         {hasNav ? (
           <>
             {drawerOpen ? (
@@ -124,6 +125,7 @@ export function AppShell({
           </ViewTransition>
         </main>
       </div>
+      <CompactFooter />
     </div>
   );
 }

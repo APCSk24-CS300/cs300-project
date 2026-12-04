@@ -2,6 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CopyrightYear } from "@/components/layout/CopyrightYear";
+import { CreditLine } from "@/components/layout/CreditLine";
+import { SchoolLogo } from "@/components/layout/SchoolLogo";
+import { BRANDING } from "@/config/branding";
 import { ArrowLeftIcon } from "@/components/icons/NavIcons";
 
 type AuthLayoutProps = {
@@ -114,12 +117,20 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
         <div className="my-auto flex w-full flex-col items-center py-6">
           <div className="w-full max-w-[420px] rounded-[var(--radius-auth-card)] border border-border-subtle bg-surface p-6 shadow-[var(--shadow-auth-card)] sm:p-8">
             <header className="mb-6">
+              <SchoolLogo className="mb-4 border border-divider" />
               <h1 className="text-2xl font-bold tracking-tight text-heading">{title}</h1>
               {subtitle ? <p className="mt-1.5 text-sm text-text-muted">{subtitle}</p> : null}
             </header>
             {children}
           </div>
         </div>
+
+        <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-text-muted">
+          <CreditLine />
+          <Link href={BRANDING.aboutHref} className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4 hover:text-heading print:hidden">
+            {BRANDING.aboutLabel}
+          </Link>
+        </footer>
       </section>
     </main>
   );

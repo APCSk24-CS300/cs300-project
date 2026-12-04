@@ -1,3 +1,4 @@
+import { Switch } from "@/components/ui/Switch";
 import type { Preferences } from "../preferences";
 import { PreferenceChoice } from "./PreferenceChoice";
 import { SettingsSection } from "./SettingsSection";
@@ -30,15 +31,11 @@ export function AppearanceSection({ preferences, onChange }: SectionProps) {
         onChange={onChange}
         labels={{ small: { label: "Small" }, default: { label: "Default" }, large: { label: "Large" } }}
       />
-      <PreferenceChoice
-        name="motion"
-        legend="Motion"
-        value={preferences.motion}
-        onChange={onChange}
-        labels={{
-          system: { label: "Follow system", description: "Uses your device's motion setting." },
-          reduce: { label: "Reduce motion always", description: "Turns off non-essential animation." },
-        }}
+      <Switch
+        label="Reduce motion"
+        description="When off, follows your device setting."
+        checked={preferences.motion === "reduce"}
+        onChange={(on) => onChange({ motion: on ? "reduce" : "system" }, `Reduce motion turned ${on ? "on" : "off"}.`)}
       />
       <PreferenceChoice
         name="density"

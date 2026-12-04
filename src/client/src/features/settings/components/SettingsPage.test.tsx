@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { getToken } from "@/libs/token-store";
 import { STORAGE_KEY } from "../preferences";
 import { resetPreferences } from "../store";
@@ -17,6 +18,7 @@ function setup(email = ACCOUNTS[0]) {
 
 const group = (name: RegExp) => screen.getByRole("group", { name });
 const radio = (groupName: RegExp, name: RegExp) => within(group(groupName)).getByRole("radio", { name });
+const motionSwitch = () => screen.getByRole("switch", { name: "Reduce motion" });
 const stored = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
 
 afterEach(() => {
@@ -92,7 +94,6 @@ describe("SettingsPage: text size, motion and density (US2)", () => {
   it.each([
     [/^text size/i, /^large/i, "textSize", "large", "Text size set to Large."],
     [/^text size/i, /^small/i, "textSize", "small", "Text size set to Small."],
-    [/^motion/i, /^reduce motion always/i, "motion", "reduce", "Motion set to Reduce motion always."],
     [/^density/i, /^compact/i, "density", "compact", "Density set to Compact."],
   ])("applies %s %s at once and stores it (FR-006 to FR-008)", async (groupName, option, field, value, message) => {
     setup();
@@ -105,8 +106,43 @@ describe("SettingsPage: text size, motion and density (US2)", () => {
   it("starts from the defaults (FR-012)", () => {
     setup();
     expect(radio(/^text size/i, /^default/i)).toBeChecked();
-    expect(radio(/^motion/i, /^follow system/i)).toBeChecked();
+    expect(motionSwitch()).toHaveAttribute("aria-checked", "false");
     expect(radio(/^density/i, /^comfortable/i)).toBeChecked();
+  });
+});
+
+describe("SettingsPage: reduce motion switch", () => {
+  it("turns reduction on and off with the mouse, Space and Enter", async () => {
+    setup();
+    expect(motionSwitch()).toHaveAccessibleDescription("When off, follows your device setting.");
+    await userEvent.click(motionSwitch());
+    expect(motionSwitch()).toHaveAttribute("aria-checked", "true");
+    expect(document.documentElement.dataset.motion).toBe("reduce");
+    expect(stored().motion).toBe("reduce");
+    expect(screen.getByText("Reduce motion turned on.")).toBeInTheDocument();
+    motionSwitch().focus();
+    await userEvent.keyboard(" ");
+    expect(stored().motion).toBe("system");
+    await userEvent.keyboard("{Enter}");
+    expect(stored().motion).toBe("reduce");
+  });
+
+  it.each([
+    ["reduce", "true"],
+    ["system", "false"],
+    ["follow", "false"],
+    [true, "false"],
+  ])("reads the stored value %s as checked=%s", (motion, checked) => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ motion }));
+    setup();
+    expect(motionSwitch()).toHaveAttribute("aria-checked", checked);
+  });
+
+  it("still follows the device setting when off", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    setup();
+    expect(motionSwitch()).toHaveAttribute("aria-checked", "false");
+    expect(prefersReducedMotion()).toBe(true);
   });
 });
 

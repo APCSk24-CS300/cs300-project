@@ -12,8 +12,9 @@
 | 2026-12-04 | Analysis round 1: no design change; success criteria tightened in spec.md and tasks.md. | D-023, D-024 | Change Log only | a11e981 |
 | 2026-12-04 | Phase A: the before-paint script became a static file; test gate uses 4 workers. | D-025 to D-027 | Design 2, Source Code | c4e4db4 |
 | 2026-12-04 | Phase D: fixes from the browser checks (small tables in compact, dark footer shade, page titles, sign-in logo plate). | D-028, D-029 | none | fb8aea4 |
-| 2026-12-04 | Side navigation entry and gear icon. | D-030 | Design 8 | pending |
-| 2026-12-04 | Two pastel themes as further token sets. | D-031 | Design 3 | pending |
+| 2026-12-04 | Side navigation entry and gear icon. | D-030 | Design 8 | 6d1c209 |
+| 2026-12-04 | Two pastel themes as further token sets. | D-031 | Design 3 | 6d1c209 |
+| 2026-12-04 | UI refinement batch, client only. | D-032 to D-036 | none | pending |
 
 ## Summary
 

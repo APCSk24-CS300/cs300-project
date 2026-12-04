@@ -12,7 +12,7 @@ Key `myhcmus.settings`, value a JSON object with the fields of [data-model.md](.
 |-----------|-------|------|
 | `data-theme` | `light`, `dark`, `blossom` or `mint` (resolved) | always |
 | `data-text-size` | `small`, `large` | only when not default |
-| `data-motion` | `reduce` | only for "Reduce motion always" |
+| `data-motion` | `reduce` | only while "Reduce motion" is on |
 | `data-density` | `compact` | only for compact |
 
 ## Route

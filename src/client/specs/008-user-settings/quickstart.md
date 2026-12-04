@@ -14,7 +14,7 @@ Sign in as `student1@`, `manager1@` or `admin@example.invalid`, password `demo20
 
 1. Account menu shows My profile, Settings, Log out.
 2. Settings > Theme > Dark: the app turns dark at once. Reload; sign out; the landing and sign-in pages stay dark.
-3. Text size Large, then Small; Motion "Reduce motion always"; Density Compact on User Management.
+3. Text size Large, then Small; "Reduce motion" on; Density Compact on User Management.
 4. Date and time: both formats say "Coming soon"; week start can be changed.
 5. Security: account and role; "Change password" opens My profile at that section.
 6. Restore defaults: cancel, then confirm.

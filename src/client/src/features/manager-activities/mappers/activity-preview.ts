@@ -2,7 +2,7 @@ import type { ActivityDetailModel } from "@/features/activities/components/Activ
 import { fromLocalInput, type ActivityFormValues } from "@/features/manager-activities/mappers/activity-form";
 import { organizationOptionLabel, vnDateTime } from "@/features/manager-activities/mappers/format";
 import { ACCESS_LABEL, type ActivityAttachment, type ManagerFaculty, type ManagerOrganization } from "@/features/manager-activities/types/manager-activities";
-import { formatSemesterName } from "@/libs/semester";
+import { formatQuarterName } from "@/libs/semester";
 
 export interface PreviewLookups {
   organizations: ManagerOrganization[];
@@ -34,7 +34,7 @@ export function toPreviewModel(v: ActivityFormValues, lookups: PreviewLookups, f
   const organization = lookups.organizations.find((o) => o.organizationId === v.organizationId);
   const semester = (id: string) => {
     const name = lookups.semesters.find((s) => s.semesterId === id)?.name;
-    return name ? formatSemesterName(name) : undefined;
+    return name ? formatQuarterName(name) : undefined;
   };
   const semesters = [semester(v.semesterId), semester(v.secondSemesterId)].filter(Boolean).join(" and ");
   const years = v.enrollmentYears.split(",").map((y) => y.trim()).filter(Boolean);

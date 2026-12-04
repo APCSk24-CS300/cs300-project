@@ -17,7 +17,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
-import { formatSemesterName } from "@/libs/semester";
+import { formatQuarterName } from "@/libs/semester";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
@@ -205,13 +205,13 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
           <p className="text-sm text-text-muted">An activity may span one or two consecutive semesters; training scores are awarded in one of them.</p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <FormField label="Semester" size="comfortable" error={err("semesterId")}>
-              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatSemesterName(s.name) }))} placeholder="Choose" />
+              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
             </FormField>
             <FormField label="Second semester" size="comfortable" hint="Optional, the next one." error={err("secondSemesterId")}>
-              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatSemesterName(s.name) }))} placeholder="None" />
+              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="None" />
             </FormField>
             <FormField label="Scoring semester" size="comfortable" error={err("scoringSemesterId")}>
-              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatSemesterName(s.name) }))} placeholder="Choose" />
+              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
             </FormField>
           </div>
         </SurfaceCard>

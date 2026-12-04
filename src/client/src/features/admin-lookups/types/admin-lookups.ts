@@ -1,5 +1,5 @@
 /** Reference data behind the semester and organization selects of the administration screens (D-021). */
-import { formatSemesterName } from "@/libs/semester";
+import { formatQuarterName } from "@/libs/semester";
 
 export interface SemesterOption {
   /** The value to send as `semesterId`. */
@@ -22,7 +22,7 @@ export interface OrganizationOption {
 
 /** Label of a semester in a select: its name, marked when it is the current one. */
 export function semesterLabel(s: SemesterOption): string {
-  const name = formatSemesterName(s.name);
+  const name = formatQuarterName(s.name);
   return s.isCurrent ? `${name} (current)` : name;
 }
 

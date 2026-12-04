@@ -18,8 +18,8 @@ export interface MockOrganization {
 }
 
 export const MOCK_SEMESTERS: MockSemester[] = [
-  { id: "20261", code: "12026", startDate: "2026-09-01", endDate: "2027-01-31" },
-  { id: "20262", code: "22026", startDate: "2027-02-01", endDate: "2027-06-30" },
+  { id: "20261", code: "Q32026", startDate: "2026-09-01", endDate: "2027-01-31" },
+  { id: "20262", code: "Q12027", startDate: "2027-02-01", endDate: "2027-06-30" },
 ];
 
 export const MOCK_ORGANIZATIONS: MockOrganization[] = [
@@ -29,8 +29,8 @@ export const MOCK_ORGANIZATIONS: MockOrganization[] = [
   { id: "4", name: "Student Affairs Office", type: "student_affairs_office", isActive: true },
 ];
 
-/** `12026` is term 1 of 2026-2027 (the database `quarter_academic_year`). */
+/** Format the compact `QnYYYY` value kept in the database's existing CHAR(6) field. */
 export function semesterName(code: string): string {
-  const m = /^(\d)(\d{4})$/.exec(code.trim());
-  return m ? `${m[1]}/${m[2]}` : code.trim();
+  const m = /^Q([1-4])(\d{4})$/.exec(code.trim());
+  return m ? `Q${m[1]}/${m[2]}` : code.trim();
 }

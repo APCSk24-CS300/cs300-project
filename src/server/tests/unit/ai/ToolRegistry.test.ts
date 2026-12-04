@@ -27,14 +27,14 @@ test('no tool declares a user, student or email parameter', () => {
 	}
 });
 
-test('search_activities uses the faculty from the identity and defaults to open activities, 5 rows', async () => {
+test('search_activities uses the user and faculty from the identity and defaults to open activities, 5 rows', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'Volunteering', organization: 'Union',
 		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 3, schedule: [] }];
 	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { query: 'green' } });
 	assert.equal(out.allowed, true);
 	assert.equal(out.rowCount, 1);
-	assert.deepEqual(data.searches[0], { facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 5 });
+	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 5 });
 	assert.equal((out.result as any).count, 1);
 });
 

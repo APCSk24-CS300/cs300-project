@@ -174,9 +174,10 @@ const TOOLS: ToolDef[] = [
 	{
 		declaration: {
 			name: 'search_activities',
-			description: 'Find published myHCMUS activities the current student is eligible for. By default only activities '
-				+ 'whose registration is open now and that still have seats. Returns title, category, organizer, '
-				+ 'registration window, seats left and schedule.',
+			description: 'Find published myHCMUS activities the current student is eligible for and has not registered for yet '
+				+ '(activities they are pending, confirmed or waitlisted for are left out; use get_my_registrations for those). '
+				+ 'By default only activities whose registration is open now and that still have seats. Returns title, category, '
+				+ 'organizer, registration window, seats left and schedule.',
 			parameters: {
 				type: 'OBJECT',
 				properties: {
@@ -193,7 +194,8 @@ const TOOLS: ToolDef[] = [
 			const openOnly = args.open_only === undefined || args.open_only === null ? true : args.open_only;
 			if (typeof openOnly !== 'boolean') throw new ArgumentError('open_only must be true or false');
 			return data.searchActivities({
-				facultyId: identity.facultyId,       // from the verified identity only
+				userId: identity.userId,             // from the verified identity only
+				facultyId: identity.facultyId,
 				query: optText(args, 'query'),
 				category: optText(args, 'category'),
 				openOnly,

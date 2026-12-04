@@ -1,0 +1,847 @@
+{
+  "policy": {
+    "institution": "HCMUS",
+    "researched_at": "2026-12-04T03:15:22Z",
+    "scope": "Only Chuyên đề A/B requirements for academic year 2026–2027; start-of-year and final-year cohorts are separate.",
+    "source_precedence": "For the same cohort and program, use the later dated announcement where a rule conflicts. The 19 October 2026 supplemental notice confirms the 5 January 2027 B deadline published on 8 October, superseding the 13 December 2026 date in the 21 January notice for this field.",
+    "sources": [
+      {
+        "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027",
+        "title": "Thông báo Đăng ký bổ sung Sinh hoạt công dân – sinh viên đầu năm (Chuyên đề A), năm học 2026–2027",
+        "published_at": "2026-10-19",
+        "section": "I.1–5; II.2; III"
+      },
+      {
+        "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-ket-qua-dang-ky-lich-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027-chuyen-de-a",
+        "title": "Thông báo kết quả đăng ký lịch Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A)",
+        "published_at": "2026-10-15",
+        "section": "Mục 3 Phương thức điểm danh; Mục 4 Ghi nhận hoàn thành"
+      },
+      {
+        "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027",
+        "title": "Thông báo Tổ chức Sinh hoạt Công dân – sinh viên đầu năm 2026–2027",
+        "published_at": "2026-10-08",
+        "section": "I.1, I.3–5; II; III"
+      },
+      {
+        "url": "https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027",
+        "title": "TB về việc tích lũy hoạt động Chuyên đề B đầu năm 2026–2027",
+        "published_at": "2026-01-21",
+        "section": "Một số nguyên tắc; Thời gian, đối tượng; Quy trình; Đánh giá kết quả"
+      },
+      {
+        "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027",
+        "title": "Thông báo tích lũy hoạt động Chuyên đề A cuối khóa 2026–2027",
+        "published_at": "2026-09-21",
+        "section": "I–IV"
+      }
+    ],
+    "tracks": [
+      {
+        "name": "Sinh hoạt công dân – sinh viên đầu năm 2026–2027",
+        "cohorts": [
+          2024,
+          2025
+        ],
+        "topic_a": {
+          "delivery": "HCMUS organized class plus online learning and post-class submission",
+          "requirements": [
+            {
+              "text": "Participation is compulsory for regular undergraduate students in cohorts 2024 and 2025. Each student registers for one Chuyên đề A class.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027"
+              ]
+            },
+            {
+              "text": "The five content groups are: law and intellectual property (75 minutes in person); student handbook, rules and support policies (75 minutes in person); current political and social affairs (75 minutes in person); Hồ Chí Minh thought, ethics and methods plus Party and State education policy (online in HCMUS Moodle); and learning, personal development and career skills through the three named VNU-HCM MOOC components.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027"
+              ]
+            },
+            {
+              "text": "The student must attend the registered class. Attendance is recorded once around the start of class and once after class; both records are needed. Attendance in a different class is not credited.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027",
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-ket-qua-dang-ky-lich-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027-chuyen-de-a"
+              ]
+            },
+            {
+              "text": "After completing A content, the student must complete the online survey/written assignment. The 19 October notice schedules it for 23–30 November 2026 subject to an official follow-up notice, and says the written assignment passes at 70% completion.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027"
+              ]
+            }
+          ]
+        },
+        "topic_b": {
+          "delivery": "Accumulation of eligible activities",
+          "requirements": [
+            {
+              "text": "Register for and complete two activities organized by HCMUS or a faculty. Examples of eligible formats are seminars, training programs, workshops, and competitions. A qualifying activity notice must explicitly identify its Chuyên đề B credit for cohorts 2024/2025.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027",
+                "https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027"
+              ]
+            },
+            {
+              "text": "The accumulation period is January 2026 through 5 January 2027. The 19 October notice repeats the 8 October deadline; the 21 January notice had said 13 December 2026. The later deadline is used here.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027",
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027",
+                "https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027"
+              ]
+            },
+            {
+              "text": "Students can check recorded participation using the Student Affairs lookup. The 21 January B notice says results become available after five days and allows complaints to the organizer within 12 days of publication.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027"
+              ]
+            }
+          ]
+        },
+        "completion_and_score": [
+          {
+            "text": "Both A and B plus the post-A survey/written assignment are required to complete the start-of-year program. The 15 October notice says incomplete participation causes a training-score deduction in semester I/2026–2027.",
+            "source_urls": [
+              "https://ctsv.hcmus.edu.vn/news/thong-bao-ket-qua-dang-ky-lich-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027-chuyen-de-a"
+            ]
+          },
+          {
+            "text": "The 21 January B notice specifies a 20-point deduction for missing A and fewer than two B activities, or 10 points for missing one part or the required post-A submission. These amounts were not restated in the later A notice.",
+            "source_urls": [
+              "https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Sinh hoạt công dân – sinh viên cuối khóa 2026–2027",
+        "cohorts": [
+          2023
+        ],
+        "topic_a": {
+          "delivery": "Accumulation of Student Affairs activities",
+          "requirements": [
+            {
+              "text": "Cohort 2023 students accumulate at least two activities organized by HCMUS through Student Affairs between September 2026 and July 2027. The notice says qualifying announcements identify final-year Chuyên đề A credit.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027"
+              ]
+            },
+            {
+              "text": "Qualifying activity formats include seminars, training, workshops and competitions covering civic and legal education, ethics, culture, social skills, careers, research and student health. Workshops/training must last at least 90 minutes; competitions require at least 70% completion.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027"
+              ]
+            }
+          ]
+        },
+        "topic_b": {
+          "delivery": "Faculty-organized learning",
+          "requirements": [
+            {
+              "text": "The student attends the faculty-organized Chuyên đề B in semester II/2026–2027 according to that faculty’s notice. The final-year notice does not publish a faculty-specific timetable.",
+              "source_urls": [
+                "https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027"
+              ]
+            }
+          ]
+        },
+        "completion_and_score": [
+          {
+            "text": "Completion requires both topics and a subsequent survey/written assignment. The final-year notice says activity participation is considered for training score in the semester of study.",
+            "source_urls": [
+              "https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027"
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Topic letters are orientation requirements and are separate from training-score criteria.",
+      "No database scoring points are inferred from A/B topic credit."
+    ]
+  },
+  "example_activities": {
+    "scope": "Real HCMUS activity examples from academic years 2025–2026 and 2026–2027. semester_id is supplied only where the repository has a matching lookup; historical examples retain null rather than an invented ID. Organization and category IDs are provisional mappings to local seed values.",
+    "lookup_sources": [
+      {
+        "path": "/home/dd0d/Documents/0_UNI/CODE_STUFF/PROJECT CS300/cs300-project/src/db/schema.sql",
+        "section": "Organization, ActivityCategory, Semester, Activity tables; db/migrations/003_activity_management.sql topic field"
+      },
+      {
+        "path": "/home/dd0d/Documents/0_UNI/CODE_STUFF/PROJECT CS300/cs300-project/src/db/seed_lookups_and_junctions.sql",
+        "section": "Student Affairs Office organization; category IDs; Semester 20261"
+      },
+      {
+        "path": "/home/dd0d/Documents/0_UNI/CODE_STUFF/PROJECT CS300/cs300-project/src/db/README.md",
+        "section": "Seed Organization IDs 13/14/15, ActivityCategory IDs 1/4/5/8/9/10, and the only seeded Semester 20261"
+      }
+    ],
+    "main_criteria_source": "https://hcmus.edu.vn/wp-content/uploads/2024/03/QD-1028-QC-DRL-2020_20231.pdf",
+    "by_main_criterion": [
+      {
+        "code": "1",
+        "name": "Tham gia học tập và nghiên cứu khoa học",
+        "activity_ids": [
+          "academic_communication_2026",
+          "journal_hub_2026",
+          "coding_challenge_2026"
+        ],
+        "mapping_status": "inferred"
+      },
+      {
+        "code": "2",
+        "name": "Chấp hành nội quy, quy chế và các quy định được áp dụng trong Nhà trường",
+        "activity_ids": [
+          "a_orientation_2026",
+          "labor_law_2026",
+          "unlock_rules_2026"
+        ],
+        "mapping_status": "inferred"
+      },
+      {
+        "code": "3",
+        "name": "Tham gia các hoạt động chính trị - xã hội, văn hóa - văn nghệ, thể dục - thể thao; phòng chống tội phạm và các tệ nạn xã hội",
+        "activity_ids": [
+          "zero_plus_2026",
+          "fire_safety_2026",
+          "hcmus_cup_2026"
+        ],
+        "mapping_status": "inferred"
+      },
+      {
+        "code": "4",
+        "name": "Hành động hướng đến xây dựng và phát triển cộng đồng",
+        "activity_ids": [
+          "mua_he_xanh_2026",
+          "it_volunteer_team_2026"
+        ],
+        "mapping_status": "inferred; Mùa hè xanh has documented community actions, while volunteer-team membership needs project-level confirmation before score award"
+      },
+      {
+        "code": "5",
+        "name": "Các nội dung khuyến khích (thành tích, hoạt động khuyến khích)",
+        "activity_ids": [
+          "zero_plus_2026",
+          "student_5_good_awards_2026"
+        ],
+        "mapping_status": "inferred for documented prize/title recipients only; attendance alone is insufficient"
+      }
+    ],
+    "by_topic": {
+      "a": [
+        "a_orientation_2026",
+        "labor_law_2026"
+      ],
+      "b": [
+        "academic_communication_2026",
+        "psychology_workshop_2026",
+        "fire_safety_2026",
+        "first_aid_2026",
+        "zero_plus_2026",
+        "unlock_rules_2026"
+      ]
+    },
+    "items": [
+      {
+        "id": "a_orientation_2026",
+        "title": "Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A)",
+        "description": "HCMUS requires regular undergraduate students in cohorts 2024 and 2025 to complete the start-of-year civic orientation. The program covers five content groups: law and intellectual property; student handbook rules, regulations and support policies; current political and social affairs; Hồ Chí Minh thought, ethics and methods and education policy in Moodle; and learning, personal development and career skills through VNU-HCM MOOC material. The three in-person groups are each listed as 75 minutes.\n\nEach student registers for one class and must attend the assigned class. Attendance is recorded around the start and after the end of class; both records are needed. After the class, participants complete the online survey/written assignment, with the 19 October announcement stating a 70% completion threshold. The supplemental notice lists five additional classes on 31 October and 1 November 2026, for students who had not registered in the original round.",
+        "organization_id": 13,
+        "category_id": 8,
+        "topic": "a",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Leadership and Personal Development",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027",
+          "published_at": "2026-10-19",
+          "section": "I.1–5; II.2; III"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-31",
+            "start_local": "07:30",
+            "end_local": "11:30",
+            "class_code": "ĐNA_32BS"
+          },
+          {
+            "date": "2026-10-31",
+            "start_local": "13:00",
+            "end_local": "17:00",
+            "class_code": "ĐNA_33BS / ĐNA_34BS"
+          },
+          {
+            "date": "2026-11-01",
+            "start_local": "13:00",
+            "end_local": "17:00",
+            "class_code": "ĐNA_41BS / ĐNA_42BS"
+          }
+        ],
+        "location": "HCMUS cơ sở Khu đô thị ĐHQG-HCM, Phường Đông Hòa",
+        "capacity": null,
+        "registration_opens_at": "2026-10-20T14:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented Chuyên đề A for start-of-year cohorts 2024/2025.",
+        "criterion_mappings": [
+          {
+            "code": "2",
+            "status": "inferred",
+            "reason": "Civic orientation and school-rule learning plausibly relate to compliance, but the notice does not assign a numeric criterion award."
+          }
+        ],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "academic_communication_2026",
+        "title": "Workshop Kỹ năng giao tiếp học thuật & thuyết trình khoa học",
+        "description": "The workshop teaches students how to communicate effectively in university and research settings. Its announced topics are explaining scientific content clearly to different audiences, structuring and delivering a scientific presentation, and building confidence and persuasion when presenting ideas, projects and research findings. Dr. Trịnh Quang Vinh of HCMUS Faculty of Interdisciplinary Science is named as speaker.\n\nIt was scheduled at 18:00 on 2 October 2026 in Lecture Hall 1 at the Nguyễn Văn Cừ campus. Registration opened at 10:00 on 26 September and ran through 30 September or until 300 registrations. HCMUS says participation is recorded; it explicitly counts toward start-of-year Chuyên đề B for cohorts 2024/2025 and final-year Chuyên đề A for cohort 2023. The notice does not specify a numeric training-score award.",
+        "organization_id": 13,
+        "category_id": 1,
+        "topic": "b",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Academic Workshop",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-ky-nang-giao-tiep-hoc-thuat-va-thuyet-trinh-khoa-hoc",
+          "published_at": "2026-09-25",
+          "section": "Thông tin chi tiết; Nội dung; Quyền lợi tham gia"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-02",
+            "start_local": "18:00",
+            "end_local": null
+          }
+        ],
+        "location": "Giảng đường 1, cơ sở Nguyễn Văn Cừ",
+        "capacity": 300,
+        "registration_opens_at": "2026-09-26T10:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented B for cohorts 2024/2025; the same event is documented as final-year A for cohort 2023, which a single Activity.topic cannot encode simultaneously.",
+        "criterion_mappings": [
+          {
+            "code": "1",
+            "status": "inferred",
+            "reason": "The published agenda develops academic communication and research-presentation skills; no criterion code or point amount is published."
+          }
+        ],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "psychology_workshop_2026",
+        "title": "Workshop “Bứt phá giới hạn – Chinh phục đam mê”",
+        "description": "Student Affairs organized this mental-health and personal-development workshop under its 2026 student wellbeing plan. The speaker, psychology lecturer Võ Minh Thành, addresses internal barriers to student development, growth mindset, and moving from passive wishes to active action. The agenda also covers identifying interests, capabilities and personal values through experience, then maintaining discipline and motivation over time.\n\nThe event was scheduled for 14:30 on 11 October 2026 at Hall B on the VNU-HCM urban-area campus. Registration opened at 09:00 on 3 October and lasted through 7 October or until 400 registrations. HCMUS records participation in the student’s study semester and explicitly counts it toward start-of-year Chuyên đề B for cohorts 2024/2025.",
+        "organization_id": 13,
+        "category_id": 7,
+        "topic": "b",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Health and Wellbeing",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuong-trinh-workshop-but-pha-gioi-han-chinh-phuc-dam-me",
+          "published_at": "2026-10-02",
+          "section": "Mục 1–7"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-11",
+            "start_local": "14:30",
+            "end_local": null
+          }
+        ],
+        "location": "Hội trường B, cơ sở Khu đô thị ĐHQG-HCM",
+        "capacity": 400,
+        "registration_opens_at": "2026-10-03T09:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented B for cohorts 2024/2025.",
+        "criterion_mappings": [],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "fire_safety_2026",
+        "title": "Tập huấn phòng cháy chữa cháy, cứu nạn, cứu hộ 2026",
+        "description": "Student Affairs announced this training with the Ho Chi Minh City Fire Prevention, Firefighting and Rescue Police as a cooperating unit. The session covers school fire-safety rules and prevention measures, identifying alarms and reporting incidents, initial response, evacuation routes and assembly, use of initial firefighting equipment, assisting people in danger, and a simulated firefighting and rescue drill. The aim is to improve student readiness and coordination during emergencies on campus.\n\nThe session was scheduled for 14:00 on 30 October 2026 in Lecture Hall 1 at the Nguyễn Văn Cừ campus. It is open to HCMUS students; online registration opened at 20:00 on 24 October and ran through 28 October or until the 350-person limit. Participation is recorded. The notice explicitly counts it as start-of-year Chuyên đề B for cohorts 2024/2025 and final-year Chuyên đề A for cohort 2023.",
+        "organization_id": 13,
+        "category_id": 7,
+        "topic": "b",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Health and Wellbeing",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuyen-de-tap-huan-kien-thuc-ky-nang-va-thuc-tap-phuong-an-phong-chay-chua-chay-cuu-nan-cuu-ho-nam-2026-tai-truong-dh-khoa-hoc-tu-nh",
+          "published_at": "2026-10-24",
+          "section": "Mục 1–7"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-30",
+            "start_local": "14:00",
+            "end_local": null
+          }
+        ],
+        "location": "Giảng đường 1, 227 Nguyễn Văn Cừ",
+        "capacity": 350,
+        "registration_opens_at": "2026-10-24T20:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented B for cohorts 2024/2025 and final-year A for cohort 2023; the example uses B.",
+        "criterion_mappings": [
+          {
+            "code": "3",
+            "status": "inferred",
+            "reason": "School safety and prevention training plausibly relates to the political/social and prevention criterion; no point assignment is published."
+          }
+        ],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "first_aid_2026",
+        "title": "Workshop “Sơ cấp cứu: những kỹ năng cần thiết cho sinh viên”",
+        "description": "Student Affairs organized this workshop to give students basic first-aid knowledge for everyday, study and campus situations. The announced program covers principles of first aid, recognizing and assessing emergencies, initial responses to fainting, bleeding, falls, injuries, burns, choking, electric shock and drowning, and practice through realistic scenarios. It also includes discussion of how to assist someone safely and a question-and-answer segment. Physician Trần Quang Khải of Tân Phú General Hospital is named as speaker.\n\nThe workshop was scheduled for 14:00 on 31 October 2026 in Lecture Hall 1 at 227 Nguyễn Văn Cừ. Registration opened at 20:00 on 26 October and continued through 28 October or until the 350-person limit. HCMUS says all participating students are recorded and explicitly grants start-of-year Chuyên đề B credit to cohorts 2024/2025.",
+        "organization_id": 13,
+        "category_id": 7,
+        "topic": "b",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Health and Wellbeing",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-so-cap-cuu-nhung-ky-nang-can-thiet-cho-sinh-vien",
+          "published_at": "2026-10-26",
+          "section": "Mục 1–7"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-31",
+            "start_local": "14:00",
+            "end_local": null
+          }
+        ],
+        "location": "Giảng đường 1, 227 Nguyễn Văn Cừ",
+        "capacity": 350,
+        "registration_opens_at": "2026-10-26T20:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented B for cohorts 2024/2025.",
+        "criterion_mappings": [],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "zero_plus_2026",
+        "title": "Cuộc thi “KHTN ZERO+” năm 2026",
+        "description": "The school’s KHTN ZERO+ competition supports its drug-free-school model. The published syllabus covers drug-prevention law, identifying common substances and recruitment risks, safe refusal and help-seeking, and responsibilities of students, classes, faculties and the school in maintaining a safe learning environment. The individual online quiz has 40 multiple-choice questions on HCMUS Moodle with a 40-minute attempt limit; an entrant may attempt it once. There is also a class-team competition, with a Moodle round and a live final.\n\nThe individual quiz ran 19–23 October 2026; team round 1 was scheduled for 17 October and round 2 for 1 November. The notice says individual students completing 70% are recorded for semester I/2026–2027, and this completion counts toward start-of-year Chuyên đề B for cohorts 2024/2025 or final-year Chuyên đề A for cohort 2023. Five top individual scorers are selected for prizes. The notice does not assign training-score points for entry or prizes; competition points are a separate calculation.",
+        "organization_id": 13,
+        "category_id": 7,
+        "topic": "b",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Health and Wellbeing",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/to-chuc-cuoc-thi-khtn-zero-nam-2026",
+          "published_at": "2026-10-09",
+          "section": "Mục 1–4.2"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-10-17",
+            "part": "team round 1"
+          },
+          {
+            "start_date": "2026-10-19",
+            "end_date": "2026-10-23",
+            "part": "individual quiz"
+          },
+          {
+            "date": "2026-11-01",
+            "part": "team round 2"
+          }
+        ],
+        "location": "Moodle HCMUS for online rounds; live final venue not stated",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented B for cohorts 2024/2025 and final-year A for cohort 2023 on 70% quiz completion; this example uses B.",
+        "criterion_mappings": [
+          {
+            "code": "3",
+            "status": "inferred",
+            "reason": "Anti-drug education plausibly matches social and crime-prevention participation."
+          },
+          {
+            "code": "5",
+            "status": "inferred",
+            "reason": "Only a documented prize winner could plausibly match the achievement criterion; ordinary participation does not."
+          }
+        ],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "labor_law_2026",
+        "title": "Workshop “Tuyên truyền, phổ biến, tư vấn pháp luật lao động cho sinh viên”",
+        "description": "HCMUS and the Ho Chi Minh City Labor Federation jointly organized this workshop to prepare students for employment and help them understand legal rights and risks. The agenda covers recruitment and probation, employment contracts, wages, working and rest time, social insurance, workplace rules and discipline, occupational safety and hygiene, prevention of sexual harassment, termination of employment, and employee rights and obligations. A union worker support center provides practical-case discussion, legal-risk prevention advice, and information about union support channels.\n\nThe event was scheduled for 13:30 on 8 November 2026 in Lecture Hall 1 at 227 Nguyễn Văn Cừ. Registration opened at 14:00 on 4 November and ran through 5 November or until 350 registrations. Participation is recorded for the student’s study semester. The announcement explicitly grants final-year Chuyên đề A credit to cohort 2023; it does not state start-of-year Chuyên đề B credit.",
+        "organization_id": 13,
+        "category_id": 8,
+        "topic": "a",
+        "semester_id": 20261,
+        "scoring_semester_id": 20261,
+        "organization_name": "Student Affairs Office",
+        "category_name": "Leadership and Personal Development",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-tuyen-truyen-pho-bien-tu-van-phap-luat-lao-dong-cho-sinh-vien",
+          "published_at": "2026-11-03",
+          "section": "Mục 1–7"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-11-08",
+            "start_local": "13:30",
+            "end_local": null
+          }
+        ],
+        "location": "Giảng đường 1, 227 Nguyễn Văn Cừ",
+        "capacity": 350,
+        "registration_opens_at": "2026-11-04T14:00:00+07:00",
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2023
+        ],
+        "topic_evidence": "Documented final-year A for cohort 2023 only; no B credit is claimed.",
+        "criterion_mappings": [
+          {
+            "code": "2",
+            "status": "inferred",
+            "reason": "The workshop teaches legal rights and compliance, though it does not specify a training-score criterion or points."
+          }
+        ],
+        "id_provenance": "organization_id=13, category_id, and semester_id=20261 are local repository seed lookup values; the activity-to-category and owning-organization associations are proposed mappings, not IDs supplied by the HCMUS notice."
+      },
+      {
+        "id": "journal_hub_2026",
+        "title": "Journal Hub 2026: The Health Era",
+        "description": "The HCMUS Youth Union listing identifies Journal Hub 2026 as an academic research competition on “Sức khỏe và y tế con người” (human health and medicine). It is aimed at students interested in life sciences. The listing says the competition has three rounds testing specialist knowledge, research skills, critical thinking, and teamwork.\n\nThe page is a posted activity and student-participation listing for HK2 of academic year 2025–2026, published by the faculty student-association branch for Biology and Biotechnology. It links to a student list but does not publish the round dates, venue, registration window, capacity, scoring points, or an A/B topic designation. Those missing details are left unfilled.",
+        "organization_id": 14,
+        "category_id": 1,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Union",
+        "actual_organizer": "Liên chi Hội Khoa Sinh học – Công nghệ Sinh học",
+        "category_name": "Academic Workshop",
+        "source": {
+          "url": "https://doantn.hcmus.edu.vn/lch-sh-cnsh-cuoc-thi-hoc-thuat-journal-hub-2026-the-health-era-hk2-nh25-26/",
+          "published_at": "2026-05-10",
+          "section": "Activity listing and linked student list"
+        },
+        "event_schedule": [
+          {
+            "period": "HK2/2025–2026",
+            "round_count": 3
+          }
+        ],
+        "location": null,
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "1",
+            "status": "inferred",
+            "reason": "An academic research competition plausibly matches learning and research; no training-score criterion or points are documented."
+          }
+        ],
+        "id_provenance": "organization_id=14 and category_id=1 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      },
+      {
+        "id": "coding_challenge_2026",
+        "title": "Coding Challenge 2026",
+        "description": "The HCMUS Youth Union activity listing names Coding Challenge 2026 as an academic competition of the Faculty of Information Technology Youth Union. It records that the activity ran from 1 April through 5 June 2026 and used both online and in-person formats. It identifies Nguyễn Thị Diễm Thúy, a member of the faculty Youth Union standing committee, as the activity contact.\n\nThe listing belongs to HK2 of academic year 2025–2026 and links a student participation list. It does not state the individual rounds, tasks, registration window, capacity, eligibility beyond the listing context, A/B topic credit, or a numeric training-score award. The proposed academic catalog category reflects its published competition title; further details would require a separate event announcement.",
+        "organization_id": 14,
+        "category_id": 10,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Union",
+        "actual_organizer": "Đoàn Khoa Công nghệ thông tin",
+        "category_name": "Technology and Innovation",
+        "source": {
+          "url": "https://doantn.hcmus.edu.vn/dk-cntt-cuoc-thi-hoc-thuat-coding-challenge-2026-hk2-nh25-26/",
+          "published_at": "2026-07-13",
+          "section": "Activity listing, items 1–5"
+        },
+        "event_schedule": [
+          {
+            "start_date": "2026-04-01",
+            "end_date": "2026-06-05",
+            "access_mode": "hybrid"
+          }
+        ],
+        "location": "Online and in person; exact venues not stated",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "1",
+            "status": "inferred",
+            "reason": "The source explicitly calls it an academic coding competition; a training-score award is not stated."
+          }
+        ],
+        "id_provenance": "organization_id=14 and category_id=10 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      },
+      {
+        "id": "it_volunteer_team_2026",
+        "title": "Thành viên Đội Sinh viên Tình nguyện Khoa Công nghệ thông tin",
+        "description": "The HCMUS Youth Union activity listing records membership in the Faculty of Information Technology Student Volunteer Team as an HK2/2025–2026 activity. The listed period runs from 12 January through 17 May 2026 at HCMUS, and the posting identifies team leader Thái Gia Huy as its contact. It links to a named student-participation roster.\n\nThe page documents team membership and participation, but it does not describe the team’s individual volunteer projects, service hours, registration process, capacity, A/B topic credit, or training-score points. Mapping it to the community criterion is therefore tentative and should be confirmed from the roster or a project-specific record before awarding score.",
+        "organization_id": 15,
+        "category_id": 4,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Volunteer Network",
+        "actual_organizer": "Đội Sinh viên Tình nguyện / Liên chi Hội Khoa Công nghệ thông tin",
+        "category_name": "Community Service",
+        "source": {
+          "url": "https://doantn.hcmus.edu.vn/lch-cntt-thanh-vien-doi-sinh-vien-tinh-nguyen-hk2-nh25-26/",
+          "published_at": "2026-06-04",
+          "section": "Activity listing, items 1–5"
+        },
+        "event_schedule": [
+          {
+            "start_date": "2026-01-12",
+            "end_date": "2026-05-17"
+          }
+        ],
+        "location": "HCMUS; campus not specified",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "4",
+            "status": "inferred",
+            "reason": "Volunteer-team membership suggests community service, but this source does not detail a specific service action or award."
+          }
+        ],
+        "id_provenance": "organization_id=15 and category_id=4 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      },
+      {
+        "id": "mua_he_xanh_2026",
+        "title": "Chiến dịch tình nguyện Mùa hè xanh HCMUS 2026",
+        "description": "HCMUS reported that 610 student volunteers launched its 33rd Mùa hè xanh campaign on 28 June 2026. Across 12 fronts, teams and command functions, work was planned in Ho Chi Minh City, Đồng Tháp and Vĩnh Long from June to August. The campaign uses students’ scientific skills for community needs, including science days and STEM activities for school pupils, digital-skills guidance, and “Máy tính cũ, tri thức mới” computer donations.\n\nThe university report also describes environmental and social-support work: tree planting, repairing degraded walls, scholarships, notebooks and gifts for disadvantaged pupils and families, and bilingual digital materials about local heritage. It names Hội Sinh viên Trường president Võ Minh Đăng as campaign commander. The article documents the launch and planned work, but does not provide individual registration dates, capacity, A/B credit, or a numeric training-score award.",
+        "organization_id": 14,
+        "category_id": 4,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Union",
+        "actual_organizer": "HCMUS / Hội Sinh viên Trường",
+        "category_name": "Community Service",
+        "source": {
+          "url": "https://hcmus.edu.vn/dua-tri-thuc-khoa-hoc-tu-giang-duong-den-cong-dong-thong-qua-chien-dich-tinh-nguyen-mua-he-xanh/",
+          "published_at": "2026-06-28",
+          "section": "Opening; “Các đội hình gắn với nhiều nhu cầu của cộng đồng”; “Từ giáo dục khoa học đến chuyển đổi số và an sinh xã hội”"
+        },
+        "event_schedule": [
+          {
+            "start_date": "2026-06-28",
+            "end_date": null,
+            "period_note": "Campaign work June–August 2026"
+          }
+        ],
+        "location": "TP. Hồ Chí Minh, Đồng Tháp, Vĩnh Long",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "4",
+            "status": "inferred",
+            "reason": "The official university report describes concrete community education, digital access, environmental and social-support actions."
+          }
+        ],
+        "id_provenance": "organization_id=14 and category_id=4 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      },
+      {
+        "id": "hcmus_cup_2026",
+        "title": "Giải Bóng đá sinh viên HCMUS Cup 2026",
+        "description": "HCMUS announced a men’s and women’s five-a-side futsal competition to encourage exercise and identify students for university sports teams. The announced play period was 13–23 April 2026 at the university sports training house on the Đông Hòa campus. Regular students had to meet study and discipline conditions, and the notice excluded participants with specified heart or cardiovascular problems. Each team was to have eight to twelve students; a division needed at least four teams to run.\n\nThe notice capped expected entries at twelve men’s teams and eight women’s teams, with the men’s registration already full when published. Teams submitted files online and to Student Affairs by 17:00 on 3 April 2026. Players had to bring identification and follow competition rules. The notice explicitly promises HK2/2025–2026 training-score credit under school rules, but gives no numeric award or A/B topic designation.",
+        "organization_id": 13,
+        "category_id": 9,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Affairs Office",
+        "actual_organizer": "HCMUS / Phòng Công tác Sinh viên; CLB Bóng đá đăng cai",
+        "category_name": "Sports and Recreation",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-giai-bong-da-sinh-vien-hcmus-cup-2026",
+          "published_at": "2026-03-24",
+          "section": "Purpose; time, venue and eligibility; registration; participant benefits"
+        },
+        "event_schedule": [
+          {
+            "start_date": "2026-04-13",
+            "end_date": "2026-04-23"
+          }
+        ],
+        "location": "Nhà tập luyện Thể dục thể thao, cơ sở Đông Hòa",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": "2026-04-03T17:00:00+07:00",
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "3",
+            "status": "inferred",
+            "reason": "The official notice identifies a sport and confirms score credit but does not specify the criterion or individual points."
+          }
+        ],
+        "id_provenance": "organization_id=13 and category_id=9 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period.",
+        "team_limits": {
+          "men": 12,
+          "women": 8,
+          "players_per_team_min": 8,
+          "players_per_team_max": 12
+        }
+      },
+      {
+        "id": "student_5_good_awards_2026",
+        "title": "Lễ tuyên dương danh hiệu Sinh viên 5 tốt HCMUS năm học 2024–2025",
+        "description": "The HCMUS Student Association listing documents a ceremony recognizing the university’s “Sinh viên 5 tốt” title for academic year 2024–2025. It took place on 8 January 2026 at the Nguyễn Văn Cừ campus. The listing identifies the Student Association as publisher and links separate organizer, participant and awardee lists for semester I of academic year 2025–2026.\n\nFor training-score example purposes, the achievement mapping is limited to students actually named in the awardee evidence; merely attending the ceremony does not establish an achievement. The public activity listing does not give a registration window, capacity, A/B topic credit, or an individual score award. The local Student Union ID is a provisional umbrella mapping for Hội Sinh viên Trường.",
+        "organization_id": 14,
+        "category_id": 5,
+        "topic": "neither",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Union",
+        "actual_organizer": "Hội Sinh viên Trường",
+        "category_name": "Cultural Event",
+        "source": {
+          "url": "https://doantn.hcmus.edu.vn/le-tuyen-duong-danh-hieu-sinh-vien-5-tot-truong-dai-hoc-khoa-hoc-tu-nhien-dhqg-hcm-nam-hoc-2024-2025/",
+          "published_at": "2026-01-19",
+          "section": "Activity listing, items 1–5"
+        },
+        "event_schedule": [
+          {
+            "date": "2026-01-08"
+          }
+        ],
+        "location": "227 Nguyễn Văn Cừ, Phường Chợ Quán",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [],
+        "topic_evidence": null,
+        "criterion_mappings": [
+          {
+            "code": "5",
+            "status": "inferred",
+            "reason": "Only a documented awardee plausibly satisfies the achievement criterion; ceremony attendance alone does not."
+          }
+        ],
+        "id_provenance": "organization_id=14 and category_id=5 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      },
+      {
+        "id": "unlock_rules_2026",
+        "title": "Cuộc thi trực tuyến “HCMUS: Unlock the Rules” 2026",
+        "description": "HCMUS organized this online quiz about current school, VNU-HCM and Ministry rules, including undergraduate training, student affairs, campus rules, assessment, rewards and discipline, and the school’s 2020 training-score regulation. The individual quiz used forty questions with a 25-minute limit and one attempt per learner. A separate class contest measured participation and quiz results, with cash prizes for classes and individuals; its contest points are not training-score points.\n\nThe individual competition ran 15–18 March 2026. The notice says HCMUS records students who answer more than 28 of 40 questions correctly and considers training-score credit in HK2/2025–2026. For cohorts 2024 and 2025, the same threshold explicitly counts as one Chuyên đề B activity for the 2026–2027 start-of-year civic orientation. The notice does not specify an individual training-score base award.",
+        "organization_id": 13,
+        "category_id": 8,
+        "topic": "b",
+        "semester_id": null,
+        "scoring_semester_id": null,
+        "organization_name": "Student Affairs Office",
+        "actual_organizer": "HCMUS / Phòng Công tác Sinh viên",
+        "category_name": "Leadership and Personal Development",
+        "source": {
+          "url": "https://ctsv.hcmus.edu.vn/news/thong-bao-cuoc-thi-truc-tuyen-hcmus-unlock-the-rules-2026",
+          "published_at": "2026-03-14",
+          "section": "Time and audience; II. Content and format; participation recognition"
+        },
+        "event_schedule": [
+          {
+            "start_date": "2026-03-15",
+            "end_date": "2026-03-18",
+            "access_mode": "online"
+          }
+        ],
+        "location": "Microsoft Forms online quiz",
+        "capacity": null,
+        "registration_opens_at": null,
+        "registration_closes_at": null,
+        "eligible_enrollment_years": [
+          2024,
+          2025
+        ],
+        "topic_evidence": "Documented Chuyên đề B credit for cohorts 2024/2025 if the individual answer exceeds 28/40 correctly.",
+        "criterion_mappings": [
+          {
+            "code": "2",
+            "status": "inferred",
+            "reason": "The quiz tests school regulations, but its notice does not state a score criterion or numeric award."
+          }
+        ],
+        "id_provenance": "organization_id=13 and category_id=8 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period."
+      }
+    ],
+    "search_expansion_2025_2026": {
+      "result": "Seven documented 2025–2026 activity examples are now retained with semester_id=null because the repository has no matching semester row. Chuyên đề B credit is documented only for Unlock the Rules among these seven; other historical activities use topic=neither unless an official notice states otherwise.",
+      "included_activity_ids": [
+        "journal_hub_2026",
+        "coding_challenge_2026",
+        "it_volunteer_team_2026",
+        "mua_he_xanh_2026",
+        "hcmus_cup_2026",
+        "student_5_good_awards_2026",
+        "unlock_rules_2026"
+      ]
+    },
+    "limitations": [
+      "Category IDs are local catalog choices based on published content, not official HCMUS score-criterion assignments.",
+      "A single Activity.topic cannot represent activities that HCMUS credits as B for cohorts 2024/2025 and A for cohort 2023. Each retained example chooses the cohort named in eligible_enrollment_years; topic_evidence states alternate credit.",
+      "Event end times or registration closing clock times not published by the notice are left null rather than manufactured.",
+      "No numeric ActivityScore.base_points is asserted.",
+      "Historical 2025–2026 activities have semester_id and scoring_semester_id null; they cannot be imported as published Activity rows until a matching Semester row is provided.",
+      "Organization IDs 14 (Student Union) and 15 (Student Volunteer Network) are provisional umbrella matches for HCMUS student-association or volunteer units, not exact named faculty branches. Verify ownership in the target database before import.",
+      "Sparse HCMUS activity listings for Journal Hub, Coding Challenge, and volunteer-team membership do not support unpublished agendas, attendance requirements, registration windows or numeric points; those details are not invented."
+    ]
+  }
+}

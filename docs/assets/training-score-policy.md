@@ -209,3 +209,72 @@ The regulation does not specify credit weighting or a rounding method.
 - Students on temporary leave with preserved results resume assessment when they return.
 - Students enrolled in two programs are assessed by the first program's managing unit, with input from the second; after completing the first, the second unit takes over.
 - Students transferring with both rectors' approval retain their prior training results and continue assessment in subsequent semesters.
+
+## 10. Civic orientation topics A and B (2026–2027)
+
+The following requirements concern HCMUS **Sinh hoạt công dân – sinh viên**. A/B topic completion is separate from the training-score categories above. An activity credited toward a topic does not, by itself, establish a numeric training-score award. The 2026–2027 rules apply to the specified cohorts and program stage; do not use a topic letter without its cohort context.
+
+### 10.1 Start-of-year program: cohorts 2024 and 2025
+
+- **Topic A:** Register for one assigned HCMUS class. The program includes three 75-minute in-person groups (law and intellectual property; student handbook, rules and support; political and social affairs), Moodle material on Hồ Chí Minh thought and education policy, and three named VNU-HCM MOOC components on learning, development and careers. Both the start and end attendance records must be present; attendance in another class does not count. Complete the subsequent online survey/written assignment. The [19 October 2026 supplemental notice](https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027) tentatively schedules the submission for **23–30 November 2026**, pending a further notice, and states a **70% completion** threshold.
+- **Topic B:** Register for and complete **two** explicitly eligible HCMUS or faculty activities, such as a seminar, training session, workshop or competition. Check that each activity notice grants start-of-year B credit to cohorts 2024/2025; a matching activity type alone is insufficient. The accumulation window runs from **January 2026 through 5 January 2027**. The 21 January B notice gave 13 December 2026, but the [8 October notice](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027) and later [19 October supplemental notice](https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027) give 5 January 2027. This guide follows the later notices for the same cohort and program.
+- **Evidence and completion:** The [B accumulation notice](https://ctsv.hcmus.edu.vn/news/tb-ve-viec-tich-luy-hoat-dong-cho-chuyen-de-b-trong-dot-sinh-hoat-cong-dan-sinh-vien-dau-nam-hoc-nam-hoc-2026-2027) describes a Student Affairs participation lookup, results after five days, and complaints to the organizer within 12 days of publication. Both topics and the post-A submission are required for program completion. The [15 October attendance/results notice](https://ctsv.hcmus.edu.vn/news/thong-bao-ket-qua-dang-ky-lich-sinh-hoat-cong-dan-sinh-vien-dau-nam-nam-hoc-2026-2027-chuyen-de-a) says incomplete participation leads to a semester I/2026–2027 training-score deduction. The earlier B notice specifies **20 points** if A is missing and fewer than two B activities are completed, or **10 points** if one part or the post-A submission is missing. The later A notice does not restate those amounts; verify the applicable official assessment before applying a deduction.
+
+### 10.2 Final-year program: cohort 2023
+
+- **Topic A:** Accumulate at least **two** activities organized by HCMUS through Student Affairs from **September 2026 through July 2027**. The activity announcement must explicitly grant final-year A credit. Eligible formats include seminars, training, workshops and competitions across civic and legal education, ethics, culture, social skills, careers, research and student health. Workshops and training must last at least 90 minutes; competitions require at least 70% completion.
+- **Topic B:** Attend the faculty-organized learning activity in semester II/2026–2027 according to the faculty notice. The university notice does not provide a faculty-specific timetable.
+- **Completion:** Both topics and a later survey/written assignment are required. Activity participation is considered for training score in the semester of study, without a stated numeric award in this notice. See the [21 September 2026 final-year notice](https://ctsv.hcmus.edu.vn/news/thong-bao-ve-viec-tich-luy-cac-hoat-dong-chuyen-de-a-dot-sinh-hoat-cong-dan-sinh-vien-cuoi-khoa-nam-hoc-2026-2027).
+
+### 10.3 Implementation boundaries
+
+- Store topic credit with the applicable cohort and orientation stage. A single `Activity.topic` value cannot express, for example, B credit for cohorts 2024/2025 and final-year A credit for cohort 2023 on the same workshop.
+- Keep topic completion, participation evidence, and training-score points distinct. Do not derive `ActivityScore.base_points` from an A/B label, a competition quiz score, or a proposed category mapping.
+- The Topic A and B information was assembled on **4 December 2026** from the dated notices linked above; when notices conflict, use the later notice for the same cohort and program.
+
+## 11. Documented HCMUS activity examples
+
+The [source JSON](hcmus-training-score-policy.json) records 14 real activity examples and their source notices. The IDs below are example keys, not official HCMUS IDs. Proposed local organization and category IDs come from repository seed lookups; they do not certify the organizer or a scoring criterion. `20261` is the matching seeded semester for the 2026–2027 examples. Historical 2025–2026 examples have no matching seeded semester and retain `null` semester IDs.
+
+| Example | Published event timing and place | A/B evidence for the named cohort | Training-score evidence | Source |
+|---|---|---|---|---|
+| **Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A)** (`a_orientation_2026`) | 31 Oct–1 Nov 2026, additional assigned classes; HCMUS Đông Hòa campus | A, 2024/2025; assigned class, two attendance records and later submission | Rules/compliance connection is inferred; no numeric award | [2026-10-19](https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027) |
+| **Workshop Kỹ năng giao tiếp học thuật & thuyết trình khoa học** (`academic_communication_2026`) | 2 Oct 2026, 18:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025; also final-year A, 2023 | Academic/research connection is inferred; no numeric award | [2026-09-25](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-ky-nang-giao-tiep-hoc-thuat-va-thuyet-trinh-khoa-hoc) |
+| **Workshop “Bứt phá giới hạn – Chinh phục đam mê”** (`psychology_workshop_2026`) | 11 Oct 2026, 14:30; Hall B, Đông Hòa campus | B, 2024/2025 | Participation recorded; no criterion or numeric award stated | [2026-10-02](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuong-trinh-workshop-but-pha-gioi-han-chinh-phuc-dam-me) |
+| **Tập huấn phòng cháy chữa cháy, cứu nạn, cứu hộ 2026** (`fire_safety_2026`) | 30 Oct 2026, 14:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025; also final-year A, 2023 | Safety/prevention connection is inferred; no numeric award | [2026-10-24](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuyen-de-tap-huan-kien-thuc-ky-nang-va-thuc-tap-phuong-an-phong-chay-chua-chay-cuu-nan-cuu-ho-nam-2026-tai-truong-dh-khoa-hoc-tu-nh) |
+| **Workshop “Sơ cấp cứu: những kỹ năng cần thiết cho sinh viên”** (`first_aid_2026`) | 31 Oct 2026, 14:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025 | Participation recorded; no criterion or numeric award stated | [2026-10-26](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-so-cap-cuu-nhung-ky-nang-can-thiet-cho-sinh-vien) |
+| **Cuộc thi “KHTN ZERO+” năm 2026** (`zero_plus_2026`) | Individual quiz 19–23 Oct 2026; HCMUS Moodle | B, 2024/2025 or final-year A, 2023, with 70% quiz completion | Prevention connection is inferred; achievement incentive only for documented prize winners; no numeric award | [2026-10-09](https://ctsv.hcmus.edu.vn/news/to-chuc-cuoc-thi-khtn-zero-nam-2026) |
+| **Workshop “Tuyên truyền, phổ biến, tư vấn pháp luật lao động cho sinh viên”** (`labor_law_2026`) | 8 Nov 2026, 13:30; Lecture Hall 1, Nguyễn Văn Cừ | Final-year A, 2023; no start-of-year B claim | Legal/compliance connection is inferred; no numeric award | [2026-11-03](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-tuyen-truyen-pho-bien-tu-van-phap-luat-lao-dong-cho-sinh-vien) |
+| **Journal Hub 2026: The Health Era** (`journal_hub_2026`) | HK2/2025–2026, three rounds; venue unpublished | No documented A/B credit | Research/academic connection is inferred; no numeric award | [2026-05-10](https://doantn.hcmus.edu.vn/lch-sh-cnsh-cuoc-thi-hoc-thuat-journal-hub-2026-the-health-era-hk2-nh25-26/) |
+| **Coding Challenge 2026** (`coding_challenge_2026`) | 1 Apr–5 Jun 2026; online and in person | No documented A/B credit | Academic competition connection is inferred; no numeric award | [2026-07-13](https://doantn.hcmus.edu.vn/dk-cntt-cuoc-thi-hoc-thuat-coding-challenge-2026-hk2-nh25-26/) |
+| **Thành viên Đội Sinh viên Tình nguyện Khoa Công nghệ thông tin** (`it_volunteer_team_2026`) | 12 Jan–17 May 2026; HCMUS campus unspecified | No documented A/B credit | Membership alone does not prove a scoreable community-service action | [2026-06-04](https://doantn.hcmus.edu.vn/lch-cntt-thanh-vien-doi-sinh-vien-tinh-nguyen-hk2-nh25-26/) |
+| **Chiến dịch tình nguyện Mùa hè xanh HCMUS 2026** (`mua_he_xanh_2026`) | Launched 28 Jun 2026; work through Aug in HCMC, Đồng Tháp and Vĩnh Long | No documented A/B credit | Community actions documented; individual award and points unpublished | [2026-06-28](https://hcmus.edu.vn/dua-tri-thuc-khoa-hoc-tu-giang-duong-den-cong-dong-thong-qua-chien-dich-tinh-nguyen-mua-he-xanh/) |
+| **Giải Bóng đá sinh viên HCMUS Cup 2026** (`hcmus_cup_2026`) | 13–23 Apr 2026; Đông Hòa sports house | No documented A/B credit | HK2/2025–2026 score credit promised; criterion and points unpublished | [2026-03-24](https://ctsv.hcmus.edu.vn/news/thong-bao-giai-bong-da-sinh-vien-hcmus-cup-2026) |
+| **Lễ tuyên dương danh hiệu Sinh viên 5 tốt HCMUS năm học 2024–2025** (`student_5_good_awards_2026`) | 8 Jan 2026; Nguyễn Văn Cừ campus | No documented A/B credit | Achievement mapping applies only to named awardees, not attendees; points unpublished | [2026-01-19](https://doantn.hcmus.edu.vn/le-tuyen-duong-danh-hieu-sinh-vien-5-tot-truong-dai-hoc-khoa-hoc-tu-nhien-dhqg-hcm-nam-hoc-2024-2025/) |
+| **Cuộc thi trực tuyến “HCMUS: Unlock the Rules” 2026** (`unlock_rules_2026`) | 15–18 Mar 2026; online quiz | B, 2024/2025, only with more than 28 of 40 correct answers | HK2/2025–2026 score credit considered; criterion and points unpublished | [2026-03-14](https://ctsv.hcmus.edu.vn/news/thong-bao-cuoc-thi-truc-tuyen-hcmus-unlock-the-rules-2026) |
+
+### 11.1 Local data mappings and import limits
+
+| Example key | Local organization / category ID | Topic in JSON | Semester / scoring semester | JSON group code (inferred) |
+|---|---:|---|---|---|
+| `a_orientation_2026` | 13 / 8 | a | 20261 | 2 |
+| `academic_communication_2026` | 13 / 1 | b | 20261 | 1 |
+| `psychology_workshop_2026` | 13 / 7 | b | 20261 | None asserted |
+| `fire_safety_2026` | 13 / 7 | b | 20261 | 3 |
+| `first_aid_2026` | 13 / 7 | b | 20261 | None asserted |
+| `zero_plus_2026` | 13 / 7 | b | 20261 | 3, 5 |
+| `labor_law_2026` | 13 / 8 | a | 20261 | 2 |
+| `journal_hub_2026` | 14 / 1 | neither | No matching seeded row | 1 |
+| `coding_challenge_2026` | 14 / 10 | neither | No matching seeded row | 1 |
+| `it_volunteer_team_2026` | 15 / 4 | neither | No matching seeded row | 4 |
+| `mua_he_xanh_2026` | 14 / 4 | neither | No matching seeded row | 4 |
+| `hcmus_cup_2026` | 13 / 9 | neither | No matching seeded row | 3 |
+| `student_5_good_awards_2026` | 14 / 5 | neither | No matching seeded row | 5 |
+| `unlock_rules_2026` | 13 / 8 | b | No matching seeded row | 2 |
+
+The JSON groups these inferred examples as 1 = academic/research, 2 = rules/compliance, 3 = social/cultural/sport/prevention, 4 = community, and 5 = achievements/incentives. These codes are **not** official activity assignments or point awards. In particular, JSON group 5 is not this guide’s Category 5 (leadership); the guide describes additional incentives in Category 6. Confirm the current database schema and official score rule before creating an `ActivityScore` record.
+
+- Local organization ID 13 denotes Student Affairs Office. IDs 14 (Student Union) and 15 (Student Volunteer Network) are umbrella matches for named HCMUS association or volunteer units; verify the actual owner before import. The JSON records the named organizer where the local lookup is broader.
+- The seven historical examples (`journal_hub_2026`, `coding_challenge_2026`, `it_volunteer_team_2026`, `mua_he_xanh_2026`, `hcmus_cup_2026`, `student_5_good_awards_2026`, `unlock_rules_2026`) cannot be imported as published activities until a matching 2025–2026 `Semester` row is supplied. Only `unlock_rules_2026` has documented B credit among those seven.
+- Unknown end times, registration clock times, capacities, eligibility and venues remain unknown. In particular, the Journal Hub, Coding Challenge and volunteer-team listings do not establish unpublished agendas, attendance requirements or numeric score awards.
+- Competition results and attendance need person-level evidence: ZERO+ incentive examples concern actual prize winners, and the Sinh viên 5 tốt example concerns listed awardees. A participation listing or ceremony attendance alone does not prove an achievement award.

@@ -17,11 +17,12 @@ describe("navigation", () => {
 
   it("lists exactly the FR-024 items, with only built pages available", () => {
     expect(NAVIGATION.student.map((i) => i.label)).toEqual([
-      "Dashboard", "Activities", "DRS Management", "My Registrations",
+      "Dashboard", "Activities", "DRS Management", "My Registrations", "Notifications",
       "Calendar", "AI Student Assistant", "University Links", "Profile",
     ]);
     expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
       "Dashboard", "Activity Management", "Registration Management",
+      "Notifications",
       "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile",
     ]);
     expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
@@ -37,6 +38,7 @@ describe("navigation", () => {
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
         "/manager/dashboard", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/registrations",
+        "/notifications", "/notifications",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
       ].sort(),

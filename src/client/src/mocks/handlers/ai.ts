@@ -46,6 +46,9 @@ const FALLBACK_REPLY =
   "I don't have that information yet. For questions about university procedures, please contact the Student Affairs Office.";
 
 const REGISTER_QUESTION = /register|registration|sign up|đăng ký/i;
+/** "Register me …", "sign me up …": the assistant proposes registrations for the student to confirm. */
+const REGISTER_REQUEST = /\b(register me|sign me up|enrol me|enroll me)\b|đăng ký (giúp|cho) (mình|em|tôi)/i;
+const MAX_PROPOSED = 2;
 const MAX_LISTED = 3;
 
 /**
@@ -53,6 +56,48 @@ const MAX_LISTED = 3;
  * named in the reply and returned as `activities` cards (contract ai-chat-api.md, times in ISO UTC).
  */
 function openActivitiesAnswer() {
+  const open = openActivities(MAX_LISTED);
+  if (open.length === 0) {
+    return { reply: "There are no activities open for registration right now.", blocked: false, activities: [] };
+  }
+  const lines = open.map(({ a, seatsLeft }, i) =>
+    `${i + 1}. **${a.title}**\n    * **Organizer:** ${a.organization}\n    * **Seats left:** ${seatsLeft}`);
+  return {
+    reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nSelect **Register** on the one you want.`,
+    blocked: false,
+    activities: open.map(toCard),
+  };
+}
+
+/** Like the BE's propose_registrations: nothing is registered, the student confirms in the app. */
+function proposalAnswer() {
+  const open = openActivities(MAX_PROPOSED);
+  if (open.length === 0) {
+    return { reply: "There are no activities open for registration right now, so there is nothing to register for.", blocked: false };
+  }
+  return {
+    reply: `I found ${open.length === 1 ? "an open activity" : `${open.length} open activities`} for you. Nothing is registered yet: review the list below and confirm.`,
+    blocked: false,
+    proposal: { kind: "registration", activities: open.map(toCard) },
+  };
+}
+
+type ActionResultBody = { results: { title: string; outcome: string; reason?: string }[] };
+
+/** The follow-up after the student confirmed: summarise what worked and what did not, as the model would. */
+function actionResultAnswer({ results }: ActionResultBody) {
+  const done = results.filter((r) => r.outcome !== "failed");
+  const failed = results.filter((r) => r.outcome === "failed");
+  const parts: string[] = [];
+  if (done.length > 0) parts.push(`You're registered for ${done.map((r) => `**${r.title}**`).join(" and ")}.`);
+  if (failed.length > 0) {
+    parts.push(failed.map((r) => `**${r.title}** didn't go through${r.reason ? `: ${r.reason}` : "."}`).join(" "));
+    parts.push("Open the activity to finish it there, or ask me for similar activities.");
+  }
+  return { reply: parts.join("\n\n"), blocked: false };
+}
+
+function openActivities(limit: number) {
   const now = Date.now();
   const rdb = readRegistrationDb();
   const open = rdb.activities
@@ -63,30 +108,27 @@ function openActivitiesAnswer() {
       return { a, seatsLeft: Math.max(0, a.capacity - taken) };
     })
     .filter((x) => x.seatsLeft > 0)
-    .slice(0, MAX_LISTED);
-  if (open.length === 0) {
-    return { reply: "There are no activities open for registration right now.", blocked: false, activities: [] };
-  }
-  const lines = open.map(({ a, seatsLeft }, i) =>
-    `${i + 1}. **${a.title}**\n    * **Organizer:** ${a.organization}\n    * **Seats left:** ${seatsLeft}`);
+    .slice(0, limit);
+  return open;
+}
+
+function toCard({ a, seatsLeft }: ReturnType<typeof openActivities>[number]) {
   return {
-    reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nSelect **Register** on the one you want.`,
-    blocked: false,
-    activities: open.map(({ a, seatsLeft }) => ({
-      activity_id: a.id,
-      title: a.title,
-      category: a.category,
-      organization: a.organization,
-      seats_left: seatsLeft,
-      registration_closes_at: a.registrationClosesAt,
-      starts_at: a.sessions[0]?.startsAt ?? null,
-      location: a.sessions[0]?.location ?? null,
-    })),
+    activity_id: a.id,
+    title: a.title,
+    category: a.category,
+    organization: a.organization,
+    seats_left: seatsLeft,
+    registration_closes_at: a.registrationClosesAt,
+    starts_at: a.sessions[0]?.startsAt ?? null,
+    location: a.sessions[0]?.location ?? null,
   };
 }
 
-function answerFor(message: string): { reply: string; blocked: boolean; activities?: unknown[] } {
+function answerFor(message: string, actionResult?: ActionResultBody): { reply: string; blocked: boolean; activities?: unknown[]; proposal?: unknown } {
+  if (actionResult) return actionResultAnswer(actionResult);
   if (OFF_TOPIC.test(message)) return { reply: AI_REFUSAL, blocked: true };
+  if (REGISTER_REQUEST.test(message)) return proposalAnswer();
   if (REGISTER_QUESTION.test(message)) return openActivitiesAnswer();
   const match = ANSWERS.find((a) => a.pattern.test(message));
   return { reply: match?.reply ?? FALLBACK_REPLY, blocked: false };
@@ -149,8 +191,8 @@ async function chat({ request }: Info, { db, user }: AuthContext): Promise<Respo
   if (failures.includes("aiChat:unavailable")) {
     return hubFail(503, "AI assistant is temporarily unavailable, please try again later", undefined, { "Retry-After": "30" });
   }
-  const { message } = body as { message: string };
-  return hubOk({ ...answerFor(message.trim()), request_id: crypto.randomUUID() }, 200);
+  const { message, action_result } = body as { message: string; action_result?: ActionResultBody };
+  return hubOk({ ...answerFor(message.trim(), action_result), request_id: crypto.randomUUID() }, 200);
 }
 
 export const aiHandlers = [

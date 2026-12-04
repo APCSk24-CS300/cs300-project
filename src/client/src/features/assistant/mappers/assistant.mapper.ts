@@ -1,6 +1,12 @@
 import { unwrapServiceResponse, type ServiceResponseEnvelope } from "@/libs/api-client";
-import { CHAT_LIMITS, type AssistantActivity, type AssistantReply, type ChatMessage } from "@/features/assistant/types/assistant";
-import type { ChatReplyDTO, ChatRequestDTO, ChatTurnDTO } from "@/features/assistant/types/assistant.dto";
+import {
+  CHAT_LIMITS,
+  type AssistantActivity,
+  type AssistantReply,
+  type ChatMessage,
+  type RegistrationOutcome,
+} from "@/features/assistant/types/assistant";
+import type { ActionResultDTO, ChatReplyDTO, ChatRequestDTO, ChatTurnDTO } from "@/features/assistant/types/assistant.dto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -45,6 +51,26 @@ export function mapChatReply(envelope: ServiceResponseEnvelope<unknown> | undefi
     requestId: typeof dto.request_id === "string" ? dto.request_id : null,
     signature: typeof dto.signature === "string" ? dto.signature : null,
     activities: dto.blocked ? [] : mapChatActivities(dto.activities),
+    proposal: proposalOf(dto),
+  };
+}
+
+function proposalOf(dto: ChatReplyDTO): AssistantActivity[] | null {
+  if (dto.blocked || !isRecord(dto.proposal) || dto.proposal.kind !== "registration") return null;
+  const activities = mapChatActivities(dto.proposal.activities);
+  return activities.length > 0 ? activities : null;
+}
+
+/** The registration results in the wire shape of `action_result`. */
+export function toActionResultDTO(outcomes: readonly RegistrationOutcome[]): ActionResultDTO {
+  return {
+    kind: "registration",
+    results: outcomes.map((o) => ({
+      activity_id: o.activityId,
+      title: o.title.slice(0, 200),
+      outcome: o.outcome,
+      ...(o.reason ? { reason: o.reason.slice(0, 200) } : {}),
+    })),
   };
 }
 
@@ -75,7 +101,15 @@ export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
 }
 
 /** Body of POST /ai/chat. `history` is omitted on the first question. */
-export function toChatRequestDTO(message: string, history: readonly ChatMessage[]): ChatRequestDTO {
+export function toChatRequestDTO(
+  message: string,
+  history: readonly ChatMessage[],
+  outcomes?: readonly RegistrationOutcome[],
+): ChatRequestDTO {
   const turns = toHistoryDTO(history);
-  return { message: message.trim(), ...(turns.length > 0 ? { history: turns } : {}) };
+  return {
+    message: message.trim(),
+    ...(turns.length > 0 ? { history: turns } : {}),
+    ...(outcomes && outcomes.length > 0 ? { action_result: toActionResultDTO(outcomes) } : {}),
+  };
 }

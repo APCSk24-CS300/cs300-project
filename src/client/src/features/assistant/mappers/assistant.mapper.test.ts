@@ -20,6 +20,7 @@ describe("mapChatReply", () => {
       requestId: "r1",
       signature: null,
       activities: [],
+      proposal: null,
     });
     expect(mapChatReply(envelope({ reply: "No", blocked: true, signature: "sig" }))).toEqual({
       text: "No",
@@ -27,6 +28,7 @@ describe("mapChatReply", () => {
       requestId: null,
       signature: "sig",
       activities: [],
+      proposal: null,
     });
   });
 
@@ -82,5 +84,32 @@ describe("toHistoryDTO / toChatRequestDTO", () => {
     expect(turns).toHaveLength(20);
     expect(turns[0]).toEqual({ role: "user", text: "q10" });
     expect(turns.at(-1)).toEqual({ role: "assistant", text: "a29" });
+  });
+});
+
+describe("proposal and action results", () => {
+  const card = { activity_id: "A1", title: "Green Summer", category: "C", organization: "O", seats_left: 3,
+    registration_closes_at: null, starts_at: null, location: null };
+
+  it("maps a registration proposal, and drops it on a refusal or when empty", () => {
+    expect(mapChatReply(envelope({ reply: "Confirm below.", blocked: false, proposal: { kind: "registration", activities: [card] } })).proposal)
+      .toEqual([expect.objectContaining({ id: "A1", title: "Green Summer" })]);
+    expect(mapChatReply(envelope({ reply: "No", blocked: true, proposal: { kind: "registration", activities: [card] } })).proposal).toBeNull();
+    expect(mapChatReply(envelope({ reply: "x", blocked: false, proposal: { kind: "registration", activities: [] } })).proposal).toBeNull();
+    expect(mapChatReply(envelope({ reply: "x", blocked: false, proposal: null })).proposal).toBeNull();
+  });
+
+  it("sends registration outcomes as action_result", () => {
+    expect(toChatRequestDTO("I confirmed 2 registrations.", [], [
+      { activityId: "A1", title: "Green Summer", outcome: "confirmed" },
+      { activityId: "A2", title: "Book Fair", outcome: "failed", reason: "Full." },
+    ])).toEqual({
+      message: "I confirmed 2 registrations.",
+      action_result: { kind: "registration", results: [
+        { activity_id: "A1", title: "Green Summer", outcome: "confirmed" },
+        { activity_id: "A2", title: "Book Fair", outcome: "failed", reason: "Full." },
+      ] },
+    });
+    expect(toChatRequestDTO("hi", [])).toEqual({ message: "hi" });
   });
 });

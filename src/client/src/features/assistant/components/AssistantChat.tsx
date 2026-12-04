@@ -10,6 +10,7 @@ import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChatBubble } from "@/features/assistant/components/ChatBubble";
 import { ActivityCards } from "@/features/assistant/components/ActivityCards";
 import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
+import { RegistrationProposal } from "@/features/assistant/components/RegistrationProposal";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
@@ -85,8 +86,19 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   role={message.role}
                   blocked={message.role === "assistant" && message.blocked}
                   footer={
-                    message.role === "assistant" && message.activities && message.activities.length > 0 ? (
-                      <ActivityCards activities={message.activities} />
+                    message.role === "assistant" ? (
+                      <>
+                        {message.activities && message.activities.length > 0 ? <ActivityCards activities={message.activities} /> : null}
+                        {message.proposal ? (
+                          <RegistrationProposal
+                            activities={message.proposal}
+                            disabled={busy}
+                            onDone={(outcomes) =>
+                              chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes)
+                            }
+                          />
+                        ) : null}
+                      </>
                     ) : null
                   }
                 >

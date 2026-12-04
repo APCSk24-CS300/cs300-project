@@ -10,6 +10,8 @@ export type ChatMessage =
       signature: string | null;
       /** Activities the answer names, shown as cards with View and Register. */
       activities?: AssistantActivity[];
+      /** Registrations proposed for the student to confirm (UC-10 through the assistant). */
+      proposal?: AssistantActivity[];
     };
 
 /** An activity named in an answer. Comes from the BE's lookup rows, never from the model's text. */
@@ -31,6 +33,15 @@ export interface AssistantReply {
   requestId: string | null;
   signature: string | null;
   activities: AssistantActivity[];
+  proposal: AssistantActivity[] | null;
+}
+
+/** What happened to one confirmed registration, sent with the next question. */
+export interface RegistrationOutcome {
+  activityId: string;
+  title: string;
+  outcome: "confirmed" | "pending_approval" | "waitlisted" | "failed";
+  reason?: string;
 }
 
 /** Limits enforced by the BE (`validatePromptRequest`); the client stays inside them. */

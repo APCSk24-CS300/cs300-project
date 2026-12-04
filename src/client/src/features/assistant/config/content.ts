@@ -27,6 +27,20 @@ export const ASSISTANT_CONTENT = {
   registerLabel: "Register",
   registeringLabel: "Registering",
   openActivityLabel: "Open the activity",
+  proposalTitle: "Confirm your registrations",
+  proposalHint: "Nothing is registered yet. Untick any you don't want, then confirm.",
+  proposalConfirmLabel: (n: number) => (n === 1 ? "Register for 1 activity" : `Register for ${n} activities`),
+  proposalDismissLabel: "Not now",
+  proposalDismissed: "You didn't register for these.",
+  proposalRunning: "Registering…",
+  /** Sent as the student's message after they confirm, with the results attached. */
+  proposalFollowUp: (n: number) => `I confirmed ${n === 1 ? "1 registration" : `${n} registrations`}.`,
+  outcomeLabels: {
+    confirmed: "Registered",
+    pending_approval: "Waiting for approval",
+    waitlisted: "On the waiting list",
+    failed: "Not registered",
+  },
   /** Design 7.1: the line under the input box. */
   privacyNotice: "Chats are not saved, except messages flagged for misuse. Don't share personal information.",
   accuracyNotice: "Answers may be incomplete. Confirm important details with the Student Affairs Office.",

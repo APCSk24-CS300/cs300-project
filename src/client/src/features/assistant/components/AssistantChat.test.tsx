@@ -9,7 +9,7 @@ import { ApiError } from "@/libs/api-client";
 import { setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
-const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [] });
+const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [], proposal: null });
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -60,7 +60,7 @@ describe("AssistantChat", () => {
     expect(ask).toHaveBeenLastCalledWith("Tell me about the second one", [
       expect.objectContaining({ role: "user", text: "Which clubs can I join?" }),
       expect.objectContaining({ role: "assistant", text: "Green Summer and Blood Donation." }),
-    ]);
+    ], undefined);
   });
 
   it("Shift + Enter adds a line instead of sending", async () => {
@@ -123,6 +123,22 @@ describe("AssistantChat", () => {
     await userEvent.type(input(), "Write me a Python script{Enter}");
     expect(await screen.findByText(ASSISTANT_CONTENT.blockedLabel)).toBeInTheDocument();
   });
+
+  it("proposes registrations, registers only after the student confirms, and follows up on the results (MSW)", async () => {
+    signInAs("student1@example.invalid");
+    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    await userEvent.type(input(), "Register me for something this week{Enter}");
+    const card = await screen.findByRole("region", { name: ASSISTANT_CONTENT.proposalTitle });
+    const boxes = within(card).getAllByRole("checkbox");
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box).toBeChecked();
+
+    await userEvent.click(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(boxes.length) }));
+    // The results go back to the assistant as the student's next message, and it follows up.
+    await waitFor(() => expect(log()).toHaveTextContent(/registered for|didn't go through/), { timeout: 5000 });
+    expect(within(log()).getByText(ASSISTANT_CONTENT.proposalFollowUp(boxes.length))).toBeInTheDocument();
+    expect(within(card).getAllByText(/Registered|Waiting for approval|On the waiting list|Not registered/).length).toBe(boxes.length);
+  }, 15000);
 
   it("explains an AI outage from the server", async () => {
     signInAs("student1@example.invalid");

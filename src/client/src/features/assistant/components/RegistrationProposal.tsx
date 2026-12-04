@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
+import type { AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
+import { toRegistrationProblem } from "@/features/registrations/mappers/registration.mapper";
+import { formatDateTime } from "@/features/registrations/mappers/registration.format";
+import { registrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
+
+type Phase = "choosing" | "running" | "done" | "dismissed";
+
+const OUTCOME_TONE = { confirmed: "success", pending_approval: "info", waitlisted: "warning", failed: "neutral" } as const;
+const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+const activityHref = (id: string) => `/student/activities/${encodeURIComponent(id)}`;
+
+function toOutcome(status: string): RegistrationOutcome["outcome"] {
+  return status === "confirmed" || status === "pending_approval" || status === "waitlisted" ? status : "failed";
+}
+
+/**
+ * The approval step of an assistant action (like a permission prompt): the assistant proposed these
+ * registrations, but only the student's click registers, through the normal registration endpoint with
+ * their own session. The results are shown per activity and handed to `onDone`, which sends them back
+ * to the assistant so it can follow up (for example, suggest another activity when one was full).
+ */
+export function RegistrationProposal({
+  activities,
+  onDone,
+  disabled = false,
+  service = registrationService,
+}: {
+  activities: readonly AssistantActivity[];
+  onDone: (outcomes: RegistrationOutcome[]) => void;
+  /** While another answer is on its way, confirming waits (the follow-up could not be sent). */
+  disabled?: boolean;
+  service?: RegistrationService;
+}) {
+  const [selected, setSelected] = useState<string[]>(() => activities.map((a) => a.id));
+  const [phase, setPhase] = useState<Phase>("choosing");
+  const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>({});
+
+  function toggle(id: string) {
+    setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+  }
+
+  async function confirm() {
+    setPhase("running");
+    const results: RegistrationOutcome[] = [];
+    // One at a time, so seats and schedule conflicts are checked against the previous registration.
+    for (const activity of activities.filter((a) => selected.includes(a.id))) {
+      let result: RegistrationOutcome;
+      try {
+        const { registration } = await service.register(activity.id, {});
+        result = { activityId: activity.id, title: activity.title, outcome: toOutcome(registration.status) };
+      } catch (error) {
+        result = { activityId: activity.id, title: activity.title, outcome: "failed", reason: sentence(toRegistrationProblem(error).message) };
+      }
+      results.push(result);
+      setOutcomes((current) => ({ ...current, [activity.id]: result }));
+    }
+    setPhase("done");
+    onDone(results);
+  }
+
+  const locked = phase !== "choosing";
+  return (
+    <section
+      aria-label={ASSISTANT_CONTENT.proposalTitle}
+      className="mt-1 flex w-full max-w-[85%] flex-col gap-3 rounded-2xl border-2 border-primary/30 bg-surface px-4 py-4 text-left sm:max-w-[75%]"
+    >
+      <div>
+        <h3 className="font-semibold text-heading">{ASSISTANT_CONTENT.proposalTitle}</h3>
+        {phase === "choosing" ? <p className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalHint}</p> : null}
+      </div>
+      <ul className="flex flex-col gap-2">
+        {activities.map((activity) => {
+          const outcome = outcomes[activity.id];
+          return (
+            <li key={activity.id} className="flex items-start justify-between gap-3 rounded-xl border border-border px-3 py-2">
+              <label className="flex min-w-0 items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 accent-primary"
+                  checked={selected.includes(activity.id)}
+                  disabled={locked}
+                  onChange={() => toggle(activity.id)}
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium text-heading">{activity.title}</span>
+                  <span className="block text-sm text-text-muted">
+                    {[activity.category, activity.startsAt ? `Starts ${formatDateTime(activity.startsAt)}` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {outcome?.reason ? (
+                    <span className="block text-sm text-danger">
+                      {outcome.reason}{" "}
+                      <Link href={activityHref(activity.id)} className="font-semibold underline">
+                        {ASSISTANT_CONTENT.openActivityLabel}
+                      </Link>
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+              {outcome ? (
+                <Badge tone={OUTCOME_TONE[outcome.outcome]} withDot>
+                  {ASSISTANT_CONTENT.outcomeLabels[outcome.outcome]}
+                </Badge>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {phase === "choosing" ? (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={disabled || selected.length === 0} onClick={confirm}>
+            {ASSISTANT_CONTENT.proposalConfirmLabel(selected.length)}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setPhase("dismissed")}>
+            {ASSISTANT_CONTENT.proposalDismissLabel}
+          </Button>
+        </div>
+      ) : null}
+      {phase === "running" ? <p role="status" className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalRunning}</p> : null}
+      {phase === "dismissed" ? <p className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalDismissed}</p> : null}
+    </section>
+  );
+}

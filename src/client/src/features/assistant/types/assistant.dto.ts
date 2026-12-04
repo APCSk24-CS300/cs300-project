@@ -10,10 +10,21 @@ export type ChatTurnDTO = {
   signature?: string;
 };
 
+/** How one confirmed registration went; sent back so the assistant can follow up. */
+export type RegistrationActionResultDTO = {
+  activity_id: string;
+  title: string;
+  outcome: "confirmed" | "pending_approval" | "waitlisted" | "failed";
+  reason?: string;
+};
+
+export type ActionResultDTO = { kind: "registration"; results: RegistrationActionResultDTO[] };
+
 /** Body of POST /ai/chat. */
 export type ChatRequestDTO = {
   message: string;
   history?: ChatTurnDTO[];
+  action_result?: ActionResultDTO;
 };
 
 /** One activity the answer names. Times are ISO 8601 UTC. */
@@ -35,4 +46,6 @@ export type ChatReplyDTO = {
   request_id?: string;
   signature?: string;
   activities?: ChatActivityDTO[];
+  /** Registrations the assistant proposes; nothing is registered until the student confirms. */
+  proposal?: { kind: "registration"; activities: ChatActivityDTO[] } | null;
 };

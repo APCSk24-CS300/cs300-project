@@ -234,47 +234,247 @@ The following requirements concern HCMUS **Sinh hoạt công dân – sinh viên
 
 ## 11. Documented HCMUS activity examples
 
-The [source JSON](hcmus-training-score-policy.json) records 14 real activity examples and their source notices. The IDs below are example keys, not official HCMUS IDs. Proposed local organization and category IDs come from repository seed lookups; they do not certify the organizer or a scoring criterion. `20261` is the matching seeded semester for the 2026–2027 examples. Historical 2025–2026 examples have no matching seeded semester and retain `null` semester IDs.
+The [source JSON](hcmus-training-score-policy.json) contains 14 activity records. This section carries their descriptions and operational details into the guide. The `id` values are example keys rather than HCMUS activity IDs. A/B topic credit and numeric training-score points are separate facts; a proposed criterion mapping does not establish a point award.
 
-| Example | Published event timing and place | A/B evidence for the named cohort | Training-score evidence | Source |
-|---|---|---|---|---|
-| **Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A)** (`a_orientation_2026`) | 31 Oct–1 Nov 2026, additional assigned classes; HCMUS Đông Hòa campus | A, 2024/2025; assigned class, two attendance records and later submission | Rules/compliance connection is inferred; no numeric award | [2026-10-19](https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027) |
-| **Workshop Kỹ năng giao tiếp học thuật & thuyết trình khoa học** (`academic_communication_2026`) | 2 Oct 2026, 18:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025; also final-year A, 2023 | Academic/research connection is inferred; no numeric award | [2026-09-25](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-ky-nang-giao-tiep-hoc-thuat-va-thuyet-trinh-khoa-hoc) |
-| **Workshop “Bứt phá giới hạn – Chinh phục đam mê”** (`psychology_workshop_2026`) | 11 Oct 2026, 14:30; Hall B, Đông Hòa campus | B, 2024/2025 | Participation recorded; no criterion or numeric award stated | [2026-10-02](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuong-trinh-workshop-but-pha-gioi-han-chinh-phuc-dam-me) |
-| **Tập huấn phòng cháy chữa cháy, cứu nạn, cứu hộ 2026** (`fire_safety_2026`) | 30 Oct 2026, 14:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025; also final-year A, 2023 | Safety/prevention connection is inferred; no numeric award | [2026-10-24](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuyen-de-tap-huan-kien-thuc-ky-nang-va-thuc-tap-phuong-an-phong-chay-chua-chay-cuu-nan-cuu-ho-nam-2026-tai-truong-dh-khoa-hoc-tu-nh) |
-| **Workshop “Sơ cấp cứu: những kỹ năng cần thiết cho sinh viên”** (`first_aid_2026`) | 31 Oct 2026, 14:00; Lecture Hall 1, Nguyễn Văn Cừ | B, 2024/2025 | Participation recorded; no criterion or numeric award stated | [2026-10-26](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-so-cap-cuu-nhung-ky-nang-can-thiet-cho-sinh-vien) |
-| **Cuộc thi “KHTN ZERO+” năm 2026** (`zero_plus_2026`) | Individual quiz 19–23 Oct 2026; HCMUS Moodle | B, 2024/2025 or final-year A, 2023, with 70% quiz completion | Prevention connection is inferred; achievement incentive only for documented prize winners; no numeric award | [2026-10-09](https://ctsv.hcmus.edu.vn/news/to-chuc-cuoc-thi-khtn-zero-nam-2026) |
-| **Workshop “Tuyên truyền, phổ biến, tư vấn pháp luật lao động cho sinh viên”** (`labor_law_2026`) | 8 Nov 2026, 13:30; Lecture Hall 1, Nguyễn Văn Cừ | Final-year A, 2023; no start-of-year B claim | Legal/compliance connection is inferred; no numeric award | [2026-11-03](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-tuyen-truyen-pho-bien-tu-van-phap-luat-lao-dong-cho-sinh-vien) |
-| **Journal Hub 2026: The Health Era** (`journal_hub_2026`) | HK2/2025–2026, three rounds; venue unpublished | No documented A/B credit | Research/academic connection is inferred; no numeric award | [2026-05-10](https://doantn.hcmus.edu.vn/lch-sh-cnsh-cuoc-thi-hoc-thuat-journal-hub-2026-the-health-era-hk2-nh25-26/) |
-| **Coding Challenge 2026** (`coding_challenge_2026`) | 1 Apr–5 Jun 2026; online and in person | No documented A/B credit | Academic competition connection is inferred; no numeric award | [2026-07-13](https://doantn.hcmus.edu.vn/dk-cntt-cuoc-thi-hoc-thuat-coding-challenge-2026-hk2-nh25-26/) |
-| **Thành viên Đội Sinh viên Tình nguyện Khoa Công nghệ thông tin** (`it_volunteer_team_2026`) | 12 Jan–17 May 2026; HCMUS campus unspecified | No documented A/B credit | Membership alone does not prove a scoreable community-service action | [2026-06-04](https://doantn.hcmus.edu.vn/lch-cntt-thanh-vien-doi-sinh-vien-tinh-nguyen-hk2-nh25-26/) |
-| **Chiến dịch tình nguyện Mùa hè xanh HCMUS 2026** (`mua_he_xanh_2026`) | Launched 28 Jun 2026; work through Aug in HCMC, Đồng Tháp and Vĩnh Long | No documented A/B credit | Community actions documented; individual award and points unpublished | [2026-06-28](https://hcmus.edu.vn/dua-tri-thuc-khoa-hoc-tu-giang-duong-den-cong-dong-thong-qua-chien-dich-tinh-nguyen-mua-he-xanh/) |
-| **Giải Bóng đá sinh viên HCMUS Cup 2026** (`hcmus_cup_2026`) | 13–23 Apr 2026; Đông Hòa sports house | No documented A/B credit | HK2/2025–2026 score credit promised; criterion and points unpublished | [2026-03-24](https://ctsv.hcmus.edu.vn/news/thong-bao-giai-bong-da-sinh-vien-hcmus-cup-2026) |
-| **Lễ tuyên dương danh hiệu Sinh viên 5 tốt HCMUS năm học 2024–2025** (`student_5_good_awards_2026`) | 8 Jan 2026; Nguyễn Văn Cừ campus | No documented A/B credit | Achievement mapping applies only to named awardees, not attendees; points unpublished | [2026-01-19](https://doantn.hcmus.edu.vn/le-tuyen-duong-danh-hieu-sinh-vien-5-tot-truong-dai-hoc-khoa-hoc-tu-nhien-dhqg-hcm-nam-hoc-2024-2025/) |
-| **Cuộc thi trực tuyến “HCMUS: Unlock the Rules” 2026** (`unlock_rules_2026`) | 15–18 Mar 2026; online quiz | B, 2024/2025, only with more than 28 of 40 correct answers | HK2/2025–2026 score credit considered; criterion and points unpublished | [2026-03-14](https://ctsv.hcmus.edu.vn/news/thong-bao-cuoc-thi-truc-tuyen-hcmus-unlock-the-rules-2026) |
+### 11.1 Activity records
 
-### 11.1 Local data mappings and import limits
+#### 11.1.1 Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A) (`a_orientation_2026`)
 
-| Example key | Local organization / category ID | Topic in JSON | Semester / scoring semester | JSON group code (inferred) |
-|---|---:|---|---|---|
-| `a_orientation_2026` | 13 / 8 | a | 20261 | 2 |
-| `academic_communication_2026` | 13 / 1 | b | 20261 | 1 |
-| `psychology_workshop_2026` | 13 / 7 | b | 20261 | None asserted |
-| `fire_safety_2026` | 13 / 7 | b | 20261 | 3 |
-| `first_aid_2026` | 13 / 7 | b | 20261 | None asserted |
-| `zero_plus_2026` | 13 / 7 | b | 20261 | 3, 5 |
-| `labor_law_2026` | 13 / 8 | a | 20261 | 2 |
-| `journal_hub_2026` | 14 / 1 | neither | No matching seeded row | 1 |
-| `coding_challenge_2026` | 14 / 10 | neither | No matching seeded row | 1 |
-| `it_volunteer_team_2026` | 15 / 4 | neither | No matching seeded row | 4 |
-| `mua_he_xanh_2026` | 14 / 4 | neither | No matching seeded row | 4 |
-| `hcmus_cup_2026` | 13 / 9 | neither | No matching seeded row | 3 |
-| `student_5_good_awards_2026` | 14 / 5 | neither | No matching seeded row | 5 |
-| `unlock_rules_2026` | 13 / 8 | b | No matching seeded row | 2 |
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
 
-The JSON groups these inferred examples as 1 = academic/research, 2 = rules/compliance, 3 = social/cultural/sport/prevention, 4 = community, and 5 = achievements/incentives. These codes are **not** official activity assignments or point awards. In particular, JSON group 5 is not this guide’s Category 5 (leadership); the guide describes additional incentives in Category 6. Confirm the current database schema and official score rule before creating an `ActivityScore` record.
+> Chuyên đề A : gồm 5 nội dung STT Chuyên đề Hình thức học tập 1 Các vấn đề pháp luật và sở hữu trí tuệ dành cho sinh viên Trực tiếp (75 phút) 2 Cẩm nang sinh viên: Quy định, quy chế và chính sách hỗ trợ sinh viên Trực tiếp (75 phút) 3 Báo cáo thời sự chính trị - xã hội Trực tiếp (75 phút) 4 Học tập, thực hành tư tưởng, đạo đức, phương pháp, phong cách Hồ Chí Minh trong giai đoạn phát triển mới và các chủ trương, đường lối của Đảng và chính sách của Nhà nước đối với lĩnh vực giáo dục Trực tuyến trên hệ thống Moodle của Trường (sẽ có thông báo qua email sinh viên sau ngày 20/10/2026) 5 Một số kỹ năng học tập, phát triển bản thân và định hướng nghề nghiệp, sinh viên hoàn thành các nội dung dưới đây: 1. Kiến tạo hành trình đại học: Định hướng học tập và phát triển bản thân trong kỷ nguyên số. 2. Những kỹ năng cần thiết để học tập, thích nghi và phát triển. 3. Định hướng nghề nghiệp và xây dựng hồ sơ cá nhân. Hệ thống MOOC ĐHQG-HCM (theo kế hoạch của ĐHQG-HCM)
 
-- Local organization ID 13 denotes Student Affairs Office. IDs 14 (Student Union) and 15 (Student Volunteer Network) are umbrella matches for named HCMUS association or volunteer units; verify the actual owner before import. The JSON records the named organizer where the local lookup is broader.
-- The seven historical examples (`journal_hub_2026`, `coding_challenge_2026`, `it_volunteer_team_2026`, `mua_he_xanh_2026`, `hcmus_cup_2026`, `student_5_good_awards_2026`, `unlock_rules_2026`) cannot be imported as published activities until a matching 2025–2026 `Semester` row is supplied. Only `unlock_rules_2026` has documented B credit among those seven.
-- Unknown end times, registration clock times, capacities, eligibility and venues remain unknown. In particular, the Journal Hub, Coding Challenge and volunteer-team listings do not establish unpublished agendas, attendance requirements or numeric score awards.
-- Competition results and attendance need person-level evidence: ZERO+ incentive examples concern actual prize winners, and the Sinh viên 5 tốt example concerns listed awardees. A participation listing or ceremony attendance alone does not prove an achievement award.
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Leadership and Personal Development (local category ID 8; proposed mapping).
+- **Schedule:** 2026-10-31 at 07:30–11:30 (class code: ĐNA_32BS); 2026-10-31 at 13:00–17:00 (class code: ĐNA_33BS / ĐNA_34BS); 2026-11-01 at 13:00–17:00 (class code: ĐNA_41BS / ĐNA_42BS). **Location:** HCMUS cơ sở Khu đô thị ĐHQG-HCM, Phường Đông Hòa.
+- **Registration:** opens 2026-10-20T14:00:00+07:00; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `a`. Documented Chuyên đề A for start-of-year cohorts 2024/2025.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group 2 (inferred):** Civic orientation and school-rule learning plausibly relate to compliance, but the notice does not assign a numeric criterion award.
+- **Source:** [2026-10-19 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-dang-ky-bo-sung-sinh-hoat-cong-dan-sinh-vien-dau-nam-chuyen-de-a-nam-hoc-2026-2027), I.1–5; II.2; III.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual formatting decoded; wording is unchanged. Source section: I.1, Chuyên đề A: gồm 5 nội dung.
+
+#### 11.1.2 Workshop Kỹ năng giao tiếp học thuật & thuyết trình khoa học (`academic_communication_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung: đến với chương trình, báo cáo viên sẽ chia sẻ đến sinh viên một số nội dung: - Hiểu đúng về giao tiếp học thuật và cách giao tiếp hiệu quả trong môi trường đại học, nghiên cứu. - Biết cách truyền tải nội dung khoa học một cách rõ ràng, mạch lạc và dễ tiếp cận. - Nâng cao kỹ năng thuyết trình khoa học, từ xây dựng nội dung đến cách trình bày trước người nghe. - Tăng sự tự tin và khả năng thuyết phục khi trình bày ý tưởng, đề tài và kết quả nghiên cứu.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Academic Workshop (local category ID 1; proposed mapping).
+- **Schedule:** 2026-10-02 at 18:00. **Location:** Giảng đường 1, cơ sở Nguyễn Văn Cừ.
+- **Registration:** opens 2026-09-26T10:00:00+07:00; closes Not published in the cited notice; capacity 300. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented B for cohorts 2024/2025; the same event is documented as final-year A for cohort 2023, which a single Activity.topic cannot encode simultaneously.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group 1 (inferred):** The published agenda develops academic communication and research-presentation skills; no criterion code or point amount is published.
+- **Source:** [2026-09-25 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-ky-nang-giao-tiep-hoc-thuat-va-thuyet-trinh-khoa-hoc), Thông tin chi tiết; Nội dung; Quyền lợi tham gia.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Nội dung.
+
+#### 11.1.3 Workshop “Bứt phá giới hạn – Chinh phục đam mê” (`psychology_workshop_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung chương trình - Nhận diện những rào cản tâm lý và giới hạn vô hình trong tiến trình phát triển ở sinh viên. - Xây dựng tư duy phát triển: Chuyển đổi trạng thái tâm lý từ "mong muốn thụ động" sang “chủ động kiến tạo” - Khám phá và nuôi dưỡng đam mê: Xác định đam mê của bản thân không phải là điều có sẵn mà là kết quả của quá trình dấn thân và tích lũy kinh nghiệm, dựa trên sự kết nối: Sở thích – năng lực bản thân – giá trị cá nhân & trải nghiệm thực tế. - Xây dựng động lực bền vững: Cung cấp phương pháp duy trì kỷ luật và sự kiên trì thay vì chỉ dựa vào cảm hứng.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Health and Wellbeing (local category ID 7; proposed mapping).
+- **Schedule:** 2026-10-11 at 14:30. **Location:** Hội trường B, cơ sở Khu đô thị ĐHQG-HCM.
+- **Registration:** opens 2026-10-03T09:00:00+07:00; closes Not published in the cited notice; capacity 400. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented B for cohorts 2024/2025.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group:** None asserted; no numeric training-score award supplied.
+- **Source:** [2026-10-02 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuong-trinh-workshop-but-pha-gioi-han-chinh-phuc-dam-me), Mục 1–7.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục 6. Nội dung chương trình.
+
+#### 11.1.4 Tập huấn phòng cháy chữa cháy, cứu nạn, cứu hộ 2026 (`fire_safety_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung chương trình: - Phổ biến kiến thức, nội quy và các biện pháp bảo đảm an toàn phòng cháy, chữa cháy trong khuôn viên Trường. - Hướng dẫn sinh viên nhận biết tín hiệu báo cháy, cách báo tin và xử lý ban đầu khi phát hiện sự cố. - Thực tập kỹ năng thoát nạn, di chuyển theo lối thoát hiểm và tập kết tại khu vực an toàn theo hướng dẫn. - Hướng dẫn sinh viên sử dụng phương tiện chữa cháy ban đầu và kỹ năng hỗ trợ người gặp nạn. - Tổ chức thực tập phương án chữa cháy, cứu nạn, cứu hộ theo tình huống giả định tại Trường, nâng cao ý thức và khả năng phối hợp của sinh viên khi xảy ra sự cố.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Health and Wellbeing (local category ID 7; proposed mapping).
+- **Schedule:** 2026-10-30 at 14:00. **Location:** Giảng đường 1, 227 Nguyễn Văn Cừ.
+- **Registration:** opens 2026-10-24T20:00:00+07:00; closes Not published in the cited notice; capacity 350. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented B for cohorts 2024/2025 and final-year A for cohort 2023; the example uses B.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group 3 (inferred):** School safety and prevention training plausibly relates to the political/social and prevention criterion; no point assignment is published.
+- **Source:** [2026-10-24 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-chuyen-de-tap-huan-kien-thuc-ky-nang-va-thuc-tap-phuong-an-phong-chay-chua-chay-cuu-nan-cuu-ho-nam-2026-tai-truong-dh-khoa-hoc-tu-nh), Mục 1–7.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục 7. Nội dung chương trình.
+
+#### 11.1.5 Workshop “Sơ cấp cứu: những kỹ năng cần thiết cho sinh viên” (`first_aid_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung chương trình: Giới thiệu các nguyên tắc sơ cấp cứu cơ bản, cách nhận biết và đánh giá tình huống khẩn cấp. Hướng dẫn nguyên lý và cách xử lý ban đầu các tình huống thường gặp trong đời sống như ngất, chảy máu, té ngã, chấn thương, bỏng, hóc dị vật, điện giật, đuối nước. Giới thiệu, hướng dẫn thực hành một số kỹ năng sơ cấp cứu thiết yếu thông qua tình huống thực tế, giúp sinh viên hiểu và biết cách vận dụng khi gặp tình huống tương tự. Trao đổi, giải đáp thắc mắc về sơ cấp cứu và những lưu ý để hỗ trợ người gặp nạn an toàn, đúng cách.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Health and Wellbeing (local category ID 7; proposed mapping).
+- **Schedule:** 2026-10-31 at 14:00. **Location:** Giảng đường 1, 227 Nguyễn Văn Cừ.
+- **Registration:** opens 2026-10-26T20:00:00+07:00; closes Not published in the cited notice; capacity 350. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented B for cohorts 2024/2025.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group:** None asserted; no numeric training-score award supplied.
+- **Source:** [2026-10-26 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-so-cap-cuu-nhung-ky-nang-can-thiet-cho-sinh-vien), Mục 1–7.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục 7. Nội dung chương trình.
+
+#### 11.1.6 Cuộc thi “KHTN ZERO+” năm 2026 (`zero_plus_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> 3. Nội dung cuộc thi: - Kiến thức pháp luật về việc phòng, chống ma túy: Luật Phòng, chống ma túy (Luật số: 120/2025/QH15 ngày 12/10/2025), Nghị định quy định chi tiết và hướng dẫn thi hành một số điều của Luật Phòng, chống ma túy (Số: 163/2026/NĐ-CP ngày 15/5/2026), Nghị định quy định xử phạt vi phạm hành chính trong lĩnh vực an ninh, trật tự, an toàn xã hội; phòng, chống tệ nạn xã hội; phòng, chống bạo lực gia đình (Số: 282/2025/NĐ-CP ngày 30/10/2025), Thông tư số 40/2026/TT-BGDĐT ngày 15/5/2026 của Bộ Giáo dục & Đào tạo Quy định về công tác sinh viên, Nghị quyết số 02-NQ/TU ngày 12/12/2025 của Thành ủy TP. Hồ Chí Minh về nâng cao hiệu quả công tác phòng, chống tội phạm và tệ nạn ma túy; phấn đấu xây dựng Thành phố Hồ Chí Minh không ma túy vào năm 2030. - Nhận diện nguy cơ: Nhận biết các dạng ma túy phổ biến hiện nay; dấu hiệu của các tình huống có nguy cơ liên quan đến ma túy; các hình thức dụ dỗ, lôi kéo phổ biến; nguy cơ từ môi trường mạng; những tình huống thực tế. - Kỹ năng phòng ngừa: Cách từ chối khi bị rủ rê, cách xử lý khi phát hiện bạn bè có nguy cơ, cách tìm kiếm sự hỗ trợ, những việc không nên tự ý thực hiện. - Mô hình “Trường học không ma túy”: Mục tiêu, nguyên tắc của mô hình; bộ tiêu chuẩn đánh giá; trách nhiệm của sinh viên; vai trò của lớp học, khoa, đơn vị và nhà trường; xây dựng môi trường học tập an toàn.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Health and Wellbeing (local category ID 7; proposed mapping).
+- **Schedule:** 2026-10-17 (part: team round 1); 2026-10-19 to 2026-10-23 (part: individual quiz); 2026-11-01 (part: team round 2). **Location:** Moodle HCMUS for online rounds; live final venue not stated.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented B for cohorts 2024/2025 and final-year A for cohort 2023 on 70% quiz completion; this example uses B.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group 3 (inferred):** Anti-drug education plausibly matches social and crime-prevention participation.
+- **Proposed criterion group 5 (inferred):** Only a documented prize winner could plausibly match the achievement criterion; ordinary participation does not.
+- **Source:** [2026-10-09 notice or listing](https://ctsv.hcmus.edu.vn/news/to-chuc-cuoc-thi-khtn-zero-nam-2026), Mục 1–4.2.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục 3. Nội dung cuộc thi.
+
+#### 11.1.7 Workshop “Tuyên truyền, phổ biến, tư vấn pháp luật lao động cho sinh viên” (`labor_law_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung chương trình: Phổ biến quy định pháp luật lao động thiết thực: Tuyển dụng, thử việc; hợp đồng lao động; tiền lương; thời giờ làm việc, thời giờ nghỉ ngơi; bảo hiểm xã hội; nội quy, kỷ luật lao động; an toàn, vệ sinh lao động; phòng, chống quấy rối tình dục tại nơi làm việc; chấm dứt hợp đồng lao động; quyền, nghĩa vụ của người lao động và các rủi ro pháp lý thường gặp khi bắt đầu tham gia quan hệ lao động. Trao đổi, tư vấn & giải đáp: Trao đổi tình huống thực tế; hướng dẫn sinh viên nhận diện, phòng ngừa rủi ro và chủ động bảo vệ quyền, lợi ích hợp pháp khi tham gia thị trường lao động. Giới thiệu tổ chức Công đoàn: Tuyên truyền về vị trí, vai trò của tổ chức Công đoàn và các kênh tư vấn, hỗ trợ người lao động.
+
+- **Organizer:** Student Affairs Office. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Leadership and Personal Development (local category ID 8; proposed mapping).
+- **Schedule:** 2026-11-08 at 13:30. **Location:** Giảng đường 1, 227 Nguyễn Văn Cừ.
+- **Registration:** opens 2026-11-04T14:00:00+07:00; closes Not published in the cited notice; capacity 350. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2023; topic `a`. Documented final-year A for cohort 2023 only; no B credit is claimed.
+- **Semester lookup:** `semester_id=20261`, `scoring_semester_id=20261`.
+- **Proposed criterion group 2 (inferred):** The workshop teaches legal rights and compliance, though it does not specify a training-score criterion or points.
+- **Source:** [2026-11-03 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-to-chuc-workshop-tuyen-truyen-pho-bien-tu-van-phap-luat-lao-dong-cho-sinh-vien), Mục 1–7.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục 7. Nội dung chương trình.
+
+#### 11.1.8 Journal Hub 2026: The Health Era (`journal_hub_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Cuộc thi học thuật nghiên cứu khoa học Journal Hub 2026 với chủ đề “Sức khỏe và y tế con người” là sân chơi dành cho sinh viên yêu thích lĩnh vực khoa học sự sống. Cuộc thi bao gồm 3 vòng nhằm kiểm tra kiến thức chuyên môn, kỹ năng nghiên cứu, tư duy phản biện và làm việc nhóm.
+
+- **Organizer:** Liên chi Hội Khoa Sinh học – Công nghệ Sinh học. Local organization ID 14 (Student Union) is a proposed lookup match.
+- **Catalog category:** Academic Workshop (local category ID 1; proposed mapping).
+- **Schedule:** HK2/2025–2026 (round count: 3). **Location:** Not published in the cited notice.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 1 (inferred):** An academic research competition plausibly matches learning and research; no training-score criterion or points are documented.
+- **Source:** [2026-05-10 notice or listing](https://doantn.hcmus.edu.vn/lch-sh-cnsh-cuoc-thi-hoc-thuat-journal-hub-2026-the-health-era-hk2-nh25-26/), Activity listing and linked student list.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Đoạn giới thiệu cuộc thi.
+
+#### 11.1.9 Coding Challenge 2026 (`coding_challenge_2026`)
+
+**Description (Original Vietnamese introduction based on the linked source, as labelled by the JSON):**
+
+> 💻 Coding Challenge 2026 gọi tên những bạn yêu thích lập trình và thử sức cùng một hoạt động học thuật của Đoàn Khoa Công nghệ thông tin HCMUS! Cuộc thi kết hợp trực tuyến và trực tiếp, diễn ra từ 01/4 đến 05/6/2026 trong học kỳ 2 năm học 2025–2026.
+>
+> 📌 Theo dõi danh sách sinh viên tham gia được Đoàn Trường niêm yết; người phụ trách hoạt động là Nguyễn Thị Diễm Thúy, Ủy viên Ban Thường vụ Đoàn Khoa. #HCMUS #CodingChallenge #HocThuat
+
+- **Organizer:** Đoàn Khoa Công nghệ thông tin. Local organization ID 14 (Student Union) is a proposed lookup match.
+- **Catalog category:** Technology and Innovation (local category ID 10; proposed mapping).
+- **Schedule:** 2026-04-01 to 2026-06-05 (access mode: hybrid). **Location:** Online and in person; exact venues not stated.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 1 (inferred):** The source explicitly calls it an academic coding competition; a training-score award is not stated.
+- **Source:** [2026-07-13 notice or listing](https://doantn.hcmus.edu.vn/dk-cntt-cuoc-thi-hoc-thuat-coding-challenge-2026-hk2-nh25-26/), Activity listing, items 1–5.
+- **Description provenance:** Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.
+
+#### 11.1.10 Thành viên Đội Sinh viên Tình nguyện Khoa Công nghệ thông tin (`it_volunteer_team_2026`)
+
+**Description (Original Vietnamese introduction based on the linked source, as labelled by the JSON):**
+
+> 💚 Cùng nhìn lại đội hình Sinh viên Tình nguyện Khoa Công nghệ thông tin HCMUS trong học kỳ 2 năm học 2025–2026! Hoạt động được niêm yết từ 12/01 đến 17/05/2026 tại Trường ĐH Khoa học tự nhiên, ĐHQG-HCM.
+>
+> 📌 Danh sách thành viên do Liên chi Hội Khoa CNTT công bố ghi nhận Thái Gia Huy là Đội trưởng và người phụ trách hoạt động. Mời các bạn cùng theo dõi đội hình sinh viên tình nguyện của Khoa! #HCMUS #SinhVienTinhNguyen
+
+- **Organizer:** Đội Sinh viên Tình nguyện / Liên chi Hội Khoa Công nghệ thông tin. Local organization ID 15 (Student Volunteer Network) is a proposed lookup match.
+- **Catalog category:** Community Service (local category ID 4; proposed mapping).
+- **Schedule:** 2026-01-12 to 2026-05-17. **Location:** HCMUS; campus not specified.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 4 (inferred):** Volunteer-team membership suggests community service, but this source does not detail a specific service action or award.
+- **Source:** [2026-06-04 notice or listing](https://doantn.hcmus.edu.vn/lch-cntt-thanh-vien-doi-sinh-vien-tinh-nguyen-hk2-nh25-26/), Activity listing, items 1–5.
+- **Description provenance:** Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.
+
+#### 11.1.11 Chiến dịch tình nguyện Mùa hè xanh HCMUS 2026 (`mua_he_xanh_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Sáng 28/6, hơn 600 chiến sĩ Trường Đại học Khoa học tự nhiên, ĐHQG-HCM (HCMUS) chính thức lên đường tham gia Chiến dịch tình nguyện Mùa hè xanh lần thứ 33. Trên 12 mặt trận, đội hình và ban chức năng, sức trẻ HCMUS sẽ được tiếp nối bằng những công trình gắn với giáo dục khoa học, chuyển đổi số, bảo vệ môi trường và phục vụ cộng đồng.
+
+- **Organizer:** HCMUS / Hội Sinh viên Trường. Local organization ID 14 (Student Union) is a proposed lookup match.
+- **Catalog category:** Community Service (local category ID 4; proposed mapping).
+- **Schedule:** 2026-06-28 (period note: Campaign work June–August 2026). **Location:** TP. Hồ Chí Minh, Đồng Tháp, Vĩnh Long.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 4 (inferred):** The official university report describes concrete community education, digital access, environmental and social-support actions.
+- **Source:** [2026-06-28 notice or listing](https://hcmus.edu.vn/dua-tri-thuc-khoa-hoc-tu-giang-duong-den-cong-dong-thong-qua-chien-dich-tinh-nguyen-mua-he-xanh/), Opening; “Các đội hình gắn với nhiều nhu cầu của cộng đồng”; “Từ giáo dục khoa học đến chuyển đổi số và an sinh xã hội”.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Đoạn mở đầu bài viết.
+
+#### 11.1.12 Giải Bóng đá sinh viên HCMUS Cup 2026 (`hcmus_cup_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Tuyển chọn các sinh viên có năng khiếu, có chất lượng cao từ các khoa, bổ sung thành viên cho các đội tuyển thể thao tham dự Hội thao sinh viên ĐHQG-HCM năm 2026. Là sân chơi giao lưu, học hỏi, nâng cao thể chất tinh thần của sinh viên sau các giờ học tập tại Trường.
+
+- **Organizer:** HCMUS / Phòng Công tác Sinh viên; CLB Bóng đá đăng cai. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Sports and Recreation (local category ID 9; proposed mapping).
+- **Schedule:** 2026-04-13 to 2026-04-23. **Location:** Nhà tập luyện Thể dục thể thao, cơ sở Đông Hòa.
+- **Registration:** opens Not published in the cited notice; closes 2026-04-03T17:00:00+07:00; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 3 (inferred):** The official notice identifies a sport and confirms score credit but does not specify the criterion or individual points.
+- **Team limits:** 12 men's teams, 8 women's teams, 8–12 players per team. These are team limits, not an individual capacity.
+- **Source:** [2026-03-24 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-giai-bong-da-sinh-vien-hcmus-cup-2026), Purpose; time, venue and eligibility; registration; participant benefits.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: Mục đích, yêu cầu.
+
+#### 11.1.13 Lễ tuyên dương danh hiệu Sinh viên 5 tốt HCMUS năm học 2024–2025 (`student_5_good_awards_2026`)
+
+**Description (Original Vietnamese introduction based on the linked source, as labelled by the JSON):**
+
+> 🏅 Chúc mừng những gương mặt được tuyên dương danh hiệu “Sinh viên 5 tốt” HCMUS năm học 2024–2025! Lễ tuyên dương diễn ra ngày 08/01/2026 tại cơ sở 227 Nguyễn Văn Cừ, trong học kỳ 1 năm học 2025–2026.
+>
+> 📌 Hội Sinh viên Trường đã niêm yết danh sách ban tổ chức, người tham gia và sinh viên được khen thưởng. Cùng nhìn lại buổi lễ và chúc mừng các cá nhân có tên trong danh sách khen thưởng! #HCMUS #SinhVien5Tot
+
+- **Organizer:** Hội Sinh viên Trường. Local organization ID 14 (Student Union) is a proposed lookup match.
+- **Catalog category:** Cultural Event (local category ID 5; proposed mapping).
+- **Schedule:** 2026-01-08. **Location:** 227 Nguyễn Văn Cừ, Phường Chợ Quán.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years not specified; topic `neither`. No A/B topic credit documented.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 5 (inferred):** Only a documented awardee plausibly satisfies the achievement criterion; ceremony attendance alone does not.
+- **Source:** [2026-01-19 notice or listing](https://doantn.hcmus.edu.vn/le-tuyen-duong-danh-hieu-sinh-vien-5-tot-truong-dai-hoc-khoa-hoc-tu-nhien-dhqg-hcm-nam-hoc-2024-2025/), Activity listing, items 1–5.
+- **Description provenance:** Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.
+
+#### 11.1.14 Cuộc thi trực tuyến “HCMUS: Unlock the Rules” 2026 (`unlock_rules_2026`)
+
+**Description (Official Vietnamese excerpt, as labelled by the JSON):**
+
+> Nội dung: Bộ câu hỏi tập trung vào việc tìm hiểu các văn bản, quy định, quy chế hiện hành của Trường, Đại học Quốc gia TP. Hồ Chí Minh và Bộ Giáo dục & Đào tạo, bao gồm: Quy chế đào tạo trình độ đại học (theo Thông tư số 08/2021/TT-BGDĐT ngày 18/3/2021 của Bộ Giáo dục & Đào tạo); Quy chế công tác sinh viên đối với chương trình đào tạo đại học hệ chính quy (theo Thông tư số 10/2016/TT-BGDĐT ngày 05/4/2016 của Bộ Giáo dục & Đào tạo); Nội quy cơ quan, Trường ĐH Khoa học tự nhiên; Quy định về công tác khảo thí của Trường Đại học Khoa học tự nhiên, Đại học Quốc gia Thành phố Hồ Chí Minh (theo Quyết định số 2906/QĐ-KHTN ngày 16/10/2024 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM); Quy định công tác khen thưởng, kỷ luật sinh viên (theo Quyết định số 2738/QĐ-KHTN ngày 12/12/2023 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM); Quy chế Đánh giá kết quả rèn luyện sinh viên hệ chính quy (theo Quyết định số 1028/QĐ-KHTN ngày 04/9/2020 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM).
+
+- **Organizer:** HCMUS / Phòng Công tác Sinh viên. Local organization ID 13 (Student Affairs Office) is a proposed lookup match.
+- **Catalog category:** Leadership and Personal Development (local category ID 8; proposed mapping).
+- **Schedule:** 2026-03-15 to 2026-03-18 (access mode: online). **Location:** Microsoft Forms online quiz.
+- **Registration:** opens Not published in the cited notice; closes Not published in the cited notice; capacity Not published in the cited notice. Times with offsets are retained from the JSON.
+- **Eligibility and topic:** enrollment years 2024, 2025; topic `b`. Documented Chuyên đề B credit for cohorts 2024/2025 if the individual answer exceeds 28/40 correctly.
+- **Semester lookup:** `semester_id=null`, `scoring_semester_id=null`.
+- **Proposed criterion group 2 (inferred):** The quiz tests school regulations, but its notice does not state a score criterion or numeric award.
+- **Source:** [2026-03-14 notice or listing](https://ctsv.hcmus.edu.vn/news/thong-bao-cuoc-thi-truc-tuyen-hcmus-unlock-the-rules-2026), Time and audience; II. Content and format; participation recognition.
+- **Description provenance:** Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged. Source section: II. Nội dung và hình thức.
+
+### 11.2 Interpretation and import limits
+
+- JSON criterion groups are inferred example groupings: 1 = academic/research, 2 = rules/compliance, 3 = social/cultural/sport/prevention, 4 = community, and 5 = achievements/incentives. They are not official activity assignments or point awards. JSON group 5 is distinct from this guide’s Category 5 (leadership); additional incentives are described in Category 6.
+- Local organization ID 13 denotes Student Affairs Office. IDs 14 (Student Union) and 15 (Student Volunteer Network) are broader umbrella lookups for named association or volunteer units; verify ownership before import. All activity-to-category and organizer mappings are proposed, not IDs from the notices.
+- The seven 2025–2026 examples have `null` semester and scoring-semester IDs because the repository has no matching seeded semester. They cannot be imported as published activities until that lookup exists. Among these seven, only `unlock_rules_2026` has documented B credit for cohorts 2024/2025.
+- One `Activity.topic` value cannot represent B credit for cohorts 2024/2025 and final-year A credit for cohort 2023 on the same event. Preserve the cohort-specific evidence in addition to the example topic field.
+- A missing event end time, registration closing clock time, venue, capacity, or eligibility is left as unknown. Do not invent agendas, attendance requirements, registration windows, or numeric points from sparse listings.
+- Scoreable achievement requires person-level evidence. ZERO+ incentives concern documented prize winners; the Sinh viên 5 tốt example concerns named awardees rather than everyone at the ceremony. Volunteer-team membership alone does not prove a specific scoreable service action.

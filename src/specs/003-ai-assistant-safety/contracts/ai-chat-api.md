@@ -90,9 +90,9 @@ When `blocked` is `true`, `reply` is one of the fixed texts:
 
 After confirming, the client sends the next question with `action_result`: `{ "kind": "registration", "results": [ { "activity_id", "title", "outcome": "confirmed" | "pending_approval" | "waitlisted" | "failed", "reason"? } ] }` (1 to 5 results, text up to 200 characters). The server adds the results to that question, marked as data, so the model can summarise them and suggest alternatives for failures.
 
-`show_activities` (implemented) lets the model choose which looked-up activities become cards; when it chooses none, the server falls back to the looked-up activities the reply names.
+`show_activities` (implemented) lets the model choose which looked-up activities appear in the checklist; when it chooses none, the server falls back to the looked-up activities the reply names.
 
-`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. The client shows them as cards with View and Register. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
+`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. The client shows them, after any proposed activities, in one checklist with a View link per row; proposed activities start ticked, the others unticked, and the student registers the ticked ones with one confirm. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
 
 ### 429 response (bar full)
 

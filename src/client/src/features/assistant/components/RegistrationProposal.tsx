@@ -20,27 +20,53 @@ function toOutcome(status: string): RegistrationOutcome["outcome"] {
   return status === "confirmed" || status === "pending_approval" || status === "waitlisted" ? status : "failed";
 }
 
+/** Why an activity cannot be ticked, or null when it can. */
+function unavailable(activity: AssistantActivity, now: number): string | null {
+  if (activity.seatsLeft === 0) return ASSISTANT_CONTENT.fullLabel;
+  if (activity.registrationClosesAt && activity.registrationClosesAt.getTime() <= now) return ASSISTANT_CONTENT.closedLabel;
+  return null;
+}
+
+// Kept short on purpose: View opens the activity page with seats, place and the registration window.
+function details(activity: AssistantActivity): string {
+  return [activity.category, activity.startsAt ? `Starts ${formatDateTime(activity.startsAt)}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
- * The approval step of an assistant action (like a permission prompt): the assistant proposed these
- * registrations, but only the student's click registers, through the normal registration endpoint with
- * their own session. The results are shown per activity and handed to `onDone`, which sends them back
- * to the assistant so it can follow up (for example, suggest another activity when one was full).
+ * The one way to register from the assistant: a checklist of the activities an answer names, each with a
+ * View link. Activities the assistant proposed (propose_registrations) start ticked; the rest start unticked,
+ * so nothing is registered without a deliberate choice. Only the student's click registers, through the
+ * normal registration endpoint with their own session. The results are shown per activity and handed to
+ * `onDone`, which sends them back to the assistant so it can follow up (for example, when one was full).
  */
 export function RegistrationProposal({
   activities,
+  preselected = [],
   onDone,
   disabled = false,
   service = registrationService,
+  now: nowProp,
 }: {
   activities: readonly AssistantActivity[];
+  /** Ids the assistant proposed; they start ticked. */
+  preselected?: readonly string[];
   onDone: (outcomes: RegistrationOutcome[]) => void;
   /** While another answer is on its way, confirming waits (the follow-up could not be sent). */
   disabled?: boolean;
   service?: RegistrationService;
+  now?: number;
 }) {
-  const [selected, setSelected] = useState<string[]>(() => activities.map((a) => a.id));
+  const proposal = preselected.length > 0;
+  // Read the clock once, when the card first appears (tests pass a fixed time).
+  const [now] = useState(() => nowProp ?? Date.now());
+  const [selected, setSelected] = useState<string[]>(() =>
+    activities.filter((a) => preselected.includes(a.id) && !unavailable(a, now)).map((a) => a.id),
+  );
   const [phase, setPhase] = useState<Phase>("choosing");
   const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>({});
+  const title = proposal ? ASSISTANT_CONTENT.proposalTitle : ASSISTANT_CONTENT.pickTitle;
 
   function toggle(id: string) {
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
@@ -68,33 +94,33 @@ export function RegistrationProposal({
   const locked = phase !== "choosing";
   return (
     <section
-      aria-label={ASSISTANT_CONTENT.proposalTitle}
-      className="mt-1 flex w-full max-w-[85%] flex-col gap-3 rounded-2xl border-2 border-primary/30 bg-surface px-4 py-4 text-left sm:max-w-[75%]"
+      aria-label={title}
+      className={`mt-1 flex w-full max-w-[85%] flex-col gap-3 rounded-2xl border bg-surface px-4 py-4 text-left sm:max-w-[75%] ${proposal ? "border-2 border-primary/30" : "border-border"}`}
     >
       <div>
-        <h3 className="font-semibold text-heading">{ASSISTANT_CONTENT.proposalTitle}</h3>
-        {phase === "choosing" ? <p className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalHint}</p> : null}
+        <h3 className="font-semibold text-heading">{title}</h3>
+        {phase === "choosing" ? (
+          <p className="text-sm text-text-muted">{proposal ? ASSISTANT_CONTENT.proposalHint : ASSISTANT_CONTENT.pickHint}</p>
+        ) : null}
       </div>
       <ul className="flex flex-col gap-2">
         {activities.map((activity) => {
           const outcome = outcomes[activity.id];
+          const blockedBy = unavailable(activity, now);
           return (
             <li key={activity.id} className="flex items-start justify-between gap-3 rounded-xl border border-border px-3 py-2">
-              <label className="flex min-w-0 items-start gap-3">
+              <label className="flex min-w-0 flex-1 items-start gap-3">
                 <input
                   type="checkbox"
-                  className="mt-1 size-4 accent-primary"
+                  className="mt-1 size-4 shrink-0 accent-primary"
                   checked={selected.includes(activity.id)}
-                  disabled={locked}
+                  disabled={locked || blockedBy !== null}
                   onChange={() => toggle(activity.id)}
                 />
                 <span className="min-w-0">
                   <span className="block font-medium text-heading">{activity.title}</span>
-                  <span className="block text-sm text-text-muted">
-                    {[activity.category, activity.startsAt ? `Starts ${formatDateTime(activity.startsAt)}` : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                  <span className="block text-sm text-text-muted">{details(activity)}</span>
+                  {blockedBy ? <span className="block text-sm text-text-muted">{blockedBy}</span> : null}
                   {outcome?.reason ? (
                     <span className="block text-sm text-danger">
                       {outcome.reason}{" "}
@@ -105,11 +131,17 @@ export function RegistrationProposal({
                   ) : null}
                 </span>
               </label>
-              {outcome ? (
-                <Badge tone={OUTCOME_TONE[outcome.outcome]} withDot>
-                  {ASSISTANT_CONTENT.outcomeLabels[outcome.outcome]}
-                </Badge>
-              ) : null}
+              <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+                {outcome ? (
+                  <Badge tone={OUTCOME_TONE[outcome.outcome]} withDot>
+                    {ASSISTANT_CONTENT.outcomeLabels[outcome.outcome]}
+                  </Badge>
+                ) : null}
+                <Button variant="outline" size="sm" href={activityHref(activity.id)}>
+                  {ASSISTANT_CONTENT.viewActivityLabel}
+                  <span className="sr-only"> {activity.title}</span>
+                </Button>
+              </div>
             </li>
           );
         })}
@@ -119,9 +151,11 @@ export function RegistrationProposal({
           <Button size="sm" disabled={disabled || selected.length === 0} onClick={confirm}>
             {ASSISTANT_CONTENT.proposalConfirmLabel(selected.length)}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setPhase("dismissed")}>
-            {ASSISTANT_CONTENT.proposalDismissLabel}
-          </Button>
+          {proposal ? (
+            <Button size="sm" variant="outline" onClick={() => setPhase("dismissed")}>
+              {ASSISTANT_CONTENT.proposalDismissLabel}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {phase === "running" ? <p role="status" className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalRunning}</p> : null}

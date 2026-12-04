@@ -71,9 +71,9 @@ const SESSION_TOOLS: SessionToolDef[] = [
 	{
 		declaration: {
 			name: 'show_activities',
-			description: 'Show activities to the student as cards with View and Register buttons, under your answer. '
+			description: 'Show activities under your answer as a checklist the student can tick to register, each with a View link. '
 				+ 'Call it with the activity_id values from search_activities for every activity you mention. '
-				+ 'Then keep your text short: the cards already show category, seats, dates and place.',
+				+ 'Then keep your text short: the list already shows title, category, seats, dates and place.',
 			parameters: {
 				type: 'OBJECT',
 				properties: {
@@ -93,9 +93,9 @@ const SESSION_TOOLS: SessionToolDef[] = [
 	{
 		declaration: {
 			name: 'propose_registrations',
-			description: 'Ask the student to confirm registering for some activities. This does NOT register anyone: the app shows '
-				+ 'the student a confirmation card, and only the student can confirm. Use it when the student asks you to register '
-				+ 'or sign them up. Only propose activities from search_activities that are open and have seats.',
+			description: 'Pre-tick activities in the checklist for the student to confirm. This does NOT register anyone: only the '
+				+ 'student can confirm. Use it only when the student said which activities they want; if they did not, ask or use '
+				+ 'show_activities instead. Only propose activities from search_activities that are open and have seats.',
 			parameters: {
 				type: 'OBJECT',
 				properties: {

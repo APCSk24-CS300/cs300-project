@@ -53,7 +53,7 @@ const MAX_LISTED = 3;
 
 /**
  * Like the BE's search_activities answer: open activities with seats from the mock registration store,
- * named in the reply and returned as `activities` cards (contract ai-chat-api.md, times in ISO UTC).
+ * named in the reply and returned as `activities` for the checklist (contract ai-chat-api.md, times in ISO UTC).
  */
 function openActivitiesAnswer() {
   const open = openActivities(MAX_LISTED);
@@ -63,7 +63,7 @@ function openActivitiesAnswer() {
   const lines = open.map(({ a, seatsLeft }, i) =>
     `${i + 1}. **${a.title}**\n    * **Organizer:** ${a.organization}\n    * **Seats left:** ${seatsLeft}`);
   return {
-    reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nSelect **Register** on the one you want.`,
+    reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nTick the ones you want below, then register.`,
     blocked: false,
     activities: open.map(toCard),
   };

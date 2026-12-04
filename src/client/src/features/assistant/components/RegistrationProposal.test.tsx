@@ -22,7 +22,7 @@ describe("RegistrationProposal", () => {
       .mockRejectedValueOnce(new ApiError({ status: 409, code: "INVALID_STATE", message: "This activity is full",
         details: [{ field: "activity", code: "ACTIVITY_FULL", message: "Full" }] }));
     const onDone = vi.fn();
-    const { container } = renderWithProviders(<RegistrationProposal activities={activities} onDone={onDone} service={serviceWith(register)} />);
+    const { container } = renderWithProviders(<RegistrationProposal activities={activities} preselected={["A1", "A2", "A3"]} onDone={onDone} service={serviceWith(register)} />);
     const card = screen.getByRole("region", { name: ASSISTANT_CONTENT.proposalTitle });
     expect(register).not.toHaveBeenCalled();
     await expectNoA11yViolations(container);
@@ -44,7 +44,7 @@ describe("RegistrationProposal", () => {
   it("Not now registers nothing and sends nothing", async () => {
     const register = vi.fn();
     const onDone = vi.fn();
-    renderWithProviders(<RegistrationProposal activities={activities} onDone={onDone} service={serviceWith(register)} />);
+    renderWithProviders(<RegistrationProposal activities={activities} preselected={["A1", "A2", "A3"]} onDone={onDone} service={serviceWith(register)} />);
     await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.proposalDismissLabel }));
     expect(screen.getByText(ASSISTANT_CONTENT.proposalDismissed)).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
@@ -52,10 +52,37 @@ describe("RegistrationProposal", () => {
   });
 
   it("cannot confirm with nothing ticked or while another answer is on its way", async () => {
-    const { rerender } = renderWithProviders(<RegistrationProposal activities={[activities[0]!]} onDone={vi.fn()} disabled />);
+    const { rerender } = renderWithProviders(<RegistrationProposal activities={[activities[0]!]} preselected={["A1"]} onDone={vi.fn()} disabled />);
     expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(1) })).toBeDisabled();
-    rerender(<RegistrationProposal activities={[activities[0]!]} onDone={vi.fn()} />);
+    rerender(<RegistrationProposal activities={[activities[0]!]} preselected={["A1"]} onDone={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox"));
     expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(0) })).toBeDisabled();
+  });
+
+  it("a plain list starts with nothing ticked, has View links, no Not now, and full or closed activities cannot be ticked", async () => {
+    const register = vi.fn().mockResolvedValue({ registration: { status: "confirmed" }, warnings: [] });
+    const now = new Date("2026-12-04T00:00:00Z").getTime();
+    const list = [
+      act("A1", "Green Summer"),
+      { ...act("A2", "Book Fair"), seatsLeft: 0 },
+      { ...act("A3", "Chess Night"), registrationClosesAt: new Date("2026-12-01T00:00:00Z") },
+    ];
+    const { container } = renderWithProviders(
+      <RegistrationProposal activities={list} onDone={vi.fn()} service={serviceWith(register)} now={now} />,
+    );
+    const card = screen.getByRole("region", { name: ASSISTANT_CONTENT.pickTitle });
+    await expectNoA11yViolations(container);
+    expect(within(card).getAllByRole("checkbox").map((b) => (b as HTMLInputElement).checked)).toEqual([false, false, false]);
+    expect(within(card).getByRole("checkbox", { name: /Book Fair/ })).toBeDisabled();
+    expect(within(card).getByRole("checkbox", { name: /Chess Night/ })).toBeDisabled();
+    expect(within(card).getByText(ASSISTANT_CONTENT.fullLabel)).toBeInTheDocument();
+    expect(within(card).getByText(ASSISTANT_CONTENT.closedLabel)).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /View Green Summer/ })).toHaveAttribute("href", "/student/activities/A1");
+    expect(within(card).queryByRole("button", { name: ASSISTANT_CONTENT.proposalDismissLabel })).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(0) })).toBeDisabled();
+
+    await userEvent.click(within(card).getByRole("checkbox", { name: /Green Summer/ }));
+    await userEvent.click(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(1) }));
+    expect(register.mock.calls.map((c) => c[0])).toEqual(["A1"]);
   });
 });

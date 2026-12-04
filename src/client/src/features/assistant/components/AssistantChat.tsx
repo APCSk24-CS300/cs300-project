@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChatBubble } from "@/features/assistant/components/ChatBubble";
-import { ActivityCards } from "@/features/assistant/components/ActivityCards";
 import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 import { RegistrationProposal } from "@/features/assistant/components/RegistrationProposal";
+import type { AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
@@ -27,6 +27,24 @@ type AssistantChatProps = {
  * The AI Student Assistant (UC-06): empty (suggested questions), sending (placeholder answer),
  * error (message + retry) and success (the conversation) states.
  */
+/** Proposed activities first (ticked), then the other activities the answer names (unticked), in one checklist. */
+function AnswerChecklist({
+  proposal,
+  activities,
+  disabled,
+  onDone,
+}: {
+  proposal: readonly AssistantActivity[];
+  activities: readonly AssistantActivity[];
+  disabled: boolean;
+  onDone: (outcomes: RegistrationOutcome[]) => void;
+}) {
+  const proposedIds = proposal.map((a) => a.id);
+  const all = [...proposal, ...activities.filter((a) => !proposedIds.includes(a.id))];
+  if (all.length === 0) return null;
+  return <RegistrationProposal activities={all} preselected={proposedIds} disabled={disabled} onDone={onDone} />;
+}
+
 export function AssistantChat({ service }: AssistantChatProps) {
   const chat = useAssistantChat(service);
   const endRef = useRef<HTMLDivElement>(null);
@@ -87,18 +105,12 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   blocked={message.role === "assistant" && message.blocked}
                   footer={
                     message.role === "assistant" ? (
-                      <>
-                        {message.activities && message.activities.length > 0 ? <ActivityCards activities={message.activities} /> : null}
-                        {message.proposal ? (
-                          <RegistrationProposal
-                            activities={message.proposal}
-                            disabled={busy}
-                            onDone={(outcomes) =>
-                              chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes)
-                            }
-                          />
-                        ) : null}
-                      </>
+                      <AnswerChecklist
+                        proposal={message.proposal ?? []}
+                        activities={message.activities ?? []}
+                        disabled={busy}
+                        onDone={(outcomes) => chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes)}
+                      />
                     ) : null
                   }
                 >

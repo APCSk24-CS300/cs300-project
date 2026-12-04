@@ -120,6 +120,10 @@ describe("SettingsPage: reduce motion switch", () => {
     expect(document.documentElement.dataset.motion).toBe("reduce");
     expect(stored().motion).toBe("reduce");
     expect(screen.getByText("Reduce motion turned on.")).toBeInTheDocument();
+    // Turning it on cancels every `translate` (globals.css), so the knob must move with `left`.
+    const knob = motionSwitch().querySelector("span > span");
+    expect(knob).toHaveClass("left-5.5");
+    expect(knob?.className).not.toContain("translate");
     motionSwitch().focus();
     await userEvent.keyboard(" ");
     expect(stored().motion).toBe("system");

@@ -21,7 +21,7 @@ import { FakeAdminAccessStore } from './adminFakes.ts';
 export interface WorldRegistration { id: string, activityId: string, userId: string, status: 'confirmed' | 'waitlisted' | 'cancelled' | 'pending_approval' | 'rejected', registeredAt: number, queue: number | null, attendance?: 'attended' | 'absent', verified?: boolean, points?: number }
 export interface WorldNotification { userId: string, activityId: string, announcementId: string | null, type: string, message: string }
 export interface WorldAudit { actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before?: unknown, after?: unknown, at: string }
-interface Rec extends Omit<Activity, 'canManage' | 'confirmedCount' | 'allowedTransitions'> { wasPublished: boolean }
+interface Rec extends Omit<Activity, 'canManage' | 'confirmedCount' | 'allowedTransitions'> { wasPublished: boolean, createdBy?: string }
 
 const SEMESTERS: SemesterRef[] = [
 	{ id: '20261', startsAt: '2026-09-01' }, { id: '20262', startsAt: '2027-02-15' }, { id: '20263', startsAt: '2027-09-01' }
@@ -194,7 +194,8 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 	async list(viewerId: string, organizationIds: string[], q: ListQuery): Promise<{ items: ActivitySummary[], total: number }> {
 		this.guard();
 		const all = [...this.activities.values()].filter(a => organizationIds.includes(a.organizationId) && (!q.status || a.status === q.status)
-			&& (!q.organizationId || a.organizationId === q.organizationId) && (!q.q || a.title.toLowerCase().includes(q.q.toLowerCase())));
+			&& (!q.organizationId || a.organizationId === q.organizationId) && (!q.q || a.title.toLowerCase().includes(q.q.toLowerCase()))
+			&& (!q.linkedOnly || this.links.has(`${viewerId}|${a.activityId}`)) && (!q.createdByViewer || a.createdBy === viewerId));
 		const items = all.slice((q.page - 1) * q.limit, q.page * q.limit).map(a => ({
 			activityId: a.activityId, title: a.title, status: a.status, organizationId: a.organizationId, organizationName: ORGS[a.organizationId]!.name,
 			startsAt: a.sessions[0]?.startsAt ?? null, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt, capacity: a.capacity,
@@ -225,6 +226,7 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 			sessions: [], version: 1, createdAt: this.tick(), updatedAt: this.tick(), wasPublished: false
 		};
 		this.applySessions(rec, draft.sessions ?? []);
+		rec.createdBy = actorUserId;
 		this.activities.set(id, rec);
 		this.links.add(`${actorUserId}|${id}`);
 		this.log(actorUserId, 'Activity', id, 'activity.create', 'Draft created', undefined, { title: rec.title, ...this.origin(actorUserId, id) });

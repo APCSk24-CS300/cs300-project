@@ -350,3 +350,12 @@ Permissions move from the role to the account. Each role has a fixed allowed set
 New error codes: `PERMISSION_NOT_ALLOWED_FOR_ROLE` (422), `ADMINISTRATORS_MANAGE_REQUIRED` (403), `LAST_PERMISSION_HOLDER` (409). New permission code: `administrators.manage`.
 
 Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` changing existing accounts.
+
+## Version 1.9.0: two filters of the manager activity list (007 amendment, D-105)
+
+| Field | Value |
+|---|---|
+| Version | 1.8.0 to 1.9.0 |
+| Status | `accepted`, applied in 1.9.0 |
+
+`GET /manager/activities` gains two optional boolean query parameters: `manageable` (only rows whose `canManage` is true) and `createdByMe` (only activities the caller created). Both narrow the caller's scope and never widen it. Any value other than `true` or `false` is `400`. No response body changes.

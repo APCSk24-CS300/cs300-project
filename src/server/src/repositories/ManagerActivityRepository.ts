@@ -172,6 +172,9 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (query.status) where.push(`a.status = ${bind(query.status)}`);
 		if (query.organizationId && isNumericId(query.organizationId)) where.push(`a.organization_id = ${bind(Number(query.organizationId))}`);
 		if (query.q) where.push(`a.title ILIKE ${bind(likePattern(query.q))} ESCAPE '\\'`);
+		// The viewer is bound only when a clause needs it, so the count query never gets an unused parameter.
+		if (query.linkedOnly) where.push(`EXISTS (SELECT 1 FROM "ActivityManage" l WHERE l.activity_id = a.activity_id AND l.user_id = ${bind(viewerId)})`);
+		if (query.createdByViewer) where.push(`a.created_by_user_id = ${bind(viewerId)}`);
 		const clause = where.join(' AND ');
 		const total = await this.pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM "Activity" a WHERE ${clause}`, params);
 		const viewer = bind(viewerId);

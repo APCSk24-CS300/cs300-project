@@ -3230,6 +3230,10 @@ export interface components {
         ManagerOrganizationQuery: string;
         /** @description Case-insensitive match on the activity title. */
         ManagerSearch: string;
+        /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+        ManagerManageableOnly: boolean;
+        /** @description Only the activities the caller created, within the caller's scope. */
+        ManagerCreatedByMe: boolean;
         ManagerReportScope: "activity" | "department";
         /** @description Required when `scope=activity`. */
         ManagerReportActivityId: string;
@@ -5466,6 +5470,10 @@ export interface operations {
                 organizationId?: components["parameters"]["ManagerOrganizationQuery"];
                 /** @description Case-insensitive match on the activity title. */
                 q?: components["parameters"]["ManagerSearch"];
+                /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+                manageable?: components["parameters"]["ManagerManageableOnly"];
+                /** @description Only the activities the caller created, within the caller's scope. */
+                createdByMe?: components["parameters"]["ManagerCreatedByMe"];
             };
             header?: never;
             path?: never;

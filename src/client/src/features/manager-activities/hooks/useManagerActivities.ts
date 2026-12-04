@@ -6,7 +6,7 @@ import { useAsyncResource } from "@/hooks/useAsyncResource";
 
 /** The manager's activities, one page (UC-18 step 7). `retry` reloads after a change. */
 export function useActivityList(query: ActivityListQuery) {
-  return useAsyncResource<Page<ManagerActivitySummary>>(() => managerActivityService.list(query), [query.page, query.limit, query.status, query.organizationId, query.q]);
+  return useAsyncResource<Page<ManagerActivitySummary>>(() => managerActivityService.list(query), [query.page, query.limit, query.status, query.organizationId, query.q, query.manageable, query.createdByMe]);
 }
 
 /** One activity with its version. `retry` loads the latest copy (after a conflict, UC-18 A10). */

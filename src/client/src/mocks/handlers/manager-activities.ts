@@ -157,15 +157,23 @@ export const managerActivityHandlers = [
     const limit = num("limit", 10, 100);
     const status = q.get("status") ?? "";
     if (status && !["draft", "published", "ongoing", "completed", "cancelled"].includes(status)) errors.push({ field: "status", code: "INVALID_VALUE", message: "Use a valid status" });
+    for (const field of ["manageable", "createdByMe"]) {
+      const v = q.get(field);
+      if (v !== null && v !== "true" && v !== "false") errors.push({ field, code: "INVALID_VALUE", message: "Use true or false" });
+    }
     if (errors.length > 0) return fail(400, "VALIDATION_FAILED", "Validation failed", errors);
     const orgs = memberOrgs(m, user.id);
+    const canManage = (id: string) => m.links.includes(`${user.id}|${id}`) || isOffice(m, user.id);
+    const manageable = q.get("manageable") === "true";
+    const mine = q.get("createdByMe") === "true";
     const org = q.get("organizationId") ?? "";
     const search = (q.get("q") ?? "").trim().toLowerCase();
-    const rows = m.activities.filter((a) => orgs.includes(a.organizationId) && (!status || a.status === status) && (!org || a.organizationId === org) && (!search || a.title.toLowerCase().includes(search)));
+    const rows = m.activities.filter((a) => orgs.includes(a.organizationId) && (!status || a.status === status) && (!org || a.organizationId === org) && (!search || a.title.toLowerCase().includes(search))
+      && (!manageable || canManage(a.activityId)) && (!mine || a.createdBy === user.id));
     const items = rows.slice((page - 1) * limit, page * limit).map((a) => ({
       activityId: a.activityId, title: a.title, status: a.status, organizationId: a.organizationId, organizationName: orgName(a.organizationId), startsAt: a.sessions[0]?.startsAt ?? null,
       registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt, capacity: a.capacity, confirmedCount: confirmedOf(m, a.activityId),
-      canManage: m.links.includes(`${user.id}|${a.activityId}`) || isOffice(m, user.id), version: a.version,
+      canManage: canManage(a.activityId), version: a.version,
     }));
     return ok({ items, pagination: { page, limit, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit)) } });
   })),
@@ -196,7 +204,7 @@ export const managerActivityHandlers = [
       eligibility: { enrollmentYears: [...(elig.enrollmentYears ?? [])], facultyIds: [...(elig.facultyIds ?? [])] },
       registrationOpensAt: draft.registrationOpensAt ? new Date(draft.registrationOpensAt).toISOString() : null,
       registrationClosesAt: draft.registrationClosesAt ? new Date(draft.registrationClosesAt).toISOString() : null,
-      cancellationDeadline: null, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
+      createdBy: user.id, cancellationDeadline: null, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
       sessions: sessionsFrom(draft.sessions, [], () => `s-${id}-${++sessionSeq}`), version: 1, createdAt: nowIso(), updatedAt: nowIso(), wasPublished: false,
     };
     a.cancellationDeadline = computeCancellationDeadline(a.sessions);

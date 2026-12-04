@@ -136,7 +136,7 @@ export const managerImportHandlers = [
         cancellationDeadline: computeCancellationDeadline(d.sessions ?? []), waitlistEnabled: d.waitlistEnabled === true, capacity: (d.capacity as number | null) ?? null,
         minAttendedSessions: (d.minAttendedSessions as number | null) ?? null,
         sessions: (d.sessions ?? []).map((x, i) => ({ sessionId: `s-${id}-${i + 1}`, startsAt: x.startsAt, endsAt: x.endsAt, accessMode: x.accessMode as "online" | "offline" | "hybrid", location: x.location, accessLink: x.accessLink, capacity: null })),
-        version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), wasPublished: false,
+        version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), wasPublished: false, createdBy: user.id,
       };
       m.activities.push(activity);
       m.links.push(`${user.id}|${id}`);

@@ -36,7 +36,8 @@ export function Switch({ label, description, checked, onChange }: SwitchProps) {
         className="inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-pill"
       >
         <span aria-hidden="true" className={cn("relative h-7 w-12 rounded-pill border-2 transition-colors", checked ? "border-primary bg-primary" : "border-border-strong bg-surface-muted")}>
-          <span className={cn("absolute left-0 top-0.5 size-5 rounded-pill transition-transform", checked ? "translate-x-5.5 bg-on-primary" : "translate-x-0.5 bg-border-strong")} />
+          {/* Placed with `left`: the reduced-motion rules in globals.css cancel every `translate`. */}
+          <span className={cn("absolute top-0.5 size-5 rounded-pill transition-[left]", checked ? "left-5.5 bg-on-primary" : "left-0.5 bg-border-strong")} />
         </span>
       </button>
     </div>

@@ -93,12 +93,21 @@ export class ManagerActivityService {
 		if (status !== undefined && (typeof status !== 'string' || !STATUSES.includes(status as ActivityStatus))) {
 			errors.push({ field: 'status', code: 'INVALID_VALUE', message: `Use one of: ${STATUSES.join(', ')}` });
 		}
+		for (const field of ['manageable', 'createdByMe']) {
+			const v = query[field];
+			if (v !== undefined && v !== 'true' && v !== 'false') errors.push({ field, code: 'INVALID_VALUE', message: 'Use true or false' });
+		}
 		const organizationId = typeof query.organizationId === 'string' && query.organizationId !== '' ? query.organizationId : undefined;
 		const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : undefined;
 		if (errors.length > 0 || 'errors' in paging) return { kind: 'invalid', errors };
 		const scope = await this.store.scopeFor(actor.actorUserId);
 		const wanted = organizationId ? scope.organizationIds.filter(o => o === organizationId) : scope.organizationIds;
-		const out = await this.store.list(actor.actorUserId, wanted, { page: paging.page, limit: paging.limit, status: status as ActivityStatus | undefined, organizationId, q: q || undefined });
+		// An office manager may change everything in scope (D-057), so "can manage" narrows nothing for them.
+		const linkedOnly = query.manageable === 'true' && !scope.office;
+		const out = await this.store.list(actor.actorUserId, wanted, {
+			page: paging.page, limit: paging.limit, status: status as ActivityStatus | undefined, organizationId, q: q || undefined,
+			linkedOnly, createdByViewer: query.createdByMe === 'true'
+		});
 		const items = scope.office ? out.items.map(i => ({ ...i, canManage: true })) : out.items;
 		return { kind: 'ok', items, total: out.total, page: paging.page, limit: paging.limit };
 	}

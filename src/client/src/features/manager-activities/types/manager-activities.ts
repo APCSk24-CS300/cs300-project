@@ -55,6 +55,10 @@ export interface ActivityListQuery {
   status?: ActivityStatus | "";
   organizationId?: string;
   q?: string;
+  /** Only the activities the manager may change (`canManage`). */
+  manageable?: boolean;
+  /** Only the activities the manager created. */
+  createdByMe?: boolean;
 }
 
 /** An activity read together with its version (the `ETag`), which every write sends back as `If-Match`. */

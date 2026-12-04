@@ -142,7 +142,11 @@ export interface ListQuery {
 	limit: number,
 	status?: ActivityStatus,
 	organizationId?: string,
-	q?: string
+	q?: string,
+	/** Only activities the viewer is linked to through ActivityManage. */
+	linkedOnly?: boolean,
+	/** Only activities the viewer created. */
+	createdByViewer?: boolean
 }
 
 export interface Displaced {

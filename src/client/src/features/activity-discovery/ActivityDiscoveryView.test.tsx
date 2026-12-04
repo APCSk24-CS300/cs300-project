@@ -25,7 +25,7 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByLabelText('Session date'),activity.sessions[0]!.startsAt.slice(0,10));
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
-  expect(screen.getByText('Published')).toBeInTheDocument();
+  expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.clear(within(form).getByRole('textbox',{name:'Search title or organizer'}));
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'No such activity');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
@@ -43,6 +43,20 @@ describe('Activity Discovery',()=>{
   expect(within(card).getByText('Unlimited')).toBeInTheDocument();
   expect(within(card).queryByText('Full')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Blood Donation Day'})).not.toBeInTheDocument();
+ });
+ it('switches layouts and can hide activities with closed registration',async()=>{
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  const list=screen.getByRole('list',{name:'Activities'});
+  expect(list).toHaveAttribute('data-view','grid');
+  await userEvent.click(screen.getByRole('button',{name:'List view'}));
+  expect(list).toHaveAttribute('data-view','list');
+  expect(screen.getByRole('button',{name:'List view'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('button',{name:'Grid view'})).toHaveAttribute('aria-pressed','false');
+  expect(screen.getByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox',{name:'Hide closed registrations'}));
+  expect(screen.queryByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).not.toBeInTheDocument();
+  expect(screen.getByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
  });
  it('matches Vietnamese titles when accents are omitted',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
@@ -70,6 +84,7 @@ describe('Activity Discovery',()=>{
   const before=readRegistrationDb().registrations.length;
   await userEvent.click(within(card).getByRole('button',{name:'Follow activity'}));
   expect(await within(card).findByRole('button',{name:'Following'})).toBeInTheDocument();
+  expect(within(card).getByRole('button',{name:'Following'})).toHaveClass('bg-primary');
   expect(readRegistrationDb().registrations).toHaveLength(before);
   student.unmount();const reloaded=renderWithProviders(<ActivityDiscoveryView />);
   const saved=await screen.findByRole('heading',{name:'Green Campus Cleanup'});
@@ -87,6 +102,18 @@ describe('Activity Discovery',()=>{
   expect(await within(card).findByText('Confirmed')).toBeInTheDocument();
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M01'&&r.status==='confirmed')).toBe(true);
  });
+ it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest('li')!;
+  await userEvent.click(within(card).getByRole('button',{name:'Register'}));
+  await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
+  const warning=await screen.findByText('Schedule conflict');
+  expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');
+  expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(false);
+  await userEvent.click(screen.getByRole('button',{name:'Register anyway'}));
+  expect(await within(card).findByRole('button',{name:'Registered'})).toBeDisabled();
+  expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(true);
+ });
 });
 
 describe('Shared activity detail',()=>{
@@ -95,6 +122,7 @@ describe('Shared activity detail',()=>{
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Register'})).toBeInTheDocument();
+  expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Follow activity'}));
   expect(await screen.findByRole('button',{name:'Following'})).toBeInTheDocument();
  });

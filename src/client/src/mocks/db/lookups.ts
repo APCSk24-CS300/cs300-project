@@ -32,5 +32,5 @@ export const MOCK_ORGANIZATIONS: MockOrganization[] = [
 /** `12026` is term 1 of 2026-2027 (the database `quarter_academic_year`). */
 export function semesterName(code: string): string {
   const m = /^(\d)(\d{4})$/.exec(code.trim());
-  return m ? `Semester ${m[1]}, ${m[2]}-${Number(m[2]) + 1}` : code.trim();
+  return m ? `${m[1]}/${m[2]}` : code.trim();
 }

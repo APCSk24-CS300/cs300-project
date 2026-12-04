@@ -127,7 +127,7 @@ describe("ConfigurationView (UC-30)", () => {
     const card = screen.getByRole("heading", { name: /Community engagement/ }).closest("div")!.parentElement!.parentElement!;
     await userEvent.click(within(card).getByRole("button", { name: "Add a rule version" }));
     const form = await screen.findByRole("form", { name: "Add a rule version to Community engagement" });
-    await within(form).findByRole("option", { name: "Semester 2, 2026-2027" });
+    await within(form).findByRole("option", { name: "Semester 2 / 2026" });
     await userEvent.selectOptions(within(form).getByLabelText(/^Semester(?! cap)/), "20262");
     await userEvent.type(within(form).getByLabelText(/Effective from/), "2027-02-01T00:00");
     await userEvent.clear(within(form).getByLabelText(/Maximum points/));
@@ -151,7 +151,7 @@ describe("ConfigurationView (UC-30)", () => {
     const card = screen.getByRole("heading", { name: /Community engagement/ }).closest("div")!.parentElement!.parentElement!;
     await userEvent.click(within(card).getByRole("button", { name: "Add a rule version" }));
     const form = await screen.findByRole("form", { name: "Add a rule version to Community engagement" });
-    await within(form).findByRole("option", { name: "Semester 2, 2026-2027" });
+    await within(form).findByRole("option", { name: "Semester 2 / 2026" });
     await userEvent.selectOptions(within(form).getByLabelText(/^Semester(?! cap)/), "20262");
     await userEvent.type(within(form).getByLabelText(/Effective from/), "2027-02-01T00:00");
     await userEvent.clear(within(form).getByLabelText(/Minimum points/));

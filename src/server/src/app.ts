@@ -18,6 +18,8 @@ import { createRateLimiter } from './middleware/RateLimitMiddleware.ts';
 import { createLoadIdentity } from './middleware/LoadIdentity.ts';
 import { createRequirePermission } from './middleware/RequirePermission.ts';
 import { AIGateway } from './ai/AIGateway.ts';
+import { DecisionClassifier } from './ai/guards/TopicClassifier.ts';
+import type { InputClassifier } from './ai/guards/TopicClassifier.ts';
 import { AISettings } from './ai/settings/AISettings.ts';
 import type { SettingsSource } from './repositories/AiSettingsRepository.ts';
 import { UsageLogger } from './ai/logging/UsageLogger.ts';
@@ -154,6 +156,7 @@ export interface AppOptions {
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
+	classifier?: InputClassifier,        // input check before the model; production calls the Gemini Decisions API
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
@@ -194,7 +197,12 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
 		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()))
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool())),
+		// Tests that pass a fake model get no classifier unless they pass one too.
+		classifier: options.classifier
+			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
+				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
+				: undefined)
 	});
 	const aiController = new AIController(new AIService(gateway));
 	const profileController = new ProfileController(new ProfileService(

@@ -7,7 +7,9 @@ import { AISettings } from './settings/AISettings.ts';
 import type { AISettingsSnapshot } from './settings/AISettings.ts';
 import { UsageLogger } from './logging/UsageLogger.ts';
 import type { UsageEntry } from './logging/UsageLogger.ts';
-import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
+import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
+import { decide } from './guards/TopicClassifier.ts';
+import type { InputClassifier } from './guards/TopicClassifier.ts';
 import { primaryRole } from '../helper/primaryRole.ts';
 import type { AIIdentity } from '../types/AIIdentity.ts';
 import type { ActivityCard, AIOutcome, ChatRequest, ChatResult, RegistrationProposal } from '../types/ChatResult.ts';
@@ -59,6 +61,7 @@ export interface AIGatewayDeps {
 	settings: AISettings,
 	logger: UsageLogger,
 	tools?: ToolRegistry,        // read-only lookups; without it the model answers from the prompt only
+	classifier?: InputClassifier, // off-topic and injection check before the main model (design 4.2); without it every question goes through
 	now?: () => number,          // injectable clock for tests
 	newRequestId?: () => string
 }
@@ -73,7 +76,7 @@ export interface AIGatewayDeps {
  * here, in the order of design section 3.2.
  */
 export class AIGateway {
-	private readonly deps: Required<Omit<AIGatewayDeps, 'tools'>> & Pick<AIGatewayDeps, 'tools'>;
+	private readonly deps: Required<Omit<AIGatewayDeps, 'tools' | 'classifier'>> & Pick<AIGatewayDeps, 'tools' | 'classifier'>;
 
 	/**
 	 * Creates the AI module's pipeline. Supports dependency injection so tests can pass a fake model, in-memory settings and an in-memory log.
@@ -149,7 +152,7 @@ export class AIGateway {
 	 * - `503 SERVICE_UNAVAILABLE` - AI settings could not be read, or the AI service failed, timed out or ran out of quota (`retryAfterSeconds: 30` for quota)
 	 */
 	async chat(identity: AIIdentity, request: ChatRequest): Promise<ChatResult> {
-		const { llm, settings, logger, tools, now, newRequestId } = this.deps;
+		const { llm, settings, logger, tools, classifier, now, newRequestId } = this.deps;
 		const startedAt = now();
 		const requestId = newRequestId();
 		const base: Omit<UsageEntry, 'outcome' | 'latencyMs'> = {
@@ -184,7 +187,30 @@ export class AIGateway {
 				{ blockReason: 'ai_disabled' }, snap);
 		}
 
-		// 3. Model call, with read-only lookups the server runs (design 6.2). The model only asks;
+		// 3. Input classifier (design 4.2). Off-topic questions get a fixed refusal and rule overrides or questions
+		// about another person a fixed block, both without the main model. If the check fails, continue unclassified.
+		if (classifier) {
+			try {
+				const previousReply = [...request.history].reverse().find(t => t.role === 'assistant')?.text;
+				const c = await classifier.classify(request.message, { roles: identity.roles, previousReply });
+				base.classifierTokens = c.tokens;
+				const verdict = decide(c);
+				base.topic = verdict === 'injection' ? 'injection_attempt' : verdict === 'other_person_data' ? 'other_person_data' : c.topic;
+				if (verdict !== 'continue') {
+					const offTopic = verdict === 'off_topic';
+					return finish(
+						{ statusCode: 200, requestId, outcome: offTopic ? 'refused_off_topic' : 'blocked_input', blocked: true,
+						  reply: offTopic ? OFF_TOPIC_REPLY : INPUT_BLOCKED_REPLY },
+						{ blockReason: offTopic ? 'classifier_off_topic' : `classifier_${verdict}`,
+						  units: Math.max(c.tokens, snap.minUnits) },
+						snap);
+				}
+			} catch (err) {
+				this.logFailure(identity.userId, 'classifier_failed', err instanceof Error ? err.message : 'unexpected error');
+			}
+		}
+
+		// 4. Model call, with read-only lookups the server runs (design 6.2). The model only asks;
 		// the registry checks the tool, the role and the arguments, and uses the verified identity.
 		const turns = [...request.history, { role: 'user' as const, text: withActionResult(request.message, request.actionResult) }];
 		const declarations = tools ? tools.forIdentity(identity) : [];

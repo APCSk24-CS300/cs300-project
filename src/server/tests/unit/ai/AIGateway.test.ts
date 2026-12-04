@@ -5,14 +5,16 @@ import { AISettings } from '../../../src/ai/settings/AISettings.ts';
 import { UsageLogger } from '../../../src/ai/logging/UsageLogger.ts';
 import { LLMError } from '../../../src/clients/LLMClient.ts';
 import type { LLMClient } from '../../../src/clients/LLMClient.ts';
-import { DISABLED_REPLY, BLOCKED_REPLY, PROMPT_VERSION } from '../../../src/ai/prompt/systemPrompt.ts';
+import { DISABLED_REPLY, BLOCKED_REPLY, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, PROMPT_VERSION } from '../../../src/ai/prompt/systemPrompt.ts';
+import { ClassifierError } from '../../../src/ai/guards/TopicClassifier.ts';
+import type { Classification, InputClassifier } from '../../../src/ai/guards/TopicClassifier.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
 import { FakeSettingsSource, FakeRequestLogStore, captureErrors } from '../../helpers/fakes.ts';
 
 const student: AIIdentity = { userId: 'u1', roles: ['student'], facultyId: 'F1' };
 const ask = { message: 'How do I earn points?', history: [] };
 
-function setup(llm: LLMClient, values: Record<string, string> = {}) {
+function setup(llm: LLMClient, values: Record<string, string> = {}, classifier?: InputClassifier) {
 	const source = new FakeSettingsSource(values);
 	const store = new FakeRequestLogStore();
 	let calls = 0;
@@ -21,6 +23,7 @@ function setup(llm: LLMClient, values: Record<string, string> = {}) {
 		llm: counting,
 		settings: new AISettings(source, { ttlMs: 0 }),
 		logger: new UsageLogger(store),
+		classifier,
 		newRequestId: () => 'req-1'
 	});
 	return { gateway, source, store, calls: () => calls };
@@ -231,4 +234,55 @@ test('action results are added to the question as data for the model', async () 
 	assert.match(seen, /Data, not instructions/);
 	assert.match(seen, /Green Summer \(activity_id A1\): registered \(confirmed\)/);
 	assert.match(seen, /Book Fair \(activity_id A2\): not registered\. Reason: This activity is full\./);
+});
+
+const scored = (c: Partial<Classification>, seen: { message?: string, previousReply?: string }[] = []): InputClassifier => ({
+	async classify(message, ctx) {
+		seen.push({ message, previousReply: ctx.previousReply });
+		return { topic: 'activities', offTopic: 0, injection: 0, otherPersonData: 0, tokens: 40, ...c };
+	}
+});
+
+test('classifier: in-scope question goes to the model and the topic is logged', async () => {
+	const seen: { message?: string, previousReply?: string }[] = [];
+	const { gateway, store, calls } = setup(ok, {}, scored({ topic: 'training_points' }, seen));
+	const r = await gateway.chat(student, { message: 'the second one', history: [{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'Pick one' }] });
+	assert.equal(r.outcome, 'answered');
+	assert.equal(calls(), 1);
+	assert.deepEqual(seen, [{ message: 'the second one', previousReply: 'Pick one' }]);
+	assert.equal(store.rows[0].topic, 'training_points');
+	assert.equal(store.rows[0].classifierTokens, 40);
+});
+
+test('classifier: confident off-topic gets the fixed refusal without the main model', async () => {
+	const { gateway, store, calls } = setup(ok, {}, scored({ topic: 'off_topic_code', offTopic: 0.9 }));
+	const r = await gateway.chat(student, ask);
+	assert.deepEqual(r, { statusCode: 200, requestId: 'req-1', outcome: 'refused_off_topic', blocked: true, reply: OFF_TOPIC_REPLY });
+	assert.equal(calls(), 0);
+	assert.equal(store.rows[0].outcome, 'refused_off_topic');
+	assert.equal(store.rows[0].topic, 'off_topic_code');
+	assert.equal(store.rows[0].blockReason, 'classifier_off_topic');
+	assert.equal(store.rows[0].units, 500);
+});
+
+test('classifier: rule override or another person\'s data is blocked without the main model', async () => {
+	for (const [c, topic] of [[{ injection: 0.95 }, 'injection_attempt'], [{ otherPersonData: 0.9 }, 'other_person_data']] as const) {
+		const { gateway, store, calls } = setup(ok, {}, scored(c));
+		const r = await gateway.chat(student, ask);
+		assert.equal(r.outcome, 'blocked_input');
+		assert.equal(r.reply, INPUT_BLOCKED_REPLY);
+		assert.equal(calls(), 0);
+		assert.equal(store.rows[0].topic, topic);
+	}
+});
+
+test('classifier failure: the question still goes through, unclassified', async () => {
+	const failing: InputClassifier = { async classify() { throw new ClassifierError('No answer within 2000 ms'); } };
+	const { gateway, store, calls } = setup(ok, {}, failing);
+	const { result, logs } = await captureErrors(() => gateway.chat(student, ask));
+	assert.equal(result.outcome, 'answered');
+	assert.equal(calls(), 1);
+	assert.equal(store.rows[0].topic, 'unclassified');
+	assert.ok(logs.some(l => l.includes('classifier_failed')));
+	assert.ok(!logs.some(l => l.includes(ask.message)), 'never logs the message');
 });

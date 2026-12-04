@@ -25,7 +25,7 @@ import { setActivityFollow } from "@/features/activity-discovery/service";
 import { RichTextView } from "@/components/ui/RichTextView";
 import { textToDoc } from "@/libs/rich-document";
 import { api } from "@/libs/api-client";
-import { formatSemesterName } from "@/libs/semester";
+import { formatQuarterName } from "@/libs/semester";
 
 const COPY = REGISTRATION_CONTENT.detail;
 const BACK = "/student/activities";
@@ -38,9 +38,9 @@ function Facts({ activity }: { activity: ActivityRegistrationDetail }) {
     ["Who can join", activity.eligibleFaculties.length ? activity.eligibleFaculties.map((f) => f.name).join(", ") : "All faculties"],
     ["Waiting list", activity.waitlistEnabled ? activity.registrationState === "full" ? "Available to eligible students" : "Enabled when full" : "Not available"],
   ];
-  if (activity.semesters?.length) facts.push(["Semesters", activity.semesters.map(s=>formatSemesterName(s.name)).join(", ")]);
-  else if (activity.semester) facts.push(["Semester", formatSemesterName(activity.semester.name)]);
-  if (activity.scoringSemester) facts.push(["Scoring semester", formatSemesterName(activity.scoringSemester.name)]);
+  if (activity.semesters?.length) facts.push(["Semesters", activity.semesters.map(s=>formatQuarterName(s.name)).join(", ")]);
+  else if (activity.semester) facts.push(["Semester", formatQuarterName(activity.semester.name)]);
+  if (activity.scoringSemester) facts.push(["Scoring semester", formatQuarterName(activity.scoringSemester.name)]);
   if (activity.topic) facts.push(["Topic", activity.topic]);
   if (activity.eligibleEnrollmentYears) facts.push(["Eligible enrollment years", activity.eligibleEnrollmentYears.length ? activity.eligibleEnrollmentYears.join(", ") : "All years"]);
   if (activity.score) facts.push(["Score", `${activity.score.basePoints} · ${activity.score.criterion}`]);

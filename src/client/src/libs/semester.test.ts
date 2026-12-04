@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { formatSemesterName } from "./semester";
+import { formatQuarterName } from "./semester";
 
-describe("formatSemesterName", () => {
-  it("formats current and legacy database semester names", () => {
-    expect(formatSemesterName("1/2026")).toBe("Semester 1 / 2026");
-    expect(formatSemesterName(" 3 / 2027 ")).toBe("Semester 3 / 2027");
-    expect(formatSemesterName("12026")).toBe("Semester 1 / 2026");
-    expect(formatSemesterName("Semester 2, 2026-2027")).toBe("Semester 2 / 2026");
+describe("formatQuarterName", () => {
+  it("maps month and compact quarter codes to calendar quarter labels", () => {
+    expect(formatQuarterName("1/2026")).toBe("Q1/2026");
+    expect(formatQuarterName(" 3 / 2027 ")).toBe("Q1/2027");
+    expect(formatQuarterName("12026")).toBe("Q1/2026");
+    expect(formatQuarterName("Semester 5, 2026-2027")).toBe("Q2/2026");
+    expect(formatQuarterName("12/2026")).toBe("Q4/2026");
+    expect(formatQuarterName("Q32026")).toBe("Q3/2026");
   });
 
   it("leaves non-code names and IDs unchanged", () => {
-    expect(formatSemesterName("Current semester")).toBe("Current semester");
-    expect(formatSemesterName("20261")).toBe("20261");
+    expect(formatQuarterName("Current semester")).toBe("Current semester");
+    expect(formatQuarterName("20261")).toBe("20261");
   });
 });

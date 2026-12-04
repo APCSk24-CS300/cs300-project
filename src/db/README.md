@@ -65,6 +65,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 
@@ -307,3 +308,25 @@ Run the Activity Management schema from Functional Group 11 after `registration_
 ### Supabase migration order after deploy merge
 
 Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.
+
+### Activity replacement in migration 008
+
+`supabase/migrations/20261204120000_db_008_semester_quarter_labels.sql` mirrors
+`db/migrations/008_semester_quarter_labels.sql`. This is a destructive demo-data reset:
+it deletes every existing activity and recursively deletes referencing database rows
+using the database's actual foreign keys (including composite registration/session keys).
+Accounts, unrelated requests/scores, lookup IDs, and table definitions are preserved.
+External attachment/evidence files are outside PostgreSQL and require separate storage cleanup.
+
+The replacement contains the 14 examples in `docs/assets/training-score-policy.md`
+(from the accompanying JSON) plus six original mock activities. All 20 are explicitly
+labelled mock fixtures, published, assigned a manager, and have a two-hour offline
+session with open registration. Sessions occur 8–27 days after application. Dates,
+locations, capacities, and registration windows are illustrative; official A/B credit
+and numeric score awards are not asserted. Each session must fit an existing semester;
+missing active lookups or semester coverage abort and roll back the transaction.
+
+The same transaction stores each semester's start-date quarter as `QnYYYY` in the
+existing `CHAR(6)` field; the client renders `Qn/YYYY`. The migration history guard
+prevents a direct rerun from deleting registrations made after the initial reset.
+Do not apply both copies separately as distinct logical migrations.

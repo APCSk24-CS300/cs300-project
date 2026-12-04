@@ -14,8 +14,8 @@ type FormFieldProps = {
   required?: boolean;
   /** Hide the Required/Optional label suffix (e.g. for search/filter controls). */
   hideRequirementBadge?: boolean;
-  /** Typography scale: "default" preserves login form; "comfortable" uses 15px labels & 14px hints for app pages. */
-  size?: "default" | "comfortable";
+  /** Typography scale: "default" preserves existing forms; "comfortable" uses 15px labels; "auth" uses 14px semibold + error icon. */
+  size?: "default" | "comfortable" | "auth";
   hint?: string;
   error?: string;
   /** The single input/select/textarea element. Receives id + aria wiring. */
@@ -55,7 +55,7 @@ export function FormField({
     : children;
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <label
         htmlFor={controlId}
         className={cn(
@@ -77,8 +77,13 @@ export function FormField({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-sm text-danger">
-          {error}
+        <p id={errorId} className="flex items-start gap-1.5 text-sm text-danger">
+          {size === "auth" ? (
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className="mt-0.5 size-4 shrink-0">
+              <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 3.25a.75.75 0 0 1 .75.75v3a.75.75 0 0 1-1.5 0v-3A.75.75 0 0 1 8 4.75Zm0 6.5a.875.875 0 1 1 0-1.75.875.875 0 0 1 0 1.75Z" />
+            </svg>
+          ) : null}
+          <span>{error}</span>
         </p>
       ) : null}
       {footer}

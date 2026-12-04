@@ -8,11 +8,17 @@ export type AdminUserResponseDTO = Schemas["AdminUserResponse"];
 export type FacultySummaryDTO = Schemas["FacultySummary"];
 export type RoleDTO = Schemas["Role"];
 export type RolePermissionsResponseDTO = Schemas["RolePermissionsResponse"];
+export type PermissionDTO = Schemas["Permission"];
 export type { CreateUserRequestWithPassword } from "@/types/openapi-gaps";
 
 export interface FacultyListResponseDTO {
   success?: boolean;
   data?: FacultySummaryDTO[];
+}
+
+export interface PermissionListResponseDTO {
+  success: boolean;
+  data: PermissionDTO[];
 }
 
 export interface RoleListResponseDTO {

@@ -48,6 +48,7 @@ export function mapActivitySession(dto: ActivitySessionDTO): ActivitySession {
     capacity: dto.capacity ?? null,
     confirmedCount: dto.confirmedCount,
     isFull: dto.capacity !== null && dto.confirmedCount >= dto.capacity,
+    accessMode:dto.accessMode,accessLink:dto.accessLink,
   };
 }
 
@@ -63,7 +64,7 @@ export function mapOpenActivity(dto: ActivitySummaryDTO): OpenActivity {
     sessionCount: dto.sessionCount,
     capacity: dto.capacity,
     confirmedCount: dto.confirmedCount,
-    availableSeats: Math.max(0, dto.availableSeats),
+    availableSeats: dto.availableSeats === null ? null : Math.max(0, dto.availableSeats),
     waitlistEnabled: dto.waitlistEnabled,
     waitlistCount: dto.waitlistCount,
     registrationOpensAt: toDate(dto.registrationOpensAt),
@@ -81,14 +82,21 @@ export function mapActivityDetail(dto: ActivityDetailDTO): ActivityRegistrationD
   return {
     ...mapOpenActivity(dto),
     description: dto.description ?? null,
+    descriptionDoc: dto.descriptionDoc ?? null,
     eligibilityNotes: dto.eligibilityNotes ?? null,
     eligibleFaculties: (dto.eligibleFaculties ?? []).map((f) => ({ id: f.id, name: f.name })),
     eligible: dto.eligible,
     sessions: (dto.sessions ?? []).map(mapActivitySession),
     hasSelectableSessions: (dto.sessions ?? []).length > 1,
-    minSessionsRequired: dto.minSessionsRequired ?? null,
+    minSessionsRequired: dto.minAttendedSessions ?? dto.minSessionsRequired ?? null,
+    minAttendedSessions: dto.minAttendedSessions ?? dto.minSessionsRequired ?? null,
     cancellationDeadline: toOptionalDate(dto.cancellationDeadline),
     waitlistAvailable: dto.waitlistAvailable,
+    semester:dto.semester?{...dto.semester,startsAt:toDate(dto.semester.startsAt),endsAt:toDate(dto.semester.endsAt)}:undefined,
+    activityStatus:dto.activityStatus,
+    semesters:dto.semesters?.map(s=>({...s,startsAt:toDate(s.startsAt),endsAt:toDate(s.endsAt)})),
+    scoringSemester:dto.scoringSemester,topic:dto.topic,eligibleEnrollmentYears:dto.eligibleEnrollmentYears,score:dto.score,
+    announcements:dto.announcements?.map(a=>({...a,publishedAt:toDate(a.publishedAt)})),isFollowed:dto.isFollowed,
   };
 }
 

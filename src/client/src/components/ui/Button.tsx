@@ -6,7 +6,7 @@ import type {
 } from "react";
 import { cn } from "@/libs/cn";
 
-type ButtonVariant = "primary" | "secondary" | "white" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "white" | "ghost" | "danger" | "activity" | "activitySelected";
 type ButtonSize = "sm" | "md" | "lg";
 
 type ButtonProps = {
@@ -31,14 +31,22 @@ const variantClasses: Record<ButtonVariant, string> = {
     "bg-primary text-on-primary shadow-sm hover:bg-primary-dark disabled:hover:bg-primary",
   secondary:
     "bg-primary-dark text-on-primary shadow-sm hover:bg-primary disabled:hover:bg-primary-dark",
+  outline:
+    "border border-border bg-surface text-heading shadow-xs hover:bg-surface-muted hover:border-border-strong disabled:hover:bg-surface",
   white:
     "bg-surface text-primary shadow-card hover:bg-guide-gradient-to disabled:hover:bg-surface",
   ghost:
     "bg-transparent text-text hover:bg-hover-tint disabled:hover:bg-transparent",
+  danger:
+    "bg-danger text-on-primary shadow-sm hover:bg-danger/90 disabled:hover:bg-danger",
+  activity:
+    "border-2 border-primary bg-white text-primary hover:bg-guide-gradient-to disabled:opacity-100 disabled:hover:bg-white",
+  activitySelected:
+    "border-2 border-primary bg-primary text-on-primary hover:bg-primary-dark disabled:opacity-100 disabled:hover:bg-primary",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "min-h-11 px-5 text-sm",
+  sm: "min-h-11 px-4 text-sm",
   md: "min-h-11 px-6 text-sm",
   lg: "min-h-12 px-8 text-base",
 };
@@ -61,7 +69,7 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = Boolean(disabled) || isLoading;
   const classes = cn(
-    "inline-flex min-w-11 items-center justify-center gap-2 rounded-pill font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-55",
+    "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
     variantClasses[variant],
     sizeClasses[size],
     className,

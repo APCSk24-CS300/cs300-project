@@ -11,11 +11,11 @@ const { FakeIdentityStore, FakeSettingsSource, FakeRequestLogStore, FakeServiceL
 const { FakeRegistrationStore, fakeActivity } = await import('../helpers/registrationFakes.ts');
 
 const identityStore = new FakeIdentityStore({
-	student: { roles: ['student'], permissions: ['registration.create'] },
-	student2: { roles: ['student'], permissions: ['registration.create'] },
-	student3: { roles: ['student'], permissions: ['registration.create'] },
-	manager: { roles: ['manager'], permissions: ['registration.review'] },
-	other_manager: { roles: ['manager'], permissions: ['registration.review'] },
+	student: { roles: ['student'], permissions: ['registration.create','activity.discovery.read'] },
+	student2: { roles: ['student'], permissions: ['registration.create','activity.discovery.read'] },
+	student3: { roles: ['student'], permissions: ['registration.create','activity.discovery.read'] },
+	manager: { roles: ['manager'], permissions: ['registration.review','activity.discovery.read'] },
+	other_manager: { roles: ['manager'], permissions: ['registration.review','activity.discovery.read'] },
 	admin: { roles: ['administrator'], permissions: [] }
 }, true);
 
@@ -80,7 +80,7 @@ test('every route needs a token and the right permission', async () => {
 	assert.equal((await call('GET', '/registrations/me', { headers: { Authorization: 'Bearer nope' } })).status, 401);
 	assert.equal((await call('GET', '/activities/open', { headers: auth('manager') })).status, 403);
 	assert.equal((await call('POST', '/activities/ACT001/registrations', { headers: json('admin'), body: {} })).status, 403);
-	assert.equal((await call('GET', '/manager/activities', { headers: auth('student') })).status, 403);
+	assert.equal((await call('GET', '/manager/registrations/activities', { headers: auth('student') })).status, 403);
 	assert.equal(store.registrations.length, 0);
 });
 
@@ -109,6 +109,24 @@ test('GET /activities/:id returns detail; hidden, unknown and malformed ids are 
 	for (const id of ['DRAFT1', 'NOPE', 'bad%20id']) {
 		assert.equal((await call('GET', `/activities/${id}`, { headers: auth('student') })).status, 404, id);
 	}
+});
+
+test('public detail is anonymous, and only a previously published cancellation remains readable', async (t) => {
+	const cancelledActivity=fakeActivity({id:'ACT004',status:'cancelled',wasPublished:true,registrationOpensAt:rel(-96),registrationClosesAt:rel(-1),sessions:[session('51',24*3)]});
+	const cancelledDraft=fakeActivity({id:'CANCELDRAFT',status:'cancelled',sessions:[session('61',24*20)]});
+	store.activities.push(cancelledActivity,cancelledDraft);
+	t.after(()=>{store.activities=store.activities.filter(a=>a!==cancelledActivity&&a!==cancelledDraft);});
+	const publicDetail = await call('GET', '/activities/ACT002');
+	assert.equal(publicDetail.status, 200);
+	assert.equal(publicDetail.data.myRegistration, null);
+	assert.equal(publicDetail.data.eligible, null);
+	assert.equal(publicDetail.data.activityStatus, 'published');
+	const cancelled = await call('GET', '/activities/ACT004');
+	assert.equal(cancelled.status, 200);
+	assert.equal(cancelled.data.activityStatus, 'cancelled');
+	assert.equal(cancelled.data.registrationState, 'closed');
+	assert.equal((await call('POST', '/activities/ACT004/registrations', { headers: json('student'), body: {} })).status, 404);
+	assert.equal((await call('GET', '/activities/CANCELDRAFT')).status, 404);
 });
 
 test('POST registers (201 + Location), then rejects the duplicate (409 ALREADY_REGISTERED)', async () => {
@@ -213,7 +231,7 @@ test('manager lists assigned activities and filtered registrations; other activi
 	await call('POST', '/activities/ACT001/registrations', { headers: json('student'), body: {} });
 	await call('POST', '/activities/ACT001/registrations', { headers: json('student3'), body: {} });
 
-	const activities = await call('GET', '/manager/activities', { headers: auth('manager') });
+	const activities = await call('GET', '/manager/registrations/activities', { headers: auth('manager') });
 	assert.deepEqual(activities.data.map((a: any) => a.id).sort(), ['ACT001', 'ACT002']);
 	assert.equal((await call('GET', '/manager/activities/ACT003/registrations', { headers: auth('manager') })).status, 403);
 	assert.equal((await call('GET', '/manager/activities/NOPE/registrations', { headers: auth('manager') })).status, 404);

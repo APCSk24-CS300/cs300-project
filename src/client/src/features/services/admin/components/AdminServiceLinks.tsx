@@ -4,13 +4,13 @@ import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ServiceLinkForm } from "@/features/services/admin/components/ServiceLinkForm";
 import { useAdminServiceLinks } from "@/features/services/admin/hooks/useAdminServiceLinks";
 import type { AdminHubService } from "@/features/services/admin/services/admin-hub.service";
@@ -28,7 +28,7 @@ type Banner = { tone: "success" | "error"; text: string; reload?: boolean } | nu
 
 export const ADMIN_CONTENT = {
   title: "Service Links",
-  description: "Links shown in University Services. Deactivated links are hidden from users but kept here.",
+  description: "Links shown in University Links. Deactivated links are hidden from users but kept here.",
   add: "Add service",
   stale: toUserMessage(new ApiError({ status: 412, code: "PRECONDITION_FAILED" }), "manageServiceLink"),
   reload: "Reload",
@@ -57,7 +57,7 @@ function bannerFor(error: unknown): Banner {
  * Service-link administration (BR-ADM-01, spec 004 US3): every link with its status; add and edit in a
  * dialog, deactivate after confirmation (FR-015), reactivate.
  */
-export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
+export function AdminServiceLinks({ service, embedded = false }: { service?: AdminHubService; embedded?: boolean }) {
   const links = useAdminServiceLinks(service);
   const { user } = useAuth();
   // Wiring rule: the component that runs mutations owns useForbidden; the read hook reports "forbidden".
@@ -102,14 +102,14 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
     {
       key: "order",
       header: "Order",
-      className: "w-20 tabular-nums text-text-muted",
+      className: "w-24 text-right whitespace-nowrap tabular-nums text-text-muted",
       cell: (link) => link.displayOrder,
     },
     {
       key: "service",
       header: "Service",
       cell: (link) => (
-        <>
+        <div className="min-w-0">
           <p className="font-semibold text-heading">{link.name}</p>
           <a
             href={link.href}
@@ -120,27 +120,24 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             {link.href}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
-        </>
+        </div>
       ),
     },
     {
       key: "status",
       header: "Status",
-      cell: (link) => (
-        <Badge tone={link.isActive ? "success" : "neutral"} withDot>
-          {link.isActive ? "Active" : "Inactive"}
-        </Badge>
-      ),
+      className: "whitespace-nowrap",
+      cell: (link) => <StatusBadge status={link.isActive ? "active" : "inactive"} />,
     },
     {
       key: "actions",
       header: "Actions",
-      className: "text-right",
+      className: "text-right whitespace-nowrap",
       cell: (link) => (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-nowrap justify-end gap-2">
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             aria-label={`Edit ${link.name}`}
             onClick={() => {
               setBanner(null);
@@ -150,13 +147,20 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             Edit
           </Button>
           {link.isActive ? (
-            <Button size="sm" variant="ghost" aria-label={`Deactivate ${link.name}`} isLoading={busy === link.id} onClick={() => setConfirming(link)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+              aria-label={`Deactivate ${link.name}`}
+              isLoading={busy === link.id}
+              onClick={() => setConfirming(link)}
+            >
               Deactivate
             </Button>
           ) : (
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               aria-label={`Reactivate ${link.name}`}
               isLoading={busy === link.id}
               onClick={() => run(link, () => links.reactivate(link), (l) => `“${l.name}” is back in the hub.`)}
@@ -169,24 +173,28 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
     },
   ];
 
+  const addButton =
+    links.status === "ready" ? (
+      <Button
+        onClick={() => {
+          setBanner(null);
+          setMode({ kind: "add" });
+        }}
+      >
+        {ADMIN_CONTENT.add}
+      </Button>
+    ) : undefined;
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={ADMIN_CONTENT.title}
-        description={ADMIN_CONTENT.description}
-        actions={
-          links.status === "ready" ? (
-            <Button
-              onClick={() => {
-                setBanner(null);
-                setMode({ kind: "add" });
-              }}
-            >
-              {ADMIN_CONTENT.add}
-            </Button>
-          ) : undefined
-        }
-      />
+      {embedded ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-text-muted">{ADMIN_CONTENT.description}</p>
+          {addButton}
+        </div>
+      ) : (
+        <PageHeader title={ADMIN_CONTENT.title} description={ADMIN_CONTENT.description} actions={addButton} />
+      )}
 
       {banner ? (
         <Alert variant={banner.tone}>
@@ -195,7 +203,7 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
             {banner.reload ? (
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={() => {
                   setBanner(null);
                   links.reload();
@@ -253,7 +261,7 @@ export function AdminServiceLinks({ service }: { service?: AdminHubService }) {
           if (link) void run(link, () => links.deactivate(link), (l) => `“${l.name}” is now hidden from the hub.`);
         }}
       >
-        It disappears from University Services for every user. The link is kept here and can be reactivated.
+        It disappears from University Links for every user. The link is kept here and can be reactivated.
       </ConfirmDialog>
     </div>
   );

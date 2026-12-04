@@ -95,7 +95,7 @@ export class RegistrationService {
 
 	/** Seats still free: the activity capacity, further limited by a single session's own capacity. */
 	private freeSeats(activity: ActivityRecord, sessionIds?: string[]): number {
-		let free = activity.capacity - activity.confirmedCount;
+		let free = activity.capacity === null ? Number.POSITIVE_INFINITY : activity.capacity - activity.confirmedCount;
 		for (const session of activity.sessions) {
 			if (session.capacity === null) continue;
 			if (sessionIds && !sessionIds.includes(session.id)) continue;
@@ -112,7 +112,10 @@ export class RegistrationService {
 
 	private isEligible(activity: ActivityRecord, student: StudentRecord | null): boolean {
 		if (!student) return false;
-		return activity.eligibleFaculties.length === 0 || activity.eligibleFaculties.some((f) => f.id === student.facultyId);
+		return (activity.eligibleYearFrom == null || student.enrollmentYear >= activity.eligibleYearFrom)
+            && (activity.eligibleYearThrough == null || student.enrollmentYear <= activity.eligibleYearThrough)
+			&& (activity.eligibleYears === undefined || activity.eligibleYears.length === 0 || activity.eligibleYears.includes(student.enrollmentYear))
+            && (activity.eligibleFaculties.length === 0 || activity.eligibleFaculties.some((f) => f.id === student.facultyId));
 	}
 
 	private isWindowOpen(activity: ActivityRecord, at: Date): boolean {
@@ -141,7 +144,7 @@ export class RegistrationService {
 			sessionCount: activity.sessions.length,
 			capacity: activity.capacity,
 			confirmedCount: activity.confirmedCount,
-			availableSeats: this.freeSeats(activity),
+			availableSeats: activity.capacity === null ? null : this.freeSeats(activity),
 			waitlistEnabled: this.offersWaitlist(activity),
 			waitlistCount: activity.waitlistedCount,
 			registrationOpensAt: activity.registrationOpensAt.toISOString(),
@@ -156,10 +159,11 @@ export class RegistrationService {
 		const eligible = this.isEligible(activity, student);
 		return {
 			...this.summary(activity, mine, at),
+			activityStatus: activity.status,
 			description: activity.description,
 			eligibilityNotes: activity.eligibilityNotes,
 			eligibleFaculties: activity.eligibleFaculties.map((f) => ({ ...f })),
-			eligible,
+			eligible: student ? eligible : null,
 			sessions: activity.sessions.map((s) => ({ ...selectedSession(s), capacity: s.capacity, confirmedCount: s.confirmedCount })),
 			minSessionsRequired: activity.minSessionsRequired,
 			cancellationDeadline: this.cancellationDeadline(activity).toISOString(),
@@ -242,7 +246,7 @@ export class RegistrationService {
 	/** One visible activity with everything the registration screen needs (FR-002); null when hidden or unknown. */
 	async getActivity(activityId: string, studentId: string): Promise<ActivityDetailView | null> {
 		const activity = await this.store.findActivity(activityId);
-		if (!activity || !VISIBLE_STATUSES.includes(activity.status)) return null;
+		if (!activity || (!VISIBLE_STATUSES.includes(activity.status) && !(activity.status === 'cancelled' && activity.wasPublished))) return null;
 		const at = this.now();
 		const mine = (await this.store.listStudentRegistrations(studentId))
 			.find((r) => r.activityId === activityId && ACTIVE_STATUSES.includes(r.status)) ?? null;
@@ -301,7 +305,7 @@ export class RegistrationService {
 			});
 		}
 
-		const activityFull = activity.capacity - activity.confirmedCount <= 0;
+		const activityFull = activity.capacity !== null && activity.capacity - activity.confirmedCount <= 0;
 		const fullSessions = activity.sessions.filter((s) => selected.includes(s.id) && s.capacity !== null && s.confirmedCount >= s.capacity);
 		if (activityFull || fullSessions.length > 0) {
 			if (this.offersWaitlist(activity)) {

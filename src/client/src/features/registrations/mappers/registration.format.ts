@@ -2,13 +2,13 @@ import { formatActivityTime } from "@/libs/format";
 
 const TIME_ZONE = "Asia/Ho_Chi_Minh";
 
-/** "05 Dec 2026, 15:00" in Ho Chi Minh City time. */
+/** "05/12/2026, 15:00" in Ho Chi Minh City time. */
 export function formatDateTime(value: Date | null): string {
   if (!value || Number.isNaN(value.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",

@@ -95,23 +95,31 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
         }}
       >
         {profile ? null : (
-          <Alert variant="info" className="text-[15px]">
+          <Alert
+            variant="info"
+            icon={
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} className="size-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10 2.5 4 5v4.75c0 3.7 2.55 6.95 6 7.75 3.45-.8 6-4.05 6-7.75V5l-6-2.5Z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M7.75 10.25 9.25 11.75 12.5 8.5" />
+              </svg>
+            }
+          >
             For your security, set a new password before continuing.
           </Alert>
         )}
         <FormField
           label={profile ? "Current password" : "Current (temporary) password"}
-          size="comfortable"
+          size="auth"
           required
           error={errors.currentPassword?.message}
         >
-          <PasswordInput autoComplete="current-password" {...form.register("currentPassword")} />
+          <PasswordInput variant="auth" autoComplete="current-password" {...form.register("currentPassword")} />
         </FormField>
-        <FormField label="New password" size="comfortable" required hint={PASSWORD_HINT} error={errors.newPassword?.message}>
-          <PasswordInput autoComplete="new-password" {...form.register("newPassword")} />
+        <FormField label="New password" size="auth" required hint={PASSWORD_HINT} error={errors.newPassword?.message}>
+          <PasswordInput variant="auth" autoComplete="new-password" {...form.register("newPassword")} />
         </FormField>
-        <FormField label="Confirm new password" size="comfortable" required error={errors.confirmPassword?.message}>
-          <PasswordInput autoComplete="new-password" {...form.register("confirmPassword")} />
+        <FormField label="Confirm new password" size="auth" required error={errors.confirmPassword?.message}>
+          <PasswordInput variant="auth" autoComplete="new-password" {...form.register("confirmPassword")} />
         </FormField>
         {error ? (
           <Alert ref={alertRef} variant="error">
@@ -119,13 +127,19 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
           </Alert>
         ) : null}
         {done ? <Alert variant="success">Password changed successfully.</Alert> : null}
-        <div className="flex flex-wrap justify-end gap-3 border-t border-divider pt-5">
+        <div
+          className={
+            profile
+              ? "flex flex-wrap justify-end gap-3 border-t border-divider pt-5"
+              : "flex flex-col-reverse gap-3 border-t border-divider pt-5 sm:flex-row sm:items-center sm:justify-between"
+          }
+        >
           {profile ? null : (
-            <Button variant="ghost" onClick={() => void logout()} disabled={isSubmitting}>
+            <Button variant="ghost" onClick={() => void logout()} disabled={isSubmitting} className="w-full sm:w-auto">
               Log out
             </Button>
           )}
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button type="submit" isLoading={isSubmitting} className={profile ? undefined : "w-full rounded-xl sm:w-auto"}>
             {profile ? "Change password" : "Set a new password"}
           </Button>
         </div>
@@ -134,5 +148,9 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
 
   if (profile) return body;
 
-  return <div className="max-w-xl rounded-2xl border border-divider bg-surface p-6 shadow-xs sm:p-8">{body}</div>;
+  return (
+    <div className="mx-auto max-w-lg rounded-[var(--radius-auth-card)] border border-border-subtle bg-surface p-6 shadow-[var(--shadow-auth-card)] sm:p-8">
+      {body}
+    </div>
+  );
 }

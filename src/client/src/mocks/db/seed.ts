@@ -70,6 +70,44 @@ export function migrateHub(db: MockDb): boolean {
   return true;
 }
 
+/** Administration permissions (contract codes) that stay on the administrator role, see PROTECTED_ADMIN_PERMISSIONS on the server. */
+export const ADMIN_PERMISSION_CODES = ["users.manage", "roles.manage", "criteria.manage", "reports.view", "audit.read"] as const;
+
+/**
+ * Adds what specs/006-system-admin introduced to a store written before it: the `users.manage`, `roles.manage` and
+ * `audit.read` permissions on the administrator role, role versions and an empty audit list. Runs once per store.
+ */
+export function migrateAdmin(db: MockDb): boolean {
+  let changed = false;
+  const extra = [
+    { id: "perm-users-manage", code: "users.manage", description: "Manage user accounts and user imports" },
+    { id: "perm-roles-manage", code: "roles.manage", description: "View and edit the permissions of each role" },
+    { id: "perm-audit-read", code: "audit.read", description: "Read the audit trail" },
+  ];
+  for (const permission of extra) {
+    if (!db.permissions.some((p) => p.code === permission.code)) {
+      db.permissions.push(permission);
+      changed = true;
+    }
+  }
+  const admin = (db.rolePermissions["role-administrator"] ??= []);
+  for (const code of ADMIN_PERMISSION_CODES) {
+    if (!admin.includes(code)) {
+      admin.push(code);
+      changed = true;
+    }
+  }
+  if (!db.audit) {
+    db.audit = [];
+    changed = true;
+  }
+  if (!db.roleVersions) {
+    db.roleVersions = { "role-student": 1, "role-manager": 1, "role-administrator": 1 };
+    changed = true;
+  }
+  return changed;
+}
+
 /**
  * Adds what plan 006 introduced to a store written before it: `avatarUrl` on every user (null).
  * Users, sessions and tokens are kept; runs once (a store whose users all have the field is left alone).
@@ -114,7 +152,7 @@ function user(
 }
 
 export function createSeed(): MockDb {
-  return {
+  const db: MockDb = {
     version: 1,
     // Six stored users (data-model §4).
     users: [
@@ -227,4 +265,6 @@ export function createSeed(): MockDb {
     serviceLinks: createServiceLinkSeed(),
     nextServiceLinkId: SERVICE_LINK_SEED.length + 1,
   };
+  migrateAdmin(db);
+  return db;
 }

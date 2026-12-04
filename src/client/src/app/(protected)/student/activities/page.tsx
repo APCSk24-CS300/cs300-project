@@ -1,14 +1,8 @@
 import { PageHeader } from "@/components/layout/PageHeader";
-import { OpenActivitiesView, REGISTRATION_CONTENT } from "@/features/registrations";
+import { ActivityDiscoveryView } from "@/features/activity-discovery/ActivityDiscoveryView";
 
-export const metadata = { title: `${REGISTRATION_CONTENT.openActivities.title} | myHCMUS` };
+export const metadata = { title: "Activities | myHCMUS" };
 
-/** Activities open for registration (UC-10 step 1). */
 export default function StudentActivitiesPage() {
-  return (
-    <>
-      <PageHeader title={REGISTRATION_CONTENT.openActivities.title} description={REGISTRATION_CONTENT.openActivities.description} />
-      <OpenActivitiesView />
-    </>
-  );
+  return <><PageHeader title="Activities" description="Find activities and follow those that interest you." /><ActivityDiscoveryView /></>;
 }

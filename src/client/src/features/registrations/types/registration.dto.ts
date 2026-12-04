@@ -11,16 +11,17 @@ export type ActivitySessionDTO = {
   id: string;
   startsAt: string;
   endsAt: string;
-  location: string;
+  location: string | null;
   capacity: number | null;
   confirmedCount: number;
+  accessMode?: "online"|"offline"|"hybrid"; accessLink?: string|null;
 };
 
 export type SelectedSessionDTO = {
   id: string;
   startsAt: string;
   endsAt: string;
-  location: string;
+  location: string | null;
 };
 
 export type ActivitySummaryDTO = {
@@ -32,9 +33,9 @@ export type ActivitySummaryDTO = {
   endsAt: string | null;
   location: string | null;
   sessionCount: number;
-  capacity: number;
+  capacity: number | null;
   confirmedCount: number;
-  availableSeats: number;
+  availableSeats: number | null;
   waitlistEnabled: boolean;
   waitlistCount: number;
   registrationOpensAt: string;
@@ -45,13 +46,22 @@ export type ActivitySummaryDTO = {
 
 export type ActivityDetailDTO = ActivitySummaryDTO & {
   description: string | null;
+  descriptionDoc?: import('@/libs/rich-document').RichDoc | null;
   eligibilityNotes: string | null;
   eligibleFaculties: { id: string; name: string }[];
-  eligible: boolean;
+  eligible: boolean | null;
   sessions: ActivitySessionDTO[];
   minSessionsRequired: number | null;
   cancellationDeadline: string | null;
   waitlistAvailable: boolean;
+  activityStatus?: ActivityStatusDTO;
+  semester?: {id:number;name:string;startsAt:string;endsAt:string};
+  semesters?: {id:number;name:string;startsAt:string;endsAt:string}[];
+  scoringSemester?: {id:number;name:string}|null;
+  topic?: "a"|"b"|"neither"; eligibleEnrollmentYears?: number[];
+  minAttendedSessions?: number|null;
+  score?: {basePoints:number;criterionId:string;criterion:string}|null;
+  announcements?: {id:string;title:string;body:string;publishedAt:string}[]; isFollowed?: boolean|null;
 };
 
 export type MyRegistrationDTO = {
@@ -90,7 +100,7 @@ export type ManagedActivityDTO = {
   title: string;
   status: ActivityStatusDTO;
   startsAt: string | null;
-  capacity: number;
+  capacity: number | null;
   confirmedCount: number;
   waitlistedCount: number;
   cancelledCount: number;

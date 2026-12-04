@@ -17,7 +17,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(inputClasses, "appearance-auto pr-8", className)} {...rest}>
+    <select ref={ref} className={cn(inputClasses, "min-w-0 appearance-auto pr-8", className)} {...rest}>
       {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
       {options.map((option) => (
         <option key={option.value} value={option.value}>

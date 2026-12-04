@@ -30,6 +30,24 @@ function destinationFor(user: CurrentUser, redirectTo?: string): string {
   return redirectTo && isPathAllowedForRole(redirectTo, user.role) ? redirectTo : getDashboardPath(user.role);
 }
 
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.65} aria-hidden="true" className="size-4.5">
+      <rect x="2.5" y="4.25" width="15" height="11.5" rx="2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="m3.5 5.5 6.5 5 6.5-5" />
+    </svg>
+  );
+}
+
+function InputLockIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.65} aria-hidden="true" className="size-4.5">
+      <rect x="3.5" y="9" width="13" height="8.5" rx="2" />
+      <path strokeLinecap="round" d="M6.5 9V6.5a3.5 3.5 0 1 1 7 0V9" />
+    </svg>
+  );
+}
+
 /** UC-01 sign-in form: email + password only (FR-001), all alternative flows A1–A7. */
 export default function LoginForm({ redirectTo }: LoginFormProps) {
   const router = useRouter();
@@ -90,17 +108,25 @@ export default function LoginForm({ redirectTo }: LoginFormProps) {
         })(event);
       }}
     >
-      <FormField label="Email address" required error={errors.email?.message}>
+      <FormField label="Email address" size="auth" hideRequirementBadge required error={errors.email?.message}>
         <TextInput
           type="email"
+          variant="auth"
+          leftIcon={<MailIcon />}
           autoComplete="email"
           placeholder="Enter your email..."
           {...form.register("email")}
         />
       </FormField>
 
-      <FormField label="Password" required error={errors.password?.message}>
-        <PasswordInput autoComplete="current-password" placeholder="Enter your password..." {...form.register("password")} />
+      <FormField label="Password" size="auth" hideRequirementBadge required error={errors.password?.message}>
+        <PasswordInput
+          variant="auth"
+          leftIcon={<InputLockIcon />}
+          autoComplete="current-password"
+          placeholder="Enter your password..."
+          {...form.register("password")}
+        />
       </FormField>
 
       {loginError ? (
@@ -109,7 +135,7 @@ export default function LoginForm({ redirectTo }: LoginFormProps) {
         </Alert>
       ) : null}
 
-      <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full rounded-2xl">
+      <Button type="submit" size="lg" isLoading={isSubmitting} className="h-12 w-full rounded-xl">
         {isSubmitting ? "Logging in..." : "Log In"}
       </Button>
     </form>

@@ -15,11 +15,15 @@ services:
       # schema.sql creates the database "myHCMUS" (POSTGRES_DB in db/.env only names the bootstrap DB).
       POSTGRES_DB: myHCMUS
       AVATAR_STORAGE_DIRECTORY: /app/data/avatars
+      # Files and inline images of activities (spec 007 D-050): outside PostgreSQL, on a named volume.
+      ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY: /app/data/activity-attachments
     volumes:
       - ./server:/app
       - node_modules:/app/node_modules
       # Avatar files persist outside the bind-mounted source (UC-03, implementation.md).
       - avatars:/app/data/avatars
+      # Activity attachments persist outside the bind-mounted source (spec 007 D-050).
+      - activity_attachments:/app/data/activity-attachments
     depends_on:
       db:
         condition: service_healthy
@@ -48,3 +52,4 @@ volumes:
   node_modules:
   myHCMUS-db:
   avatars:
+  activity_attachments:

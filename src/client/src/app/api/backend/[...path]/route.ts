@@ -22,6 +22,7 @@ const FORWARD_RESPONSE_HEADERS = [
   "retry-after",
   "www-authenticate",
   "cache-control",
+  "content-disposition",
   "x-content-type-options",
 ];
 

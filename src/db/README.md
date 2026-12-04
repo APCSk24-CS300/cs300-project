@@ -44,6 +44,61 @@ Evidence rows contain sample storage metadata; matching files are not uploaded. 
 
 For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with pgvector installed. `seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
 
+## Numbered migrations (constitution 2.0.1, Principle VII)
+
+From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the seed files, `ai_schema.sql` and `hub_schema.sql` are not edited to add new changes.
+
+- Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
+- A migration that has been pushed is never edited: fix forward with a new file.
+- `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+- The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
+
+| File | Content |
+|---|---|
+| `001_schema_migrations.sql` | the `schema_migrations` table |
+| `002_system_admin.sql` | System Administration (spec 006), formerly `admin_schema.sql` |
+| `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 007), formerly `activity_schema.sql` |
+| `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 007 D-053, D-054) |
+| `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
+| `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
+| `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+
+The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
+
+## Admin schema (System Administration)
+
+Migration `migrations/002_system_admin.sql` (formerly `admin_schema.sql`) adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run it through `migrate.sh` (see "Numbered migrations" above).
+
+It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time. What it adds:
+
+- `version` (default 1) on `"User"`, `"Role"`, `"ActivityCategory"`, `"ScoreCriterion"` and `"ScoringPolicyVersion"`, used for `ETag` / `If-Match`.
+- `"User".must_change_password`, `"ActivityCategory".is_active` and an identity on `"ActivityCategory".category_id`, `"ScoringPolicyVersion".activated_at` (NULL means draft; existing seeded versions are marked activated once, when the column is created).
+- Unique indexes: one role per account (`"UserRole"(user_id)`), category names ignoring case and spaces, and one policy version per criterion, semester and activation time.
+- Table `"ImportSession"` for the two-step CSV/XLSX import.
+- A trigger that rejects `UPDATE` and `DELETE` on `"AuditLog"`.
+- Permissions `users.manage` (920), `roles.manage` (921) and `audit.read` (922). The administrator role gets these three plus the existing `criteria.manage` and `reports.view`; no other role gets them.
+
+`admin_schema_test.sql` checks these rules. Run it on a scratch database that has migrations 001 and 002 only (after 003 the `ImportSession` resource check accepts `activities`, which the test expects to be refused). It is never run by Docker.
+
+## Activity schema (Activity Management)
+
+Migration `migrations/003_activity_management.sql` (formerly `activity_schema.sql`) adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once, and runs after migration 002.
+
+It stops before changing anything if `"ImportSession"` does not exist, an activity has a non-positive capacity, or a person has two notifications for one announcement. What it adds:
+
+- `"Activity"`: `second_semester_id`, `scoring_semester_id` (backfilled from `semester_id`), `topic` (`a`, `b`, `neither`), `cancellation_deadline` (backfilled: 72 hours before the first session), `waitlist_enabled`, `min_attended_sessions`, `version` (for `ETag` / `If-Match`) and `updated_at`. `capacity` may now be NULL, which means unlimited; code that reads `capacity` must treat NULL as unlimited.
+- `"ActivitySchedule"`: `access_mode` (`online`, `offline`, `hybrid`), `access_link`, optional `capacity`; `location` may be NULL for online sessions.
+- Table `"ActivityEligibleYear"` (enrollment years; no rows means every year). `"ActivityEligibility"` (faculties) is unchanged.
+- A unique index so a person gets one notification per announcement, and indexes for the reports and the announcement list.
+- The `"ImportSession"` resource check also accepts `activities` (manager activity import; the administration code does not use it).
+- Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
+
+`activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+
 ## Lookup table values
 
 The following tables list every lookup/reference row supplied by `seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.
@@ -240,3 +295,38 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 | `RequestAssignment` | 3 | All three seeded appeals are assigned to `SEED-MANAGER` by `SEED-ADMIN`; reviewed assignments are closed and the participation correction remains open. |
 
 AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
+
+### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
+
+Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
+
+## Activity Discovery schema alignment
+
+Run the Activity Management schema from Functional Group 11 after `registration_schema.sql` when that feature is present, then run `activity_discovery_schema.sql`. Discovery keeps its legacy conversion in a separate idempotent migration; it normalizes topics, moves year eligibility into `ActivityEligibleYear`, and consolidates session access and minimum-attendance fields. Conflicting or open-ended year ranges stop with a clear error before legacy columns are removed. Supabase history: `20261202103200_activity_discovery_group11_alignment.sql` follows the two previously applied detail migrations. The schema reference fetched for this reconciliation is `origin/feat/activity-management` at `4bcd8c61e3a2d6578404f6906e172903cba6907d`.
+
+
+### Supabase migration order after deploy merge
+
+Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.
+
+### Activity replacement in migration 008
+
+`supabase/migrations/20261204120000_db_008_semester_quarter_labels.sql` mirrors
+`db/migrations/008_semester_quarter_labels.sql`. This is a destructive demo-data reset:
+it deletes every existing activity and recursively deletes referencing database rows
+using the database's actual foreign keys (including composite registration/session keys).
+Accounts, unrelated requests/scores, lookup IDs, and table definitions are preserved.
+External attachment/evidence files are outside PostgreSQL and require separate storage cleanup.
+
+The replacement contains the 14 examples in `docs/assets/training-score-policy.md`
+(from the accompanying JSON) plus six original mock activities. All 20 are explicitly
+labelled mock fixtures, published, assigned a manager, and have a two-hour offline
+session with open registration. Sessions occur 8–27 days after application. Dates,
+locations, capacities, and registration windows are illustrative; official A/B credit
+and numeric score awards are not asserted. Each session must fit an existing semester;
+missing active lookups or semester coverage abort and roll back the transaction.
+
+The same transaction stores each semester's start-date quarter as `QnYYYY` in the
+existing `CHAR(6)` field; the client renders `Qn/YYYY`. The migration history guard
+prevents a direct rerun from deleting registrations made after the initial reset.
+Do not apply both copies separately as distinct logical migrations.

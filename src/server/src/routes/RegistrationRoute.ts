@@ -28,7 +28,9 @@ export function createActivityRegistrationRoute(controller: RegistrationControll
 
 	// Declared before '/:activityId' so "open" is never read as an activity id.
 	router.all('/open', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listOpen);
-	router.all('/:activityId', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.getActivity);
+	// Activity descriptions are public. When a caller is signed in, the optional token adds their
+	// own registration and Follow state to the response; mutations below remain permission guarded.
+	router.all('/:activityId', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ValidatorMiddleware.validateOptionalAccessToken, controller.getActivity);
 	router.all('/:activityId/registrations',
 		ValidatorMiddleware.validateMethod([HTTPMethod.POST]), ...guard, jsonBodyFor([HTTPMethod.POST]), controller.register);
 
@@ -55,7 +57,7 @@ export function createManagerRegistrationRoute(controller: RegistrationControlle
 	const router: Router = Router();
 	const guard = [ValidatorMiddleware.validateAccessToken, mw.requirePermission(REGISTRATION_REVIEW)];
 
-	router.all('/activities', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listManaged);
+	router.all('/registrations/activities', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listManaged);
 	router.all('/activities/:activityId/registrations',
 		ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...guard, controller.listForManager);
 	router.all('/registrations/:registrationId/cancel',

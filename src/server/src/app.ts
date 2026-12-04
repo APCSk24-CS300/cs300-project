@@ -28,7 +28,9 @@ import { AiRequestLogRepository } from './repositories/AiRequestLogRepository.ts
 import type { RequestLogStore } from './repositories/AiRequestLogRepository.ts';
 import { ProfileRepository } from './repositories/ProfileRepository.ts';
 import InMemoryAuthRepository from './repositories/AuthRepository.ts';
-import AuthService from './services/AuthService.ts';
+import { AuthService as PasswordAuthService } from './services/AuthService.ts';
+import { PasswordCredentialRepository } from './repositories/PasswordCredentialRepository.ts';
+import type { PasswordCredentialStore } from './repositories/AuthRepository.ts';
 import { ProfileService } from './services/ProfileService.ts';
 import { ProfileController } from './controllers/ProfileController.ts';
 import { PasswordController } from './controllers/PasswordController.ts';
@@ -59,11 +61,92 @@ import {
 	createActivityRegistrationRoute, createMyRegistrationsRoute, createManagerRegistrationRoute
 } from './routes/RegistrationRoute.ts';
 
+// System Administration (specs/006-system-admin)
+import { createRequireAdminAccess } from './middleware/RequireAdminAccess.ts';
+import { AdminAccessRepository } from './repositories/AdminAccessRepository.ts';
+import type { AdminAccessStore } from './repositories/AdminAccessRepository.ts';
+import { AdminUserRepository } from './repositories/AdminUserRepository.ts';
+import { AdminImportRepository } from './repositories/AdminImportRepository.ts';
+import { AdminConfigRepository } from './repositories/AdminConfigRepository.ts';
+import { AdminReportRepository } from './repositories/AdminReportRepository.ts';
+import type { AdminReportStore } from './types/AdminReport.ts';
+import { AdminReportService } from './services/AdminReportService.ts';
+import { AdminReportController } from './controllers/AdminReportController.ts';
+import { createAdminReportsRoute } from './routes/AdminReportsRoute.ts';
+import { AdminLookupRepository } from './repositories/AdminLookupRepository.ts';
+import type { AdminLookupStore } from './types/AdminLookup.ts';
+import { AdminLookupService } from './services/AdminLookupService.ts';
+import { AdminLookupController } from './controllers/AdminLookupController.ts';
+import { createAdminOrganizationsRoute, createAdminSemestersRoute } from './routes/AdminLookupsRoute.ts';
+import { AdminOrganizationMemberRepository } from './repositories/AdminOrganizationMemberRepository.ts';
+import type { AdminOrganizationMemberStore } from './types/AdminOrganizationMember.ts';
+import { AdminOrganizationMemberService } from './services/AdminOrganizationMemberService.ts';
+import { AdminOrganizationMemberController } from './controllers/AdminOrganizationMemberController.ts';
+import { createAdminOrganizationMembersRoute } from './routes/AdminOrganizationMembersRoute.ts';
+import type { AdminConfigStore } from './types/AdminConfig.ts';
+import { AdminConfigService } from './services/AdminConfigService.ts';
+import { AdminConfigController } from './controllers/AdminConfigController.ts';
+import { createAdminCategoriesRoute, createAdminCriteriaRoute } from './routes/AdminConfigRoute.ts';
+import type { AdminImportStore } from './types/AdminImport.ts';
+import { AdminImportService } from './services/AdminImportService.ts';
+import { AdminImportController } from './controllers/AdminImportController.ts';
+import { createAdminImportsRoute } from './routes/AdminImportsRoute.ts';
+import { DEFAULT_COLUMN_LIMIT } from './services/import/parsers.ts';
+import { AdminRoleRepository, AdminAuditRepository } from './repositories/AdminRoleRepository.ts';
+import type { AdminUserStore } from './types/AdminUser.ts';
+import type { AdminAuditStore, AdminRoleStore } from './types/AdminRole.ts';
+import { AdminUserService } from './services/AdminUserService.ts';
+import { AdminRoleService, AdminAuditService } from './services/AdminRoleService.ts';
+import { AdminUserController } from './controllers/AdminUserController.ts';
+import { AdminRoleController, AdminAuditController } from './controllers/AdminRoleController.ts';
+import { createAdminUsersRoute, createAdminFacultiesRoute } from './routes/AdminUsersRoute.ts';
+import { createAdminRolesRoute, createAdminPermissionsRoute, createAdminAuditRoute } from './routes/AdminRolesRoute.ts';
+
 // callbacks
 import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
+import type { ActivityPublicStore, ManagerActivityStore, ManagerLookupStore } from './types/ManagerActivity.ts';
+import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
+import { ManagerActivityService } from './services/ManagerActivityService.ts';
+import { ManagerActivityController } from './controllers/ManagerActivityController.ts';
+import { createManagerActivitiesRoute } from './routes/ManagerActivitiesRoute.ts';
+import { ManagerLookupRepository } from './repositories/ManagerLookupRepository.ts';
+import { ManagerLookupService } from './services/ManagerLookupService.ts';
+import { ManagerLookupController } from './controllers/ManagerLookupController.ts';
+import { createManagerCategoriesRoute, createManagerFacultiesRoute, createManagerOrganizationsRoute, createManagerSemestersRoute } from './routes/ManagerLookupsRoute.ts';
+import { ActivityPublicRepository } from './repositories/ActivityPublicRepository.ts';
+import { ActivityPublicService } from './services/ActivityPublicService.ts';
+import { ActivityPublicController } from './controllers/ActivityPublicController.ts';
+import { createActivityPublicRoute } from './routes/ActivityPublicRoute.ts';
+import { ActivityAttachmentRepository } from './repositories/ActivityAttachmentRepository.ts';
+import type { ActivityAttachmentStore } from './types/ActivityAttachment.ts';
+import { ActivityAttachmentService } from './services/ActivityAttachmentService.ts';
+import { ActivityAttachmentStorage } from './services/ActivityAttachmentStorage.ts';
+import type { AttachmentFileStorage } from './services/ActivityAttachmentStorage.ts';
+import { ManagerAttachmentController } from './controllers/ManagerAttachmentController.ts';
+import { createManagerAttachmentsRoute } from './routes/ManagerAttachmentsRoute.ts';
+import type { ManagerImportStore } from './types/ManagerActivity.ts';
+import { ManagerImportRepository } from './repositories/ManagerImportRepository.ts';
+import { ManagerImportService } from './services/ManagerImportService.ts';
+import { ManagerImportController } from './controllers/ManagerImportController.ts';
+import { createManagerImportRoute } from './routes/ManagerImportRoute.ts';
+import { ManagerAnnouncementService } from './services/ManagerAnnouncementService.ts';
+import { ManagerAnnouncementController } from './controllers/ManagerAnnouncementController.ts';
+import { createManagerAnnouncementsRoute } from './routes/ManagerAnnouncementsRoute.ts';
+import type { ManagerReportStore } from './types/ManagerReport.ts';
+import { ManagerReportRepository } from './repositories/ManagerReportRepository.ts';
+import { ManagerReportService } from './services/ManagerReportService.ts';
+import { ManagerExportService } from './services/ManagerExportService.ts';
+import { ManagerReportController } from './controllers/ManagerReportController.ts';
+import { ManagerExportController } from './controllers/ManagerExportController.ts';
+import { createManagerReportsRoute } from './routes/ManagerReportsRoute.ts';
+import { createManagerExportRoute } from './routes/ManagerExportRoute.ts';
 import { nonexistentRouteCallback } from './middleware/nonexistentRouteCallback.ts';
+import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryController.ts';
+import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
+import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
+import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -72,7 +155,25 @@ export interface AppOptions {
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
+	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
+	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
+	adminUserStore?: AdminUserStore,
+	adminImportStore?: AdminImportStore,
+	adminConfigStore?: AdminConfigStore,
+	adminReportStore?: AdminReportStore,
+	adminLookupStore?: AdminLookupStore,
+	adminOrganizationMemberStore?: AdminOrganizationMemberStore, // UC-29 membership assignment (spec 007)
+	adminRoleStore?: AdminRoleStore,
+	adminAuditStore?: AdminAuditStore,
+	managerActivityStore?: ManagerActivityStore, // Activity Management (specs/007-activity-management)
+	managerLookupStore?: ManagerLookupStore,
+	activityPublicStore?: ActivityPublicStore,
+	activityAttachmentStore?: ActivityAttachmentStore, // attachments of an activity (spec 007)
+	attachmentFileStorage?: AttachmentFileStorage,
+	managerImportStore?: ManagerImportStore,
+	managerReportStore?: ManagerReportStore,
 	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
+	activityDiscoveryStore?: ActivityDiscoveryStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -83,7 +184,8 @@ const PROMPT_WINDOW_MS = 60_000;
 /** Builds the Express app without starting it, so tests can start it on any port. */
 export function createApp(options: AppOptions = {}) {
 	const app = express();
-	app.use(bodyParser.json());
+	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
+	app.use(bodyParser.json({ limit: '256kb' }));
 	if (!options.quiet) app.use(morgan('dev'));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
@@ -99,16 +201,66 @@ export function createApp(options: AppOptions = {}) {
 		new ProfileRepository(DbConnection.pool),
 		InMemoryAuthRepository
 	));
+	// Password change clears must_change_password (accounts created by an administrator), see PasswordCredentialRepository.
 	const passwordController = new PasswordController(
-		AuthService
+		new PasswordAuthService(options.passwordCredentialStore ?? new PasswordCredentialRepository(DbConnection.pool))
 	);
 	const requirePermission = createRequirePermission(identityStore);
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
-	const registrationController = new RegistrationController(
-		new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool))
+	const discoveryStore = options.activityDiscoveryStore ?? new ActivityDiscoveryRepository(DbConnection.pool);
+	const activityPublicStore = options.activityPublicStore ?? new ActivityPublicRepository(DbConnection.pool);
+    const registrationController = new RegistrationController(
+        new RegistrationService(options.registrationStore ?? new RegistrationRepository(DbConnection.pool)),
+		options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore,
+		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
+    );
+
+	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
+	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
+	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
+	const adminConfigRepository = options.adminConfigStore ? null : new AdminConfigRepository(DbConnection.pool);
+	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
+	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
+	const adminReportController = new AdminReportController(new AdminReportService(options.adminReportStore ?? new AdminReportRepository(DbConnection.pool)));
+	const adminOrganizationMemberController = new AdminOrganizationMemberController(new AdminOrganizationMemberService(options.adminOrganizationMemberStore ?? new AdminOrganizationMemberRepository(DbConnection.pool)));
+	const adminLookupController = new AdminLookupController(new AdminLookupService(options.adminLookupStore ?? new AdminLookupRepository(DbConnection.pool)));
+	const importConfig = config.admin.import;
+	const adminImportController = new AdminImportController(
+		new AdminImportService(
+			adminUserStore,
+			options.adminImportStore ?? new AdminImportRepository(DbConnection.pool, adminUserStore as AdminUserRepository, adminConfigStore as AdminConfigRepository),
+			{ limits: { maxBytes: importConfig.maxBytes, maxRows: importConfig.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: importConfig.ttlMinutes },
+			adminConfigStore
+		),
+		adminAccess.has,
+		importConfig.maxBytes
 	);
+	const adminRoleController = new AdminRoleController(new AdminRoleService(options.adminRoleStore ?? new AdminRoleRepository(DbConnection.pool)));
+	const adminAuditController = new AdminAuditController(new AdminAuditService(options.adminAuditStore ?? new AdminAuditRepository(DbConnection.pool)));
+
+	// Activity Management for managers (specs/007-activity-management): same access chain, scope checked in the service
+	const managerActivityRepository = options.managerActivityStore ? null : new ManagerActivityRepository(DbConnection.pool);
+	const managerActivityStore = options.managerActivityStore ?? managerActivityRepository!;
+	const managerActivityController = new ManagerActivityController(new ManagerActivityService(managerActivityStore));
+	const managerAnnouncementController = new ManagerAnnouncementController(new ManagerAnnouncementService(managerActivityStore));
+	const managerReportService = new ManagerReportService(options.managerReportStore ?? new ManagerReportRepository(DbConnection.pool), managerActivityStore);
+	const managerReportController = new ManagerReportController(managerReportService);
+	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
+	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
+	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
+	const managerImportController = new ManagerImportController(
+		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
+		config.admin.import.maxBytes
+	);
+	const activityAttachmentService = new ActivityAttachmentService(
+		managerActivityStore,
+		options.activityAttachmentStore ?? new ActivityAttachmentRepository(DbConnection.pool),
+		options.attachmentFileStorage ?? new ActivityAttachmentStorage(config.attachments.directory)
+	);
+	const managerAttachmentController = new ManagerAttachmentController(activityAttachmentService);
+	const activityPublicController = new ActivityPublicController(new ActivityPublicService(activityPublicStore), activityAttachmentService);
 
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
@@ -132,8 +284,40 @@ export function createApp(options: AppOptions = {}) {
 	// University Services Hub (specs/004-university-service-hub); versioned paths as in docs/api/openapi.yaml
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
-	// Activity Registration, UC-10..UC-14 (specs/006-activity-registration)
+	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
+	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
+	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
+	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
+	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
+	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
+	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
+	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
+	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
+	// Activity Management (specs/007-activity-management)
+	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
+	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));
+	app.use('/api/v1/manager/activities', createManagerActivitiesRoute(managerActivityController, adminAccess));
+	app.use('/api/v1/manager/organizations', createManagerOrganizationsRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/faculties', createManagerFacultiesRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/categories', createManagerCategoriesRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/semesters', createManagerSemestersRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
+	app.use('/api/v1/manager/reports', createManagerExportRoute(managerExportController, adminAccess));
+	app.use('/api/v1/manager/reports', createManagerReportsRoute(managerReportController, adminAccess));
+	// Discovery routes precede Registration so the catalog and follow paths have one owner.
+	const activityPublicRoute = createActivityPublicRoute(activityPublicController, adminAccess);
+	const preferInjectedPublicStore = options.activityPublicStore !== undefined && options.registrationStore === undefined;
+	if (preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
+	app.use('/api/v1/activities', createActivityDiscoveryRoute(
+		new ActivityDiscoveryController(discoveryStore),
+		{ requirePermission }
+	));
 	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
+	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
 	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
 	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
 	app.get('/', rootCallback);

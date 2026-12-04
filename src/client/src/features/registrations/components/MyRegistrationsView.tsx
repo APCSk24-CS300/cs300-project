@@ -47,10 +47,7 @@ function RegistrationItem({ registration, busy, onAction }: {
     <li>
       <SurfaceCard className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-heading">{registration.activityTitle}</h2>
-            <RegistrationStatusBadge status={registration.status} queuePosition={registration.queuePosition} />
-          </div>
+          <div className="space-y-2"><h2 className="text-base font-semibold leading-6 text-heading">{registration.activityTitle}</h2><RegistrationStatusBadge status={registration.status} queuePosition={registration.queuePosition} /></div>
           {registration.sessions.length > 0 ? (
             <ul className="text-sm text-text">
               {registration.sessions.map((s) => (
@@ -68,17 +65,17 @@ function RegistrationItem({ registration, busy, onAction }: {
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {registration.status !== "cancelled" ? (
-            <Button href={`/student/activities/${encodeURIComponent(registration.activityId)}`} variant="ghost" size="sm">
+            <Button href={`/student/activities/${encodeURIComponent(registration.activityId)}`} variant="activity" size="sm">
               View activity<span className="sr-only"> {registration.activityTitle}</span>
             </Button>
           ) : null}
           {registration.canCancel ? (
-            <Button variant="secondary" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
+            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
               Cancel registration<span className="sr-only"> for {registration.activityTitle}</span>
             </Button>
           ) : null}
           {registration.canLeaveWaitlist ? (
-            <Button variant="secondary" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
+            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
               Leave waiting list<span className="sr-only"> of {registration.activityTitle}</span>
             </Button>
           ) : null}
@@ -136,7 +133,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
       <EmptyState
         title={COPY.emptyTitle}
         description={COPY.emptyDescription}
-        action={<Button href="/student/activities">{COPY.emptyAction}</Button>}
+        action={<Button href="/student/activities" variant="activity">{COPY.emptyAction}</Button>}
       />
     );
   } else {
@@ -167,6 +164,8 @@ export function MyRegistrationsView({ service = registrationService }: { service
         title={pending?.kind === "leave" ? "Leave the waiting list?" : "Cancel this registration?"}
         confirmLabel={pending?.kind === "leave" ? "Leave waiting list" : "Cancel registration"}
         cancelLabel="Keep it"
+        confirmVariant="activity"
+        cancelVariant="activity"
         onConfirm={() => pending && void run(pending)}
         onCancel={() => setPending(null)}
       >

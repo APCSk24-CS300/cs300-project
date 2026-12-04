@@ -61,7 +61,7 @@ Rationale: Avoids unnecessary maintenance costs.
 - Visual design choices regarding aspects such as fonts, colors, or button appearances **MUST** be simple, modern-looking, and coherent.
 
 ## Core tech stack
-- FE: Flutter
+- FE: Next.js / React (TypeScript) for the existing web application client
 - BE: Typescript
 - DB: PostgreSQL
 - Infra: Docker
@@ -75,5 +75,10 @@ Rationale: Avoids unnecessary maintenance costs.
 - Amendments MUST record their rationale and impact.
 - Changes to principles MUST increment the constitution version.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-10-24
+### Amendment 1.1.0 — 2026-12-02
+
+- **Rationale**: The existing application and its functional groups use a Next.js/React web client; Activity Discovery extends that client and does not introduce a Flutter application.
+- **Impact**: Future feature plans for this repository should target the existing Next.js/React client unless the project explicitly approves a separate client platform.
+
+**Version**: 1.1.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-02
 

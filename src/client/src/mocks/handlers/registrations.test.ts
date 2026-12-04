@@ -41,6 +41,17 @@ describe("registration handlers: access", () => {
 });
 
 describe("registration handlers: UC-10 / UC-13", () => {
+  it("opens every homepage demo card and allows a student to act on its detail", async () => {
+    for (const id of ["act-001", "act-002", "act-003", "act-004", "act-005"]) {
+      const detail = await call(`/activities/${id}`, { as: null });
+      expect(detail.status, id).toBe(200);
+      expect((detail.data as { title: string; sessions: unknown[] }).title, id).toBeTruthy();
+      expect((detail.data as { sessions: unknown[] }).sessions.length, id).toBeGreaterThan(0);
+    }
+    expect((await call("/activities/act-001/follow", { method: "POST" })).status).toBe(200);
+    expect((await call("/activities/act-001/registrations", { method: "POST", body: {} })).status).toBe(201);
+  });
+
   it("lists open activities with state and the student's own entry", async () => {
     const r = await call("/activities/open");
     expect(r.status).toBe(200);
@@ -116,7 +127,7 @@ describe("registration handlers: UC-11 / UC-12 / UC-13 A7", () => {
 
 describe("registration handlers: UC-14", () => {
   it("lists assigned activities, filters registrations and refuses unassigned activities", async () => {
-    const activities = (await call("/manager/activities", { as: MANAGER })).data as { id: string }[];
+    const activities = (await call("/manager/registrations/activities", { as: MANAGER })).data as { id: string }[];
     expect(activities.map((a) => a.id)).not.toContain("ACT-M04");
     expect((await call("/manager/activities/ACT-M04/registrations", { as: MANAGER })).status).toBe(403);
 

@@ -7,7 +7,7 @@ import { MyRegistrationsView } from "@/features/registrations/components/MyRegis
 import { OpenActivitiesView } from "@/features/registrations/components/OpenActivitiesView";
 import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { RealRegistrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
-import { readRegistrationDb, resetRegistrationDb } from "@/mocks/db/registration-store";
+import { readRegistrationDb, resetRegistrationDb, updateRegistrationDb } from "@/mocks/db/registration-store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
 /**
@@ -58,6 +58,9 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
 
     expect(await screen.findByText("Registration confirmed")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/Your registration:/)).toHaveTextContent("Confirmed"));
+    expect(screen.getByRole("button", { name: "Register" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Register" })).toHaveClass("bg-primary");
+    expect(within(screen.getByText("Registration confirmed").closest('[role="status"]')!).getByRole("link", { name: "Manage in My Registrations" })).toHaveAttribute("href", "/student/registrations");
     expect(readRegistrationDb().registrations.filter((r) => r.activityId === "ACT-M01" && r.userId === "user-001")).toHaveLength(1);
   });
 
@@ -101,7 +104,7 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
     signInAs(STUDENT);
     renderWithProviders(<ActivityRegistrationView activityId="ACT-M03" />);
     expect(await screen.findByText("This activity is full")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Join waiting list" }));
+    await userEvent.click(screen.getByRole("button", { name: "Join waitlist" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Join waiting list" }));
     expect(await screen.findByText("You are number 2 on the waiting list.")).toBeInTheDocument();
   });
@@ -119,6 +122,17 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
 
     renderWithProviders(<ActivityRegistrationView activityId="NOPE" />);
     expect(await screen.findByText(REGISTRATION_CONTENT.detail.notFoundTitle)).toBeInTheDocument();
+  });
+
+  it("shows public activity detail anonymously and the unavailable fallback when requested", async () => {
+    updateRegistrationDb(db => { db.activities.find(activity => activity.id === "ACT-M01")!.waitlistEnabled = true; });
+    renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+    expect(await screen.findByText("Community Service")).toBeInTheDocument();
+    expect(screen.getByText("Enabled when full")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Register" })).not.toBeInTheDocument();
+
+    renderWithProviders(<ActivityRegistrationView activityId="NOPE" unavailableFallback />);
+    expect(await screen.findByText("Activity information is unavailable.")).toBeInTheDocument();
   });
 });
 

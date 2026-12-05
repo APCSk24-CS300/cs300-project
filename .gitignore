@@ -21,6 +21,7 @@ docs/pa
 /.claude/
 /.mcp.json
 /CLAUDE.md
+/AGENTS.md
 # <<< code-review-graph install files <<<
 
 # Python venv (code-review-graph, local only)

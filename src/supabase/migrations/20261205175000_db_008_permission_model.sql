@@ -14,6 +14,11 @@
 -- ("RolePermission"), to the accounts that need it ("UserPermission") and to the list in apply_permission_catalogue().
 
 BEGIN;
+-- Supabase demo accounts use DEMO-ADMIN; the numbered seed uses SEED-ADMIN.
+-- Only the two repository-defined bootstrap identities are eligible here.
+SELECT set_config('myhcmus.bootstrap_admin', CASE
+  WHEN EXISTS (SELECT 1 FROM "User" WHERE user_id = 'SEED-ADMIN' AND is_active) THEN 'SEED-ADMIN'
+  ELSE 'DEMO-ADMIN' END, true);
 
 CREATE TABLE IF NOT EXISTS "RoleAllowedPermission" (
     role_id INT NOT NULL REFERENCES "Role"(role_id) ON DELETE CASCADE,

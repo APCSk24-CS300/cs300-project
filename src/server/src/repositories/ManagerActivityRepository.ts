@@ -117,17 +117,21 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 	 * recursion joins on the pair (organization, root), so a cycle in the parent links stops instead of looping.
 	 */
 	async scopeFor(userId: string): Promise<ManagerScope> {
-		const { rows: members } = await this.pool.query<{ organization_id: string, scope_level: string }>(
+		return ManagerActivityRepository.readScope(this.pool, userId);
+	}
+
+	static async readScope(db: Queryable, userId: string): Promise<ManagerScope> {
+		const { rows: members } = await db.query<{ organization_id: string, scope_level: string }>(
 			`SELECT organization_id::text AS organization_id, scope_level FROM "OrganizationMember"
 			 WHERE user_id = $1 AND scope_level IS NOT NULL AND starts_at <= CURRENT_TIMESTAMP AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)`, [userId]);
 		if (members.length === 0) return { organizationIds: [], office: false };
 		if (members.some(m => m.scope_level === 'office')) {
-			const all = await this.pool.query<{ id: string }>('SELECT organization_id::text AS id FROM "Organization" ORDER BY organization_id');
+			const all = await db.query<{ id: string }>('SELECT organization_id::text AS id FROM "Organization" ORDER BY organization_id');
 			return { organizationIds: all.rows.map(r => r.id), office: true };
 		}
 		const roots = members.map(m => Number(m.organization_id));
 		const wide = members.filter(m => m.scope_level === 'faculty').map(m => Number(m.organization_id));
-		const { rows } = await this.pool.query<{ id: string }>(
+		const { rows } = await db.query<{ id: string }>(
 			`WITH RECURSIVE tree(organization_id, root) AS (
 				SELECT o.organization_id, o.organization_id FROM "Organization" o WHERE o.organization_id = ANY($1::bigint[])
 				UNION

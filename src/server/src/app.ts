@@ -1,3 +1,5 @@
+import { createTrainingPolicyRoute } from './routes/TrainingPolicyRoute.ts';
+import { TrainingPolicyRepository } from './repositories/TrainingPolicyRepository.ts';
 import { createSessionRoute } from './routes/SessionRoute.ts';
 import { createAvatarRoute } from './routes/AvatarRoute.ts';
 import { AvatarService } from './services/AvatarService.ts';
@@ -309,6 +311,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
+	app.use('/api/v1/admin/training-assessments', createTrainingPolicyRoute(new TrainingPolicyRepository(DbConnection.pool), adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
 	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));

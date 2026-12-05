@@ -105,14 +105,14 @@ export function AdminInsightsSection() {
       </div>
 
       {/* KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
           <div
             key={kpi.id}
-            className="flex flex-col justify-between gap-3 rounded-2xl border border-divider bg-surface p-5 shadow-xs"
+            className="lift flex flex-col justify-between gap-3 rounded-card border border-divider bg-surface p-5 shadow-card"
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[13px] font-semibold uppercase tracking-wider text-text-muted">{kpi.label}</span>
+              <span className="text-[0.8125rem] font-semibold uppercase tracking-wider text-text-muted">{kpi.label}</span>
               <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${kpi.tone}`}>
                 <NavItemIcon id={kpi.id} className="size-4.5" />
               </span>
@@ -135,7 +135,7 @@ export function AdminInsightsSection() {
         <div className="flex flex-col rounded-2xl border border-divider bg-surface shadow-xs lg:col-span-7">
           <div className="flex items-center justify-between gap-3 border-b border-divider px-5 py-4">
             <div>
-              <h3 className="text-base font-semibold text-heading sm:text-[17px]">Recently Created Accounts</h3>
+              <h3 className="text-base font-semibold text-heading sm:text-[1.0625rem]">Recently Created Accounts</h3>
               <p className="text-sm text-text-muted">Latest accounts added to myHCMUS</p>
             </div>
             <Link
@@ -152,7 +152,7 @@ export function AdminInsightsSection() {
               ))}
             </div>
           ) : data.recentUsers.length === 0 ? (
-            <div className="p-6 text-center text-[15px] text-text-muted">No accounts created yet.</div>
+            <div className="p-6 text-center text-[0.9375rem] text-text-muted">No accounts created yet.</div>
           ) : (
             <div className="divide-y divide-divider">
               {data.recentUsers.map((account) => (
@@ -161,7 +161,7 @@ export function AdminInsightsSection() {
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface-muted/40"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-heading">{account.fullName}</p>
+                    <p className="truncate text-[0.9375rem] font-semibold text-heading">{account.fullName}</p>
                     <p className="truncate text-sm text-text-muted">{account.email}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
@@ -169,7 +169,7 @@ export function AdminInsightsSection() {
                       {account.role ? ROLE_LABEL[account.role] : "Unassigned"}
                     </span>
                     <StatusBadge status={account.status} className="whitespace-nowrap" />
-                    <span className="hidden whitespace-nowrap text-right text-[13px] text-text-muted tabular-nums sm:inline">
+                    <span className="hidden whitespace-nowrap text-right text-[0.8125rem] text-text-muted tabular-nums sm:inline">
                       {dateFormat.format(account.createdAt)}
                     </span>
                   </div>
@@ -182,7 +182,7 @@ export function AdminInsightsSection() {
         {/* Role Distribution (5 cols) */}
         <div className="flex flex-col justify-between gap-5 rounded-2xl border border-divider bg-surface p-5 shadow-xs lg:col-span-5">
           <div>
-            <h3 className="text-base font-semibold text-heading sm:text-[17px]">User Distribution by Role</h3>
+            <h3 className="text-base font-semibold text-heading sm:text-[1.0625rem]">User Distribution by Role</h3>
             <p className="mt-0.5 text-sm text-text-muted">Proportion of assigned roles across active directory</p>
 
             {loading ? (
@@ -220,7 +220,7 @@ export function AdminInsightsSection() {
                   ) : null}
                 </div>
 
-                <ul className="mt-5 flex flex-col gap-3 text-[15px]">
+                <ul className="mt-5 flex flex-col gap-3 text-[0.9375rem]">
                   <li className="flex items-center justify-between">
                     <span className="flex items-center gap-2.5 text-heading">
                       <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" />

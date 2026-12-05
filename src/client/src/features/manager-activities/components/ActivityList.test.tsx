@@ -44,6 +44,24 @@ describe("ActivityList (UC-18)", () => {
     expect(await screen.findByText("No activities match")).toBeInTheDocument();
   });
 
+  it("the tick boxes show only what the manager can manage, or only what they created (D-105)", async () => {
+    updateDb((db) => {
+      ensureManager(db).activities.find((a) => a.activityId === "ACT-2")!.createdBy = "someone-else";
+    });
+    setup();
+    await screen.findByText("Finished event");
+    const manage = screen.getByRole("checkbox", { name: "Only activities I can manage" });
+    const created = screen.getByRole("checkbox", { name: "Only activities I created" });
+    await userEvent.click(manage);
+    await waitFor(() => expect(screen.queryByText("Finished event")).not.toBeInTheDocument());
+    expect(await screen.findByText("Research Skills Bootcamp")).toBeInTheDocument();
+    await userEvent.click(created);
+    await waitFor(() => expect(screen.queryByText("Research Skills Bootcamp")).not.toBeInTheDocument());
+    expect(await screen.findByText("Open Day")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "completed");
+    expect(await screen.findByText("No activities match")).toBeInTheDocument();
+  });
+
   it("empty: a manager with no activities is offered the first one", async () => {
     updateDb((db) => {
       ensureManager(db).activities = [];

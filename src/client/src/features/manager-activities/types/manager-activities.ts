@@ -14,6 +14,7 @@ export type ActivityEligibility = S["ActivityEligibility"];
 export type ManagerActivityInput = S["ManagerActivityInput"];
 export type ManagerActivityPatch = S["ManagerActivityPatch"];
 export type ActivityAnnouncement = S["ActivityAnnouncement"];
+export type ActivityHistoryEntry = S["ActivityHistoryEntry"];
 export type NotificationOutcome = S["NotificationOutcome"];
 export type ActivityAttachment = S["ActivityAttachment"];
 export type ManagerOrganization = S["ManagerOrganization"];
@@ -54,6 +55,10 @@ export interface ActivityListQuery {
   status?: ActivityStatus | "";
   organizationId?: string;
   q?: string;
+  /** Only the activities the manager may change (`canManage`). */
+  manageable?: boolean;
+  /** Only the activities the manager created. */
+  createdByMe?: boolean;
 }
 
 /** An activity read together with its version (the `ETag`), which every write sends back as `If-Match`. */

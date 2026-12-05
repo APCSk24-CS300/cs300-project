@@ -1,6 +1,6 @@
 // Attachments of an activity (spec 007 D-050, D-051, D-063, D-077, D-079). Shaped like openapi.yaml 1.6.0.
 import type { AttachmentMime } from '../helper/fileSignature.ts';
-import type { ActorScope, ActivityStatus } from './ManagerActivity.ts';
+import type { ActivityStatus } from './ManagerActivity.ts';
 
 export const MAX_FILES = 10;
 export const MAX_INLINE_IMAGES = 20;
@@ -27,8 +27,7 @@ export interface NewAttachment {
 	mimeType: AttachmentMime,
 	sizeBytes: number,
 	isInline: boolean,
-	storageKey: string,
-	actorScope?: ActorScope
+	storageKey: string
 }
 
 export type CreateAttachmentOutcome =
@@ -51,5 +50,5 @@ export interface ActivityAttachmentStore {
 	/** Status rule, both caps (under a lock on the activity row), the insert and the audit entry `activity.attachment_upload`, in one transaction. */
 	create(input: NewAttachment): Promise<CreateAttachmentOutcome>,
 	/** Status rule, the in-use rule for inline images, the soft delete and the audit entry `activity.attachment_delete`, in one transaction. */
-	remove(input: { activityId: string, attachmentId: string, actorUserId: string, actorScope?: ActorScope }): Promise<RemoveAttachmentOutcome>
+	remove(input: { activityId: string, attachmentId: string, actorUserId: string }): Promise<RemoveAttachmentOutcome>
 }

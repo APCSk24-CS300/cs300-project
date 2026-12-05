@@ -91,6 +91,9 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   IMPORT_EXPIRED: "This import expired or the data changed since it was checked. Upload the file again.",
   SELF_PROTECTION: "You cannot disable or demote your own account.",
   LAST_ADMINISTRATOR: "This is the only active administrator, so it cannot be disabled or demoted.",
+  PERMISSION_NOT_ALLOWED_FOR_ROLE: "This role cannot hold one of the selected permissions.",
+  ADMINISTRATORS_MANAGE_REQUIRED: "Only an administrator who can manage administrators may do this.",
+  LAST_PERMISSION_HOLDER: "No active administrator would keep one of the protected permissions, so this change is refused.",
   CATEGORY_IN_USE: "This category is used by activities, so it cannot be removed.",
   NETWORK_ERROR: UNAVAILABLE,
   SERVICE_UNAVAILABLE: UNAVAILABLE,
@@ -130,7 +133,8 @@ export function toUserMessage(error: unknown, context: ErrorContext): string {
   }
 
   // Administration changes: the server explains protected and one-role refusals itself.
-  if (context === "manageAccount" && error.code === "ROLE_POLICY_VIOLATION") {
+  const explained = error.code === "ROLE_POLICY_VIOLATION" || error.code === "LAST_PERMISSION_HOLDER" || error.code === "PERMISSION_NOT_ALLOWED_FOR_ROLE";
+  if (context === "manageAccount" && explained) {
     return error.message && error.message !== error.code ? error.message : "This change is not allowed.";
   }
 

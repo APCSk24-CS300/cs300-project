@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/components/ui/progress/LinkPending";
 import { cn } from "@/libs/cn";
 
 type LogoProps = {
@@ -28,6 +29,7 @@ export function Logo({
       <span className={variant === "light" ? "text-on-primary" : "text-primary"}>
         HCMUS
       </span>
+      <LinkPending />
     </Link>
   );
 }

@@ -334,6 +334,30 @@ export interface paths {
         patch: operations["updateUserAcademicInfo"];
         trace?: never;
     };
+    "/admin/users/{userId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the permissions of one account
+         * @description UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+         */
+        get: operations["getAccountPermissions"];
+        /**
+         * Replace the permissions of one account
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+         */
+        put: operations["replaceAccountPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{userId}/role": {
         parameters: {
             query?: never;
@@ -344,7 +368,7 @@ export interface paths {
         get?: never;
         /**
          * Change a user's role
-         * @description Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
+         * @description Set the user's single role, replace the account's permissions with the reviewed set of the new role, and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
          */
         put: operations["updateUserRole"];
         post?: never;
@@ -401,7 +425,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List available roles */
+        /**
+         * List available roles
+         * @description Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["listRoles"];
         put?: never;
         post?: never;
@@ -418,14 +445,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get permissions assigned to a role */
+        /**
+         * Get the default and allowed permissions of a role
+         * @description `permissions` is the role default, copied to new accounts; `allowed` is the fixed allowed set (changed only by migration). Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["getRolePermissions"];
         /**
-         * Replace permissions assigned to a role
-         * @description Replace the complete permission set for a role. Changes are audited.
+         * Replace the default permissions of a role
+         * @description Replace the default set of a role. It reaches accounts created afterwards; existing accounts are not changed (see default-application). The administrator role also needs `administrators.manage`. Changes are audited.
          */
         put: operations["replaceRolePermissions"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/{roleId}/default-application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview applying a role default to existing accounts
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+         */
+        get: operations["previewDefaultApplication"];
+        put?: never;
+        /**
+         * Apply a role default to existing accounts
+         * @description UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+         */
+        post: operations["applyRoleDefault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -889,7 +943,7 @@ export interface paths {
         head?: never;
         /**
          * Edit an activity
-         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         patch: operations["updateManagerActivity"];
         trace?: never;
@@ -905,7 +959,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an activity
-         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["publishManagerActivity"];
         delete?: never;
@@ -925,9 +979,29 @@ export interface paths {
         put?: never;
         /**
          * Move an activity to another lifecycle state
-         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["transitionManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the change history of an activity
+         * @description UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read, with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope, that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope. Organization names are those recorded at the time of the change and are null for changes recorded before this was stored. Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+         */
+        get: operations["listManagerActivityHistory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -949,7 +1023,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an announcement
-         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["createManagerAnnouncement"];
         delete?: never;
@@ -969,7 +1043,7 @@ export interface paths {
         put?: never;
         /**
          * Retry the notifications of an announcement
-         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
          */
         post: operations["retryManagerAnnouncementNotifications"];
         delete?: never;
@@ -1213,7 +1287,7 @@ export interface paths {
         put?: never;
         /**
          * Upload an attachment to an activity
-         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
+         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
          */
         post: operations["uploadManagerAttachment"];
         delete?: never;
@@ -1603,7 +1677,7 @@ export interface components {
             /** @example Operation completed successfully */
             message: string;
         };
-        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
+        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
         ErrorResponse: {
             /** @example false */
             success: boolean;
@@ -1722,6 +1796,8 @@ export interface components {
             phoneNumber?: string | null;
             /** @description Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`). */
             initialPassword: string;
+            /** @description The reviewed permission set of the new account, within the allowed set of its role (1.8.0). Absent means the role default. A set other than the default also needs `roles.manage`. */
+            permissionIds?: string[];
         };
         /** @description Staff-controlled fields. At least one of fullName or phoneNumber must be present in addition to reason. */
         AdminUpdateUserRequest: {
@@ -1742,7 +1818,7 @@ export interface components {
             studentNumber?: string | null;
             faculty?: components["schemas"]["FacultySummary"] | null;
             role?: components["schemas"]["UserRole"];
-            /** @description Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
+            /** @description The permission codes of this account (1.8.0), shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
             readonly permissions?: string[];
             /** Format: date-time */
             readonly createdAt?: string;
@@ -1791,12 +1867,51 @@ export interface components {
             code?: string;
             description?: string;
         };
+        AccountPermissionsResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                userId: string;
+                role: components["schemas"]["UserRole"];
+                /** @description The account set. */
+                permissions: components["schemas"]["Permission"][];
+                /** @description Every permission the role can hold. */
+                allowed: components["schemas"]["Permission"][];
+                roleDefault: components["schemas"]["Permission"][];
+                /** @description Account version, also sent as ETag. */
+                version: number;
+                /**
+                 * @description Why the caller may not change this account; null when they may.
+                 * @enum {string|null}
+                 */
+                readOnlyReason?: "self" | "administrators_manage_required" | "roles_manage_required" | null;
+            };
+        };
+        DefaultApplicationPreviewResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                role: components["schemas"]["Role"];
+                /** @description Role version, also sent as ETag. */
+                version: number;
+                accounts: {
+                    userId: string;
+                    fullName: string;
+                    email: string;
+                    status: components["schemas"]["AccountStatus"];
+                    added: string[];
+                    removed: string[];
+                }[];
+            };
+        };
         RolePermissionsResponse: {
             /** @example true */
             success: boolean;
             data: {
                 role?: components["schemas"]["Role"];
                 permissions?: components["schemas"]["Permission"][];
+                /** @description The fixed allowed set of the role (1.8.0). */
+                readonly allowed?: components["schemas"]["Permission"][];
                 readonly version?: number;
             };
         };
@@ -2487,6 +2602,43 @@ export interface components {
             message?: string;
             bodyDoc?: components["schemas"]["RichDocument"];
         };
+        ActivityHistoryEntry: {
+            entryId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * @description The audit action, for example `activity.update` or `announcement.publish`.
+             * @example activity.update
+             */
+            action: string;
+            reason: string;
+            actorName: string | null;
+            /** @description The organization the actor acted for, as recorded with the change. */
+            actorOrganizationName: string | null;
+            owningOrganizationName: string | null;
+            /**
+             * @description Set only for a change made from a parent scope.
+             * @enum {string|null}
+             */
+            actorScope: "faculty" | "office" | null;
+            changes: components["schemas"]["ActivityHistoryChange"][];
+        };
+        ActivityHistoryChange: {
+            /** @example title */
+            field: string;
+            /** @description The value before the change, any JSON value; null when there was none. */
+            before: unknown;
+            /** @description The value after the change, any JSON value; null when there is none. */
+            after: unknown;
+        };
+        ActivityHistoryListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ActivityHistoryEntry"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
         ActivityAnnouncementListResponse: {
             /** @example true */
             success: boolean;
@@ -3078,6 +3230,10 @@ export interface components {
         ManagerOrganizationQuery: string;
         /** @description Case-insensitive match on the activity title. */
         ManagerSearch: string;
+        /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+        ManagerManageableOnly: boolean;
+        /** @description Only the activities the caller created, within the caller's scope. */
+        ManagerCreatedByMe: boolean;
         ManagerReportScope: "activity" | "department";
         /** @description Required when `scope=activity`. */
         ManagerReportActivityId: string;
@@ -3712,9 +3868,26 @@ export interface operations {
             /** @description Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Email or student number already exists (`code: DUPLICATE_VALUE`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3836,6 +4009,99 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
         };
     };
+    getAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account permissions. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The complete new set, within the allowed set of the account role. */
+                    permissionIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account permissions updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     updateUserRole: {
         parameters: {
             query?: never;
@@ -3854,6 +4120,8 @@ export interface operations {
                 "application/json": {
                     role: components["schemas"]["UserRole"];
                     reason: string;
+                    /** @description The reviewed set for the new role (1.8.0). Absent means the new role default; another set also needs `roles.manage`. With an unchanged role a different set is 400. */
+                    permissionIds?: string[];
                 };
             };
         };
@@ -3870,9 +4138,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
-            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator. */
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3882,6 +4158,15 @@ export interface operations {
                 };
             };
             412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     updateUserStatus: {
@@ -3918,9 +4203,17 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
-            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator. */
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3959,7 +4252,15 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description The account is inactive (`code: INVALID_STATE`). */
             409: {
@@ -4066,8 +4367,122 @@ export interface operations {
             /** @description Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the administrator role (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewDefaultApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts that would change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultApplicationPreviewResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The account ids of the preview. */
+                    userIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            updated: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The change would take away the last active holder of a protected permission (`code: LAST_PERMISSION_HOLDER`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
         };
     };
@@ -5055,6 +5470,10 @@ export interface operations {
                 organizationId?: components["parameters"]["ManagerOrganizationQuery"];
                 /** @description Case-insensitive match on the activity title. */
                 q?: components["parameters"]["ManagerSearch"];
+                /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+                manageable?: components["parameters"]["ManagerManageableOnly"];
+                /** @description Only the activities the caller created, within the caller's scope. */
+                createdByMe?: components["parameters"]["ManagerCreatedByMe"];
             };
             header?: never;
             path?: never;
@@ -5347,6 +5766,53 @@ export interface operations {
             };
             /** @description The If-Match header is required. */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerActivityHistory: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description History retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityHistoryListResponse"];
+                };
+            };
+            /** @description Invalid `page` or `limit` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The history could not be read (`SERVICE_UNAVAILABLE`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

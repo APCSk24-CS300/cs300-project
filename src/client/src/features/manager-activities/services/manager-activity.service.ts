@@ -28,6 +28,8 @@ export const managerActivityService = {
     if (query.status) params.set("status", query.status);
     if (query.organizationId) params.set("organizationId", query.organizationId);
     if (query.q?.trim()) params.set("q", query.q.trim());
+    if (query.manageable) params.set("manageable", "true");
+    if (query.createdByMe) params.set("createdByMe", "true");
     const data = unwrap(await api.get<Envelope<ListData>>(`/manager/activities?${params.toString()}`));
     return { items: data.items, ...data.pagination };
   },

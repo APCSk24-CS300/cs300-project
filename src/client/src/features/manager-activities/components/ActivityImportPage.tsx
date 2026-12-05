@@ -108,7 +108,7 @@ export function ActivityImportPage() {
       {step.kind === "upload" ? (
         <SurfaceCard className="p-6">
           <form onSubmit={upload} noValidate aria-label="Upload an activity file" className="flex flex-col gap-4">
-            <p className="text-[15px] leading-relaxed text-text-muted">
+            <p className="text-[0.9375rem] leading-relaxed text-text-muted">
               One row is one activity with one session. Every row is checked with the same rules as a new activity, and you review the result before anything is created. Imported activities are drafts.
             </p>
             <FormField label="File (CSV or XLSX)" size="comfortable" required error={fileError} hint="Up to 2 MB and 5,000 rows. List values are separated by semicolons.">
@@ -137,7 +137,7 @@ export function ActivityImportPage() {
       {step.kind === "review" ? (
         <section aria-label="Review" className="flex flex-col gap-4">
           <SurfaceCard className="p-5">
-            <p role="status" className="text-[15px] font-medium text-heading">
+            <p role="status" className="text-[0.9375rem] font-medium text-heading">
               {step.session.fileName}: {step.session.totalRows} rows, {step.session.validRows} valid, {step.session.invalidRows} rejected. Rejected rows are not created.
             </p>
           </SurfaceCard>

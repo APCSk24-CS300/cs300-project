@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/libs/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 
 export interface Column<T> {
   key: string;
@@ -51,7 +52,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
     rows.map((row) => (
       <tr
         key={rowKey(row)}
-        className={cn("border-t border-divider transition-colors hover:bg-surface-muted/40", onRowClick && "cursor-pointer")}
+        className={cn("animate-fade-in border-t border-divider transition-colors hover:bg-info-surface/60", onRowClick && "cursor-pointer")}
         onClick={
           onRowClick
             ? (e) => {
@@ -62,7 +63,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         }
       >
         {columns.map((column) => (
-          <td key={column.key} className={cn("px-5 py-4 align-middle text-[15px] text-heading", column.className)}>
+          <td key={column.key} className={cn("px-5 py-4 align-middle text-[0.9375rem] text-heading", column.className)}>
             {column.cell(row)}
           </td>
         ))}
@@ -71,7 +72,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
   );
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-divider bg-surface shadow-xs">
+    <div className="overflow-x-auto rounded-2xl border border-divider bg-surface shadow-card">
       <table className="w-full min-w-[640px] border-collapse text-left" aria-busy={loading || undefined}>
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 border-b border-divider bg-surface-muted/95 backdrop-blur-xs">
@@ -80,7 +81,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
               <th
                 key={column.key}
                 scope="col"
-                className={cn("px-5 py-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted", column.className)}
+                className={cn("px-5 py-3.5 text-[0.8125rem] font-semibold uppercase tracking-wider text-text-muted", column.className)}
               >
                 {column.header}
               </th>
@@ -90,6 +91,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
         <tbody>{body}</tbody>
       </table>
       {loading ? <span className="sr-only" role="status">Loading…</span> : null}
+      {loading ? <ProgressSignal /> : null}
     </div>
   );
 }

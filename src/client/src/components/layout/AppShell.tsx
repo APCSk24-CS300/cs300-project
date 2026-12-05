@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, ViewTransition, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
+import { RouteProgressBar } from "@/components/ui/progress/RouteProgressBar";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ROLE_LABEL } from "@/libs/roles";
+import { CompactFooter } from "@/components/layout/CompactFooter";
 import { AppHeader } from "@/components/layout/AppHeader";
 import type { AccountAvatarSize, AccountMenuUser } from "@/components/layout/AccountMenu";
 import { Logo } from "@/components/layout/Logo";
@@ -52,7 +54,8 @@ export function AppShell({
   }, [drawerOpen]);
 
   return (
-    <div className="min-h-screen bg-page">
+    <div className="flex min-h-screen flex-col bg-page">
+      <RouteProgressBar />
       <a
         href="#main"
         className="sr-only z-50 rounded-pill bg-surface px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -68,7 +71,7 @@ export function AppShell({
         renderAvatar={renderAvatar}
         nav={hasNav ? { open: drawerOpen, controlsId: navId, onToggle: () => setDrawerOpen((v) => !v) } : undefined}
       />
-      <div className="mx-auto flex w-full max-w-[1440px] gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 pb-14 sm:px-6 lg:gap-8 lg:px-8">
         {hasNav ? (
           <>
             {drawerOpen ? (
@@ -77,19 +80,20 @@ export function AppShell({
                 aria-label="Close navigation"
                 tabIndex={-1}
                 onClick={() => setDrawerOpen(false)}
-                className="fixed inset-0 z-30 bg-overlay/35 backdrop-blur-[1px] lg:hidden"
+                className="fixed inset-0 z-30 animate-fade-in bg-overlay/35 backdrop-blur-[1px] lg:hidden"
               />
             ) : null}
             <nav
               id={navId}
               aria-label="Main"
               className={cn(
-                "w-72 shrink-0 rounded-2xl border border-divider bg-surface p-3.5 shadow-xs",
-                "lg:sticky lg:top-22 lg:block lg:self-start",
-                drawerOpen
-                  ? "fixed inset-y-0 left-0 z-40 flex w-76 flex-col overflow-y-auto rounded-none border-y-0 border-l-0 p-4 shadow-card lg:w-72 lg:rounded-2xl lg:border lg:p-3.5 lg:shadow-xs"
-                  : "hidden",
+                "w-72 shrink-0 rounded-card border border-divider bg-surface p-3.5 shadow-card",
+                "app-drawer lg:sticky lg:top-22 lg:block lg:self-start",
+                // Below lg the drawer keeps its place while closed, so it can slide out.
+                "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-76 max-lg:flex-col max-lg:overflow-y-auto max-lg:rounded-none max-lg:border-y-0 max-lg:border-l-0 max-lg:p-4",
+                drawerOpen ? "flex" : "hidden",
               )}
+              data-open={drawerOpen}
             >
               <div className="mb-3 flex items-center justify-between border-b border-divider pb-3 lg:hidden">
                 <div className="flex items-center gap-2">
@@ -115,9 +119,13 @@ export function AppShell({
           </>
         ) : null}
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          {children}
+          {/* Page content cross-fades on navigation where the browser supports view transitions. */}
+          <ViewTransition default="page">
+            <div>{children}</div>
+          </ViewTransition>
         </main>
       </div>
+      <CompactFooter />
     </div>
   );
 }

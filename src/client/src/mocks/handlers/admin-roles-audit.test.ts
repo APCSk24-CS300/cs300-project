@@ -28,11 +28,11 @@ describe("role permissions (UC-29)", () => {
   });
 
   it("replaces the set with a reason, bumps the version, and rejects a stale If-Match", async () => {
-    const ids = [permId("activity.manage"), permId("reports.view")];
-    const done = await call("PUT", "/admin/roles/role-manager/permissions", { permissionIds: ids, reason: "Managers view reports" }, { "If-Match": '"1"' });
+    const ids = [permId("activity.manage"), permId("attendance.record")];
+    const done = await call("PUT", "/admin/roles/role-manager/permissions", { permissionIds: ids, reason: "Narrower manager default" }, { "If-Match": '"1"' });
     expect(done.status).toBe(200);
     expect(done.etag).toBe('"2"');
-    expect(done.body.data.permissions.map((p: { code: string }) => p.code).sort()).toEqual(["activity.manage", "reports.view"]);
+    expect(done.body.data.permissions.map((p: { code: string }) => p.code).sort()).toEqual(["activity.manage", "attendance.record"]);
     const stale = await call("PUT", "/admin/roles/role-manager/permissions", { permissionIds: ids, reason: "Again" }, { "If-Match": '"1"' });
     expect(stale.status).toBe(412);
     expect((await call("PUT", "/admin/roles/role-manager/permissions", { permissionIds: ids })).status).toBe(400);

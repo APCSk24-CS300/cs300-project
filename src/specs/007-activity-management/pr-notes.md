@@ -318,3 +318,9 @@ Observed: the same 103 files (811 tests) took 118 s in one run and 1028 s and 10
 - **Repaired**: `samples/manager-report-timing.ps1` was deleted by the Phase 12 commit (`8a61c1b`): the file disappeared from disk after I ran it that day, and `git add` of the folder staged the removal. I did not delete it. It is restored unchanged from `55c1957` in the Phase 13 commit. The cause is not proven (an antivirus quarantine is likely; this machine runs Avast): check the Avast quarantine and history.
 - **Gates (T135)**: server `npm test` 529 tests, 528 pass, 1 skipped; client `eslint`, `tsc --noEmit`, `npm run build` clean; client suite alone 811 of 811 pass (103 files, 828 s, a slow run); `git diff --check` clean
 - **Not pushed.** No shared database was touched.
+
+## Amendment of 2026-12-03: cross-scope edit history
+
+Shipped on `feat/permission-model`; the notes of that branch are in `src/specs/008-permission-model/pr-notes.md`.
+
+- **Deferred** (FR-059, D-101): the child organization is not notified when a parent scope changes its activity. For the next functional group; the audit marker already holds the organizations such a notice needs.

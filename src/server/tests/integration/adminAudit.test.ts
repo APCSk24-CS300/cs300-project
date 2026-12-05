@@ -50,7 +50,7 @@ beforeEach(() => {
 async function makeChanges() {
 	await call('PUT', '/admin/users/student1/role', { headers: jsonAuth('admin'), body: { role: 'manager', reason: 'Promoted' } });
 	await call('PATCH', '/admin/users/student2/status', { headers: jsonAuth('admin2'), body: { status: 'inactive', reason: 'Withdrew' } });
-	await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900', '10'], reason: 'Reports for managers' } });
+	await call('PUT', '/admin/roles/2/permissions', { headers: jsonAuth('admin'), body: { permissionIds: ['900', '923'], reason: 'Reports for managers' } });
 }
 
 test('every change is listed newest first with who, what, when, why and before and after', async () => {
@@ -63,10 +63,10 @@ test('every change is listed newest first with who, what, when, why and before a
 	assert.equal(roleEntry.entityType, 'User');
 	assert.equal(roleEntry.entityId, 'student1');
 	assert.equal(roleEntry.reason, 'Promoted');
-	assert.deepEqual(roleEntry.beforeValues, { role: 'student' });
-	assert.deepEqual(roleEntry.afterValues, { role: 'manager' });
+	assert.deepEqual(roleEntry.beforeValues, { role: 'student', permissions: ['ai.chat', 'registration.create'] });
+	assert.deepEqual(roleEntry.afterValues, { role: 'manager', permissions: ['activity.manage', 'ai.chat'] });
 	assert.ok(!Number.isNaN(Date.parse(roleEntry.occurredAt)));
-	assert.deepEqual(list.body.data.items[0].afterValues.permissions, ['ai.chat', 'reports.view']);
+	assert.deepEqual(list.body.data.items[0].afterValues.permissions, ['activity.reports.view', 'ai.chat']);
 });
 
 test('filters by actor, action, entity and date; pagination', async () => {

@@ -1,5 +1,15 @@
 import { http } from "msw";
 import { pushAudit, roleVersionOf } from "@/mocks/db/admin";
+import {
+  ADMINISTRATORS_MANAGE,
+  ROLE_ALLOWED,
+  administratorsManageRequired,
+  holds,
+  keepAccountSets,
+  notAllowedForRole,
+  permissionList,
+  permissionRequired,
+} from "@/mocks/db/permissions";
 import { updateDb } from "@/mocks/db/store";
 import { ADMIN_PERMISSION_CODES } from "@/mocks/db/seed";
 import { fail, ok } from "@/mocks/utils/envelope";
@@ -32,6 +42,7 @@ export const adminRoleHandlers = [
       withAuth(
         async ({ request, params }, { db, user: actor }) => {
           await delay();
+          if (!holds(db, actor, "roles.manage")) return permissionRequired();
           let body: Record<string, unknown> = {};
           try {
             body = (await request.json()) as Record<string, unknown>;
@@ -51,6 +62,7 @@ export const adminRoleHandlers = [
 
           const role = db.roles.find((r) => r.id === params.roleId);
           if (!role) return fail(404, "NOT_FOUND", "This role does not exist");
+          if (role.code === "administrator" && !holds(db, actor, ADMINISTRATORS_MANAGE)) return administratorsManageRequired();
           const version = roleVersionOf(db, role.id);
           const match = request.headers.get("If-Match")?.match(/^(?:W\/)?"?(\d+)"?$/);
           if (match && Number(match[1]) !== version) {
@@ -66,6 +78,8 @@ export const adminRoleHandlers = [
             ]);
           }
           const codes = db.permissions.filter((p) => wanted.includes(p.id)).map((p) => p.code);
+          const outside = codes.filter((c) => c === ADMINISTRATORS_MANAGE || !ROLE_ALLOWED[role.code].includes(c)).sort();
+          if (outside.length > 0) return notAllowedForRole(outside);
           if (role.code === "administrator") {
             const missing = ADMIN_PERMISSION_CODES.filter((c) => !codes.includes(c));
             if (missing.length > 0) {
@@ -73,6 +87,8 @@ export const adminRoleHandlers = [
             }
           }
           const next = updateDb((d) => {
+            // Existing accounts keep what they have; only later accounts receive the new default.
+            keepAccountSets(d, role.code);
             const before = [...(d.rolePermissions[role.id] ?? [])].sort();
             d.rolePermissions[role.id] = codes;
             const roleVersions = (d.roleVersions ??= {});
@@ -86,9 +102,9 @@ export const adminRoleHandlers = [
               before: { permissions: before },
               after: { permissions: [...codes].sort() },
             });
-            return { permissions: d.permissions.filter((p) => codes.includes(p.code)), version: version + 1 };
+            return { permissions: d.permissions.filter((p) => codes.includes(p.code)), allowed: permissionList(d, ROLE_ALLOWED[role.code]), version: version + 1 };
           });
-          return ok({ role, permissions: next.permissions, version: next.version }, 200, { ETag: `"${next.version}"` });
+          return ok({ role, permissions: next.permissions, allowed: next.allowed, version: next.version }, 200, { ETag: `"${next.version}"` });
         },
         { requireRole: "administrator" },
       ),

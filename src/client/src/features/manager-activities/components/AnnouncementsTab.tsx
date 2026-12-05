@@ -153,7 +153,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
               {list.data.items.map((a) => (
                 <li key={a.announcementId} className="rounded-lg border border-divider bg-surface p-5 shadow-xs">
                   <h3 className="text-base font-semibold text-heading">{a.title}</h3>
-                  <p className="mt-0.5 text-[13px] text-text-muted tabular-nums">
+                  <p className="mt-0.5 text-[0.8125rem] text-text-muted tabular-nums">
                     {vnDateTime(a.publishedAt)}
                     {a.authorName ? ` · ${a.authorName}` : ""}
                   </p>

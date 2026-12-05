@@ -55,9 +55,10 @@ test('changeRole: a stale version rolls back as a result, with no UPDATE and no 
 
 test('changeRole: the acting administrator cannot demote themselves and the last administrator cannot be demoted', async () => {
 	const admin = userRow({ user_id: 'a1', role: 'administrator' });
-	const self = scriptedPool([[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [{ active: true }, { active: true }] }], [/WHERE u\.user_id = \$1 FOR UPDATE/, { rows: [admin] }]]);
+	const governor = (id: string) => ({ id, active: true, codes: ['administrators.manage', 'roles.manage'] });
+	const self = scriptedPool([[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [governor('a1'), governor('a2')] }], [/WHERE u\.user_id = \$1 FOR UPDATE/, { rows: [admin] }]]);
 	assert.equal((await new AdminUserRepository(self.pool).changeRole('a1', 'manager', null, { actorUserId: 'a1', reason: 'r' })).kind, 'self_protection');
-	const last = scriptedPool([[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [{ active: true }] }], [/WHERE u\.user_id = \$1 FOR UPDATE/, { rows: [admin] }]]);
+	const last = scriptedPool([[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [governor('someone-else')] }], [/WHERE u\.user_id = \$1 FOR UPDATE/, { rows: [admin] }]]);
 	assert.equal((await new AdminUserRepository(last.pool).changeRole('a1', 'manager', null, { actorUserId: 'someone-else', reason: 'r' })).kind, 'last_administrator');
 	assert.ok(!last.sqls().join('\n').includes('UPDATE "UserRole"'));
 });
@@ -114,6 +115,8 @@ test('create stores the password hash and never the plain password, and marks th
 
 test('role permissions: protected administrator permissions cannot be dropped, nothing is deleted', async () => {
 	const { pool, sqls } = scriptedPool([
+		[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [{ id: 'a1', active: true, codes: ['administrators.manage'] }] }],
+		[/JOIN "RoleAllowedPermission" a/, { rows: [{ id: '900', code: 'ai.chat', description: null }] }],
 		[/FROM "Role" WHERE role_id = \$1 FOR UPDATE/, { rows: [{ id: '3', code: 'administrator', name: 'Administrator', description: null, version: 1 }] }],
 		[/FROM "Permission" WHERE permission_id = ANY/, { rows: [{ id: '900', code: 'ai.chat', description: null }] }]
 	]);
@@ -126,6 +129,7 @@ test('role permissions: protected administrator permissions cannot be dropped, n
 test('role permissions: replace deletes and inserts in one transaction with a version bump and an audit row', async () => {
 	const role = { id: '2', code: 'manager', name: 'Manager', description: null, version: 1 };
 	const { pool, sqls, calls } = scriptedPool([
+		[/JOIN "RoleAllowedPermission" a/, { rows: [{ id: '900', code: 'ai.chat', description: null }] }],
 		[/FROM "Role" WHERE role_id = \$1/, { rows: [role] }],
 		[/FROM "Permission" WHERE permission_id = ANY/, { rows: [{ id: '900', code: 'ai.chat', description: null }] }]
 	]);

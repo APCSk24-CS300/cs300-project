@@ -1,3 +1,4 @@
+import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, MockPermission, MockServiceLink, MockUser } from "@/mocks/db/types";
 
 /** Password of every seeded account (use-case-specifications §5.1 demo accounts). */
@@ -266,5 +267,6 @@ export function createSeed(): MockDb {
     nextServiceLinkId: SERVICE_LINK_SEED.length + 1,
   };
   migrateAdmin(db);
+  migratePermissionModel(db);
   return db;
 }

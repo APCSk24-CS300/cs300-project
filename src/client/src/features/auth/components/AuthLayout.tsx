@@ -2,6 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CopyrightYear } from "@/components/layout/CopyrightYear";
+import { CreditLine } from "@/components/layout/CreditLine";
+import { SchoolLogo } from "@/components/layout/SchoolLogo";
+import { BRANDING } from "@/config/branding";
 import { ArrowLeftIcon } from "@/components/icons/NavIcons";
 
 type AuthLayoutProps = {
@@ -65,7 +68,8 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
         />
 
         <div className="relative z-10">
-          <div className="inline-flex rounded-xl bg-surface px-3.5 py-2 shadow-xs">
+          {/* The logo is drawn for a light plate, in both themes. */}
+          <div className="inline-flex rounded-xl bg-on-primary px-3.5 py-2 shadow-xs">
             <Image
               src="/images/logo.svg"
               alt="myHCMUS Logo"
@@ -82,7 +86,7 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
 
         <ul className="relative z-10 hidden flex-col gap-3.5 lg:flex">
           {VALUE_POINTS.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 text-[15px] text-on-primary/95">
+            <li key={item.id} className="flex items-center gap-3 text-[0.9375rem] text-on-primary/95">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-on-primary/15 text-accent-gold">
                 {item.icon}
               </span>
@@ -113,12 +117,20 @@ export function AuthLayout({ title, subtitle, showBackLink = true, children }: A
         <div className="my-auto flex w-full flex-col items-center py-6">
           <div className="w-full max-w-[420px] rounded-[var(--radius-auth-card)] border border-border-subtle bg-surface p-6 shadow-[var(--shadow-auth-card)] sm:p-8">
             <header className="mb-6">
+              <SchoolLogo className="mb-4 border border-divider" />
               <h1 className="text-2xl font-bold tracking-tight text-heading">{title}</h1>
               {subtitle ? <p className="mt-1.5 text-sm text-text-muted">{subtitle}</p> : null}
             </header>
             {children}
           </div>
         </div>
+
+        <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-text-muted">
+          <CreditLine />
+          <Link href={BRANDING.aboutHref} className="inline-flex min-h-6 items-center font-semibold underline underline-offset-4 hover:text-heading print:hidden">
+            {BRANDING.aboutLabel}
+          </Link>
+        </footer>
       </section>
     </main>
   );

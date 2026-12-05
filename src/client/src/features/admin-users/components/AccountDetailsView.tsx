@@ -17,6 +17,8 @@ import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
 import { ChangeErrors, useChange, useReason } from "@/features/admin-users/components/ChangeFeedback";
+import { AccountPermissionsSection } from "@/features/admin-users/components/AccountPermissionsSection";
+import { RoleSetReview } from "@/features/admin-users/components/RoleSetReview";
 import { useAccount } from "@/features/admin-users/hooks/useAccount";
 import { adminUsersService } from "@/features/admin-users/services/admin-users.service";
 import type { AccountDetails } from "@/features/admin-users/types/admin-users";
@@ -88,6 +90,9 @@ function EditDetailsSection({ account, onSaved, onConflict }: SectionProps) {
 
 function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
   const [role, setRole] = useState<RoleCode | "">(account.role ?? "");
+  // The reviewed set of the new role; choosing another role starts again from its default.
+  const [selection, setSelection] = useState<{ role: RoleCode; ids: string[] } | null>(null);
+  const permissionIds = selection && selection.role === role ? selection.ids : null;
   const [confirming, setConfirming] = useState(false);
   const reason = useReason();
   const change = useChange(onConflict);
@@ -96,14 +101,14 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
   function review(event: FormEvent) {
     event.preventDefault();
     reason.setTouched(true);
-    if (!reason.valid || unchanged) return;
+    if (!reason.valid || unchanged || !permissionIds) return;
     setConfirming(true);
   }
 
   async function confirm() {
     setConfirming(false);
-    if (role === "") return;
-    const saved = await change.run(() => adminUsersService.changeRole(account.id, role, reason.reason, account.version));
+    if (role === "" || !permissionIds) return;
+    const saved = await change.run(() => adminUsersService.changeRole(account.id, role, reason.reason, account.version, permissionIds));
     if (saved) {
       reason.reset();
       onSaved(saved, `Role changed to ${ROLE_LABEL[saved.role ?? role]}. It applies on their next request.`);
@@ -118,19 +123,28 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
         <FormField label="Role" size="comfortable" required>
           <Select options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as RoleCode)} />
         </FormField>
+        {!unchanged ? (
+          <RoleSetReview
+            key={role}
+            role={role}
+            selected={permissionIds}
+            onChange={(ids) => setSelection({ role, ids })}
+            disabled={change.pending}
+          />
+        ) : null}
         <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div>
-          <Button type="submit" isLoading={change.pending} disabled={unchanged}>
+          <Button type="submit" isLoading={change.pending} disabled={unchanged || permissionIds === null}>
             Review role change
           </Button>
         </div>
       </form>
       <ConfirmDialog open={confirming} title="Change this account's role?" confirmLabel="Change role" onConfirm={confirm} onCancel={() => setConfirming(false)}>
-        {account.fullName} will change from {account.role ? ROLE_LABEL[account.role] : "no role"} to {role ? ROLE_LABEL[role] : ""}. Their
-        permissions change on their next request.
+        {account.fullName} will change from {account.role ? ROLE_LABEL[account.role] : "no role"} to {role ? ROLE_LABEL[role] : ""} with
+        {" "}{permissionIds?.length ?? 0} selected permissions. This replaces their permissions on their next request.
       </ConfirmDialog>
     </SurfaceCard>
   );
@@ -247,6 +261,7 @@ function StatusSection({ account, onSaved, onConflict }: SectionProps) {
 export function AccountDetailsView({ userId }: { userId: string }) {
   const resource = useAccount(userId);
   const [saved, setSaved] = useState<{ account: AccountDetails; message: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
   if (resource.status === "loading") return <LoadingState />;
@@ -265,7 +280,10 @@ export function AccountDetailsView({ userId }: { userId: string }) {
   const account = saved && saved.account.id === resource.data.id && saved.account.version > resource.data.version ? saved.account : resource.data;
   const sectionProps: SectionProps = {
     account,
-    onSaved: (next, message) => setSaved({ account: next, message }),
+    onSaved: (next, message) => {
+      setNotice(null);
+      setSaved({ account: next, message });
+    },
     onConflict: () => {
       setSaved(null);
       resource.retry();
@@ -274,7 +292,7 @@ export function AccountDetailsView({ userId }: { userId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {saved ? <Alert variant="success">{saved.message}</Alert> : null}
+      {saved || notice ? <Alert variant="success">{saved?.message ?? notice}</Alert> : null}
       <SurfaceCard className="p-6">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold text-heading">{account.fullName}</h2>
@@ -288,21 +306,18 @@ export function AccountDetailsView({ userId }: { userId: string }) {
           <Detail label="Phone number">{account.phoneNumber ?? "—"}</Detail>
           <Detail label="Created">{dateFormat.format(account.createdAt)}</Detail>
         </dl>
-        <div className="mt-4">
-          <h3 className="text-sm font-medium text-text-muted">Permissions of this role</h3>
-          {account.permissions.length > 0 ? (
-            <ul className="mt-1 flex flex-wrap gap-2">
-              {account.permissions.map((code) => (
-                <li key={code} className="rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
-                  {code}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 text-sm text-text-muted">This role grants no permissions.</p>
-          )}
-        </div>
       </SurfaceCard>
+      <AccountPermissionsSection
+        key={`permissions-${account.version}`}
+        account={account}
+        onSaved={(message) => {
+          // The account has a new version now: load it again for the other sections.
+          setSaved(null);
+          setNotice(message);
+          resource.retry();
+        }}
+        onConflict={sectionProps.onConflict}
+      />
       <EditDetailsSection key={`edit-${account.version}`} {...sectionProps} />
       <ChangeRoleSection key={`role-${account.version}`} {...sectionProps} />
       <StatusSection key={`status-${account.version}`} {...sectionProps} />

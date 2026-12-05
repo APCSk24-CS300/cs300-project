@@ -1,5 +1,6 @@
 import { createSeed, migrateAdmin, migrateAi, migrateHub, migrateProfile } from "@/mocks/db/seed";
 import { clearAvatarFiles } from "@/mocks/db/avatar-files";
+import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, OperationId } from "@/mocks/db/types";
 
 /** Persistent mock store (research R3): survives reloads so admin-created accounts can sign in. */
@@ -31,7 +32,8 @@ export function readDb(): MockDb {
         const profile = migrateProfile(parsed);
         const admin = migrateAdmin(parsed);
         const ai = migrateAi(parsed);
-        if (hub || profile || admin || ai) {
+        const permissions = migratePermissionModel(parsed);
+        if (hub || profile || admin || ai || permissions) {
           writeDb(parsed);
         }
         return parsed;

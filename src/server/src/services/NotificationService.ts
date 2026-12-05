@@ -10,7 +10,8 @@ import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
 export type NotificationError =
 	| { kind: 'not_found' }
 	| { kind: 'delivery_sent' }
-	| { kind: 'delivery_exhausted' };
+	| { kind: 'delivery_exhausted' }
+	| { kind: 'delivery_in_progress' };
 
 export class NotificationService {
 	private readonly store: NotificationStore;
@@ -35,11 +36,48 @@ export class NotificationService {
 	}
 
 	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | NotificationError> {
-		const value = await this.store.retryEmail(recipientUserId, notificationId);
-		if (!value) return { kind: 'not_found' };
-		if (value.status === 'sent') return { kind: 'delivery_sent' };
-		if (value.status === 'exhausted' || value.attemptCount >= 3) return { kind: 'delivery_exhausted' };
-		return value;
+		const item = await this.store.getOwned(recipientUserId, notificationId);
+		if (!item?.delivery) return { kind: 'not_found' };
+		if (item.delivery.status === 'sent') return { kind: 'delivery_sent' };
+		if (item.delivery.status === 'exhausted' || item.delivery.attemptCount >= 3) return { kind: 'delivery_exhausted' };
+		const attempt = await this.store.claimOwnedEmailDelivery(recipientUserId, notificationId);
+		if (!attempt) return { kind: 'delivery_in_progress' };
+		return this.dispatch(attempt);
+	}
+
+	async processPendingEmailDeliveries(limit = 100): Promise<number> {
+		const attempts = await this.store.claimPendingEmailDeliveries(limit);
+		await Promise.all(attempts.map(attempt => this.dispatch(attempt)));
+		return attempts.length;
+	}
+
+	async queueDueActivityReminders(now = new Date()): Promise<number> {
+		const windowEnd = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+		const reminders = await this.store.listDueActivityReminders(now, windowEnd);
+		return this.queueMany(reminders);
+	}
+
+	private async dispatch(attempt: import('../types/Notification.ts').ClaimedNotificationDelivery): Promise<NotificationDeliveryView> {
+		const result = this.emailClient
+			? await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message })
+			: { sent: false, error: 'External Email Service is not configured' };
+		const delivery = await this.store.finishEmailAttempt(attempt.notificationId, attempt.claimToken, result);
+		if (!delivery) throw new Error('Notification delivery claim expired before it could be completed');
+		return delivery;
+	}
+
+	async resolveNotificationTarget(recipientUserId: string, role: 'student' | 'manager', notificationId: string): Promise<{ available: boolean; href: string | null } | NotificationError> {
+		const item = await this.store.getOwned(recipientUserId, notificationId);
+		if (!item) return { kind: 'not_found' };
+		if (!item.targetType || !item.targetId) return { available: false, href: null };
+		if (!await this.store.resolveTarget(recipientUserId, item.targetType, item.targetId)) return { available: false, href: null };
+		if (['activity', 'announcement'].includes(item.targetType)) {
+			return { available: true, href: role === 'student' ? `/student/activities/${encodeURIComponent(item.targetId)}` : `/manager/activities/${encodeURIComponent(item.targetId)}` };
+		}
+		if (['registration', 'waiting_list'].includes(item.targetType) && role === 'student') {
+			return { available: true, href: `/student/activities/${encodeURIComponent(item.targetId)}` };
+		}
+		return { available: false, href: null };
 	}
 
 	async queue(input: QueueNotificationInput): Promise<boolean> {
@@ -59,6 +97,7 @@ export class NotificationService {
 		includeFollowers?: boolean;
 		requestOwnerId?: string;
 		managerUserId?: string;
+		includeManagers?: boolean;
 	}): Promise<string[]> {
 		return this.store.resolveRecipients(input);
 	}

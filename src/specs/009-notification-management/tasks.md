@@ -61,7 +61,7 @@
 
 ### Implementation for User Story 1
 
-- [ ] T021 [P] [US1] Implement batch recipient resolution for confirmed registration, waitlisted promotion, activity, follow, request ownership and authorized Manager scope in `src/server/src/services/NotificationService.ts`
+- [X] T021 [P] [US1] Implement batch recipient resolution for confirmed registration, waitlisted promotion, activity, follow, request ownership and authorized Manager scope in `src/server/src/services/NotificationService.ts`
 - [X] T022 [P] [US1] Implement idempotent notification queue creation with `Notification.eventKey` from `src/specs/009-notification-management/data-model.md` and pending email intent rows in `src/server/src/repositories/NotificationRepository.ts`
 - [X] T023 [US1] Implement notice type/message helpers for UC-17 event classes in `src/server/src/helper/notificationNotices.ts`
 - [X] T024 [US1] Integrate confirmation and waitlist-promotion notification creation at committed source boundaries in `src/server/src/services/RegistrationService.ts`
@@ -83,7 +83,7 @@
 ### Tests for User Story 2
 
 - [X] T029 [P] [US2] Add read-state and cross-recipient authorization tests in `src/server/tests/integration/notifications.test.ts`
-- [ ] T030 [P] [US2] Add inbox loading, empty, success and read-state component tests in `src/client/src/features/notifications/notification-panel.test.tsx`
+- [X] T030 [P] [US2] Add inbox loading, empty, success and read-state component tests in `src/client/src/features/notifications/notification-panel.test.tsx`
 
 ### Implementation for User Story 2
 
@@ -91,7 +91,7 @@
 - [X] T032 [US2] Implement owner-only `PATCH /notifications/{notificationId}/read` and idempotent read behavior in `src/server/src/services/NotificationService.ts`; apply `Notification.readAt` and `Notification.createdAt` rules from `src/specs/009-notification-management/data-model.md`
 - [X] T033 [US2] Add owned-notification detail/read route handling in `src/server/src/routes/NotificationRoute.ts` and `src/server/src/controllers/NotificationController.ts`
 - [X] T034 [P] [US2] Build notification list, unread/read labels and empty/loading/error states in `src/client/src/features/notifications/NotificationPanel.tsx`
-- [ ] T035 [P] [US2] Build notification detail context and stale-link unavailable state in `src/client/src/features/notifications/NotificationDetail.tsx`
+- [X] T035 [P] [US2] Build notification detail context and stale-link unavailable state in `src/client/src/features/notifications/NotificationDetail.tsx`
 - [X] T036 [US2] Add protected Notifications route and navigation entry for Student/Manager users in `src/client/src/app/(protected)/notifications/page.tsx`
 - [X] T037 [US2] Format notification timestamps for Asia/Ho_Chi_Minh with `dd/MM/yyyy` and 24-hour time in `src/client/src/features/notifications/notification-format.ts`
 
@@ -108,14 +108,14 @@
 ### Tests for User Story 3
 
 - [X] T038 [P] [US3] Add email-failure, 3-attempt retry, exhausted and already-sent delivery tests in `src/server/tests/unit/NotificationService.test.ts`
-- [ ] T039 [P] [US3] Add stale-target and cross-recipient detail integration tests in `src/server/tests/integration/notifications.test.ts`
+- [X] T039 [P] [US3] Add stale-target and cross-recipient detail integration tests in `src/server/tests/integration/notifications.test.ts`
 - [X] T040 [P] [US3] Add retry/stale-link component tests in `src/client/src/features/notifications/notification-detail.test.tsx`
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] Implement the External Email Service adapter and independent delivery intents plus 3-attempt retry state transitions for `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError` and `NotificationDelivery.sentAt` from `src/specs/009-notification-management/data-model.md` in `src/server/src/clients/EmailClient.ts` and `src/server/src/services/NotificationService.ts`
+- [X] T041 [US3] Implement the External Email Service adapter and independent delivery intents plus 3-attempt retry state transitions for `NotificationDelivery.status`, `NotificationDelivery.attemptCount`, `NotificationDelivery.lastError` and `NotificationDelivery.sentAt` from `src/specs/009-notification-management/data-model.md` in `src/server/src/clients/EmailClient.ts` and `src/server/src/services/NotificationService.ts`
 - [X] T042 [US3] Implement owner-only `POST /notifications/{notificationId}/delivery/retry` without creating duplicate `Notification` or `NotificationDelivery` rows in `src/server/src/repositories/NotificationRepository.ts`
-- [ ] T043 [US3] Implement safe stale-target resolution for `Notification.targetType` and `Notification.targetId` in `src/server/src/services/NotificationService.ts`
+- [X] T043 [US3] Implement safe stale-target resolution for `Notification.targetType` and `Notification.targetId` in `src/server/src/services/NotificationService.ts`
 - [X] T044 [P] [US3] Add retry action and user-readable delivery-failure state in `src/client/src/features/notifications/NotificationDetail.tsx`
 - [X] T045 [P] [US3] Add retry MSW success/failure handlers in `src/client/src/mocks/handlers/notifications.ts`
 
@@ -127,12 +127,12 @@
 
 **Purpose**: Contract, accessibility, database, security and end-to-end validation
 
-- [ ] T046 [P] Add notification feature unit tests for owner isolation, empty state and duplicate handling in `src/server/tests/unit/NotificationService.test.ts` and `src/client/src/features/notifications/notification-panel.test.tsx`
+- [X] T046 [P] Add notification feature unit tests for owner isolation, empty state and duplicate handling in `src/server/tests/unit/NotificationService.test.ts` and `src/client/src/features/notifications/notification-panel.test.tsx`
 - [X] T048 [P] Update `src/db/README.md` and migration run documentation with migration 008 and shared-database announcement requirements
-- [ ] T049 [P] Add OpenAPI contract tests for list, unread count, read and retry operations in `src/server/tests/integration/notifications.test.ts`
-- [ ] T050 [P] Regenerate client API types and verify mock/real service parity in `src/client/src/features/notifications/` and `src/client/src/mocks/handlers/notifications.ts`
-- [ ] T051 Run `npm run test`, `npx eslint .` and `npm run build` in `src/client/`
-- [ ] T054 [P] Add and run a 1,000-recipient notification-wave integration test covering recipient isolation and the 95% in-app delivery success criterion in `src/server/tests/integration/notifications.test.ts`
+- [X] T049 [P] Add OpenAPI contract tests for list, unread count, read and retry operations in `src/server/tests/integration/notifications.test.ts`
+- [X] T050 [P] Regenerate client API types and verify mock/real service parity in `src/client/src/features/notifications/` and `src/client/src/mocks/handlers/notifications.ts`
+- [X] T051 Run `npm run test`, `npx eslint .` and `npm run build` in `src/client/`
+- [X] T054 [P] Add and run a 1,000-recipient notification-wave integration test covering recipient isolation and the 95% in-app delivery success criterion in `src/server/tests/integration/notifications.test.ts`
 
 ---
 
@@ -230,3 +230,17 @@ T045 Retry MSW handlers
 - [US1]/[US2]/[US3] labels appear only in user-story phases
 - `data-model.md` constrained fields are cited in their implementing tasks
 - All tasks include exact file paths
+- Final validation completed on 2026-12-05: client suite 985/985 passed; server suite 671 passed, 4 database-dependent tests skipped; client lint and production build passed. Focused notification suites passed (server 16/16, client 13/13). The public discovery integration fixture now injects its discovery store, and the client discovery tests preserve stale-response protection without passing a jsdom AbortSignal to Node fetch.
+
+## Phase 7: Convergence
+
+**Purpose**: Close remaining implementation gaps found by comparing the current code with the feature specification, plan, and constitution.
+
+- [X] T055 Enforce authenticated Student/Manager authorization and deny Administrator access on all notification routes; add role-boundary coverage in `src/server/src/routes/NotificationRoute.ts`, `src/server/src/app.ts` and `src/server/tests/integration/notifications.test.ts` per Constitution IV, FR-004, FR-005 (contradicts, CRITICAL)
+- [X] T056 Scope notification MSW list, unread-count, read and retry handlers to the authenticated recipient and test cross-recipient denial in `src/client/src/mocks/handlers/notifications.ts` and `src/client/src/mocks/handlers/notifications.test.ts` per Constitution VIII, FR-003 (contradicts, CRITICAL)
+- [X] T057 Dispatch initial email attempts for newly queued delivery intents and provide independent processing/retry for pending or retrying rows without changing committed source or inbox state in `src/server/src/services/NotificationService.ts`, `src/server/src/repositories/NotificationRepository.ts`, `src/server/src/clients/EmailClient.ts` and server tests per FR-009–FR-011, US1/AC1 (missing, HIGH)
+- [X] T058 Add an OpenAPI-first owner-authorized target-resolution operation and connect notification detail navigation to authorized activity/status context with a safe stale/unavailable state in `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/server/src/routes/NotificationRoute.ts`, `src/server/src/controllers/NotificationController.ts`, `src/server/src/services/NotificationService.ts`, `src/server/src/repositories/NotificationRepository.ts` and `src/client/src/features/notifications/NotificationDetail.tsx` per FR-007, FR-013, SC-004, US2/AC2, US3/AC3 (partial, HIGH)
+- [X] T059 Implement an invokable, idempotent three-day activity reminder producer for confirmed registrants, using the Vietnam-time 72-hour window and a stable recipient event key, in `src/server/src/services/NotificationService.ts`, `src/server/src/repositories/NotificationRepository.ts`, `src/server/src/jobs/notificationReminders.ts` and server tests per FR-002, SC-001, US1/AC2 (missing, HIGH)
+- [X] T060 Persist and expose the latest email attempt timestamp through a forward-only migration, OpenAPI schema, generated client type and delivery-state tests in `src/db/migrations/009_notification_attempt_timestamp.sql`, `docs/api/openapi.yaml`, `docs/api/openapi-changes.md`, `src/server/src/repositories/NotificationRepository.ts`, `src/server/src/types/Notification.ts` and `src/server/tests/` per FR-016 (partial, HIGH)
+- [X] T061 Make delivery-attempt claiming atomic so concurrent retries cannot dispatch duplicate emails or lose attempt counts; cover concurrent retry behavior in `src/server/src/repositories/NotificationRepository.ts`, `src/server/src/services/NotificationService.ts` and `src/server/tests/unit/NotificationService.test.ts` per FR-015, SC-005 (partial, HIGH)
+- [X] T062 Add an inbox error-state test that verifies the user-readable failure and retry recovery in `src/client/src/features/notifications/notification-panel.test.tsx` per Constitution V, FR-017 (partial, CRITICAL)

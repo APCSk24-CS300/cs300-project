@@ -49,6 +49,17 @@ export class NotificationController {
 		void res.status(response.statusCode).json(response.get());
 	});
 
+	target = (req: Request, res: Response): Promise<void> => guarded(res, 'target', async () => {
+		const role = res.locals.notificationRole as 'student' | 'manager';
+		const result = await this.service.resolveNotificationTarget(userId(res), role, String(req.params.notificationId));
+		if ('kind' in result) {
+			const response = generate404Response('This notification does not exist');
+			return void res.status(response.statusCode).json(response.get());
+		}
+		const response = generate200Response(result);
+		void res.status(response.statusCode).json(response.get());
+	});
+
 	retry = (req: Request, res: Response): Promise<void> => guarded(res, 'retry', async () => {
 		const result = await this.service.retryEmail(userId(res), String(req.params.notificationId));
 		if ('kind' in result) {
@@ -59,11 +70,11 @@ export class NotificationController {
 			const response = new ServiceResponse();
 			response.success = false;
 			response.statusCode = 409;
-			response.payload = {
-				message: result.kind === 'delivery_sent'
-					? 'Email delivery is already sent'
-					: 'Email delivery retry limit has been reached'
-			};
+			response.payload = { message: result.kind === 'delivery_sent'
+				? 'Email delivery is already sent'
+				: result.kind === 'delivery_in_progress'
+					? 'Email delivery is already in progress'
+					: 'Email delivery retry limit has been reached' };
 			return void res.status(response.statusCode).json(response.get());
 		}
 		const response = generate200Response(result);

@@ -150,6 +150,7 @@ import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
 import type { NotificationStore } from './types/Notification.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
+import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
 
@@ -256,7 +257,7 @@ export function createApp(options: AppOptions = {}) {
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
 	const notificationController = new NotificationController(
-		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool))
+		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool), new ExternalEmailClient())
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
@@ -329,7 +330,7 @@ export function createApp(options: AppOptions = {}) {
 	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
 	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
 	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
-	app.use('/api/v1/notifications', createNotificationRoute(notificationController));
+	app.use('/api/v1/notifications', createNotificationRoute(notificationController, identityStore));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

@@ -3,11 +3,15 @@ import type {
 	NotificationView,
 	NotificationPage,
 	NotificationDeliveryView,
+	ClaimedNotificationDelivery,
 	QueueNotificationInput
 } from '../../src/types/Notification.ts';
 
 export class NotificationFakeStore implements NotificationStore {
 	items: NotificationView[] = [];
+	dueReminderInputs: QueueNotificationInput[] = [];
+	missingTargets = new Set<string>();
+	private readonly activeClaims = new Set<string>();
 
 	async resolveRecipients(input: {
 		activityId?: string;
@@ -16,6 +20,7 @@ export class NotificationFakeStore implements NotificationStore {
 		includeFollowers?: boolean;
 		requestOwnerId?: string;
 		managerUserId?: string;
+		includeManagers?: boolean;
 	}): Promise<string[]> {
 		const result = new Set<string>();
 		if (input.requestOwnerId) result.add(input.requestOwnerId);
@@ -24,19 +29,25 @@ export class NotificationFakeStore implements NotificationStore {
 	}
 
 	async resolveTarget(recipientUserId: string, _targetType: import('../../src/types/Notification.ts').NotificationTargetType, targetId: string): Promise<boolean> {
-		return this.items.some(item =>
+		return !this.missingTargets.has(targetId) && this.items.some(item =>
 			item.recipientUserId === recipientUserId &&
 			(item.targetId === targetId || item.activityId === targetId)
 		);
 	}
 
-	async markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null> {
-		const item = this.items.find(value => value.notificationId === notificationId);
-		if (!item?.delivery) return null;
-		item.delivery.status = 'sent';
-		item.delivery.sentAt = new Date().toISOString();
+	private claim(item: NotificationView): ClaimedNotificationDelivery | null {
+		if (!item.delivery || item.delivery.status === 'sent' || item.delivery.status === 'exhausted' || item.delivery.attemptCount >= 3 || this.activeClaims.has(item.notificationId)) return null;
+		const claimToken = `claim-${item.notificationId}-${item.delivery.attemptCount + 1}`;
+		this.activeClaims.add(item.notificationId);
+		item.delivery.status = 'retrying';
+		item.delivery.attemptCount += 1;
+		item.delivery.lastAttemptAt = new Date().toISOString();
 		item.delivery.lastError = null;
-		return item.delivery;
+		return {
+			deliveryId: item.delivery.deliveryId, notificationId: item.notificationId,
+			recipientUserId: item.recipientUserId, message: item.message,
+			attemptCount: item.delivery.attemptCount, claimToken
+		};
 	}
 
 	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
@@ -55,6 +66,10 @@ export class NotificationFakeStore implements NotificationStore {
 		return this.items.filter(item => item.recipientUserId === recipientUserId && item.readAt === null).length;
 	}
 
+	async getOwned(recipientUserId: string, notificationId: string): Promise<NotificationView | null> {
+		return this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId) ?? null;
+	}
+
 	async markRead(recipientUserId: string, notificationId: string): Promise<NotificationView | null> {
 		const item = this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId);
 		if (!item) return null;
@@ -62,18 +77,32 @@ export class NotificationFakeStore implements NotificationStore {
 		return item;
 	}
 
-	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null> {
+	async claimOwnedEmailDelivery(recipientUserId: string, notificationId: string): Promise<ClaimedNotificationDelivery | null> {
 		const item = this.items.find(value => value.recipientUserId === recipientUserId && value.notificationId === notificationId);
-		if (!item?.delivery) return null;
-		if (item.delivery.status === 'sent') return item.delivery;
-		item.delivery.attemptCount += 1;
-		if (item.delivery.attemptCount >= 3) {
-			item.delivery.status = 'exhausted';
-			item.delivery.lastError = 'External email retry limit reached';
-		} else {
-			item.delivery.status = 'retrying';
-			item.delivery.lastError = null;
+		return item ? this.claim(item) : null;
+	}
+
+	async claimPendingEmailDeliveries(limit: number): Promise<ClaimedNotificationDelivery[]> {
+		const claimed: ClaimedNotificationDelivery[] = [];
+		for (const item of this.items) {
+			if (claimed.length >= limit) break;
+			const result = this.claim(item);
+			if (result) claimed.push(result);
 		}
+		return claimed;
+	}
+
+	async listDueActivityReminders(_now: Date, _windowEnd: Date): Promise<QueueNotificationInput[]> {
+		return this.dueReminderInputs;
+	}
+
+	async finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null> {
+		const item = this.items.find(value => value.notificationId === notificationId);
+		if (!item?.delivery || !this.activeClaims.has(notificationId) || claimToken !== `claim-${notificationId}-${item.delivery.attemptCount}`) return null;
+		this.activeClaims.delete(notificationId);
+		item.delivery.status = result.sent ? 'sent' : item.delivery.attemptCount >= 3 ? 'exhausted' : 'retrying';
+		item.delivery.lastError = result.sent ? null : result.error ?? 'External Email Service failed';
+		item.delivery.sentAt = result.sent ? new Date().toISOString() : null;
 		return item.delivery;
 	}
 
@@ -99,7 +128,8 @@ export class NotificationFakeStore implements NotificationStore {
 				status: 'pending',
 				attemptCount: 0,
 				lastError: null,
-				sentAt: null
+				sentAt: null,
+				lastAttemptAt: null
 			}
 		});
 		return true;

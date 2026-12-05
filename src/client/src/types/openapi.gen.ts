@@ -1649,6 +1649,26 @@ export interface paths {
         patch: operations["markNotificationRead"];
         trace?: never;
     };
+    "/notifications/{notificationId}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an owned notification target
+         * @description UC-17. Returns a safe application path only when the authenticated Student or Activity Manager may open the target; stale or unauthorized targets return available false with no path.
+         */
+        get: operations["resolveNotificationTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{notificationId}/delivery/retry": {
         parameters: {
             query?: never;
@@ -2594,6 +2614,8 @@ export interface components {
             lastError?: string | null;
             /** Format: date-time */
             sentAt?: string | null;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
         };
         Notification: {
             notificationId: string;
@@ -2627,6 +2649,13 @@ export interface components {
             success: boolean;
             data: {
                 unreadCount: number;
+            };
+        };
+        NotificationTargetResponse: {
+            success: boolean;
+            data: {
+                available: boolean;
+                href: string | null;
             };
         };
         NotificationDeliveryResponse: {
@@ -6907,6 +6936,33 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resolveNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Target resolution completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTargetResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -6932,6 +6988,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /** @description Delivery is already sent or has reached the retry limit. */
             409: {

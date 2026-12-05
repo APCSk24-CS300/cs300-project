@@ -104,7 +104,8 @@ test('email delivery exhausts after three retry attempts', async () => {
 	await service.retryEmail('STUDENT-1', '1');
 	await service.retryEmail('STUDENT-1', '1');
 	const exhausted = await service.retryEmail('STUDENT-1', '1');
-	assert.deepEqual(exhausted, { kind: 'delivery_exhausted' });
+	assert.equal('kind' in exhausted ? exhausted.kind : exhausted.status, 'exhausted');
+	assert.equal('kind' in exhausted ? 0 : exhausted.attemptCount, 3);
 });
 
 test('request and participation verification events queue for the intended actor', async () => {
@@ -142,5 +143,48 @@ test('queueMany deduplicates repeated recipient and event pairs before persisten
 		message: 'Activity changed'
 	};
 	assert.equal(await service.queueMany([notification, notification]), 1);
+	assert.equal(store.items.length, 1);
+});
+
+test('pending email intents are dispatched independently and retain attempt audit data', async () => {
+	const store = new NotificationFakeStore();
+	await store.queue({ recipientUserId: 'STUDENT-1', eventKey: 'activity_changed:ACT-1:STUDENT-1', activityId: 'ACT-1', targetType: 'activity', targetId: 'ACT-1', type: 'activity_changed', message: 'Activity changed' });
+	let sent = 0;
+	const service = new NotificationService(store, { send: async () => { sent++; return { sent: true }; } });
+	assert.equal(await service.processPendingEmailDeliveries(), 1);
+	assert.equal(sent, 1);
+	assert.equal(store.items[0]?.delivery?.status, 'sent');
+	assert.equal(store.items[0]?.delivery?.attemptCount, 1);
+	assert.ok(store.items[0]?.delivery?.lastAttemptAt);
+	assert.equal(await service.processPendingEmailDeliveries(), 0);
+});
+
+test('concurrent manual retries claim one delivery attempt and send only one email', async () => {
+	const store = new NotificationFakeStore();
+	await store.queue({ recipientUserId: 'STUDENT-1', eventKey: 'activity_changed:ACT-1:STUDENT-1', activityId: 'ACT-1', targetType: 'activity', targetId: 'ACT-1', type: 'activity_changed', message: 'Activity changed' });
+	let sendCount = 0;
+	let release!: () => void;
+	const waiting = new Promise<void>(resolve => { release = resolve; });
+	const service = new NotificationService(store, { send: async () => { sendCount++; await waiting; return { sent: true }; } });
+	const first = service.retryEmail('STUDENT-1', '1');
+	while (sendCount === 0) await new Promise(resolve => setTimeout(resolve, 0));
+	assert.deepEqual(await service.retryEmail('STUDENT-1', '1'), { kind: 'delivery_in_progress' });
+	release();
+	const completed = await first;
+	assert.equal('kind' in completed, false);
+	assert.equal(sendCount, 1);
+	assert.equal(store.items[0]?.delivery?.attemptCount, 1);
+});
+
+test('three-day reminder event keys deduplicate repeated sweeps', async () => {
+	const store = new NotificationFakeStore();
+	store.dueReminderInputs = [{
+		recipientUserId: 'STUDENT-1', eventKey: 'activity_reminder:ACT-1:STUDENT-1', activityId: 'ACT-1',
+		targetType: 'activity', targetId: 'ACT-1', type: 'activity_reminder', message: 'Reminder: Activity starts within 72 hours.'
+	}];
+	const service = new NotificationService(store);
+	const now = new Date('2026-12-05T00:00:00.000Z');
+	assert.equal(await service.queueDueActivityReminders(now), 1);
+	assert.equal(await service.queueDueActivityReminders(now), 0);
 	assert.equal(store.items.length, 1);
 });

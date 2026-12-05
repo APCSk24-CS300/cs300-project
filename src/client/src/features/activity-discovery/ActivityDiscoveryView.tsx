@@ -28,9 +28,9 @@ export function ActivityDiscoveryView(){
  const [pending,setPending]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail}|null>(null); const [busyId,setBusyId]=useState<string|null>(null);
  const [sessionIds,setSessionIds]=useState<string[]>([]);
  const [criteria,setCriteria]=useState<{value:string;label:string}[]>([]);
- useEffect(()=>{const controller=new AbortController();
-   void listActivities(active,controller.signal).then(data=>{if(controller.signal.aborted)return;setItems(data);setCriteria(current=>Array.from(new Map([...current,...data.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));setFieldErrors({});setStatus('ready');}).catch(error=>{if(controller.signal.aborted)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?'Your session has expired. Please sign in again.':'Activities could not be loaded.');}});
-   return()=>controller.abort();
+ useEffect(()=>{let activeRequest=true;
+   void listActivities(active).then(data=>{if(!activeRequest)return;setItems(data);setCriteria(current=>Array.from(new Map([...current,...data.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));setFieldErrors({});setStatus('ready');}).catch(error=>{if(!activeRequest)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?'Your session has expired. Please sign in again.':'Activities could not be loaded.');}});
+   return()=>{activeRequest=false;};
  },[active,revision]);
  const change=(key:keyof DiscoveryFilters,value:string)=>setDraft(current=>({...current,[key]:value||undefined}));
  const submit=(event:FormEvent)=>{event.preventDefault();setStatus('loading');setActive({...draft});};

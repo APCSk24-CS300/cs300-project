@@ -4,6 +4,7 @@ import type {
 	NotificationView,
 	NotificationPage,
 	NotificationDeliveryView,
+	ClaimedNotificationDelivery,
 	QueueNotificationInput,
 	NotificationTargetType
 } from '../types/Notification.ts';
@@ -28,6 +29,7 @@ interface NotificationRow {
 	attempt_count: number | null;
 	last_error: string | null;
 	sent_at: Date | null;
+	last_attempt_at: Date | null;
 }
 
 function view(row: NotificationRow): NotificationView {
@@ -39,7 +41,8 @@ function view(row: NotificationRow): NotificationView {
 			status: row.delivery_status!,
 			attemptCount: row.attempt_count ?? 0,
 			lastError: row.last_error,
-			sentAt: row.sent_at?.toISOString() ?? null
+			sentAt: row.sent_at?.toISOString() ?? null,
+			lastAttemptAt: row.last_attempt_at?.toISOString() ?? null
 		}
 		: null;
 	return {
@@ -64,7 +67,7 @@ const SELECT_NOTIFICATIONS = `
 	       n.announcement_id::text, n.appeal_id::text, n.event_key, n.target_type, n.target_id,
 	       n.type, n.message, n.created_at, n.read_at,
 	       d.delivery_id::text AS delivery_id, d.notification_id::text AS delivery_notification_id,
-	       d.channel, d.status AS delivery_status, d.attempt_count, d.last_error, d.sent_at
+	       d.channel, d.status AS delivery_status, d.attempt_count, d.last_error, d.sent_at, d.last_attempt_at
 	FROM "Notification" n
 	LEFT JOIN "NotificationDelivery" d ON d.notification_id=n.notification_id AND d.channel='email'`;
 
@@ -105,6 +108,14 @@ export class NotificationRepository implements NotificationStore {
 		return Number(rows[0]?.count ?? 0);
 	}
 
+	async getOwned(recipientUserId: string, notificationId: string): Promise<NotificationView | null> {
+		const { rows } = await this.pool.query<NotificationRow>(
+			`${SELECT_NOTIFICATIONS} WHERE n.recipient_user_id=$1 AND n.notification_id=$2::bigint`,
+			[recipientUserId, notificationId]
+		);
+		return rows[0] ? view(rows[0]) : null;
+	}
+
 	async markRead(recipientUserId: string, notificationId: string): Promise<NotificationView | null> {
 		await this.pool.query(
 			`UPDATE "Notification" SET read_at=COALESCE(read_at, CURRENT_TIMESTAMP)
@@ -118,37 +129,96 @@ export class NotificationRepository implements NotificationStore {
 		return rows[0] ? view(rows[0]) : null;
 	}
 
-	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null> {
-		const { rows } = await this.pool.query<NotificationRow>(
-			`${SELECT_NOTIFICATIONS} WHERE n.recipient_user_id=$1 AND n.notification_id=$2::bigint`,
+	async claimOwnedEmailDelivery(recipientUserId: string, notificationId: string): Promise<ClaimedNotificationDelivery | null> {
+		const { rows } = await this.pool.query<ClaimedNotificationDelivery>(
+			`UPDATE "NotificationDelivery" d
+			 SET status='retrying', attempt_count=d.attempt_count+1, last_attempt_at=CURRENT_TIMESTAMP,
+			     claim_token=gen_random_uuid()::text, claimed_until=CURRENT_TIMESTAMP + INTERVAL '2 minutes', last_error=NULL
+			 FROM "Notification" n
+			 WHERE d.notification_id=n.notification_id AND n.recipient_user_id=$1
+			   AND d.notification_id=$2::bigint AND d.channel='email'
+			   AND d.status IN ('pending','retrying') AND d.attempt_count<3
+			   AND (d.claimed_until IS NULL OR d.claimed_until<=CURRENT_TIMESTAMP)
+			 RETURNING d.delivery_id::text AS "deliveryId", d.notification_id::text AS "notificationId",
+			           n.recipient_user_id AS "recipientUserId", n.message, d.attempt_count AS "attemptCount", d.claim_token AS "claimToken"`,
 			[recipientUserId, notificationId]
 		);
-		if (!rows[0]?.delivery_id) return null;
-		const delivery = view(rows[0]).delivery!;
-		if (delivery.status === 'sent') return delivery;
-		if (delivery.attemptCount >= 3) return delivery;
-		const nextAttempt = delivery.attemptCount + 1;
-		const nextStatus = nextAttempt >= 3 ? 'exhausted' : 'retrying';
-		const nextError = nextAttempt >= 3 ? 'External email retry limit reached' : null;
-		const { rows: updated } = await this.pool.query<{
+		return rows[0] ?? null;
+	}
+
+	async claimPendingEmailDeliveries(limit: number): Promise<ClaimedNotificationDelivery[]> {
+		await this.pool.query(
+			`UPDATE "NotificationDelivery" SET status='exhausted',
+			 last_error=COALESCE(NULLIF(last_error,''),'Final email attempt lease expired'), claim_token=NULL, claimed_until=NULL
+			 WHERE status='retrying' AND attempt_count>=3 AND claimed_until<=CURRENT_TIMESTAMP`
+		);
+		const { rows } = await this.pool.query<ClaimedNotificationDelivery>(
+			`WITH candidates AS (
+				 SELECT d.delivery_id FROM "NotificationDelivery" d
+				 WHERE d.channel='email' AND d.status IN ('pending','retrying') AND d.attempt_count<3
+				   AND (d.claimed_until IS NULL OR d.claimed_until<=CURRENT_TIMESTAMP)
+				 ORDER BY d.delivery_id LIMIT $1 FOR UPDATE SKIP LOCKED
+			 )
+			 UPDATE "NotificationDelivery" d
+			 SET status='retrying', attempt_count=d.attempt_count+1, last_attempt_at=CURRENT_TIMESTAMP,
+			     claim_token=gen_random_uuid()::text, claimed_until=CURRENT_TIMESTAMP + INTERVAL '2 minutes', last_error=NULL
+			 FROM candidates c, "Notification" n
+			 WHERE d.delivery_id=c.delivery_id AND n.notification_id=d.notification_id
+			 RETURNING d.delivery_id::text AS "deliveryId", d.notification_id::text AS "notificationId",
+			           n.recipient_user_id AS "recipientUserId", n.message, d.attempt_count AS "attemptCount", d.claim_token AS "claimToken"`,
+			[Math.max(1, Math.min(500, limit))]
+		);
+		return rows;
+	}
+
+	async listDueActivityReminders(now: Date, windowEnd: Date): Promise<QueueNotificationInput[]> {
+		const { rows } = await this.pool.query<{
+			activity_id: string; recipient_user_id: string; title: string
+		}>(
+			`SELECT DISTINCT a.activity_id, r.user_id AS recipient_user_id, a.title
+			 FROM "Registration" r
+			 JOIN "Activity" a ON a.activity_id=r.activity_id
+			 JOIN LATERAL (SELECT min(s.starts_at) AS starts_at FROM "ActivitySchedule" s WHERE s.activity_id=a.activity_id) first_session ON true
+			 WHERE r.status='confirmed' AND a.status IN ('published','ongoing')
+			   AND first_session.starts_at > $1 AND first_session.starts_at <= $2
+			   AND NOT EXISTS (
+				 SELECT 1 FROM "Notification" n
+				 WHERE n.recipient_user_id=r.user_id
+				   AND n.event_key='activity_reminder:' || a.activity_id || ':' || r.user_id
+			   )
+			 ORDER BY a.activity_id, r.user_id`,
+			[now, windowEnd]
+		);
+		return rows.map(row => ({
+			recipientUserId: row.recipient_user_id,
+			eventKey: `activity_reminder:${row.activity_id}:${row.recipient_user_id}`,
+			activityId: row.activity_id,
+			targetType: 'activity',
+			targetId: row.activity_id,
+			type: 'activity_reminder',
+			message: `Reminder: ${row.title} starts within 72 hours.`
+		}));
+	}
+
+	async finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null> {
+		const { rows } = await this.pool.query<{
 			delivery_id: string; notification_id: string; channel: 'email'; status: NotificationDeliveryView['status'];
-			attempt_count: number; last_error: string | null; sent_at: Date | null
+			attempt_count: number; last_error: string | null; sent_at: Date | null; last_attempt_at: Date | null
 		}>(
 			`UPDATE "NotificationDelivery"
-			 SET status=$2, attempt_count=$3, last_error=$4
-			 WHERE notification_id=$1::bigint AND channel='email'
-			 RETURNING delivery_id::text, notification_id::text, channel, status, attempt_count, last_error, sent_at`,
-			[notificationId, nextStatus, nextAttempt, nextError]
+			 SET status=CASE WHEN $3::boolean THEN 'sent' WHEN attempt_count>=3 THEN 'exhausted' ELSE 'retrying' END,
+			     sent_at=CASE WHEN $3::boolean THEN CURRENT_TIMESTAMP ELSE NULL END,
+			     last_error=CASE WHEN $3::boolean THEN NULL ELSE COALESCE(NULLIF($4,''),'External Email Service failed') END,
+			     claim_token=NULL, claimed_until=NULL
+			 WHERE notification_id=$1::bigint AND channel='email' AND claim_token=$2
+			 RETURNING delivery_id::text, notification_id::text, channel, status, attempt_count, last_error, sent_at, last_attempt_at`,
+			[notificationId, claimToken, result.sent, result.error ?? null]
 		);
-		const row = updated[0];
+		const row = rows[0];
 		return row ? {
-			deliveryId: row.delivery_id,
-			notificationId: row.notification_id,
-			channel: row.channel,
-			status: row.status,
-			attemptCount: row.attempt_count,
-			lastError: row.last_error,
-			sentAt: row.sent_at?.toISOString() ?? null
+			deliveryId: row.delivery_id, notificationId: row.notification_id, channel: row.channel,
+			status: row.status, attemptCount: row.attempt_count, lastError: row.last_error,
+			sentAt: row.sent_at?.toISOString() ?? null, lastAttemptAt: row.last_attempt_at?.toISOString() ?? null
 		} : null;
 	}
 
@@ -207,31 +277,29 @@ export class NotificationRepository implements NotificationStore {
 		includeFollowers?: boolean;
 		requestOwnerId?: string;
 		managerUserId?: string;
+		includeManagers?: boolean;
 	}): Promise<string[]> {
-		const users = new Set<string>();
-		if (input.requestOwnerId) users.add(input.requestOwnerId);
-		if (input.managerUserId) users.add(input.managerUserId);
-		if (input.activityId) {
-			const statuses: string[] = [];
-			if (input.includeConfirmed) statuses.push('confirmed');
-			if (input.includeWaitlisted) statuses.push('waitlisted');
-			if (statuses.length > 0) {
-				const { rows } = await this.pool.query<{ user_id: string }>(
-					`SELECT user_id FROM "Registration"
-					 WHERE activity_id=$1 AND status = ANY($2::text[])`,
-					[input.activityId, statuses]
-				);
-				rows.forEach(row => users.add(row.user_id));
-			}
-			if (input.includeFollowers) {
-				const { rows } = await this.pool.query<{ user_id: string }>(
-					`SELECT user_id FROM "ActivityFollow" WHERE activity_id=$1`,
-					[input.activityId]
-				);
-				rows.forEach(row => users.add(row.user_id));
-			}
-		}
-		return [...users];
+		const statuses = [
+			...(input.includeConfirmed ? ['confirmed'] : []),
+			...(input.includeWaitlisted ? ['waitlisted'] : [])
+		];
+		const { rows } = await this.pool.query<{ user_id: string }>(
+			`SELECT DISTINCT recipients.user_id FROM (
+				 SELECT r.user_id FROM "Registration" r
+				 WHERE r.activity_id=$1 AND r.status = ANY($2::text[])
+				 UNION ALL
+				 SELECT f.user_id FROM "ActivityFollow" f WHERE f.activity_id=$1 AND $3::boolean
+				 UNION ALL
+				 SELECT am.user_id FROM "ActivityManage" am WHERE am.activity_id=$1 AND $4::boolean
+				 UNION ALL
+				 SELECT u.user_id FROM "User" u WHERE u.user_id=$5 AND u.is_active IS DISTINCT FROM FALSE
+				 UNION ALL
+				 SELECT m.user_id FROM "Manager" m JOIN "User" u ON u.user_id=m.user_id
+				 WHERE m.user_id=$6 AND u.is_active IS DISTINCT FROM FALSE
+			) recipients WHERE recipients.user_id IS NOT NULL`,
+			[input.activityId ?? '', statuses, Boolean(input.includeFollowers), Boolean(input.includeManagers), input.requestOwnerId ?? null, input.managerUserId ?? null]
+		);
+		return rows.map(row => row.user_id);
 	}
 
 	async resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean> {
@@ -241,9 +309,24 @@ export class NotificationRepository implements NotificationStore {
 				return (await this.pool.query<{ exists: boolean }>(
 					`SELECT EXISTS(
 						SELECT 1 FROM "Activity" a
-						WHERE a.activity_id=$1 AND a.status IN ('published','ongoing','completed','cancelled')
+						WHERE a.activity_id=$1
+						  AND (a.status IN ('published','ongoing','completed') OR
+						       (a.status='cancelled' AND EXISTS (
+							 SELECT 1 FROM "AuditLog" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish'
+						       )))
+						  AND (
+							EXISTS (SELECT 1 FROM "ActivityManage" am WHERE am.activity_id=a.activity_id AND am.user_id=$2)
+							OR EXISTS (
+								SELECT 1 FROM "Student" s WHERE s.user_id=$2
+								  AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id=a.activity_id)
+								       OR EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id=a.activity_id AND e.faculty_id=s.faculty_id))
+								  AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id=a.activity_id)
+								       OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id=a.activity_id
+								         AND y.enrollment_year=(to_jsonb(s)->>'enrollment_year')::int))
+							)
+						  )
 					) AS exists`,
-					[targetId]
+					[targetId, recipientUserId]
 				)).rows[0]?.exists ?? false;
 			case 'registration':
 			case 'waiting_list':
@@ -251,8 +334,9 @@ export class NotificationRepository implements NotificationStore {
 					`SELECT EXISTS(
 						SELECT 1 FROM "Registration" r
 						WHERE r.activity_id=$1 AND r.user_id=$2
+						  AND ($3 <> 'waiting_list' OR r.status IN ('waitlisted','confirmed'))
 					) AS exists`,
-					[targetId, recipientUserId]
+					[targetId, recipientUserId, targetType]
 				)).rows[0]?.exists ?? false;
 			case 'request':
 			case 'appeal':
@@ -279,28 +363,4 @@ export class NotificationRepository implements NotificationStore {
 		}
 	}
 
-	async markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null> {
-		const { rows } = await this.pool.query<{
-			delivery_id: string; notification_id: string; channel: 'email';
-			status: NotificationDeliveryView['status']; attempt_count: number;
-			last_error: string | null; sent_at: Date | null
-		}>(
-			`UPDATE "NotificationDelivery"
-			 SET status='sent', sent_at=CURRENT_TIMESTAMP, last_error=NULL
-			 WHERE notification_id=$1::bigint AND channel='email'
-			 RETURNING delivery_id::text, notification_id::text, channel, status,
-			           attempt_count, last_error, sent_at`,
-			[notificationId]
-		);
-		const row = rows[0];
-		return row ? {
-			deliveryId: row.delivery_id,
-			notificationId: row.notification_id,
-			channel: row.channel,
-			status: row.status,
-			attemptCount: row.attempt_count,
-			lastError: row.last_error,
-			sentAt: row.sent_at?.toISOString() ?? null
-		} : null;
-	}
 }

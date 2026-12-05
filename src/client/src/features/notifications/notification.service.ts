@@ -7,6 +7,8 @@ interface Envelope<T> {
 	data: T;
 }
 
+export interface NotificationTargetResolution { available: boolean; href: string | null }
+
 export const notificationService = {
 	async list(page = 1, limit = 20, unreadOnly = false): Promise<NotificationPage> {
 		const params = new URLSearchParams({ page: String(page), limit: String(limit), unreadOnly: String(unreadOnly) });
@@ -22,6 +24,12 @@ export const notificationService = {
 		return unwrap(await api.patch<Envelope<NotificationItem>>(
 			`/notifications/${encodeURIComponent(notificationId)}/read`,
 			{}
+		));
+	},
+
+	async resolveTarget(notificationId: string): Promise<NotificationTargetResolution> {
+		return unwrap(await api.get<Envelope<NotificationTargetResolution>>(
+			`/notifications/${encodeURIComponent(notificationId)}/target`
 		));
 	},
 

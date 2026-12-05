@@ -8,6 +8,7 @@ export interface NotificationDelivery {
 	attemptCount: number;
 	lastError: string | null;
 	sentAt: string | null;
+	lastAttemptAt: string | null;
 }
 
 export interface NotificationItem {

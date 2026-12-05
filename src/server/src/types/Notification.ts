@@ -17,6 +17,16 @@ export interface NotificationDeliveryView {
 	attemptCount: number;
 	lastError: string | null;
 	sentAt: string | null;
+	lastAttemptAt: string | null;
+}
+
+export interface ClaimedNotificationDelivery {
+	deliveryId: string;
+	notificationId: string;
+	recipientUserId: string;
+	message: string;
+	attemptCount: number;
+	claimToken: string;
 }
 
 export interface NotificationView {
@@ -57,9 +67,13 @@ export interface QueueNotificationInput {
 
 export interface NotificationStore {
 	list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage>;
+	getOwned(recipientUserId: string, notificationId: string): Promise<NotificationView | null>;
 	unreadCount(recipientUserId: string): Promise<number>;
 	markRead(recipientUserId: string, notificationId: string): Promise<NotificationView | null>;
-	retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | null>;
+	claimOwnedEmailDelivery(recipientUserId: string, notificationId: string): Promise<ClaimedNotificationDelivery | null>;
+	claimPendingEmailDeliveries(limit: number): Promise<ClaimedNotificationDelivery[]>;
+	finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null>;
+	listDueActivityReminders(now: Date, windowEnd: Date): Promise<QueueNotificationInput[]>;
 	queue(input: QueueNotificationInput): Promise<boolean>;
 	queueMany(inputs: QueueNotificationInput[]): Promise<number>;
 	resolveRecipients(input: {
@@ -69,7 +83,7 @@ export interface NotificationStore {
 		includeFollowers?: boolean;
 		requestOwnerId?: string;
 		managerUserId?: string;
+		includeManagers?: boolean;
 	}): Promise<string[]>;
 	resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean>;
-	markDeliverySent(notificationId: string): Promise<NotificationDeliveryView | null>;
 }

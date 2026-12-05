@@ -1,7 +1,11 @@
 import type { Pool } from 'pg';
 
-/** Filters for an activity search. `facultyId` comes from the verified identity, never from the model. */
+/**
+ * Filters for an activity search. `userId` and `facultyId` come from the verified identity, never from the model.
+ * Activities the user already holds a live registration for (pending, confirmed or waitlisted) are left out.
+ */
 export interface ActivitySearch {
+	userId: string,
 	facultyId: string | null,
 	query: string | null,
 	category: string | null,
@@ -66,10 +70,14 @@ export class AiToolViewsRepository implements ToolDataStore {
 			        (registration_opens_at IS NULL OR registration_opens_at <= now())
 			        AND (registration_closes_at IS NULL OR registration_closes_at > now())
 			        AND (seats_left IS NULL OR seats_left > 0)))
+			   AND NOT EXISTS (
+			        SELECT 1 FROM ai_my_registration_v m
+			        WHERE m.user_id = $6 AND m.activity_id = ai_activity_public_v.activity_id
+			          AND m.status IN ('pending_approval', 'confirmed', 'waitlisted'))
 			 ORDER BY registration_closes_at NULLS LAST, title
 			 LIMIT $5`,
 			[s.facultyId, s.query ? likePattern(s.query) : null, s.category ? likePattern(s.category) : null,
-			 s.openOnly, s.limit]);
+			 s.openOnly, s.limit, s.userId]);
 		return rows;
 	}
 

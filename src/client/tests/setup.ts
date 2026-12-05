@@ -12,6 +12,23 @@ import {
   resetMockNavigation,
 } from "./navigation-mock";
 
+// Node 26 exposes a process-global localStorage that can shadow jsdom's storage on window.
+// Supply per-window Storage objects when that leaves them unavailable in Vitest.
+if (typeof window !== "undefined" && !window.localStorage) {
+  const createStorage = (): Storage => {
+    const values = new Map<string, string>();
+    return {
+      get length() { return values.size; },
+      clear: () => values.clear(),
+      getItem: (key) => values.get(String(key)) ?? null,
+      key: (index) => [...values.keys()][index] ?? null,
+      removeItem: (key) => { values.delete(String(key)); },
+      setItem: (key, value) => { values.set(String(key), String(value)); },
+    };
+  };
+  Object.defineProperty(window, "localStorage", { configurable: true, value: createStorage() });
+  Object.defineProperty(window, "sessionStorage", { configurable: true, value: createStorage() });
+}
 // jsdom replaces FormData/File/Blob with its own classes, which Node's fetch (used by MSW in tests)
 // cannot serialize: a multipart body arrives as "[object FormData]". Use the Node realm's classes so
 // avatar uploads reach the MSW handlers as real multipart, as in the browser (plan 006 step 4).
@@ -40,6 +57,7 @@ beforeEach(() => {
   if (typeof window === "undefined") return;
   resetMockDb();
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  window.sessionStorage.clear();
   document.cookie = `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0`;
   resetMockNavigation();
 });
@@ -209,3 +227,4 @@ if (typeof Element !== "undefined") {
 }
 
 configure({ asyncUtilTimeout: 4000 });
+

@@ -25,13 +25,18 @@ export function PageHeader({ title, description, actions, backHref, backLabel = 
           </Link>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-heading sm:text-[32px]">{title}</h1>
-          {description ? <p className="mt-1.5 text-[15px] leading-relaxed text-text-muted">{description}</p> : null}
-        </div>
-        {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
+      {/* Actions sit on the description line (or the title line when there is no description), centred on it. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-heading sm:text-[32px]">{title}</h1>
+        {actions && !description ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
       </div>
+      {description ? (
+        <div className="-mt-1.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[15px] leading-relaxed text-text-muted">{description}</p>
+          {/* Negative margin: a tall button stays centred on the line without pushing the description down. */}
+          {actions ? <div className="flex flex-wrap items-center gap-3 sm:-my-2">{actions}</div> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

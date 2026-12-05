@@ -10,10 +10,33 @@ export type ChatTurnDTO = {
   signature?: string;
 };
 
+/** How one confirmed registration went; sent back so the assistant can follow up. */
+export type RegistrationActionResultDTO = {
+  activity_id: string;
+  title: string;
+  outcome: "confirmed" | "pending_approval" | "waitlisted" | "failed";
+  reason?: string;
+};
+
+export type ActionResultDTO = { kind: "registration"; results: RegistrationActionResultDTO[] };
+
 /** Body of POST /ai/chat. */
 export type ChatRequestDTO = {
   message: string;
   history?: ChatTurnDTO[];
+  action_result?: ActionResultDTO;
+};
+
+/** One activity the answer names. Times are ISO 8601 UTC. */
+export type ChatActivityDTO = {
+  activity_id: string;
+  title: string;
+  category: string;
+  organization: string;
+  seats_left: number | null;
+  registration_closes_at: string | null;
+  starts_at: string | null;
+  location: string | null;
 };
 
 /** `payload.data` of a 200 answer. `signature` is not sent by the BE yet (contract R6). */
@@ -22,4 +45,7 @@ export type ChatReplyDTO = {
   blocked: boolean;
   request_id?: string;
   signature?: string;
+  activities?: ChatActivityDTO[];
+  /** Registrations the assistant proposes; nothing is registered until the student confirms. */
+  proposal?: { kind: "registration"; activities: ChatActivityDTO[] } | null;
 };

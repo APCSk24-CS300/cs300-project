@@ -1,8 +1,14 @@
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, type ComponentProps } from "react";
 import { NavItemIcon } from "@/components/icons/NavIcons";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
+import { participationDevelopmentLanguage, participationLocale } from "@/features/participation-shared/locale";
+import { historyMessages } from "@/features/student-participation/messages";
+import { countMessages } from "@/features/non-activity-scores/messages";
+import { scoreMessages } from "@/features/student-training-scores/messages";
 
 type SideNavProps = {
   items: NavItem[];
@@ -12,6 +18,18 @@ type SideNavProps = {
 
 function isCurrent(item: NavItem, currentPath: string): boolean {
   return currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+}
+
+function ParticipationLink({ icon, href, messages, ...props }: Omit<ComponentProps<typeof Link>, "href"> & {
+  href: string;
+  icon: React.ReactNode;
+  messages: Record<"vi" | "en", { title: string }>;
+}) {
+  const language = participationDevelopmentLanguage(useSearchParams().get("lang"));
+  const locale = participationLocale(language);
+  return <Link {...props} href={locale === "en" ? `${href}?lang=en` : href}>
+    {icon}<span lang={locale}>{messages[locale].title}</span>
+  </Link>;
 }
 
 /**
@@ -40,22 +58,28 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
           );
         }
         const current = isCurrent(item, currentPath);
+        const linkProps = {
+          href: item.href,
+          onClick: onNavigate,
+          "aria-current": current ? "page" as const : undefined,
+          className: cn(
+            "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] font-semibold transition-colors",
+            current ? "bg-primary text-on-primary shadow-xs" : "text-heading hover:bg-surface-muted hover:text-primary",
+          ),
+        };
+        const icon = <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />;
+        const messages = item.ucId === "UC-23" ? historyMessages
+          : item.ucId === "UC-22" ? countMessages
+          : item.ucId === "UC-24" ? scoreMessages : undefined;
+        const link = <Link {...linkProps}>
+          {icon}
+          {messages ? <span lang="vi">{messages.vi.title}</span> : <span>{item.label}</span>}
+        </Link>;
         return (
           <li key={item.id}>
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={current ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] font-semibold transition-colors",
-                current
-                  ? "bg-primary text-on-primary shadow-xs"
-                  : "text-heading hover:bg-surface-muted hover:text-primary",
-              )}
-            >
-              <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />
-              <span>{item.label}</span>
-            </Link>
+            {messages && process.env.NODE_ENV === "development"
+              ? <Suspense fallback={link}><ParticipationLink {...linkProps} icon={icon} messages={messages} /></Suspense>
+              : link}
           </li>
         );
       })}

@@ -71,19 +71,28 @@ describe("toHistoryDTO / toChatRequestDTO", () => {
   });
 
   it("leaves refused exchanges out", () => {
-    const history = [user("1", "write python"), bot("2", "Sorry", true), user("3", "points?"), bot("4", "Join activities.")];
+    const history = [user("1", "write python"), bot("2", "Sorry", true, "s2"), user("3", "points?"), bot("4", "Join activities.", false, "s4")];
     expect(toHistoryDTO(history)).toEqual([
       { role: "user", text: "points?" },
-      { role: "assistant", text: "Join activities." },
+      { role: "assistant", text: "Join activities.", signature: "s4" },
+    ]);
+  });
+
+  it("leaves out assistant turns without a signature, which the BE would reject", () => {
+    const history = [user("1", "clubs?"), bot("2", "Two clubs."), user("3", "points?"), bot("4", "Join activities.", false, "s4")];
+    expect(toHistoryDTO(history)).toEqual([
+      { role: "user", text: "clubs?" },
+      { role: "user", text: "points?" },
+      { role: "assistant", text: "Join activities.", signature: "s4" },
     ]);
   });
 
   it("keeps only the newest 20 turns", () => {
-    const history = Array.from({ length: 30 }, (_, i) => (i % 2 === 0 ? user(`${i}`, `q${i}`) : bot(`${i}`, `a${i}`)));
+    const history = Array.from({ length: 30 }, (_, i) => (i % 2 === 0 ? user(`${i}`, `q${i}`) : bot(`${i}`, `a${i}`, false, `s${i}`)));
     const turns = toHistoryDTO(history);
     expect(turns).toHaveLength(20);
     expect(turns[0]).toEqual({ role: "user", text: "q10" });
-    expect(turns.at(-1)).toEqual({ role: "assistant", text: "a29" });
+    expect(turns.at(-1)).toEqual({ role: "assistant", text: "a29", signature: "s29" });
   });
 });
 

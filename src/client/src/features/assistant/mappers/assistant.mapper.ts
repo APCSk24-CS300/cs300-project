@@ -77,6 +77,7 @@ export function toActionResultDTO(outcomes: readonly RegistrationOutcome[]): Act
 /**
  * The conversation as the BE expects it (the server keeps no chats, so every request carries it).
  * Refused exchanges are left out: the refusal adds nothing and the question was not in scope.
+ * Unsigned assistant turns are left out too, since the BE would reject them.
  * Only the newest turns that fit the BE limit are sent.
  */
 export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
@@ -89,8 +90,10 @@ export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
       continue;
     }
     if (message.role === "assistant") {
-      if (message.blocked) continue;
-      turns.push({ role: "assistant", text: message.text, ...(message.signature ? { signature: message.signature } : {}) });
+      // The BE rejects an assistant turn without its signature (contract R6), for example one saved before
+      // replies were signed: leave it out rather than fail every follow-up of the conversation.
+      if (message.blocked || !message.signature) continue;
+      turns.push({ role: "assistant", text: message.text, signature: message.signature });
     } else {
       turns.push({ role: "user", text: message.text });
     }

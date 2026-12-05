@@ -192,7 +192,8 @@ async function chat({ request }: Info, { db, user }: AuthContext): Promise<Respo
     return hubFail(503, "AI assistant is temporarily unavailable, please try again later", undefined, { "Retry-After": "30" });
   }
   const { message, action_result } = body as { message: string; action_result?: ActionResultBody };
-  return hubOk({ ...answerFor(message.trim(), action_result), request_id: crypto.randomUUID() }, 200);
+  // Like the BE, every 200 carries a signature for the client to send back with the turn (not checked here).
+  return hubOk({ ...answerFor(message.trim(), action_result), request_id: crypto.randomUUID(), signature: "mock-signature" }, 200);
 }
 
 export const aiHandlers = [

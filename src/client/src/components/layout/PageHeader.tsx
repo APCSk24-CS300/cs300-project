@@ -35,6 +35,13 @@ export function PageHeader({ title, description, actions, backHref, backLabel = 
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
       </div>
+      {description ? (
+        <div className="-mt-1.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[15px] leading-relaxed text-text-muted">{description}</p>
+          {/* Negative margin: a tall button stays centred on the line without pushing the description down. */}
+          {actions ? <div className="flex flex-wrap items-center gap-3 sm:-my-2">{actions}</div> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

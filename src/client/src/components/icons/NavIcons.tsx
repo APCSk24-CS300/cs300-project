@@ -95,8 +95,9 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
     case "assistant":
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M10 2.5v2m0 11v2M4.7 4.7l1.4 1.4m7.8 7.8 1.4 1.4M2.5 10h2m11 0h2M4.7 15.3l1.4-1.4m7.8-7.8 1.4-1.4" />
-          <circle cx="10" cy="10" r="2.75" />
+          {/* Sparkles: the usual mark for an AI feature. */}
+          <path strokeLinejoin="round" d="M8.5 4.5c.6 3.6 2.4 5.4 6.5 6.5-4.1 1.1-5.9 2.9-6.5 6.5-.6-3.6-2.4-5.4-6.5-6.5 4.1-1.1 5.9-2.9 6.5-6.5Z" />
+          <path strokeLinejoin="round" d="M15 2c.3 1.3.9 2 2.5 2.5-1.6.5-2.2 1.2-2.5 2.5-.3-1.3-.9-2-2.5-2.5 1.6-.5 2.2-1.2 2.5-2.5Z" />
         </svg>
       );
     case "services":

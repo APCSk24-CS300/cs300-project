@@ -3406,7 +3406,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AiChatResponse'
         '400':
-          description: Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`.
+          description: Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`.
           content:
             application/json:
               schema:
@@ -3421,6 +3421,12 @@ paths:
                 $ref: '#/components/schemas/AiServiceError'
         '405':
           description: 'Only POST is allowed (`Allow: POST` header).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '413':
+          description: The body is over 16 KB.
           content:
             application/json:
               schema:
@@ -6734,7 +6740,7 @@ components:
           maxLength: 2000
         signature:
           type: string
-          description: Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet.
+          description: Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`.
     AiChatRequest:
       type: object
       required:
@@ -6767,6 +6773,9 @@ components:
           type: string
           format: uuid
           description: Id of the usage log row, for support.
+        signature:
+          type: string
+          description: Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6).
     AiChatResponse:
       type: object
       required:

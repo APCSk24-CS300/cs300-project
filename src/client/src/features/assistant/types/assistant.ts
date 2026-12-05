@@ -8,7 +8,27 @@ export type ChatMessage =
       /** The safety filter refused the question; `text` is the fixed refusal. */
       blocked: boolean;
       signature: string | null;
+      /** Activities the answer names, shown in the checklist under it. */
+      activities?: AssistantActivity[];
+      /** Registrations proposed for the student to confirm (UC-10 through the assistant); they start ticked. */
+      proposal?: AssistantActivity[];
+      /** What happened when the student registered from this answer's checklist, kept so it shows again later. */
+      outcomes?: RegistrationOutcome[];
+      /** The student closed this answer's proposal with "Not now". */
+      dismissed?: boolean;
     };
+
+/** An activity named in an answer. Comes from the BE's lookup rows, never from the model's text. */
+export interface AssistantActivity {
+  id: string;
+  title: string;
+  category: string;
+  organization: string;
+  seatsLeft: number | null;
+  registrationClosesAt: Date | null;
+  startsAt: Date | null;
+  location: string | null;
+}
 
 /** The assistant's answer to one question. */
 export interface AssistantReply {
@@ -16,6 +36,16 @@ export interface AssistantReply {
   blocked: boolean;
   requestId: string | null;
   signature: string | null;
+  activities: AssistantActivity[];
+  proposal: AssistantActivity[] | null;
+}
+
+/** What happened to one confirmed registration, sent with the next question. */
+export interface RegistrationOutcome {
+  activityId: string;
+  title: string;
+  outcome: "confirmed" | "pending_approval" | "waitlisted" | "failed";
+  reason?: string;
 }
 
 /** Limits enforced by the BE (`validatePromptRequest`); the client stays inside them. */

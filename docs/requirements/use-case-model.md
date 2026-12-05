@@ -118,10 +118,9 @@ systemBoundary "myHCMUS — Activity, Attendance, and Training-Score Management"
   UC19("UC-19: Publish activity announcements")
   UC20("UC-20: View activity statistics and reports")
   UC21("UC-21: Manage participation records")
-  UC22("UC-22: Manage training-score results")
+  UC22("UC-22: Manage non-activity training scores")
   UC23("UC-23: View participation history")
   UC24("UC-24: View training scores")
-  UC33("UC-33: Manage non-activity training scores")
 end
 Student -- UC23
 Student -- UC24
@@ -130,7 +129,7 @@ Manager -- UC19
 Manager -- UC20
 Manager -- UC21
 Manager -- UC22
-Manager -- UC33
+
 ```
 
 Managing training scores must honor the authorization and verification rules described in the Vision Document.
@@ -189,7 +188,7 @@ Admin -- UC31
 | UC-19 | Publish activity announcements | Activity Management | Activity Manager |
 | UC-20 | View activity statistics and reports | Activity Management | Activity Manager |
 | UC-21 | Manage participation records | Participation and Training-Score Management | Activity Manager |
-| UC-22 | Manage training-score results | Participation and Training-Score Management | Activity Manager |
+| UC-22 | Manage non-activity training scores | Participation and Training-Score Management | Authorized Student Affairs Office Manager |
 | UC-23 | View participation history | Participation and Training-Score Management | Student |
 | UC-24 | View training scores | Participation and Training-Score Management | Student |
 | UC-25 | Submit activity recognition request | Requests System | Student |
@@ -200,7 +199,7 @@ Admin -- UC31
 | UC-30 | Configure criteria and categories | System Administration / NFR-SCA-INT-04 | University Administrator |
 | UC-31 | View system reports | System Administration | University Administrator |
 | UC-32 | View personalized homepage | Homepage and Overview | All users (one assigned role per account) |
-| UC-33 | Manage non-activity training scores | Participation and Training-Score Management | Authorized Student Affairs Office Manager |
+
 
 ### Coverage of the 13 feature groups
 
@@ -211,7 +210,7 @@ Admin -- UC31
 | 3. Activity Discovery | UC-04, UC-05 |
 | 4. Activity Registration Management | UC-10–UC-14 |
 | 5. Activity Management | UC-18–UC-20 |
-| 6. Participation and Training-Score Management | UC-21–UC-24, UC-33 |
+| 6. Participation and Training-Score Management | UC-21–UC-24 |
 | 7. Calendar Management | UC-15, UC-16 |
 | 8. Notification Management | UC-17 |
 | 9. Requests System | UC-25–UC-28 |

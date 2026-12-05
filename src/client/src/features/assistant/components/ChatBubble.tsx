@@ -10,10 +10,12 @@ type ChatBubbleProps = {
   blocked?: boolean;
   /** A question that failed to send. */
   notSent?: boolean;
+  /** Shown under the bubble, e.g. the activity cards of an answer. */
+  footer?: ReactNode;
 };
 
 /** One message. User messages sit on the right in the primary colour; the assistant's on the left. */
-export function ChatBubble({ role, children, blocked = false, notSent = false }: ChatBubbleProps) {
+export function ChatBubble({ role, children, blocked = false, notSent = false, footer }: ChatBubbleProps) {
   const isUser = role === "user";
   return (
     <li className={cn("flex animate-fade-up flex-col gap-1", isUser ? "items-end" : "items-start")}>
@@ -29,6 +31,7 @@ export function ChatBubble({ role, children, blocked = false, notSent = false }:
       </div>
       {blocked ? <Badge tone="warning" withDot>{ASSISTANT_CONTENT.blockedLabel}</Badge> : null}
       {notSent ? <Badge tone="neutral" withDot>{ASSISTANT_CONTENT.notSentLabel}</Badge> : null}
+      {footer}
     </li>
   );
 }

@@ -43,6 +43,13 @@ function toTime(parts: DateParts): string {
   return `${Number(parts.hour)}:${parts.minute}`;
 }
 
+export function formatVietnamDateTime(instant: Date, locale: string): string {
+  if (Number.isNaN(instant.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: LANDING_TIME_ZONE,
+  }).format(instant);
+}
+
 export function formatActivityTime(start: Date, end: Date): string {
   const startParts = getParts(start);
   const endParts = getParts(end);

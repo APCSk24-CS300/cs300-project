@@ -107,6 +107,14 @@ import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
 import type { ActivityPublicStore, ManagerActivityStore, ManagerLookupStore } from './types/ManagerActivity.ts';
+import { AttendanceService } from './services/AttendanceService.ts';
+import { ParticipationReviewService } from './services/ParticipationReviewService.ts';
+import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
+import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
+import { createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
+import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
+import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
+import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
 import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
 import { ManagerActivityService } from './services/ManagerActivityService.ts';
 import { ManagerActivityController } from './controllers/ManagerActivityController.ts';
@@ -184,9 +192,16 @@ const PROMPT_WINDOW_MS = 60_000;
 /** Builds the Express app without starting it, so tests can start it on any port. */
 export function createApp(options: AppOptions = {}) {
 	const app = express();
+	if (!options.quiet) app.use(morgan('dev'));
+	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
+	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
+	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits);
+	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
+	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
+	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
+	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
-	if (!options.quiet) app.use(morgan('dev'));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
@@ -217,7 +232,6 @@ export function createApp(options: AppOptions = {}) {
 		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
     );
 
-	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
 	const adminConfigRepository = options.adminConfigStore ? null : new AdminConfigRepository(DbConnection.pool);

@@ -66,6 +66,9 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
 | `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+| `009_function7_previews.sql` | extends the import resource discriminator and provisions student-owned read permissions |
+| `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
+| `011_function7_verification.sql` | adds nullable participation invalidation metadata |
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 

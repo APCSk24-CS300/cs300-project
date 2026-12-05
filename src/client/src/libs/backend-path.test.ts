@@ -27,6 +27,21 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
+  it("allows only canonical attendance-preview, roster, and review shapes", () => {
+    const preview = "manager/attendance-previews/4f1c2a3b-0000-4000-8000-123456789abc";
+    expect(isAllowedBackendPath(preview)).toBe(true);
+    expect(isAllowedBackendPath(`${preview}/confirm`)).toBe(true);
+    expect(isAllowedBackendPath(`${preview}/export`)).toBe(false);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/sessions/1/attendance/previews")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/sessions/x/attendance")).toBe(false);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review/verify")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review/admin")).toBe(false);
+    expect(isAllowedBackendPath("manager/non-activity-scores/criteria")).toBe(true);
+    expect(isAllowedBackendPath("participation/me/1")).toBe(true);
+    expect(isAllowedBackendPath("training-scores/me/criteria/1/contributions")).toBe(true);
+  });
+
   it("keeps the student activity id apart from the landing operation (D-025)", () => {
     expect(isActivityIdSegment("ACT001")).toBe(true);
     expect(isActivityIdSegment("SEED-ACT-COMPLETED")).toBe(true);

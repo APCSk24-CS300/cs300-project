@@ -18,6 +18,7 @@ const FORWARD_RESPONSE_HEADERS = [
   "content-length",
   "etag",
   "location",
+  "content-language",
   "allow",
   "retry-after",
   "www-authenticate",

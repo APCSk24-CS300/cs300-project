@@ -4,6 +4,360 @@
  */
 
 export interface paths {
+    "/manager/activities/{activityId}/participation-review/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification. */
+        post: operations["verifyActivityParticipation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-review/verifications/{verificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID. */
+        get: operations["getActivityVerificationReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance. */
+        get: operations["exportActivityParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/faculties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009, FR-018. Requires score.submit and active explicit Student Affairs faculty assignment. */
+        get: operations["listNonActivityScoreFaculties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009, FR-018. Requires score.submit and assignment to the selected faculty. */
+        get: operations["listNonActivityScoreSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. */
+        get: operations["listNonActivityScoreCriteria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. */
+        post: operations["createNonActivityScorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-score-previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. */
+        get: operations["getNonActivityScorePreview"];
+        put?: never;
+        post?: never;
+        /** @description UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. */
+        delete: operations["cancelNonActivityScorePreview"];
+        options?: never;
+        head?: never;
+        /** @description UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. */
+        patch: operations["repairNonActivityScorePreview"];
+        trace?: never;
+    };
+    "/manager/non-activity-score-previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. */
+        post: operations["confirmNonActivityScorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participation/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Sort by completion and registration ID descending. */
+        get: operations["listOwnParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participation/me/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Unknown and unowned records return 404. */
+        get: operations["getOwnParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-23/24, FR-015–016, FR-018, FR-020. Requires active student and either participation.read_own or score.read_own. */
+        get: operations["listOwnTrainingScoreSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. */
+        get: operations["getOwnTrainingScores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/criteria/{criterionId}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. */
+        get: operations["listOwnScoreContributions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/sessions/{sessionId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID. */
+        get: operations["getAttendanceRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/sessions/{sessionId}/attendance/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState. */
+        post: operations["createAttendancePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-21, FR-002, FR-020. Creator-owned preview. */
+        get: operations["getAttendancePreview"];
+        put?: never;
+        post?: never;
+        /** @description UC-21, FR-002, FR-019. Cancel without attendance writes. */
+        delete: operations["cancelAttendancePreview"];
+        options?: never;
+        head?: never;
+        /** @description UC-21, FR-002, FR-019. Repair or exclude rows and advance revision. */
+        patch: operations["repairAttendancePreview"];
+        trace?: never;
+    };
+    "/manager/attendance-previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt. */
+        post: operations["confirmAttendancePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers. */
+        get: operations["getParticipationReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -1593,6 +1947,368 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Function7FacultyRef: {
+            facultyId: string;
+            name: string;
+        };
+        Function7SemesterRef: {
+            semesterId: string;
+            academicYear: string;
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+        };
+        Function7ActivityRef: {
+            activityId: string;
+            title: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            scoringSemesterId: string | null;
+        };
+        VerifyRequest: {
+            reason?: string;
+        };
+        VerifyReceipt: {
+            activityId: string;
+            verificationId: string;
+            /** Format: date-time */
+            deadlineAt: string;
+            /** Format: date-time */
+            verifiedAt: string;
+            late: boolean;
+            processedCount: number;
+            awardedCount: number;
+            requalifiedCount: number;
+            alreadyCreditedCount: number;
+            results: {
+                items: {
+                    registrationId: string;
+                    participationId: string;
+                    /** @enum {string} */
+                    creditOutcome: "awarded" | "already_credited" | "requalified";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+            auditRef?: string;
+        };
+        PolicyChoice: {
+            criterionId: string;
+            code: string;
+            label: string;
+            policyVersionId: string;
+            pointsPerOccurrence: string;
+            minimumOccurrenceCount?: number;
+            maximumOccurrenceCount?: number;
+        };
+        CountProposal: {
+            facultyId: string;
+            semesterId: string;
+            rows: {
+                studentNumber: string;
+                criterionId: string;
+                occurrenceCount: number;
+            }[];
+        };
+        CountPreviewRow: {
+            rowId: string;
+            rowNumbers: number[];
+            /** @enum {string} */
+            disposition: "ready" | "unchanged" | "invalid" | "duplicate_group" | "conflict" | "excluded";
+            issues: {
+                /** @enum {string} */
+                severity: "error" | "warning";
+                code: string;
+                field?: string;
+                message: string;
+            }[];
+            studentNumber: string | null;
+            criterionId: string | null;
+            currentCount: number | null;
+            submittedCount: number | null;
+            pointsPerOccurrence: string | null;
+            signedScoreChange: string | null;
+            /** @enum {string|null} */
+            direction: "increase" | "unchanged" | "reduction" | null;
+            requiresReductionConfirmation: boolean;
+            duplicateRowNumbers: number[];
+        };
+        CountPreview: {
+            previewId: string;
+            revision: string;
+            /** @enum {string} */
+            state: "review" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            facultyId: string;
+            semesterId: string;
+            rows: {
+                items: components["schemas"]["CountPreviewRow"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+            counts: {
+                input: number;
+                effective: number;
+                ready: number;
+                unchanged: number;
+                invalid: number;
+                duplicate: number;
+                conflicting: number;
+            };
+        };
+        CountRepair: {
+            edits?: {
+                rowId: string;
+                studentNumber: string;
+                criterionId: string;
+                occurrenceCount: number;
+            }[];
+            excludeRowIds?: string[];
+        };
+        ConfirmCountPreview: {
+            rowIds: string[];
+            reductionConfirmations: string[];
+            reason: string;
+        };
+        CountReceipt: {
+            previewId: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            resultRows: {
+                rowId: string;
+                /** @enum {string} */
+                outcome: "applied" | "unchanged";
+                beforeCount: number;
+                afterCount: number;
+                signedScoreChange: string;
+            }[];
+            auditRef?: string;
+        };
+        ParticipationHistoryItem: {
+            registrationId: string;
+            activity: components["schemas"]["Function7ActivityRef"];
+            semesterIds: string[];
+            /** @enum {string|null} */
+            outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
+            corrected: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            integrityIssue: string | null;
+            dependencyCode?: string;
+        };
+        ParticipationHistoryDetail: {
+            registrationId: string;
+            activity: components["schemas"]["Function7ActivityRef"];
+            semesterIds: string[];
+            /** @enum {string|null} */
+            outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
+            corrected: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            integrityIssue: string | null;
+            dependencyCode?: string;
+            attendance: {
+                countedSessions: number | null;
+                minimumAttendedSessions: number | null;
+            };
+            dependencyExplanation?: string;
+        };
+        CriterionSummary: {
+            criterionId: string;
+            code: string;
+            label: string;
+            cap: string | null;
+            subtotal: string | null;
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+        };
+        SemesterScoreView: {
+            semester: components["schemas"]["Function7SemesterRef"];
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+            total: string | null;
+            blockers: string[];
+            integrityIssues: {
+                code: string;
+                issueRef: string;
+            }[];
+            criteria: {
+                items: components["schemas"]["CriterionSummary"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ScoreContribution: {
+            contributionId: string;
+            /** @enum {string} */
+            sourceType: "activity_participation" | "recognition" | "non_activity";
+            sourceRef: string;
+            /** Format: date-time */
+            occurredAt: string;
+            amount: string;
+            policyVersionId: string;
+            appliedAdjustments: {
+                adjustmentId: string;
+                /** Format: date-time */
+                appliedAt: string;
+                signedChange: string;
+            }[];
+            occurrenceChange?: {
+                beforeCount: number;
+                afterCount: number;
+            };
+        };
+        ContributionView: {
+            semesterId: string;
+            criterionId: string;
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+            blockers: string[];
+            integrityIssues: {
+                code: string;
+                issueRef: string;
+            }[];
+            contributions: {
+                items: components["schemas"]["ScoreContribution"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        AttendanceRoster: {
+            activityId: string;
+            sessionId: string;
+            activityState: string;
+            /** @enum {string} */
+            evidenceStatus: "supported" | "unavailable";
+            blockers: string[];
+            roster: {
+                items: {
+                    registrationId: string;
+                    studentNumber: string;
+                    studentName: string;
+                    /** @enum {string} */
+                    registrationState: "confirmed";
+                    /** @enum {string} */
+                    attendanceState: "attended" | "absent" | "no_information";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        AttendanceProposal: {
+            /** @enum {string} */
+            intent: "record" | "correct";
+            rows: {
+                registrationId: string;
+                /** @enum {string} */
+                attendanceState: "attended" | "absent";
+            }[];
+        };
+        AttendanceRepair: {
+            edits?: {
+                rowId: string;
+                registrationId?: string;
+                studentNumber?: string;
+                /** @enum {string} */
+                attendanceState: "attended" | "absent";
+            }[];
+            excludeRowIds?: string[];
+        };
+        AttendancePreview: {
+            previewId: string;
+            revision: string;
+            /** @enum {string} */
+            state: "review" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            intent: "record" | "correct";
+            counts: {
+                input: number;
+                effective: number;
+                ready: number;
+                unchanged: number;
+                invalid: number;
+                duplicate: number;
+                conflicting: number;
+            };
+            rows: {
+                items: {
+                    rowId: string;
+                    rowNumbers: number[];
+                    /** @enum {string} */
+                    disposition: "ready" | "unchanged" | "invalid" | "duplicate_group" | "conflict" | "excluded";
+                    issues: {
+                        /** @enum {string} */
+                        severity: "error" | "warning";
+                        code: string;
+                        message: string;
+                        field?: string;
+                    }[];
+                    registrationId?: string;
+                    /** @enum {string} */
+                    currentState?: "attended" | "absent" | "no_information";
+                    /** @enum {string} */
+                    proposedState?: "attended" | "absent";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ConfirmAttendancePreview: {
+            rowIds: string[];
+            reason?: string;
+        };
+        AttendanceReceipt: {
+            previewId: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            resultRows: {
+                rowId: string;
+                /** @enum {string} */
+                outcome: "applied" | "unchanged";
+                /** @enum {string} */
+                resultingAttendanceState: "attended" | "absent";
+            }[];
+            auditRef?: string;
+        };
+        ParticipationReview: {
+            activityId: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            /** Format: date-time */
+            serverTime: string;
+            revision: string;
+            /** @enum {string|null} */
+            status: "pending_verification" | "overdue" | "verified" | null;
+            blockers: string[];
+            counts: {
+                confirmed: number;
+                eligible: number;
+                outstanding: number;
+                verified: number;
+                unavailable: number;
+            };
+            candidates: {
+                items: {
+                    registrationId: string;
+                    studentNumber: string;
+                    studentName: string;
+                    eligibleAttendedCount: number;
+                    minimumAttendedCount: number;
+                    /** @enum {string|null} */
+                    currentOutcome: "pending_verification" | "overdue" | null;
+                    /** @enum {string|null} */
+                    existingCredit: "none" | "valid" | "integrity_exception" | null;
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
         /** @enum {string} */
         UserRole: "student" | "manager" | "administrator";
         /** @enum {string} */
@@ -2978,6 +3694,125 @@ export interface components {
         };
     };
     responses: {
+        /** @description VALIDATION_FAILED or UNSUPPORTED_FILE. */
+        Function7Error400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description UNAUTHENTICATED. */
+        Function7Error401: {
+            headers: {
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description FORBIDDEN, ACCOUNT_DISABLED or PASSWORD_CHANGE_REQUIRED. */
+        Function7Error403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description NOT_FOUND for unknown or inaccessible scoped resources. */
+        Function7Error404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description METHOD_NOT_ALLOWED. */
+        Function7Error405: {
+            headers: {
+                Allow: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description INVALID_STATE, STALE_PREVIEW, IMPORT_EXPIRED, ALREADY_CONFIRMED, ATTENDANCE_EVIDENCE_UNAVAILABLE, SCORING_CONFIGURATION_REQUIRED or DATA_INTEGRITY_VIOLATION. */
+        Function7Error409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description PRECONDITION_FAILED. Reload the current revision. */
+        Function7Error412: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error413: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error415: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error422: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description PRECONDITION_REQUIRED. Submit the reviewed ETag in If-Match. */
+        Function7Error428: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Authentication is required or the access token is invalid. */
         Unauthorized: {
             headers: {
@@ -3100,6 +3935,978 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verifyActivityParticipation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["VerifyReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getActivityVerificationReceipt: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["VerifyReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    exportActivityParticipation: {
+        parameters: {
+            query: {
+                kind: "attendance" | "participation";
+                sessionId?: string;
+                language?: "vi" | "en";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped PDF attachment */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    "Content-Disposition": string;
+                    "Content-Language": "vi" | "en";
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreFaculties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7FacultyRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreSemesters: {
+        parameters: {
+            query: {
+                facultyId: string;
+                academicYear?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7SemesterRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreCriteria: {
+        parameters: {
+            query: {
+                facultyId: string;
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["PolicyChoice"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountProposal"];
+                "multipart/form-data": {
+                    facultyId: string;
+                    semesterId: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            201: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getNonActivityScorePreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            /** @enum {string} */
+                            status: "cancelled";
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountRepair"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmCountPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnParticipation: {
+        parameters: {
+            query?: {
+                semesterId?: string;
+                activityId?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["ParticipationHistoryItem"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnParticipation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ParticipationHistoryDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnTrainingScoreSemesters: {
+        parameters: {
+            query?: {
+                academicYear?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7SemesterRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnTrainingScores: {
+        parameters: {
+            query: {
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["SemesterScoreView"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnScoreContributions: {
+        parameters: {
+            query: {
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ContributionView"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceRoster: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                attendanceState?: "attended" | "absent" | "no_information";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendanceRoster"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createAttendancePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceProposal"];
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    intent: "record" | "correct";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendancePreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            /** @enum {string} */
+                            status: "cancelled";
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceRepair"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAttendancePreview"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendanceReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getParticipationReview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ParticipationReview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
     getCurrentUserContext: {
         parameters: {
             query?: never;

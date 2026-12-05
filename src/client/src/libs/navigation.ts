@@ -25,6 +25,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "activities", label: "Activities", href: "/student/activities", status: "available", ucId: "UC-04" },
     { id: "drs", label: "DRS Management", href: "/student/drs", status: "coming-soon", ucId: "UC-24" },
     { id: "registrations", label: "My Registrations", href: "/student/registrations", status: "available", ucId: "UC-12" },
+    { id: "participation-history", label: "Participation History", href: "/student/participation-history", status: "available", ucId: "UC-23" },
     { id: "calendar", label: "Calendar", href: "/student/calendar", status: "coming-soon", ucId: "UC-15" },
     { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
@@ -34,7 +35,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
     { id: "activities", label: "Activity Management", href: "/manager/activities", status: "available", ucId: "UC-18" },
     { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "available", ucId: "UC-14" },
-    { id: "attendance", label: "Attendance and Results", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
+    { id: "attendance", label: "Attendance and Results", href: "/manager/attendance-result", status: "available", ucId: "UC-21" },
     { id: "appeals", label: "Appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
     { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
@@ -58,6 +59,22 @@ export function getDashboardPath(role?: RoleCode | null): string {
     return "/login";
   }
   return NAVIGATION[role].find((item) => item.id === "dashboard")?.href ?? "/login";
+}
+
+export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
+  const items = NAVIGATION[role];
+  if (!mockMode) return items;
+  if (role === "student" && permissions.includes("score.read_own")) {
+    return items.map(item => item.ucId === "UC-24" ? {
+      ...item, label: "My Training Scores", href: "/student/training-scores", status: "available",
+    } : item);
+  }
+  if (role !== "manager" || !permissions.includes("score.submit")) return items;
+  const insertAt = items.findIndex(item => item.ucId === "UC-21") + 1;
+  return [...items.slice(0, insertAt), {
+    id: "non-activity-training-scores", label: "Non-Activity Training Scores",
+    href: "/manager/non-activity-training-scores", status: "available", ucId: "UC-22",
+  }, ...items.slice(insertAt)];
 }
 
 export function isSafeRedirectPath(value: unknown): value is string {

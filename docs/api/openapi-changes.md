@@ -4,7 +4,15 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.3.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.7.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+
+## 1.7.0 - Function 7 Increment 1
+
+Added UC-21 roster, revisioned manual and CSV/XLSX previews, confirmation receipts, and read-only eligibility review. The additive contract includes scoped access, unavailable evidence, scoring blockers, explicit row selection and 409/412/428 review preconditions. UC-21 verification and PDF, UC-22 non-activity scoring, and UC-23/24 student reads have typed planned contracts. The Recognition and Appeal boundary remains with Requests.
+
+## 1.7.0 - Function 7 Increment 2
+
+Activated the published UC-23 history list, owned detail, and student semester reference operations. Request and response schemas retain their 1.7.0 shapes.
 
 ## API-GAP-001 — Read active activity categories for interests
 

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.6.0
+  version: 1.7.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -22,7 +22,7 @@ info:
 
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
-    - Training-score awards, adjustments, appeals and student score views belong to the Participation/Training-Score and Requests contracts, not to this file.
+    - Function 7 attendance and participation operations are defined here. Planned operations require their owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
 
 
     - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), and the AI Student Assistant (UC-06).'
@@ -30,6 +30,9 @@ servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
 tags:
+- name: Participation and Training Scores
+  description: Planned Function 7 wire contracts.
+- name: Attendance & Result
 - name: Authentication & Session
   description: Current session context (login/logout pending API-GAP-002).
 - name: Profile
@@ -75,6 +78,1742 @@ tags:
 security:
 - bearerAuth: []
 paths:
+  /manager/activities/{activityId}/participation-review/verify:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+        - Participation and Training Scores
+      operationId: verifyActivityParticipation
+      description: UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyRequest"
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/VerifyReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/participation-review/verifications/{verificationId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: verificationId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: getActivityVerificationReceipt
+      description: UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/VerifyReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/participation-export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: exportActivityParticipation
+      description: UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - attendance
+              - participation
+        - name: sessionId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - vi
+              - en
+            default: vi
+      responses:
+        "200":
+          description: Scoped PDF attachment
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+            Content-Language:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - vi
+                  - en
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-scores/faculties:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listNonActivityScoreFaculties
+      description: UC-22, FR-009, FR-018. Requires score.submit and active explicit Student Affairs faculty assignment.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Function7FacultyRef"
+                    required:
+                      - items
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-scores/semesters:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listNonActivityScoreSemesters
+      description: UC-22, FR-009, FR-018. Requires score.submit and assignment to the selected faculty.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: facultyId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: academicYear
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Function7SemesterRef"
+                    required:
+                      - items
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-scores/criteria:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listNonActivityScoreCriteria
+      description: UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: facultyId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: semesterId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PolicyChoice"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                    required:
+                      - items
+                      - pagination
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-scores/previews:
+    post:
+      tags:
+        - Participation and Training Scores
+      operationId: createNonActivityScorePreview
+      description: UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CountProposal"
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                facultyId:
+                  type: string
+                semesterId:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+              required:
+                - facultyId
+                - semesterId
+                - file
+      responses:
+        "201":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+            Location:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/CountPreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-score-previews/{previewId}:
+    parameters:
+      - name: previewId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: getNonActivityScorePreview
+      description: UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/CountPreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+    patch:
+      tags:
+        - Participation and Training Scores
+      operationId: repairNonActivityScorePreview
+      description: UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CountRepair"
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/CountPreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+    delete:
+      tags:
+        - Participation and Training Scores
+      operationId: cancelNonActivityScorePreview
+      description: UC-22, FR-013, FR-019. Cancel a scoped preview without score writes.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                          - cancelled
+                    required:
+                      - status
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/non-activity-score-previews/{previewId}/confirm:
+    parameters:
+      - name: previewId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+        - Participation and Training Scores
+      operationId: confirmNonActivityScorePreview
+      description: UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmCountPreview"
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/CountReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /participation/me:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listOwnParticipation
+      description: UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Sort by completion and registration ID descending.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: semesterId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: activityId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ParticipationHistoryItem"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+                    required:
+                      - items
+                      - pagination
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /participation/me/{registrationId}:
+    parameters:
+      - name: registrationId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: getOwnParticipation
+      description: UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Unknown and unowned records return 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ParticipationHistoryDetail"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /training-scores/me/semesters:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listOwnTrainingScoreSemesters
+      description: UC-23/24, FR-015–016, FR-018, FR-020. Requires active student and either participation.read_own or score.read_own.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: academicYear
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Function7SemesterRef"
+                    required:
+                      - items
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /training-scores/me:
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: getOwnTrainingScores
+      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: semesterId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SemesterScoreView"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /training-scores/me/criteria/{criterionId}/contributions:
+    parameters:
+      - name: criterionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Participation and Training Scores
+      operationId: listOwnScoreContributions
+      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending.
+      x-implementation-status: planned
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: semesterId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+            maximum: 100
+      responses:
+        "200":
+          description: Successful operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ContributionView"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/sessions/{sessionId}/attendance:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getAttendanceRoster
+      description: UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: attendanceState
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - attended
+              - absent
+              - no_information
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AttendanceRoster"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/sessions/{sessionId}/attendance/previews:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: createAttendancePreview
+      description: UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceProposal"
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                intent:
+                  type: string
+                  enum:
+                    - record
+                    - correct
+                file:
+                  type: string
+                  format: binary
+              required:
+                - intent
+                - file
+      responses:
+        "201":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+            Location:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AttendancePreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/attendance-previews/{previewId}:
+    parameters:
+      - name: previewId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getAttendancePreview
+      description: UC-21, FR-002, FR-020. Creator-owned preview.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AttendancePreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+    patch:
+      operationId: repairAttendancePreview
+      description: UC-21, FR-002, FR-019. Repair or exclude rows and advance revision.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRepair"
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AttendancePreview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+    delete:
+      operationId: cancelAttendancePreview
+      description: UC-21, FR-002, FR-019. Cancel without attendance writes.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                          - cancelled
+                    required:
+                      - status
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/attendance-previews/{previewId}/confirm:
+    parameters:
+      - name: previewId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: confirmAttendancePreview
+      description: UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmAttendancePreview"
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AttendanceReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/participation-review:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getParticipationReview
+      description: UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ParticipationReview"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "405":
+          $ref: "#/components/responses/Function7Error405"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "412":
+          $ref: "#/components/responses/Function7Error412"
+        "413":
+          $ref: "#/components/responses/Function7Error413"
+        "415":
+          $ref: "#/components/responses/Function7Error415"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "428":
+          $ref: "#/components/responses/Function7Error428"
+        "500":
+          $ref: "#/components/responses/Function7Error500"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
   /auth/me:
     get:
       tags:
@@ -3742,6 +5481,1230 @@ components:
         type: string
       description: Registration identifier.
   schemas:
+    Function7FacultyRef:
+      type: object
+      additionalProperties: false
+      properties:
+        facultyId:
+          type: string
+        name:
+          type: string
+      required:
+        - facultyId
+        - name
+    Function7SemesterRef:
+      type: object
+      additionalProperties: false
+      properties:
+        semesterId:
+          type: string
+        academicYear:
+          type: string
+        name:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        endsOn:
+          type: string
+          format: date
+      required:
+        - semesterId
+        - academicYear
+        - name
+        - startsOn
+        - endsOn
+    Function7ActivityRef:
+      type: object
+      additionalProperties: false
+      properties:
+        activityId:
+          type: string
+        title:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        scoringSemesterId:
+          type: string
+          nullable: true
+      required:
+        - activityId
+        - title
+        - completedAt
+        - scoringSemesterId
+    VerifyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          pattern: \S
+          maxLength: 1000
+      required: []
+    VerifyReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        activityId:
+          type: string
+        verificationId:
+          type: string
+        deadlineAt:
+          type: string
+          format: date-time
+        verifiedAt:
+          type: string
+          format: date-time
+        late:
+          type: boolean
+        processedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        awardedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        requalifiedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        alreadyCreditedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        results:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  registrationId:
+                    type: string
+                  participationId:
+                    type: string
+                  creditOutcome:
+                    type: string
+                    enum:
+                      - awarded
+                      - already_credited
+                      - requalified
+                required:
+                  - registrationId
+                  - participationId
+                  - creditOutcome
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+        auditRef:
+          type: string
+      required:
+        - activityId
+        - verificationId
+        - deadlineAt
+        - verifiedAt
+        - late
+        - processedCount
+        - awardedCount
+        - requalifiedCount
+        - alreadyCreditedCount
+        - results
+    PolicyChoice:
+      type: object
+      additionalProperties: false
+      properties:
+        criterionId:
+          type: string
+        code:
+          type: string
+        label:
+          type: string
+        policyVersionId:
+          type: string
+        pointsPerOccurrence:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+        minimumOccurrenceCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        maximumOccurrenceCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+      required:
+        - criterionId
+        - code
+        - label
+        - policyVersionId
+        - pointsPerOccurrence
+    CountProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        facultyId:
+          type: string
+        semesterId:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              studentNumber:
+                type: string
+              criterionId:
+                type: string
+              occurrenceCount:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+            required:
+              - studentNumber
+              - criterionId
+              - occurrenceCount
+          minItems: 1
+          maxItems: 5000
+      required:
+        - facultyId
+        - semesterId
+        - rows
+    CountPreviewRow:
+      type: object
+      additionalProperties: false
+      properties:
+        rowId:
+          type: string
+        rowNumbers:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+        disposition:
+          type: string
+          enum:
+            - ready
+            - unchanged
+            - invalid
+            - duplicate_group
+            - conflict
+            - excluded
+        issues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              severity:
+                type: string
+                enum:
+                  - error
+                  - warning
+              code:
+                type: string
+              field:
+                type: string
+              message:
+                type: string
+            required:
+              - severity
+              - code
+              - message
+        studentNumber:
+          type: string
+          nullable: true
+        criterionId:
+          type: string
+          nullable: true
+        currentCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+        submittedCount:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+        pointsPerOccurrence:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+          nullable: true
+        signedScoreChange:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+          nullable: true
+        direction:
+          type: string
+          enum:
+            - increase
+            - unchanged
+            - reduction
+            - null
+          nullable: true
+        requiresReductionConfirmation:
+          type: boolean
+        duplicateRowNumbers:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+      required:
+        - rowId
+        - rowNumbers
+        - disposition
+        - issues
+        - studentNumber
+        - criterionId
+        - currentCount
+        - submittedCount
+        - pointsPerOccurrence
+        - signedScoreChange
+        - direction
+        - requiresReductionConfirmation
+        - duplicateRowNumbers
+    CountPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        previewId:
+          type: string
+        revision:
+          type: string
+        state:
+          type: string
+          enum:
+            - review
+            - confirmed
+            - cancelled
+            - expired
+        expiresAt:
+          type: string
+          format: date-time
+        facultyId:
+          type: string
+        semesterId:
+          type: string
+        rows:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/CountPreviewRow"
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            input:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            effective:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            ready:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            unchanged:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            invalid:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            duplicate:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            conflicting:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+          required:
+            - input
+            - effective
+            - ready
+            - unchanged
+            - invalid
+            - duplicate
+            - conflicting
+      required:
+        - previewId
+        - revision
+        - state
+        - expiresAt
+        - facultyId
+        - semesterId
+        - rows
+        - counts
+    CountRepair:
+      type: object
+      additionalProperties: false
+      properties:
+        edits:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              rowId:
+                type: string
+              studentNumber:
+                type: string
+              criterionId:
+                type: string
+              occurrenceCount:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+            required:
+              - rowId
+              - studentNumber
+              - criterionId
+              - occurrenceCount
+          maxItems: 5000
+        excludeRowIds:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+          maxItems: 5000
+      required: []
+    ConfirmCountPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        rowIds:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+          maxItems: 5000
+          minItems: 1
+        reductionConfirmations:
+          type: array
+          items:
+            type: string
+          uniqueItems: true
+          maxItems: 5000
+        reason:
+          type: string
+          pattern: \S
+          maxLength: 1000
+      required:
+        - rowIds
+        - reductionConfirmations
+        - reason
+    CountReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        previewId:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        resultRows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              rowId:
+                type: string
+              outcome:
+                type: string
+                enum:
+                  - applied
+                  - unchanged
+              beforeCount:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              afterCount:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              signedScoreChange:
+                type: string
+                pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+            required:
+              - rowId
+              - outcome
+              - beforeCount
+              - afterCount
+              - signedScoreChange
+        auditRef:
+          type: string
+      required:
+        - previewId
+        - confirmedAt
+        - resultRows
+    ParticipationHistoryItem:
+      type: object
+      additionalProperties: false
+      properties:
+        registrationId:
+          type: string
+        activity:
+          $ref: "#/components/schemas/Function7ActivityRef"
+        semesterIds:
+          type: array
+          items:
+            type: string
+        outcome:
+          type: string
+          enum:
+            - pending_verification
+            - overdue
+            - verified
+            - not_eligible
+            - null
+          nullable: true
+        corrected:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        integrityIssue:
+          type: string
+          nullable: true
+        dependencyCode:
+          type: string
+      required:
+        - registrationId
+        - activity
+        - semesterIds
+        - outcome
+        - corrected
+        - verifiedAt
+        - deadlineAt
+        - integrityIssue
+    ParticipationHistoryDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        registrationId:
+          type: string
+        activity:
+          $ref: "#/components/schemas/Function7ActivityRef"
+        semesterIds:
+          type: array
+          items:
+            type: string
+        outcome:
+          type: string
+          enum:
+            - pending_verification
+            - overdue
+            - verified
+            - not_eligible
+            - null
+          nullable: true
+        corrected:
+          type: boolean
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        integrityIssue:
+          type: string
+          nullable: true
+        dependencyCode:
+          type: string
+        attendance:
+          type: object
+          additionalProperties: false
+          properties:
+            countedSessions:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+              nullable: true
+            minimumAttendedSessions:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+              nullable: true
+          required:
+            - countedSessions
+            - minimumAttendedSessions
+        dependencyExplanation:
+          type: string
+      required:
+        - registrationId
+        - activity
+        - semesterIds
+        - outcome
+        - corrected
+        - verifiedAt
+        - deadlineAt
+        - integrityIssue
+        - attendance
+    CriterionSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        criterionId:
+          type: string
+        code:
+          type: string
+        label:
+          type: string
+        cap:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+          nullable: true
+        subtotal:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+          nullable: true
+        state:
+          type: string
+          enum:
+            - authoritative
+            - no_records
+            - configuration_unavailable
+            - integrity_exception
+      required:
+        - criterionId
+        - code
+        - label
+        - cap
+        - subtotal
+        - state
+    SemesterScoreView:
+      type: object
+      additionalProperties: false
+      properties:
+        semester:
+          $ref: "#/components/schemas/Function7SemesterRef"
+        state:
+          type: string
+          enum:
+            - authoritative
+            - no_records
+            - configuration_unavailable
+            - integrity_exception
+        total:
+          type: string
+          pattern: ^(?:100(?:\.0{1,2})?|(?:0|[1-9][0-9]?)(?:\.[0-9]{1,2})?)$
+          nullable: true
+        blockers:
+          type: array
+          items:
+            type: string
+        integrityIssues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              code:
+                type: string
+              issueRef:
+                type: string
+            required:
+              - code
+              - issueRef
+        criteria:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/CriterionSummary"
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+      required:
+        - semester
+        - state
+        - total
+        - blockers
+        - integrityIssues
+        - criteria
+    ScoreContribution:
+      type: object
+      additionalProperties: false
+      properties:
+        contributionId:
+          type: string
+        sourceType:
+          type: string
+          enum:
+            - activity_participation
+            - recognition
+            - non_activity
+        sourceRef:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        amount:
+          type: string
+          pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+        policyVersionId:
+          type: string
+        appliedAdjustments:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              adjustmentId:
+                type: string
+              appliedAt:
+                type: string
+                format: date-time
+              signedChange:
+                type: string
+                pattern: ^(?!-0(?:\.0{1,2})?$)-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$
+            required:
+              - adjustmentId
+              - appliedAt
+              - signedChange
+        occurrenceChange:
+          type: object
+          additionalProperties: false
+          properties:
+            beforeCount:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            afterCount:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+          required:
+            - beforeCount
+            - afterCount
+      required:
+        - contributionId
+        - sourceType
+        - sourceRef
+        - occurredAt
+        - amount
+        - policyVersionId
+        - appliedAdjustments
+    ContributionView:
+      type: object
+      additionalProperties: false
+      properties:
+        semesterId:
+          type: string
+        criterionId:
+          type: string
+        state:
+          type: string
+          enum:
+            - authoritative
+            - no_records
+            - configuration_unavailable
+            - integrity_exception
+        blockers:
+          type: array
+          items:
+            type: string
+        integrityIssues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              code:
+                type: string
+              issueRef:
+                type: string
+            required:
+              - code
+              - issueRef
+        contributions:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/ScoreContribution"
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+      required:
+        - semesterId
+        - criterionId
+        - state
+        - blockers
+        - integrityIssues
+        - contributions
+    AttendanceRoster:
+      type: object
+      additionalProperties: false
+      properties:
+        activityId:
+          type: string
+        sessionId:
+          type: string
+        activityState:
+          type: string
+        evidenceStatus:
+          type: string
+          enum:
+            - supported
+            - unavailable
+        blockers:
+          type: array
+          items:
+            type: string
+        roster:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  registrationId:
+                    type: string
+                  studentNumber:
+                    type: string
+                  studentName:
+                    type: string
+                  registrationState:
+                    type: string
+                    enum:
+                      - confirmed
+                  attendanceState:
+                    type: string
+                    enum:
+                      - attended
+                      - absent
+                      - no_information
+                required:
+                  - registrationId
+                  - studentNumber
+                  - studentName
+                  - registrationState
+                  - attendanceState
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+      required:
+        - activityId
+        - sessionId
+        - activityState
+        - evidenceStatus
+        - blockers
+        - roster
+    AttendanceProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        intent:
+          type: string
+          enum:
+            - record
+            - correct
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              registrationId:
+                type: string
+              attendanceState:
+                type: string
+                enum:
+                  - attended
+                  - absent
+            required:
+              - registrationId
+              - attendanceState
+          minItems: 1
+          maxItems: 5000
+      required:
+        - intent
+        - rows
+    AttendanceRepair:
+      type: object
+      additionalProperties: false
+      properties:
+        edits:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              rowId:
+                type: string
+              registrationId:
+                type: string
+              studentNumber:
+                type: string
+              attendanceState:
+                type: string
+                enum:
+                  - attended
+                  - absent
+            required:
+              - rowId
+              - attendanceState
+          maxItems: 5000
+        excludeRowIds:
+          type: array
+          items:
+            type: string
+          maxItems: 5000
+      required: []
+    AttendancePreview:
+      type: object
+      additionalProperties: false
+      properties:
+        previewId:
+          type: string
+        revision:
+          type: string
+        state:
+          type: string
+          enum:
+            - review
+            - confirmed
+            - cancelled
+            - expired
+        expiresAt:
+          type: string
+          format: date-time
+        activityId:
+          type: string
+        sessionId:
+          type: string
+        intent:
+          type: string
+          enum:
+            - record
+            - correct
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            input:
+              type: integer
+              minimum: 0
+            effective:
+              type: integer
+              minimum: 0
+            ready:
+              type: integer
+              minimum: 0
+            unchanged:
+              type: integer
+              minimum: 0
+            invalid:
+              type: integer
+              minimum: 0
+            duplicate:
+              type: integer
+              minimum: 0
+            conflicting:
+              type: integer
+              minimum: 0
+          required:
+            - input
+            - effective
+            - ready
+            - unchanged
+            - invalid
+            - duplicate
+            - conflicting
+        rows:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  rowId:
+                    type: string
+                  rowNumbers:
+                    type: array
+                    items:
+                      type: integer
+                      minimum: 0
+                  disposition:
+                    type: string
+                    enum:
+                      - ready
+                      - unchanged
+                      - invalid
+                      - duplicate_group
+                      - conflict
+                      - excluded
+                  issues:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        severity:
+                          type: string
+                          enum:
+                            - error
+                            - warning
+                        code:
+                          type: string
+                        message:
+                          type: string
+                        field:
+                          type: string
+                      required:
+                        - severity
+                        - code
+                        - message
+                  registrationId:
+                    type: string
+                  currentState:
+                    type: string
+                    enum:
+                      - attended
+                      - absent
+                      - no_information
+                  proposedState:
+                    type: string
+                    enum:
+                      - attended
+                      - absent
+                required:
+                  - rowId
+                  - rowNumbers
+                  - disposition
+                  - issues
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+      required:
+        - previewId
+        - revision
+        - state
+        - expiresAt
+        - activityId
+        - sessionId
+        - intent
+        - counts
+        - rows
+    ConfirmAttendancePreview:
+      type: object
+      additionalProperties: false
+      properties:
+        rowIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 5000
+          uniqueItems: true
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+        - rowIds
+    AttendanceReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        previewId:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+        resultRows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              rowId:
+                type: string
+              outcome:
+                type: string
+                enum:
+                  - applied
+                  - unchanged
+              resultingAttendanceState:
+                type: string
+                enum:
+                  - attended
+                  - absent
+            required:
+              - rowId
+              - outcome
+              - resultingAttendanceState
+        auditRef:
+          type: string
+      required:
+        - previewId
+        - confirmedAt
+        - resultRows
+    ParticipationReview:
+      type: object
+      additionalProperties: false
+      properties:
+        activityId:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        serverTime:
+          type: string
+          format: date-time
+        revision:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending_verification
+            - overdue
+            - verified
+            - null
+          nullable: true
+        blockers:
+          type: array
+          items:
+            type: string
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            confirmed:
+              type: integer
+              minimum: 0
+            eligible:
+              type: integer
+              minimum: 0
+            outstanding:
+              type: integer
+              minimum: 0
+            verified:
+              type: integer
+              minimum: 0
+            unavailable:
+              type: integer
+              minimum: 0
+          required:
+            - confirmed
+            - eligible
+            - outstanding
+            - verified
+            - unavailable
+        candidates:
+          type: object
+          additionalProperties: false
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  registrationId:
+                    type: string
+                  studentNumber:
+                    type: string
+                  studentName:
+                    type: string
+                  eligibleAttendedCount:
+                    type: integer
+                    minimum: 0
+                  minimumAttendedCount:
+                    type: integer
+                    minimum: 0
+                  currentOutcome:
+                    type: string
+                    nullable: true
+                    enum:
+                      - pending_verification
+                      - overdue
+                      - null
+                  existingCredit:
+                    type: string
+                    nullable: true
+                    enum:
+                      - none
+                      - valid
+                      - integrity_exception
+                      - null
+                required:
+                  - registrationId
+                  - studentNumber
+                  - studentName
+                  - eligibleAttendedCount
+                  - minimumAttendedCount
+                  - currentOutcome
+                  - existingCredit
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+          required:
+            - items
+            - pagination
+      required:
+        - activityId
+        - completedAt
+        - deadlineAt
+        - serverTime
+        - revision
+        - status
+        - blockers
+        - counts
+        - candidates
     UserRole:
       type: string
       enum:
@@ -6842,6 +9805,93 @@ components:
           items:
             $ref: '#/components/schemas/ActivityAnnouncement'
   responses:
+    Function7Error400:
+      description: VALIDATION_FAILED or UNSUPPORTED_FILE.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error401:
+      description: UNAUTHENTICATED.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error403:
+      description: FORBIDDEN, ACCOUNT_DISABLED or PASSWORD_CHANGE_REQUIRED.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error404:
+      description: NOT_FOUND for unknown or inaccessible scoped resources.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error405:
+      description: METHOD_NOT_ALLOWED.
+      headers:
+        Allow:
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error409:
+      description: INVALID_STATE, STALE_PREVIEW, IMPORT_EXPIRED, ALREADY_CONFIRMED, ATTENDANCE_EVIDENCE_UNAVAILABLE, SCORING_CONFIGURATION_REQUIRED or DATA_INTEGRITY_VIOLATION.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error412:
+      description: PRECONDITION_FAILED. Reload the current revision.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error413:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error415:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error422:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error428:
+      description: PRECONDITION_REQUIRED. Submit the reviewed ETag in If-Match.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error500:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Function7Error503:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
       description: Authentication is required or the access token is invalid.
       content:

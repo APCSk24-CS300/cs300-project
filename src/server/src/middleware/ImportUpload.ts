@@ -1,10 +1,17 @@
 import type { Request } from 'express';
 import busboy from 'busboy';
 
+export const ATTENDANCE_UPLOAD_FIELDS = { intent: (value: string) => value === 'record' || value === 'correct' };
+export const NON_ACTIVITY_UPLOAD_FIELDS = {
+	facultyId: (value: string) => /^[A-Za-z0-9_-]{1,64}$/.test(value),
+	semesterId: (value: string) => /^[1-9][0-9]{0,9}$/.test(value) && Number(value) <= 2147483647,
+};
+
 export interface UploadedImport {
 	resource: string,
 	fileName: string,
-	buffer: Buffer
+	buffer: Buffer,
+	metadata?: Record<string, string>
 }
 
 export type UploadResult =
@@ -19,7 +26,7 @@ export type UploadResult =
  * @example <caption>Usage</caption>
  * const result = await readImportUpload(req, 2_097_152);
  */
-export function readImportUpload(req: Request, maxBytes: number): Promise<UploadResult> {
+export function readImportUpload(req: Request, maxBytes: number, metadataFields?: Readonly<Record<string, (value: string) => boolean>>): Promise<UploadResult> {
 	return new Promise(resolve => {
 		const type = String(req.headers['content-type'] ?? '');
 		if (!type.toLowerCase().startsWith('multipart/form-data')) {
@@ -32,6 +39,8 @@ export function readImportUpload(req: Request, maxBytes: number): Promise<Upload
 			return resolve({ kind: 'invalid', field: 'file', code: 'INVALID', message: 'The upload could not be read' });
 		}
 		let resource = '';
+		const metadata: Record<string, string> = Object.create(null);
+		let invalidMetadata = false;
 		let fileName = '';
 		let chunks: Buffer[] = [];
 		let hasFile = false;
@@ -43,9 +52,28 @@ export function readImportUpload(req: Request, maxBytes: number): Promise<Upload
 			resolve(result);
 		};
 
-		parser.on('field', (name, value) => { if (name === 'resource') resource = value.trim(); });
+		parser.on('field', (name, value, info) => {
+			if (!metadataFields) {
+				if (name === 'resource') resource = value.trim();
+				return;
+			}
+			if (info.valueTruncated || info.nameTruncated || !Object.hasOwn(metadataFields, name)
+				|| Object.hasOwn(metadata, name) || !metadataFields[name](value.trim())) {
+				invalidMetadata = true;
+				return;
+			}
+			metadata[name] = value.trim();
+		});
+		if (metadataFields) {
+			parser.on('fieldsLimit', () => { invalidMetadata = true; });
+			parser.on('partsLimit', () => { invalidMetadata = true; });
+		}
 		parser.on('file', (name, stream, info) => {
-			if (name !== 'file' || hasFile) { stream.resume(); return; }
+			if (name !== 'file' || hasFile) {
+				if (metadataFields) invalidMetadata = true;
+				stream.resume();
+				return;
+			}
 			hasFile = true;
 			fileName = info.filename || '';
 			stream.on('data', (c: Buffer) => chunks.push(c));
@@ -55,9 +83,16 @@ export function readImportUpload(req: Request, maxBytes: number): Promise<Upload
 		parser.on('error', () => finish({ kind: 'unsupported', message: 'The upload could not be read' }));
 		parser.on('close', () => {
 			if (tooLarge) return finish({ kind: 'unsupported', message: 'The file is too large' });
-			if (!resource) return finish({ kind: 'invalid', field: 'resource', code: 'REQUIRED', message: 'Choose what to import' });
+			if (metadataFields && (invalidMetadata || Object.keys(metadataFields).some(name => !Object.hasOwn(metadata, name)))) {
+				return finish({ kind: 'invalid', field: 'metadata', code: 'INVALID', message: 'Supply each required upload field exactly once' });
+			}
+			if (!metadataFields && !resource) return finish({ kind: 'invalid', field: 'resource', code: 'REQUIRED', message: 'Choose what to import' });
 			if (!hasFile || !fileName) return finish({ kind: 'invalid', field: 'file', code: 'REQUIRED', message: 'Choose a CSV or XLSX file' });
-			finish({ kind: 'ok', upload: { resource, fileName, buffer: Buffer.concat(chunks) } });
+			finish({ kind: 'ok', upload: { resource, fileName, buffer: Buffer.concat(chunks), ...(metadataFields ? { metadata } : {}) } });
+		});
+		req.once('aborted', () => {
+			parser.destroy();
+			finish({ kind: 'unsupported', message: 'The upload was interrupted' });
 		});
 		req.pipe(parser);
 	});

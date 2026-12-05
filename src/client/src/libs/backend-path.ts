@@ -91,6 +91,23 @@ export function isAllowedBackendPath(path: string): boolean {
     return false;
   }
   if (EXACT.has(path)) return true;
+  if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
+  if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {
+    return isActivityIdSegment(segments[2]!) && (segments.length === 4 ||
+      (segments.length === 5 && segments[4] === "verify") ||
+      (segments.length === 6 && segments[4] === "verifications" && ID_SEGMENT.test(segments[5]!)));
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-export") {
+    return segments.length === 4 && isActivityIdSegment(segments[2]!);
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "sessions" && segments[5] === "attendance") {
+    return isActivityIdSegment(segments[2]!) && /^[1-9][0-9]{0,18}$/.test(segments[4]!) &&
+      (segments.length === 6 || (segments.length === 7 && segments[6] === "previews"));
+  }
   if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
   if (segments.length === 4 && segments[0] === "activities" && segments[2] === "attachments") return isActivityIdSegment(segments[1]!) && NUMERIC_ID.test(segments[3]!);
   if ((segments.length === 4 || segments.length === 5) && segments[0] === "admin" && segments[1] === "organizations" && segments[3] === "members") {

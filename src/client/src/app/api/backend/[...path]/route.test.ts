@@ -105,6 +105,32 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     expect(res.headers.get("x-secret")).toBeNull();
   });
 
+  it.each([409, 412, 428])("preserves Function 7 precondition status %s", async status => {
+    const id = "4f1c2a3b-0000-4000-8000-123456789abc";
+    const path = `manager/attendance-previews/${id}/confirm`;
+    fetchMock.mockResolvedValueOnce(Response.json({ success: false, code: "PRECONDITION" }, { status }));
+    const response = await POST(request(path, { method: "POST", headers: {
+      "Content-Type": "application/json", "If-Match": '"revision"',
+    }, body: '{"rowIds":["1"]}' }), ctx(...path.split("/")));
+    expect(response.status).toBe(status);
+    expect((fetchMock.mock.calls[0]![1].headers as Headers).get("If-Match")).toBe('"revision"');
+  });
+
+  it("preserves an attendance multipart boundary, bytes, preview Location and revision", async () => {
+    const path = "manager/activities/F7-ACT/sessions/1/attendance/previews";
+    const location = "/api/v1/manager/attendance-previews/4f1c2a3b-0000-4000-8000-123456789abc";
+    const contentType = "multipart/form-data; boundary=f7-test";
+    const body = '--f7-test\r\nContent-Disposition: form-data; name="intent"\r\n\r\nrecord\r\n--f7-test--\r\n';
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true }, { status: 201, headers: { ETag: '"revision"', Location: location } }));
+    const response = await POST(request(path, { method: "POST", headers: { "Content-Type": contentType }, body }), ctx(...path.split("/")));
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Location")).toBe(location);
+    expect(response.headers.get("ETag")).toBe('"revision"');
+    const [, forwarded] = fetchMock.mock.calls[0]!;
+    expect((forwarded.headers as Headers).get("Content-Type")).toBe(contentType);
+    expect(new TextDecoder().decode(forwarded.body)).toBe(body);
+  });
+
   it("forwards the body, content type and If-Match on mutations", async () => {
     await PATCH(
       request("admin/services/3", {

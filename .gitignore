@@ -28,3 +28,7 @@ docs/pa
 /.venv/
 .vercel
 .env*
+
+# Personal Claude/Codex QA setup (local only)
+qa/
+scripts/

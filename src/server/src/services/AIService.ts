@@ -3,6 +3,7 @@ import type { AIIdentity } from '../types/AIIdentity.ts';
 import { generate503Response } from '../helper/generate503Response.ts';
 import { ServiceResponse } from '../types/ServiceResponse.ts';
 import type { PromptRequest } from '../types/PromptRequest.ts';
+import type { HistorySigner } from '../ai/history/HistorySigner.ts';
 
 export interface AIServiceResult {
 	response: ServiceResponse,
@@ -16,9 +17,11 @@ export interface AIServiceResult {
  */
 export class AIService {
 	private readonly gateway: AIGateway;
+	private readonly signer: HistorySigner;
 
-	constructor(gateway: AIGateway) {
+	constructor(gateway: AIGateway, signer: HistorySigner) {
 		this.gateway = gateway;
+		this.signer = signer;
 	}
 
 	/**
@@ -139,7 +142,10 @@ export class AIService {
 		response.statusCode = 200;
 		response.payload = {
 			message: 'Prompt answered',
-			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId, activities: result.activities ?? [], proposal: result.proposal ?? null }
+			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId,
+				// on every 200, so the client can send this reply back as a history turn (contract R6)
+				signature: this.signer.sign(identity.userId, result.reply ?? ''),
+				activities: result.activities ?? [], proposal: result.proposal ?? null }
 		};
 		return { response };
 	}

@@ -9,6 +9,9 @@ import { AISettings } from '../../src/ai/settings/AISettings.ts';
 import { UsageLogger } from '../../src/ai/logging/UsageLogger.ts';
 import type { AIIdentity } from '../../src/types/AIIdentity.ts';
 import { FakeSettingsSource, FakeRequestLogStore } from '../helpers/fakes.ts';
+import { HistorySigner } from '../../src/ai/history/HistorySigner.ts';
+
+const signer = new HistorySigner('unit-test-history-secret');
 
 function service(llm: LLMClient): AIService {
 	return new AIService(new AIGateway({
@@ -16,7 +19,7 @@ function service(llm: LLMClient): AIService {
 		settings: new AISettings(new FakeSettingsSource()),
 		logger: new UsageLogger(new FakeRequestLogStore()),
 		newRequestId: () => 'req-1'
-	}));
+	}), signer);
 }
 const who = (userId: string): AIIdentity => ({ userId, roles: ['student'], facultyId: 'F1' });
 
@@ -35,7 +38,7 @@ test('returns the answer as a 200 and sends history + new message to the client'
 
 	assert.equal(response.statusCode, 200);
 	assert.equal(response.success, true);
-	assert.deepEqual(response.payload.data, { reply: 'Hi!', blocked: false, request_id: 'req-1', activities: [], proposal: null });
+	assert.deepEqual(response.payload.data, { reply: 'Hi!', blocked: false, request_id: 'req-1', signature: signer.sign('u1', 'Hi!'), activities: [], proposal: null });
 	assert.deepEqual(seen.turns.map((t: any) => t.text), ['clubs?', 'two', 'second one?']);
 	assert.deepEqual(seen.turns.map((t: any) => t.role), ['user', 'assistant', 'user']);
 	assert.ok(seen.system.length > 0);
@@ -45,7 +48,7 @@ test('safety block -> 200 with the fixed refusal', async () => {
 	const llm: LLMClient = { async generate() { return { text: '', blocked: true }; } };
 	const { response } = await service(llm).prompt({ message: 'x', history: [] }, who('u1'));
 	assert.equal(response.statusCode, 200);
-	assert.deepEqual(response.payload.data, { reply: BLOCKED_REPLY, blocked: true, request_id: 'req-1', activities: [], proposal: null });
+	assert.deepEqual(response.payload.data, { reply: BLOCKED_REPLY, blocked: true, request_id: 'req-1', signature: signer.sign('u1', BLOCKED_REPLY), activities: [], proposal: null });
 });
 
 test('every LLM failure -> generic 503; quota adds Retry-After; log has user + kind, never the message', async () => {

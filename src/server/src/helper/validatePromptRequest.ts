@@ -17,11 +17,16 @@ function checkText(text: unknown, label: string, details: string[]): void {
 	}
 }
 
+/** Checks the signature of one `assistant` history turn against its exact text as sent (see HistorySigner). */
+export type AssistantTurnVerifier = (text: string, signature: unknown) => boolean;
+
 /**
  * Checks an untrusted request body. Returns the cleaned request, or a list of
  * human-readable problems (all of them, not just the first). Pure function: no Express.
+ * `verifyAssistantTurn`: the controller always passes one, so every `assistant` turn must carry this
+ * server's signature (contract R6); without it only the shape is checked (unit tests of the shape).
  */
-export function validatePromptRequest(body: unknown): PromptValidation {
+export function validatePromptRequest(body: unknown, verifyAssistantTurn?: AssistantTurnVerifier): PromptValidation {
 	const details: string[] = [];
 	const input = (body !== null && typeof body === 'object' ? body : {}) as Record<string, unknown>;
 
@@ -50,6 +55,11 @@ export function validatePromptRequest(body: unknown): PromptValidation {
 					details.push(`history[${i}].role must be "user" or "assistant"`);
 				}
 				checkText(t.text, `history[${i}].text`, details);
+				// Verified on the text exactly as sent, before trimming, since that is the text that was signed.
+				if (verifyAssistantTurn && t.role === 'assistant' && typeof t.text === 'string'
+					&& !verifyAssistantTurn(t.text, t.signature)) {
+					details.push(`history[${i}].signature is invalid`);
+				}
 				if ((t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string') {
 					history.push({ role: t.role, text: t.text.trim() });
 				}

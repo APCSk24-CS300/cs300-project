@@ -14,6 +14,7 @@ import { GeminiClient } from './clients/GeminiClient.ts';
 import type { LLMClient } from './clients/LLMClient.ts';
 import { AIService } from './services/AIService.ts';
 import { AIController } from './controllers/AIController.ts';
+import { HistorySigner } from './ai/history/HistorySigner.ts';
 import { createRateLimiter } from './middleware/RateLimitMiddleware.ts';
 import { createLoadIdentity } from './middleware/LoadIdentity.ts';
 import { createRequirePermission } from './middleware/RequirePermission.ts';
@@ -204,7 +205,9 @@ export function createApp(options: AppOptions = {}) {
 				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
 				: undefined)
 	});
-	const aiController = new AIController(new AIService(gateway));
+	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
+	const historySigner = new HistorySigner(config.ai.historySecret);
+	const aiController = new AIController(new AIService(gateway, historySigner), historySigner);
 	const profileController = new ProfileController(new ProfileService(
 		new ProfileRepository(DbConnection.pool),
 		InMemoryAuthRepository

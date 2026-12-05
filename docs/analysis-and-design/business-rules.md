@@ -61,7 +61,7 @@
 | BR-REG-16 | Students must be able to view their current registration state. | N | UC-12 |
 | BR-REG-17 | Confirmed activities must appear in the student's personal calendar, displaying their selected sessions or flexible participation windows as applicable. Waitlisted and followed activities may also appear but must be clearly distinguished from confirmed activities. | N | UC-10/15 |
 | BR-REG-18 | The waiting list feature is enabled only when the Activity Manager explicitly allows it for an activity. |  |  |
-| BR-REG-19 | The default registration cancellation deadline is 72 hours before the activity starts. Activity Managers may configure this deadline, but it must not be later than the activity's end time. If the activity's end time changes, the cancellation deadline must be recalculated accordingly. |  |  |
+| BR-REG-19 | The default registration cancellation deadline is 72 hours before the activity starts. Activity Managers may configure this deadline, but it must not be later than the activity's start time. If the activity's start time changes, the cancellation deadline must be recalculated accordingly. |  |  |
 | BR-REG-20 | A registration can have three statuses: Confirmed, Waitlisted, or Cancelled. Waitlisted registrations become Confirmed when a spot becomes available, while Confirmed registrations may return to Waitlisted when capacity is reduced or become Cancelled when the student cancels. Leaving the waiting list simply removes the entry without creating a Cancelled status. |  |  |
 | BR-REG-21 | When registering for an activity with multiple selectable sessions, students must select at least one session. The system must warn them if the number of selected sessions is below the minimum required to qualify for training scores. |  |  |
 | BR-REG-22 | Students must register individually for activities involving team participation. Team formation and membership management are handled by Activity Managers outside the system using external tools. |  |  |
@@ -109,6 +109,8 @@
 | BR-SCO-17 | Non-activity training-score awards may only be issued by authorized Student Affairs Office Managers. Each award must be associated with a predefined scoring criterion and include the awarded points, reason, and issuing Manager. |  |  |
 | BR-SCO-18 | A student's total training score for each semester must range from 0 to 100 points. Each scoring criterion must have its own maximum score greater than zero, and the total score awarded under that criterion must not exceed its maximum. |  |  |
 | BR-SCO-19 | Each training-score criterion has a fixed point value defined by the university's scoring policy. Students who have verified participation in an activity must receive the points specified for its associated criterion. Activity Managers cannot modify this value. |  |  |
+| BR-SCO-20 | All valid training-score entries must be recorded with their predefined point values. When calculating a student's training-score totals, the system must cap each criterion's total at its maximum permitted value and the overall semester total at 100, without modifying the underlying score records. |  |  |    
+| BR-SCO- | New scoring policies must take effect no earlier than the start of the next semester. They must not be applied retroactively or alter scores calculated under previous policies. |  |  |
 
 ### 2.6 Recognition requests and appeals
 
@@ -151,7 +153,7 @@
 | BR-NOT-10 | Activity Managers must receive notifications when assigned requests are updated, resubmitted, or withdrawn by students. | N | UC-27/28 |
 | BR-NOT-11 | Activity Managers must receive reminders about pending participation verification before the five-day deadline following activity completion. | N | Proposed Participation Record Deadline |
 | BR-NOT-12 | Students must receive notifications when their recognition requests or appeals are submitted, approved, rejected, or require additional information. | N | UC-25/26/27/28 |
-| BR-NOT-13 | If an Activity Manager fails to complete participation verification within five days after an activity ends, the system must mark the verification as overdue and notify the responsible manager. |  |  |
+| BR-NOT-13 | If an Activity Manager fails to complete participation verification within five days after an activity marked as Completed, the system must mark the verification as overdue and notify the responsible manager. |  |  |
 
 ### 2.8 Calendar
 | BR-CAL-01 | Each selected session must be displayed according to its actual start and end times, including sessions spanning multiple days. Separate sessions must not be represented as one continuous event. |  |  |

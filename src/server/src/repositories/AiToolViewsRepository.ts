@@ -36,10 +36,18 @@ export interface RegistrationRow {
 	sessions_total: number
 }
 
+/** One session the user is booked into (ai_my_booked_session_v, migration 010). */
+export interface BookedSessionRow {
+	activity_id: string,
+	starts_at: Date,
+	ends_at: Date
+}
+
 /** Read-only data behind the assistant's lookups (specs/003 design 6.2). */
 export interface ToolDataStore {
 	searchActivities(search: ActivitySearch): Promise<ActivityRow[]>,
-	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>
+	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>,
+	myBookedSessions(userId: string): Promise<BookedSessionRow[]>
 }
 
 // Escape LIKE wildcards so the model's text is matched literally.
@@ -78,6 +86,13 @@ export class AiToolViewsRepository implements ToolDataStore {
 			 LIMIT $5`,
 			[s.facultyId, s.query ? likePattern(s.query) : null, s.category ? likePattern(s.category) : null,
 			 s.openOnly, s.limit, s.userId]);
+		return rows;
+	}
+
+	async myBookedSessions(userId: string): Promise<BookedSessionRow[]> {
+		const { rows } = await this.pool.query(
+			`SELECT activity_id, starts_at, ends_at FROM ai_my_booked_session_v WHERE user_id = $1`,
+			[userId]);
 		return rows;
 	}
 

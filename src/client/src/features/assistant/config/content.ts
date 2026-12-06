@@ -31,6 +31,7 @@ export const ASSISTANT_CONTENT = {
   proposalHint: "Nothing is registered yet. Untick any you don't want, then confirm.",
   fullLabel: "Full",
   closedLabel: "Registration closed",
+  overlapLabel: (title: string) => `Overlaps with ${title}`,
   proposalConfirmLabel: (n: number) => (n === 1 ? "Register for 1 activity" : `Register for ${n} activities`),
   proposalDismissLabel: "Not now",
   proposalDismissed: "You didn't register for these.",

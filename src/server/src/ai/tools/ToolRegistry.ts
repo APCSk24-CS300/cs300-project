@@ -1,5 +1,6 @@
 import type { ToolCall, ToolDeclaration } from '../../clients/LLMClient.ts';
-import type { ActivityRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
+import type { ActivityRow, BookedSessionRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
+import { overlaps } from '../../helper/scheduleOverlap.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
 import type { ActivityCard } from '../../types/ChatResult.ts';
 import { toIso, toVietnamTime } from './vietnamTime.ts';
@@ -126,6 +127,29 @@ function scheduleOf(row: ActivityRow): ScheduleItem[] {
 	return Array.isArray(row.schedule) ? row.schedule as ScheduleItem[] : [];
 }
 
+const CLASH_HEADROOM = 3;
+const MAX_SEARCH_ROWS = 30;
+
+function dateOf(value: unknown): Date | null {
+	if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+	if (typeof value !== 'string') return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function sessionsOf(row: ActivityRow): { startsAt: Date, endsAt: Date }[] {
+	return scheduleOf(row).flatMap(s => {
+		const startsAt = dateOf(s.starts_at), endsAt = dateOf(s.ends_at);
+		return startsAt && endsAt ? [{ startsAt, endsAt }] : [];
+	});
+}
+
+/** True when any session of the activity overlaps a session the student is booked into. */
+function clashes(row: ActivityRow, booked: BookedSessionRow[]): boolean {
+	const mine = booked.map(b => ({ activityId: b.activity_id, startsAt: new Date(b.starts_at), endsAt: new Date(b.ends_at) }));
+	return sessionsOf(row).some(s => mine.some(b => b.activityId !== row.activity_id && overlaps(s, b)));
+}
+
 function activityForModel(row: ActivityRow) {
 	return {
 		...row,
@@ -145,7 +169,8 @@ function activityCard(row: ActivityRow): ActivityCard {
 		seats_left: row.seats_left,
 		registration_closes_at: toIso(row.registration_closes_at),
 		starts_at: toIso(first?.starts_at),
-		location: typeof first?.location === 'string' ? first.location : null
+		location: typeof first?.location === 'string' ? first.location : null,
+		sessions: sessionsOf(row).map(s => ({ starts_at: s.startsAt.toISOString(), ends_at: s.endsAt.toISOString() }))
 	};
 }
 
@@ -175,7 +200,8 @@ const TOOLS: ToolDef[] = [
 		declaration: {
 			name: 'search_activities',
 			description: 'Find published myHCMUS activities the current student is eligible for and has not registered for yet '
-				+ '(activities they are pending, confirmed or waitlisted for are left out; use get_my_registrations for those). '
+				+ '(activities they are pending, confirmed or waitlisted for are left out; use get_my_registrations for those), '
+				+ 'and whose sessions do not overlap sessions the student is already booked into. '
 				+ 'By default only activities whose registration is open now and that still have seats. Returns title, category, '
 				+ 'organizer, registration window, seats left and schedule.',
 			parameters: {
@@ -193,14 +219,20 @@ const TOOLS: ToolDef[] = [
 		async run(identity, args, data) {
 			const openOnly = args.open_only === undefined || args.open_only === null ? true : args.open_only;
 			if (typeof openOnly !== 'boolean') throw new ArgumentError('open_only must be true or false');
-			return data.searchActivities({
-				userId: identity.userId,             // from the verified identity only
-				facultyId: identity.facultyId,
-				query: optText(args, 'query'),
-				category: optText(args, 'category'),
-				openOnly,
-				limit: optLimit(args, 10, 5)
-			});
+			const limit = optLimit(args, 10, 5);
+			const [rows, booked] = await Promise.all([
+				data.searchActivities({
+					userId: identity.userId,             // from the verified identity only
+					facultyId: identity.facultyId,
+					query: optText(args, 'query'),
+					category: optText(args, 'category'),
+					openOnly,
+					limit: Math.min(limit * CLASH_HEADROOM, MAX_SEARCH_ROWS)   // room for the ones dropped below
+				}),
+				data.myBookedSessions(identity.userId)
+			]);
+			// Same schedule rule as registration (BR-REG-14): leave out activities that clash with a booked session.
+			return rows.filter(row => !clashes(row, booked)).slice(0, limit);
 		},
 		forModel: row => activityForModel(row as ActivityRow),
 		cards: rows => (rows as ActivityRow[]).map(activityCard)

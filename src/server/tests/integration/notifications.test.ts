@@ -48,6 +48,27 @@ test('notifications inbox requires bearer auth and isolates owners', async () =>
 	}
 });
 
+test('populated and empty inbox responses include the pagination used by the real UI', async () => {
+	const store = new NotificationFakeStore();
+	for (let i = 1; i <= 3; i++) {
+		await store.queue({ recipientUserId: 'STUDENT', eventKey: `test:${i}`, type: 'activity_changed', message: `Update ${i}` });
+	}
+	const { server, base } = await start(store, { STUDENT: ['student'], OTHER: ['student'] });
+	try {
+		const populated = await fetch(`${base}?page=2&limit=2`, { headers: auth('STUDENT') });
+		assert.equal(populated.status, 200);
+		const data = (await populated.json()).payload.data;
+		assert.equal(data.items.length, 1);
+		assert.deepEqual(data.pagination, { page: 2, limit: 2, totalItems: 3, totalPages: 2 });
+		assert.equal(data.unreadCount, 3);
+		const empty = (await (await fetch(base, { headers: auth('OTHER') })).json()).payload.data;
+		assert.deepEqual(empty.pagination, { page: 1, limit: 20, totalItems: 0, totalPages: 1 });
+		assert.deepEqual(empty.items, []);
+	} finally {
+		await new Promise<void>(resolve => server.close(() => resolve()));
+	}
+});
+
 test('notification endpoints allow active Students and Managers but deny Administrators and roleless users', async () => {
 	const { server, base } = await start(new NotificationFakeStore(), {
 		STUDENT: ['student'], MANAGER: ['manager'], ADMIN: ['administrator']

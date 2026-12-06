@@ -29,7 +29,16 @@ export class NotificationController {
 		const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 20) || 20));
 		const unreadOnly = req.query.unreadOnly === 'true';
 		const data = await this.service.list(userId(res), page, limit, unreadOnly);
-		const response = generate200Response(data);
+		const response = generate200Response({
+			items: data.items,
+			pagination: {
+				page: data.page,
+				limit: data.limit,
+				totalItems: data.total,
+				totalPages: Math.max(1, Math.ceil(data.total / data.limit))
+			},
+			unreadCount: data.unreadCount
+		});
 		void res.status(response.statusCode).json(response.get());
 	});
 

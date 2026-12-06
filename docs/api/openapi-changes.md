@@ -4,7 +4,22 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.3.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.7.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+
+## API-GAP-UC17 — Notification inbox and delivery management
+
+| Field | Value |
+|---|---|
+| Feature | Notification Management |
+| Use case | UC-17 |
+| Status | accepted — applied in OpenAPI 1.7.0 |
+| Operations | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{notificationId}/read`, `POST /notifications/{notificationId}/delivery/retry` |
+| Authorization | Every operation is owner-scoped to the bearer subject; Student and Manager inboxes exclude other recipients |
+| Delivery semantics | Email is best-effort. Notification creation and in-app visibility remain independent of external email retries |
+
+### Convergence Addendum — Authorized target resolution and delivery audit
+
+OpenAPI 1.8.0 adds `GET /notifications/{notificationId}/target` for owner-only safe target resolution and `NotificationDelivery.lastAttemptAt` for delivery auditability. Notification routes authorize active Students and Activity Managers from the server-side role store; Administrators are excluded. Unavailable targets return `available: false` and `href: null` without target details.
 
 ## API-GAP-001 — Read active activity categories for interests
 
@@ -283,6 +298,29 @@ Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /man
 - **Rich-text allowlist widened (refinement of 2026-12-02, D-091, D-092; still 1.6.0 because it is not pushed)**: `RichNode` gains the node `horizontalRule` and heading level 1; marks gain `underline`, `strike` and `textColor` with `attrs.color` limited to the keys `gray`, `red`, `orange`, `amber`, `green`, `teal`, `blue`, `purple`. Nothing is removed; stored documents stay valid.
 - **Text alignment (refinement of 2026-12-02, D-096; still 1.6.0 because it is not pushed)**: `RichNode.attrs` gains `textAlign` (`left`, `center`, `right`, `justify`) for `paragraph` and `heading` outside lists. Stored documents stay valid.
 - **Image alignment (refinement of 2026-12-02, D-097; still 1.6.0 because it is not pushed)**: an `image` node may carry `attrs.textAlign` of `left`, `center` or `right`. Stored documents stay valid.
+
+## Version 1.7.0 — student Calendar Management (UC-15/UC-16)
+
+| | |
+|---|---|
+| Feature | Calendar Management (`src/specs/008-calendar-management`) |
+| Version | 1.6.0 to 1.7.0 |
+| Status | `accepted`, applied in 1.7.0 |
+
+- Adds Student-only `GET /calendar` and `GET /calendar/export`. Both derive ownership from the authenticated subject; neither accepts a student identifier.
+- `GET /calendar` returns `{ success, data: CalendarView }`, with `timezone` and `CalendarEntry[]`. Entries cover Confirmed and Waitlisted registrations plus currently followed activities with available schedules; cancelled and unavailable entries are excluded. Conflict flags apply only to overlapping Confirmed entries.
+- `GET /calendar/export` returns `text/calendar; charset=utf-8` with attachment filename `myHCMUS-calendar.ics`, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It exports only Confirmed sessions/windows, serializes `DTSTART`/`DTEND` as UTC instants ending in `Z`, and returns a valid empty calendar when there are no eligible events.
+- Both operations document 401, 403 and 503 responses. Export generation failures return JSON `ErrorResponse`, never partial file bytes.
+
+## Version 1.8.0 — Calendar owner query rejection
+
+| | |
+|---|---|
+| Feature | Calendar Management (`src/specs/008-calendar-management`) |
+| Version | 1.7.0 to 1.8.0 |
+| Status | `accepted`, applied in 1.8.0 |
+
+- Both `GET /calendar` and `GET /calendar/export` reject supplied `studentId` or `userId` query parameters with `400 VALIDATION_FAILED`. Ownership remains derived solely from the authenticated identity.
 
 ## API-GAP-AI-01 — AI Student Assistant implementation notes
 

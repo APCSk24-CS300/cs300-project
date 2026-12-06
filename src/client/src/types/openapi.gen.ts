@@ -1539,6 +1539,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my activity calendar
+         * @description Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["getMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export my activity calendar
+         * @description Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["exportMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registrations/me": {
         parameters: {
             query?: never;
@@ -1657,6 +1697,106 @@ export interface paths {
         get: operations["listManagedActivities"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notifications for the authenticated recipient
+         * @description UC-17. Returns only notifications owned by the authenticated Student or Activity Manager.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get unread notification count
+         * @description UC-17. Returns the unread count owned by the authenticated recipient.
+         */
+        get: operations["getUnreadNotificationCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark a notification as read
+         * @description UC-17. Idempotently marks one owned notification as read.
+         */
+        patch: operations["markNotificationRead"];
+        trace?: never;
+    };
+    "/notifications/{notificationId}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an owned notification target
+         * @description UC-17. Returns a safe application path only when the authenticated Student or Activity Manager may open the target; stale or unauthorized targets return available false with no path.
+         */
+        get: operations["resolveNotificationTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/delivery/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry owned notification email delivery
+         * @description UC-17. Retries an existing email delivery row; it never creates a duplicate notification or delivery row.
+         */
+        post: operations["retryNotificationEmailDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2655,6 +2795,65 @@ export interface components {
                 notifications: components["schemas"]["NotificationOutcome"];
             };
         };
+        NotificationDelivery: {
+            deliveryId: string;
+            notificationId: string;
+            /** @enum {string} */
+            channel: "email";
+            /** @enum {string} */
+            status: "pending" | "retrying" | "sent" | "exhausted";
+            attemptCount: number;
+            lastError?: string | null;
+            /** Format: date-time */
+            sentAt?: string | null;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+        };
+        Notification: {
+            notificationId: string;
+            recipientUserId: string;
+            activityId?: string | null;
+            announcementId?: string | null;
+            appealId?: string | null;
+            targetType?: string | null;
+            targetId?: string | null;
+            type: string;
+            message: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+            delivery?: components["schemas"]["NotificationDelivery"] | null;
+        };
+        NotificationListResponse: {
+            success: boolean;
+            data: {
+                items: components["schemas"]["Notification"][];
+                pagination: components["schemas"]["Pagination"];
+                unreadCount: number;
+            };
+        };
+        NotificationResponse: {
+            success: boolean;
+            data: components["schemas"]["Notification"];
+        };
+        UnreadNotificationCountResponse: {
+            success: boolean;
+            data: {
+                unreadCount: number;
+            };
+        };
+        NotificationTargetResponse: {
+            success: boolean;
+            data: {
+                available: boolean;
+                href: string | null;
+            };
+        };
+        NotificationDeliveryResponse: {
+            success: boolean;
+            data: components["schemas"]["NotificationDelivery"];
+        };
         NotificationOutcomeResponse: {
             /** @example true */
             success: boolean;
@@ -3013,6 +3212,34 @@ export interface components {
             joinWaitlist?: boolean;
             acknowledgeConflicts?: boolean;
         };
+        CalendarEntry: {
+            /** @description Stable identity derived from the registration/session or follow/activity schedule. */
+            id: string;
+            activityId: string;
+            activityTitle: string;
+            /** @enum {string} */
+            status: "Confirmed" | "Waitlisted" | "Followed";
+            /** @enum {string} */
+            entryType: "SelectedSession" | "ParticipationWindow";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            /** @enum {string|null} */
+            accessMode: "online" | "offline" | "hybrid" | null;
+            accessLink: string | null;
+            /** @description True only when this Confirmed entry overlaps another Confirmed entry. */
+            conflict: boolean;
+        };
+        CalendarView: {
+            /**
+             * @description IANA time zone used to display the calendar.
+             * @example Asia/Ho_Chi_Minh
+             */
+            timezone: string;
+            entries: components["schemas"]["CalendarEntry"][];
+        };
         MyRegistration: {
             id: string;
             activityId: string;
@@ -3195,6 +3422,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Notification identifier. */
+        NotificationId: string;
         /** @description User identifier. */
         UserId: string;
         /** @description University service identifier. */
@@ -6958,6 +7187,80 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar entries retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["CalendarView"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description iCalendar file generated. */
+            200: {
+                headers: {
+                    /** @description Download filename. */
+                    "Content-Disposition": string;
+                    /** @description Prevents caching of the personal calendar export. */
+                    "Cache-Control": string;
+                    /** @description Prevents MIME-type sniffing. */
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is unavailable or export generation failed; no partial file is returned. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listMyRegistrations: {
         parameters: {
             query?: never;
@@ -7169,6 +7472,141 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                unreadOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification inbox retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUnreadNotificationCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unread count retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadNotificationCountResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification marked read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resolveNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Target resolution completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTargetResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retryNotificationEmailDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email delivery retry accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveryResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Delivery is already sent or has reached the retry limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
 }

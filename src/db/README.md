@@ -67,6 +67,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
 | `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
 | `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+| `009_calendar_participation_windows.sql` | table `RegistrationParticipationWindow` for confirmed registration-owned calendar intervals (spec 008, UC-15/UC-16; runs after 007) |
 
 Two files carry the number 008 (they were written on two branches). `migrate.sh` records each by its full name and applies them in
 name order, so both run. Do not rename either: a database that already recorded the old name would apply it again, and
@@ -112,6 +113,23 @@ It stops before changing anything if `"ImportSession"` does not exist, an activi
 - Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
 
 `activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+
+## Notification schema (UC-17)
+
+Migration `migrations/008_notification_management.sql` adds UC-17 inbox targeting and event deduplication:
+
+- `Notification.event_key` and a unique partial index on `(recipient_user_id, event_key)` prevent repeat or retry processing from creating duplicate recipient notifications.
+- `Notification.target_type` is restricted to activity, registration, waiting list, request, appeal, participation verification or announcement targets.
+- `Notification.target_id` identifies the authorized related status/context.
+- Recipient-created and recipient-unread indexes support paginated inbox reads.
+
+Run migrations in name order through `migrate.sh`; migration 008 must run after 007.
+
+Migration `migrations/009_notification_attempt_timestamp.sql` adds the latest
+email-attempt timestamp and a time-limited claim token to the delivery outbox.
+The claim fields let multiple worker instances safely process retries without
+sending the same attempt twice. Run migration 009 after 008 with the same
+`migrate.sh` workflow before deploying the notification delivery worker.
 
 ## Lookup table values
 

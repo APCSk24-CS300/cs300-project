@@ -12,6 +12,8 @@ services:
       # The DB credentials live in db/.env; the server reads the same POSTGRES_USER/PASSWORD.
       - db/.env
     environment:
+      # Keep the container listener consistent with ports, even with a hosted PORT in .env.
+      PORT: '8080'
       # schema.sql creates the database "myHCMUS" (POSTGRES_DB in db/.env only names the bootstrap DB).
       POSTGRES_DB: myHCMUS
       AVATAR_STORAGE_DIRECTORY: /app/data/avatars

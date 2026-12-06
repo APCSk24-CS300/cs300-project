@@ -259,7 +259,12 @@ async function send<T>(
   try {
     response = await fetch(url, { ...init, method, headers, body });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === "AbortError") {
+    if (init.signal?.aborted) {
+      const error = new Error("The request was aborted.");
+      error.name = "AbortError";
+      throw error;
+    }
+    if (typeof cause === "object" && cause !== null && "name" in cause && cause.name === "AbortError") {
       throw cause;
     }
     throw new ApiError({ status: 0, code: "NETWORK_ERROR" });

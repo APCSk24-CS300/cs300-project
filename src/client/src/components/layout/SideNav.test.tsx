@@ -30,9 +30,9 @@ describe("SideNav (FR-024)", () => {
 
   it("coming-soon items have no href, are aria-disabled, skipped by Tab and labelled", async () => {
     render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
-    const calendar = screen.getByText("Calendar").closest("[aria-disabled]");
-    expect(calendar).toHaveAttribute("aria-disabled", "true");
-    expect(calendar?.closest("a")).toBeNull();
+    const drs = screen.getByText("DRS Management").closest("[aria-disabled]");
+    expect(drs).toHaveAttribute("aria-disabled", "true");
+    expect(drs?.closest("a")).toBeNull();
     const available = NAVIGATION.student.filter((i) => i.status === "available");
     expect(screen.getAllByText("Coming soon")).toHaveLength(NAVIGATION.student.length - available.length);
 
@@ -68,13 +68,13 @@ describe("SideNav (FR-024)", () => {
 
     it("shows the label and the Coming soon badge for a coming-soon item on hover, and it stays unclickable", async () => {
       render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
-      const calendar = screen.getByText("Calendar").closest("[aria-disabled]") as HTMLElement;
-      await userEvent.hover(calendar);
+      const drs = screen.getByText("DRS Management").closest("[aria-disabled]") as HTMLElement;
+      await userEvent.hover(drs);
       const tooltip = screen.getByRole("tooltip");
-      expect(tooltip).toHaveTextContent("Calendar");
+      expect(tooltip).toHaveTextContent("DRS Management");
       expect(tooltip).toHaveTextContent("Coming soon");
-      expect(calendar.closest("a")).toBeNull();
-      await userEvent.unhover(calendar);
+      expect(drs.closest("a")).toBeNull();
+      await userEvent.unhover(drs);
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
 

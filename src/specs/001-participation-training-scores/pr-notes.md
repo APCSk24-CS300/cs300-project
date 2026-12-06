@@ -300,3 +300,67 @@ npm.cmd test -- src/features/manager-participation src/features/non-activity-sco
 - 53 focused tests passed across 12 files. The MSW checks covered OpenAPI contracts, the full reviewed workset regardless of filtering/paging, scoped paged receipts, stale and missing preconditions, identical replay, deadline equality, late supplemental processing, configuration blockers, and the existing Function 7 mock reads. Component checks exercised the Attendance & Result activity picker, both languages, cancel and confirm interactions, duplicate-click protection, workset refresh, receipt display, and real-mode control absence. Client TypeScript and changed-file ESLint passed.
 - The local login route responded over HTTP. The headless Edge renderer did not respond to automation, so browser walkthrough completion is unverified. The interaction results above come from the component and MSW checks.
 - T033, T034 and T035 remain unchecked. Correction, PDF export, real verification and score writes, T027/T032 integration, shared UC-08 and owner policy/award gates remain pending. CHK028 remains open.
+
+## UC-21 Increment B1 · 2026-12-06
+
+OpenAPI 1.8.1 separates revised `COMPLETION_UNAVAILABLE` from legacy `COMPLETION_ANCHOR_UNAVAILABLE`. The planned official-result contract defines a page-independent proposal digest and 428/412/409 semantics, including an off-page identity change with identical totals. Official confirmation remains unmounted. The active B1 contract comprises Completed queue/detail, session roster and state, draft create/read/update/cancel/confirm, manual list deletion, and operation history. The reviewer accepted 36/37 requirements items. CHK028 and the release gates stay open.
+
+Migration 012 adds a session list head, attendee membership, the separate attendance-list import resource and audit indexes. PostgreSQL tests applied it in newly initialized disposable schemas and over populated legacy Attendance, Participation and TrainingScore evidence, then replayed it after list writes. They checked historical values, revision retention, a single migration record, stale and concurrent requests, and rollback when audit insertion fails. The local server used embedded PostgreSQL 19 on loopback. Demo migration 008, release-engine parity, Supabase packaging/grants and shared rollout remain open.
+
+From `src/server` with the disposable URL in [B1 quickstart](quickstart.md#increment-b1-local-api-acceptance):
+
+```powershell
+node --test --test-reporter=spec tests/unit/AttendanceListService.test.ts tests/unit/AdminAudit.test.ts tests/unit/Function7Boundary.test.ts tests/unit/ParticipationVerificationService.test.ts tests/unit/openapiContract.test.ts tests/integration/function7AttendanceHttp.test.ts tests/integration/function7AttendancePg.test.ts tests/integration/function7VerificationHttp.test.ts tests/integration/function7ParticipationHistoryHttp.test.ts tests/integration/managerImports.test.ts tests/integration/adminImports.test.ts tests/integration/managerAccessMatrix.test.ts
+.\node_modules\.bin\tsc.cmd --noEmit
+```
+
+The server run passed 55 tests with zero skips. Server type checking passed. The real app passed health, fixture login, manager scope, actual completion, draft save/replay, deletion and history. The deprecated writer returned 409 and the planned official confirmation route returned 404. Legacy attendance, Participation and score history remained intact in the populated upgrade case.
+
+From `src/client`, `npm.cmd run gen:api`, `npm.cmd run lint` and `npm.cmd test -- src/features/manager-participation src/mocks/handlers/function7-attendance.test.ts src/mocks/handlers/function7-verification.test.ts` passed. The targeted client run passed 14 tests. Plain `tsc --noEmit` encountered four stale `.next/dev/types/validator.ts` diagnostics for former pages. The same four diagnostics reproduced with the HEAD-generated API types substituted in the TypeScript compiler host. Type checking passed with fresh `next typegen` output and the stale development validators excluded.
+
+T002, T011, T012, T014–T017 and T028 completed. T005 and T071 have B1 evidence and remaining integration scope. Proposed B2 covers the attendance UI, real proxy paths, accessibility and revised UI and mock parity, with production cutover coordinated with consumers. Activity Management/Registration evidence, policy and Requests, downstream read compatibility, notifications, localization and final real acceptance remain gated by the plan.
+
+
+## Increment B2 manual Manager workflow
+
+The real Next Manager routes are `/manager/attendance-result`, `/manager/attendance-result/[activityId]` and `/manager/attendance-result/[activityId]/sessions/[sessionId]`. The queue uses B1 filtering, ordering and pagination. URL state retains the search, filters, page, layout and language through navigation. Detail uses configured session cards and reports current server-supported result status. The session editor uses scoped registration search, visible-page selection, local edits, authoritative server review, destructive acknowledgement and reason, stale recovery, cancellation and exact confirmation retry. Both template downloads contain a single `studentNumber` column. The disabled import entry and scoped audit-history UI are reserved for B3.
+
+- **Client transport** — `attendance-api.ts` uses the OpenAPI 1.8.1 types and the shared transport. The Next allowlist admits the mounted B1 queue, detail, session, preview, delete and audit paths. Proxy checks cover authorization forwarding, `ETag`, `If-Match`, `Location` and propagation of 428, 412 and 409. The legacy read surface remains available. The B2 editor calls the revised routes.
+- **Client checks** — From `src/client`, `npm.cmd run lint`, `npm.cmd exec -- next typegen`, `npm.cmd exec -- tsc --noEmit` and `npm.cmd run build` passed. Normal Next development regeneration replaced the stale route types reported at B1. Both development and production validator trees stayed included in the ordinary type check. The production CSS check passed.
+- **Client tests** — 65 passed across 7 files, including the real transport shapes in component/MSW tests, proxy paths and headers, legacy attendance and manager/admin imports. Run `npm.cmd test -- src/features/manager-participation src/libs/backend-path.test.ts "src/app/api/backend/[...path]/route.test.ts" src/mocks/handlers/function7-attendance.test.ts src/mocks/handlers/manager-imports.test.ts src/mocks/handlers/admin-imports.test.ts`.
+- **B1 regression on real PostgreSQL** — 10 passed, zero skipped. From `src/server` with the disposable loopback URL, run `node --experimental-transform-types --test tests/unit/AttendanceListService.test.ts tests/integration/function7AttendanceHttp.test.ts tests/integration/function7AttendancePg.test.ts`. This reran the migrated attendance service, populated cutover, actual completion ordering, manual and file API, concurrency, audit rollback and legacy evidence checks.
+- **Real browser and PostgreSQL** — `node tests/helpers/function7B2Browser.cjs` passed with Chromium, Next running in real mode, the actual B1 API and the isolated PostgreSQL fixture. It recorded 89 revised proxy responses, including 409 for an externally superseded draft and 422 for a missing deletion reason. It verified sign-in, the Vietnamese queue and English workflow, configured session navigation, manual create/add/remove/bulk remove, submitted reasons, saved-empty progress, reload persistence, stale recovery, scoped denial and whole-list deletion. An independent database connection asserted membership after each write and compared all fixture Participation and TrainingScore rows before and after.
+- **Evidence and gates** — T018 is complete. T005, T013 and T019 have completed B2 portions and remaining shared or B3 coverage. T075 and CHK028 stay open. The browser fixtures provide local test evidence. Activity Management/Registration, Requests, historical scoring policy, Notification and Report/AI rollout, localization and migration/grant owner gates remain in [the plan](plan.md#cross-feature-release-gates).
+
+See [B2 startup and acceptance commands](quickstart.md#increment-b2-local-browser-acceptance) and [implemented workflows](workflows.md#current-uc-21-implementation).
+
+
+## Selective recovery from stash 027a62e
+
+The stash contains 25 changed paths against first parent `84ffc36`. The second parent matches the first parent's tree and there is no third parent for untracked files. HEAD is `84ffc36`. The approved Phase A, B1 and B2 working tree is the recovery baseline.
+
+| Classification | Stash paths | Recovery decision |
+| --- | --- | --- |
+| Already incorporated | `src/client/src/libs/backend-path.ts` | The revised allowlist already exposes the B1 activity-scoped history route. |
+| Superseded by revised UC-21 | `docs/api/openapi-changes.md`, `docs/api/openapi.yaml`, `src/client/src/types/openapi.gen.ts` | Keep OpenAPI 1.8.1 and its generated types. The stash added the earlier per-session history route. |
+| Superseded by revised UC-21 | `src/client/src/features/manager-participation/AttendanceResultView.tsx`, `attendance-api.ts`, `attendance-messages.ts` | The earlier picker, per-row attendance state, active old import and per-session history panel target the previous contract. The B2 editor already offers CSV/XLSX downloads using only `studentNumber`. |
+| Superseded by revised UC-21 | `src/client/src/mocks/handlers/function7-attendance.ts`, `function7-attendance.test.ts` | The stashed history behavior records individual legacy attendance rows. Revised list operations use their existing B2 mocks. |
+| Superseded by revised UC-21 | `src/server/src/controllers/ManagerAttendanceController.ts`, `src/server/src/repositories/AttendanceRepository.ts`, `src/server/src/routes/ManagerAttendanceRoute.ts`, `src/server/src/services/AttendanceService.ts` | B1 already provides activity-scoped attendance-list audit events. Legacy readers and retired-writer responses retain their current routes. |
+| Missing and still required | `src/client/src/features/non-activity-scores/NonActivityTrainingScoresView.tsx`, `NonActivityTrainingScoresView.test.tsx`, `messages.ts` | Recovered localized confirmation time and optional audit reference on the existing UC-22 receipt. |
+| Requires selective merging | `src/client/src/features/student-training-scores/TrainingScoresView.tsx`, `TrainingScoresView.test.tsx`, `messages.ts` | Recovered semester and signed-in student context plus compact, keyboard-operable contribution rows and retry. Kept Vietnamese criterion labels, Escape dismissal and the existing real-mode gate. |
+| Requires selective merging | `src/client/src/components/ui/DataTable.tsx` | Added opt-in compact density and inline detail rows. Preserved B2's ReactNode column headers, default density and row click behavior. |
+| Requires selective merging | `src/client/src/features/manager-participation/AttendanceResultView.test.tsx`, `src/client/src/libs/backend-path.test.ts`, `src/server/tests/integration/function7AttendanceHttp.test.ts` | Recovered template coverage on the B2 UI and scoped history assertions on the B1 API. The proxy test rejects the old history path. |
+| Requires selective merging | `src/specs/001-participation-training-scores/pr-notes.md` | Record current recovery and evidence here. Retain the historical walkthrough as historical evidence. |
+| Unrelated or obsolete | `src/server/tests/helpers/function7LocalDemo.ts` | The stash removed an older Administrator audit fixture. Retain the fixture and current B2 browser setup. |
+
+The UC-22 and UC-24 presentation recovery uses existing data and feature gates. B3 remains the revised import and activity audit history UI increment. CHK028 and the shared owner gates retain their existing status.
+
+
+### Recovery validation
+
+- From `src/client`, `npm.cmd test -- src/features/manager-participation src/features/non-activity-scores src/features/student-training-scores src/libs/backend-path.test.ts "src/app/api/backend/[...path]/route.test.ts" src/components/ui/table-pagination.test.tsx src/mocks/handlers/function7-attendance.test.ts src/mocks/handlers/function7-non-activity.test.ts src/mocks/handlers/function7-training-scores.test.ts` passed 74 tests in 10 files. The two recovered component suites also passed after restoring the existing pagination label.
+- `npm.cmd run lint` and `npm.cmd exec -- tsc --noEmit` passed. Regenerating OpenAPI 1.8.1 types to a scratch file matched the checked-in types after newline normalization.
+- From `src/server`, `node --experimental-transform-types --test tests/unit/AttendanceListService.test.ts tests/integration/function7AttendanceHttp.test.ts tests/integration/function7AttendancePg.test.ts` passed 10 tests on the isolated PostgreSQL fixture with zero skips. The run covered live audit scope and exclusion, and confirmed that the legacy writers remain retired.
+- The existing [B2 acceptance script](../../server/tests/helpers/function7B2Browser.cjs) passed with real Chromium, the Next proxy, B1 API and isolated PostgreSQL. It captured 89 revised responses and verified manual attendance, stale recovery, scope, persisted lists and unchanged official participation and credits.
+
+- Compared before-and-after hashes for the working tree. All 41 pre-existing untracked files and 34 unaffected tracked modifications match byte-for-byte. The stash still resolves as `refs/stash` at `027a62e`.

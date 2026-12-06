@@ -101,8 +101,10 @@ it("reviews CSV conflicts, repairs a row, selects the group and explicitly appro
   expect(dialog.getByRole("button", { name: "Apply selected updates" })).toBeDisabled();
   fireEvent.click(dialog.getByRole("checkbox", { name: /23127001.*2.*0/ }));
   click("Apply selected updates", dialog);
-  expect(within(await screen.findByRole("region", { name: "Updates confirmed" })).getByRole("status"))
-    .toHaveTextContent("Updates confirmed");
+  const receipt = within(await screen.findByRole("region", { name: "Updates confirmed" }));
+  expect(receipt.getByRole("status")).toHaveTextContent("Updates confirmed");
+  expect(receipt.getByText("Confirmed at")).toBeVisible();
+  expect(receipt.getByText("Audit reference")).toBeVisible();
   type("Student number", "23127001");
   type("Submitted count", "1");
   click("Preview manual entries");

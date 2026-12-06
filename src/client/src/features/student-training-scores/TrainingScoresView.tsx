@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
+import { ChevronDownIcon } from "@/components/icons/NavIcons";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
+import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -12,6 +13,7 @@ import { Select } from "@/components/ui/Select";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { participationInstant, participationLocale, type ParticipationLocale } from "@/features/participation-shared/locale";
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
+import { useAuth } from "@/hooks/useAuth";
 import { isApiError } from "@/libs/api-client";
 import type { components } from "@/types/openapi.gen";
 import { scoreMessages } from "./messages";
@@ -116,69 +118,89 @@ function Contributions({ semesterId, criterionId, locale }: {
 }
 
 export function TrainingScoresView({ language }: { language?: string }) {
+  const { user } = useAuth();
   const locale = participationLocale(language);
   const m = scoreMessages[locale];
   const [semesterId, setSemesterId] = useState("");
   const [page, setPage] = useState(1);
-  const [criterion, setCriterion] = useState<Criterion | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const detailId = useId();
+  const expandedButton = useRef<HTMLElement>(null);
   const semesters = useAsyncResource(trainingScoresApi.semesters, []);
   const summary = useAsyncResource(() => trainingScoresApi.summary(semesterId, page), [semesterId, page], Boolean(semesterId));
   const score = summary.data;
   const total = score?.state === "authoritative" || score?.state === "no_records" ? score.total : null;
+  const semester = semesters.data?.find(term => term.semesterId === semesterId);
   const criterionName = (row: Criterion) => m.criterionLabels[row.code] ?? row.label;
 
   return <section lang={locale} aria-labelledby="training-scores-title" className="space-y-6 p-4 sm:p-6">
-    <h1 id="training-scores-title" className="text-2xl font-semibold">{m.title}</h1>
-    <label className="block max-w-sm space-y-1 text-sm font-medium text-heading">
-      {m.semester}
-      <Select value={semesterId} disabled={!semesters.data?.length} placeholder={m.select}
-        options={(semesters.data ?? []).map(term => ({ value: term.semesterId, label: term.name }))}
-        onChange={event => { setSemesterId(event.target.value); setPage(1); setCriterion(null); }} />
-    </label>
+    <header className="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 id="training-scores-title" className="text-2xl font-semibold text-heading">{m.title}</h1>
+        {semester && <p className="mt-1 text-lg font-semibold text-heading">{semester.name}</p>}
+      </div>
+      <label className="block w-full space-y-1 text-sm font-medium text-heading sm:w-56">
+        {m.semester}
+        <Select value={semesterId} disabled={!semesters.data?.length} placeholder={m.select}
+          options={(semesters.data ?? []).map(term => ({ value: term.semesterId, label: term.name }))}
+          onChange={event => { setSemesterId(event.target.value); setPage(1); setExpandedId(null); }} />
+      </label>
+    </header>
     <ResourceNotice resource={semesters} loading={m.loadingTerms} m={m} />
     {semesters.data?.length === 0 && <EmptyState title={m.noTerms} />}
     {semesterId && <ResourceNotice resource={summary} loading={m.loadingScores} m={m} />}
-    {semesterId && score && <>
-      <SurfaceCard className="border border-divider p-5 sm:p-6">
+    {semesterId && score && <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <SurfaceCard className="min-w-0 border border-divider p-4">
+        {user && <div className="mb-3 space-y-0.5 border-b border-divider pb-3">
+          <p className="break-words font-semibold text-heading">{user.fullName}</p>
+          <p className="break-words text-sm text-text-muted">{m.studentNumber} {user.studentNumber ?? m.unknown}</p>
+        </div>}
         <div role="status">
           <h2 className="text-sm font-semibold text-text-muted">{m.total}</h2>
-          <p className="mt-1 text-2xl font-semibold text-heading tabular-nums sm:text-3xl">
+          <p className="mt-1 text-xl font-semibold text-heading tabular-nums">
             {total === null ? m.totalUnavailable : `${points(total, locale)} / 100`}
           </p>
         </div>
       </SurfaceCard>
-      <ScoreNotices score={score} m={m} />
-      {score.state === "no_records" && <EmptyState title={m.empty} className="!min-h-0" />}
-      {score.criteria.items.length > 0 && <section aria-labelledby="training-score-criteria" className="space-y-3">
+      <section aria-labelledby="training-score-criteria" className="min-w-0 space-y-3" onKeyDown={event => {
+        if (event.key === "Escape" && expandedId) {
+          event.preventDefault();
+          expandedButton.current?.focus();
+          setExpandedId(null);
+        }
+      }}>
         <h2 id="training-score-criteria" className="text-lg font-semibold text-heading">{m.criteria}</h2>
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {score.criteria.items.map(row => (
-            <li key={row.criterionId}>
-              <SurfaceCard className="flex h-full flex-col items-start gap-3 border border-divider p-4">
-                <h3 className="font-semibold text-heading">{criterionName(row)}</h3>
-                <dl className="space-y-1 text-sm">
-                  <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-text-muted">{m.subtotal}</dt>
-                    <dd className="font-semibold tabular-nums">{row.subtotal === null ? m.unknown : points(row.subtotal, locale)}</dd>
-                  </div>
-                  <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-text-muted">{m.cap}</dt>
-                    <dd className="tabular-nums">{row.cap === null ? m.unknown : points(row.cap, locale)}</dd>
-                  </div>
-                </dl>
-                <Button variant="secondary" size="sm" className="mt-auto" aria-label={`${m.open} — ${criterionName(row)}`}
-                  onClick={() => setCriterion(row)}>{m.open}</Button>
-              </SurfaceCard>
-            </li>
-          ))}
-        </ul>
-      </section>}
-      <ScorePagination pagination={score.criteria.pagination} onChange={setPage} label={m.criteria} m={m} />
-    </>}
-    <Dialog open={criterion !== null} title={criterion ? criterionName(criterion) : m.open}
-      onClose={() => setCriterion(null)} className="max-h-[90dvh] overflow-y-auto">
-      {criterion && <Contributions semesterId={semesterId} criterionId={criterion.criterionId} locale={locale} />}
-      <Button variant="ghost" className="mt-4" onClick={() => setCriterion(null)}>{m.close}</Button>
-    </Dialog>
+        <ScoreNotices score={score} m={m} />
+        {score.state === "no_records" && <EmptyState title={m.empty} className="!min-h-0" />}
+        {score.criteria.items.length > 0 && <DataTable caption={m.criteria} density="compact"
+          rows={score.criteria.items}
+          rowKey={row => row.criterionId} columns={[
+            { key: "expand", header: m.details, className: "w-px", cell: row => {
+              const expanded = row.criterionId === expandedId;
+              return <Button variant="ghost" size="sm" className="!px-1"
+                aria-label={`${expanded ? m.collapse : m.expand} — ${criterionName(row)}`}
+                aria-expanded={expanded} aria-controls={expanded ? detailId : undefined}
+                onClick={event => {
+                  expandedButton.current = event.currentTarget;
+                  setExpandedId(expanded ? null : row.criterionId);
+                }}>
+                <ChevronDownIcon aria-hidden="true" className={expanded ? "size-4 rotate-180" : "size-4"} />
+              </Button>;
+            } },
+            { key: "criterion", header: m.criterion, className: "break-words font-semibold", cell: criterionName },
+            { key: "subtotal", header: m.subtotal, className: "w-px text-right font-semibold tabular-nums",
+              cell: row => row.subtotal === null ? m.unknown : points(row.subtotal, locale) },
+            { key: "cap", header: m.cap, className: "w-px text-right tabular-nums",
+              cell: row => row.cap === null ? m.unknown : points(row.cap, locale) },
+          ]}
+          expandedContent={row => row.criterionId === expandedId ? (
+            <section id={detailId} aria-label={criterionName(row)}>
+              <Contributions key={row.criterionId} semesterId={semesterId} criterionId={row.criterionId} locale={locale} />
+            </section>
+          ) : null} />}
+        <ScorePagination pagination={score.criteria.pagination}
+          onChange={next => { setExpandedId(null); setPage(next); }} label={m.criteria} m={m} />
+      </section>
+    </div>}
   </section>;
 }

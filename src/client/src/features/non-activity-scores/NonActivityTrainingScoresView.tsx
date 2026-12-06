@@ -12,7 +12,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { TextInput } from "@/components/ui/TextInput";
 import { ParticipationPager } from "@/features/manager-participation/ParticipationPager";
-import { participationLocale, type ParticipationLocale } from "@/features/participation-shared/locale";
+import { participationInstant, participationLocale, type ParticipationLocale } from "@/features/participation-shared/locale";
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import type { components } from "@/types/openapi.gen";
@@ -258,6 +258,10 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
     {cancelled && <Alert variant="success">{m.cancelled}</Alert>}
     {receipt && <section className="space-y-3" aria-label={m.updated}>
       <Alert variant="success">{m.updated}</Alert>
+      <dl className="text-sm text-text-muted">
+        <div className="flex flex-wrap gap-x-2"><dt>{m.confirmedAt}</dt><dd>{participationInstant(receipt.confirmedAt, locale)}</dd></div>
+        {receipt.auditRef && <div className="flex flex-wrap gap-x-2"><dt>{m.auditRef}</dt><dd className="break-all">{receipt.auditRef}</dd></div>}
+      </dl>
       <DataTable caption={m.updated} rows={receipt.resultRows} rowKey={row => row.rowId} columns={[
         { key: "student", header: m.student, cell: row => receiptRows.find(item => item.rowId === row.rowId)?.studentNumber ?? "—" },
         { key: "old", header: m.existing, cell: row => row.beforeCount },

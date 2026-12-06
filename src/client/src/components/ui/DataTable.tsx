@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -19,12 +19,16 @@ type DataTableProps<T> = {
   empty?: ReactNode;
   error?: ReactNode;
   skeletonRows?: number;
+  density?: "default" | "compact";
+  expandedContent?: (row: T) => ReactNode;
   /** Makes the whole row clickable. Keep a real link in one cell for keyboard users; clicks on links and buttons inside the row are left alone. */
   onRowClick?: (row: T) => void;
 };
 
 /** Semantic table with the shared loading / empty / error presentations (FR-026). */
-export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, empty, error, skeletonRows = 5, onRowClick }: DataTableProps<T>) {
+export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, empty, error, skeletonRows = 5,
+  density = "default", expandedContent, onRowClick }: DataTableProps<T>) {
+  const compact = density === "compact";
   const body = error ? (
     <tr>
       <td colSpan={columns.length} className="p-6">
@@ -48,31 +52,38 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
       </td>
     </tr>
   ) : (
-    rows.map((row) => (
-      <tr
-        key={rowKey(row)}
-        className={cn("border-t border-divider transition-colors hover:bg-surface-muted/40", onRowClick && "cursor-pointer")}
-        onClick={
-          onRowClick
-            ? (e) => {
-                if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label")) return;
-                onRowClick(row);
-              }
-            : undefined
-        }
-      >
-        {columns.map((column) => (
-          <td key={column.key} className={cn("px-5 py-4 align-middle text-[15px] text-heading", column.className)}>
-            {column.cell(row)}
-          </td>
-        ))}
-      </tr>
-    ))
+    rows.map((row) => {
+      const detail = expandedContent?.(row);
+      return <Fragment key={rowKey(row)}>
+        <tr
+          className={cn("border-t border-divider transition-colors hover:bg-surface-muted/40", onRowClick && "cursor-pointer")}
+          onClick={
+            onRowClick
+              ? (e) => {
+                  if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label")) return;
+                  onRowClick(row);
+                }
+              : undefined
+          }
+        >
+          {columns.map((column) => (
+            <td key={column.key} className={cn("align-middle text-heading", compact ? "px-2 py-2 text-sm sm:px-3" : "px-5 py-4 text-[15px]", column.className)}>
+              {column.cell(row)}
+            </td>
+          ))}
+        </tr>
+        {detail != null && (
+          <tr className="border-t border-divider bg-surface-muted/40">
+            <td colSpan={columns.length} className="p-3 sm:p-4">{detail}</td>
+          </tr>
+        )}
+      </Fragment>;
+    })
   );
 
   return (
     <div className="overflow-x-auto rounded-lg border border-divider bg-surface shadow-xs">
-      <table className="w-full min-w-[640px] border-collapse text-left" aria-busy={loading || undefined}>
+      <table className={cn("w-full border-collapse text-left", !compact && "min-w-[640px]")} aria-busy={loading || undefined}>
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 border-b border-divider bg-surface-muted/95 backdrop-blur-xs">
           <tr>
@@ -80,7 +91,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
               <th
                 key={column.key}
                 scope="col"
-                className={cn("px-5 py-3.5 text-[13px] font-semibold uppercase tracking-wider text-text-muted", column.className)}
+                className={cn("font-semibold text-text-muted", compact ? "px-2 py-2.5 text-xs sm:px-3" : "px-5 py-3.5 text-[13px] uppercase tracking-wider", column.className)}
               >
                 {column.header}
               </th>

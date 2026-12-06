@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
+import { newToolSession, ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
 import { FakeToolDataStore } from '../../helpers/fakes.ts';
 
@@ -12,10 +12,10 @@ function names(r: ToolRegistry, who: AIIdentity) {
 	return r.forIdentity(who).map(d => d.name).sort();
 }
 
-test('tools offered by role: student both, manager search only, administrator none', () => {
+test('tools offered by role: student all, manager search and show, administrator none', () => {
 	const r = new ToolRegistry(new FakeToolDataStore());
-	assert.deepEqual(names(r, student), ['get_my_registrations', 'search_activities']);
-	assert.deepEqual(names(r, manager), ['search_activities']);
+	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
+	assert.deepEqual(names(r, manager), ['search_activities', 'show_activities']);
 	assert.deepEqual(names(r, admin), []);
 });
 
@@ -27,14 +27,14 @@ test('no tool declares a user, student or email parameter', () => {
 	}
 });
 
-test('search_activities uses the faculty from the identity and defaults to open activities, 5 rows', async () => {
+test('search_activities uses the user and faculty from the identity and defaults to open activities, 5 rows', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'Volunteering', organization: 'Union',
 		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 3, schedule: [] }];
 	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { query: 'green' } });
 	assert.equal(out.allowed, true);
 	assert.equal(out.rowCount, 1);
-	assert.deepEqual(data.searches[0], { facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 5 });
+	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 5 });
 	assert.equal((out.result as any).count, 1);
 });
 
@@ -66,4 +66,76 @@ test('a database error is rethrown for the gateway to handle', async () => {
 	const data = new FakeToolDataStore();
 	data.fail = true;
 	await assert.rejects(new ToolRegistry(data).run(student, { name: 'search_activities', args: {} }));
+});
+
+test('search_activities: the model gets Vietnam time, the cards get ISO times and the first session', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community', organization: 'Volunteer Network',
+		description: null, registration_opens_at: null, registration_closes_at: new Date('2026-12-05T01:00:00Z'), seats_left: 100,
+		schedule: [{ starts_at: '2026-12-06T01:00:00+00:00', ends_at: '2026-12-06T04:00:00+00:00', location: 'Main Hall' }] } as any];
+	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: {} });
+	const row = (out.result as any).rows[0];
+	assert.equal(row.registration_closes_at, '2026-12-05 08:00 (Vietnam time)');
+	assert.equal(row.schedule[0].starts_at, '2026-12-06 08:00 (Vietnam time)');
+	assert.equal(row.schedule[0].ends_at, '2026-12-06 11:00 (Vietnam time)');
+	assert.deepEqual(out.activities, [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community',
+		organization: 'Volunteer Network', seats_left: 100, registration_closes_at: '2026-12-05T01:00:00.000Z',
+		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall' }]);
+});
+
+test('get_my_registrations: dates in Vietnam time and no activity cards', async () => {
+	const data = new FakeToolDataStore();
+	data.registrations = [{ activity_title: 'Green Summer', status: 'confirmed', registered_at: '2026-12-01T17:30:00Z' as any,
+		confirmed_at: null, sessions_attended: 0, sessions_total: 2 }];
+	const out = await new ToolRegistry(data).run(student, { name: 'get_my_registrations', args: {} });
+	assert.equal((out.result as any).rows[0].registered_at, '2026-12-02 00:30 (Vietnam time)');
+	assert.equal(out.activities, undefined);
+});
+
+function rowOf(id: string, seats: number | null = 5) {
+	return { activity_id: id, title: `Activity ${id}`, category: 'C', organization: 'O', description: null,
+		registration_opens_at: null, registration_closes_at: null, seats_left: seats, schedule: [] };
+}
+
+test('show_activities accepts only ids looked up in this question and records them in order', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [rowOf('A1'), rowOf('A2')];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	await r.run(student, { name: 'search_activities', args: {} }, session);
+
+	const bad = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A2', 'MADE-UP'] } }, session);
+	assert.equal(bad.allowed, false);
+	assert.match((bad.result as any).error, /MADE-UP/);
+	assert.deepEqual(session.shown, []);
+
+	const ok = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A2', 'A1', 'A2'] } }, session);
+	assert.equal(ok.allowed, true);
+	assert.deepEqual(session.shown, ['A2', 'A1']);
+	assert.equal(data.searches.length, 1);          // display tools never query
+});
+
+test('propose_registrations: students only, looked-up open activities with seats, at most 5, registers nothing', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [rowOf('A1'), rowOf('FULL', 0), rowOf('A3', null)];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	await r.run(student, { name: 'search_activities', args: {} }, session);
+
+	assert.equal((await r.run(manager, { name: 'propose_registrations', args: { activity_ids: ['A1'] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['FULL'] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: [] } }, session)).allowed, false);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['A1', 'X'] } }, session)).allowed, false);
+	assert.equal(session.proposed, null);
+
+	const ok = await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['A1', 'A3'] } }, session);
+	assert.equal(ok.allowed, true);
+	assert.equal((ok.result as any).status, 'waiting_for_student');
+	assert.deepEqual(session.proposed, ['A1', 'A3']);
+});
+
+test('a fresh session knows no activities, so ids from history or messages are refused', async () => {
+	const r = new ToolRegistry(new FakeToolDataStore());
+	const out = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A1'] } });
+	assert.equal(out.allowed, false);
 });

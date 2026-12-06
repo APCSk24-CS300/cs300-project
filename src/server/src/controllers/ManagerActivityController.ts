@@ -54,6 +54,13 @@ export class ManagerActivityController {
 		this.service = service;
 	}
 
+	history = (req: Request, res: Response): Promise<void> => guarded(res, 'activity_history', async () => {
+		const out = await this.service.history(String(req.params.activityId), req.query as Record<string, unknown>, actorOf(res));
+		if (out.kind === 'not_found') return fail(res, 404, 'NOT_FOUND', 'This activity does not exist');
+		if (out.kind === 'invalid') return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', out.errors);
+		ok(res, paged(out.items, out.page, out.limit, out.total));
+	});
+
 	list = (req: Request, res: Response): Promise<void> => guarded(res, 'activity_list', async () => {
 		const out = await this.service.list(req.query as Record<string, unknown>, actorOf(res));
 		if (out.kind === 'invalid') return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', out.errors);

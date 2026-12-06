@@ -16,7 +16,7 @@ export function HeroSection() {
         alt={HERO_CONTENT.image.alt}
       />
       <Container className="relative">
-        <div className="max-w-xl lg:max-w-4xl">
+        <div className="stagger max-w-xl lg:max-w-4xl">
         <h1
             id="hero-heading"
             className="text-4xl font-extrabold leading-tight tracking-tight text-hero-headline [text-shadow:4px_4px_1px_var(--color-hero-shadow)] sm:text-5xl lg:text-6xl"

@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { recordChange } from "@/mocks/db/activity-history";
 import { ensureManager, inlineImageIdsOf, scopeOf, type MockAnnouncement } from "@/mocks/db/manager-activities";
 import { writeDb } from "@/mocks/db/store";
 import type { MockDb, OperationName } from "@/mocks/db/types";
@@ -92,6 +93,7 @@ export const managerAnnouncementHandlers = [
     m.seq += 1;
     const a: MockAnnouncement = { announcementId: String(m.announcements.length + 1), activityId: id, title, message, bodyDoc: (rich.bodyDoc as RichDoc | undefined) ?? textToDoc(message), publishedAt: new Date().toISOString(), authorId: user.id };
     m.announcements.push(a);
+    recordChange(db, { actorId: user.id, activityId: id, announcementId: a.announcementId, action: "announcement.publish", reason: "Announcement published", after: { title } });
     const notifications = notify(db, id, a, s.title);
     writeDb(db);
     return ok({ announcement: view(a), notifications }, 201);

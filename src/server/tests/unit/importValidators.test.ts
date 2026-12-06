@@ -11,6 +11,7 @@ const ctx = (over: Partial<UserImportContext> = {}): UserImportContext => ({
 		{ id: 'admin', email: 'admin@example.com', role: 'administrator', active: true, facultyId: null }
 	],
 	activeAdministrators: 2,
+	administratorsManage: true,
 	actorId: 'admin',
 	...over
 });
@@ -86,7 +87,7 @@ test('user-role: cannot demote yourself or leave the system without an active ad
 			{ id: 'a1', email: 'a1@example.com', role: 'administrator', active: true, facultyId: null },
 			{ id: 'a2', email: 'a2@example.com', role: 'administrator', active: true, facultyId: null }
 		],
-		activeAdministrators: 2, actorId: 'someone-else'
+		activeAdministrators: 2, administratorsManage: true, actorId: 'someone-else'
 	});
 	const rows = validateUserRoleRows([{ email: 'a1@example.com', role: 'manager' }, { email: 'a2@example.com', role: 'manager' }], both);
 	assert.ok(rows.every(r => r.status === 'invalid'));

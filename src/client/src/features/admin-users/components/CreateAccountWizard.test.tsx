@@ -2,7 +2,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CreateAccountWizard } from "@/features/admin-users/components/CreateAccountWizard";
 import { server } from "@/mocks/node";
-import { readDb, setMockFailures } from "@/mocks/db/store";
+import { ownCodes } from "@/mocks/db/permissions";
+import { readDb, setMockFailures, updateDb } from "@/mocks/db/store";
 import {
   expectNoA11yViolations,
   mockRouter,
@@ -45,6 +46,48 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("review pre-fills the role default, offers only what the role can hold, and saves the reviewed set (SC-003)", async () => {
+    const { user } = await setup();
+    await fillStudent(user);
+    await review(user);
+    const chat = await screen.findByRole("checkbox", { name: /ai\.chat\)/ });
+    await waitFor(() => expect(chat).toBeChecked());
+    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.queryByRole("checkbox", { name: /ai\.usage\.read/ })).not.toBeInTheDocument();
+    await user.click(chat);
+    await user.click(confirmButton());
+    expect(await screen.findByText("Account created")).toBeInTheDocument();
+    const db = readDb();
+    const created = db.users.find((u) => u.email === "an.nguyen@example.invalid")!;
+    expect([...ownCodes(db, created)].sort()).toEqual(["activity.discovery.read", "appeal.submit", "hub.services.read", "registration.create"]);
+  });
+
+  it("without the right to edit permissions the default is shown read-only and still saved", async () => {
+    updateDb((db) => {
+      (db.userPermissions ??= {})["user-003"] = ["users.manage"];
+    });
+    const { user } = await setup();
+    await fillStudent(user);
+    await review(user);
+    expect(await screen.findByText(/Changing it needs the right to edit permissions/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /ai\.chat\)/ })).toBeDisabled();
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await user.click(confirmButton());
+    expect(await screen.findByText("Account created")).toBeInTheDocument();
+  });
+
+  it("the account cannot be confirmed until the role default is read; the failure can be retried", async () => {
+    const { user } = await setup();
+    await fillStudent(user);
+    setMockFailures(["listRoles"]);
+    await review(user);
+    expect(await screen.findByText(/The permissions could not be loaded/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    setMockFailures([]);
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
+  });
+
   it("confirm → result with a copyable temporary password; one request on double click", async () => {
     let posts = 0;
     server.events.on("request:start", ({ request }) => {
@@ -54,6 +97,7 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await fillStudent(user);
     await review(user);
     await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
     await user.dblClick(confirmButton());
 
     expect(await screen.findByText("Account created")).toBeInTheDocument();
@@ -101,6 +145,7 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await fillStudent(user);
     await review(user);
     await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
     const { http, HttpResponse } = await import("msw");
     server.use(
       http.post("http://localhost:8080/api/v1/admin/users", () =>
@@ -117,6 +162,7 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await fillStudent(user);
     await review(user);
     await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
     setMockFailures(["createUser"]);
     await user.click(confirmButton());
     expect(await screen.findByRole("alert")).toHaveTextContent("The service is unavailable. Please try again.");
@@ -132,6 +178,7 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await fillStudent(user, { email: "student1@example.invalid" });
     await review(user);
     await screen.findByTestId("generated-password");
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
     await user.click(confirmButton());
     expect(await screen.findByText("This email is already in use")).toBeInTheDocument();
     expect(screen.getByLabelText(/^email/i)).toHaveValue("student1@example.invalid");

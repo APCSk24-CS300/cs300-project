@@ -140,3 +140,37 @@ test('tools: replays earlier rounds as the model turn then functionResponse part
 	assert.deepEqual(body.contents[3], modelTurn);             // replayed as received (keeps the thought signature)
 	assert.deepEqual(body.contents[4], { role: 'user', parts: [{ functionResponse: { name: 'search_activities', response: { rows: [], count: 0 } } }] });
 });
+
+test('a 429 on the main key retries once with the backup key, then prefers the backup for a while', async () => {
+	const keys: string[] = [];
+	const fetchFn = (async (_u: string, init: any) => {
+		const key = init.headers['x-goog-api-key'];
+		keys.push(key);
+		return key === KEY ? jsonResponse(429, {}) : jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+	}) as unknown as typeof fetch;
+	const c = new GeminiClient({ apiKey: KEY, backupApiKey: 'BACKUP', model: 'm', timeoutMs: 1000, fetchFn });
+	const errors: unknown[] = [];
+	const original = console.error;
+	console.error = (...a: unknown[]) => { errors.push(a.join(' ')); };
+	try {
+		assert.equal((await c.generate(turns, 'sys')).text, 'ok');
+		assert.equal((await c.generate(turns, 'sys')).text, 'ok');
+	} finally {
+		console.error = original;
+	}
+	assert.deepEqual(keys, [KEY, 'BACKUP', 'BACKUP']);
+	assert.ok(!errors.join(' ').includes('BACKUP') && !errors.join(' ').includes(KEY), 'never logs a key');
+});
+
+test('without a backup key, or when both are limited, a 429 is a quota error', async () => {
+	const fetchFn = (async () => jsonResponse(429, {})) as unknown as typeof fetch;
+	assert.equal((await kindOf(client(fetchFn).generate(turns, 'sys'))).kind, 'quota');
+	const original = console.error;
+	console.error = () => {};
+	try {
+		const both = new GeminiClient({ apiKey: KEY, backupApiKey: 'BACKUP', model: 'm', timeoutMs: 1000, fetchFn });
+		assert.equal((await kindOf(both.generate(turns, 'sys'))).kind, 'quota');
+	} finally {
+		console.error = original;
+	}
+});

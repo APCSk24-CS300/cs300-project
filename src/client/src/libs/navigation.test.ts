@@ -27,7 +27,7 @@ describe("navigation", () => {
     ]);
     expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
       "Dashboard", "User Management", "Organization Managers", "Activity Categories",
-      "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile",
+      "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
       .flat()
@@ -41,6 +41,7 @@ describe("navigation", () => {
         "/notifications", "/notifications",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
+        "/settings", "/settings", "/settings",
       ].sort(),
     );
   });
@@ -76,6 +77,11 @@ describe("navigation", () => {
       const profile = NAVIGATION[role].find((i) => i.id === "profile");
       expect(profile).toMatchObject({ href: "/profile", status: "available", ucId: "UC-03" });
       expect(isPathAllowedForRole("/profile", role)).toBe(true);
+    }
+  });
+  it("Settings is the last item of every role's navigation (specs/008-user-settings)", () => {
+    for (const role of ["student", "manager", "administrator"] as const) {
+      expect(NAVIGATION[role].at(-1)).toMatchObject({ id: "settings", href: "/settings", status: "available" });
     }
   });
 });

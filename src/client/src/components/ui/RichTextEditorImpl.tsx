@@ -114,7 +114,7 @@ export function cleanPastedHtml(html: string, ownImageIds: ReadonlySet<string>):
 }
 
 const EDITOR_CLASS =
-  "min-h-60 space-y-2 p-4 text-[15px] leading-relaxed text-text outline-none break-words [&_p]:min-h-[1.5em] [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-heading [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-heading [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-heading [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary [&_a]:underline [&_hr]:my-3 [&_hr]:border-divider";
+  "min-h-60 space-y-2 p-4 text-[0.9375rem] leading-relaxed text-text outline-none break-words [&_p]:min-h-[1.5em] [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-heading [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-heading [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-heading [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-primary [&_a]:underline [&_hr]:my-3 [&_hr]:border-divider";
 
 function Toggle({ label, shortcut, active, onClick, disabled, children }: { label: string; shortcut: string; active: boolean; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
@@ -414,7 +414,7 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
       ) : null}
       <div className="relative">
         {editor.isEmpty ? (
-          <p aria-hidden="true" data-testid="editor-placeholder" className="pointer-events-none absolute left-4 top-4 text-[15px] leading-relaxed text-text-muted">
+          <p aria-hidden="true" data-testid="editor-placeholder" className="pointer-events-none absolute left-4 top-4 text-[0.9375rem] leading-relaxed text-text-muted">
             {placeholder}
           </p>
         ) : null}

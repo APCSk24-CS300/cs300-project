@@ -28,7 +28,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
       ref={ref}
       tabIndex={-1}
       role={variant === "error" ? "alert" : "status"}
-      className={cn("rounded-xl border px-4 py-3 text-sm outline-none", variantClasses[variant], className)}
+      className={cn("animate-fade-up rounded-xl border px-4 py-3 text-sm shadow-xs outline-none", variantClasses[variant], className)}
     >
       <div className={cn(icon ? "flex items-start gap-2.5" : undefined)}>
         {icon ? (

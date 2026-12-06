@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { ADMINISTRATORS_MANAGE, administratorsManageRequired, defaultCodes, holds, lastHolder, lostCodes } from "@/mocks/db/permissions";
 import { generateTemporaryPassword } from "@/features/admin-users/lib/temporary-password";
 import { isRoleCode, type RoleCode } from "@/libs/roles";
 import { pushAudit } from "@/mocks/db/admin";
@@ -28,7 +29,13 @@ function recordsOf(table: string[][]): { headers: string[]; records: ParsedRecor
   return { headers, records: table.slice(1).map((cells) => Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ""]))) };
 }
 
-function validateUsers(records: ParsedRecord[], db: MockDb): MockImportRow[] {
+const needsGovernance = () => err("role", "ADMINISTRATORS_MANAGE_REQUIRED", "Only an account that can manage administrators may import this row");
+const governs = (db: MockDb, actorId: string) => {
+  const actor = db.users.find((u) => u.id === actorId);
+  return actor !== undefined && holds(db, actor, ADMINISTRATORS_MANAGE);
+};
+
+function validateUsers(records: ParsedRecord[], db: MockDb, actorId: string): MockImportRow[] {
   const seenEmails = new Set<string>();
   const seenIds = new Set<string>();
   return records.map((r, index) => {
@@ -47,6 +54,7 @@ function validateUsers(records: ParsedRecord[], db: MockDb): MockImportRow[] {
     if (!fullName) errors.push(err("fullName", "REQUIRED", "Enter the full name"));
     if (!role) errors.push(err("role", "REQUIRED", "Enter a role"));
     else if (!isRoleCode(role)) errors.push(err("role", "INVALID_ROLE", "Use student, manager or administrator"));
+    if (role === "administrator" && !governs(db, actorId)) errors.push(needsGovernance());
     if (role === "student") {
       if (!studentNumber) errors.push(err("studentNumber", "REQUIRED", "A student needs a student number"));
       else if (db.users.some((u) => u.id === studentNumber || u.studentNumber === studentNumber) || seenIds.has(studentNumber)) {
@@ -96,6 +104,9 @@ function validateUserRole(records: ParsedRecord[], db: MockDb, actorId: string):
     }
     if (errors.length === 0 && user && user.role === "administrator" && user.status === "active" && role !== "administrator" && user.id === actorId) {
       errors.push(err("role", "ROLE_POLICY_VIOLATION", "You cannot demote your own account"));
+    } else if (errors.length === 0 && user && user.role !== role) {
+      if (user.id === actorId) errors.push(err("role", "ROLE_POLICY_VIOLATION", "You cannot change your own role"));
+      else if ((user.role === "administrator" || role === "administrator") && !governs(db, actorId)) errors.push(needsGovernance());
     }
     const unchanged = user !== undefined && user.role === role;
     const valid = errors.length === 0;
@@ -290,7 +301,7 @@ export const adminImportHandlers = [
 
           const cfgForImport = ensureConfig(db);
           const rows =
-            resource === "users" ? validateUsers(records, db)
+            resource === "users" ? validateUsers(records, db, actor.id)
             : resource === "user-role" ? validateUserRole(records, db, actor.id)
             : resource === "activity-categories" ? validateCategories(records, cfgForImport)
             : validateCriteria(records, cfgForImport);
@@ -365,12 +376,23 @@ export const adminImportHandlers = [
           const records = valid.map((r) => recordOfRow(session, r));
           const cfgNow = ensureConfig(db);
           const again =
-            session.resource === "users" ? validateUsers(records, db)
+            session.resource === "users" ? validateUsers(records, db, actor.id)
             : session.resource === "user-role" ? validateUserRole(records, db, actor.id)
             : session.resource === "activity-categories" ? validateCategories(records, cfgNow)
             : validateCriteria(records, cfgNow);
           const changed = again.map((r, i) => ({ r, row: valid[i] })).filter((x) => x.r.status !== "valid").map((x) => x.row.rowNumber);
           if (changed.length > 0) return fail(409, "IMPORT_EXPIRED", `The data changed since validation (rows ${changed.join(", ")}). Upload the file again`);
+
+          if (session.resource === "user-role") {
+            const lost = lostCodes(db, (draft) => {
+              for (const row of valid.filter((r) => r.action === "update")) {
+                const user = draft.users.find((u) => u.id === idOf(String(row.proposedValues.userId)))!;
+                user.role = row.proposedValues.role as RoleCode;
+                (draft.userPermissions ??= {})[user.id] = [...defaultCodes(draft, user.role)];
+              }
+            });
+            if (lost.length > 0) return lastHolder(lost);
+          }
 
           const credentials: { rowNumber: number; userId: string; email: string; temporaryPassword: string }[] = [];
           const outcome = updateDb((d) => {
@@ -391,6 +413,7 @@ export const adminImportHandlers = [
                   studentNumber, facultyId: typeof p.facultyId === "string" ? p.facultyId : null, passwordPlain: temporaryPassword, mustChangePassword: true,
                   avatarUrl: null, version: 1, createdAt: new Date().toISOString(),
                 });
+                (d.userPermissions ??= {})[id] = [...defaultCodes(d, role)];
                 credentials.push({ rowNumber: row.rowNumber, userId: id, email: String(p.email), temporaryPassword });
                 pushAudit(d, { actorId: actor.id, action: "user.create", entityType: "User", entityId: id, reason: `import ${target.id}`, after: { id, email: String(p.email), role } });
                 created += 1;
@@ -430,6 +453,7 @@ export const adminImportHandlers = [
                 const user = d.users.find((u) => u.id === idOf(String(p.userId)))!;
                 const before = { role: user.role };
                 user.role = p.role as RoleCode;
+                (d.userPermissions ??= {})[user.id] = [...defaultCodes(d, user.role)];
                 user.version += 1;
                 pushAudit(d, { actorId: actor.id, action: "user.role.update", entityType: "User", entityId: user.id, reason: `import ${target.id}`, before, after: { role: user.role } });
                 updated += 1;
@@ -465,6 +489,7 @@ export const adminImportHandlers = [
           if (!reason) return fail(400, "VALIDATION_FAILED", "Validation failed", [err("reason", "REQUIRED", "Enter the reason for this change")]);
           const user = db.users.find((u) => u.id === params.userId);
           if (!user) return fail(404, "NOT_FOUND", "This account does not exist");
+          if (user.role === "administrator" && user.id !== actor.id && !holds(db, actor, ADMINISTRATORS_MANAGE)) return administratorsManageRequired();
           if (user.status !== "active") return fail(409, "INVALID_STATE", "This account is disabled. Enable it first");
           const temporaryPassword = generateTemporaryPassword({ fullName: user.fullName, role: user.role ?? "student", studentNumber: user.studentNumber });
           updateDb((d) => {

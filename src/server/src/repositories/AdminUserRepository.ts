@@ -2,7 +2,11 @@ import type { Pool, PoolClient } from 'pg';
 import type {
 	AdminUser, AdminUserStore, ChangeContext, CreateUserInput, FacultySummary, ImportUserInfo, RoleCode, UpdateUserPatch, UserChange, UserFilters
 } from '../types/AdminUser.ts';
+import { ADMINISTRATORS_MANAGE } from '../types/PermissionModel.ts';
+import { holds, sameSet, type AdministratorState } from '../helper/permissionRules.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { accountSet, assertNothingLost, chooseSet, lockAdministrators, PermissionRefused, readAdministrators, writeAccountSet } from './AccountPermissionRepository.ts';
+import { EFFECTIVE_CODES } from './effectivePermissions.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -38,8 +42,7 @@ const FROM = `
 	LEFT JOIN "Student" s ON s.user_id = u.user_id
 	LEFT JOIN "Faculty" f ON f.faculty_id = s.faculty_id`;
 const PERMISSIONS = `,
-	ARRAY(SELECT DISTINCT p.code FROM "RolePermission" rp JOIN "Permission" p ON p.permission_id = rp.permission_id
-	      WHERE rp.role_id = ur.role_id ORDER BY p.code) AS permissions`;
+	ARRAY(${EFFECTIVE_CODES}) AS permissions`;
 
 function toUser(row: UserRow): AdminUser {
 	return {
@@ -77,10 +80,10 @@ function enrollmentYear(studentNumber: string): number {
 }
 
 /**
- * <code>AdminUserStore</code> over "User", "UserRole", "Role", "Student", "Manager", "Administrator" and "Faculty"
- * (src/db/schema.sql + src/db/admin_schema.sql). Each write and its "AuditLog" row commit or roll back together
- * (BR-ADM-03, BR-ADM-10). Changes that could remove an administrator first lock all administrator rows in a fixed order,
- * so two administrators cannot demote each other at the same time.
+ * <code>AdminUserStore</code> over "User", "UserRole", "Role", "UserPermission", "Student", "Manager", "Administrator" and
+ * "Faculty" (src/db/schema.sql + migrations 002 and 008). Each write and its "AuditLog" row commit or roll back together
+ * (BR-ADM-03, BR-ADM-10). Changes that can touch an administrator first take the administrator lock, so two
+ * administrators cannot demote or revoke each other at the same time, and the rules of spec 008 hold.
  *
  * @example <caption>Usage</caption>
  * const store = new AdminUserRepository(DbConnection.pool);
@@ -154,10 +157,14 @@ export class AdminUserRepository implements AdminUserStore {
 		if (email.rows.length > 0) return { kind: 'duplicate', field: 'email' };
 		const id = await client.query(`SELECT 1 FROM "User" WHERE user_id = $1`, [input.id]);
 		if (id.rows.length > 0) return { kind: 'duplicate', field: 'studentNumber' };
+		const admins = await lockAdministrators(client);
+		if (input.role === 'administrator' && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
 		if (input.role === 'student') {
 			const faculty = await client.query(`SELECT 1 FROM "Faculty" WHERE faculty_id = $1`, [input.facultyId]);
 			if (faculty.rows.length === 0) return { kind: 'unknown_faculty' };
 		}
+		const chosen = await chooseSet(client, input.role, input.permissionIds, holds(admins, ctx.actorUserId, 'roles.manage'));
+		if (chosen.kind !== 'ok') return chosen;
 		await client.query(
 			`INSERT INTO "User" (user_id, is_active, email, phone_number, password_hash, full_name, must_change_password)
 			 VALUES ($1, TRUE, $2, $3, $4, $5, TRUE)`,
@@ -166,9 +173,13 @@ export class AdminUserRepository implements AdminUserStore {
 			`INSERT INTO "UserRole" (user_id, role_id, granted_by_user_id)
 			 SELECT $1, role_id, $3 FROM "Role" WHERE code = $2`, [input.id, input.role, ctx.actorUserId]);
 		await this.ensureProfileRow(client, input.id, input.role, input.facultyId, input.studentNumber);
+		await writeAccountSet(client, input.id, chosen.permissions.map(p => p.id), ctx.actorUserId);
 		await writeAudit(client, {
-			actorUserId: ctx.actorUserId, entityType: 'User', entityId: input.id, action: 'user.create', reason: ctx.reason,
-			after: { id: input.id, email: input.email, fullName: input.fullName, role: input.role, facultyId: input.role === 'student' ? input.facultyId : null }
+			actorUserId: ctx.actorUserId, entityType: 'User', entityId: input.id, action: 'user.create', reason: ctx.reason ?? 'Account created with the reviewed permissions',
+			after: {
+				id: input.id, email: input.email, fullName: input.fullName, role: input.role, facultyId: input.role === 'student' ? input.facultyId : null,
+				permissions: chosen.permissions.map(p => p.code).sort()
+			}
 		});
 		return { kind: 'ok', user: (await this.load(client, input.id))! };
 	}
@@ -206,64 +217,91 @@ export class AdminUserRepository implements AdminUserStore {
 		});
 	}
 
-	/** Locks every administrator row in id order, then counts the active ones. Serializes concurrent demotions. */
-	private async activeAdministrators(client: Queryable): Promise<number> {
-		const { rows } = await client.query<{ active: boolean | null }>(
-			`SELECT u.is_active AS active
-			 FROM "User" u JOIN "UserRole" ur ON ur.user_id = u.user_id JOIN "Role" r ON r.role_id = ur.role_id
-			 WHERE r.code = 'administrator' ORDER BY u.user_id FOR UPDATE OF u`);
-		return rows.filter(r => r.active !== false).length;
+	private static active(admins: AdministratorState[]): number {
+		return admins.filter(a => a.active).length;
 	}
 
-	async changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext): Promise<UserChange> {
-		return withTransaction(this.pool, client => this.changeRoleIn(client, id, role, version, ctx));
+	async changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext, permissionIds?: string[]): Promise<UserChange> {
+		try {
+			return await withTransaction(this.pool, client => this.changeRoleIn(client, id, role, version, ctx, permissionIds));
+		} catch (err) {
+			if (err instanceof PermissionRefused) return err.refusal;
+			throw err;
+		}
 	}
 
-	/** Replaces the single role inside the caller's transaction (also used by the user-role import). */
-	async changeRoleIn(client: Queryable, id: string, role: RoleCode, version: number | null, ctx: ChangeContext): Promise<UserChange> {
-		const admins = await this.activeAdministrators(client);
+	/**
+	 * Replaces the single role inside the caller's transaction (also used by the user-role import). Throws
+	 * <code>PermissionRefused</code> when the written state breaks a rule, so that the caller's transaction rolls back.
+	 */
+	async changeRoleIn(client: Queryable, id: string, role: RoleCode, version: number | null, ctx: ChangeContext, permissionIds?: string[]): Promise<UserChange> {
+		const admins = await lockAdministrators(client);
 		const current = await this.load(client, id, true);
 		if (!current) return { kind: 'not_found' };
-		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
-		if (current.role === 'administrator' && current.status === 'active' && role !== 'administrator') {
-			if (id === ctx.actorUserId) return { kind: 'self_protection' };
-			if (admins <= 1) return { kind: 'last_administrator' };
+		const roleChanges = current.role !== role;
+		const own = await accountSet(client, id);
+		const differs = permissionIds !== undefined && !sameSet(permissionIds, own.map(p => p.id));
+		if (id === ctx.actorUserId && (roleChanges || differs)) return { kind: 'self_protection' };
+		if (roleChanges && (current.role === 'administrator' || role === 'administrator') && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) {
+			return { kind: 'administrators_manage_required' };
 		}
-		if (current.role !== role) {
+		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
+		if (!roleChanges && differs) return { kind: 'role_unchanged_permissions' };
+		if (roleChanges && current.role === 'administrator' && current.status === 'active' && AdminUserRepository.active(admins) <= 1) {
+			return { kind: 'last_administrator' };
+		}
+		const before = own.map(p => p.code);
+		let after = before;
+		if (roleChanges) {
+			const chosen = await chooseSet(client, role, permissionIds, holds(admins, ctx.actorUserId, 'roles.manage'));
+			if (chosen.kind !== 'ok') return chosen;
+			after = chosen.permissions.map(p => p.code).sort();
 			const hasRow = await this.ensureProfileRow(client, id, role, current.faculty?.id ?? null, id);
 			if (!hasRow) return { kind: 'unknown_faculty' };
 			await client.query(
 				`UPDATE "UserRole" SET role_id = (SELECT role_id FROM "Role" WHERE code = $2), granted_by_user_id = $3, granted_at = CURRENT_TIMESTAMP
 				 WHERE user_id = $1`, [id, role, ctx.actorUserId]);
+			await writeAccountSet(client, id, chosen.permissions.map(p => p.id), ctx.actorUserId);
+			await assertNothingLost(client, admins);
 		}
 		await client.query(`UPDATE "User" SET version = version + 1 WHERE user_id = $1`, [id]);
 		await writeAudit(client, {
 			actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.role.update', reason: ctx.reason,
-			before: { role: current.role }, after: { role }
+			before: { role: current.role, permissions: before }, after: { role, permissions: after }
 		});
 		return { kind: 'ok', user: (await this.load(client, id))! };
 	}
 
 	async changeStatus(id: string, active: boolean, version: number | null, ctx: ChangeContext): Promise<UserChange> {
-		return withTransaction(this.pool, async (client): Promise<UserChange> => {
-			const admins = await this.activeAdministrators(client);
-			const current = await this.load(client, id, true);
-			if (!current) return { kind: 'not_found' };
-			if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
-			if (!active && current.status === 'active') {
-				if (id === ctx.actorUserId) return { kind: 'self_protection' };
-				if (current.role === 'administrator' && admins <= 1) return { kind: 'last_administrator' };
-			}
-			await client.query(`UPDATE "User" SET is_active = $2, version = version + 1 WHERE user_id = $1`, [id, active]);
-			await writeAudit(client, {
-				actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.status.update', reason: ctx.reason,
-				before: { status: current.status }, after: { status: active ? 'active' : 'inactive' }
-			});
-			return { kind: 'ok', user: (await this.load(client, id))! };
-		});
+		try {
+			return await withTransaction(this.pool, client => this.changeStatusIn(client, id, active, version, ctx));
+		} catch (err) {
+			if (err instanceof PermissionRefused) return err.refusal;
+			throw err;
+		}
 	}
 
-	async findForImport(emails: string[], ids: string[]): Promise<{ users: ImportUserInfo[], activeAdministrators: number }> {
+	private async changeStatusIn(client: Queryable, id: string, active: boolean, version: number | null, ctx: ChangeContext): Promise<UserChange> {
+		const admins = await lockAdministrators(client);
+		const current = await this.load(client, id, true);
+		if (!current) return { kind: 'not_found' };
+		const disables = !active && current.status === 'active';
+		if (disables && id === ctx.actorUserId) return { kind: 'self_protection' };
+		if (current.role === 'administrator' && id !== ctx.actorUserId && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) {
+			return { kind: 'administrators_manage_required' };
+		}
+		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
+		if (disables && current.role === 'administrator' && AdminUserRepository.active(admins) <= 1) return { kind: 'last_administrator' };
+		await client.query(`UPDATE "User" SET is_active = $2, version = version + 1 WHERE user_id = $1`, [id, active]);
+		if (disables) await assertNothingLost(client, admins);
+		await writeAudit(client, {
+			actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.status.update', reason: ctx.reason,
+			before: { status: current.status }, after: { status: active ? 'active' : 'inactive' }
+		});
+		return { kind: 'ok', user: (await this.load(client, id))! };
+	}
+
+	async findForImport(emails: string[], ids: string[], actorUserId: string): Promise<{ users: ImportUserInfo[], activeAdministrators: number, administratorsManage: boolean }> {
 		const { rows } = await this.pool.query<{ user_id: string, email: string, role: RoleCode | null, is_active: boolean | null, faculty_id: string | null }>(
 			`SELECT u.user_id, u.email, r.code AS role, u.is_active, s.faculty_id
 			 FROM "User" u
@@ -277,14 +315,19 @@ export class AdminUserRepository implements AdminUserStore {
 			 WHERE r.code = 'administrator' AND u.is_active IS NOT FALSE`);
 		return {
 			users: rows.map(r => ({ id: r.user_id, email: r.email, role: r.role, active: r.is_active !== false, facultyId: r.faculty_id })),
-			activeAdministrators: Number(count.rows[0].n)
+			activeAdministrators: Number(count.rows[0].n),
+			administratorsManage: holds(await readAdministrators(this.pool), actorUserId, ADMINISTRATORS_MANAGE)
 		};
 	}
 
 	async setTemporaryPassword(id: string, passwordHash: string, ctx: ChangeContext): Promise<UserChange> {
 		return withTransaction(this.pool, async (client): Promise<UserChange> => {
+			const admins = await lockAdministrators(client);
 			const current = await this.load(client, id, true);
 			if (!current) return { kind: 'not_found' };
+			if (current.role === 'administrator' && id !== ctx.actorUserId && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) {
+				return { kind: 'administrators_manage_required' };
+			}
 			await client.query(
 				`UPDATE "User" SET password_hash = $2, must_change_password = TRUE, version = version + 1 WHERE user_id = $1`, [id, passwordHash]);
 			await writeAudit(client, {

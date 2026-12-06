@@ -3,7 +3,7 @@ import { NOTICE_TYPES, noticeMessage, type NoticeType } from '../helper/activity
 import { readRichField } from '../helper/richText.ts';
 import { pageParams } from '../helper/adminResponses.ts';
 import type {
-	Activity, ActivityDraft, ActivityStatus, ActivitySummary, ActorScope, FieldError, ManagerActivityStore, NotificationOutcome, RuleContext
+	Activity, ActivityDraft, ActivityStatus, ActivitySummary, FieldError, HistoryEntry, ManagerActivityStore, NotificationOutcome, RuleContext
 } from '../types/ManagerActivity.ts';
 import { DRAFT_FIELDS } from '../types/ManagerActivity.ts';
 
@@ -28,6 +28,11 @@ export type ListResult =
 	| { kind: 'invalid', errors: FieldError[] };
 
 export type GetResult = { kind: 'ok', activity: Activity } | { kind: 'not_found' };
+
+export type HistoryResult =
+	| { kind: 'ok', items: HistoryEntry[], total: number, page: number, limit: number }
+	| { kind: 'invalid', errors: FieldError[] }
+	| { kind: 'not_found' };
 
 const STATUSES: ActivityStatus[] = ['draft', 'published', 'ongoing', 'completed', 'cancelled'];
 const TRANSITION_TARGETS: ActivityStatus[] = ['ongoing', 'completed', 'cancelled'];
@@ -64,9 +69,9 @@ export class ManagerActivityService {
 
 	/**
 	 * Loads the activity and applies the scope rules (D-055). Reads need the owning organization in scope; writes also need the ActivityManage
-	 * link, except for an office manager, whose write is marked `office-override` in the audit row (D-057, D-062).
+	 * link, except for an office manager (D-057). Where a change came from is recorded by the store that writes it (D-099).
 	 */
-	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity, actorScope?: ActorScope } | { kind: 'not_found' } | { kind: 'forbidden' }> {
+	private async scoped(activityId: string, actor: ActorContext, write: boolean, action: string): Promise<{ kind: 'ok', activity: Activity } | { kind: 'not_found' } | { kind: 'forbidden' }> {
 		const activity = await this.store.find(activityId, actor.actorUserId);
 		if (!activity) return { kind: 'not_found' };
 		const scope = await this.store.scopeFor(actor.actorUserId);
@@ -78,8 +83,7 @@ export class ManagerActivityService {
 			await this.store.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'forbidden' };
 		}
-		const actorScope: ActorScope | undefined = write && !activity.canManage && scope.office ? 'office-override' : undefined;
-		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office }, actorScope };
+		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office } };
 	}
 
 	async list(query: Record<string, unknown>, actor: ActorContext): Promise<ListResult> {
@@ -89,12 +93,21 @@ export class ManagerActivityService {
 		if (status !== undefined && (typeof status !== 'string' || !STATUSES.includes(status as ActivityStatus))) {
 			errors.push({ field: 'status', code: 'INVALID_VALUE', message: `Use one of: ${STATUSES.join(', ')}` });
 		}
+		for (const field of ['manageable', 'createdByMe']) {
+			const v = query[field];
+			if (v !== undefined && v !== 'true' && v !== 'false') errors.push({ field, code: 'INVALID_VALUE', message: 'Use true or false' });
+		}
 		const organizationId = typeof query.organizationId === 'string' && query.organizationId !== '' ? query.organizationId : undefined;
 		const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : undefined;
 		if (errors.length > 0 || 'errors' in paging) return { kind: 'invalid', errors };
 		const scope = await this.store.scopeFor(actor.actorUserId);
 		const wanted = organizationId ? scope.organizationIds.filter(o => o === organizationId) : scope.organizationIds;
-		const out = await this.store.list(actor.actorUserId, wanted, { page: paging.page, limit: paging.limit, status: status as ActivityStatus | undefined, organizationId, q: q || undefined });
+		// An office manager may change everything in scope (D-057), so "can manage" narrows nothing for them.
+		const linkedOnly = query.manageable === 'true' && !scope.office;
+		const out = await this.store.list(actor.actorUserId, wanted, {
+			page: paging.page, limit: paging.limit, status: status as ActivityStatus | undefined, organizationId, q: q || undefined,
+			linkedOnly, createdByViewer: query.createdByMe === 'true'
+		});
 		const items = scope.office ? out.items.map(i => ({ ...i, canManage: true })) : out.items;
 		return { kind: 'ok', items, total: out.total, page: paging.page, limit: paging.limit };
 	}
@@ -102,6 +115,16 @@ export class ManagerActivityService {
 	async get(activityId: string, actor: ActorContext): Promise<GetResult> {
 		const out = await this.scoped(activityId, actor, false, 'activity.read');
 		return out.kind === 'ok' ? { kind: 'ok', activity: out.activity } : { kind: 'not_found' };
+	}
+
+	/** The change history (D-100): readable by anyone whose scope contains the owning organization, linked or not. */
+	async history(activityId: string, query: Record<string, unknown>, actor: ActorContext): Promise<HistoryResult> {
+		const scope = await this.scoped(activityId, actor, false, 'activity.history');
+		if (scope.kind !== 'ok') return { kind: 'not_found' };
+		const paging = pageParams(query);
+		if ('errors' in paging) return { kind: 'invalid', errors: paging.errors };
+		const out = await this.store.history(activityId, paging.page, paging.limit);
+		return { kind: 'ok', items: out.items, total: out.total, page: paging.page, limit: paging.limit };
 	}
 
 	async create(body: unknown, actor: ActorContext): Promise<ActivityResult> {
@@ -154,7 +177,7 @@ export class ManagerActivityService {
 		const sessionsForDeadline = (merged.sessions ?? []);
 		const out = await this.store.update({
 			activityId, expectedVersion: version, actorUserId: actor.actorUserId, next: known as ActivityDraft,
-			deadline: computeCancellationDeadline(sessionsForDeadline), confirmCapacityReduction: confirm, actorScope: scope.actorScope
+			deadline: computeCancellationDeadline(sessionsForDeadline), confirmCapacityReduction: confirm
 		});
 		switch (out.kind) {
 			case 'not_found': return { kind: 'not_found' };
@@ -183,7 +206,7 @@ export class ManagerActivityService {
 		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
 		const errors = publishReadiness(toDraft(current) as ActivityDraft & Record<string, unknown>, await this.context());
 		if (errors.length > 0) return { kind: 'not_publishable', errors };
-		const out = await this.store.transition(activityId, 'published', version, actor.actorUserId, scope.actorScope);
+		const out = await this.store.transition(activityId, 'published', version, actor.actorUserId);
 		return this.afterTransition(out, activityId);
 	}
 
@@ -196,7 +219,7 @@ export class ManagerActivityService {
 		}
 		const status = scope.activity.status;
 		if (status === 'completed' || status === 'cancelled') return { kind: 'closed', status };
-		const out = await this.store.transition(activityId, to as ActivityStatus, version, actor.actorUserId, scope.actorScope);
+		const out = await this.store.transition(activityId, to as ActivityStatus, version, actor.actorUserId);
 		const result = await this.afterTransition(out, activityId);
 		// A cancellation of an activity that people may have joined is announced to them (D-028); other moves send nothing.
 		if (result.kind === 'ok' && to === 'cancelled' && out.kind === 'ok' && out.previous !== 'draft') {

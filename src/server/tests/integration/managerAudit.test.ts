@@ -58,6 +58,7 @@ test('every manager write is audited with who, what and when, and the entries ca
 	const edit = mine.find(a => a.entityId === id && a.action.includes('update'))
 		?? mine.find(a => a.entityId === id && a.before && a.after);
 	assert.ok(edit, 'the edit is audited');
-	assert.deepEqual(Object.keys(edit!.after as object).sort(), ['title']);
+	// besides the changed field, the after values say where the change came from (D-099)
+	assert.deepEqual(Object.keys(edit!.after as object).filter(k => !/Organization(Id|Name)$/.test(k)).sort(), ['title']);
 	assert.deepEqual(Object.keys(edit!.before as object).sort(), ['title']);
 });

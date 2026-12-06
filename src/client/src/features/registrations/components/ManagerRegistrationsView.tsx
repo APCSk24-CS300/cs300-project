@@ -95,10 +95,10 @@ function CancelDialog({ target, service, onClose, onDone }: {
           />
         </FormField>
         <div className="flex justify-end gap-3">
-          <Button variant="ghost" onClick={close}>
+          <Button variant="activity" onClick={close}>
             Back
           </Button>
-          <Button type="submit" isLoading={busy}>
+          <Button type="submit" variant="activity" isLoading={busy}>
             {target?.status === "waitlisted" ? "Remove" : "Cancel registration"}
           </Button>
         </div>
@@ -180,7 +180,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
       header: "Actions",
       cell: (r) =>
         r.status === "confirmed" || r.status === "waitlisted" ? (
-          <Button variant="ghost" size="sm" onClick={() => setTarget(r)}>
+          <Button variant="activity" size="sm" onClick={() => setTarget(r)}>
             {r.status === "waitlisted" ? "Remove" : "Cancel"}
             <span className="sr-only">{r.status === "waitlisted" ? ` ${r.student.fullName} from the waiting list` : ` registration of ${r.student.fullName}`}</span>
           </Button>
@@ -242,7 +242,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
           <TextInput type="search" value={search} placeholder="Name, email or student ID" maxLength={100} onChange={(e) => setSearch(e.target.value)} />
         </FormField>
         <div className="flex items-end">
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="activity">
             Search
           </Button>
         </div>

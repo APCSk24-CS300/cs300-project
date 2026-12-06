@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
+import { SERVICE_CARD_CLASSES } from "@/features/services/components/card-styles";
 import { HUB_CONTENT } from "@/features/services/config/content";
 import { cn } from "@/libs/cn";
 
@@ -24,7 +25,7 @@ type ServiceCardProps = {
 export function ServiceCard({ service, locked = false, showDescription = false }: ServiceCardProps) {
   const content = (
     <>
-      <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-guide-gradient-to">
+      <span className="flex size-12 shrink-0 items-center justify-center self-start overflow-hidden rounded-xl bg-guide-gradient-to">
         <Image
           src={service.icon.src}
           alt={service.icon.alt}
@@ -33,16 +34,16 @@ export function ServiceCard({ service, locked = false, showDescription = false }
           className="size-12 object-cover"
         />
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-base font-semibold text-text">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="line-clamp-2 break-words text-base font-semibold text-text">
           {service.name}
         </span>
         {showDescription && service.description ? (
-          <span className="mt-0.5 line-clamp-2 block text-sm text-text-muted">
+          <span className="line-clamp-2 break-words text-sm text-text-muted">
             {service.description}
           </span>
         ) : null}
-        <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary">
+        <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-primary">
           {HUB_CONTENT.accessLabel}
           <ArrowRightIcon aria-hidden="true" className="size-3.5" />
         </span>
@@ -50,15 +51,12 @@ export function ServiceCard({ service, locked = false, showDescription = false }
     </>
   );
 
-  const baseClasses =
-    "flex min-h-[76px] w-full items-center gap-4 rounded-2xl bg-surface px-4 py-3 shadow-card";
-
   if (locked || !service.href) {
     return (
       <div
         aria-hidden="true"
         inert
-        className={cn(baseClasses, "pointer-events-none select-none opacity-75")}
+        className={cn(SERVICE_CARD_CLASSES, "pointer-events-none select-none opacity-75")}
       >
         {content}
       </div>
@@ -72,8 +70,8 @@ export function ServiceCard({ service, locked = false, showDescription = false }
       rel="noopener noreferrer"
       aria-label={`${service.name} (${HUB_CONTENT.externalLinkLabel})`}
       className={cn(
-        baseClasses,
-        "transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none",
+        SERVICE_CARD_CLASSES,
+        "lift hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
       )}
     >
       {content}

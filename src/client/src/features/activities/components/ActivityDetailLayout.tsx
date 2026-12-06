@@ -42,8 +42,8 @@ type Props = {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[13px] font-medium text-text-muted">{label}</dt>
-      <dd className="text-[15px] text-text">{children}</dd>
+      <dt className="text-[0.8125rem] font-medium text-text-muted">{label}</dt>
+      <dd className="text-[0.9375rem] text-text">{children}</dd>
     </div>
   );
 }
@@ -110,7 +110,7 @@ export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel
         ) : (
           <ul className="flex flex-col gap-1">
             {a.files.map((f) => (
-              <li key={f.key} className="text-[15px] text-text">
+              <li key={f.key} className="text-[0.9375rem] text-text">
                 <span className="font-medium break-all">{f.name}</span> <span className="text-sm text-text-muted">{f.detail}</span>
               </li>
             ))}

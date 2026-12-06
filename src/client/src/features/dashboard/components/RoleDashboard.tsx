@@ -10,7 +10,7 @@ import { UnavailableSection } from "@/features/dashboard/components/UnavailableS
 
 /** Role-based university dashboard (UC-32, FR-025): tailored header, live insights, overview, shortcuts. */
 export function RoleDashboard({ user }: { user: DashboardUser }) {
-  const shortcuts = NAVIGATION[user.role].filter((item) => item.id !== "dashboard");
+  const shortcuts = NAVIGATION[user.role].filter((item) => item.id !== "dashboard" && item.id !== "settings");
   const sections = DASHBOARD_SECTIONS[user.role];
 
   const actions =
@@ -46,13 +46,15 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
           </h2>
           <span className="text-sm text-text-muted">{overviewSubtitle}</span>
         </div>
-        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map((section) => (
             <UnavailableSection
               key={section.id}
               id={section.id}
               title={section.title}
               description={section.description}
+              href={user.role === "student" && section.id === "registrations" ? "/student/registrations" : undefined}
+              actionLabel={user.role === "student" && section.id === "registrations" ? "View my registrations" : undefined}
             />
           ))}
         </div>

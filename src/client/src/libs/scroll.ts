@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import type { SectionId } from "@/types/navigation";
 
 function getHeaderOffset(): number {
@@ -15,13 +16,6 @@ function getHeaderOffset(): number {
   const headerHeight = Number.isFinite(parsed) ? parsed : 56;
 
   return headerHeight + 16;
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 }
 
 type ScrollOptions = {

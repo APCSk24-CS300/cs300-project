@@ -51,8 +51,8 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 - Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
 - A migration that has been pushed is never edited: fix forward with a new file.
 - `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
-- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
-- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
 - Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
@@ -65,6 +65,21 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
+| `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+
+Two files carry the number 008 (they were written on two branches). `migrate.sh` records each by its full name and applies them in
+name order, so both run. Do not rename either: a database that already recorded the old name would apply it again, and
+`008_semester_quarter_labels` deletes activities. The next migration is 009.
+
+### Permissions since 008
+
+- `RoleAllowedPermission` is the allowed set of a role (changed only by a migration), `RolePermission` its default for new accounts, `UserPermission` the set of one account. Authorization reads only the account set.
+- A migration that adds a permission must add it to the allowed set, the default, the accounts that need it, and the list in `apply_permission_catalogue()`; a grant in `RolePermission` alone reaches new accounts only, and is refused without an allowed row.
+- The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
+- A database migrated while it had no roles: seed it, then run `SELECT apply_permission_catalogue();`.
+- The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
+- Check script: `permission_model_test.sql` (scratch database, rolls back).
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 
@@ -324,3 +339,25 @@ Run the Activity Management schema from Functional Group 11 after `registration_
 ### Supabase migration order after deploy merge
 
 Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.
+
+### Activity replacement in migration 008
+
+`supabase/migrations/20261204120000_db_008_semester_quarter_labels.sql` mirrors
+`db/migrations/008_semester_quarter_labels.sql`. This is a destructive demo-data reset:
+it deletes every existing activity and recursively deletes referencing database rows
+using the database's actual foreign keys (including composite registration/session keys).
+Accounts, unrelated requests/scores, lookup IDs, and table definitions are preserved.
+External attachment/evidence files are outside PostgreSQL and require separate storage cleanup.
+
+The replacement contains the 14 examples in `docs/assets/training-score-policy.md`
+(from the accompanying JSON) plus six original mock activities. All 20 are explicitly
+labelled mock fixtures, published, assigned a manager, and have a two-hour offline
+session with open registration. Sessions occur 8–27 days after application. Dates,
+locations, capacities, and registration windows are illustrative; official A/B credit
+and numeric score awards are not asserted. Each session must fit an existing semester;
+missing active lookups or semester coverage abort and roll back the transaction.
+
+The same transaction stores each semester's start-date quarter as `QnYYYY` in the
+existing `CHAR(6)` field; the client renders `Qn/YYYY`. The migration history guard
+prevents a direct rerun from deleting registrations made after the initial reset.
+Do not apply both copies separately as distinct logical migrations.

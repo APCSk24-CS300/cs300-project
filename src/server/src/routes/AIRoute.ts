@@ -3,6 +3,28 @@ import type { RequestHandler } from 'express';
 import type { AIController } from '../controllers/AIController.ts';
 import ValidatorMiddleware from '../middleware/ValidatorMiddleware.ts';
 import { HTTPMethod } from '../enums/HTTPMethod.ts';
+import { generate413Response } from '../helper/generate413Response.ts';
+
+/** contracts/ai-chat-api.md, shared checks: the chat body is at most 16 KB. */
+export const AI_MAX_BODY_BYTES = 16 * 1024;
+
+/**
+ * 413 for a chat body over the limit. The app-wide JSON parser (256 KB, for rich documents) has already
+ * read the body, so this uses Content-Length, or the size of the parsed body when the header is missing.
+ */
+export function limitBodySize(maxBytes: number): RequestHandler {
+	return (req, res, next) => {
+		const header = Number(req.headers['content-length']);
+		const size = Number.isFinite(header) && header >= 0
+			? header
+			: Buffer.byteLength(JSON.stringify(req.body ?? null), 'utf8');
+		if (size > maxBytes) {
+			const response = generate413Response(`Request body must be at most ${maxBytes / 1024} KB`);
+			return void res.status(response.statusCode).json(response.get());
+		}
+		next();
+	};
+}
 
 export interface AIRouteMiddleware {
 	rateLimit: RequestHandler,                                   // per user, after the token check
@@ -13,7 +35,7 @@ export interface AIRouteMiddleware {
 /**
  * Routes of the AI assistant, mounted at /api/ai. `/prompt` is the phase 1 path, kept as
  * an alias of `/chat` until the client has moved (specs/003 contracts/ai-chat-api.md).
- * Check order: method, token, identity, permission, content type, rate limit, controller.
+ * Check order: method, token, identity, permission, content type, rate limit, body size, controller.
  */
 export function createAIRoute(controller: AIController, mw: AIRouteMiddleware): Router {
 	const router: Router = Router();
@@ -25,6 +47,7 @@ export function createAIRoute(controller: AIController, mw: AIRouteMiddleware): 
 		mw.requirePermission('ai.chat'),
 		ValidatorMiddleware.validateContentType,
 		mw.rateLimit,
+		limitBodySize(AI_MAX_BODY_BYTES),
 		controller.prompt
 	);
 

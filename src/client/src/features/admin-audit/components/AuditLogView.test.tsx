@@ -4,7 +4,7 @@ import { AuditLogView } from "@/features/admin-audit/components/AuditLogView";
 import { pushAudit } from "@/mocks/db/admin";
 import { setMockFailures, updateDb } from "@/mocks/db/store";
 import { setToken } from "@/libs/token-store";
-import { expectNoA11yViolations, mockRouter, renderWithProviders, screen, signInAs, waitFor } from "../../../../tests/test-utils";
+import { expectNoA11yViolations, mockRouter, renderWithProviders, screen, signInAs, waitFor, within } from "../../../../tests/test-utils";
 
 function setup(as = "admin@example.invalid") {
   signInAs(as);
@@ -50,6 +50,26 @@ describe("AuditLogView (UC-29, UC-30)", () => {
     expect(rows[1]).toHaveTextContent("user.update");
     expect(rows[1]).toHaveTextContent('{"n":2} → {"n":3}');
     await expectNoA11yViolations(container);
+  });
+
+  it("a long change is cut with … and 'More…' opens a dialog with everything; a short one has no button", async () => {
+    updateDb((db) => {
+      pushAudit(db, { actorId: "user-003", action: "user.update", entityType: "User", entityId: "user-001", reason: "Short", before: { n: 1 }, after: { n: 2 } });
+      pushAudit(db, { actorId: "user-003", action: "role.permissions.replace", entityType: "Role", entityId: "role-manager", reason: "Long one", before: { permissions: ["activity.manage"] }, after: { permissions: ["activity.manage", "activity.reports.view", "criteria.manage", "reports.view"], note: "the very last value" } });
+    });
+    const { container } = setup();
+    const longRow = (await screen.findByText("Long one")).closest("tr")!;
+    expect(longRow).toHaveTextContent("…");
+    expect(longRow).not.toHaveTextContent("the very last value");
+    expect(within(screen.getByText("Short").closest("tr")!).queryByRole("button", { name: /More/ })).not.toBeInTheDocument();
+    await userEvent.click(within(longRow).getByRole("button", { name: /More… about role\.permissions\.replace/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Change details" });
+    expect(within(dialog).getByLabelText("After values")).toHaveTextContent("the very last value");
+    expect(within(dialog).getByLabelText("Before values")).toHaveTextContent("activity.manage");
+    expect(within(dialog).getByText("Long one")).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("filters by action and shows 'No entries match' with a way back", async () => {

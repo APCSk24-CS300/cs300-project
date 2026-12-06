@@ -22,6 +22,7 @@
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
+ * - notifications[/unread-count] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([
   "auth/login",
@@ -43,6 +44,8 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "notifications",
+  "notifications/unread-count",
   "calendar",
   "calendar/export",
   "manager/organizations",
@@ -94,6 +97,10 @@ export function isAllowedBackendPath(path: string): boolean {
     return false;
   }
   if (EXACT.has(path)) return true;
+  if (segments[0] === "notifications" && NUMERIC_ID.test(segments[1] ?? "")) {
+    return (segments.length === 3 && ["read", "target"].includes(segments[2]!))
+      || (segments.length === 4 && segments[2] === "delivery" && segments[3] === "retry");
+  }
   if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
   if (segments.length === 4 && segments[0] === "activities" && segments[2] === "attachments") return isActivityIdSegment(segments[1]!) && NUMERIC_ID.test(segments[3]!);
   if ((segments.length === 4 || segments.length === 5) && segments[0] === "admin" && segments[1] === "organizations" && segments[3] === "members") {

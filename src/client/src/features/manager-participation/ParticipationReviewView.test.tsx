@@ -6,7 +6,6 @@ import { setTokenProvider } from "@/libs/api-client";
 import { ensureManager } from "@/mocks/db/manager-activities";
 import { readDb, updateDb } from "@/mocks/db/store";
 import { issueToken } from "@/mocks/utils/token";
-import { AttendanceResultView } from "./AttendanceResultView";
 import { ParticipationReviewView } from "./ParticipationReviewView";
 
 const mode = vi.hoisted(() => ({ mock: false }));
@@ -52,8 +51,7 @@ it("confirms once, refreshes outstanding students and opens a bilingual receipt"
     submissions++;
     await delay(25);
   }));
-  const { rerender } = render(<AttendanceResultView language="en" />);
-  fireEvent.change(await screen.findByRole("combobox", { name: "Activity" }), { target: { value: "UC21-DEMO-PENDING" } });
+  const { rerender } = render(<ParticipationReviewView activityId="UC21-DEMO-PENDING" locale="en" />);
   fireEvent.click(await screen.findByRole("button", { name: "Verify participation" }));
   const dialog = screen.getByRole("dialog", { name: "Confirm participation verification" });
   expect(within(dialog).getByText(/all 3/)).toBeVisible();
@@ -70,7 +68,7 @@ it("confirms once, refreshes outstanding students and opens a bilingual receipt"
   for (const label of ["Awarded", "Already Credited", "Requalified"]) {
     expect(await within(receipt).findByRole("cell", { name: label })).toBeVisible();
   }
-  rerender(<AttendanceResultView language="vi" />);
+  rerender(<ParticipationReviewView activityId="UC21-DEMO-PENDING" locale="vi" />);
   expect(await within(receipt).findByRole("cell", { name: "Đã cấp điểm" })).toBeVisible();
 });
 

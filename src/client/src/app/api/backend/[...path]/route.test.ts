@@ -42,6 +42,26 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     warn.mockRestore();
   });
 
+  it("forwards revised attendance preconditions and draft references", async () => {
+    const id = "4f1c2a3b-0000-4000-8000-123456789abc";
+    const session = ["manager", "attendance-result", "activities", "F7-ACT", "sessions", "1", "previews"];
+    const draft = ["manager", "attendance-result", "previews", id, "confirm"];
+    const location = "/api/v1/manager/attendance-result/previews/" + id;
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 201, headers: { ETag: '"draft-1"', Location: location } }));
+    const create = await POST(request(session.join("/"), { method: "POST", headers: { Authorization: "Bearer manager" }, body: "{}" }), ctx(...session));
+    expect(create.status).toBe(201);
+    expect(create.headers.get("etag")).toBe('"draft-1"');
+    expect(create.headers.get("location")).toBe(location);
+    expect(sentAuthorization(fetchMock)).toBe("Bearer manager");
+    for (const status of [428, 412, 409]) {
+      fetchMock.mockResolvedValueOnce(new Response("{}", { status, headers: { ETag: '"draft-2"' } }));
+      const result = await POST(request(draft.join("/"), { method: "POST", headers: { "If-Match": '"draft-1"' }, body: "{}" }), ctx(...draft));
+      expect(result.status).toBe(status);
+      expect(result.headers.get("etag")).toBe('"draft-2"');
+      expect((fetchMock.mock.lastCall![1].headers as Headers).get("If-Match")).toBe('"draft-1"');
+    }
+  });
+
   it("passes the user's bearer on unchanged and never swaps in the dev token", async () => {
     vi.stubEnv("ALLOW_DEV_BACKEND_TOKEN", "true");
     await GET(request("hub/services", { headers: { Authorization: "Bearer user-token" } }), ctx("hub", "services"));

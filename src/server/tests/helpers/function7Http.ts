@@ -11,7 +11,9 @@ const { AttendanceService } = await import('../../src/services/AttendanceService
 const { ParticipationReviewService } = await import('../../src/services/ParticipationReviewService.ts');
 const { ManagerAttendanceController } = await import('../../src/controllers/ManagerAttendanceController.ts');
 const { ParticipationReviewController } = await import('../../src/controllers/ParticipationReviewController.ts');
-const { createManagerAttendanceRoute } = await import('../../src/routes/ManagerAttendanceRoute.ts');
+const { AttendanceListController } = await import('../../src/controllers/AttendanceListController.ts');
+const { AttendanceListService } = await import('../../src/services/AttendanceListService.ts');
+const { createAttendanceListRoute, createManagerAttendanceRoute } = await import('../../src/routes/ManagerAttendanceRoute.ts');
 const { createManagerParticipationReviewRoute } = await import('../../src/routes/ManagerParticipationReviewRoute.ts');
 const { StudentParticipationController } = await import('../../src/controllers/StudentParticipationController.ts');
 const { createStudentParticipationRoute } = await import('../../src/routes/StudentParticipationRoute.ts');
@@ -20,10 +22,10 @@ const { assertMatchesContract } = await import('./openapiContract.ts');
 export async function function7Http(pool: Pool, clock?: () => Date) {
 	const app = express();
 	const access = createRequireAccess(new AdminAccessRepository(pool));
-	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30), {
-		maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20,
-	});
+	const limits = { maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20 };
+	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, access));
+	app.use('/api/v1/manager', createAttendanceListRoute(new AttendanceListController(new AttendanceListService(pool, 30, clock), limits), access));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(
 		new ParticipationReviewController(new ParticipationReviewService(pool, clock)), access));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(pool, clock), access));

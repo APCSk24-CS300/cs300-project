@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { function7StudentIdentity } from '../../src/services/Function7Access.ts';
+import { AttendanceListService } from '../../src/services/AttendanceListService.ts';
+import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import { AttendanceService } from '../../src/services/AttendanceService.ts';
 import { databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
 
@@ -101,4 +103,62 @@ test('attendance normalization refuses ambiguous identifiers at the service boun
 	} finally {
 		await db.close();
 	}
+});
+
+test('B1 serializes competing list creation and protects tombstones and failed audit writes', { skip: !databaseUrl }, async t => {
+	const db = await disposableFunction7Database(databaseUrl!);
+	t.after(() => db.close());
+	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, actor);
+	const lists = new AttendanceListService(db.pool, 20);
+	const page = { page: 1, limit: 10, view: 'input' } as const;
+	const create = (registrationId: string) => lists.create(actor, 'F7-ACT', '1', 'manual', 'Manual', 'create',
+		[{ rowId: '1', rowNumber: 1, registrationId }], page);
+	const confirm = (draft: Awaited<ReturnType<typeof create>>) => lists.confirm(actor, draft.data.previewId, draft.etag,
+		{ acknowledgeDestructive: true });
+	const [first, second] = await Promise.all([create('1'), create('2')]);
+	const responses = await Promise.allSettled([confirm(first), confirm(second)]);
+	assert.equal(responses.filter(result => result.status === 'fulfilled').length, 1);
+	const rejected = responses.find(result => result.status === 'rejected');
+	assert.equal(rejected?.reason.code, 'STALE_PREVIEW');
+	const before = await lists.readSession(actor, 'F7-ACT', '1', page, 'attendees');
+	assert.equal(before.data.items.length, 1);
+	const stale = await lists.create(actor, 'F7-ACT', '1', 'manual', 'Manual', 'replace', [], page);
+	await lists.delete(actor, 'F7-ACT', '1', before.etag);
+	assert.equal((await lists.readSession(actor, 'F7-ACT', '1', page, 'attendees')).data.session.listState, 'missing');
+
+	const draft = await create('1');
+	await db.pool.query(`CREATE FUNCTION reject_list_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'test audit rollback'; END; $$;
+		CREATE TRIGGER reject_list_audit BEFORE INSERT ON "AuditLog" FOR EACH ROW
+		WHEN (NEW.action = 'attendance.list.change') EXECUTE FUNCTION reject_list_audit();`);
+	await assert.rejects(confirm(draft), /test audit rollback/);
+	const failed = await lists.readSession(actor, 'F7-ACT', '1', page, 'attendees');
+	assert.equal(failed.data.session.listState, 'missing');
+	assert.equal(failed.data.items.length, 0);
+	assert.equal((await lists.get(actor, draft.data.previewId, page)).data.state, 'review');
+	assert.equal((await db.pool.query('SELECT revision::text FROM "AttendanceList"')).rows[0].revision, '2');
+	await db.pool.query('DROP TRIGGER reject_list_audit ON "AuditLog"');
+	assert.equal((await confirm(draft)).listRevision, '3');
+	await assert.rejects(confirm(stale), { code: 'STALE_PREVIEW' });
+	const audit = await lists.history(actor, 'F7-ACT', page);
+	assert.equal(audit.pagination.totalItems, 3);
+});
+
+test('B1 revalidates the current registration association and write scope under lock', { skip: !databaseUrl }, async t => {
+	const db = await disposableFunction7Database(databaseUrl!);
+	t.after(() => db.close());
+	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, actor);
+	const lists = new AttendanceListService(db.pool, 20);
+	const page = { page: 1, limit: 10, view: 'input' } as const;
+	const draft = await lists.create(actor, 'F7-ACT', '1', 'manual', 'Manual', 'create',
+		[{ rowId: '1', rowNumber: 1, registrationId: '1' }], page);
+	const confirm = () => lists.confirm(actor, draft.data.previewId, draft.etag, { acknowledgeDestructive: false });
+	await db.pool.query('DELETE FROM "RegistrationSession" WHERE registration_id = 1');
+	await assert.rejects(confirm(), { code: 'STALE_PREVIEW' });
+	assert.equal((await lists.readSession(actor, 'F7-ACT', '1', page, 'registered')).data.session.registrationEvidenceAvailable, false);
+	await assert.rejects(lists.create(actor, 'F7-ACT', '1', 'manual', 'Manual', 'create', [], page),
+		{ code: 'ATTENDANCE_EVIDENCE_UNAVAILABLE' });
+	await db.pool.query('DELETE FROM "ActivityManage" WHERE activity_id = $1', ['F7-ACT']);
+	await assert.rejects(confirm(), { code: 'NOT_FOUND' });
+	assert.equal((await db.pool.query('SELECT count(*)::int AS total FROM "AttendanceList"')).rows[0].total, 0);
 });

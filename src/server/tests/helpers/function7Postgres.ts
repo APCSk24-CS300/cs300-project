@@ -5,7 +5,11 @@ import { Pool } from 'pg';
 export const databaseUrl = process.env.FUNCTION7_TEST_DATABASE_URL;
 const dbFile = (path: string) => readFile(new URL(`../../../db/${path}`, import.meta.url), 'utf8');
 
-export async function disposableFunction7Database(url: string) {
+export async function applyAttendanceListMigration(pool: Pool) {
+	await pool.query(await dbFile('migrations/012_function7_attendance_lists.sql'));
+}
+
+export async function disposableFunction7Database(url: string, applyListMigration = true) {
 	const target = new URL(url);
 	if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || !/^\/function7_test(?:_[a-z0-9_]+)?$/.test(target.pathname)) {
 		throw new Error('Function 7 requires an explicitly disposable loopback function7_test database');
@@ -64,6 +68,7 @@ export async function disposableFunction7Database(url: string) {
 		for (const name of ['009_function7_previews', '010_function7_attendance', '011_function7_verification']) {
 			await pool.query(await dbFile(`migrations/${name}.sql`));
 		}
+		if (applyListMigration) await applyAttendanceListMigration(pool);
 		return { pool, schema, close };
 	} catch (error) {
 		await close();

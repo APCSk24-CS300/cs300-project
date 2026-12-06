@@ -39,6 +39,18 @@ const { ManagerActivityRepository } = await import('../../src/repositories/Manag
 await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, 'f7-manager');
 await seedFunction7History(db.pool, new Date(Date.now() - 24 * 3600000));
 
+if (process.env.FUNCTION7_B2_FIXTURE === '1') {
+	await db.pool.query(`
+		INSERT INTO "Participation" (registration_id,verified_by_user_id) VALUES (1,'f7-manager');
+		INSERT INTO "ScoreCriterion" (code,name) VALUES ('F7','Fixture historical practice');
+		INSERT INTO "ScoringPolicyVersion" (criterion_id,semester_id,activation_at,weight,min_points,max_points,semester_cap)
+			VALUES (1,1,now(),1,0,20,100);
+		INSERT INTO "TrainingScore" (participation_id,criterion_id,semester_id,policy_version_id,base_points,weighted_points,points_awarded,awarded_by_user_id)
+			VALUES (1,1,1,1,3,3,3,'f7-manager');
+	`);
+	console.log(`B2 disposable schema: ${db.schema}`);
+}
+
 const { createApp } = await import('../../src/app.ts');
 const { default: connection } = await import('../../src/connections/db.ts');
 const demo = createApp({ llmClient: { generate: async () => ({ text: '' }) } as never });

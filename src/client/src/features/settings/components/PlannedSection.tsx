@@ -1,18 +1,14 @@
-import { PlannedList, type Planned } from "./PlannedItem";
+import { useTranslations } from "next-intl";
+import { PlannedList } from "./PlannedItem";
 import { SettingsSection } from "./SettingsSection";
 
-const PLANNED: Planned[] = [
-  { name: "Language", detail: "Vietnamese or English." },
-  { name: "Notifications", detail: "The kinds of notice for your role, in the app and by email." },
-  { name: "Activity preferences", detail: "Categories and faculties you are interested in, and calendar export." },
-  { name: "AI Assistant history", detail: "Controls for your past conversations." },
-  { name: "Active sessions", detail: "See where you are signed in and sign out everywhere." },
-];
+const PLANNED = ["notifications", "activityPreferences", "assistantHistory", "sessions"] as const;
 
 export function PlannedSection() {
+  const t = useTranslations("settings");
   return (
-    <SettingsSection id="planned" title="Planned" description="These are not available yet.">
-      <PlannedList items={PLANNED} />
+    <SettingsSection id="planned" title={t("sections.planned")} description={t("planned.description")}>
+      <PlannedList items={PLANNED.map((id) => ({ name: t(`planned.${id}`), detail: t(`planned.${id}Detail`) }))} />
     </SettingsSection>
   );
 }

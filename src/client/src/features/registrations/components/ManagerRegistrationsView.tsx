@@ -1,5 +1,9 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useMessages, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useMemo, useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -14,7 +18,6 @@ import { Select } from "@/components/ui/Select";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput, inputClasses } from "@/components/ui/TextInput";
 import { RegistrationStatusBadge } from "@/features/registrations/components/RegistrationBadges";
-import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { useActivityRegistrations } from "@/features/registrations/hooks/useActivityRegistrations";
 import { useManagedActivities } from "@/features/registrations/hooks/useManagedActivities";
 import { toRegistrationProblem } from "@/features/registrations/mappers/registration.mapper";
@@ -29,21 +32,22 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/libs/cn";
 import { getDashboardPath } from "@/libs/navigation";
 
-const COPY = REGISTRATION_CONTENT.manager;
+
 const REASON_MAX = 500;
 
 const STATUS_OPTIONS = [
-  { value: "confirmed", label: "Confirmed" },
-  { value: "waitlisted", label: "Waitlisted" },
-  { value: "cancelled", label: "Cancelled" },
+  { value: "confirmed", label: msg("registrations.status.confirmed") },
+  { value: "waitlisted", label: msg("registrations.status.waitlisted") },
+  { value: "cancelled", label: msg("registrations.status.cancelled") },
 ];
 
 function CancelDialog({ target, service, onClose, onDone }: {
   target: ManagerRegistration | null;
   service: RegistrationService;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (messages: string[]) => void;
 }) {
+  const t = useTranslations("registrations.manager");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,17 +63,17 @@ function CancelDialog({ target, service, onClose, onDone }: {
     if (!target) return;
     const trimmed = reason.trim();
     if (!trimmed) {
-      setError("Enter a reason for the cancellation");
+      setError(msg("registrations.manager.enterReason"));
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const result = await service.cancelAsManager(target.id, trimmed);
-      const what = result.outcome === "removed" ? "removed from the waiting list" : "cancelled";
-      const promoted = result.promotedCount > 0 ? ` ${result.promotedCount} student(s) on the waiting list were confirmed.` : "";
+      const what = msg(result.outcome === "removed" ? "registrations.manager.removed" : "registrations.manager.cancelledNotice", { name: target.student.fullName });
+      const promoted = result.promotedCount > 0 ? msg("registrations.manager.promoted", { count: String(result.promotedCount) }) : null;
       setReason("");
-      onDone(`${target.student.fullName}'s registration was ${what}. The student has been notified.${promoted}`);
+      onDone(promoted ? [what, promoted] : [what]);
     } catch (err) {
       const problem = toRegistrationProblem(err);
       setError(problem.message);
@@ -81,12 +85,12 @@ function CancelDialog({ target, service, onClose, onDone }: {
   return (
     <Dialog
       open={target !== null}
-      title={target?.status === "waitlisted" ? "Remove from the waiting list" : "Cancel registration"}
-      description={target ? `${target.student.fullName} (${target.student.id}). The student is notified and the change is recorded in the audit log.` : undefined}
+      title={target?.status === "waitlisted" ? t("removeTitle") : t("cancelTitle")}
+      description={target ? t("dialogDescription", { name: target.student.fullName, id: target.student.id }) : undefined}
       onClose={close}
     >
       <form className="mt-4 flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
-        <FormField label="Reason" required size="comfortable" error={error ?? undefined} hint={`Up to ${REASON_MAX} characters.`}>
+        <FormField label={t("reason")} required size="comfortable" error={error ?? undefined} hint={t("upTo", { max: String(REASON_MAX) })}>
           <textarea
             className={cn(inputClasses, "h-28 py-3")}
             value={reason}
@@ -96,10 +100,10 @@ function CancelDialog({ target, service, onClose, onDone }: {
         </FormField>
         <div className="flex justify-end gap-3">
           <Button variant="activity" onClick={close}>
-            Back
+            {t("back")}
           </Button>
           <Button type="submit" variant="activity" isLoading={busy}>
-            {target?.status === "waitlisted" ? "Remove" : "Cancel registration"}
+            {target?.status === "waitlisted" ? t("remove") : t("cancelTitle")}
           </Button>
         </div>
       </form>
@@ -109,6 +113,11 @@ function CancelDialog({ target, service, onClose, onDone }: {
 
 /** UC-14: registrations of the manager's activities, with filters and audited cancellation. */
 export function ManagerRegistrationsView({ service = registrationService }: { service?: RegistrationService }) {
+  const locale = useLocale();
+  const t = useTranslations("registrations.manager");
+  const tm = useMessage();
+  const content = useMessages().registrations.content;
+  const COPY = content.manager;
   const { user } = useAuth();
   const activities = useManagedActivities(service);
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -118,7 +127,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [target, setTarget] = useState<ManagerRegistration | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string[] | null>(null);
 
   const activityId = chosenId ?? activities.activities[0]?.id ?? null;
   const filters = useMemo<ManagerRegistrationFilters>(() => ({
@@ -140,10 +149,10 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
     return [...years].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }));
   }, [all.list]);
 
-  if (activities.status === "loading") return <LoadingState label="Loading your activities…" />;
+  if (activities.status === "loading") return <LoadingState label={t("loading")} />;
   if (activities.status === "forbidden") return <ForbiddenView dashboardHref={getDashboardPath(user?.role)} />;
   if (activities.status === "error") {
-    return <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={REGISTRATION_CONTENT.retry} onRetry={activities.reload} />;
+    return <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={content.retry} onRetry={activities.reload} />;
   }
   if (activities.status === "empty") return <EmptyState title={COPY.noActivitiesTitle} description={COPY.noActivitiesDescription} />;
 
@@ -160,7 +169,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
   const columns: Column<ManagerRegistration>[] = [
     {
       key: "student",
-      header: "Student",
+      header: t("student"),
       cell: (r) => (
         <div>
           <p className="font-medium">{r.student.fullName}</p>
@@ -170,19 +179,19 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
         </div>
       ),
     },
-    { key: "faculty", header: "Faculty", cell: (r) => <span className="text-sm">{r.student.facultyName}</span> },
-    { key: "year", header: "Year", cell: (r) => r.student.enrollmentYear },
-    { key: "status", header: "Status", cell: (r) => <RegistrationStatusBadge status={r.status} queuePosition={r.queuePosition} /> },
-    { key: "registered", header: "Registered", cell: (r) => <span className="text-sm">{formatDateTime(r.registeredAt)}</span> },
-    { key: "sessions", header: "Sessions", cell: (r) => r.sessions.length },
+    { key: "faculty", header: t("faculty"), cell: (r) => <span className="text-sm">{r.student.facultyName}</span> },
+    { key: "year", header: t("year"), cell: (r) => r.student.enrollmentYear },
+    { key: "status", header: t("status"), cell: (r) => <RegistrationStatusBadge status={r.status} queuePosition={r.queuePosition} /> },
+    { key: "registered", header: t("registered"), cell: (r) => <span className="text-sm">{formatDateTime(r.registeredAt, locale)}</span> },
+    { key: "sessions", header: t("sessions"), cell: (r) => r.sessions.length },
     {
       key: "actions",
-      header: "Actions",
+      header: t("actions"),
       cell: (r) =>
         r.status === "confirmed" || r.status === "waitlisted" ? (
           <Button variant="activity" size="sm" onClick={() => setTarget(r)}>
-            {r.status === "waitlisted" ? "Remove" : "Cancel"}
-            <span className="sr-only">{r.status === "waitlisted" ? ` ${r.student.fullName} from the waiting list` : ` registration of ${r.student.fullName}`}</span>
+            {r.status === "waitlisted" ? t("remove") : t("cancel")}
+            <span className="sr-only">{" "}{r.status === "waitlisted" ? t("removeName", { name: r.student.fullName }) : t("cancelName", { name: r.student.fullName })}</span>
           </Button>
         ) : null,
     },
@@ -190,9 +199,9 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
 
   return (
     <div className="flex flex-col gap-5">
-      {notice ? <Alert variant="success">{notice}</Alert> : null}
+      {notice ? <Alert variant="success">{notice.map((part) => tm(part)).join(" ")}</Alert> : null}
       <SurfaceCard className="flex flex-col gap-4 p-5">
-        <FormField label="Activity" hideRequirementBadge size="comfortable">
+        <FormField label={t("activity")} hideRequirementBadge size="comfortable">
           <Select
             value={activityId ?? ""}
             onChange={(e) => {
@@ -206,10 +215,10 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
         {activity ? (
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
-              ["Confirmed", activity.capacity === null ? `${activity.confirmedCount} · unlimited` : `${activity.confirmedCount} / ${activity.capacity}`],
-              ["Waiting list", activity.waitlistEnabled ? String(activity.waitlistedCount) : "Off"],
-              ["Cancelled", String(activity.cancelledCount)],
-              ["Starts", formatDateTime(activity.startsAt)],
+              [t("confirmed"), activity.capacity === null ? t("unlimited", { count: String(activity.confirmedCount) }) : `${activity.confirmedCount} / ${activity.capacity}`],
+              [t("waitingList"), activity.waitlistEnabled ? String(activity.waitlistedCount) : t("off")],
+              [t("cancelled"), String(activity.cancelledCount)],
+              [t("starts"), formatDateTime(activity.startsAt, locale)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-surface-muted/60 px-4 py-3">
                 <dt className="text-text-muted">{label}</dt>
@@ -223,27 +232,27 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
       <form
         className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,2fr)_auto]"
         role="search"
-        aria-label="Filter registrations"
+        aria-label={t("filter")}
         onSubmit={(e) => {
           e.preventDefault();
           setAppliedSearch(search.trim());
         }}
       >
-        <FormField label="Status" hideRequirementBadge size="comfortable">
-          <Select value={status} placeholder="All statuses" options={STATUS_OPTIONS} onChange={(e) => setStatus(e.target.value as ManagerStatusFilter | "")} />
+        <FormField label={t("status")} hideRequirementBadge size="comfortable">
+          <Select value={status} placeholder={t("allStatuses")} options={STATUS_OPTIONS.map((o) => ({ ...o, label: tm(o.label) }))} onChange={(e) => setStatus(e.target.value as ManagerStatusFilter | "")} />
         </FormField>
-        <FormField label="Faculty" hideRequirementBadge size="comfortable">
-          <Select value={facultyId} placeholder="All faculties" options={facultyOptions} onChange={(e) => setFacultyId(e.target.value)} />
+        <FormField label={t("faculty")} hideRequirementBadge size="comfortable">
+          <Select value={facultyId} placeholder={t("allFaculties")} options={facultyOptions} onChange={(e) => setFacultyId(e.target.value)} />
         </FormField>
-        <FormField label="Enrollment year" hideRequirementBadge size="comfortable">
-          <Select value={year} placeholder="All years" options={yearOptions} onChange={(e) => setYear(e.target.value)} />
+        <FormField label={t("enrollmentYear")} hideRequirementBadge size="comfortable">
+          <Select value={year} placeholder={t("allYears")} options={yearOptions} onChange={(e) => setYear(e.target.value)} />
         </FormField>
-        <FormField label="Search" hideRequirementBadge size="comfortable">
-          <TextInput type="search" value={search} placeholder="Name, email or student ID" maxLength={100} onChange={(e) => setSearch(e.target.value)} />
+        <FormField label={t("search")} hideRequirementBadge size="comfortable">
+          <TextInput type="search" value={search} placeholder={t("searchPlaceholder")} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
         </FormField>
         <div className="flex items-end">
           <Button type="submit" variant="activity">
-            Search
+            {t("search")}
           </Button>
         </div>
       </form>
@@ -259,7 +268,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
           loading={filtered.status === "loading"}
           error={
             filtered.status === "error" ? (
-              <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={REGISTRATION_CONTENT.retry} onRetry={filtered.reload} />
+              <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={content.retry} onRetry={filtered.reload} />
             ) : undefined
           }
           empty={<EmptyState title={COPY.emptyTitle} description={COPY.emptyDescription} />}

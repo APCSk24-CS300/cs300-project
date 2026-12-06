@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations, useLocale } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +34,9 @@ type Pending = { joinWaitlist: boolean } | null;
  * (A1: dismissing creates nothing), and handles the schedule-conflict warning (A6: continue or cancel).
  */
 export function RegisterPanel({ activity, service, onChanged, onProblem, followAction }: RegisterPanelProps) {
+  const locale = useLocale();
+  const t = useTranslations("registrations.panel");
+  const tm = useMessage();
   const [sessionIds, setSessionIds] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<Pending>(null);
   const [conflict, setConflict] = useState<{ joinWaitlist: boolean; problem: RegistrationProblem } | null>(null);
@@ -83,39 +88,39 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
     body = (
       <div className="flex flex-col gap-4">
         <p className="flex flex-wrap items-center gap-2 text-sm text-text">
-          Your registration: <RegistrationStatusBadge status={mine.status} queuePosition={mine.queuePosition} />
+          {t("yours")} <RegistrationStatusBadge status={mine.status} queuePosition={mine.queuePosition} />
         </p>
         <div className="grid gap-2">
           <Button variant="activitySelected" className="w-full" disabled>
-            {mine.status === "waitlisted" ? "Join waitlist" : "Register"}
+            {mine.status === "waitlisted" ? t("joinWaitlist") : t("register")}
           </Button>
           {followAction}
         </div>
       </div>
     );
   } else if (activity.registrationState === "upcoming") {
-    body = <Alert variant="info">Registration opens on {formatDateTime(activity.registrationOpensAt)}.</Alert>;
+    body = <Alert variant="info">{t("opensOn", { date: formatDateTime(activity.registrationOpensAt, locale) })}</Alert>;
   } else if (activity.registrationState === "closed") {
-    body = <Alert variant="info">Registration for this activity is closed.</Alert>;
+    body = <Alert variant="info">{t("closed")}</Alert>;
   } else if (!activity.eligible) {
     body = (
-      <Alert variant="warning" title="You can't register for this activity">
+      <Alert variant="warning" title={t("ineligibleTitle")}>
         {activity.eligibleFaculties.length > 0
-          ? `It is open to: ${activity.eligibleFaculties.map((f) => f.name).join(", ")}.`
-          : "You do not meet its participation requirements."}
+          ? t("openTo", { faculties: activity.eligibleFaculties.map((f) => f.name).join(", ") })
+          : t("requirements")}
       </Alert>
     );
   } else if (activity.registrationState === "full") {
     body = activity.waitlistAvailable ? (
       <div className="flex flex-col gap-3">
-        <Alert variant="warning" title="This activity is full">
-          You can join the waiting list. When a place opens, the first eligible student on the list is confirmed automatically.
-          {activity.waitlistCount > 0 ? ` ${activity.waitlistCount} already waiting.` : ""}
+        <Alert variant="warning" title={t("fullTitle")}>
+          {t("fullBody")}
+          {activity.waitlistCount > 0 ? ` ${t("alreadyWaiting", { count: String(activity.waitlistCount) })}` : ""}
         </Alert>
-        <div className="grid gap-2"><Button variant="activity" className="w-full" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>Join waitlist</Button>{followAction}</div>
+        <div className="grid gap-2"><Button variant="activity" className="w-full" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>{t("joinWaitlist")}</Button>{followAction}</div>
       </div>
     ) : (
-      <Alert variant="info">This activity is full.</Alert>
+      <Alert variant="info">{t("full")}</Alert>
     );
   } else {
     const missingSession = activity.hasSelectableSessions && sessionIds.length === 0;
@@ -124,9 +129,9 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
         {activity.hasSelectableSessions ? (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-semibold text-heading">
-              Choose your sessions
+              {t("choose")}
               {activity.minSessionsRequired ? (
-                <span className="font-normal text-text-muted"> · at least {activity.minSessionsRequired} for training-score credit</span>
+                <span className="font-normal text-text-muted"> {t("minimum", { count: String(activity.minSessionsRequired) })}</span>
               ) : null}
             </legend>
             {activity.sessions.map((session) => (
@@ -139,13 +144,13 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
                   onChange={() => toggle(session.id)}
                 />
                 <span>
-                  <span className="block font-medium text-heading">{formatSpan(session.startsAt, session.endsAt)}</span>
+                  <span className="block font-medium text-heading">{tm(formatSpan(session.startsAt, session.endsAt))}</span>
                   <span className="block text-text-muted">
                     {session.location}
                     {session.capacity !== null
                       ? session.isFull
-                        ? " · full"
-                        : ` · ${session.capacity - session.confirmedCount} places left`
+                        ? ` ${t("sessionFull")}`
+                        : ` ${t("placesLeft", { count: String(session.capacity - session.confirmedCount) })}`
                       : ""}
                   </span>
                 </span>
@@ -155,7 +160,7 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
         ) : null}
         {belowMinimum ? (
           <Alert variant="warning">
-            You selected {sessionIds.length} of the {activity.minSessionsRequired} sessions needed for training-score credit. You can still register.
+            {t("belowMinimum", { selected: String(sessionIds.length), required: String(activity.minSessionsRequired) })}
           </Alert>
         ) : null}
         <div className="grid gap-2"><Button
@@ -166,11 +171,11 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
           aria-describedby={missingSession ? "register-hint" : undefined}
           onClick={() => setConfirming({ joinWaitlist: false })}
         >
-          Register
+          {t("register")}
         </Button>{followAction}</div>
         {missingSession ? (
           <p id="register-hint" className="text-sm text-text-muted">
-            Choose at least one session to register.
+            {t("chooseOne")}
           </p>
         ) : null}
       </div>
@@ -180,11 +185,11 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
   return (
     <section aria-labelledby="register-heading" className="flex flex-col gap-4">
       <h2 id="register-heading" className="text-lg font-semibold text-heading">
-        Registration
+        {t("heading")}
       </h2>
       {conflict ? (
-        <Alert variant="warning" title="Schedule conflict">
-          {conflict.problem.message}.
+        <Alert variant="warning" title={t("conflict")}>
+          {tm(conflict.problem.message)}.
           <ul className="mt-1 list-disc pl-5">
             {conflict.problem.details.map((d) => (
               <li key={d}>{d}</li>
@@ -192,10 +197,10 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
           </ul>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="activity" isLoading={busy} onClick={() => void submit(conflict.joinWaitlist, true)}>
-              Register anyway
+              {t("anyway")}
             </Button>
             <Button size="sm" variant="activity" onClick={() => setConflict(null)}>
-              Don&apos;t register
+              {t("dont")}
             </Button>
           </div>
         </Alert>
@@ -205,18 +210,18 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
       {followAction && !mine && (activity.registrationState === "upcoming" || activity.registrationState === "closed" || !activity.eligible || (activity.registrationState === "full" && !activity.waitlistAvailable)) ? <div className="grid gap-2">{followAction}</div> : null}
       <ConfirmDialog
         open={confirming !== null}
-        title={confirming?.joinWaitlist ? "Join the waiting list?" : "Confirm registration"}
-        confirmLabel={confirming?.joinWaitlist ? "Join waiting list" : "Register"}
+        title={confirming?.joinWaitlist ? t("joinQuestion") : t("confirmTitle")}
+        confirmLabel={confirming?.joinWaitlist ? t("join") : t("register")}
         confirmVariant="activity"
         cancelVariant="activity"
         onConfirm={() => void submit(confirming?.joinWaitlist ?? false, false)}
         onCancel={() => setConfirming(null)}
       >
         {confirming?.joinWaitlist
-          ? `You will be added to the waiting list of "${activity.title}".`
-          : `You are registering for "${activity.title}"${
-              activity.hasSelectableSessions ? ` (${sessionIds.length} session${sessionIds.length === 1 ? "" : "s"})` : ""
-            }. You can cancel until ${formatDateTime(activity.cancellationDeadline)}.`}
+          ? t("joinBody", { title: activity.title })
+          : activity.hasSelectableSessions
+            ? t("registerSessionsBody", { title: activity.title, count: sessionIds.length, date: formatDateTime(activity.cancellationDeadline, locale) })
+            : t("registerBody", { title: activity.title, date: formatDateTime(activity.cancellationDeadline, locale) })}
       </ConfirmDialog>
     </section>
   );

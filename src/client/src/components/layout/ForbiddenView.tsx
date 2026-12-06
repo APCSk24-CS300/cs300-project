@@ -1,9 +1,11 @@
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LockIcon } from "@/components/icons/LockIcon";
 
 /** Shared no-permission presentation (FR-020, FR-021). */
 export function ForbiddenView({ dashboardHref }: { dashboardHref: string }) {
+  const t = useTranslations("shell");
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <EmptyState
@@ -13,9 +15,9 @@ export function ForbiddenView({ dashboardHref }: { dashboardHref: string }) {
             <LockIcon className="size-8" />
           </span>
         }
-        title="You don't have permission to view this page"
-        description="This page belongs to another role. Your account can only open its own pages. Return to your dashboard to continue."
-        action={<Button href={dashboardHref}>Go to my dashboard</Button>}
+        title={t("forbiddenTitle")}
+        description={t("forbiddenDescription")}
+        action={<Button href={dashboardHref}>{t("forbiddenAction")}</Button>}
       />
     </div>
   );

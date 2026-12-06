@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations, useLocale } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useEffect, useRef, useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -34,10 +37,13 @@ const KIND: Record<string, string> = { "application/pdf": "PDF", "image/png": "P
  * through a blob URL that is revoked right after (D-074). Nothing here notifies anyone (D-077).
  */
 export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
+  const locale = useLocale();
+  const t = useTranslations("managerActivities.files");
   const list = useAsyncResource(() => managerAttachmentService.list(activityId), [activityId]);
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const tm = useMessage();
   const [done, setDone] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ActivityAttachment | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -66,7 +72,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
     setPending(true);
     try {
       await managerAttachmentService.upload(activityId, file);
-      setDone(`${file.name} was added.`);
+      setDone(msg("managerActivities.files.added", { name: file.name }));
       list.retry();
     } catch (error) {
       fail(error);
@@ -104,7 +110,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
     setToDelete(null);
     try {
       await managerAttachmentService.remove(activityId, target.attachmentId);
-      setDone(`${target.fileName} was deleted.`);
+      setDone(msg("managerActivities.files.deleted", { name: target.fileName }));
       list.retry();
     } catch (error) {
       fail(error);
@@ -118,19 +124,19 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
       <div className="min-w-0">
         <p className="truncate font-semibold text-heading">{a.fileName}</p>
         <p className="text-[0.8125rem] text-text-muted tabular-nums">
-          {KIND[a.mimeType] ?? a.mimeType} · {size(a.sizeBytes)} · {vnDateTime(a.createdAt)}
+          {KIND[a.mimeType] ?? a.mimeType} · {size(a.sizeBytes)} · {vnDateTime(a.createdAt, locale)}
           {a.uploadedByName ? ` · ${a.uploadedByName}` : ""}
         </p>
       </div>
       <div className="flex gap-2">
         {withDownload ? (
-          <Button variant="outline" size="sm" onClick={() => void download(a)} aria-label={`Download ${a.fileName}`}>
-            Download
+          <Button variant="outline" size="sm" onClick={() => void download(a)} aria-label={t("downloadName", { name: a.fileName })}>
+            {t("download")}
           </Button>
         ) : null}
         {canChange ? (
-          <Button variant="outline" size="sm" disabled={pending} onClick={() => setToDelete(a)} aria-label={`Delete ${a.fileName}`}>
-            Delete
+          <Button variant="outline" size="sm" disabled={pending} onClick={() => setToDelete(a)} aria-label={t("deleteName", { name: a.fileName })}>
+            {t("delete")}
           </Button>
         ) : null}
       </div>
@@ -138,43 +144,43 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
   );
 
   return (
-    <section aria-label="Files" className="flex flex-col gap-6">
+    <section aria-label={t("label")} className="flex flex-col gap-6">
       {canChange ? (
         <SurfaceCard className="flex flex-col gap-3 p-6">
-          <h2 className="text-lg font-semibold text-heading">Add a file</h2>
-          <p className="text-sm text-text-muted">PDF, PNG, JPEG or WEBP, up to 10 MB each. {files.length} of {MAX_FILES} files used. Eligible students can download these files once the activity is published.</p>
+          <h2 className="text-lg font-semibold text-heading">{t("addTitle")}</h2>
+          <p className="text-sm text-text-muted">{t("addHelp", { used: String(files.length), max: String(MAX_FILES) })}</p>
           <div>
             <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-divider bg-surface px-4 text-[0.9375rem] font-semibold text-text hover:bg-skeleton/60 ${pending || atCap ? "pointer-events-none opacity-50" : ""}`}>
-              {pending ? "Working…" : "Choose a file"}
-              <input ref={input} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose a file" disabled={pending || atCap} onChange={(e) => void upload(e.target.files?.[0])} />
+              {pending ? t("working") : t("choose")}
+              <input ref={input} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" className="sr-only" aria-label={t("choose")} disabled={pending || atCap} onChange={(e) => void upload(e.target.files?.[0])} />
             </label>
           </div>
-          {atCap ? <p className="text-sm text-text-muted">This activity has {MAX_FILES} files. Delete one to add another.</p> : null}
+          {atCap ? <p className="text-sm text-text-muted">{t("atCap", { max: String(MAX_FILES) })}</p> : null}
         </SurfaceCard>
       ) : (
-        <Alert variant="info">Files can be changed by the managers of a draft, published or ongoing activity.</Alert>
+        <Alert variant="info">{t("notAllowed")}</Alert>
       )}
 
-      {done ? <p role="status" className="text-sm font-medium text-success">{done}</p> : null}
-      {problem ? <Alert variant="error">{problem}</Alert> : null}
+      {done ? <p role="status" className="text-sm font-medium text-success">{tm(done)}</p> : null}
+      {problem ? <Alert variant="error">{tm(problem)}</Alert> : null}
 
-      {list.status === "loading" ? <LoadingState label="Loading files" /> : null}
-      {list.status === "error" ? <ErrorState className="min-h-0" title="The files could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : null}
+      {list.status === "loading" ? <LoadingState label={t("loading")} /> : null}
+      {list.status === "error" ? <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : null}
       {list.status === "success" ? (
         <>
-          {files.length === 0 ? <EmptyState className="min-h-0" title="No files yet" description="Files you add appear here and on the activity page for eligible students." /> : <ul className="flex flex-col gap-3" aria-label="Files of the activity">{files.map((a) => row(a, true))}</ul>}
+          {files.length === 0 ? <EmptyState className="min-h-0" title={t("none")} description={t("noneDescription")} /> : <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>{files.map((a) => row(a, true))}</ul>}
           {images.length > 0 ? (
             <div className="flex flex-col gap-3">
-              <h3 className="text-base font-semibold text-heading">Images in the text ({images.length} of {MAX_INLINE_IMAGES})</h3>
-              <p className="text-sm text-text-muted">An image that the published description or an announcement shows cannot be deleted until it is removed from the text.</p>
-              <ul className="flex flex-col gap-3" aria-label="Images in the text">{images.map((a) => row(a, false))}</ul>
+              <h3 className="text-base font-semibold text-heading">{t("inlineTitle", { used: String(images.length), max: String(MAX_INLINE_IMAGES) })}</h3>
+              <p className="text-sm text-text-muted">{t("inlineHelp")}</p>
+              <ul className="flex flex-col gap-3" aria-label={t("inlineLabel")}>{images.map((a) => row(a, false))}</ul>
             </div>
           ) : null}
         </>
       ) : null}
 
-      <ConfirmDialog open={toDelete !== null} title="Delete this file?" confirmLabel="Delete" onConfirm={() => void confirmDelete()} onCancel={() => setToDelete(null)}>
-        {toDelete ? <>{toDelete.fileName} will no longer be available to managers or students.</> : null}
+      <ConfirmDialog open={toDelete !== null} title={t("question")} confirmLabel={t("delete")} onConfirm={() => void confirmDelete()} onCancel={() => setToDelete(null)}>
+        {toDelete ? t("deleteBody", { name: toDelete.fileName }) : null}
       </ConfirmDialog>
     </section>
   );

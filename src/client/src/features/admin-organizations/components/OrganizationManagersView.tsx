@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +28,9 @@ const date = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", {
  * membership. The organization's parent is shown as read-only text (D-083): nothing here changes the tree.
  */
 export function OrganizationManagersView() {
+  const tm = useMessage();
+  const tScope = useTranslations("adminOrganizations.scopeShort");
+  const t = useTranslations("adminOrganizations.view");
   const organizations = useOrganizations();
   const [chosen, setChosen] = useState("");
   const [includeEnded, setIncludeEnded] = useState(false);
@@ -41,26 +47,26 @@ export function OrganizationManagersView() {
   const members = useOrganizationMembers(organizationId, includeEnded, page);
 
   if (organizations.status === "forbidden" || members.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
-  if (organizations.status === "loading") return <LoadingState label="Loading organizations" />;
+  if (organizations.status === "loading") return <LoadingState label={t("loading")} />;
   if (organizations.status === "error") {
-    return <ErrorState title="The organizations could not be loaded" description={toUserMessage(organizations.error, "load")} onRetry={organizations.retry} />;
+    return <ErrorState title={t("loadFailed")} description={toUserMessage(organizations.error, "load")} onRetry={organizations.retry} />;
   }
-  if (all.length === 0) return <EmptyState title="No organizations" description="There are no organizations to assign managers to." />;
+  if (all.length === 0) return <EmptyState title={t("none")} description={t("noneDescription")} />;
 
   const columns: Column<OrganizationMember>[] = [
-    { key: "name", header: "Manager", cell: (m) => <span className="font-semibold text-heading">{m.userFullName}</span> },
-    { key: "responsibility", header: "Responsibility", cell: (m) => m.responsibility },
-    { key: "level", header: "Scope level", className: "whitespace-nowrap", cell: (m) => m.scopeLevel ?? "none" },
-    { key: "from", header: "From", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (m) => date(m.startsAt) },
-    { key: "status", header: "Status", className: "whitespace-nowrap", cell: (m) => (m.isActive ? "Active" : `Ended ${date(m.endsAt ?? "")}`) },
+    { key: "name", header: t("manager"), cell: (m) => <span className="font-semibold text-heading">{m.userFullName}</span> },
+    { key: "responsibility", header: t("responsibility"), cell: (m) => m.responsibility },
+    { key: "level", header: t("scopeLevel"), className: "whitespace-nowrap", cell: (m) => tScope(m.scopeLevel ?? "none") },
+    { key: "from", header: t("from"), className: "whitespace-nowrap tabular-nums text-text-muted", cell: (m) => date(m.startsAt) },
+    { key: "status", header: t("status"), className: "whitespace-nowrap", cell: (m) => (m.isActive ? t("active") : t("ended", { date: date(m.endsAt ?? "") })) },
     {
       key: "actions",
-      header: "Actions",
+      header: t("actions"),
       className: "text-right whitespace-nowrap",
       cell: (m) =>
         m.isActive ? (
-          <Button variant="outline" size="sm" onClick={() => setEnding(m)} aria-label={`End the membership of ${m.userFullName}`}>
-            End
+          <Button variant="outline" size="sm" onClick={() => setEnding(m)} aria-label={t("endName", { name: m.userFullName })}>
+            {t("end")}
           </Button>
         ) : null,
     },
@@ -68,7 +74,7 @@ export function OrganizationManagersView() {
 
   const data = members.data;
   return (
-    <section aria-label="Organization managers" className="grid items-start gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
+    <section aria-label={t("label")} className="grid items-start gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
       <OrganizationTree
         organizations={all}
         selectedId={organizationId}
@@ -81,20 +87,20 @@ export function OrganizationManagersView() {
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-heading">
-            {organization ? organizationLabel(organization) : ""}
-            {organization ? <span className="ml-2 text-sm font-medium text-text-muted">{organizationTypeLabel(organization.type)}</span> : null}
+            {organization ? tm(organizationLabel(organization)) : ""}
+            {organization ? <span className="ml-2 text-sm font-medium text-text-muted">{tm(organizationTypeLabel(organization.type))}</span> : null}
           </h2>
           <label className="flex min-h-11 items-center gap-2 text-sm text-text">
             <input type="checkbox" checked={includeEnded} onChange={(e) => { setIncludeEnded(e.target.checked); setPage(1); }} />
-            Show ended memberships
+            {t("showEnded")}
           </label>
         </div>
         <p data-testid="organization-parent" className="text-sm text-text-muted">
-          Parent organization: <span className="font-medium text-text">{organization?.parentOrganizationId ? (parent?.name ?? `#${organization.parentOrganizationId}`) : "none (top of the tree)"}</span>
+          {t("parent")} <span className="font-medium text-text">{organization?.parentOrganizationId ? (parent?.name ?? `#${organization.parentOrganizationId}`) : t("top")}</span>
         </p>
         {notice ? (
           <p role="status" className="text-sm font-medium text-success">
-            {notice}
+            {tm(notice)}
           </p>
         ) : null}
         <div>
@@ -104,17 +110,17 @@ export function OrganizationManagersView() {
               setAssigning(true);
             }}
           >
-            Assign a manager
+            {t("assign")}
           </Button>
         </div>
         <DataTable
-          caption="Managers of the organization"
+          caption={t("caption")}
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(m) => m.membershipId}
           loading={members.status === "loading"}
-          error={members.status === "error" ? <ErrorState className="min-h-0 border-0" title="The managers could not be loaded" description={toUserMessage(members.error, "load")} onRetry={members.retry} /> : undefined}
-          empty={<EmptyState className="min-h-0 border-0" title="No managers yet" description="Assign a manager to give them this organization's scope." />}
+          error={members.status === "error" ? <ErrorState className="min-h-0 border-0" title={t("managersFailed")} description={toUserMessage(members.error, "load")} onRetry={members.retry} /> : undefined}
+          empty={<EmptyState className="min-h-0 border-0" title={t("noManagers")} description={t("noManagersDescription")} />}
         />
         {data && data.totalPages > 1 ? <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} /> : null}
       </div>
@@ -127,7 +133,7 @@ export function OrganizationManagersView() {
           onClose={() => setAssigning(false)}
           onAssigned={() => {
             setAssigning(false);
-            setNotice("Manager assigned. They have this scope from their next request.");
+            setNotice(msg("adminOrganizations.view.assigned"));
             setPage(1);
             members.retry();
           }}
@@ -140,7 +146,7 @@ export function OrganizationManagersView() {
         onClose={() => setEnding(null)}
         onEnded={() => {
           setEnding(null);
-          setNotice("Membership ended. The person loses this scope from their next request.");
+          setNotice(msg("adminOrganizations.view.endedNotice"));
           members.retry();
         }}
       />

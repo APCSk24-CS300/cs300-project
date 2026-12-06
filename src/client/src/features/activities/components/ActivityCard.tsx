@@ -1,6 +1,6 @@
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
-import { ACTIVITY_VIEW_LABEL } from "@/features/activities/config";
 import { ActivityImage } from "@/features/activities/components/ActivityImage";
 import { ActivityMeta } from "@/features/activities/components/ActivityMeta";
 import { ActivityStatusBadge } from "@/features/activities/components/ActivityStatusBadge";
@@ -14,8 +14,11 @@ type ActivityCardProps = {
 };
 
 export function ActivityCard({ activity, variant }: ActivityCardProps) {
-  const dateTime = formatActivityTime(activity.startTime, activity.endTime);
-  const coverAlt = `${activity.title} cover image`;
+  const t = useTranslations("activities");
+  const locale = useLocale();
+  const tCommon = useTranslations("common");
+  const dateTime = formatActivityTime(activity.startTime, activity.endTime, { locale, invalid: tCommon("invalidDate") });
+  const coverAlt = t("coverAlt", { title: activity.title });
 
   if (variant === "compact") {
     return (
@@ -75,7 +78,7 @@ export function ActivityCard({ activity, variant }: ActivityCardProps) {
               "inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors group-hover:text-primary",
             )}
           >
-            {ACTIVITY_VIEW_LABEL}
+            {t("view")}
             <ArrowRightIcon
               aria-hidden="true"
               className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none"

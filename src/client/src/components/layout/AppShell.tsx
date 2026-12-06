@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, ViewTransition, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { RouteProgressBar } from "@/components/ui/progress/RouteProgressBar";
@@ -40,6 +41,8 @@ export function AppShell({
   renderAvatar,
   children,
 }: AppShellProps) {
+  const tRoot = useTranslations();
+  const t = useTranslations("shell");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navId = useId();
   const hasNav = navItems.length > 0;
@@ -60,7 +63,7 @@ export function AppShell({
         href="#main"
         className="sr-only z-50 rounded-pill bg-surface px-4 py-2 font-semibold text-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
       >
-        Skip to main content
+        {t("skipToMain")}
       </a>
       <AppHeader
         user={user}
@@ -77,7 +80,7 @@ export function AppShell({
             {drawerOpen ? (
               <button
                 type="button"
-                aria-label="Close navigation"
+                aria-label={t("closeNav")}
                 tabIndex={-1}
                 onClick={() => setDrawerOpen(false)}
                 className="fixed inset-0 z-30 animate-fade-in bg-overlay/35 backdrop-blur-[1px] lg:hidden"
@@ -85,7 +88,7 @@ export function AppShell({
             ) : null}
             <nav
               id={navId}
-              aria-label="Main"
+              aria-label={t("mainNav")}
               className={cn(
                 "w-72 shrink-0 rounded-card border border-divider bg-surface p-3.5 shadow-card",
                 "app-drawer lg:sticky lg:top-22 lg:block lg:self-start",
@@ -99,20 +102,20 @@ export function AppShell({
                 <div className="flex items-center gap-2">
                   <Logo href={homeHref} onClick={() => setDrawerOpen(false)} />
                   <span className="rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-text-muted">
-                    {ROLE_LABEL[user.role]}
+                    {tRoot(ROLE_LABEL[user.role])}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  aria-label="Close navigation"
+                  aria-label={t("closeNav")}
                   className="flex size-9 items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-muted hover:text-heading"
                 >
                   <CloseIcon className="size-5" />
                 </button>
               </div>
               <p className="mb-2 hidden px-3 text-xs font-semibold uppercase tracking-wider text-text-muted lg:block">
-                Navigation
+                {t("navigation")}
               </p>
               <SideNav items={navItems} currentPath={currentPath} onNavigate={() => setDrawerOpen(false)} />
             </nav>

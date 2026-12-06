@@ -1,10 +1,14 @@
 "use client";
 
+import { type Locale } from "@/i18n/config";
+import { msg } from "@/i18n/message";
+import { useMessages, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import type { AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { toRegistrationProblem } from "@/features/registrations/mappers/registration.mapper";
 import { formatDateTime } from "@/features/registrations/mappers/registration.format";
@@ -22,16 +26,15 @@ function toOutcome(status: string): RegistrationOutcome["outcome"] {
 
 /** Why an activity cannot be ticked, or null when it can. */
 function unavailable(activity: AssistantActivity, now: number): string | null {
-  if (activity.seatsLeft === 0) return ASSISTANT_CONTENT.fullLabel;
-  if (activity.registrationClosesAt && activity.registrationClosesAt.getTime() <= now) return ASSISTANT_CONTENT.closedLabel;
+  if (activity.seatsLeft === 0) return msg("assistant.content.fullLabel");
+  if (activity.registrationClosesAt && activity.registrationClosesAt.getTime() <= now) return msg("assistant.content.closedLabel");
   return null;
 }
 
 // Kept short on purpose: View opens the activity page with seats, place and the registration window.
-function details(activity: AssistantActivity): string {
-  return [activity.category, activity.startsAt ? `Starts ${formatDateTime(activity.startsAt)}` : null]
-    .filter(Boolean)
-    .join(" · ");
+function details(activity: AssistantActivity, locale: Locale): string[] {
+  return [activity.category, activity.startsAt ? msg("assistant.proposal.starts", { date: formatDateTime(activity.startsAt, locale) }) : null]
+    .filter((part): part is string => Boolean(part));
 }
 
 /**
@@ -65,6 +68,10 @@ export function RegistrationProposal({
   initiallyDismissed?: boolean;
   onDismiss?: () => void;
 }) {
+  const locale = useLocale();
+  const t = useTranslations("assistant.proposal");
+  const content = useMessages().assistant.content;
+  const tm = useMessage();
   const proposal = preselected.length > 0;
   // Read the clock once, when the card first appears (tests pass a fixed time).
   const [now] = useState(() => nowProp ?? Date.now());
@@ -77,7 +84,7 @@ export function RegistrationProposal({
   const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>(() =>
     Object.fromEntries((initialOutcomes ?? []).map((o) => [o.activityId, o])),
   );
-  const title = proposal ? ASSISTANT_CONTENT.proposalTitle : ASSISTANT_CONTENT.pickTitle;
+  const title = proposal ? content.proposalTitle : content.pickTitle;
 
   function toggle(id: string) {
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
@@ -93,7 +100,7 @@ export function RegistrationProposal({
         const { registration } = await service.register(activity.id, {});
         result = { activityId: activity.id, title: activity.title, outcome: toOutcome(registration.status) };
       } catch (error) {
-        result = { activityId: activity.id, title: activity.title, outcome: "failed", reason: sentence(toRegistrationProblem(error).message) };
+        result = { activityId: activity.id, title: activity.title, outcome: "failed", reason: sentence(tm(toRegistrationProblem(error).message)) };
       }
       results.push(result);
       setOutcomes((current) => ({ ...current, [activity.id]: result }));
@@ -111,7 +118,7 @@ export function RegistrationProposal({
       <div>
         <h3 className="font-semibold text-heading">{title}</h3>
         {phase === "choosing" ? (
-          <p className="text-sm text-text-muted">{proposal ? ASSISTANT_CONTENT.proposalHint : ASSISTANT_CONTENT.pickHint}</p>
+          <p className="text-sm text-text-muted">{proposal ? content.proposalHint : content.pickHint}</p>
         ) : null}
       </div>
       <ul className="flex flex-col gap-2">
@@ -130,13 +137,13 @@ export function RegistrationProposal({
                 />
                 <span className="min-w-0">
                   <span className="block font-medium text-heading">{activity.title}</span>
-                  <span className="block text-sm text-text-muted">{details(activity)}</span>
-                  {blockedBy ? <span className="block text-sm text-text-muted">{blockedBy}</span> : null}
+                  <span className="block text-sm text-text-muted">{details(activity, locale).map((part) => tm(part)).join(" · ")}</span>
+                  {blockedBy ? <span className="block text-sm text-text-muted">{tm(blockedBy)}</span> : null}
                   {outcome?.reason ? (
                     <span className="block text-sm text-danger">
                       {outcome.reason}{" "}
                       <Link href={activityHref(activity.id)} className="font-semibold underline">
-                        {ASSISTANT_CONTENT.openActivityLabel}
+                        {content.openActivityLabel}
                       </Link>
                     </span>
                   ) : null}
@@ -145,11 +152,11 @@ export function RegistrationProposal({
               <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
                 {outcome ? (
                   <Badge tone={OUTCOME_TONE[outcome.outcome]} withDot>
-                    {ASSISTANT_CONTENT.outcomeLabels[outcome.outcome]}
+                    {content.outcomeLabels[outcome.outcome]}
                   </Badge>
                 ) : null}
                 <Button variant="outline" size="sm" href={activityHref(activity.id)}>
-                  {ASSISTANT_CONTENT.viewActivityLabel}
+                  {content.viewActivityLabel}
                   <span className="sr-only"> {activity.title}</span>
                 </Button>
               </div>
@@ -160,7 +167,7 @@ export function RegistrationProposal({
       {phase === "choosing" ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={disabled || selected.length === 0} onClick={confirm}>
-            {ASSISTANT_CONTENT.proposalConfirmLabel(selected.length)}
+            {t("confirm", { count: selected.length })}
           </Button>
           {proposal ? (
             <Button
@@ -171,13 +178,13 @@ export function RegistrationProposal({
                 onDismiss?.();
               }}
             >
-              {ASSISTANT_CONTENT.proposalDismissLabel}
+              {content.proposalDismissLabel}
             </Button>
           ) : null}
         </div>
       ) : null}
-      {phase === "running" ? <p role="status" className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalRunning}</p> : null}
-      {phase === "dismissed" ? <p className="text-sm text-text-muted">{ASSISTANT_CONTENT.proposalDismissed}</p> : null}
+      {phase === "running" ? <p role="status" className="text-sm text-text-muted">{content.proposalRunning}</p> : null}
+      {phase === "dismissed" ? <p className="text-sm text-text-muted">{content.proposalDismissed}</p> : null}
     </section>
   );
 }

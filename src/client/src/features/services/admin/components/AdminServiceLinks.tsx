@@ -1,5 +1,9 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import en from "@/messages/en.json";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -26,15 +30,10 @@ type Mode = { kind: "list" } | { kind: "add" } | { kind: "edit"; link: Universit
 
 type Banner = { tone: "success" | "error"; text: string; reload?: boolean } | null;
 
+/** English wording, for tests; the screen reads the `services.admin` catalogue. */
 export const ADMIN_CONTENT = {
-  title: "Service Links",
-  description: "Links shown in University Links. Deactivated links are hidden from users but kept here.",
-  add: "Add service",
+  ...en.services.admin,
   stale: toUserMessage(new ApiError({ status: 412, code: "PRECONDITION_FAILED" }), "manageServiceLink"),
-  reload: "Reload",
-  emptyTitle: "No service links yet",
-  emptyDescription: "Add the first university service so users can reach it from the hub.",
-  loadError: "Couldn't load service links",
 };
 
 function toFormValues(link: UniversityService): ServiceLinkFormValues {
@@ -58,6 +57,8 @@ function bannerFor(error: unknown): Banner {
  * dialog, deactivate after confirmation (FR-015), reactivate.
  */
 export function AdminServiceLinks({ service, embedded = false }: { service?: AdminHubService; embedded?: boolean }) {
+  const t = useTranslations("services.admin");
+  const tm = useMessage();
   const links = useAdminServiceLinks(service);
   const { user } = useAuth();
   // Wiring rule: the component that runs mutations owns useForbidden; the read hook reports "forbidden".
@@ -85,7 +86,7 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
     try {
       const saved = mode.kind === "edit" ? await links.update(mode.link, payload) : await links.create(payload);
       setMode({ kind: "list" });
-      setBanner({ tone: "success", text: `Saved “${saved.name}”.` });
+      setBanner({ tone: "success", text: msg("services.admin.saved", { name: saved.name }) });
     } catch (error) {
       if (forbidden.handleError(error)) return;
       if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) throw error; // the form shows these
@@ -101,13 +102,13 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
   const columns: Column<UniversityService>[] = [
     {
       key: "order",
-      header: "Order",
+      header: t("order"),
       className: "w-24 text-right whitespace-nowrap tabular-nums text-text-muted",
       cell: (link) => link.displayOrder,
     },
     {
       key: "service",
-      header: "Service",
+      header: t("service"),
       cell: (link) => (
         <div className="min-w-0">
           <p className="font-semibold text-heading">{link.name}</p>
@@ -118,54 +119,54 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
             className="break-all text-sm text-primary underline-offset-2 hover:underline"
           >
             {link.href}
-            <span className="sr-only"> (opens in a new tab)</span>
+            <span className="sr-only"> {t("newTab")}</span>
           </a>
         </div>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("status"),
       className: "whitespace-nowrap",
       cell: (link) => <StatusBadge status={link.isActive ? "active" : "inactive"} />,
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("actions"),
       className: "text-right whitespace-nowrap",
       cell: (link) => (
         <div className="flex flex-nowrap justify-end gap-2">
           <Button
             size="sm"
             variant="outline"
-            aria-label={`Edit ${link.name}`}
+            aria-label={t("editName", { name: link.name })}
             onClick={() => {
               setBanner(null);
               setMode({ kind: "edit", link });
             }}
           >
-            Edit
+            {t("edit")}
           </Button>
           {link.isActive ? (
             <Button
               size="sm"
               variant="outline"
               className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
-              aria-label={`Deactivate ${link.name}`}
+              aria-label={t("deactivateName", { name: link.name })}
               isLoading={busy === link.id}
               onClick={() => setConfirming(link)}
             >
-              Deactivate
+              {t("deactivate")}
             </Button>
           ) : (
             <Button
               size="sm"
               variant="outline"
-              aria-label={`Reactivate ${link.name}`}
+              aria-label={t("reactivateName", { name: link.name })}
               isLoading={busy === link.id}
-              onClick={() => run(link, () => links.reactivate(link), (l) => `“${l.name}” is back in the hub.`)}
+              onClick={() => run(link, () => links.reactivate(link), (l) => msg("services.admin.restored", { name: l.name }))}
             >
-              Reactivate
+              {t("reactivate")}
             </Button>
           )}
         </div>
@@ -181,7 +182,7 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
           setMode({ kind: "add" });
         }}
       >
-        {ADMIN_CONTENT.add}
+        {t("add")}
       </Button>
     ) : undefined;
 
@@ -189,17 +190,17 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
     <div className="flex flex-col gap-4">
       {embedded ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-text-muted">{ADMIN_CONTENT.description}</p>
+          <p className="text-sm text-text-muted">{t("description")}</p>
           {addButton}
         </div>
       ) : (
-        <PageHeader title={ADMIN_CONTENT.title} description={ADMIN_CONTENT.description} actions={addButton} />
+        <PageHeader title={t("title")} description={t("description")} actions={addButton} />
       )}
 
       {banner ? (
         <Alert variant={banner.tone}>
           <div className="flex flex-wrap items-center gap-3">
-            <span>{banner.text}</span>
+            <span>{tm(banner.text)}</span>
             {banner.reload ? (
               <Button
                 size="sm"
@@ -209,7 +210,7 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
                   links.reload();
                 }}
               >
-                {ADMIN_CONTENT.reload}
+                {t("reload")}
               </Button>
             ) : null}
           </div>
@@ -217,7 +218,7 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
       ) : null}
 
       <DataTable
-        caption={ADMIN_CONTENT.title}
+        caption={t("title")}
         columns={columns}
         rows={links.links ?? []}
         rowKey={(link) => link.id}
@@ -227,24 +228,24 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
           links.status === "error" ? (
             <ErrorState
               className="min-h-0 border-0"
-              title={ADMIN_CONTENT.loadError}
+              title={t("loadError")}
               description={toUserMessage(links.error, "load")}
               onRetry={links.reload}
             />
           ) : undefined
         }
-        empty={<EmptyState className="min-h-0 border-0" title={ADMIN_CONTENT.emptyTitle} description={ADMIN_CONTENT.emptyDescription} />}
+        empty={<EmptyState className="min-h-0 border-0" title={t("emptyTitle")} description={t("emptyDescription")} />}
       />
 
       <Dialog
         open={mode.kind !== "list"}
-        title={mode.kind === "edit" ? `Edit ${mode.link.name}` : ADMIN_CONTENT.add}
+        title={mode.kind === "edit" ? t("editName", { name: mode.link.name }) : t("add")}
         onClose={() => setMode({ kind: "list" })}
       >
         <ServiceLinkForm
           key={mode.kind === "edit" ? mode.link.id : "add"}
           initial={mode.kind === "edit" ? toFormValues(mode.link) : undefined}
-          submitLabel={mode.kind === "edit" ? "Save changes" : ADMIN_CONTENT.add}
+          submitLabel={mode.kind === "edit" ? t("save") : t("add")}
           onSubmit={submitForm}
           onCancel={() => setMode({ kind: "list" })}
         />
@@ -252,16 +253,16 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
 
       <ConfirmDialog
         open={confirming !== null}
-        title={confirming ? `Deactivate ${confirming.name}?` : "Deactivate"}
-        confirmLabel="Deactivate"
+        title={confirming ? t("deactivateQuestion", { name: confirming.name }) : t("deactivate")}
+        confirmLabel={t("deactivate")}
         onCancel={() => setConfirming(null)}
         onConfirm={() => {
           const link = confirming;
           setConfirming(null);
-          if (link) void run(link, () => links.deactivate(link), (l) => `“${l.name}” is now hidden from the hub.`);
+          if (link) void run(link, () => links.deactivate(link), (l) => msg("services.admin.hidden", { name: l.name }));
         }}
       >
-        It disappears from University Links for every user. The link is kept here and can be reactivated.
+        {t("confirmBody")}
       </ConfirmDialog>
     </div>
   );

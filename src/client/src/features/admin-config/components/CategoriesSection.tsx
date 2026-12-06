@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +26,8 @@ const fieldMessage = (error: unknown, field: string) => (isApiError(error) ? err
 
 /** UC-30: list, add, edit and deactivate activity categories. A category that activities use cannot be deactivated (A6). */
 export function CategoriesSection() {
+  const tm = useMessage();
+  const t = useTranslations("adminConfig.categories");
   const list = useCategories();
   const [editing, setEditing] = useState<Category | null>(null);
   const [removing, setRemoving] = useState<Category | null>(null);
@@ -48,7 +53,7 @@ export function CategoriesSection() {
     if (created) {
       setName("");
       setDescription("");
-      setNotice(`Category "${created.name}" added.`);
+      setNotice(msg("adminConfig.categories.added", { name: created.name }));
       list.retry();
     }
   }
@@ -59,7 +64,7 @@ export function CategoriesSection() {
     const saved = await change.run(() => adminConfigService.updateCategory(editing.id, { name: editing.name, description: editing.description }, editing.version, ""));
     if (saved) {
       setEditing(null);
-      setNotice(`Category "${saved.name}" saved.`);
+      setNotice(msg("adminConfig.categories.saved", { name: saved.name }));
       list.retry();
     }
   }
@@ -70,29 +75,29 @@ export function CategoriesSection() {
     if (!target) return;
     const done = await change.run(() => adminConfigService.deactivateCategory(target.id, target.version, "").then(() => true));
     if (done) {
-      setNotice(`Category "${target.name}" deactivated. Existing activities keep their category.`);
+      setNotice(msg("adminConfig.categories.deactivated", { name: target.name }));
       list.retry();
     }
   }
 
   const columns: Column<Category>[] = [
-    { key: "name", header: "Name", cell: (c) => <span className="font-semibold text-heading">{c.name}</span> },
-    { key: "description", header: "Description", cell: (c) => c.description || "—" },
+    { key: "name", header: t("name"), cell: (c) => <span className="font-semibold text-heading">{c.name}</span> },
+    { key: "description", header: t("description"), cell: (c) => c.description || "—" },
     {
       key: "status",
-      header: "Status",
+      header: t("status"),
       className: "whitespace-nowrap",
       cell: (c) => <StatusBadge status={c.isActive ? "active" : "inactive"} />,
     },
-    { key: "used", header: "Activities", className: "text-right whitespace-nowrap tabular-nums", cell: (c) => c.activityCount },
+    { key: "used", header: t("activities"), className: "text-right whitespace-nowrap tabular-nums", cell: (c) => c.activityCount },
     {
       key: "actions",
-      header: "Actions",
+      header: t("actions"),
       className: "text-right whitespace-nowrap",
       cell: (c) => (
         <div className="flex flex-nowrap justify-end gap-2">
           <Button size="sm" variant="outline" onClick={() => setEditing({ ...c })}>
-            Edit
+            {t("edit")}
           </Button>
           {c.isActive ? (
             <Button
@@ -100,9 +105,9 @@ export function CategoriesSection() {
               variant="outline"
               className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
               onClick={() => setRemoving(c)}
-              aria-label={`Deactivate ${c.name}`}
+              aria-label={t("deactivateName", { name: c.name })}
             >
-              Deactivate
+              {t("deactivate")}
             </Button>
           ) : null}
         </div>
@@ -114,70 +119,70 @@ export function CategoriesSection() {
     <section aria-labelledby="categories-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="categories-heading" className="text-xl font-semibold text-heading">
-          Activity categories
+          {t("title")}
         </h2>
         <label className="flex items-center gap-2 text-sm text-text-muted">
           <input type="checkbox" checked={list.includeInactive} onChange={(e) => list.setIncludeInactive(e.target.checked)} />
-          Show inactive
+          {t("showInactive")}
         </label>
       </div>
       {notice ? (
         <p role="status" className="text-sm font-medium text-success">
-          {notice}
+          {tm(notice)}
         </p>
       ) : null}
       {editing ? null : <ChangeErrors change={change} />}
       <DataTable
-        caption="Activity categories"
+        caption={t("title")}
         columns={columns}
         rows={list.data ?? []}
         rowKey={(c) => c.id}
         loading={list.status === "loading"}
-        error={list.status === "error" ? <ErrorState className="min-h-0 border-0" title="The categories could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : undefined}
-        empty={<EmptyState className="min-h-0 border-0" title="No categories" description="Add the first activity category below." />}
+        error={list.status === "error" ? <ErrorState className="min-h-0 border-0" title={t("loadFailed")} description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : undefined}
+        empty={<EmptyState className="min-h-0 border-0" title={t("none")} description={t("noneDescription")} />}
       />
       <SurfaceCard className="p-6">
-        <form onSubmit={add} noValidate aria-label="Add a category" className="flex flex-col gap-4">
-          <h3 className="text-lg font-semibold text-heading">Add a category</h3>
-          <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
+        <form onSubmit={add} noValidate aria-label={t("addTitle")} className="flex flex-col gap-4">
+          <h3 className="text-lg font-semibold text-heading">{t("addTitle")}</h3>
+          <FormField label={t("name")} size="comfortable" required error={fieldMessage(change.error, "name")}>
             <TextInput value={name} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Description" size="comfortable">
+          <FormField label={t("description")} size="comfortable">
             <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
           </FormField>
           <div>
             <Button type="submit" isLoading={change.pending} disabled={!name.trim()}>
-              Add category
+              {t("add")}
             </Button>
           </div>
         </form>
       </SurfaceCard>
 
 
-      <Dialog open={editing !== null} title="Edit category" description="Change the name or description. Existing activities keep their category." onClose={closeEditor}>
+      <Dialog open={editing !== null} title={t("editTitle")} description={t("editDescription")} onClose={closeEditor}>
         {editing ? (
-          <form onSubmit={save} noValidate aria-label="Edit category" className="flex flex-col gap-4">
+          <form onSubmit={save} noValidate aria-label={t("editTitle")} className="flex flex-col gap-4">
             <ChangeErrors change={change} />
-            <FormField label="Name" size="comfortable" required error={fieldMessage(change.error, "name")}>
+            <FormField label={t("name")} size="comfortable" required error={fieldMessage(change.error, "name")}>
               <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             </FormField>
-            <FormField label="Description" size="comfortable">
+            <FormField label={t("description")} size="comfortable">
               <TextInput value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} />
             </FormField>
             <div className="flex flex-wrap justify-end gap-3">
               <Button variant="ghost" onClick={closeEditor}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button type="submit" isLoading={change.pending} disabled={!editing.name.trim()}>
-                Save category
+                {t("save")}
               </Button>
             </div>
           </form>
         ) : null}
       </Dialog>
 
-      <ConfirmDialog open={removing !== null} title="Deactivate this category?" confirmLabel="Deactivate" onConfirm={deactivate} onCancel={() => setRemoving(null)}>
-        {removing ? `"${removing.name}" is hidden from new activities. Categories are never deleted, and a category that activities use cannot be deactivated.` : null}
+      <ConfirmDialog open={removing !== null} title={t("question")} confirmLabel={t("deactivate")} onConfirm={deactivate} onCancel={() => setRemoving(null)}>
+        {removing ? t("removeBody", { name: removing.name }) : null}
       </ConfirmDialog>
     </section>
   );

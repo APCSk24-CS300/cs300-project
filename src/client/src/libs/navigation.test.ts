@@ -1,3 +1,4 @@
+import { tEnglish } from "../../tests/english";
 import { describe, expect, it } from "vitest";
 import {
   NAVIGATION,
@@ -16,15 +17,15 @@ describe("navigation", () => {
   });
 
   it("lists exactly the FR-024 items, with only built pages available", () => {
-    expect(NAVIGATION.student.map((i) => i.label)).toEqual([
+    expect(NAVIGATION.student.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "Activities", "DRS Management", "My Registrations",
       "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
-    expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
+    expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "Activity Management", "Registration Management",
       "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile", "Settings",
     ]);
-    expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
+    expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "User Management", "Organization Managers", "Activity Categories",
       "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);

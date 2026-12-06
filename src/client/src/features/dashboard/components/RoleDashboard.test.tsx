@@ -1,3 +1,4 @@
+import { tEnglish } from "../../../../tests/english";
 import { describe, expect, it } from "vitest";
 import { RoleDashboard } from "@/features/dashboard";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
@@ -19,7 +20,7 @@ describe("RoleDashboard (UC-32 draft, FR-025)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText(`Welcome, Test ${role}`)).toBeInTheDocument();
     expect(screen.getByText(`${role}@example.invalid`)).toBeInTheDocument();
-    expect(screen.getByText(ROLE_LABEL[role])).toBeInTheDocument();
+    expect(screen.getByText(tEnglish(ROLE_LABEL[role]))).toBeInTheDocument();
     if (role === "student") {
       expect(screen.getByText("23127001")).toBeInTheDocument();
       expect(screen.getByText("Computer and Information Technology field")).toBeInTheDocument();
@@ -27,9 +28,9 @@ describe("RoleDashboard (UC-32 draft, FR-025)", () => {
 
     const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
     for (const item of NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.id !== "settings")) {
-      expect(shortcuts.getByText(item.label)).toBeInTheDocument();
+      expect(shortcuts.getByText(tEnglish(item.label))).toBeInTheDocument();
       if (item.status === "available") {
-        expect(shortcuts.getByRole("link", { name: new RegExp(item.label) })).toHaveAttribute("href", item.href);
+        expect(shortcuts.getByRole("link", { name: new RegExp(tEnglish(item.label)) })).toHaveAttribute("href", item.href);
       }
     }
     expect(shortcuts.queryAllByRole("link")).toHaveLength(

@@ -1,3 +1,4 @@
+import { tEnglish } from "../../../tests/english";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { SideNav } from "@/components/layout/SideNav";
@@ -9,10 +10,10 @@ describe("SideNav (FR-024)", () => {
   it.each(ROLE_CODES)("renders exactly the %s items and no other role's items", (role) => {
     render(<SideNav items={NAVIGATION[role]} currentPath={NAVIGATION[role][0].href} />);
     const labels = screen.getAllByRole("listitem").map((li) => within(li).getByText(/./, { selector: "a > span, span > span > span:last-child" }).textContent);
-    expect(labels).toEqual(NAVIGATION[role].map((i) => i.label));
+    expect(labels).toEqual(NAVIGATION[role].map((i) => tEnglish(i.label)));
     for (const other of ROLE_CODES.filter((r) => r !== role)) {
       for (const item of NAVIGATION[other].filter((i) => !NAVIGATION[role].some((m) => m.label === i.label))) {
-        expect(screen.queryByText(item.label)).not.toBeInTheDocument();
+        expect(screen.queryByText(tEnglish(item.label))).not.toBeInTheDocument();
       }
     }
   });
@@ -37,7 +38,7 @@ describe("SideNav (FR-024)", () => {
     // Tab visits only the available items, in order, then leaves the nav.
     for (const item of available) {
       await userEvent.tab();
-      expect(screen.getByRole("link", { name: item.label })).toHaveFocus();
+      expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveFocus();
     }
     await userEvent.tab();
     expect(document.body).toHaveFocus();

@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -20,8 +23,10 @@ type Props = {
  * again; the records are never changed.
  */
 export function ExportButtons({ area, query }: Props) {
+  const t = useTranslations("managerReports.export");
   const [pending, setPending] = useState<ExportFormat | null>(null);
   const [failed, setFailed] = useState<{ format: ExportFormat; text: string } | null>(null);
+  const tm = useMessage();
   const [done, setDone] = useState<string | null>(null);
 
   async function run(format: ExportFormat) {
@@ -32,34 +37,34 @@ export function ExportButtons({ area, query }: Props) {
     try {
       const file = await managerReportService.download(area, format, query);
       const name = saveDownloadedFile(file, `activity-report-${area}.${format}`);
-      setDone(`${name} was downloaded.`);
+      setDone(msg("managerReports.export.downloaded", { name }));
     } catch (error) {
-      setFailed({ format, text: isApiError(error) && error.code === "EXPORT_FAILED" ? "The report could not be produced. No file was created." : toUserMessage(error, "load") });
+      setFailed({ format, text: isApiError(error) && error.code === "EXPORT_FAILED" ? msg("managerReports.export.failed") : toUserMessage(error, "load") });
     } finally {
       setPending(null);
     }
   }
 
   return (
-    <div className="flex flex-col gap-2" aria-label="Export this report" role="group">
+    <div className="flex flex-col gap-2" aria-label={t("label")} role="group">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="sm" isLoading={pending === "csv"} disabled={pending !== null} onClick={() => void run("csv")}>
-          {pending === "csv" ? "Preparing CSV…" : "Download CSV"}
+          {pending === "csv" ? t("preparingCsv") : t("csv")}
         </Button>
         <Button type="button" variant="outline" size="sm" isLoading={pending === "pdf"} disabled={pending !== null} onClick={() => void run("pdf")}>
-          {pending === "pdf" ? "Preparing PDF…" : "Download PDF"}
+          {pending === "pdf" ? t("preparingPdf") : t("pdf")}
         </Button>
       </div>
       {done ? (
         <p role="status" className="text-sm font-medium text-success">
-          {done}
+          {tm(done)}
         </p>
       ) : null}
       {failed ? (
         <Alert variant="error">
-          <span>{failed.text} </span>
+          <span>{tm(failed.text)} </span>
           <button type="button" className="font-semibold underline" disabled={pending !== null} onClick={() => void run(failed.format)}>
-            Try again
+            {t("retry")}
           </button>
         </Alert>
       ) : null}

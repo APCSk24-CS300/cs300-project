@@ -1,11 +1,12 @@
+import { msg } from "@/i18n/message";
 /** Organization managers (UC-29, spec 007 D-053, D-054): who manages what, and at which level. */
 
 export type ScopeLevel = "club" | "faculty" | "office";
 
 export const SCOPE_LEVEL_LABEL: Record<ScopeLevel, string> = {
-  club: "Club (this organization only)",
-  faculty: "Faculty (this organization and everything below it)",
-  office: "Office (every organization)",
+  club: msg("adminOrganizations.scope.club"),
+  faculty: msg("adminOrganizations.scope.faculty"),
+  office: msg("adminOrganizations.scope.office"),
 };
 
 /** The one scope level an organization of this type takes (D-054); the server refuses any other. */

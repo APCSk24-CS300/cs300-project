@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef } from "react";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
 import { NavItemIcon } from "@/components/icons/NavIcons";
@@ -23,6 +24,8 @@ function isCurrent(item: NavItem, currentPath: string): boolean {
  * are not focusable, and are announced as unavailable.
  */
 export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
+  const tRoot = useTranslations();
+  const t = useTranslations("shell");
   const wrapperRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
 
@@ -69,10 +72,10 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <NavItemIcon id={item.id} className="size-4.5 shrink-0 text-text-muted/65" />
-                  <span>{item.label}</span>
+                  <span>{tRoot(item.label)}</span>
                 </span>
                 <ComingSoonBadge className="shrink-0 bg-transparent px-0 text-xs font-medium normal-case tracking-normal text-text-muted/75" />
-                <span className="sr-only">(unavailable)</span>
+                <span className="sr-only">{t("unavailable")}</span>
               </span>
             </li>
           );
@@ -92,7 +95,7 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
               )}
             >
               <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />
-              <span>{item.label}</span>
+              <span>{tRoot(item.label)}</span>
               <LinkPending />
             </Link>
           </li>

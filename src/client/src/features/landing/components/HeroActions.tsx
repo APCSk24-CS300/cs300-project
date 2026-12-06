@@ -1,7 +1,7 @@
 "use client";
 
+import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
 import { Button } from "@/components/ui/Button";
-import { HERO_CONTENT } from "@/features/landing/config/hero";
 import { useAuth } from "@/hooks/useAuth";
 import { getDashboardPath } from "@/libs/navigation";
 import { scrollToSection } from "@/libs/scroll";
@@ -11,6 +11,7 @@ type HeroActionsProps = {
 };
 
 export function HeroActions({ activitiesHref }: HeroActionsProps) {
+  const { hero } = useLandingContent();
   const { user, isAuthenticated } = useAuth();
   const getStartedHref =
     isAuthenticated && user ? getDashboardPath(user.role) : "/login";
@@ -21,14 +22,14 @@ export function HeroActions({ activitiesHref }: HeroActionsProps) {
     return (
       <div className="mt-7 flex flex-col gap-3 sm:flex-row">
         <Button href={getStartedHref} variant="white" size="lg">
-          {HERO_CONTENT.primaryCta}
+          {hero.primaryCta}
         </Button>
         <Button
           variant="secondary"
           size="lg"
           onClick={() => scrollToSection(sectionId)}
         >
-          {HERO_CONTENT.secondaryCta}
+          {hero.secondaryCta}
         </Button>
       </div>
     );
@@ -37,10 +38,10 @@ export function HeroActions({ activitiesHref }: HeroActionsProps) {
   return (
     <div className="mt-7 flex flex-col gap-3 sm:flex-row">
       <Button href={getStartedHref} variant="white" size="lg">
-        {HERO_CONTENT.primaryCta}
+        {hero.primaryCta}
       </Button>
       <Button href={activitiesHref} variant="secondary" size="lg">
-        {HERO_CONTENT.secondaryCta}
+        {hero.secondaryCta}
       </Button>
     </div>
   );

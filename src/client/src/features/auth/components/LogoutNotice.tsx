@@ -1,16 +1,18 @@
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
 import type { ReactNode } from "react";
 import { Alert, type AlertVariant } from "@/components/ui/Alert";
 import type { SignOutReason } from "@/features/auth/types/auth";
 
 const NOTICES: Record<SignOutReason, { variant: AlertVariant; text: string }> = {
-  "signed-out": { variant: "info", text: "You have been signed out." },
+  "signed-out": { variant: "info", text: msg("errors.signedOut") },
   "logout-unconfirmed": {
     variant: "warning",
-    text: "You have been signed out on this device, but we could not confirm it with the server.",
+    text: msg("auth.notice.unconfirmed"),
   },
-  expired: { variant: "info", text: "Your session has expired. Please sign in again." },
-  disabled: { variant: "error", text: "This account is disabled. Contact the administrator." },
-  "role-missing": { variant: "error", text: "This account cannot be signed in. Contact the administrator." },
+  expired: { variant: "info", text: msg("errors.sessionExpired") },
+  disabled: { variant: "error", text: msg("errors.accountDisabled") },
+  "role-missing": { variant: "error", text: msg("errors.roleMissing") },
 };
 
 const VARIANT_ICONS: Record<AlertVariant, ReactNode> = {
@@ -58,13 +60,14 @@ export function isSignOutReason(value: unknown): value is SignOutReason {
 
 /** Notice on /login for `?reason=` (FR-007, FR-016, FR-018, FR-018a). */
 export function LogoutNotice({ reason }: { reason?: string }) {
+  const tm = useMessage();
   if (!isSignOutReason(reason)) {
     return null;
   }
   const notice = NOTICES[reason];
   return (
     <Alert variant={notice.variant} icon={VARIANT_ICONS[notice.variant]}>
-      {notice.text}
+      {tm(notice.text)}
     </Alert>
   );
 }

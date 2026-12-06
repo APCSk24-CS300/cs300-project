@@ -4,6 +4,10 @@ import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import { EditorContent, Mark, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { useTranslations } from "next-intl";
+import en from "@/messages/en.json";
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
 import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { RichImage, type ImageLoader } from "@/components/ui/RichTextView";
@@ -32,7 +36,8 @@ export interface RichTextEditorProps {
   onReady?: (editor: Editor) => void;
 }
 
-export const PASTE_NOTICE = "Some pasted formatting is not allowed here and was removed. Your text was kept.";
+/** The English wording of the notice shown after a paste lost formatting. */
+export const PASTE_NOTICE = en.richText.pasteNotice;
 
 /** A link keeps only its address: no `target`, `rel` or `class` is stored (D-047); the view adds `rel` and `target` when it renders. */
 const HttpsLink = Link.extend({
@@ -68,9 +73,10 @@ function EditorImage({ node, selected }: ReactNodeViewProps) {
   const loadImage = useContext(ImageLoaderContext);
   const id = String(node.attrs.attachmentId);
   const alt = (node.attrs.alt as string | null) ?? undefined;
+  const t = useTranslations("richText");
   return (
     <NodeViewWrapper data-attachment-id={id} className={cn("rounded-lg", selected && "ring-2 ring-focus-ring")}>
-      <RichImage attachmentId={id} alt={alt} align={node.attrs.textAlign} loadImage={loadImage} missingImageLabel={`Image ${id}${alt ? `: ${alt}` : ""}`} />
+      <RichImage attachmentId={id} alt={alt} align={node.attrs.textAlign} loadImage={loadImage} missingImageLabel={alt ? t("imageWithAlt", { id, alt }) : t("image", { id })} />
     </NodeViewWrapper>
   );
 }
@@ -146,6 +152,8 @@ const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0
 function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [href, setHref] = useState(() => (editor.getAttributes("link").href as string | undefined) ?? "");
   const [error, setError] = useState<string | null>(null);
+  const t = useTranslations("richText");
+  const tm = useMessage();
   const id = useId();
 
   function apply(event: FormEvent) {
@@ -153,7 +161,7 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
     event.stopPropagation();
     const url = href.trim();
     if (!isHttpsUrl(url)) {
-      setError("Use a full address that starts with https://");
+      setError(msg("richText.httpsError"));
       return;
     }
     const chain = editor.chain().focus().extendMarkRange("link");
@@ -166,7 +174,7 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
   return (
     <div
       role="dialog"
-      aria-label="Insert link"
+      aria-label={t("insertLink")}
       className="absolute left-2 right-2 top-full z-20 mt-1 max-w-md rounded-lg border border-border-subtle bg-surface p-3 shadow-card"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -178,12 +186,12 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
       }}
     >
       <label htmlFor={id} className="text-xs font-medium text-text-muted">
-        Link address (https only)
+        {t("linkAddress")}
       </label>
       <input id={id} autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://" aria-invalid={error ? true : undefined} className="mt-1 h-9 w-full rounded-md border border-border-subtle bg-surface px-2 text-sm text-text" />
       {error ? (
         <p role="alert" className="mt-1 text-xs text-danger">
-          {error}
+          {tm(error)}
         </p>
       ) : null}
       <div className="mt-2 flex justify-end gap-2">
@@ -196,10 +204,10 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
             onClose();
           }}
         >
-          Remove
+          {t("remove")}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={apply}>
-          Apply
+          {t("apply")}
         </Button>
       </div>
     </div>
@@ -212,7 +220,11 @@ function LinkPopover({ editor, onClose }: { editor: Editor; onClose: () => void 
  * images, horizontal rule and line break: exactly what the server accepts. It is a separate chunk, loaded only where something is written
  * (`RichTextEditor`). The document it reports has only allowed attributes.
  */
-export default function RichTextEditorImpl({ value, onChange, label, placeholder = "Type your description here...", disabled, invalid, onUploadImage, loadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
+export default function RichTextEditorImpl({ value, onChange, label, placeholder: given, disabled, invalid, onUploadImage, loadImage, imageCount = 0, maxImages, onReady }: RichTextEditorProps) {
+  const t = useTranslations("richText");
+  const tRoot = useTranslations();
+  const tm = useMessage();
+  const placeholder = given ?? t("placeholder");
   const [linkOpen, setLinkOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -246,7 +258,7 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
         });
         for (const id of imageIdsOf(value)) own.add(id);
         const out = cleanPastedHtml(html, own);
-        setNotice(out.removed ? PASTE_NOTICE : null);
+        setNotice(out.removed ? msg("richText.pasteNotice") : null);
         return out.html;
       },
     },
@@ -254,15 +266,15 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
     onCreate: ({ editor: e }) => onReady?.(e),
   });
 
-  if (!editor) return <div aria-busy="true" aria-label={`Loading ${label}`} className="min-h-72 rounded-lg border border-border-subtle bg-surface" />;
+  if (!editor) return <div aria-busy="true" aria-label={t("loading", { label })} className="min-h-72 rounded-lg border border-border-subtle bg-surface" />;
 
   const atCap = maxImages !== undefined && imageCount >= maxImages;
   const level = ([1, 2, 3] as const).find((l) => editor.isActive("heading", { level: l }));
-  const style = level ? `Heading ${level}` : "Paragraph";
+  const style = level ? t("heading", { level: String(level) }) : t("paragraph");
   const color = editor.getAttributes("textColor").color as TextColor | undefined;
   const run = () => editor.chain().focus();
   const align = currentAlign(editor.state);
-  const alignName = align === "mixed" ? "Mixed" : TEXT_ALIGN_LABEL[align ?? "left"];
+  const alignName = align === "mixed" ? t("mixed") : tRoot(TEXT_ALIGN_LABEL[align ?? "left"]);
 
   async function pickImage(file: File | undefined) {
     if (!file || !onUploadImage || uploading) return;
@@ -272,7 +284,7 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
       const out = await onUploadImage(file);
       editor?.chain().focus().insertContent({ type: "image", attrs: { attachmentId: out.attachmentId, alt: out.alt ?? null } }).run();
     } catch (error) {
-      setNotice(error instanceof Error && error.message ? error.message : "The image could not be added.");
+      setNotice(error instanceof Error && error.message ? error.message : msg("richText.imageFailed"));
     } finally {
       setUploading(false);
     }
@@ -281,44 +293,44 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
   return (
     <div className={cn("rounded-lg border bg-surface focus-within:ring-2 focus-within:ring-focus-ring", invalid ? "border-danger" : "border-border-subtle")}>
       <div className="relative">
-        <div role="toolbar" aria-label={`${label} formatting`} className="flex min-h-9 flex-wrap items-center gap-0.5 border-b border-border-subtle px-1.5 py-0.5">
+        <div role="toolbar" aria-label={t("formatting", { label })} className="flex min-h-9 flex-wrap items-center gap-0.5 border-b border-border-subtle px-1.5 py-0.5">
           <ToolMenu
-            label={`Text style: ${style}`}
-            tooltip={`Text style: ${style} (headings: Ctrl/Cmd+Alt+1, 2, 3; paragraph: Ctrl/Cmd+Alt+0)`}
+            label={t("textStyle", { style })}
+            tooltip={t("textStyleHint", { style })}
             disabled={disabled}
             active={Boolean(level)}
             trigger={
               <span className="flex items-baseline gap-1">
                 <span className="font-semibold">Aa</span>
-                <span className="text-xs text-text-muted">{level ? `H${level}` : "Paragraph"}</span>
+                <span className="text-xs text-text-muted">{level ? `H${level}` : t("paragraph")}</span>
               </span>
             }
             items={[
-              { key: "p", label: "Paragraph", shortcut: "Ctrl+Alt+0", checked: !level, onSelect: () => run().setParagraph().run() },
-              ...([1, 2, 3] as const).map((l) => ({ key: `h${l}`, label: `Heading ${l}`, shortcut: `Ctrl+Alt+${l}`, checked: level === l, onSelect: () => run().setHeading({ level: l }).run() })),
+              { key: "p", label: t("paragraph"), shortcut: "Ctrl+Alt+0", checked: !level, onSelect: () => run().setParagraph().run() },
+              ...([1, 2, 3] as const).map((l) => ({ key: `h${l}`, label: t("heading", { level: String(l) }), shortcut: `Ctrl+Alt+${l}`, checked: level === l, onSelect: () => run().setHeading({ level: l }).run() })),
             ]}
           />
           <Divider />
-          <Toggle label="Bold" shortcut="Ctrl+B" active={editor.isActive("bold")} disabled={disabled} onClick={() => run().toggleBold().run()}>
+          <Toggle label={t("bold")} shortcut="Ctrl+B" active={editor.isActive("bold")} disabled={disabled} onClick={() => run().toggleBold().run()}>
             <span className="font-bold">B</span>
           </Toggle>
-          <Toggle label="Italic" shortcut="Ctrl+I" active={editor.isActive("italic")} disabled={disabled} onClick={() => run().toggleItalic().run()}>
+          <Toggle label={t("italic")} shortcut="Ctrl+I" active={editor.isActive("italic")} disabled={disabled} onClick={() => run().toggleItalic().run()}>
             <span className="font-serif italic">I</span>
           </Toggle>
           <Divider />
           <ToolMenu
-            label="More formatting"
+            label={t("moreFormatting")}
             disabled={disabled}
             active={editor.isActive("underline") || editor.isActive("strike")}
             trigger={<span aria-hidden="true">…</span>}
             items={[
-              { key: "underline", label: "Underline", shortcut: "Ctrl+U", checked: editor.isActive("underline"), className: "underline", onSelect: () => run().toggleUnderline().run() },
-              { key: "strike", label: "Strikethrough", shortcut: "Ctrl+Shift+S", checked: editor.isActive("strike"), className: "line-through", onSelect: () => run().toggleStrike().run() },
+              { key: "underline", label: t("underline"), shortcut: "Ctrl+U", checked: editor.isActive("underline"), className: "underline", onSelect: () => run().toggleUnderline().run() },
+              { key: "strike", label: t("strikethrough"), shortcut: "Ctrl+Shift+S", checked: editor.isActive("strike"), className: "line-through", onSelect: () => run().toggleStrike().run() },
             ]}
           />
           <Divider />
           <ToolMenu
-            label={`Text color: ${color ? TEXT_COLOR_LABEL[color] : "Default"}`}
+            label={t("textColor", { color: color ? tRoot(TEXT_COLOR_LABEL[color]) : t("default") })}
             disabled={disabled}
             active={Boolean(color)}
             trigger={
@@ -328,10 +340,10 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
               </span>
             }
             items={[
-              { key: "default", label: "Default color", checked: !color, onSelect: () => run().unsetMark("textColor").run() },
+              { key: "default", label: t("defaultColor"), checked: !color, onSelect: () => run().unsetMark("textColor").run() },
               ...TEXT_COLORS.map((c) => ({
                 key: c,
-                label: TEXT_COLOR_LABEL[c],
+                label: tRoot(TEXT_COLOR_LABEL[c]),
                 checked: color === c,
                 adornment: <span aria-hidden="true" className={cn("size-3 rounded-full bg-current", TEXT_COLOR_CLASS[c])} />,
                 onSelect: () => run().setMark("textColor", { color: c }).run(),
@@ -340,25 +352,25 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
           />
           <Divider />
           <ToolMenu
-            label="Lists"
+            label={t("lists")}
             disabled={disabled}
             active={editor.isActive("bulletList") || editor.isActive("orderedList")}
             trigger={<span aria-hidden="true">☰</span>}
             items={[
-              { key: "bullet", label: "Bulleted list", shortcut: "Ctrl+Shift+8", checked: editor.isActive("bulletList"), onSelect: () => run().toggleBulletList().run() },
-              { key: "ordered", label: "Numbered list", shortcut: "Ctrl+Shift+7", checked: editor.isActive("orderedList"), onSelect: () => run().toggleOrderedList().run() },
+              { key: "bullet", label: t("bulleted"), shortcut: "Ctrl+Shift+8", checked: editor.isActive("bulletList"), onSelect: () => run().toggleBulletList().run() },
+              { key: "ordered", label: t("numbered"), shortcut: "Ctrl+Shift+7", checked: editor.isActive("orderedList"), onSelect: () => run().toggleOrderedList().run() },
             ]}
           />
           <Divider />
           <ToolMenu
-            label={`Alignment: ${alignName}`}
-            tooltip={align === null ? "Alignment does not apply to lists" : `Alignment: ${alignName} (Ctrl/Cmd+Shift+L, E, R, J)`}
+            label={t("alignment", { name: alignName })}
+            tooltip={align === null ? t("noAlignment") : t("alignmentHint", { name: alignName })}
             disabled={disabled || align === null}
             active={align !== null && align !== "left"}
             trigger={<AlignIcon align={align === null || align === "mixed" ? "left" : align} />}
             items={TEXT_ALIGNS.filter((a) => a !== "justify" || canJustify(editor.state)).map((a) => ({
               key: a,
-              label: a === "justify" ? "Justify" : `Align ${a}`,
+              label: t("alignAction", { align: a }),
               shortcut: `Ctrl/Cmd+Shift+${ALIGN_KEY[a]}`,
               checked: align === a,
               adornment: <AlignIcon align={a} />,
@@ -366,19 +378,19 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
             }))}
           />
           <Divider />
-          <Toggle label="Insert link" shortcut="Ctrl+K" active={editor.isActive("link")} disabled={disabled} onClick={() => setLinkOpen((open) => !open)}>
+          <Toggle label={t("insertLink")} shortcut="Ctrl+K" active={editor.isActive("link")} disabled={disabled} onClick={() => setLinkOpen((open) => !open)}>
             <span aria-hidden="true">🔗</span>
           </Toggle>
           {onUploadImage ? (
             <>
               <Divider />
-              <label title="Insert image (PNG, JPEG or WEBP)" className={cn(TOOL_CLASS, "cursor-pointer focus-within:outline-2 focus-within:outline-focus-ring", (disabled || atCap || uploading) && "pointer-events-none opacity-50")}>
+              <label title={t("insertImageHint")} className={cn(TOOL_CLASS, "cursor-pointer focus-within:outline-2 focus-within:outline-focus-ring", (disabled || atCap || uploading) && "pointer-events-none opacity-50")}>
                 <span aria-hidden="true">{uploading ? "…" : "🖼"}</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="sr-only"
-                  aria-label="Insert image"
+                  aria-label={t("insertImage")}
                   disabled={disabled || atCap || uploading}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -389,19 +401,19 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
               </label>
               {maxImages !== undefined ? (
                 <span className="px-1 text-xs text-text-muted" data-testid="image-count">
-                  {imageCount} of {maxImages} images
+                  {t("imageCount", { count: String(imageCount), max: String(maxImages) })}
                 </span>
               ) : null}
             </>
           ) : null}
           <Divider />
           <ToolMenu
-            label="Insert more"
+            label={t("insertMore")}
             disabled={disabled}
             trigger={<span aria-hidden="true">+</span>}
             items={[
-              { key: "rule", label: "Horizontal rule", onSelect: () => run().setHorizontalRule().run() },
-              { key: "break", label: "Line break", shortcut: "Shift+Enter", onSelect: () => run().setHardBreak().run() },
+              { key: "rule", label: t("rule"), onSelect: () => run().setHorizontalRule().run() },
+              { key: "break", label: t("lineBreak"), shortcut: "Shift+Enter", onSelect: () => run().setHardBreak().run() },
             ]}
           />
         </div>
@@ -409,7 +421,7 @@ export default function RichTextEditorImpl({ value, onChange, label, placeholder
       </div>
       {notice ? (
         <p role="alert" className="border-b border-border-subtle px-4 py-2 text-sm text-danger">
-          {notice}
+          {tm(notice)}
         </p>
       ) : null}
       <div className="relative">

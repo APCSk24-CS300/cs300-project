@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations, useLocale } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -35,6 +38,8 @@ type Problem = { kind: "error" | "warning"; text: string; retryFor?: string } | 
  * the text kept; if the announcement is published but its notices could not be created, it says so and offers a retry that never notifies twice.
  */
 export function AnnouncementsTab({ activityId, canPublish }: Props) {
+  const locale = useLocale();
+  const t = useTranslations("managerActivities.announcements");
   const [page, setPage] = useState(1);
   const list = useAsyncResource(() => managerAnnouncementService.list(activityId, page), [activityId, page]);
   const [title, setTitle] = useState("");
@@ -44,6 +49,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
+  const tm = useMessage();
   const [done, setDone] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
@@ -53,8 +59,8 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
     event.preventDefault();
     if (pending) return;
     const local: Record<string, string> = {};
-    if (!title.trim()) local.title = "Enter a title";
-    if (isBlankDoc(doc)) local.message = "Enter the message";
+    if (!title.trim()) local.title = msg("managerActivities.announcements.enterTitle");
+    if (isBlankDoc(doc)) local.message = msg("managerActivities.announcements.enterMessage");
     setErrors(local);
     setProblem(null);
     setDone(null);
@@ -66,10 +72,10 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
       setDoc(null);
       setEditorKey((k) => k + 1);
       if (out.notifications.status === "failed") {
-        setDone("Published. It is on the activity page.");
-        setProblem({ kind: "warning", text: "The notices to participants could not be created yet.", retryFor: out.announcement.announcementId });
+        setDone(msg("managerActivities.announcements.publishedOnPage"));
+        setProblem({ kind: "warning", text: msg("managerActivities.announcements.notNotified"), retryFor: out.announcement.announcementId });
       } else {
-        setDone(`Published. ${out.notifications.recipientCount} people were notified.`);
+        setDone(msg("managerActivities.announcements.notified", { count: String(out.notifications.recipientCount) }));
       }
       setPage(1);
       list.retry();
@@ -91,10 +97,10 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
     setPending(true);
     try {
       const out = await managerAnnouncementService.retryNotifications(activityId, announcementId);
-      if (out.status === "failed") setProblem({ kind: "warning", text: "The notices still could not be created. Try again in a moment.", retryFor: announcementId });
+      if (out.status === "failed") setProblem({ kind: "warning", text: msg("managerActivities.announcements.stillFailed"), retryFor: announcementId });
       else {
         setProblem(null);
-        setDone(`Notices created for ${out.recipientCount} people.`);
+        setDone(msg("managerActivities.announcements.created", { count: String(out.recipientCount) }));
       }
     } catch (error) {
       setProblem({ kind: "error", text: isApiError(error) && error.message ? error.message : toUserMessage(error, "load") });
@@ -104,49 +110,49 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
   }
 
   return (
-    <section aria-label="Announcements" className="flex flex-col gap-6">
+    <section aria-label={t("label")} className="flex flex-col gap-6">
       {canPublish ? (
         <SurfaceCard className="p-6">
-          <form onSubmit={submit} noValidate aria-label="New announcement" className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold text-heading">New announcement</h2>
-            <FormField label="Title" size="comfortable" required error={errors.title}>
+          <form onSubmit={submit} noValidate aria-label={t("new")} className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-heading">{t("new")}</h2>
+            <FormField label={t("title")} size="comfortable" required error={errors.title}>
               <TextInput value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} />
             </FormField>
-            <FormField label="Message" size="comfortable" required error={errors.message}>
-              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label="Message" disabled={pending} invalid={Boolean(errors.message)} loadImage={images.loadImage} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
+            <FormField label={t("message")} size="comfortable" required error={errors.message}>
+              <RichTextEditor key={editorKey} value={doc} onChange={setDoc} label={t("message")} disabled={pending} invalid={Boolean(errors.message)} loadImage={images.loadImage} onUploadImage={images.onUploadImage} imageCount={images.imageCount} maxImages={images.maxImages} />
             </FormField>
             <div>
               <Button type="submit" isLoading={pending} disabled={pending}>
-                {pending ? "Publishing…" : "Publish announcement"}
+                {pending ? t("publishing") : t("publish")}
               </Button>
             </div>
           </form>
         </SurfaceCard>
       ) : (
-        <Alert variant="info">Announcements can be published by the managers of a published or ongoing activity.</Alert>
+        <Alert variant="info">{t("notAllowed")}</Alert>
       )}
 
       {done ? (
         <p role="status" className="text-sm font-medium text-success">
-          {done}
+          {tm(done)}
         </p>
       ) : null}
       {problem ? (
         <Alert variant={problem.kind}>
-          <span>{problem.text} </span>
+          <span>{tm(problem.text)} </span>
           {problem.retryFor ? (
             <button type="button" className="font-semibold underline" disabled={pending} onClick={() => void retry(problem.retryFor!)}>
-              Retry the notices
+              {t("retryNotices")}
             </button>
           ) : null}
         </Alert>
       ) : null}
 
-      {list.status === "loading" ? <LoadingState label="Loading announcements" /> : null}
-      {list.status === "error" ? <ErrorState className="min-h-0" title="The announcements could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : null}
+      {list.status === "loading" ? <LoadingState label={t("loading")} /> : null}
+      {list.status === "error" ? <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(list.error, "load")} onRetry={list.retry} /> : null}
       {list.status === "success" && list.data ? (
         list.data.items.length === 0 ? (
-          <EmptyState className="min-h-0" title="No announcements yet" description="Published announcements appear here and on the activity page." />
+          <EmptyState className="min-h-0" title={t("none")} description={t("noneDescription")} />
         ) : (
           <>
             <ul className="flex flex-col gap-3">
@@ -154,7 +160,7 @@ export function AnnouncementsTab({ activityId, canPublish }: Props) {
                 <li key={a.announcementId} className="rounded-lg border border-divider bg-surface p-5 shadow-xs">
                   <h3 className="text-base font-semibold text-heading">{a.title}</h3>
                   <p className="mt-0.5 text-[0.8125rem] text-text-muted tabular-nums">
-                    {vnDateTime(a.publishedAt)}
+                    {vnDateTime(a.publishedAt, locale)}
                     {a.authorName ? ` · ${a.authorName}` : ""}
                   </p>
                   <RichTextView className="mt-2.5" doc={(a.bodyDoc as RichDoc | null | undefined) ?? textToDoc(a.message)} loadImage={images.loadImage} />

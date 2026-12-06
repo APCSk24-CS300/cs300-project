@@ -81,13 +81,16 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
   let body: ReactNode;
   if (mine) {
     body = (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <p className="flex flex-wrap items-center gap-2 text-sm text-text">
           Your registration: <RegistrationStatusBadge status={mine.status} queuePosition={mine.queuePosition} />
         </p>
-        <Button href="/student/registrations" variant="ghost" size="sm" className="self-start">
-          Manage in My Registrations
-        </Button>
+        <div className="grid gap-2">
+          <Button variant="activitySelected" className="w-full" disabled>
+            {mine.status === "waitlisted" ? "Join waitlist" : "Register"}
+          </Button>
+          {followAction}
+        </div>
       </div>
     );
   } else if (activity.registrationState === "upcoming") {
@@ -109,7 +112,7 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
           You can join the waiting list. When a place opens, the first eligible student on the list is confirmed automatically.
           {activity.waitlistCount > 0 ? ` ${activity.waitlistCount} already waiting.` : ""}
         </Alert>
-        <div className="grid grid-cols-2 gap-2"><Button className="w-full" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>Join waitlist</Button>{followAction}</div>
+        <div className="grid gap-2"><Button variant="activity" className="w-full" isLoading={busy} onClick={() => setConfirming({ joinWaitlist: true })}>Join waitlist</Button>{followAction}</div>
       </div>
     ) : (
       <Alert variant="info">This activity is full.</Alert>
@@ -155,7 +158,8 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
             You selected {sessionIds.length} of the {activity.minSessionsRequired} sessions needed for training-score credit. You can still register.
           </Alert>
         ) : null}
-        <div className="grid grid-cols-2 gap-2"><Button
+        <div className="grid gap-2"><Button
+          variant="activity"
           className="w-full"
           isLoading={busy}
           disabled={missingSession}
@@ -187,10 +191,10 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
             ))}
           </ul>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" isLoading={busy} onClick={() => void submit(conflict.joinWaitlist, true)}>
+            <Button size="sm" variant="activity" isLoading={busy} onClick={() => void submit(conflict.joinWaitlist, true)}>
               Register anyway
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConflict(null)}>
+            <Button size="sm" variant="activity" onClick={() => setConflict(null)}>
               Don&apos;t register
             </Button>
           </div>
@@ -198,11 +202,13 @@ export function RegisterPanel({ activity, service, onChanged, onProblem, followA
       ) : (
         body
       )}
-      {followAction && (mine || activity.registrationState === "upcoming" || activity.registrationState === "closed" || !activity.eligible || (activity.registrationState === "full" && !activity.waitlistAvailable)) ? <div className="grid grid-cols-2 gap-2"><span />{followAction}</div> : null}
+      {followAction && !mine && (activity.registrationState === "upcoming" || activity.registrationState === "closed" || !activity.eligible || (activity.registrationState === "full" && !activity.waitlistAvailable)) ? <div className="grid gap-2">{followAction}</div> : null}
       <ConfirmDialog
         open={confirming !== null}
         title={confirming?.joinWaitlist ? "Join the waiting list?" : "Confirm registration"}
         confirmLabel={confirming?.joinWaitlist ? "Join waiting list" : "Register"}
+        confirmVariant="activity"
+        cancelVariant="activity"
         onConfirm={() => void submit(confirming?.joinWaitlist ?? false, false)}
         onCancel={() => setConfirming(null)}
       >

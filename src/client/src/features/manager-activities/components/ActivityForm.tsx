@@ -17,6 +17,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
+import { formatQuarterName } from "@/libs/semester";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
@@ -204,13 +205,13 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
           <p className="text-sm text-text-muted">An activity may span one or two consecutive semesters; training scores are awarded in one of them.</p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <FormField label="Semester" size="comfortable" error={err("semesterId")}>
-              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
+              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
             </FormField>
             <FormField label="Second semester" size="comfortable" hint="Optional, the next one." error={err("secondSemesterId")}>
-              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="None" />
+              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="None" />
             </FormField>
             <FormField label="Scoring semester" size="comfortable" error={err("scoringSemesterId")}>
-              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: s.name }))} placeholder="Choose" />
+              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
             </FormField>
           </div>
         </SurfaceCard>
@@ -221,11 +222,11 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <TextInput {...register("enrollmentYears")} inputMode="numeric" placeholder="2024, 2025" />
           </FormField>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-[15px] font-semibold text-heading">Faculties</legend>
+            <legend className="text-[0.9375rem] font-semibold text-heading">Faculties</legend>
             <p className="text-sm text-text-muted">None selected means every faculty.</p>
             <div className="flex flex-wrap gap-4">
               {faculties.map((f) => (
-                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+                <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
                   <input type="checkbox" className="size-4 accent-primary" value={f.facultyId} {...register("facultyIds")} />
                   {f.name}
                 </label>
@@ -253,12 +254,12 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <FormField label="Capacity" size="comfortable" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
               <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
             </FormField>
-            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[15px] text-text">
+            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[0.9375rem] text-text">
               <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
               Unlimited capacity
             </label>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+          <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
             <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
             Enable a waiting list {sessionCount > 1 ? "(only available with one session)" : ""}
           </label>

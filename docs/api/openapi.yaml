@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.8.0
-  description: 'FE-oriented API contract for Profile Management (UC-03), University Services Hub (UC-07), System Administration (UC-29, UC-30, UC-31), manager Activity Management (UC-18, UC-19, UC-20, added in 1.5.0), and student Calendar Management (UC-15, UC-16, added in 1.7.0).
+  version: 1.9.0
+  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
     Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant organization, activity, or request assignment.
@@ -74,6 +74,8 @@ tags:
   description: Read and export the current student's activity calendar (UC-15/UC-16).
 - name: AI Student Assistant
   description: Chat with the AI Student Assistant (UC-06). Implementation notes in openapi-changes.md API-GAP-AI-01.
+- name: Notifications
+  description: Receive, list and read activity notifications (UC-17).
 security:
 - bearerAuth: []
 paths:
@@ -613,7 +615,17 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: 'Email or student number already exists (`code: DUPLICATE_VALUE`).'
           content:
@@ -789,12 +801,101 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
+  /admin/users/{userId}/permissions:
+    get:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Get the permissions of one account
+      description: UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+      operationId: getAccountPermissions
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Account permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPermissionsResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Replace the permissions of one account
+      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+      operationId: replaceAccountPermissions
+      parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - permissionIds
+              - reason
+              properties:
+                permissionIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                  description: The complete new set, within the allowed set of the account role.
+                reason:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Account permissions updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPermissionsResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/users/{userId}/role:
     put:
       tags:
       - Admin - Users
       summary: Change a user's role
-      description: Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
+      description: Set the user's single role, replace the account's permissions with the reviewed set of the new role, and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
       operationId: updateUserRole
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -814,6 +915,12 @@ paths:
                 reason:
                   type: string
                   minLength: 1
+                permissionIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                  description: The reviewed set for the new role (1.8.0). Absent means the new role default; another set also needs `roles.manage`. With an unchanged role a different set is 400.
       responses:
         '200':
           description: Role updated.
@@ -829,11 +936,21 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
           content:
             application/json:
               schema:
@@ -880,11 +997,15 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator.'
+          description: 'Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes).'
           content:
             application/json:
               schema:
@@ -918,7 +1039,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -933,6 +1058,7 @@ paths:
       - Admin - Roles & Permissions
       summary: List available roles
       operationId: listRoles
+      description: Requires `users.manage` or `roles.manage` (1.8.0).
       responses:
         '200':
           description: Roles retrieved successfully.
@@ -959,7 +1085,8 @@ paths:
     get:
       tags:
       - Admin - Roles & Permissions
-      summary: Get permissions assigned to a role
+      summary: Get the default and allowed permissions of a role
+      description: '`permissions` is the role default, copied to new accounts; `allowed` is the fixed allowed set (changed only by migration). Requires `users.manage` or `roles.manage` (1.8.0).'
       operationId: getRolePermissions
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -982,7 +1109,7 @@ paths:
     put:
       tags:
       - Admin - Roles & Permissions
-      summary: Replace permissions assigned to a role
+      summary: Replace the default permissions of a role
       operationId: replaceRolePermissions
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -1028,12 +1155,121 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/Forbidden'
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: 'A code outside the role''s allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
-      description: Replace the complete permission set for a role. Changes are audited.
+      description: Replace the default set of a role. It reaches accounts created afterwards; existing accounts are not changed (see default-application). The administrator role also needs `administrators.manage`. Changes are audited.
+  /admin/roles/{roleId}/default-application:
+    get:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Preview applying a role default to existing accounts
+      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+      operationId: previewDefaultApplication
+      parameters:
+      - $ref: '#/components/parameters/RoleId'
+      responses:
+        '200':
+          description: Accounts that would change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultApplicationPreviewResponse'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+      - Admin - Roles & Permissions
+      summary: Apply a role default to existing accounts
+      description: UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+      operationId: applyRoleDefault
+      parameters:
+      - $ref: '#/components/parameters/RoleId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - userIds
+              - reason
+              properties:
+                userIds:
+                  type: array
+                  uniqueItems: true
+                  minItems: 1
+                  items:
+                    type: string
+                  description: The account ids of the preview.
+                reason:
+                  type: string
+                  minLength: 1
+      responses:
+        '200':
+          description: Default applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - updated
+                    properties:
+                      updated:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 'Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'The change would take away the last active holder of a protected permission (`code: LAST_PERMISSION_HOLDER`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
   /admin/permissions:
     get:
       tags:
@@ -2026,6 +2262,8 @@ paths:
       - $ref: '#/components/parameters/ManagerActivityStatus'
       - $ref: '#/components/parameters/ManagerOrganizationQuery'
       - $ref: '#/components/parameters/ManagerSearch'
+      - $ref: '#/components/parameters/ManagerManageableOnly'
+      - $ref: '#/components/parameters/ManagerCreatedByMe'
       responses:
         '200':
           description: Activities retrieved.
@@ -2111,7 +2349,7 @@ paths:
       - Manager - Activities
       summary: Edit an activity
       operationId: updateManagerActivity
-      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s
+      description: 'UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity''s
         organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
@@ -2170,7 +2408,7 @@ paths:
       - Manager - Activities
       summary: Publish an activity
       operationId: publishManagerActivity
-      description: 'UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/IfMatch'
@@ -2216,7 +2454,7 @@ paths:
       - Manager - Activities
       summary: Move an activity to another lifecycle state
       operationId: transitionManagerActivity
-      description: 'UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/IfMatch'
@@ -2268,6 +2506,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /manager/activities/{activityId}/history:
+    get:
+      tags:
+      - Manager - Activities
+      summary: Read the change history of an activity
+      operationId: listManagerActivityHistory
+      description: >-
+        UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read,
+        with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused
+        attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope,
+        that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope.
+        Organization names are those recorded at the time of the change and are null for changes recorded before this was stored.
+        Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+      parameters:
+      - $ref: '#/components/parameters/ActivityId'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: History retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityHistoryListResponse'
+        '400':
+          description: Invalid `page` or `limit` (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: The history could not be read (`SERVICE_UNAVAILABLE`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /manager/activities/{activityId}/announcements:
     get:
       tags:
@@ -2303,7 +2583,7 @@ paths:
       - Manager - Announcements
       summary: Publish an announcement
       operationId: createManagerAnnouncement
-      description: 'UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       requestBody:
@@ -2349,7 +2629,7 @@ paths:
       - Manager - Announcements
       summary: Retry the notifications of an announcement
       operationId: retryManagerAnnouncementNotifications
-      description: 'UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link; the audit entry then carries `actorScope: office-override`). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
+      description: 'UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity''s organization is outside the caller''s scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       - $ref: '#/components/parameters/AnnouncementId'
@@ -2732,7 +3012,7 @@ paths:
       - Manager - Attachments
       summary: Upload an attachment to an activity
       operationId: uploadManagerAttachment
-      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; the audit entry then carries `actorScope: office-override`). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
+      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       requestBody:
@@ -3130,7 +3410,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AiChatResponse'
         '400':
-          description: Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`.
+          description: Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`.
           content:
             application/json:
               schema:
@@ -3145,6 +3425,12 @@ paths:
                 $ref: '#/components/schemas/AiServiceError'
         '405':
           description: 'Only POST is allowed (`Allow: POST` header).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '413':
+          description: The body is over 16 KB.
           content:
             application/json:
               schema:
@@ -3606,6 +3892,133 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List notifications for the authenticated recipient
+      operationId: listNotifications
+      description: UC-17. Returns only notifications owned by the authenticated Student or Activity Manager.
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: unreadOnly
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Notification inbox retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/unread-count:
+    get:
+      tags:
+      - Notifications
+      summary: Get unread notification count
+      operationId: getUnreadNotificationCount
+      description: UC-17. Returns the unread count owned by the authenticated recipient.
+      responses:
+        '200':
+          description: Unread count retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadNotificationCountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/{notificationId}/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark a notification as read
+      operationId: markNotificationRead
+      description: UC-17. Idempotently marks one owned notification as read.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification marked read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/{notificationId}/target:
+    get:
+      tags:
+      - Notifications
+      summary: Resolve an owned notification target
+      operationId: resolveNotificationTarget
+      description: UC-17. Returns a safe application path only when the authenticated Student or Activity Manager may open the target; stale or unauthorized targets return available false with no path.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Target resolution completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTargetResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/{notificationId}/delivery/retry:
+    post:
+      tags:
+      - Notifications
+      summary: Retry owned notification email delivery
+      operationId: retryNotificationEmailDelivery
+      description: UC-17. Retries an existing email delivery row; it never creates a duplicate notification or delivery row.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Email delivery retry accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDeliveryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Delivery is already sent or has reached the retry limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -3613,6 +4026,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[1-9][0-9]*$'
+      description: Notification identifier.
     UserId:
       name: userId
       in: path
@@ -3763,6 +4184,20 @@ components:
         type: string
         maxLength: 100
       description: Case-insensitive match on the activity title.
+    ManagerManageableOnly:
+      name: manageable
+      in: query
+      schema:
+        type: boolean
+        default: false
+      description: 'Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager.'
+    ManagerCreatedByMe:
+      name: createdByMe
+      in: query
+      schema:
+        type: boolean
+        default: false
+      description: Only the activities the caller created, within the caller's scope.
     ManagerReportScope:
       name: scope
       in: query
@@ -3854,7 +4289,7 @@ components:
       - success
       - code
       - message
-      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
+      description: 'Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE.'
       properties:
         success:
           type: boolean
@@ -4094,6 +4529,12 @@ components:
           minLength: 8
           writeOnly: true
           description: Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`).
+        permissionIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          description: The reviewed permission set of the new account, within the allowed set of its role (1.8.0). Absent means the role default. A set other than the default also needs `roles.manage`.
       description: Create one user account with one role and a temporary password.
     AdminUpdateUserRequest:
       type: object
@@ -4143,7 +4584,7 @@ components:
           items:
             type: string
           readOnly: true
-          description: Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items.
+          description: The permission codes of this account (1.8.0), shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items.
         createdAt:
           type: string
           format: date-time
@@ -4231,6 +4672,104 @@ components:
           description: Stable permission code as defined in BR (e.g. activity.manage, score.adjust, criteria.manage).
         description:
           type: string
+    AccountPermissionsResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - userId
+          - role
+          - permissions
+          - allowed
+          - roleDefault
+          - version
+          properties:
+            userId:
+              type: string
+            role:
+              $ref: '#/components/schemas/UserRole'
+            permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              description: The account set.
+            allowed:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              description: Every permission the role can hold.
+            roleDefault:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+            version:
+              type: integer
+              description: Account version, also sent as ETag.
+            readOnlyReason:
+              type: string
+              nullable: true
+              enum:
+              - self
+              - administrators_manage_required
+              - roles_manage_required
+              - null
+              description: Why the caller may not change this account; null when they may.
+    DefaultApplicationPreviewResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - role
+          - version
+          - accounts
+          properties:
+            role:
+              $ref: '#/components/schemas/Role'
+            version:
+              type: integer
+              description: Role version, also sent as ETag.
+            accounts:
+              type: array
+              items:
+                type: object
+                required:
+                - userId
+                - fullName
+                - email
+                - status
+                - added
+                - removed
+                properties:
+                  userId:
+                    type: string
+                  fullName:
+                    type: string
+                  email:
+                    type: string
+                  status:
+                    $ref: '#/components/schemas/AccountStatus'
+                  added:
+                    type: array
+                    items:
+                      type: string
+                  removed:
+                    type: array
+                    items:
+                      type: string
     RolePermissionsResponse:
       type: object
       required:
@@ -4249,6 +4788,12 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Permission'
+            allowed:
+              type: array
+              items:
+                $ref: '#/components/schemas/Permission'
+              readOnly: true
+              description: The fixed allowed set of the role (1.8.0).
             version:
               type: integer
               readOnly: true
@@ -5713,6 +6258,89 @@ components:
           type: string
         bodyDoc:
           $ref: '#/components/schemas/RichDocument'
+    ActivityHistoryEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - entryId
+      - occurredAt
+      - action
+      - reason
+      - actorName
+      - actorOrganizationName
+      - owningOrganizationName
+      - actorScope
+      - changes
+      properties:
+        entryId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        action:
+          type: string
+          description: The audit action, for example `activity.update` or `announcement.publish`.
+          example: activity.update
+        reason:
+          type: string
+        actorName:
+          type: string
+          nullable: true
+        actorOrganizationName:
+          type: string
+          nullable: true
+          description: The organization the actor acted for, as recorded with the change.
+        owningOrganizationName:
+          type: string
+          nullable: true
+        actorScope:
+          type: string
+          nullable: true
+          enum:
+          - faculty
+          - office
+          - null
+          description: Set only for a change made from a parent scope.
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityHistoryChange'
+    ActivityHistoryChange:
+      type: object
+      additionalProperties: false
+      required:
+      - field
+      - before
+      - after
+      properties:
+        field:
+          type: string
+          example: title
+        before:
+          description: The value before the change, any JSON value; null when there was none.
+        after:
+          description: The value after the change, any JSON value; null when there is none.
+    ActivityHistoryListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          required:
+          - items
+          - pagination
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActivityHistoryEntry'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
     ActivityAnnouncementListResponse:
       type: object
       required:
@@ -5753,6 +6381,169 @@ components:
               $ref: '#/components/schemas/ActivityAnnouncement'
             notifications:
               $ref: '#/components/schemas/NotificationOutcome'
+    NotificationDelivery:
+      type: object
+      required:
+      - deliveryId
+      - notificationId
+      - channel
+      - status
+      - attemptCount
+      - lastAttemptAt
+      properties:
+        deliveryId:
+          type: string
+        notificationId:
+          type: string
+        channel:
+          type: string
+          enum:
+          - email
+        status:
+          type: string
+          enum:
+          - pending
+          - retrying
+          - sent
+          - exhausted
+        attemptCount:
+          type: integer
+          minimum: 0
+          maximum: 3
+        lastError:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastAttemptAt:
+          type: string
+          format: date-time
+          nullable: true
+    Notification:
+      type: object
+      required:
+      - notificationId
+      - recipientUserId
+      - type
+      - message
+      - createdAt
+      - readAt
+      properties:
+        notificationId:
+          type: string
+        recipientUserId:
+          type: string
+        activityId:
+          type: string
+          nullable: true
+        announcementId:
+          type: string
+          nullable: true
+        appealId:
+          type: string
+          nullable: true
+        targetType:
+          type: string
+          nullable: true
+        targetId:
+          type: string
+          nullable: true
+        type:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        delivery:
+          allOf:
+          - $ref: '#/components/schemas/NotificationDelivery'
+          nullable: true
+    NotificationListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - items
+          - pagination
+          - unreadCount
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+            unreadCount:
+              type: integer
+              minimum: 0
+    NotificationResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/Notification'
+    UnreadNotificationCountResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - unreadCount
+          properties:
+            unreadCount:
+              type: integer
+              minimum: 0
+    NotificationTargetResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - available
+          - href
+          properties:
+            available:
+              type: boolean
+            href:
+              type: string
+              nullable: true
+    NotificationDeliveryResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NotificationDelivery'
     NotificationOutcomeResponse:
       type: object
       required:
@@ -6332,7 +7123,7 @@ components:
           maxLength: 2000
         signature:
           type: string
-          description: Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet.
+          description: Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`.
     AiChatRequest:
       type: object
       required:
@@ -6365,6 +7156,9 @@ components:
           type: string
           format: uuid
           description: Id of the usage log row, for support.
+        signature:
+          type: string
+          description: Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6).
     AiChatResponse:
       type: object
       required:

@@ -1,3 +1,4 @@
+import { EFFECTIVE_CODES } from './effectivePermissions.ts';
 import type { Pool } from 'pg';
 
 type QueryExecutor = Pick<Pool, 'query'>;
@@ -52,10 +53,7 @@ export class SessionRepository {
 			`SELECT u.is_active, u.must_change_password,
 			        ARRAY(SELECT r.code FROM "UserRole" ur JOIN "Role" r ON r.role_id = ur.role_id
 			               WHERE ur.user_id = u.user_id ORDER BY r.code) AS roles,
-			        ARRAY(SELECT DISTINCT p.code FROM "UserRole" ur
-			                 JOIN "RolePermission" rp ON rp.role_id = ur.role_id
-			                 JOIN "Permission" p ON p.permission_id = rp.permission_id
-			               WHERE ur.user_id = u.user_id ORDER BY p.code) AS permissions
+			        ARRAY(${EFFECTIVE_CODES}) AS permissions
 			   FROM "User" u
 			  WHERE u.user_id = $1`,
 			[userId]

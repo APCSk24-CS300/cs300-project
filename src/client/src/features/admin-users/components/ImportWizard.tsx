@@ -160,11 +160,11 @@ function Review({ session, pending, onConfirm, onCancel }: { session: ImportSess
     <div className="flex flex-col gap-4">
       <SurfaceCard className="p-6">
         <h2 className="text-lg font-semibold text-heading">Review: {session.fileName}</h2>
-        <p className="mt-1 text-[15px] text-text-muted" role="status">
+        <p className="mt-1 text-[0.9375rem] text-text-muted" role="status">
           {session.totalRows} rows: {session.validRows} valid, {session.invalidRows} invalid. Invalid rows are excluded; nothing is saved yet.
         </p>
         {session.resource === "activity-categories" || session.resource === "score-criteria" || session.impact.affectedRecords > 0 ? (
-          <p className="mt-1 text-[15px] text-text-muted" data-testid="import-impact">
+          <p className="mt-1 text-[0.9375rem] text-text-muted" data-testid="import-impact">
             Impact: {session.impact.affectedSemesters.length > 0 ? `semesters ${session.impact.affectedSemesters.join(", ")}; ` : ""}
             {session.impact.affectedRecords} existing {session.impact.affectedRecords === 1 ? "record" : "records"} affected. History is never rewritten.
           </p>

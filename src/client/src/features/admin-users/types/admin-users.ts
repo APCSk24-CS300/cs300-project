@@ -53,18 +53,14 @@ export interface NewAccountDraft {
   facultyId: string;
   temporaryPassword: string;
   passwordOverridden: boolean;
+  /** The reviewed permission set (spec 008 FR-008). Absent: the server gives the role default. */
+  permissionIds?: string[];
 }
 
 /** data-model §2.7 — held only in the wizard's memory (FR-036c). */
 export interface CreatedAccount {
   account: AccountSummary;
   temporaryPassword: string;
-}
-
-/** data-model §2.8 */
-export interface RolePermissions {
-  role: RoleCode;
-  permissions: { code: string; description: string }[];
 }
 
 /** One permission of the system (contract `Permission`). */
@@ -74,12 +70,45 @@ export interface PermissionOption {
   description: string;
 }
 
-/** A role with its permissions and `version` (the ETag used as If-Match when they are replaced). */
+/**
+ * A role: its default `permissions` (copied to new accounts), the fixed `allowed` set it can never exceed, and
+ * `version` (the ETag used as If-Match when the default is replaced or applied).
+ */
 export interface RolePermissionSet {
   roleId: string;
   role: RoleCode;
   permissions: PermissionOption[];
+  allowed: PermissionOption[];
   version: number;
+}
+
+/** Why the signed-in administrator cannot change an account's permissions. */
+export type PermissionReadOnlyReason = "self" | "administrators_manage_required" | "roles_manage_required";
+
+/** The permission set of one account (spec 008). */
+export interface AccountPermissions {
+  userId: string;
+  role: RoleCode;
+  permissions: PermissionOption[];
+  allowed: PermissionOption[];
+  roleDefault: PermissionOption[];
+  version: number;
+  readOnlyReason: PermissionReadOnlyReason | null;
+}
+
+/** One account that applying a role default would change. */
+export interface DefaultApplicationAccount {
+  userId: string;
+  fullName: string;
+  email: string;
+  status: AccountStatus;
+  added: string[];
+  removed: string[];
+}
+
+export interface DefaultApplicationPreview {
+  version: number;
+  accounts: DefaultApplicationAccount[];
 }
 
 /** data-model §2.10 (analysis C3: components never see FacultySummary). */

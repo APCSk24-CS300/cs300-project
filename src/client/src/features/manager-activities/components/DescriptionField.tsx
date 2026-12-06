@@ -83,7 +83,7 @@ export function DescriptionField(props: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <span className="text-[15px] font-semibold text-heading">Description</span>
+        <span className="text-[0.9375rem] font-semibold text-heading">Description</span>
         <div role="tablist" aria-label="Description views" onKeyDown={onKeyDown} className="flex flex-wrap gap-1">
           {tabs.map((t) => (
             <button

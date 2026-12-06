@@ -15,7 +15,7 @@ export interface NavItem {
  * Role navigation (spec FR-024, user-flow.md §1.5; its second list is the manager's).
  * University Links (`/services`, UC-07) is shared by every role; the administrator manages the
  * links on that same page (BR-ADM-01), so there is no separate Service Links item. Profile (`/profile`, UC-03) is shared by every
- * role too (plan 006). docs-changes DOC-11.
+ * role too (plan 006). docs-changes DOC-11. Settings closes every list (specs/008-user-settings, D-030).
  * Only destinations built in this phase are `available`; switching an item on later
  * is a one-line change here (FR-024, FR-024a).
  */
@@ -25,20 +25,24 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "activities", label: "Activities", href: "/student/activities", status: "available", ucId: "UC-04" },
     { id: "drs", label: "DRS Management", href: "/student/drs", status: "coming-soon", ucId: "UC-24" },
     { id: "registrations", label: "My Registrations", href: "/student/registrations", status: "available", ucId: "UC-12" },
+    { id: "notifications", label: "Notifications", href: "/notifications", status: "available", ucId: "UC-17" },
     { id: "calendar", label: "Calendar", href: "/student/calendar", status: "available", ucId: "UC-15" },
     { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   manager: [
     { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
     { id: "activities", label: "Activity Management", href: "/manager/activities", status: "available", ucId: "UC-18" },
     { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "available", ucId: "UC-14" },
+    { id: "notifications", label: "Notifications", href: "/notifications", status: "available", ucId: "UC-17" },
     { id: "attendance", label: "Attendance and Results", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
     { id: "appeals", label: "Appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
     { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   administrator: [
     { id: "dashboard", label: "Dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
@@ -50,6 +54,7 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
     { id: "audit", label: "Audit Logs", href: "/admin/audit-logs", status: "available", ucId: "UC-29" },
     { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
 };
 

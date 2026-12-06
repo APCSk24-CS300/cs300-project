@@ -39,6 +39,8 @@
 | BR-ACT-18 | Each scheduled session must specify whether it is online, offline, or hybrid. Online sessions must provide an access link, offline sessions must provide a physical location, and hybrid sessions must provide both. |  |  |
 | BR-ACT-19 | A session can only have one location, schedule, capacity. |  |  |
 | BR-ACT-23 | Activities with flexible participation windows must specify their start time, end time, participation requirements, and applicable location or online access information. |  |  |
+| BR-ACT-24 | Each activity must be associated with exactly one training-score criterion. | | |
+
 ### 2.3 Registration, cancellation, and waiting lists
 
 | ID | Business rule | Origin | Source |
@@ -106,6 +108,7 @@
 | BR-SCO-16 | Training-score deductions may only be issued by authorized Student Affairs Office Managers. Each deduction must be associated with a predefined scoring criterion and include the deducted points, reason, and issuing Manager. |  |  |
 | BR-SCO-17 | Non-activity training-score awards may only be issued by authorized Student Affairs Office Managers. Each award must be associated with a predefined scoring criterion and include the awarded points, reason, and issuing Manager. |  |  |
 | BR-SCO-18 | A student's total training score for each semester must range from 0 to 100 points. Each scoring criterion must have its own maximum score greater than zero, and the total score awarded under that criterion must not exceed its maximum. |  |  |
+| BR-SCO-19 | Each training-score criterion has a fixed point value defined by the university's scoring policy. Students who have verified participation in an activity must receive the points specified for its associated criterion. Activity Managers cannot modify this value. |  |  |
 
 ### 2.6 Recognition requests and appeals
 

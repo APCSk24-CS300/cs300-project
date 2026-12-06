@@ -29,7 +29,9 @@ export function ActivityList() {
   const [status, setStatus] = useState<ActivityStatus | "">("");
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
-  const list = useActivityList({ page, limit: 10, status, q: search });
+  const [manageable, setManageable] = useState(false);
+  const [createdByMe, setCreatedByMe] = useState(false);
+  const list = useActivityList({ page, limit: 10, status, q: search, manageable, createdByMe });
 
   if (list.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
 
@@ -50,43 +52,65 @@ export function ActivityList() {
     { key: "access", header: "Your access", className: "whitespace-nowrap text-text-muted", cell: (a) => (a.canManage ? "You manage this" : "View only") },
   ];
 
-  const filtered = status !== "" || search !== "";
+  const filtered = status !== "" || search !== "" || manageable || createdByMe;
+  const tickBox = (label: string, checked: boolean, set: (on: boolean) => void) => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text">
+      <input
+        type="checkbox"
+        className="size-4 accent-primary"
+        checked={checked}
+        onChange={(e) => {
+          setPage(1);
+          set(e.target.checked);
+        }}
+      />
+      {label}
+    </label>
+  );
   const data = list.data;
 
   return (
     <section aria-label="Activities" className="flex flex-col gap-4">
       <ScopeSummary />
       <FilterBar className="sm:items-end">
-        <form
-          role="search"
-          aria-label="Filter activities"
-          className="flex w-full flex-col gap-4 sm:flex-row sm:items-end"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPage(1);
-            setSearch(typed.trim());
-          }}
-        >
-          <div className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr]">
-            <FormField label="Search by title" size="comfortable" hideRequirementBadge>
-              <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search activities…" maxLength={100} />
-            </FormField>
-            <FormField label="Status" size="comfortable" hideRequirementBadge>
-              <Select
-                value={status}
-                onChange={(e) => {
-                  setPage(1);
-                  setStatus(e.target.value as ActivityStatus | "");
-                }}
-                options={STATUS_OPTIONS}
-                placeholder="All statuses"
-              />
-            </FormField>
-          </div>
-          <Button type="submit" variant="outline" size="sm" className="shrink-0 self-start sm:self-end">
-            Search
-          </Button>
-        </form>
+        {/* One column: the tick boxes get their own line, so they never squeeze the search and status fields. */}
+        <div className="flex w-full flex-col gap-3">
+          <form
+            role="search"
+            aria-label="Filter activities"
+            className="flex w-full flex-col gap-4 sm:flex-row sm:items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPage(1);
+              setSearch(typed.trim());
+            }}
+          >
+            <div className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr]">
+              <FormField label="Search by title" size="comfortable" hideRequirementBadge>
+                <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search activities…" maxLength={100} />
+              </FormField>
+              <FormField label="Status" size="comfortable" hideRequirementBadge>
+                <Select
+                  value={status}
+                  onChange={(e) => {
+                    setPage(1);
+                    setStatus(e.target.value as ActivityStatus | "");
+                  }}
+                  options={STATUS_OPTIONS}
+                  placeholder="All statuses"
+                />
+              </FormField>
+            </div>
+            <Button type="submit" variant="outline" size="sm" className="shrink-0 self-start sm:self-end">
+              Search
+            </Button>
+          </form>
+          <fieldset className="flex w-full flex-wrap gap-x-6">
+            <legend className="sr-only">Show only</legend>
+            {tickBox("Only activities I can manage", manageable, setManageable)}
+            {tickBox("Only activities I created", createdByMe, setCreatedByMe)}
+          </fieldset>
+        </div>
       </FilterBar>
       <DataTable
         caption="Activities"

@@ -2,8 +2,9 @@ import type { FieldError } from '../helper/adminResponses.ts';
 import { pageParams } from '../helper/adminResponses.ts';
 import type { ChangeContext } from '../types/AdminUser.ts';
 import type {
-	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, RoleChange, RolePermissions
+	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, DefaultApply, DefaultPreview, RoleChange, RolePermissions
 } from '../types/AdminRole.ts';
+import { permissionIdList } from './AdminUserService.ts';
 
 export type RoleOutcome =
 	| RoleChange
@@ -50,6 +51,24 @@ export class AdminRoleService {
 		else if (reason.length > 500) errors.push({ field: 'reason', code: 'TOO_LONG', message: 'Use at most 500 characters' });
 		if (errors.length > 0) return { kind: 'invalid', errors };
 		return this.store.replaceRolePermissions(roleId, ids as string[], version, { ...actor, reason });
+	}
+
+	previewDefault(roleId: string, actorUserId: string): Promise<DefaultPreview> {
+		return this.store.previewDefault(roleId, actorUserId);
+	}
+
+	/** Body <code>{ userIds: string[], reason }</code>: the accounts of the preview the administrator confirmed. */
+	async applyDefault(roleId: string, body: unknown, version: number | null, actor: ChangeContext): Promise<DefaultApply | { kind: 'invalid', errors: FieldError[] }> {
+		if (!isRecord(body)) return { kind: 'invalid', errors: [{ field: 'body', code: 'INVALID', message: 'A JSON object is required' }] };
+		const errors: FieldError[] = Object.keys(body).filter(k => k !== 'userIds' && k !== 'reason')
+			.map(k => ({ field: k, code: 'UNKNOWN_FIELD', message: 'This field is not allowed' }));
+		const ids = permissionIdList(body.userIds, errors, 'userIds');
+		if (body.userIds === undefined || ids?.length === 0) errors.push({ field: 'userIds', code: 'REQUIRED', message: 'Send the accounts of the preview' });
+		const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+		if (!reason) errors.push({ field: 'reason', code: 'REQUIRED', message: 'Enter the reason for this change' });
+		else if (reason.length > 500) errors.push({ field: 'reason', code: 'TOO_LONG', message: 'Use at most 500 characters' });
+		if (errors.length > 0) return { kind: 'invalid', errors };
+		return this.store.applyDefault(roleId, ids!, version, { ...actor, reason });
 	}
 }
 

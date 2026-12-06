@@ -26,18 +26,21 @@ describe("RoleDashboard (UC-32 draft, FR-025)", () => {
     }
 
     const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
-    for (const item of NAVIGATION[role].filter((i) => i.id !== "dashboard")) {
+    for (const item of NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.id !== "settings")) {
       expect(shortcuts.getByText(item.label)).toBeInTheDocument();
       if (item.status === "available") {
         expect(shortcuts.getByRole("link", { name: new RegExp(item.label) })).toHaveAttribute("href", item.href);
       }
     }
     expect(shortcuts.queryAllByRole("link")).toHaveLength(
-      NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.status === "available").length,
+      NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.id !== "settings" && i.status === "available").length,
     );
 
     const overview = screen.getByRole("region", { name: "Overview" });
-    expect(within(overview).getAllByText("Not yet available")).toHaveLength(DASHBOARD_SECTIONS[role].length);
+    expect(within(overview).getAllByText("Not yet available")).toHaveLength(DASHBOARD_SECTIONS[role].length - (role === "student" ? 1 : 0));
+    if (role === "student") {
+      expect(within(overview).getByRole("link", { name: "View my registrations" })).toHaveAttribute("href", "/student/registrations");
+    }
     expect(overview.textContent).not.toMatch(/\d/);
     await expectNoA11yViolations(container);
   });

@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { canTransition, allowedTransitions } from '../helper/activityRules.ts';
 import type {
-	Activity, ActivityDraft, ActivityStatus, ActivitySummary, ActorScope, Announcement, AnnouncementInput, CreateOutcome, Displaced, FieldError, ListQuery,
+	Activity, ActivityDraft, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, CreateOutcome, Displaced, FieldError, HistoryEntry, ListQuery,
 	ManagerActivityStore, ManagerScope, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { originForActivity } from './ChangeOriginQuery.ts';
+import { toHistoryEntry } from '../helper/activityHistory.ts';
 import { textToDoc } from '../helper/richDocument.ts';
 import { ATTACHMENT_SELECT, toView } from './ActivityAttachmentRepository.ts';
 import type { RichDocument } from '../helper/richDocument.ts';
@@ -170,6 +172,9 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (query.status) where.push(`a.status = ${bind(query.status)}`);
 		if (query.organizationId && isNumericId(query.organizationId)) where.push(`a.organization_id = ${bind(Number(query.organizationId))}`);
 		if (query.q) where.push(`a.title ILIKE ${bind(likePattern(query.q))} ESCAPE '\\'`);
+		// The viewer is bound only when a clause needs it, so the count query never gets an unused parameter.
+		if (query.linkedOnly) where.push(`EXISTS (SELECT 1 FROM "ActivityManage" l WHERE l.activity_id = a.activity_id AND l.user_id = ${bind(viewerId)})`);
+		if (query.createdByViewer) where.push(`a.created_by_user_id = ${bind(viewerId)}`);
 		const clause = where.join(' AND ');
 		const total = await this.pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM "Activity" a WHERE ${clause}`, params);
 		const viewer = bind(viewerId);
@@ -281,7 +286,8 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? []);
 		await client.query('INSERT INTO "ActivityManage" (activity_id, user_id) VALUES ($1, $2)', [id, actorUserId]);
 		const created = (await this.load(client, id, actorUserId))!;
-		await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: id, action: audit.action, reason: audit.reason, after: comparable(created) });
+		const origin = await originForActivity(client, actorUserId, id);
+		await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: id, action: audit.action, reason: audit.reason, after: { ...comparable(created), ...origin } });
 		return created;
 	}
 
@@ -344,11 +350,12 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 
 			const after = (await this.load(client, activityId, actorUserId))!;
 			const d = diff(before, after);
-			await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.update', reason: 'Activity edited', before: d.before, after: input.actorScope ? { ...d.after, actorScope: input.actorScope } : d.after });
+			const origin = await originForActivity(client, actorUserId, activityId);
+			await writeAudit(client, { actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.update', reason: 'Activity edited', before: d.before, after: { ...d.after, ...origin } });
 			if (displaced.length > 0) {
 				await writeAudit(client, {
 					actorUserId, entityType: 'Activity', entityId: activityId, action: 'activity.capacity_reduction_confirmed', reason: 'Capacity reduced below the confirmed count',
-					before: { capacity: before.capacity, confirmed }, after: { capacity, displaced: displaced.map(x => ({ registrationId: x.registrationId, to: x.to })) }
+					before: { capacity: before.capacity, confirmed }, after: { capacity, displaced: displaced.map(x => ({ registrationId: x.registrationId, to: x.to })), ...origin }
 				});
 			}
 			return { kind: 'ok', activity: after, displaced, changed: d.changed, scheduleChanged: scheduleKey(before.sessions) !== scheduleKey(after.sessions) };
@@ -358,7 +365,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		});
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string, actorScope?: ActorScope): Promise<TransitionOutcome> {
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
 		return withTransaction(this.pool, async (client): Promise<TransitionOutcome> => {
 			const before = await this.load(client, activityId, actorUserId, true);
 			if (!before) return { kind: 'not_found' };
@@ -366,9 +373,10 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
 			await client.query('UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1', [activityId, to]);
 			const after = (await this.load(client, activityId, actorUserId))!;
+			const origin = await originForActivity(client, actorUserId, activityId);
 			await writeAudit(client, {
 				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: actorScope ? { status: to, actorScope } : { status: to }
+				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin }
 			});
 			return { kind: 'ok', activity: after, previous: before.status };
 		});
@@ -386,9 +394,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (people.length === 0) return 0;
 		await withTransaction(this.pool, async client => {
 			const created = await client.query<{ notification_id: string }>(
-				`INSERT INTO "Notification" (recipient_user_id, activity_id, announcement_id, type, message)
-				 SELECT u, $2, $3, $4, $5 FROM unnest($1::text[]) AS u
-				 ON CONFLICT DO NOTHING RETURNING notification_id::text AS notification_id`,
+				`INSERT INTO "Notification"
+				 (recipient_user_id, activity_id, announcement_id, event_key, target_type, target_id, type, message)
+				 SELECT u, $2, $3,
+				        $4 || ':' || $2 || ':' || u,
+				        CASE WHEN $4='activity_announcement' THEN 'announcement' ELSE 'activity' END,
+				        $2, $4, $5
+				 FROM unnest($1::text[]) AS u
+				 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+				 RETURNING notification_id::text AS notification_id`,
 				[people, input.activityId, input.announcementId ? Number(input.announcementId) : null, input.type, input.message]);
 			if (created.rows.length > 0) {
 				await client.query(
@@ -405,6 +419,20 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		} catch (err) {
 			console.error(`[MANAGER] ${new Date().toISOString()} user=${actorUserId} kind=audit_denied_failed`, err);
 		}
+	}
+
+	async history(activityId: string, page: number, limit: number): Promise<{ items: HistoryEntry[], total: number }> {
+		const where = `l.action <> 'access_denied' AND ((l.entity_type = 'Activity' AND l.entity_id = $1)
+			OR (l.entity_type = 'ActivityAnnouncement' AND l.after_values ->> 'activityId' = $1))`;
+		const total = await this.pool.query<{ n: string }>(`SELECT COUNT(*) AS n FROM "AuditLog" l WHERE ${where}`, [activityId]);
+		const { rows } = await this.pool.query<{ id: string, occurred_at: Date, action: string, reason: string, actor_name: string | null, before_values: Record<string, unknown> | null, after_values: Record<string, unknown> | null }>(
+			`SELECT l.audit_id::text AS id, l.occurred_at, l.action, l.reason, u.full_name AS actor_name, l.before_values, l.after_values
+			 FROM "AuditLog" l LEFT JOIN "User" u ON u.user_id = l.actor_user_id
+			 WHERE ${where} ORDER BY l.occurred_at DESC, l.audit_id DESC LIMIT $2 OFFSET $3`, [activityId, limit, (page - 1) * limit]);
+		return {
+			total: Number(total.rows[0]?.n ?? 0),
+			items: rows.map(r => toHistoryEntry({ entryId: r.id, occurredAt: r.occurred_at.toISOString(), action: r.action, reason: r.reason, actorName: r.actor_name, before: r.before_values, after: r.after_values }))
+		};
 	}
 
 	async listAnnouncements(activityId: string, page: number, limit: number): Promise<{ items: Announcement[], total: number }> {
@@ -434,9 +462,10 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				`INSERT INTO "ActivityAnnouncement" (activity_id, author_user_id, title, body, body_doc) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING announcement_id::text AS id, published_at`,
 				[input.activityId, input.actorUserId, input.title.trim(), input.message.trim(), jsonOrNull(input.bodyDoc ?? textToDoc(input.message.trim()))]);
 			const row = rows[0]!;
+			const origin = await originForActivity(client, input.actorUserId, input.activityId);
 			await writeAudit(client, {
 				actorUserId: input.actorUserId, entityType: 'ActivityAnnouncement', entityId: row.id, action: 'announcement.publish', reason: 'Announcement published',
-				after: input.actorScope ? { activityId: input.activityId, title: input.title.trim(), actorScope: input.actorScope } : { activityId: input.activityId, title: input.title.trim() }
+				after: { activityId: input.activityId, title: input.title.trim(), ...origin }
 			});
 			return { announcementId: row.id, activityId: input.activityId, title: input.title.trim(), message: input.message.trim(), bodyDoc: input.bodyDoc ?? textToDoc(input.message.trim()), publishedAt: row.published_at.toISOString(), authorName: null };
 		});

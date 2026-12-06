@@ -1,5 +1,3 @@
-import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
-
 /** Text of the AI Student Assistant (UC-06), kept in one place so it can be translated later (UC-08). */
 export const ASSISTANT_CONTENT = {
   title: "AI Student Assistant",
@@ -15,7 +13,6 @@ export const ASSISTANT_CONTENT = {
   ],
   inputLabel: "Your question",
   inputPlaceholder: "Ask about activities, training points or procedures…",
-  inputHint: `Press Enter to send, Shift + Enter for a new line. Up to ${CHAT_LIMITS.maxMessageLength.toLocaleString("en-US")} characters.`,
   sendLabel: "Send",
   sendingLabel: "Sending",
   typingLabel: "The assistant is writing an answer",
@@ -25,7 +22,28 @@ export const ASSISTANT_CONTENT = {
   notSentLabel: "Not sent",
   errorTitle: "Your question wasn't answered",
   retryLabel: "Try again",
+  viewActivityLabel: "View",
+  openActivityLabel: "Open the activity",
+  /** The checklist under an answer: "pick" when the assistant only listed activities, "proposal" when it proposed some. */
+  pickTitle: "Activities you can register for",
+  pickHint: "Tick the ones you want, then register. Nothing is registered until you confirm.",
+  proposalTitle: "Confirm your registrations",
+  proposalHint: "Nothing is registered yet. Untick any you don't want, then confirm.",
+  fullLabel: "Full",
+  closedLabel: "Registration closed",
+  proposalConfirmLabel: (n: number) => (n === 1 ? "Register for 1 activity" : `Register for ${n} activities`),
+  proposalDismissLabel: "Not now",
+  proposalDismissed: "You didn't register for these.",
+  proposalRunning: "Registering…",
+  /** Sent as the student's message after they confirm, with the results attached. */
+  proposalFollowUp: (n: number) => `I confirmed ${n === 1 ? "1 registration" : `${n} registrations`}.`,
+  outcomeLabels: {
+    confirmed: "Registered",
+    pending_approval: "Waiting for approval",
+    waitlisted: "On the waiting list",
+    failed: "Not registered",
+  },
   /** Design 7.1: the line under the input box. */
-  privacyNotice: "Chats are not saved, except messages flagged for misuse. Don't share personal information.",
+  privacyNotice: "Chats stay in this tab until you close it or start a new chat. They aren't saved on our servers, except messages flagged for misuse. Don't share personal information.",
   accuracyNotice: "Answers may be incomplete. Confirm important details with the Student Affairs Office.",
 } as const;

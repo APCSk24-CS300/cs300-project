@@ -6,6 +6,7 @@
 # Connection: the usual libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGSSLMODE) or the Docker init defaults.
 #   MIGRATE_DB   database name (default myHCMUS)
 #   MIGRATE_DIR  folder with the NNN_*.sql files (default: migrations next to this script)
+#   MIGRATE_UNTIL  apply only files numbered up to this one, for example 007 (default: all)
 # Examples:
 #   sh db/migrate.sh                                  (local, uses PG* variables)
 #   MIGRATE_DB=postgres sh db/migrate.sh              (Supabase: set PGHOST/PGUSER/PGPASSWORD/PGSSLMODE first)
@@ -27,6 +28,10 @@ count=0
 for file in "$DIR"/[0-9][0-9][0-9]_*.sql; do
     [ -e "$file" ] || { echo "no migration files in $DIR" >&2; exit 1; }
     name="$(basename "$file" .sql)"
+    if [ -n "${MIGRATE_UNTIL:-}" ] && [ "$(expr "${name%%_*}" + 0)" -gt "$(expr "$MIGRATE_UNTIL" + 0)" ]; then
+        echo "later  $name (after MIGRATE_UNTIL=$MIGRATE_UNTIL)"
+        continue
+    fi
     if [ -n "$(applied "$name")" ]; then
         echo "skip   $name (recorded)"
         continue

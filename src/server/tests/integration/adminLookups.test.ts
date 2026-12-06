@@ -26,11 +26,9 @@ async function get(path: string, sub: string | null) {
 	return { status: res.status, body };
 }
 
-/** Grants or removes one permission of the manager role (read from the database on every request). */
+/** Grants or removes one permission of the manager account (read from the database on every request). */
 function setManager(code: string, granted: boolean) {
-	const id = world.permissions.find(p => p.code === code)!.id;
-	const set = world.rolePermissions.get(world.roleOf('manager').id)!;
-	if (granted) set.add(id); else set.delete(id);
+	world.force('manager1', code, granted);
 }
 
 before(() => {

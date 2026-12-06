@@ -30,6 +30,7 @@ const config: any = {
 	thirdparty: {},
 	gemini: {
 		apiKey: process.env.GEMINI_API_KEY,
+		backupApiKey: process.env.GEMINI_BACKUP_API_KEY || undefined,   // used when the main key is rate limited
 		model: process.env.GEMINI_MODEL || process.env.GEMINI_BACKUP_MODEL,
 		timeoutMs: 20000
 	},
@@ -60,7 +61,8 @@ const config: any = {
 			dbPort: Number(process.env.AI_DB_PORT || dbPort),
 			ssl: ssl('AI_DB')
 		},
-		classifierModel: process.env.GEMINI_CLASSIFIER_MODEL || 'gemini-2.5-flash-lite',
+		// Input classifier on the Gemini Decisions API (design 4.2). Empty or "off" turns the check off.
+		classifierModel: process.env.GEMINI_DECISION_MODEL ?? 'gemini-decision-1',
 		embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'
 	},
 	jwt: {

@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChangePasswordForm } from "@/features/auth/components/ChangePasswordForm";
@@ -13,7 +14,9 @@ import { ProfileAvatar } from "@/features/profile/components/ProfileAvatar";
 import { useMyProfile } from "@/features/profile/hooks/useMyProfile";
 import { useAuth } from "@/hooks/useAuth";
 import { getDashboardPath } from "@/libs/navigation";
+import { CHANGE_PASSWORD_ANCHOR } from "@/libs/route-access";
 import { ROLE_LABEL } from "@/libs/roles";
+import { scrollToHash } from "@/libs/scroll";
 
 function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   return (
@@ -45,6 +48,7 @@ function ReadOnlyField({ label, value }: { label: string; value: string | null }
 function ProfileLoading() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-6">
+      <ProgressSignal />
       <SurfaceCard className="flex items-center gap-5 p-6 sm:p-8">
         <Skeleton className="size-20 rounded-full" />
         <div className="flex-1 space-y-3">
@@ -72,6 +76,14 @@ function ProfileLoading() {
 export function ProfilePage() {
   const state = useMyProfile();
   const { user, refresh } = useAuth();
+  const loaded = state.profile !== null;
+
+  // Settings links here with #change-password; the section only exists once the profile has loaded.
+  useEffect(() => {
+    if (!loaded || window.location.hash !== `#${CHANGE_PASSWORD_ANCHOR}`) return;
+    scrollToHash(CHANGE_PASSWORD_ANCHOR);
+    document.getElementById(CHANGE_PASSWORD_ANCHOR)?.focus({ preventScroll: true });
+  }, [loaded]);
 
   if (state.status === "forbidden") {
     return <ForbiddenView dashboardHref={getDashboardPath(user?.role)} />;
@@ -153,9 +165,11 @@ export function ProfilePage() {
               />
             </Section>
 
-            <Section id="profile-password-heading" title="Change password" description="Enter your current password first.">
-              <ChangePasswordForm variant="profile" />
-            </Section>
+            <div id={CHANGE_PASSWORD_ANCHOR} tabIndex={-1}>
+              <Section id="profile-password-heading" title="Change password" description="Enter your current password first.">
+                <ChangePasswordForm variant="profile" />
+              </Section>
+            </div>
           </>
         ) : null}
       </div>

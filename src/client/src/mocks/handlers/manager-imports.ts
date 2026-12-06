@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { recordChange } from "@/mocks/db/activity-history";
 import { textToDoc } from "@/mocks/utils/rich-document";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS } from "@/mocks/db/lookups";
 import { ensureManager, scopeOf, type MockActivity, type MockManager } from "@/mocks/db/manager-activities";
@@ -135,10 +136,11 @@ export const managerImportHandlers = [
         cancellationDeadline: computeCancellationDeadline(d.sessions ?? []), waitlistEnabled: d.waitlistEnabled === true, capacity: (d.capacity as number | null) ?? null,
         minAttendedSessions: (d.minAttendedSessions as number | null) ?? null,
         sessions: (d.sessions ?? []).map((x, i) => ({ sessionId: `s-${id}-${i + 1}`, startsAt: x.startsAt, endsAt: x.endsAt, accessMode: x.accessMode as "online" | "offline" | "hybrid", location: x.location, accessLink: x.accessLink, capacity: null })),
-        version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), wasPublished: false,
+        version: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), wasPublished: false, createdBy: user.id,
       };
       m.activities.push(activity);
       m.links.push(`${user.id}|${id}`);
+      recordChange(db, { actorId: user.id, activityId: id, action: "activity.import_create", reason: "Imported from a file", after: { title: activity.title, status: "draft" } });
       created += 1;
     }
     s.status = "confirmed";

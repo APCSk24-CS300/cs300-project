@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, type ButtonVariant } from "@/components/ui/Button";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -10,6 +10,8 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   confirmDisabled?: boolean;
   cancelLabel?: string;
+  confirmVariant?: ButtonVariant;
+  cancelVariant?: ButtonVariant;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -22,6 +24,8 @@ export function ConfirmDialog({
   confirmLabel,
   confirmDisabled = false,
   cancelLabel = "Cancel",
+  confirmVariant = "primary",
+  cancelVariant = "ghost",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -51,17 +55,17 @@ export function ConfirmDialog({
         event.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[min(92vw,28rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/40 sm:p-7"
+      className="motion-dialog motion-dialog-exit m-auto w-[min(92vw,28rem)] rounded-card border border-divider bg-surface p-6 text-text shadow-lg backdrop:bg-overlay/45 backdrop:backdrop-blur-[2px] sm:p-7"
     >
       <h2 id={titleId} className="text-xl font-semibold text-heading">
         {title}
       </h2>
-      {children ? <div className="mt-2 text-[15px] leading-relaxed text-text-muted">{children}</div> : null}
+      {children ? <div className="mt-2 text-[0.9375rem] leading-relaxed text-text-muted">{children}</div> : null}
       <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-divider pt-4">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant={cancelVariant} onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</Button>
+        <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</Button>
       </div>
     </dialog>
   );

@@ -19,7 +19,7 @@ export function HelpSection() {
         aria-hidden="true"
         className="absolute -left-8 bottom-0 size-16 rounded-full bg-primary-dark"
       />
-      <Container className="relative z-10">
+      <Container className="reveal relative z-10">
         <SectionHeader
           id="help-heading"
           eyebrow={HELP_CONTENT.eyebrow}

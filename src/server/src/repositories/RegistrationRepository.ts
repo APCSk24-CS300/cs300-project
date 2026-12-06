@@ -196,6 +196,10 @@ class PgRegistrationTx implements RegistrationTx {
 			[this.activityId, input.userId, input.status, input.at]);
 		const id = rows[0]!.id;
 		await this.linkSessions(id, input.sessionIds);
+		if (input.status === 'confirmed') {
+			await this.notify(input.userId, 'registration_confirmed',
+				'Your activity registration is confirmed.');
+		}
 		return (await this.registration(id))!;
 	}
 
@@ -230,8 +234,16 @@ class PgRegistrationTx implements RegistrationTx {
 
 	async notify(userId: string, type: string, message: string): Promise<void> {
 		const { rows } = await this.client.query<{ notification_id: string }>(
-			`INSERT INTO "Notification" (recipient_user_id, activity_id, type, message)
-			 VALUES ($1, $2, $3, $4) RETURNING notification_id::text`, [userId, this.activityId, type, message]);
+			`INSERT INTO "Notification"
+			 (recipient_user_id, activity_id, event_key, target_type, target_id, type, message)
+			 VALUES ($1, $2, $3, $4, $2, $5, $6)
+			 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+			 RETURNING notification_id::text`,
+			[userId, this.activityId, `${type}:${this.activityId}:${userId}`,
+				type === 'waitlist_promoted' || type === 'registration.promoted' ? 'waiting_list'
+				: type.includes('registration') ? 'registration' : 'activity',
+				type, message]);
+		if (!rows[0]) return;
 		await this.client.query(
 			`INSERT INTO "NotificationDelivery" (notification_id, channel) VALUES ($1::bigint, 'email')`, [rows[0]!.notification_id]);
 	}

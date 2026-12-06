@@ -2,7 +2,20 @@ import { http } from "msw";
 import { isRoleCode } from "@/libs/roles";
 import { pushAudit } from "@/mocks/db/admin";
 import { updateDb } from "@/mocks/db/store";
-import type { MockUser } from "@/mocks/db/types";
+import {
+  ADMINISTRATORS_MANAGE,
+  administratorsManageRequired,
+  chooseCodes,
+  holds,
+  invalidPermissionIds,
+  lastHolder,
+  lostCodes,
+  ownCodes,
+  permissionList,
+  readPermissionIds,
+  sameSet,
+} from "@/mocks/db/permissions";
+import type { MockDb, MockUser } from "@/mocks/db/types";
 import { fail, ok } from "@/mocks/utils/envelope";
 import { delay } from "@/mocks/utils/latency";
 import { apiUrl, toAdminUser } from "@/mocks/utils/shape";
@@ -116,26 +129,50 @@ export const adminUserWriteHandlers = [
           if (!isRoleCode(body.role)) errors.push({ field: "role", code: "INVALID_VALUE", message: "Use student, manager or administrator" });
           if (!reasonOf(body)) errors.push({ field: "reason", code: "REQUIRED", message: "Enter the reason for this change" });
           if (errors.length > 0) return fail(400, "VALIDATION_FAILED", "Validation failed", errors);
+          const permissionIds = readPermissionIds(body.permissionIds);
+          if (permissionIds === null) return invalidPermissionIds();
           const role = body.role as NonNullable<MockUser["role"]>;
           const current = db.users.find((u) => u.id === params.userId);
           if (!current) return fail(404, "NOT_FOUND", "This account does not exist");
+          const roleChanges = current.role !== role;
+          const own = ownCodes(db, current);
+          const differs = permissionIds !== undefined && !sameSet(permissionIds, permissionList(db, own).map((p) => p.id));
+          if (current.id === actor.id && (roleChanges || differs)) return fail(409, "SELF_PROTECTION", SELF);
+          if (roleChanges && (current.role === "administrator" || role === "administrator") && !holds(db, actor, ADMINISTRATORS_MANAGE)) {
+            return administratorsManageRequired();
+          }
           const wanted = ifMatchOf(request);
           if (wanted !== null && wanted !== current.version) return stale(current);
-          if (current.role === "administrator" && current.status === "active" && role !== "administrator") {
-            if (current.id === actor.id) return fail(409, "SELF_PROTECTION", SELF);
-            if (activeAdministrators(db.users) <= 1) return fail(409, "LAST_ADMINISTRATOR", LAST);
+          if (!roleChanges && differs) {
+            return fail(400, "VALIDATION_FAILED", "Validation failed", [
+              { field: "permissionIds", code: "ROLE_UNCHANGED", message: "The role does not change; edit the permissions of the account instead" },
+            ]);
           }
+          if (roleChanges && current.role === "administrator" && current.status === "active" && activeAdministrators(db.users) <= 1) {
+            return fail(409, "LAST_ADMINISTRATOR", LAST);
+          }
+          const chosen = roleChanges ? chooseCodes(db, role, permissionIds, holds(db, actor, "roles.manage")) : { codes: own, refused: undefined };
+          if (chosen.refused) return chosen.refused;
           if (role === "student" && !current.facultyId) {
             return fail(400, "VALIDATION_FAILED", "Validation failed", [
               { field: "facultyId", code: "UNKNOWN_FACULTY", message: "A student needs a faculty first" },
             ]);
           }
+          const apply = (d: MockDb) => {
+            const user = d.users.find((u) => u.id === params.userId)!;
+            user.role = role;
+            (d.userPermissions ??= {})[user.id] = chosen.codes!;
+          };
+          if (roleChanges) {
+            const lost = lostCodes(db, apply);
+            if (lost.length > 0) return lastHolder(lost);
+          }
           const next = updateDb((d) => {
             const user = d.users.find((u) => u.id === params.userId)!;
-            const before = { role: user.role };
-            user.role = role;
+            const before = { role: user.role, permissions: [...ownCodes(d, user)].sort() };
+            if (roleChanges) apply(d);
             user.version += 1;
-            pushAudit(d, { actorId: actor.id, action: "user.role.update", entityType: "User", entityId: user.id, reason: reasonOf(body), before, after: { role } });
+            pushAudit(d, { actorId: actor.id, action: "user.role.update", entityType: "User", entityId: user.id, reason: reasonOf(body), before, after: { role, permissions: [...chosen.codes!].sort() } });
             return { user, db: d };
           });
           return ok(toAdminUser(next.db, next.user, true), 200, { ETag: `"${next.user.version}"` });
@@ -161,11 +198,19 @@ export const adminUserWriteHandlers = [
           const status = body.status as "active" | "inactive";
           const current = db.users.find((u) => u.id === params.userId);
           if (!current) return fail(404, "NOT_FOUND", "This account does not exist");
+          const disables = status === "inactive" && current.status === "active";
+          if (disables && current.id === actor.id) return fail(409, "SELF_PROTECTION", SELF);
+          if (current.role === "administrator" && current.id !== actor.id && !holds(db, actor, ADMINISTRATORS_MANAGE)) {
+            return administratorsManageRequired();
+          }
           const wanted = ifMatchOf(request);
           if (wanted !== null && wanted !== current.version) return stale(current);
-          if (status === "inactive" && current.status === "active") {
-            if (current.id === actor.id) return fail(409, "SELF_PROTECTION", SELF);
+          if (disables) {
             if (current.role === "administrator" && activeAdministrators(db.users) <= 1) return fail(409, "LAST_ADMINISTRATOR", LAST);
+            const lost = lostCodes(db, (d) => {
+              d.users.find((u) => u.id === current.id)!.status = "inactive";
+            });
+            if (lost.length > 0) return lastHolder(lost);
           }
           const next = updateDb((d) => {
             const user = d.users.find((u) => u.id === params.userId)!;

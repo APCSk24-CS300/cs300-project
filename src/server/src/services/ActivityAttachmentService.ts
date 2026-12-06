@@ -1,11 +1,11 @@
 import { ATTACHMENT_MIMES, IMAGE_MIMES, sniffMime } from '../helper/fileSignature.ts';
 import type { AttachmentMime } from '../helper/fileSignature.ts';
 import type { ActivityAttachmentStore, AttachmentView, StoredAttachment } from '../types/ActivityAttachment.ts';
-import type { Activity, ActorScope, FieldError, ManagerActivityStore } from '../types/ManagerActivity.ts';
+import type { Activity, FieldError, ManagerActivityStore } from '../types/ManagerActivity.ts';
 import type { ActorContext } from './ManagerActivityService.ts';
 import type { AttachmentFileStorage } from './ActivityAttachmentStorage.ts';
 
-export type ScopeOutcome = { kind: 'ok', activity: Activity, actorScope?: ActorScope } | { kind: 'not_found' } | { kind: 'forbidden' };
+export type ScopeOutcome = { kind: 'ok', activity: Activity } | { kind: 'not_found' } | { kind: 'forbidden' };
 
 export type ListResult = { kind: 'ok', files: AttachmentView[], inlineImages: AttachmentView[] } | { kind: 'not_found' };
 export type UploadResult =
@@ -55,8 +55,7 @@ export class ActivityAttachmentService {
 			await this.activities.recordDenied(actor.actorUserId, 'Activity', activityId, action);
 			return { kind: 'forbidden' };
 		}
-		const actorScope: ActorScope | undefined = write && !activity.canManage && scope.office ? 'office-override' : undefined;
-		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office }, actorScope };
+		return { kind: 'ok', activity: { ...activity, canManage: activity.canManage || scope.office } };
 	}
 
 	/** The scope check of a write, before the body of an upload is read: 404 outside the scope, 403 without the link (D-055). */
@@ -103,7 +102,7 @@ export class ActivityAttachmentService {
 		const storageKey = await this.storage.save(file.buffer);
 		try {
 			const out = await this.attachments.create({
-				activityId, actorUserId: actor.actorUserId, fileName: name, mimeType: real, sizeBytes: file.buffer.length, isInline: file.inline, storageKey, actorScope: scope.actorScope
+				activityId, actorUserId: actor.actorUserId, fileName: name, mimeType: real, sizeBytes: file.buffer.length, isInline: file.inline, storageKey
 			});
 			if (out.kind === 'ok') return out;
 			await this.storage.remove(storageKey);
@@ -119,7 +118,7 @@ export class ActivityAttachmentService {
 	async remove(activityId: string, attachmentId: string, actor: ActorContext): Promise<DeleteResult> {
 		const scope = await this.scoped(activityId, actor, true, 'attachment.delete');
 		if (scope.kind !== 'ok') return scope;
-		const out = await this.attachments.remove({ activityId, attachmentId, actorUserId: actor.actorUserId, actorScope: scope.actorScope });
+		const out = await this.attachments.remove({ activityId, attachmentId, actorUserId: actor.actorUserId });
 		// a soft delete (D-051): the record is marked deleted and is never served again; the file stays on disk
 		return out.kind === 'ok' ? { kind: 'ok' } : out;
 	}

@@ -14,7 +14,7 @@ export interface AdminAccessStore extends IdentityStore {
 	getAccountState(userId: string): Promise<AccountState>
 }
 
-/** `AdminAccessStore` over "User", "UserRole", "RolePermission" and "Permission". */
+/** `AdminAccessStore` over "User", "UserRole", "UserPermission" and "Permission". */
 export class AdminAccessRepository implements AdminAccessStore {
 	private readonly pool: Pool;
 	private readonly identity: IdentityRepository;

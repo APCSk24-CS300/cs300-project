@@ -8,7 +8,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { ROLE_LABEL } from "@/libs/roles";
 import { TemporaryPasswordSchema, type AccountFields } from "@/features/admin-users/schema/new-account.schema";
 import type { Faculty } from "@/features/admin-users/types/admin-users";
-import { RolePermissionsPanel } from "@/features/admin-users/components/RolePermissionsPanel";
+import { RoleSetReview } from "@/features/admin-users/components/RoleSetReview";
 
 type AccountReviewProps = {
   fields: AccountFields;
@@ -16,6 +16,9 @@ type AccountReviewProps = {
   generatedPassword: string;
   override: string | null;
   onOverrideChange: (value: string | null) => void;
+  /** The reviewed set; null until the role default has been read. */
+  permissionIds: string[] | null;
+  onPermissionIdsChange: (ids: string[]) => void;
   error: string | null;
   errorRef: RefObject<HTMLDivElement | null>;
   submitting: boolean;
@@ -31,6 +34,8 @@ export function AccountReview({
   generatedPassword,
   override,
   onOverrideChange,
+  permissionIds,
+  onPermissionIdsChange,
   error,
   errorRef,
   submitting,
@@ -59,17 +64,17 @@ export function AccountReview({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-[15px] text-text-muted">Review the new account details below. Nothing is saved until you confirm.</p>
+      <p className="text-[0.9375rem] text-text-muted">Review the new account details below. Nothing is saved until you confirm.</p>
       <dl className="grid gap-4 rounded-2xl border border-divider bg-surface-muted/40 p-5 sm:grid-cols-2">
         {rows.map(([term, value]) => (
           <div key={term}>
             <dt className="text-xs font-semibold uppercase tracking-wider text-text-muted">{term}</dt>
-            <dd className="mt-1 break-words text-[15px] font-medium text-heading">{value}</dd>
+            <dd className="mt-1 break-words text-[0.9375rem] font-medium text-heading">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <RolePermissionsPanel role={fields.role} />
+      <RoleSetReview key={fields.role} role={fields.role} selected={permissionIds} onChange={onPermissionIdsChange} disabled={submitting} />
 
       <section aria-labelledby="temp-password-heading" className="rounded-2xl border border-divider bg-surface-muted/40 p-5">
         <h3 id="temp-password-heading" className="text-base font-semibold text-heading">
@@ -138,7 +143,7 @@ export function AccountReview({
         >
           Back
         </Button>
-        <Button onClick={onConfirm} isLoading={submitting} disabled={Boolean(overrideError)}>
+        <Button onClick={onConfirm} isLoading={submitting} disabled={Boolean(overrideError) || permissionIds === null}>
           {error ? "Retry" : "Confirm"}
         </Button>
       </div>

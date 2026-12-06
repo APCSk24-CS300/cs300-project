@@ -89,10 +89,10 @@ export function ToolMenu({ label, trigger, items, disabled, active, tooltip }: P
         className={cn(TOOL_CLASS, active && "bg-info-surface text-primary")}
       >
         {trigger}
-        <span aria-hidden="true" className="text-[10px] text-text-muted">▾</span>
+        <span aria-hidden="true" className="text-[0.625rem] text-text-muted">▾</span>
       </button>
       {open ? (
-        <div ref={list} id={menuId} role="menu" aria-label={label} className="absolute left-0 top-full z-20 mt-1 min-w-44 rounded-lg border border-border-subtle bg-surface p-1 shadow-card">
+        <div ref={list} id={menuId} role="menu" aria-label={label} className="absolute left-0 top-full z-20 mt-1 min-w-44 origin-top-left animate-pop-in rounded-lg border border-border-subtle bg-surface p-1 shadow-card">
           {items.map((item) => (
             <button
               key={item.key}

@@ -58,6 +58,9 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
 
     expect(await screen.findByText("Registration confirmed")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/Your registration:/)).toHaveTextContent("Confirmed"));
+    expect(screen.getByRole("button", { name: "Register" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Register" })).toHaveClass("bg-primary");
+    expect(within(screen.getByText("Registration confirmed").closest('[role="status"]')!).getByRole("link", { name: "Manage in My Registrations" })).toHaveAttribute("href", "/student/registrations");
     expect(readRegistrationDb().registrations.filter((r) => r.activityId === "ACT-M01" && r.userId === "user-001")).toHaveLength(1);
   });
 

@@ -8,11 +8,15 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { ChatBubble } from "@/features/assistant/components/ChatBubble";
+import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
+import { RegistrationProposal } from "@/features/assistant/components/RegistrationProposal";
+import type { ChatMessage, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { useAssistantChat } from "@/features/assistant/hooks/useAssistantChat";
 import type { AssistantService } from "@/features/assistant/services/assistant.service";
+import { useAuth } from "@/hooks/useAuth";
 import { toUserMessage } from "@/libs/error-messages";
 
 type AssistantChatProps = {
@@ -24,8 +28,38 @@ type AssistantChatProps = {
  * The AI Student Assistant (UC-06): empty (suggested questions), sending (placeholder answer),
  * error (message + retry) and success (the conversation) states.
  */
+/** Proposed activities first (ticked), then the other activities the answer names (unticked), in one checklist. */
+function AnswerChecklist({
+  message,
+  disabled,
+  onDone,
+  onDismiss,
+}: {
+  message: Extract<ChatMessage, { role: "assistant" }>;
+  disabled: boolean;
+  onDone: (outcomes: RegistrationOutcome[]) => void;
+  onDismiss: () => void;
+}) {
+  const proposal = message.proposal ?? [];
+  const proposedIds = proposal.map((a) => a.id);
+  const all = [...proposal, ...(message.activities ?? []).filter((a) => !proposedIds.includes(a.id))];
+  if (all.length === 0) return null;
+  return (
+    <RegistrationProposal
+      activities={all}
+      preselected={proposedIds}
+      disabled={disabled}
+      initialOutcomes={message.outcomes}
+      initiallyDismissed={message.dismissed}
+      onDone={onDone}
+      onDismiss={onDismiss}
+    />
+  );
+}
+
 export function AssistantChat({ service }: AssistantChatProps) {
-  const chat = useAssistantChat(service);
+  const { user } = useAuth();
+  const chat = useAssistantChat(service, user?.id ?? null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = chat.status === "sending";
 
@@ -82,8 +116,21 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   key={message.id}
                   role={message.role}
                   blocked={message.role === "assistant" && message.blocked}
+                  footer={
+                    message.role === "assistant" ? (
+                      <AnswerChecklist
+                        message={message}
+                        disabled={busy}
+                        onDone={(outcomes) => {
+                          chat.recordChecklist(message.id, { outcomes });
+                          chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes);
+                        }}
+                        onDismiss={() => chat.recordChecklist(message.id, { dismissed: true })}
+                      />
+                    ) : null
+                  }
                 >
-                  {message.text}
+                  {message.role === "assistant" ? <ChatMarkdown text={message.text} /> : message.text}
                 </ChatBubble>
               ))}
               {chat.pendingText !== null ? (

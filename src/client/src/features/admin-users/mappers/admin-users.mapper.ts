@@ -2,6 +2,8 @@ import { isRoleCode, type RoleCode } from "@/libs/roles";
 import type {
   AdminUserDTO,
   PermissionDTO,
+  AccountPermissionsResponseDTO,
+  DefaultApplicationPreviewResponseDTO,
   CreateUserRequestWithPassword,
   FacultySummaryDTO,
   RolePermissionsResponseDTO,
@@ -9,13 +11,14 @@ import type {
 } from "@/features/admin-users/types/admin-users.dto";
 import type {
   AccountDetails,
+  AccountPermissions,
+  DefaultApplicationPreview,
   PermissionOption,
   RolePermissionSet,
   AccountPage,
   AccountSummary,
   Faculty,
   NewAccountDraft,
-  RolePermissions,
 } from "@/features/admin-users/types/admin-users";
 
 export function toAccountSummary(dto: AdminUserDTO): AccountSummary {
@@ -63,6 +66,7 @@ export function toCreateUserRequest(draft: NewAccountDraft): CreateUserRequestWi
     facultyId: isStudent ? draft.facultyId || null : null,
     phoneNumber: phone || null,
     initialPassword: draft.temporaryPassword,
+    ...(draft.permissionIds ? { permissionIds: draft.permissionIds } : {}),
   };
 }
 
@@ -70,21 +74,38 @@ export function toPermissionOption(dto: PermissionDTO): PermissionOption | null 
   return dto.id && dto.code ? { id: dto.id, code: dto.code, description: dto.description ?? "" } : null;
 }
 
+const toPermissionOptions = (dtos: PermissionDTO[] | undefined): PermissionOption[] =>
+  (dtos ?? [])
+    .map(toPermissionOption)
+    .filter((p): p is PermissionOption => p !== null)
+    .sort((x, y) => x.code.localeCompare(y.code));
+
 export function toRolePermissionSet(role: RoleCode, roleId: string, dto: RolePermissionsResponseDTO["data"]): RolePermissionSet {
   return {
     roleId,
     role,
-    permissions: (dto.permissions ?? []).map(toPermissionOption).filter((p): p is PermissionOption => p !== null),
+    permissions: toPermissionOptions(dto.permissions),
+    allowed: toPermissionOptions(dto.allowed as PermissionDTO[] | undefined),
     version: dto.version ?? 1,
   };
 }
 
-export function toRolePermissions(role: RoleCode, dto: RolePermissionsResponseDTO["data"]): RolePermissions {
+export function toAccountPermissions(dto: AccountPermissionsResponseDTO["data"]): AccountPermissions {
   return {
-    role,
-    permissions: (dto.permissions ?? [])
-      .filter((p) => typeof p.code === "string")
-      .map((p) => ({ code: p.code as string, description: p.description ?? "" })),
+    userId: dto.userId,
+    role: isRoleCode(dto.role) ? dto.role : "student",
+    permissions: toPermissionOptions(dto.permissions),
+    allowed: toPermissionOptions(dto.allowed),
+    roleDefault: toPermissionOptions(dto.roleDefault),
+    version: dto.version,
+    readOnlyReason: dto.readOnlyReason ?? null,
+  };
+}
+
+export function toDefaultApplicationPreview(dto: DefaultApplicationPreviewResponseDTO["data"]): DefaultApplicationPreview {
+  return {
+    version: dto.version,
+    accounts: dto.accounts.map((a) => ({ ...a, status: a.status === "inactive" ? "inactive" : "active" })),
   };
 }
 

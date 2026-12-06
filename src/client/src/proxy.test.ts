@@ -71,6 +71,12 @@ describe("proxy (route guard)", () => {
       expect(location(proxy(request("/admin/services", { role: "administrator" })))).toBeNull();
     });
   });
+  describe("Settings route (specs/008-user-settings)", () => {
+    it("sends signed-out visitors from /settings to sign-in with a return path", () => {
+      expect(location(proxy(request("/settings")))).toBe("http://localhost:3000/login?redirectTo=%2Fsettings");
+    });
+  });
+
   describe("My profile route (plan 006 step 3)", () => {
     it("sends signed-out visitors from /profile to sign-in and lets every role in, marked no-store", () => {
       expect(location(proxy(request("/profile")))).toBe("http://localhost:3000/login?redirectTo=%2Fprofile");

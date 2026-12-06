@@ -6,6 +6,21 @@
 >
 > The tracked contract is `docs/api/openapi.yaml` (version 1.7.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
 
+## API-GAP-UC17 — Notification inbox and delivery management
+
+| Field | Value |
+|---|---|
+| Feature | Notification Management |
+| Use case | UC-17 |
+| Status | accepted — applied in OpenAPI 1.7.0 |
+| Operations | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{notificationId}/read`, `POST /notifications/{notificationId}/delivery/retry` |
+| Authorization | Every operation is owner-scoped to the bearer subject; Student and Manager inboxes exclude other recipients |
+| Delivery semantics | Email is best-effort. Notification creation and in-app visibility remain independent of external email retries |
+
+### Convergence Addendum — Authorized target resolution and delivery audit
+
+OpenAPI 1.8.0 adds `GET /notifications/{notificationId}/target` for owner-only safe target resolution and `NotificationDelivery.lastAttemptAt` for delivery auditability. Notification routes authorize active Students and Activity Managers from the server-side role store; Administrators are excluded. Unavailable targets return `available: false` and `href: null` without target details.
+
 ## API-GAP-001 — Read active activity categories for interests
 
 | Field | Value |
@@ -343,3 +358,42 @@ Notes on the registration operations added to `openapi.yaml` (tag `Activity Regi
 ## API-GAP-DISC-01 — Activity Discovery integration
 
 `GET /activities` combines UC-04 filters and accent-insensitive text search for Students and Activity Managers. `GET /activities/{activityId}` is one shared response with Activity Registration; its registration fields and mutations remain authoritative. `POST|DELETE /activities/{activityId}/follow` are student-only, idempotent, and do not reserve a place. The additive `src/db/activity_discovery_schema.sql` migration grants `activity.discovery.read` to both read roles and adds topic, year eligibility and session access fields. UC-17 event producers use current `ActivityFollow` membership via `ActivityDiscoveryRepository.followerIds(activityId)`; notification creation and delivery remain with UC-17. All implemented responses use `ServiceResponse`, with filter errors in `payload.data.details[]`.
+
+## Version 1.7.0 — change history of an activity (007 amendment, D-099, D-100)
+
+| Field | Value |
+|---|---|
+| Version | 1.6.0 to 1.7.0 |
+| Status | `accepted`, applied in 1.7.0 |
+
+- **New operation** `GET /manager/activities/{activityId}/history` (permission `activity.manage`, scope as for reading the activity); schemas `ActivityHistoryEntry`, `ActivityHistoryChange`, `ActivityHistoryListResponse`.
+- **Audit marker**: the descriptions of the manager writes no longer promise `actorScope: office-override`. A change from a parent scope is now recorded with `actorScope` `faculty` or `office` and the organizations. No request or response body of an existing operation changes.
+
+## Version 1.8.0: account permission model (spec 008, UC-29)
+
+Permissions move from the role to the account. Each role has a fixed allowed set and an editable default; each account has its own set inside the allowed set.
+
+| Operation | Change |
+|---|---|
+| `GET /admin/users/{userId}/permissions` | new: the account set, the allowed set, the role default, version |
+| `PUT /admin/users/{userId}/permissions` | new: replace one account's set (`If-Match`, reason) |
+| `GET`, `POST /admin/roles/{roleId}/default-application` | new: preview and apply a role default to existing accounts |
+| `GET /admin/roles`, `GET /admin/roles/{roleId}/permissions` | also allowed with `users.manage`; the response gains `allowed`; `permissions` is the default |
+| `PUT /admin/roles/{roleId}/permissions` | edits the default only, no longer existing accounts; new `403`, `422` |
+| `POST /admin/users`, `PUT /admin/users/{userId}/role` | optional `permissionIds` (the reviewed set); new `403`, `422` |
+| `PATCH /admin/users/{userId}/status`, `POST /admin/users/{userId}/temporary-password` | `403 ADMINISTRATORS_MANAGE_REQUIRED` for another administrator; status adds `409 LAST_PERMISSION_HOLDER` |
+| `AdminUser.permissions` | the account set |
+| User and user-role import | a row concerning an administrator is invalid without `administrators.manage` |
+
+New error codes: `PERMISSION_NOT_ALLOWED_FOR_ROLE` (422), `ADMINISTRATORS_MANAGE_REQUIRED` (403), `LAST_PERMISSION_HOLDER` (409). New permission code: `administrators.manage`.
+
+Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` changing existing accounts.
+
+## Version 1.9.0: two filters of the manager activity list (007 amendment, D-105)
+
+| Field | Value |
+|---|---|
+| Version | 1.8.0 to 1.9.0 |
+| Status | `accepted`, applied in 1.9.0 |
+
+`GET /manager/activities` gains two optional boolean query parameters: `manageable` (only rows whose `canManage` is true) and `createdByMe` (only activities the caller created). Both narrow the caller's scope and never widen it. Any value other than `true` or `false` is `400`. No response body changes.

@@ -1,9 +1,41 @@
 import { unwrapServiceResponse, type ServiceResponseEnvelope } from "@/libs/api-client";
-import { CHAT_LIMITS, type AssistantReply, type ChatMessage } from "@/features/assistant/types/assistant";
-import type { ChatReplyDTO, ChatRequestDTO, ChatTurnDTO } from "@/features/assistant/types/assistant.dto";
+import {
+  CHAT_LIMITS,
+  type AssistantActivity,
+  type AssistantReply,
+  type ChatMessage,
+  type RegistrationOutcome,
+} from "@/features/assistant/types/assistant";
+import type { ActionResultDTO, ChatReplyDTO, ChatRequestDTO, ChatTurnDTO } from "@/features/assistant/types/assistant.dto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toDate(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** Maps the activity cards; entries without an id or title are dropped, so a bad entry never breaks the answer. */
+export function mapChatActivities(value: unknown): AssistantActivity[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isRecord).flatMap((a) => {
+    if (typeof a.activity_id !== "string" || a.activity_id === "" || typeof a.title !== "string" || a.title === "") return [];
+    return [{
+      id: a.activity_id,
+      title: a.title,
+      category: text(a.category),
+      organization: text(a.organization),
+      seatsLeft: typeof a.seats_left === "number" ? a.seats_left : null,
+      registrationClosesAt: toDate(a.registration_closes_at),
+      startsAt: toDate(a.starts_at),
+      location: typeof a.location === "string" && a.location !== "" ? a.location : null,
+    }];
+  });
 }
 
 /** Maps `payload.data` of a 200 answer; rejects anything malformed. */
@@ -18,12 +50,34 @@ export function mapChatReply(envelope: ServiceResponseEnvelope<unknown> | undefi
     blocked: dto.blocked,
     requestId: typeof dto.request_id === "string" ? dto.request_id : null,
     signature: typeof dto.signature === "string" ? dto.signature : null,
+    activities: dto.blocked ? [] : mapChatActivities(dto.activities),
+    proposal: proposalOf(dto),
+  };
+}
+
+function proposalOf(dto: ChatReplyDTO): AssistantActivity[] | null {
+  if (dto.blocked || !isRecord(dto.proposal) || dto.proposal.kind !== "registration") return null;
+  const activities = mapChatActivities(dto.proposal.activities);
+  return activities.length > 0 ? activities : null;
+}
+
+/** The registration results in the wire shape of `action_result`. */
+export function toActionResultDTO(outcomes: readonly RegistrationOutcome[]): ActionResultDTO {
+  return {
+    kind: "registration",
+    results: outcomes.map((o) => ({
+      activity_id: o.activityId,
+      title: o.title.slice(0, 200),
+      outcome: o.outcome,
+      ...(o.reason ? { reason: o.reason.slice(0, 200) } : {}),
+    })),
   };
 }
 
 /**
  * The conversation as the BE expects it (the server keeps no chats, so every request carries it).
  * Refused exchanges are left out: the refusal adds nothing and the question was not in scope.
+ * Unsigned assistant turns are left out too, since the BE would reject them.
  * Only the newest turns that fit the BE limit are sent.
  */
 export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
@@ -36,8 +90,10 @@ export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
       continue;
     }
     if (message.role === "assistant") {
-      if (message.blocked) continue;
-      turns.push({ role: "assistant", text: message.text, ...(message.signature ? { signature: message.signature } : {}) });
+      // The BE rejects an assistant turn without its signature (contract R6), for example one saved before
+      // replies were signed: leave it out rather than fail every follow-up of the conversation.
+      if (message.blocked || !message.signature) continue;
+      turns.push({ role: "assistant", text: message.text, signature: message.signature });
     } else {
       turns.push({ role: "user", text: message.text });
     }
@@ -48,7 +104,15 @@ export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
 }
 
 /** Body of POST /ai/chat. `history` is omitted on the first question. */
-export function toChatRequestDTO(message: string, history: readonly ChatMessage[]): ChatRequestDTO {
+export function toChatRequestDTO(
+  message: string,
+  history: readonly ChatMessage[],
+  outcomes?: readonly RegistrationOutcome[],
+): ChatRequestDTO {
   const turns = toHistoryDTO(history);
-  return { message: message.trim(), ...(turns.length > 0 ? { history: turns } : {}) };
+  return {
+    message: message.trim(),
+    ...(turns.length > 0 ? { history: turns } : {}),
+    ...(outcomes && outcomes.length > 0 ? { action_result: toActionResultDTO(outcomes) } : {}),
+  };
 }

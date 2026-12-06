@@ -80,8 +80,8 @@ export class AdminImportService {
 	private async context(resource: ImportResource, records: ParsedRecord[], actorId: string): Promise<UserImportContext> {
 		const emails = records.map(r => (r.email ?? '').trim()).filter(Boolean);
 		const ids = resource === 'users' ? records.map(r => (r.studentnumber ?? '').trim()).filter(Boolean) : [];
-		const [{ users, activeAdministrators }, faculties] = await Promise.all([this.users.findForImport(emails, ids), this.users.listFaculties()]);
-		return { facultyIds: new Set(faculties.map(f => f.id)), existing: users, activeAdministrators, actorId };
+		const [{ users, activeAdministrators, administratorsManage }, faculties] = await Promise.all([this.users.findForImport(emails, ids, actorId), this.users.listFaculties()]);
+		return { facultyIds: new Set(faculties.map(f => f.id)), existing: users, activeAdministrators, actorId, administratorsManage };
 	}
 
 	private rows(resource: ImportResource, records: ParsedRecord[], ctx: UserImportContext): ImportRow[] {

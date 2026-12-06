@@ -60,12 +60,12 @@ export function FormField({
         htmlFor={controlId}
         className={cn(
           "flex items-baseline justify-between gap-3 font-semibold text-heading",
-          comfortable ? "text-[15px]" : "text-sm",
+          comfortable ? "text-[0.9375rem]" : "text-sm",
         )}
       >
         <span>{label}</span>
         {hideRequirementBadge ? null : (
-          <span className={cn("font-normal text-text-muted", comfortable ? "text-[13px]" : "text-xs")}>
+          <span className={cn("font-normal text-text-muted", comfortable ? "text-[0.8125rem]" : "text-xs")}>
             {required ? "Required" : "Optional"}
           </span>
         )}

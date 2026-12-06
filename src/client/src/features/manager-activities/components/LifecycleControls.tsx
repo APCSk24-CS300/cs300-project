@@ -117,6 +117,7 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
         open={confirmCancel}
         title={t("question")}
         confirmLabel={t("cancelActivity")}
+        confirmVariant="danger"
         cancelLabel={t("keep")}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {

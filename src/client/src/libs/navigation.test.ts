@@ -2,6 +2,7 @@ import { tEnglish } from "../../tests/english";
 import { describe, expect, it } from "vitest";
 import {
   NAVIGATION,
+  flattenNav,
   getDashboardPath,
   getLoginHref,
   isPathAllowedForRole,
@@ -22,21 +23,26 @@ describe("navigation", () => {
       "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
     expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
-      "Dashboard", "Activity Management", "Registration Management",
-      "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile", "Settings",
+      "Dashboard", "Activities", "Registration Management",
+      "Attendance and Results", "Appeals", "University Links", "Profile", "Settings",
+    ]);
+    expect(flattenNav(NAVIGATION.manager.filter((i) => i.id === "activities")).map((i) => [tEnglish(i.label), i.href])).toEqual([
+      ["Activity Discovery", "/manager/activity-discovery"],
+      ["Activity Management", "/manager/activities"],
+      ["Activity Reports", "/manager/reports"],
     ]);
     expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "User Management", "Organization Managers", "Activity Categories",
       "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
-      .flat()
+      .flatMap(flattenNav)
       .filter((i) => i.status === "available")
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
-        "/manager/dashboard", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
+        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/registrations",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",

@@ -102,7 +102,7 @@ function CancelDialog({ target, service, onClose, onDone }: {
           <Button variant="activity" onClick={close}>
             {t("back")}
           </Button>
-          <Button type="submit" variant="activity" isLoading={busy}>
+          <Button type="submit" variant="danger" isLoading={busy}>
             {target?.status === "waitlisted" ? t("remove") : t("cancelTitle")}
           </Button>
         </div>
@@ -189,7 +189,7 @@ export function ManagerRegistrationsView({ service = registrationService }: { se
       header: t("actions"),
       cell: (r) =>
         r.status === "confirmed" || r.status === "waitlisted" ? (
-          <Button variant="activity" size="sm" onClick={() => setTarget(r)}>
+          <Button variant="dangerOutline" size="sm" onClick={() => setTarget(r)}>
             {r.status === "waitlisted" ? t("remove") : t("cancel")}
             <span className="sr-only">{" "}{r.status === "waitlisted" ? t("removeName", { name: r.student.fullName }) : t("cancelName", { name: r.student.fullName })}</span>
           </Button>

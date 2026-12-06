@@ -2,15 +2,16 @@ import { tEnglish } from "../../../tests/english";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { SideNav } from "@/components/layout/SideNav";
-import { NAVIGATION } from "@/libs/navigation";
+import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES } from "@/libs/roles";
 import { render, screen, within } from "../../../tests/test-utils";
 
 describe("SideNav (FR-024)", () => {
   it.each(ROLE_CODES)("renders exactly the %s items and no other role's items", (role) => {
-    render(<SideNav items={NAVIGATION[role]} currentPath={NAVIGATION[role][0].href} />);
-    const labels = screen.getAllByRole("listitem").map((li) => within(li).getByText(/./, { selector: "a > span, span > span > span:last-child" }).textContent);
-    expect(labels).toEqual(NAVIGATION[role].map((i) => tEnglish(i.label)));
+    const { container } = render(<SideNav items={NAVIGATION[role]} currentPath={NAVIGATION[role][0].href} />);
+    const labels = Array.from(container.querySelectorAll("[data-nav-label]")).map((el) => el.textContent);
+    // A group lists its own label, then its sub-items.
+    expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [tEnglish(i.label), ...(i.children ?? []).map((c) => tEnglish(c.label))]));
     for (const other of ROLE_CODES.filter((r) => r !== role)) {
       for (const item of NAVIGATION[other].filter((i) => !NAVIGATION[role].some((m) => m.label === i.label))) {
         expect(screen.queryByText(tEnglish(item.label))).not.toBeInTheDocument();
@@ -42,5 +43,95 @@ describe("SideNav (FR-024)", () => {
     }
     await userEvent.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  describe("collapsed rail", () => {
+    it("keeps every link's accessible name and the current page", () => {
+      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
+      for (const item of NAVIGATION.student.filter((i) => i.status === "available")) {
+        expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveAttribute("aria-label", tEnglish(item.label));
+      }
+      expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("shows the label in a tooltip on keyboard focus and hides it on Escape or blur", async () => {
+      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      await userEvent.tab();
+      expect(screen.getByRole("tooltip")).toHaveTextContent(tEnglish(NAVIGATION.student[0].label));
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(screen.getAllByRole("tooltip")).toHaveLength(1);
+    });
+
+    it("shows the label and the Coming soon badge for a coming-soon item on hover, and it stays unclickable", async () => {
+      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
+      const calendar = screen.getByText("Calendar").closest("[aria-disabled]") as HTMLElement;
+      await userEvent.hover(calendar);
+      const tooltip = screen.getByRole("tooltip");
+      expect(tooltip).toHaveTextContent("Calendar");
+      expect(tooltip).toHaveTextContent("Coming soon");
+      expect(calendar.closest("a")).toBeNull();
+      await userEvent.unhover(calendar);
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("shows no tooltips when expanded", async () => {
+      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
+      await userEvent.tab();
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("manager Activities group", () => {
+    const manager = NAVIGATION.manager;
+
+    it("opens in place and lists Discovery, Management and Reports", async () => {
+      render(<SideNav items={manager} currentPath="/manager/dashboard" />);
+      const group = screen.getByRole("button", { name: "Activities" });
+      expect(group).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(group);
+      expect(group).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("link", { name: "Activity Discovery" })).toHaveAttribute("href", "/manager/activity-discovery");
+      expect(screen.getByRole("link", { name: "Activity Management" })).toHaveAttribute("href", "/manager/activities");
+      expect(screen.getByRole("link", { name: "Activity Reports" })).toHaveAttribute("href", "/manager/reports");
+    });
+
+    it("starts open on a sub-page, marking only that sub-item as current", () => {
+      render(<SideNav items={manager} currentPath="/manager/activities/ACT-1" />);
+      expect(screen.getByRole("button", { name: "Activities" })).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("link", { name: "Activity Management" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Activity Discovery" })).not.toHaveAttribute("aria-current");
+    });
+
+    it("on the collapsed rail, shows the sub-items in a flyout on focus and closes it with Escape", async () => {
+      render(<SideNav items={manager} currentPath="/manager/dashboard" collapsed />);
+      const group = screen.getByRole("button", { name: "Activities" });
+      expect(screen.queryByRole("group", { name: "Activities" })).not.toBeInTheDocument();
+      await userEvent.tab(); // Dashboard
+      await userEvent.tab(); // the group
+      expect(group).toHaveFocus();
+      const flyout = screen.getByRole("group", { name: "Activities" });
+      expect(flyout.querySelectorAll("a")).toHaveLength(3);
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("group", { name: "Activities" })).not.toBeInTheDocument();
+    });
+
+    it("on the collapsed rail, opens the flyout on hover and keeps it while the pointer is over it", async () => {
+      render(<SideNav items={manager} currentPath="/manager/dashboard" collapsed />);
+      await userEvent.hover(screen.getByRole("button", { name: "Activities" }));
+      const link = within(screen.getByRole("group", { name: "Activities" })).getByRole("link", { name: "Activity Reports" });
+      await userEvent.hover(link);
+      expect(screen.getByRole("group", { name: "Activities" })).toBeInTheDocument();
+      await userEvent.unhover(link);
+      expect(screen.queryByRole("group", { name: "Activities" })).not.toBeInTheDocument();
+    });
+
+    it("flattenNav lists the sub-items in place of the group", () => {
+      expect(flattenNav(manager).some((i) => i.id === "activities")).toBe(false);
+      expect(flattenNav(manager).filter((i) => i.href === "/manager/activity-discovery")).toHaveLength(1);
+    });
   });
 });

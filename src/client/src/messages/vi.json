@@ -100,6 +100,8 @@
   },
   "shell": {
     "skipToMain": "Bỏ qua, đến nội dung chính",
+    "collapseSidebar": "Thu gọn thanh điều hướng",
+    "expandSidebar": "Mở rộng thanh điều hướng",
     "closeNav": "Đóng điều hướng",
     "openNav": "Mở điều hướng",
     "mainNav": "Điều hướng chính",
@@ -262,6 +264,7 @@
     "universityLinks": "Liên kết trường",
     "profile": "Hồ sơ",
     "settings": "Cài đặt",
+    "activityDiscovery": "Khám phá hoạt động",
     "activityManagement": "Quản lý hoạt động",
     "registrationManagement": "Quản lý đăng ký",
     "attendance": "Điểm danh và kết quả",
@@ -2007,6 +2010,10 @@
     }
   },
   "discovery": {
+    "countMore": "{count}+ hoạt động",
+    "loadMore": "Xem thêm hoạt động",
+    "loadMoreFailed": "Không tải thêm được hoạt động. Vui lòng thử lại.",
+    "editActivity": "Chỉnh sửa",
     "toBeAnnounced": "Sẽ được thông báo sau",
     "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
     "loadFailed": "Không tải được hoạt động.",
@@ -2182,6 +2189,12 @@
     },
     "changePassword": {
       "title": "Đặt mật khẩu mới"
+    },
+    "managerActivityDiscovery": {
+      "title": "Khám phá hoạt động",
+      "description": "Xem các hoạt động mà sinh viên nhìn thấy. Mở menu của một hoạt động để chỉnh sửa trong Quản lý hoạt động.",
+      "metaTitle": "Khám phá hoạt động | myHCMUS",
+      "tabsLabel": "Các mục hoạt động"
     },
     "manageActivities": {
       "title": "Quản lý hoạt động",

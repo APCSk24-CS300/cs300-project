@@ -158,7 +158,7 @@ export function CreateAccountWizard() {
   const activeIndex = steps.findIndex((s) => s.id === step);
 
   return (
-    <div className="max-w-4xl rounded-2xl border border-divider bg-surface p-6 shadow-xs sm:p-8">
+    <div className="rounded-2xl border border-divider bg-surface p-6 shadow-xs sm:p-8">
       <ol className="mb-6 flex items-center gap-2 border-b border-divider pb-5 text-sm font-semibold" aria-label={t("steps")}>
         {steps.map((s, i) => {
           const isCurrent = step === s.id;
@@ -230,6 +230,7 @@ export function CreateAccountWizard() {
         open={confirmDiscard}
         title={t("discardQuestion")}
         confirmLabel={t("discard")}
+        confirmVariant="danger"
         cancelLabel={t("keep")}
         onConfirm={() => {
           setConfirmDiscard(false);

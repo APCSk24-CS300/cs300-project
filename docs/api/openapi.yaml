@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.9.0
+  version: 1.10.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -3339,9 +3339,25 @@ paths:
           - open
           - full
           - closed
+      - name: page
+        in: query
+        description: 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: limit
+        in: query
+        description: Activities per page.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
       responses:
         '200':
-          description: Visible activities in a ServiceResponse envelope.
+          description: One page of visible activities in a ServiceResponse envelope.
           content:
             application/json:
               schema:
@@ -3366,6 +3382,17 @@ paths:
                             type: array
                             items:
                               $ref: '#/components/schemas/ActivityDiscoverySummary'
+                          pagination:
+                            type: object
+                            required: [page, limit, hasMore]
+                            properties:
+                              page:
+                                type: integer
+                              limit:
+                                type: integer
+                              hasMore:
+                                type: boolean
+                                description: True when another page follows. No total is returned, so no COUNT query runs.
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':

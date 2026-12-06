@@ -102,8 +102,7 @@ export function CategoriesSection() {
           {c.isActive ? (
             <Button
               size="sm"
-              variant="outline"
-              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+              variant="dangerOutline"
               onClick={() => setRemoving(c)}
               aria-label={t("deactivateName", { name: c.name })}
             >
@@ -181,7 +180,7 @@ export function CategoriesSection() {
         ) : null}
       </Dialog>
 
-      <ConfirmDialog open={removing !== null} title={t("question")} confirmLabel={t("deactivate")} onConfirm={deactivate} onCancel={() => setRemoving(null)}>
+      <ConfirmDialog open={removing !== null} title={t("question")} confirmLabel={t("deactivate")} confirmVariant="danger" onConfirm={deactivate} onCancel={() => setRemoving(null)}>
         {removing ? t("removeBody", { name: removing.name }) : null}
       </ConfirmDialog>
     </section>

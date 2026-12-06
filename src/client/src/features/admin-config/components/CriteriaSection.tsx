@@ -188,8 +188,7 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
             {criterion.isActive ? (
               <Button
                 size="sm"
-                variant="outline"
-                className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
+                variant="dangerOutline"
                 onClick={() => setRemoving(true)}
                 aria-label={t("deactivateName", { name: criterion.name })}
               >
@@ -283,7 +282,7 @@ function CriterionCard({ criterion, onChanged }: { criterion: Criterion; onChang
       <ConfirmDialog open={activating !== null} title={t("activateTitle")} confirmLabel={t("activate")} onConfirm={activate} onCancel={() => setActivating(null)}>
         {activating ? t("activateBody", { semester: activating.semesterId, date: formatDate(activating.activationAt, locale) }) : null}
       </ConfirmDialog>
-      <ConfirmDialog open={removing} title={t("deactivateTitle")} confirmLabel={t("deactivate")} onConfirm={deactivate} onCancel={() => setRemoving(false)}>
+      <ConfirmDialog open={removing} title={t("deactivateTitle")} confirmLabel={t("deactivate")} confirmVariant="danger" onConfirm={deactivate} onCancel={() => setRemoving(false)}>
         {t("deactivateBody", { name: criterion.name })}
       </ConfirmDialog>
     </SurfaceCard>

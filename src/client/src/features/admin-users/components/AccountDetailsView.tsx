@@ -254,6 +254,7 @@ function StatusSection({ account, onSaved, onConflict }: SectionProps) {
         open={confirming}
         title={disabling ? t("disableQuestion") : t("enableQuestion")}
         confirmLabel={disabling ? t("disable") : t("enable")}
+        confirmVariant={disabling ? "danger" : "primary"}
         onConfirm={confirm}
         onCancel={() => setConfirming(false)}
       >

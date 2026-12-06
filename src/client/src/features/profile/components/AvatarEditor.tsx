@@ -130,7 +130,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
 
       {avatarUrl ? (
         <div>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmRemove(true)}>
+          <Button size="sm" variant="dangerOutline" disabled={busy} onClick={() => setConfirmRemove(true)}>
             {t("remove")}
           </Button>
         </div>
@@ -145,6 +145,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
         open={confirmRemove}
         title={t("removeTitle")}
         confirmLabel={t("confirmRemove")}
+        confirmVariant="danger"
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => void remove()}
       >

@@ -11,6 +11,13 @@ export interface NavItem {
   status: NavItemStatus;
   /** Use case the destination traces to. */
   ucId: string;
+  /** Sub-items of a group; the group itself is not a destination. */
+  children?: NavItem[];
+}
+
+/** The destinations of a list: a group's sub-items stand in for the group. */
+export function flattenNav(items: NavItem[]): NavItem[] {
+  return items.flatMap((item) => (item.children ? flattenNav(item.children) : [item]));
 }
 
 /**
@@ -35,11 +42,21 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   ],
   manager: [
     { id: "dashboard", label: "nav.dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
-    { id: "activities", label: "nav.activityManagement", href: "/manager/activities", status: "available", ucId: "UC-18" },
+    {
+      id: "activities",
+      label: "nav.activities",
+      href: "/manager/activities",
+      status: "available",
+      ucId: "UC-18",
+      children: [
+        { id: "activity-discovery", label: "nav.activityDiscovery", href: "/manager/activity-discovery", status: "available", ucId: "UC-04" },
+        { id: "activity-management", label: "nav.activityManagement", href: "/manager/activities", status: "available", ucId: "UC-18" },
+        { id: "activity-reports", label: "nav.activityReports", href: "/manager/reports", status: "available", ucId: "UC-20" },
+      ],
+    },
     { id: "registrations", label: "nav.registrationManagement", href: "/manager/registrations", status: "available", ucId: "UC-14" },
     { id: "attendance", label: "nav.attendance", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
     { id: "appeals", label: "nav.appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
-    { id: "reports", label: "nav.activityReports", href: "/manager/reports", status: "available", ucId: "UC-20" },
     { id: "services", label: "nav.universityLinks", href: "/services", status: "available", ucId: "UC-07" },
     { id: "profile", label: "nav.profile", href: "/profile", status: "available", ucId: "UC-03" },
     { id: "settings", label: "nav.settings", href: "/settings", status: "available", ucId: "UC-03" },

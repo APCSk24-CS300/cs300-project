@@ -7,5 +7,6 @@ export interface DiscoverySummary {
  myRegistration:{id:string;status:string;queuePosition:number|null}|null;isFollowed:boolean|null;
  activityStatus:'published'|'ongoing'|'completed'|'cancelled';semester:{id:number;name:string};topic:'a'|'b'|'neither';score:{basePoints:number;criterionId:string;criterion:string}|null;
 }
-export interface DiscoveryCatalog {items:DiscoverySummary[];filters:DiscoveryFilters}
+export interface DiscoveryPage {items:DiscoverySummary[];hasMore:boolean}
+export interface DiscoveryCatalog {items:DiscoverySummary[];filters:DiscoveryFilters;pagination?:{page:number;limit:number;hasMore:boolean}}
 export type DiscoveryEnvelope<T>={success:boolean;statusCode:number;payload:{message:string;data:T}};

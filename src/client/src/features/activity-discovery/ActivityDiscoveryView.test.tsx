@@ -1,5 +1,5 @@
 import {beforeEach,describe,expect,it} from 'vitest';
-import {screen,within} from '@testing-library/react';
+import {screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ActivityDiscoveryView} from './ActivityDiscoveryView';
 import {ActivityRegistrationView} from '@/features/registrations/components/ActivityRegistrationView';
@@ -93,6 +93,23 @@ describe('Activity Discovery',()=>{
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();
  });
+ it('links a manager to the discovery detail without any three-dots menu',async()=>{
+  signInAs(MANAGER);renderWithProviders(<ActivityDiscoveryView />);
+  const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
+  expect(within(card).queryByRole('button',{name:/Actions for/})).not.toBeInTheDocument();
+  expect(within(card).getByRole('link',{name:'Green Campus Cleanup'}).getAttribute('href')).toMatch(/^\/manager\/activity-discovery\/.+/);
+ });
+ it('shows one page of activities and loads the next on request',async()=>{
+  updateRegistrationDb(db=>{const base=db.activities.find(x=>x.status==='published')!;for(let n=0;n<14;n++)db.activities.push({...base,id:`PAGED-${n}`,title:`Paged activity ${String(n).padStart(2,'0')}`});});
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  await screen.findByRole('list',{name:'Activities'});
+  const list=()=>within(screen.getByRole('list',{name:'Activities'})).getAllByRole('listitem').filter(li=>li.querySelector('h2'));
+  expect(list()).toHaveLength(12);
+  await userEvent.click(screen.getByRole('button',{name:'Load more activities'}));
+  await waitFor(()=>expect(list().length).toBeGreaterThan(12));
+  for(let guard=0;guard<5&&screen.queryByRole('button',{name:'Load more activities'});guard++){const before=list().length;await userEvent.click(screen.getByRole('button',{name:'Load more activities'}));await waitFor(()=>expect(list().length).toBeGreaterThan(before));}
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Load more activities'})).not.toBeInTheDocument());
+ });
  it('registers from the overview card and shows the resulting status',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
@@ -126,8 +143,9 @@ describe('Shared activity detail',()=>{
   await userEvent.click(screen.getByRole('button',{name:'Follow activity'}));
   expect(await screen.findByRole('button',{name:'Following'})).toBeInTheDocument();
  });
- it('shows manager detail without student registration controls',async()=>{
-  signInAs(MANAGER);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+ it('shows manager detail without student registration controls, with an Edit link when given one',async()=>{
+  signInAs(MANAGER);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" backHref="/manager/activity-discovery" editHref="/manager/activities/ACT-M01" />);
+  expect(await screen.findByRole('link',{name:'Edit'})).toHaveAttribute('href','/manager/activities/ACT-M01');
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();

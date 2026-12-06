@@ -65,7 +65,7 @@ export function OrganizationManagersView() {
       className: "text-right whitespace-nowrap",
       cell: (m) =>
         m.isActive ? (
-          <Button variant="outline" size="sm" onClick={() => setEnding(m)} aria-label={t("endName", { name: m.userFullName })}>
+          <Button variant="dangerOutline" size="sm" onClick={() => setEnding(m)} aria-label={t("endName", { name: m.userFullName })}>
             {t("end")}
           </Button>
         ) : null,

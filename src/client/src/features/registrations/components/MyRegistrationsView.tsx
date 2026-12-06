@@ -78,12 +78,12 @@ function RegistrationItem({ registration, busy, onAction }: {
             </Button>
           ) : null}
           {registration.canCancel ? (
-            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
+            <Button variant="dangerOutline" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
               {t("cancel")}<span className="sr-only"> {t("forTitle", { title: registration.activityTitle })}</span>
             </Button>
           ) : null}
           {registration.canLeaveWaitlist ? (
-            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
+            <Button variant="dangerOutline" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
               {t("leave")}<span className="sr-only"> {t("ofTitle", { title: registration.activityTitle })}</span>
             </Button>
           ) : null}
@@ -177,7 +177,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
         title={pending?.kind === "leave" ? t("leaveQuestion") : t("cancelQuestion")}
         confirmLabel={pending?.kind === "leave" ? t("leave") : t("cancel")}
         cancelLabel={t("keep")}
-        confirmVariant="activity"
+        confirmVariant="danger"
         cancelVariant="activity"
         onConfirm={() => pending && void run(pending)}
         onCancel={() => setPending(null)}

@@ -2,7 +2,7 @@ import { tEnglish } from "../../../../tests/english";
 import { describe, expect, it } from "vitest";
 import { RoleDashboard } from "@/features/dashboard";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
-import { NAVIGATION } from "@/libs/navigation";
+import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
 import { expectNoA11yViolations, render, screen, within } from "../../../../tests/test-utils";
 
@@ -27,14 +27,14 @@ describe("RoleDashboard (UC-32 draft, FR-025)", () => {
     }
 
     const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
-    for (const item of NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.id !== "settings")) {
+    for (const item of flattenNav(NAVIGATION[role]).filter((i) => i.id !== "dashboard" && i.id !== "settings")) {
       expect(shortcuts.getByText(tEnglish(item.label))).toBeInTheDocument();
       if (item.status === "available") {
         expect(shortcuts.getByRole("link", { name: new RegExp(tEnglish(item.label)) })).toHaveAttribute("href", item.href);
       }
     }
     expect(shortcuts.queryAllByRole("link")).toHaveLength(
-      NAVIGATION[role].filter((i) => i.id !== "dashboard" && i.id !== "settings" && i.status === "available").length,
+      flattenNav(NAVIGATION[role]).filter((i) => i.id !== "dashboard" && i.id !== "settings" && i.status === "available").length,
     );
 
     const overview = screen.getByRole("region", { name: "Overview" });

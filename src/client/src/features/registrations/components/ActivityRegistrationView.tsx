@@ -65,11 +65,12 @@ function Facts({ activity }: { activity: ActivityRegistrationDetail }) {
 }
 
 /** UC-10 / UC-13 screen: the activity's details, sessions and the registration action. */
-export function ActivityRegistrationView({ activityId, service = registrationService, backHref, unavailableFallback = false }: { activityId: string; service?: RegistrationService; backHref?: string; unavailableFallback?: boolean }) {
+export function ActivityRegistrationView({ activityId, service = registrationService, backHref, editHref, unavailableFallback = false }: { activityId: string; service?: RegistrationService; backHref?: string; editHref?: string; unavailableFallback?: boolean }) {
   const locale = useLocale();
   const tm = useMessage();
   const t = useTranslations("registrations.detail");
   const tAccess = useTranslations("registrations.accessMode");
+  const tDiscovery = useTranslations("discovery");
   const content = useMessages().registrations.content;
   const COPY = content.detail;
   const state = useActivityDetail(activityId, service);
@@ -84,9 +85,12 @@ export function ActivityRegistrationView({ activityId, service = registrationSer
   const back=backHref??(user?.role==="manager"?"/manager/activities":BACK);
   const header = (title: string, description?: string, badges?: ReactNode) => (
     <div className="mb-8 border-b border-divider pb-7">
-      <Button href={back} variant="activity" size="sm" leftIcon={<ArrowLeftIcon className="size-4" />} className="mb-6">
-        {COPY.backLabel}
-      </Button>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Button href={back} variant="activity" size="sm" leftIcon={<ArrowLeftIcon className="size-4" />}>
+          {COPY.backLabel}
+        </Button>
+        {editHref ? <Button href={editHref} variant="activity" size="sm">{tDiscovery("editActivity")}</Button> : null}
+      </div>
       {badges ? <div className="mb-3 flex flex-wrap items-center gap-2">{badges}</div> : null}
       <div className="min-w-0 break-words"><PageHeader title={title} description={description} /></div>
     </div>

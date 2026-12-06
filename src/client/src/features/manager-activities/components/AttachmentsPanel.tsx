@@ -135,7 +135,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
           </Button>
         ) : null}
         {canChange ? (
-          <Button variant="outline" size="sm" disabled={pending} onClick={() => setToDelete(a)} aria-label={t("deleteName", { name: a.fileName })}>
+          <Button variant="dangerOutline" size="sm" disabled={pending} onClick={() => setToDelete(a)} aria-label={t("deleteName", { name: a.fileName })}>
             {t("delete")}
           </Button>
         ) : null}
@@ -179,7 +179,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
         </>
       ) : null}
 
-      <ConfirmDialog open={toDelete !== null} title={t("question")} confirmLabel={t("delete")} onConfirm={() => void confirmDelete()} onCancel={() => setToDelete(null)}>
+      <ConfirmDialog open={toDelete !== null} title={t("question")} confirmLabel={t("delete")} confirmVariant="danger" onConfirm={() => void confirmDelete()} onCancel={() => setToDelete(null)}>
         {toDelete ? t("deleteBody", { name: toDelete.fileName }) : null}
       </ConfirmDialog>
     </section>

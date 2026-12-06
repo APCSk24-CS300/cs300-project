@@ -2,7 +2,7 @@ import { useMessages } from "next-intl";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { NAVIGATION } from "@/libs/navigation";
+import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
 import type { DashboardUser } from "@/features/dashboard/types";
 import { AccountDetailsCard } from "@/features/dashboard/components/AccountDetailsCard";
@@ -13,7 +13,7 @@ import { UnavailableSection } from "@/features/dashboard/components/UnavailableS
 /** Role-based university dashboard (UC-32, FR-025): tailored header, live insights, overview, shortcuts. */
 export function RoleDashboard({ user }: { user: DashboardUser }) {
   const t = useTranslations("dashboard.home");
-  const shortcuts = NAVIGATION[user.role].filter((item) => item.id !== "dashboard" && item.id !== "settings");
+  const shortcuts = flattenNav(NAVIGATION[user.role]).filter((item) => item.id !== "dashboard" && item.id !== "settings");
   const sections = DASHBOARD_SECTIONS[user.role];
   const words = useMessages().dashboard.sections[user.role] as Record<string, { title: string; description: string }>;
 

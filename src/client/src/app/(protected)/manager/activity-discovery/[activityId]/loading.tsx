@@ -1,0 +1,5 @@
+import { DetailPageSkeleton } from "@/components/ui/skeletons/PageSkeletons";
+
+export default function Loading() {
+  return <DetailPageSkeleton />;
+}

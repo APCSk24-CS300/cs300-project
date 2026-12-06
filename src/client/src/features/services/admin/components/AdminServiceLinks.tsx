@@ -150,10 +150,9 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
           {link.isActive ? (
             <Button
               size="sm"
-              variant="outline"
-              className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
               aria-label={t("deactivateName", { name: link.name })}
               isLoading={busy === link.id}
+              variant="dangerOutline"
               onClick={() => setConfirming(link)}
             >
               {t("deactivate")}
@@ -255,6 +254,7 @@ export function AdminServiceLinks({ service, embedded = false }: { service?: Adm
         open={confirming !== null}
         title={confirming ? t("deactivateQuestion", { name: confirming.name }) : t("deactivate")}
         confirmLabel={t("deactivate")}
+        confirmVariant="danger"
         onCancel={() => setConfirming(null)}
         onConfirm={() => {
           const link = confirming;

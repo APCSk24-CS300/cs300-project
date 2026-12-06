@@ -100,6 +100,8 @@
   },
   "shell": {
     "skipToMain": "Skip to main content",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "closeNav": "Close navigation",
     "openNav": "Open navigation",
     "mainNav": "Main",
@@ -262,6 +264,7 @@
     "universityLinks": "University Links",
     "profile": "Profile",
     "settings": "Settings",
+    "activityDiscovery": "Activity Discovery",
     "activityManagement": "Activity Management",
     "registrationManagement": "Registration Management",
     "attendance": "Attendance and Results",
@@ -2007,6 +2010,10 @@
     }
   },
   "discovery": {
+    "countMore": "{count}+ activities",
+    "loadMore": "Load more activities",
+    "loadMoreFailed": "More activities could not be loaded. Try again.",
+    "editActivity": "Edit",
     "toBeAnnounced": "To be announced",
     "sessionExpired": "Your session has expired. Please sign in again.",
     "loadFailed": "Activities could not be loaded.",
@@ -2182,6 +2189,12 @@
     },
     "changePassword": {
       "title": "Set a new password"
+    },
+    "managerActivityDiscovery": {
+      "title": "Activity Discovery",
+      "description": "Browse the activities students can see. Open one from its menu to edit it in Activity Management.",
+      "metaTitle": "Activity Discovery | myHCMUS",
+      "tabsLabel": "Activity sections"
     },
     "manageActivities": {
       "title": "Manage Activities",

@@ -274,9 +274,13 @@ export class RegistrationRepository implements RegistrationStore {
 		return loadActivities(this.pool, 'WHERE a.status = ANY($1::text[])', [statuses]);
 	}
 
+	/** An active OFFICE membership (D-055) manages every activity, like the office rule of Activity Management. */
+	private static readonly OFFICE = `EXISTS (SELECT 1 FROM "OrganizationMember" om WHERE om.user_id = $1 AND om.scope_level = 'office'
+		AND om.starts_at <= CURRENT_TIMESTAMP AND (om.ends_at IS NULL OR om.ends_at > CURRENT_TIMESTAMP))`;
+
 	listManagedActivities(managerId: string): Promise<ActivityRecord[]> {
 		return loadActivities(this.pool,
-			'WHERE EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1)', [managerId]);
+			`WHERE (EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1) OR ${RegistrationRepository.OFFICE})`, [managerId]);
 	}
 
 	async findActivity(activityId: string): Promise<ActivityRecord | null> {
@@ -289,7 +293,7 @@ export class RegistrationRepository implements RegistrationStore {
 
 	async isManager(managerId: string, activityId: string): Promise<boolean> {
 		const { rows } = await this.pool.query(
-			'SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2', [managerId, activityId]);
+			`SELECT 1 WHERE EXISTS (SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2) OR ${RegistrationRepository.OFFICE}`, [managerId, activityId]);
 		return rows.length > 0;
 	}
 

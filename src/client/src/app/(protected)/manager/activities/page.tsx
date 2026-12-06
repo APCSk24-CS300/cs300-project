@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { ManagerActivityTabs } from "@/features/manager-activities/components/ManagerActivityTabs";
 import { ActivityList } from "@/features/manager-activities/components/ActivityList";
 
 /** Manage Activities (UC-18). */
@@ -20,6 +21,7 @@ export default function ManageActivitiesPage() {
           </div>
         }
       />
+      <ManagerActivityTabs current="/manager/activities" />
       <ActivityList />
     </>
   );

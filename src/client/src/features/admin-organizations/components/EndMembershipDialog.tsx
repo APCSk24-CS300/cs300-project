@@ -67,7 +67,7 @@ export function EndMembershipDialog({ organizationId, member, onClose, onEnded }
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             {t("cancel")}
           </Button>
-          <Button type="submit" isLoading={pending} disabled={pending}>
+          <Button type="submit" variant="danger" isLoading={pending} disabled={pending}>
             {pending ? t("ending") : t("formLabel")}
           </Button>
         </div>

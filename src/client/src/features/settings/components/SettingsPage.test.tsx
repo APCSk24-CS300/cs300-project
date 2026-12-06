@@ -206,16 +206,17 @@ describe("SettingsPage: planned items (US5)", () => {
   it("lists them as unavailable, with nothing to focus (FR-021, FR-022)", async () => {
     const { container } = setup();
     const section = screen.getByRole("region", { name: "Planned" });
-    for (const name of ["Notifications", "Activity preferences", "AI Assistant history", "Active sessions"]) {
+    for (const name of ["Activity preferences", "AI Assistant history", "Active sessions"]) {
       expect(within(section).getByText(name).closest("li")).toHaveTextContent(/coming soon, unavailable/i);
     }
     expect(section.querySelectorAll("a, button, input, select, [tabindex]")).toHaveLength(0);
     await expectNoA11yViolations(container);
   });
 
-  it("offers a link to every section (FR-004)", () => {
+  it("offers a link to every section (FR-004)", async () => {
     setup();
+    await screen.findByRole("region", { name: "Notifications" });
     const links = within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#appearance", "#language", "#date-time", "#security", "#restore", "#planned"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["#appearance", "#language", "#date-time", "#notifications", "#security", "#restore", "#planned"]);
   });
 });

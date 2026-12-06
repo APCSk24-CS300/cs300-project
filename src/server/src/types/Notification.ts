@@ -63,6 +63,14 @@ export interface QueueNotificationInput {
 	targetId?: string | null;
 	type: string;
 	message: string;
+	/** False: create the notification but queue no email delivery (the recipient's preference). Default true. */
+	emailEnabled?: boolean;
+}
+
+export interface NotificationPreferenceStore {
+	get(userId: string): Promise<import('../helper/notificationPreferences.ts').NotificationPreferences>;
+	getMany(userIds: string[]): Promise<Map<string, import('../helper/notificationPreferences.ts').NotificationPreferences>>;
+	save(userId: string, preferences: import('../helper/notificationPreferences.ts').NotificationPreferences): Promise<void>;
 }
 
 export interface NotificationStore {

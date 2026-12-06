@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
 import { FormPageSkeleton } from "@/components/ui/skeletons/PageSkeletons";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationSettingsSection } from "@/features/notification-settings/NotificationSettingsSection";
+import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { usePreferences } from "../hooks/usePreferences";
 import type { Preferences } from "../preferences";
@@ -21,12 +23,16 @@ const SECTIONS = [
   { id: "appearance", label: "appearance" },
   { id: "language", label: "language" },
   { id: "date-time", label: "dateTime" },
+  { id: "notifications", label: "notifications" },
   { id: "security", label: "security" },
   { id: "restore", label: "restore" },
   { id: "planned", label: "planned" },
 ] as const;
 
 const CONFIRMATION_MS = 4000;
+
+/** Students and managers receive notifications; the administrator role has none. */
+const NOTIFICATION_ROLES = ["student", "manager"];
 
 /**
  * Personal Settings (specs/008-user-settings): preferences of this browser, applied as they are
@@ -45,6 +51,7 @@ export function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, [confirmation]);
 
+  const hasNotifications = user ? NOTIFICATION_ROLES.includes(user.role) : false;
   const confirm = (text: string) => setConfirmation({ text, at: Date.now() });
   const change = (patch: Partial<Preferences>, message: string) => {
     updatePreferences(patch);
@@ -71,7 +78,7 @@ export function SettingsPage() {
           className="mb-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:mb-0"
         >
           <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] lg:mx-0 lg:flex-col lg:overflow-visible lg:p-0">
-            {SECTIONS.map((section) => (
+            {SECTIONS.filter((section) => section.id !== "notifications" || hasNotifications).map((section) => (
               <li key={section.id} className="shrink-0">
                 <a
                   href={`#${section.id}`}
@@ -88,6 +95,9 @@ export function SettingsPage() {
           <AppearanceSection preferences={preferences} onChange={change} />
           <LanguageSection onChanged={confirm} />
           <DateTimeSection preferences={preferences} onChange={change} />
+          {hasNotifications ? (
+            <NotificationSettingsSection onResult={(result) => confirm(msg(result === "saved" ? "notificationSettings.saved" : "notificationSettings.saveFailed"))} />
+          ) : null}
           {user ? <SecuritySection user={user} /> : null}
           <RestoreSection onRestored={confirm} />
           <PlannedSection />

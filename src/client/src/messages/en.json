@@ -26,6 +26,7 @@
       "appearance": "Appearance",
       "dateTime": "Date and time",
       "language": "Language",
+      "notifications": "Notifications",
       "security": "Security",
       "restore": "Restore defaults",
       "planned": "Planned"
@@ -88,8 +89,6 @@
     "planned": {
       "description": "These are not available yet.",
       "unavailable": ", unavailable",
-      "notifications": "Notifications",
-      "notificationsDetail": "The kinds of notice for your role, in the app and by email.",
       "activityPreferences": "Activity preferences",
       "activityPreferencesDetail": "Categories and faculties you are interested in, and calendar export.",
       "assistantHistory": "AI Assistant history",
@@ -108,6 +107,7 @@
     "navigation": "Navigation",
     "portal": "{role} Portal",
     "demoData": "Demo data",
+    "unreadCount": "{count} unread notifications",
     "checkingSignIn": "Checking sign-in status",
     "logIn": "Log In",
     "primaryNav": "Primary",
@@ -253,6 +253,142 @@
     "student": "Student",
     "manager": "Manager",
     "administrator": "Administrator"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Activity and account updates",
+    "markAllAsRead": "Mark all as read",
+    "markAllRead": "Mark all read",
+    "preferences": "Notification preferences",
+    "filters": "Filter notifications",
+    "unreadOnly": "Unread only",
+    "unread": "Unread",
+    "loading": "Loading notifications",
+    "loadFailedTitle": "Notifications could not be loaded",
+    "loadMore": "Load more",
+    "loadMoreFailed": "More notifications could not be loaded. Please try again.",
+    "noneInCategory": "No notifications in this category yet.",
+    "bell": {
+      "label": "Notifications, {count} unread"
+    },
+    "tab": {
+      "all": "All",
+      "unread": "Unread",
+      "unreadCount": "Unread ({count})",
+      "registrations": "Registrations",
+      "reminders": "Reminders",
+      "announcements": "Announcements"
+    },
+    "group": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "age": {
+      "now": "Now",
+      "minutes": "{n}m",
+      "hours": "{n}h",
+      "days": "{n}d"
+    },
+    "kind": {
+      "confirmed": "Registration confirmed",
+      "cancelled": "Cancelled",
+      "reminder": "Reminder",
+      "update": "Update",
+      "system": "Announcement"
+    },
+    "headline": {
+      "confirmed": "Registration confirmed",
+      "cancelled": "Registration cancelled",
+      "reminder": "Activity starting soon",
+      "update": "Activity update",
+      "system": "Announcement"
+    },
+    "dropdown": {
+      "newCount": "{count} new",
+      "viewAll": "View all notifications",
+      "loadFailed": "Notifications could not be loaded."
+    },
+    "select": {
+      "title": "Select a notification",
+      "description": "Open a notification to view its status and related context."
+    },
+    "empty": {
+      "title": "You're all caught up",
+      "description": "New activity and account updates will appear here. Follow an activity to get reminders before it starts.",
+      "unreadTitle": "No unread notifications",
+      "unreadDescription": "You have read everything. New activity and account updates will appear here.",
+      "browse": "Browse activities"
+    },
+    "detail": {
+      "reason": "Reason",
+      "relatedActivity": "Related activity",
+      "viewActivity": "View activity",
+      "myRegistrations": "My Registrations",
+      "checking": "Checking related context…",
+      "unavailable": "Related context is no longer available.",
+      "checkFailed": "Related context could not be checked.",
+      "retry": "Retry",
+      "retryEmail": "Retry email delivery",
+      "markRead": "Mark as read"
+    },
+    "toast": {
+      "view": "View",
+      "details": "Details",
+      "open": "Open",
+      "dismiss": "Dismiss notification"
+    }
+  },
+  "notificationSettings": {
+    "title": "Notifications",
+    "description": "Choose which notifications you get, and where.",
+    "matrixCaption": "Notification types by channel",
+    "typeColumn": "Notification",
+    "channels": {
+      "inApp": "In-app",
+      "email": "Email",
+      "push": "Push"
+    },
+    "cellLabel": "{type}, {channel}",
+    "lockedHelp": "Important notifications are always shown in the app.",
+    "pushHelp": "Push notifications are not available yet. Your choices are saved for when they are.",
+    "types": {
+      "registration_result": {
+        "label": "Registration results",
+        "description": "Confirmed, cancelled or rejected registrations"
+      },
+      "activity_reminder": {
+        "label": "Activity reminders",
+        "description": "Reminders before activities you registered for"
+      },
+      "activity_change": {
+        "label": "Schedule or location changes",
+        "description": "Changes to activities you registered for or follow"
+      },
+      "activity_availability": {
+        "label": "Availability of followed activities",
+        "description": "Few places left or registration opened"
+      },
+      "activity_new": {
+        "label": "New activities in your interests",
+        "description": "Only for categories you picked"
+      },
+      "announcement": {
+        "label": "Announcements from the university",
+        "description": "News from the university and your organizers"
+      }
+    },
+    "markReadOnOpen": "Mark as read when I open a notification",
+    "markReadOnOpenHelp": "Turn this off to keep a notification unread until you mark it yourself.",
+    "reset": "Reset to defaults",
+    "resetTitle": "Reset notification settings?",
+    "resetBody": "Every notification choice goes back to its default. This cannot be undone.",
+    "resetConfirm": "Reset to defaults",
+    "loading": "Loading notification settings",
+    "loadFailed": "Your notification settings could not be loaded.",
+    "retry": "Retry",
+    "saved": "Saved",
+    "saveFailed": "Could not save. Your change was undone."
   },
   "nav": {
     "dashboard": "Dashboard",

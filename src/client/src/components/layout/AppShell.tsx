@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, ViewTransition, type ReactNode } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { CollapseIcon } from "@/components/icons/NavIcons";
+import { NotificationsProvider } from "@/features/notifications/NotificationsProvider";
 import { usePreferences } from "@/features/settings/hooks/usePreferences";
 import { updatePreferences } from "@/features/settings/store";
 import { RouteProgressBar } from "@/components/ui/progress/RouteProgressBar";
@@ -62,7 +63,11 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen]);
 
+  // Students and managers have notifications; the admin role has none, and nothing is loaded while a new password is pending.
+  const notificationsEnabled = hasNav && (user.role === "student" || user.role === "manager");
+
   return (
+    <NotificationsProvider enabled={notificationsEnabled}>
     <div className="flex min-h-screen flex-col bg-page">
       <RouteProgressBar />
       <a
@@ -153,5 +158,6 @@ export function AppShell({
       </div>
       <CompactFooter />
     </div>
+    </NotificationsProvider>
   );
 }

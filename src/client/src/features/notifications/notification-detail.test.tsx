@@ -26,7 +26,8 @@ describe('NotificationDetail', () => {
 	it('shows target context and a disabled retry after delivery exhaustion', async () => {
 		render(<NotificationDetail item={item} onChanged={vi.fn()} />);
 		await screen.findByText('Related context is no longer available.');
-		expect(screen.getByText('Related context: activity #ACT-1')).toBeTruthy();
+		expect(screen.getByText('Related activity')).toBeTruthy();
+		expect(screen.getByText('activity #ACT-1')).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Retry email delivery' })).toBeDisabled();
 	});
 
@@ -38,7 +39,7 @@ describe('NotificationDetail', () => {
 	it('links to context only after the server confirms it is available', async () => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValueOnce({ available: true, href: '/student/activities/ACT-1' });
 		render(<NotificationDetail item={item} onChanged={vi.fn()} />);
-		expect(await screen.findByRole('link', { name: 'Open related context' })).toHaveAttribute('href', '/student/activities/ACT-1');
+		expect(await screen.findByRole('link', { name: 'View activity' })).toHaveAttribute('href', '/student/activities/ACT-1');
 	});
 
 	it('allows retry while delivery is pending and hides retry once sent', async () => {
@@ -48,5 +49,25 @@ describe('NotificationDetail', () => {
 		expect(screen.getByRole('button', { name: 'Retry email delivery' })).not.toBeDisabled();
 		rerender(<NotificationDetail item={{ ...item, delivery: { ...item.delivery!, status: 'sent', sentAt: '2026-12-03T10:00:00+07:00' } }} onChanged={vi.fn()} />);
 		expect(screen.queryByRole('button', { name: 'Retry email delivery' })).toBeNull();
+	});
+});
+
+describe('NotificationDetail content', () => {
+	beforeEach(() => {
+		vi.mocked(notificationService.resolveTarget).mockResolvedValue({ available: false, href: null });
+	});
+
+	it('shows the reason in its own box and My Registrations for a student', async () => {
+		render(
+			<NotificationDetail
+				item={{ ...item, delivery: null, type: 'registration_cancelled', message: 'Your registration was cancelled. Reason: The activity is full.' }}
+				onChanged={vi.fn()}
+				registrationsHref="/student/registrations"
+			/>
+		);
+		expect(await screen.findByText('The activity is full.')).toBeTruthy();
+		expect(screen.getByText('Reason')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'My Registrations' })).toHaveAttribute('href', '/student/registrations');
+		expect(screen.getByRole('heading', { name: 'Registration cancelled' })).toBeTruthy();
 	});
 });

@@ -26,6 +26,7 @@
       "appearance": "Giao diện",
       "dateTime": "Ngày và giờ",
       "language": "Ngôn ngữ",
+      "notifications": "Thông báo",
       "security": "Bảo mật",
       "restore": "Khôi phục mặc định",
       "planned": "Dự kiến"
@@ -88,8 +89,6 @@
     "planned": {
       "description": "Các mục này chưa khả dụng.",
       "unavailable": ", chưa khả dụng",
-      "notifications": "Thông báo",
-      "notificationsDetail": "Các loại thông báo theo vai trò của bạn, trong ứng dụng và qua email.",
       "activityPreferences": "Sở thích hoạt động",
       "activityPreferencesDetail": "Danh mục, khoa bạn quan tâm và xuất lịch.",
       "assistantHistory": "Lịch sử trợ lý AI",
@@ -108,6 +107,7 @@
     "navigation": "Điều hướng",
     "portal": "Cổng {role}",
     "demoData": "Dữ liệu minh họa",
+    "unreadCount": "{count} thông báo chưa đọc",
     "checkingSignIn": "Đang kiểm tra trạng thái đăng nhập",
     "logIn": "Đăng nhập",
     "primaryNav": "Điều hướng chính",
@@ -253,6 +253,142 @@
     "student": "Sinh viên",
     "manager": "Quản lý",
     "administrator": "Quản trị viên"
+  },
+  "notifications": {
+    "title": "Thông báo",
+    "subtitle": "Cập nhật về hoạt động và tài khoản",
+    "markAllAsRead": "Đánh dấu tất cả đã đọc",
+    "markAllRead": "Đọc tất cả",
+    "preferences": "Tùy chọn thông báo",
+    "filters": "Lọc thông báo",
+    "unreadOnly": "Chỉ chưa đọc",
+    "unread": "Chưa đọc",
+    "loading": "Đang tải thông báo",
+    "loadFailedTitle": "Không thể tải thông báo",
+    "loadMore": "Xem thêm",
+    "loadMoreFailed": "Không thể tải thêm thông báo. Vui lòng thử lại.",
+    "noneInCategory": "Chưa có thông báo nào trong nhóm này.",
+    "bell": {
+      "label": "Thông báo, {count} chưa đọc"
+    },
+    "tab": {
+      "all": "Tất cả",
+      "unread": "Chưa đọc",
+      "unreadCount": "Chưa đọc ({count})",
+      "registrations": "Đăng ký",
+      "reminders": "Nhắc nhở",
+      "announcements": "Thông báo chung"
+    },
+    "group": {
+      "today": "Hôm nay",
+      "yesterday": "Hôm qua",
+      "earlier": "Trước đó"
+    },
+    "age": {
+      "now": "Vừa xong",
+      "minutes": "{n} phút",
+      "hours": "{n} giờ",
+      "days": "{n} ngày"
+    },
+    "kind": {
+      "confirmed": "Đã xác nhận",
+      "cancelled": "Đã hủy",
+      "reminder": "Nhắc nhở",
+      "update": "Cập nhật",
+      "system": "Thông báo"
+    },
+    "headline": {
+      "confirmed": "Đăng ký đã được xác nhận",
+      "cancelled": "Đăng ký đã bị hủy",
+      "reminder": "Hoạt động sắp bắt đầu",
+      "update": "Hoạt động có thay đổi",
+      "system": "Thông báo"
+    },
+    "dropdown": {
+      "newCount": "{count} mới",
+      "viewAll": "Xem tất cả thông báo",
+      "loadFailed": "Không thể tải thông báo."
+    },
+    "select": {
+      "title": "Chọn một thông báo",
+      "description": "Mở một thông báo để xem trạng thái và nội dung liên quan."
+    },
+    "empty": {
+      "title": "Bạn đã xem hết rồi",
+      "description": "Cập nhật về hoạt động và tài khoản sẽ xuất hiện ở đây. Hãy theo dõi một hoạt động để nhận nhắc nhở trước khi hoạt động bắt đầu.",
+      "unreadTitle": "Không có thông báo chưa đọc",
+      "unreadDescription": "Bạn đã đọc hết. Cập nhật mới về hoạt động và tài khoản sẽ xuất hiện ở đây.",
+      "browse": "Xem các hoạt động"
+    },
+    "detail": {
+      "reason": "Lý do",
+      "relatedActivity": "Hoạt động liên quan",
+      "viewActivity": "Xem hoạt động",
+      "myRegistrations": "Đăng ký của tôi",
+      "checking": "Đang kiểm tra nội dung liên quan…",
+      "unavailable": "Nội dung liên quan không còn khả dụng.",
+      "checkFailed": "Không thể kiểm tra nội dung liên quan.",
+      "retry": "Thử lại",
+      "retryEmail": "Gửi lại email",
+      "markRead": "Đánh dấu đã đọc"
+    },
+    "toast": {
+      "view": "Xem",
+      "details": "Chi tiết",
+      "open": "Mở",
+      "dismiss": "Đóng thông báo"
+    }
+  },
+  "notificationSettings": {
+    "title": "Thông báo",
+    "description": "Chọn thông báo bạn muốn nhận và nhận ở đâu.",
+    "matrixCaption": "Loại thông báo theo kênh nhận",
+    "typeColumn": "Thông báo",
+    "channels": {
+      "inApp": "Trong ứng dụng",
+      "email": "Email",
+      "push": "Đẩy"
+    },
+    "cellLabel": "{type}, {channel}",
+    "lockedHelp": "Các thông báo quan trọng luôn hiển thị trong ứng dụng.",
+    "pushHelp": "Thông báo đẩy chưa khả dụng. Lựa chọn của bạn vẫn được lưu để dùng khi có.",
+    "types": {
+      "registration_result": {
+        "label": "Kết quả đăng ký",
+        "description": "Đăng ký được xác nhận, bị hủy hoặc bị từ chối"
+      },
+      "activity_reminder": {
+        "label": "Nhắc nhở hoạt động",
+        "description": "Nhắc trước các hoạt động bạn đã đăng ký"
+      },
+      "activity_change": {
+        "label": "Thay đổi lịch hoặc địa điểm",
+        "description": "Thay đổi của hoạt động bạn đã đăng ký hoặc theo dõi"
+      },
+      "activity_availability": {
+        "label": "Tình trạng chỗ của hoạt động đang theo dõi",
+        "description": "Sắp hết chỗ hoặc đã mở đăng ký"
+      },
+      "activity_new": {
+        "label": "Hoạt động mới theo sở thích",
+        "description": "Chỉ với các nhóm bạn đã chọn"
+      },
+      "announcement": {
+        "label": "Thông báo từ nhà trường",
+        "description": "Tin từ nhà trường và ban tổ chức"
+      }
+    },
+    "markReadOnOpen": "Đánh dấu đã đọc khi tôi mở thông báo",
+    "markReadOnOpenHelp": "Tắt mục này để thông báo vẫn chưa đọc cho đến khi bạn tự đánh dấu.",
+    "reset": "Đặt lại mặc định",
+    "resetTitle": "Đặt lại cài đặt thông báo?",
+    "resetBody": "Mọi lựa chọn thông báo sẽ trở về mặc định. Không thể hoàn tác.",
+    "resetConfirm": "Đặt lại mặc định",
+    "loading": "Đang tải cài đặt thông báo",
+    "loadFailed": "Không thể tải cài đặt thông báo.",
+    "retry": "Thử lại",
+    "saved": "Đã lưu",
+    "saveFailed": "Không thể lưu. Thay đổi của bạn đã được hoàn tác."
   },
   "nav": {
     "dashboard": "Trang tổng quan",

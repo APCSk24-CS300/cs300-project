@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.10.0
+  version: 1.11.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -3956,6 +3956,49 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /notifications/preferences:
+    get:
+      tags:
+      - Notifications
+      summary: Get my notification preferences
+      operationId: getNotificationPreferences
+      description: Returns the caller's notification preferences. A user with no saved row gets the defaults. Locked cells (`inApp` of registration_result, activity_change and announcement) are always true.
+      responses:
+        '200':
+          description: Preferences retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferencesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - Notifications
+      summary: Change my notification preferences
+      operationId: updateNotificationPreferences
+      description: Partial update. Only the cells and fields sent change. Setting a locked cell to false is rejected with 400 LOCKED_PREFERENCE. The `inApp` and `email` cells decide whether a notification is created and whether an email delivery is queued; `push` is stored only, there is no push delivery yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferencesPatch'
+      responses:
+        '200':
+          description: Preferences saved. Returns the full object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferencesResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /notifications/unread-count:
     get:
       tags:
@@ -6526,6 +6569,70 @@ components:
           type: boolean
         data:
           $ref: '#/components/schemas/Notification'
+    NotificationPreferenceType:
+      type: string
+      enum:
+      - registration_result
+      - activity_reminder
+      - activity_change
+      - activity_availability
+      - activity_new
+      - announcement
+    NotificationChannelPreference:
+      type: object
+      required:
+      - inApp
+      - email
+      - push
+      properties:
+        inApp:
+          type: boolean
+        email:
+          type: boolean
+        push:
+          type: boolean
+    NotificationPreferences:
+      type: object
+      required:
+      - matrix
+      - markReadOnOpen
+      properties:
+        matrix:
+          type: object
+          description: One entry for every NotificationPreferenceType.
+          additionalProperties:
+            $ref: '#/components/schemas/NotificationChannelPreference'
+        markReadOnOpen:
+          type: boolean
+          description: Mark a notification as read when the user opens it. Default true.
+    NotificationPreferencesPatch:
+      type: object
+      minProperties: 1
+      properties:
+        matrix:
+          type: object
+          description: Keys are NotificationPreferenceType; each value holds only the channels to change.
+          additionalProperties:
+            type: object
+            properties:
+              inApp:
+                type: boolean
+              email:
+                type: boolean
+              push:
+                type: boolean
+        markReadOnOpen:
+          type: boolean
+    NotificationPreferencesResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NotificationPreferences'
     UnreadNotificationCountResponse:
       type: object
       required:

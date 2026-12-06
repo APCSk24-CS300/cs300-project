@@ -8,6 +8,7 @@ import { ChevronDownIcon, NavItemIcon } from "@/components/icons/NavIcons";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
+import { useNotifications } from "@/features/notifications/NotificationsProvider";
 
 type SideNavProps = {
   items: NavItem[];
@@ -147,6 +148,8 @@ export function SideNav({ items, currentPath, onNavigate, collapsed = false }: S
   const wrapperRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const [tip, setTip] = useState<string | null>(null);
+  const notifications = useNotifications();
+  const unread = notifications?.enabled ? notifications.unreadCount : 0;
   const tipHandlers = (id: string) => ({
     onMouseEnter: () => setTip(id),
     onMouseLeave: () => setTip((v) => (v === id ? null : v)),
@@ -243,7 +246,15 @@ export function SideNav({ items, currentPath, onNavigate, collapsed = false }: S
               )}
             >
               <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />
-              <span data-nav-label="" className={hideLabel}>{tRoot(item.label)}</span>
+              <span data-nav-label="" className={cn(hideLabel, item.id === "notifications" && unread > 0 && "flex-1")}>{tRoot(item.label)}</span>
+              {item.id === "notifications" && unread > 0 ? (
+                <>
+                  <span aria-hidden="true" className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold leading-none text-on-primary lg:group-data-[collapsed=true]/nav:absolute lg:group-data-[collapsed=true]/nav:right-1.5 lg:group-data-[collapsed=true]/nav:top-1.5 lg:group-data-[collapsed=true]/nav:size-2.5 lg:group-data-[collapsed=true]/nav:min-w-0 lg:group-data-[collapsed=true]/nav:p-0">
+                    <span className="lg:group-data-[collapsed=true]/nav:hidden">{unread > 99 ? "99+" : unread}</span>
+                  </span>
+                  <span className="sr-only">{t("unreadCount", { count: unread })}</span>
+                </>
+              ) : null}
               <LinkPending />
             </Link>
             {collapsed && tip === item.id ? <Flyout>{tRoot(item.label)}</Flyout> : null}

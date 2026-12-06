@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Logo } from "@/components/layout/Logo";
 import { AccountMenu, type AccountAvatarSize, type AccountMenuUser } from "@/components/layout/AccountMenu";
 import { MenuIcon } from "@/components/icons/MenuIcon";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 import type { ReactNode } from "react";
 import { ROLE_LABEL } from "@/libs/roles";
 
@@ -50,7 +51,10 @@ export function AppHeader({ user, homeHref, onLogout, logoutPending, demoMode = 
             </span>
           ) : null}
         </div>
-        <AccountMenu user={user} onLogout={onLogout} pending={logoutPending} renderAvatar={renderAvatar} />
+        <div className="flex items-center gap-2">
+          <NotificationBell />
+          <AccountMenu user={user} onLogout={onLogout} pending={logoutPending} renderAvatar={renderAvatar} />
+        </div>
       </div>
     </header>
   );

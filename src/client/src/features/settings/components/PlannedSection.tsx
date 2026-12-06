@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { PlannedList } from "./PlannedItem";
 import { SettingsSection } from "./SettingsSection";
 
-const PLANNED = ["notifications", "activityPreferences", "assistantHistory", "sessions"] as const;
+const PLANNED = ["activityPreferences", "assistantHistory", "sessions"] as const;
 
 export function PlannedSection() {
   const t = useTranslations("settings");

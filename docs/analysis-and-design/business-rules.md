@@ -73,18 +73,19 @@
 
 | ID | Business rule | Origin | Source |
 | --- | --- | --- | --- |
-| BR-PAR-01 | Only an Activity Manager authorized for an activity may record, import, correct, or confirm attendance and participation for that activity. | R | BR authorization constraints; UC-21 |
-| BR-PAR-02 | Attendance records must match a registration and an activity session belonging to the same activity. | E | BR `Attendance` semantic constraint; UC-21 |
-| BR-PAR-03 | Before attendance is recorded, the system must display **No information** rather than assuming the student was absent. | N | UC-21 Basic Flow step 2 |
-| BR-PAR-04 | Attendance imports must identify matched and unmatched student records, flag invalid/duplicate identifiers, and require manager review before committing changes. | N | UC-21 A3–A7 |
-| BR-PAR-05 | Managers may mark a participant as **Attended** or **Absent** manually, subject to authorization and valid activity state. | N | UC-21 A2/A8 |
-| BR-PAR-06 | Only verified participation may contribute to training scores; attendance alone must not automatically grant score credit before the applicable verification conditions are satisfied. | E | BR `Participation`/`TrainingScore`; UC-21/22; V Feature 6 |
-| BR-PAR-07 | An internal verified-participation record must be associated with a valid confirmed registration for the same student and activity. | R | BR participation constraint; UC-21/22 |
-| BR-PAR-08 | A participation correction must update the corresponding attendance/participation state and any affected training-score result consistently, with an audit trail. | N | UC-21 A10; UC-28; V NFR-REL-03/SEC-06 |
-| BR-PAR-09 | Students may view their participation history by semester and activity, including the verification status of each record; unverified records must not be described as verified. | N | UC-23 |
-| BR-PAR-10 | Attendance is recorded separately for each session, and students must meet the minimum attendance requirement to qualify for training scores.  |  |  |
-| BR-PAR-11 | Upon activity completion, the system must automatically generate a list of students who meet the minimum attendance requirement based on their attendance records. Activity Managers must review and verify the list before Participation records are created and training scores are awarded.  |  |  |
-| BR-PAR-12 | Activity Managers must complete participation verification and ensure verified Participation records are generated within five days after the activity completed.  |  |  |
+| BR-PAR-01 | Only an Activity Manager with live attendance authority in the activity's management scope may access UC-21 data and actions. The queue shows scoped Completed activities ordered by actual completion before pagination. | R | UC-21 |
+| BR-PAR-02 | Each Attendance List belongs to one configured session. Its attendees must have a Confirmed registration linked to that session and activity. Validate live scope and links on save. Apply the same rule to all scheduling types. | E | UC-21 |
+| BR-PAR-03 | A session without a saved list is Missing. A draft cannot change it. A saved list may contain zero attendees. Legacy attendance rows alone do not establish a saved list. | N | UC-21 |
+| BR-PAR-04 | CSV and XLSX uploads use student numbers for reviewed Create, Add, Remove and Replace. Show duplicate, invalid and inapplicable rows. Empty or invalid-only files cannot clear attendance. | N | UC-21 |
+| BR-PAR-05 | Record attendance only after Completed. Managers can edit attendee-only drafts and explicitly confirm destructive changes. Deleting an entire list is manual. Removing attendance preserves registration. | N | UC-21 |
+| BR-PAR-06 | Only successfully confirmed participation may authorize participation-derived training credit. Attendance saves leave official results and credit in force. | E | UC-21 |
+| BR-PAR-07 | Internal verified Participation belongs to a Confirmed registration for the same student and activity. UC-21 eligibility uses the configured minimum of distinct valid attended sessions. | R | UC-21 |
+| BR-PAR-08 | Post-verification attendance edits leave official results and credit in force until reconfirmation. Require a reason for destructive changes affecting verified results. Audit committed attendance deltas and result/credit reconciliation through shared AuditLog. | N | UC-21 |
+| BR-PAR-09 | Students may view their own history by semester and activity. Once a confirmed version exists, its official outcome and evidence govern student history until a newer result is confirmed. | N | UC-23 |
+| BR-PAR-10 | All configured sessions need a saved list, including valid empty lists, before a new result may be proposed or confirmed. Unavailable session or qualifying-registration evidence blocks generation. | N | UC-21 |
+| BR-PAR-11 | Explicit initial confirmation and reconfirmation publish an immutable version for new evidence and atomically reconcile Participation and credit. Preserve prior versions, independent authorized credit and approved adjustments. Retries and unchanged evidence create zero new versions and awards. | N | UC-21 |
+| BR-PAR-12 | Initial verification is due 120 elapsed hours after the actual Completed transition, inclusive. Allow and audit late initial confirmation. Reconfirmation creates no new deadline or notices. | N | UC-21 |
+| BR-PAR-13 | Export only the latest official version as PDF. Export stays available during Pending Reconfirmation, including after deletion of a saved list. | N | UC-21 |
 
 ### 2.5 Training scores, historical rules, and adjustments
 
@@ -151,9 +152,9 @@
 | BR-NOT-08 | Students on the Waiting List must receive notifications about waiting-list promotions. | R | V Feature 8; UC-13/17/19 |
 | BR-NOT-09 | Activity Managers must receive notifications when recognition requests or appeals are assigned to them. | N | UC-25/26/28 |
 | BR-NOT-10 | Activity Managers must receive notifications when assigned requests are updated, resubmitted, or withdrawn by students. | N | UC-27/28 |
-| BR-NOT-11 | Activity Managers must receive reminders about pending participation verification before the five-day deadline following activity completion. | N | Proposed Participation Record Deadline |
+| BR-NOT-11 | Send the responsible Manager a deduplicated reminder 24 hours before the initial UC-21 verification deadline while the obligation is open. | N | UC-17/21 |
 | BR-NOT-12 | Students must receive notifications when their recognition requests or appeals are submitted, approved, rejected, or require additional information. | N | UC-25/26/27/28 |
-| BR-NOT-13 | If an Activity Manager fails to complete participation verification within five days after an activity marked as Completed, the system must mark the verification as overdue and notify the responsible manager. |  |  |
+| BR-NOT-13 | Send the responsible Manager a deduplicated overdue notice strictly after the initial UC-21 deadline while the obligation is open. The first official confirmation ends the obligation. | N | UC-17/21 |
 
 ### 2.8 Calendar
 | BR-CAL-01 | Each selected session must be displayed according to its actual start and end times, including sessions spanning multiple days. Separate sessions must not be represented as one continuous event. |  |  |

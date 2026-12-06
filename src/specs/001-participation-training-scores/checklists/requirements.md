@@ -29,10 +29,18 @@
 - [x] Specification defines measurable outcomes for the confirmed behavior
 - [x] No implementation details leak into specification
 
+## Revised UC-21 requirements
+
+- [x] Completed-only scoped queue and three-level navigation trace to FR-001/003 and BR-PAR-01/02/05.
+- [x] Missing, draft, saved-empty and saved-nonempty states and manual/CSV/XLSX review trace to FR-002/003.
+- [x] Full-activity evidence gate, immutable version, separate overdue indicator and latest-only export trace to FR-004–008.
+- [x] Audit deltas, stale/retry handling, deadline equality and owner-gated duplicate-credit protection have testable outcomes.
+- [x] UC-23/24 official compatibility and the real PostgreSQL/browser acceptance sequence are documented. CHK028 remains open in the Plan review checklist.
+
 ## Notes
 
 - All 22 functional requirements have acceptance coverage across the six user stories. Confirmed scenarios include supported session associations and unavailable evidence, participation outcomes and integrity exceptions, existing independently authorized activity credit, legacy duplicates, the 120-hour boundary, and identical and conflicting occurrence-count rows.
 - Historical faculty authorization, attendance-correction authority, and semester-policy selection are resolved. The next-semester policy text is traceable to the Business Rules row with the incomplete identifier `BR-SCO-`.
-- Plan refinement adds designated-semester attribution for all internal activity credit, internal Appeal and external Recognition boundaries, participation invalidation and supplemental review, and report accuracy under existing report contracts. The spec records the Requests documentation and ownership dependencies as release gates. Specification quality remains 16/16; implementation gates are still pending.
-- Approved flexible-window evidence where unavailable, historical faculty data, legacy policy-field compatibility, shared award enforcement, the cancellation cutoff, and notification and localization integration remain dependencies or Plan work.
+- The revised design retains the designated scoring semester and shared internal Appeal identity. It requires explicit reconfirmation for post-verification result and credit changes. The Requests award-source dependency remains open.
+- Authoritative configured sessions and qualifying links, legacy policy compatibility, award enforcement, cancellation cutoff, notifications and locale remain integration dependencies.
 - The BR-SCO-08 and NFR-REL-03 wording discrepancy remains documented alongside UC-24's explicit source list. The post-Plan review clarifies FR-006 outcomes and effective duplicate-row confirmation without changing the 16/16 baseline. The reviewer-owned plan review records individual recommendations and the unresolved Requests award-source gate.

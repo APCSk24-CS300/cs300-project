@@ -1,9 +1,6 @@
 import { AttendanceResultView } from "@/features/manager-participation/AttendanceResultView";
-import { participationPreviewLanguage } from "@/features/participation-shared/locale";
+import { readAttendanceQuery, type AttendanceQuery } from "@/features/manager-participation/attendance-navigation";
 
-export default async function AttendanceResultPage({ searchParams }: {
-  searchParams: Promise<{ lang?: string | string[] }>;
-}) {
-  const language = await participationPreviewLanguage(searchParams);
-  return <AttendanceResultView language={language} />;
+export default async function AttendanceResultPage({ searchParams }: { searchParams: Promise<AttendanceQuery> }) {
+  return <AttendanceResultView navigation={readAttendanceQuery(await searchParams)} />;
 }

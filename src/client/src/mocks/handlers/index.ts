@@ -21,6 +21,7 @@ import { referenceHandlers } from "@/mocks/handlers/reference";
 import { registrationHandlers } from "@/mocks/handlers/registrations";
 
 import { function7AttendanceHandlers } from "@/mocks/handlers/function7-attendance";
+import { function7AttendanceListHandlers } from "@/mocks/handlers/function7-attendance-lists";
 import { function7VerificationHandlers } from "@/mocks/handlers/function7-verification";
 import { function7HistoryHandlers } from "@/mocks/handlers/function7-history";
 import { function7NonActivityHandlers } from "@/mocks/handlers/function7-non-activity";
@@ -43,6 +44,7 @@ export const handlers = [
   ...registrationHandlers,
   ...managerActivityHandlers,
   ...function7AttendanceHandlers,
+  ...function7AttendanceListHandlers,
   ...function7VerificationHandlers,
   ...function7HistoryHandlers,
   ...function7NonActivityHandlers,

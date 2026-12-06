@@ -15,7 +15,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification.
+         */
         post: operations["verifyActivityParticipation"];
         delete?: never;
         options?: never;
@@ -33,7 +36,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID.
+         */
         get: operations["getActivityVerificationReceipt"];
         put?: never;
         post?: never;
@@ -52,7 +58,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance.
+         */
         get: operations["exportActivityParticipation"];
         put?: never;
         post?: never;
@@ -269,7 +278,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID.
+         */
         get: operations["getAttendanceRoster"];
         put?: never;
         post?: never;
@@ -291,7 +303,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
         post: operations["createAttendancePreview"];
         delete?: never;
         options?: never;
@@ -308,15 +323,24 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-21, FR-002, FR-020. Creator-owned preview. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-020. Creator-owned preview.
+         */
         get: operations["getAttendancePreview"];
         put?: never;
         post?: never;
-        /** @description UC-21, FR-002, FR-019. Cancel without attendance writes. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-019. Cancel without attendance writes.
+         */
         delete: operations["cancelAttendancePreview"];
         options?: never;
         head?: never;
-        /** @description UC-21, FR-002, FR-019. Repair or exclude rows and advance revision. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-019. Repair or exclude rows and advance revision. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
         patch: operations["repairAttendancePreview"];
         trace?: never;
     };
@@ -331,7 +355,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
         post: operations["confirmAttendancePreview"];
         delete?: never;
         options?: never;
@@ -348,7 +375,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers. */
+        /**
+         * @deprecated
+         * @description UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers.
+         */
         get: operations["getParticipationReview"];
         put?: never;
         post?: never;
@@ -1935,6 +1965,213 @@ export interface paths {
          * @description Activities assigned to the calling manager (ActivityManage) with registration counts. Requires `registration.review` (UC-14 step 1).
          */
         get: operations["listManagedActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001/005/018/020. Requires attendance.record and authorized manager activity scope. Scoped Completed activities. Apply search and filters before pagination. Sort by actual completion ascending, then activity ID. Legacy rows without reliable completion follow known rows with null timing. */
+        get: operations["listCompletedAttendanceActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001/004/005/018/020. Requires attendance.record and authorized manager activity scope. Activity result summary and actual session cards in scheduled start time and session ID order. */
+        get: operations["getAttendanceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001–003/018/020. Requires attendance.record and authorized manager activity scope. Page registered candidates or saved attendees by student number and registration ID. Saved empty is distinct from missing. */
+        get: operations["getSessionAttendanceList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-001–003/018–020. Requires attendance.record and authorized manager activity scope. Stage a manual operation or parse a student-number CSV/XLSX upload before operation selection. */
+        post: operations["createAttendanceListPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}/delete-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Manually delete a saved list. If-Match binds the reviewed list. Reason is required if the deletion affects prior verification. */
+        post: operations["deleteSessionAttendanceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-002/018/020. Requires attendance.record and authorized manager activity scope. Read the owned draft and its requested input, delta or final-list page. */
+        get: operations["getAttendanceListPreview"];
+        put?: never;
+        post?: never;
+        /** @description UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Cancel the owned draft without business mutation. */
+        delete: operations["cancelAttendanceListPreview"];
+        options?: never;
+        head?: never;
+        /** @description UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Select a compatible operation, repair identifiers or explicitly exclude invalid rows. Recompute the whole proposal. */
+        patch: operations["updateAttendanceListPreview"];
+        trace?: never;
+    };
+    "/manager/attendance-result/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Save the entire reviewed list proposal under live scope and revision. Require explicit acknowledgement of Replace and destructive changes, and a reason if removals affect verified results. */
+        post: operations["saveAttendanceListPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-004–007/018–020. Requires attendance.record and authorized manager activity scope. A single strong ETag covers all actual sessions, saved-list revisions and members, participant and registration identities, qualifying associations, completion and threshold, latest official version, policy and award inputs across all pages. Identity changes with unchanged counts still change the ETag. */
+        get: operations["getActivityParticipationProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. List official versions newest first. Include empty versions. */
+        get: operations["listParticipationListVersions"];
+        put?: never;
+        /** @description UC-21, FR-004–007/017–020/022. Requires attendance.record and authorized manager activity scope. Under lock, a new request returns 428 without If-Match, 412 for a proposal ETag mismatch, and 409 if the ETag matches but a business prerequisite is unmet. Exact authorized replay returns its original committed result even if the latest version changed. */
+        post: operations["confirmParticipationListVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. Read the immutable version and its participant page within activity scope. */
+        get: operations["getParticipationListVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-007/018/020. Requires attendance.record and authorized manager activity scope. Page committed attendance deltas and version events newest first using audit ID as tie-breaker. */
+        get: operations["listAttendanceResultOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-008/018/021. Requires attendance.record and authorized manager activity scope. Export only the latest official version, including during Pending Reconfirmation. Return 409 INVALID_STATE until a version is available. */
+        get: operations["exportLatestParticipationList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3691,6 +3928,275 @@ export interface components {
             capacity: number | null;
             sessions: components["schemas"]["ActivitySession"][];
             announcements: components["schemas"]["ActivityAnnouncement"][];
+        };
+        /** @enum {string} */
+        UC21ResultState: "incomplete_attendance" | "pending_verification" | "verified" | "pending_reconfirmation";
+        /** @enum {string} */
+        UC21ListState: "missing" | "saved_empty" | "saved_nonempty";
+        UC21Progress: {
+            savedSessions: number;
+            totalSessions: number;
+        };
+        /**
+         * @description COMPLETION_UNAVAILABLE is used by revised Attendance & Result routes. Deprecated participation review and existing owned participation history retain COMPLETION_ANCHOR_UNAVAILABLE.
+         * @enum {string}
+         */
+        UC21EvidenceBlocker: "COMPLETION_UNAVAILABLE" | "NO_CONFIGURED_SESSIONS" | "REGISTRATION_EVIDENCE_UNAVAILABLE" | "INCOMPLETE_ATTENDANCE" | "INVALID_THRESHOLD" | "SCORING_CONFIGURATION_REQUIRED" | "AWARD_INTEGRATION_UNAVAILABLE" | "DATA_INTEGRITY_VIOLATION";
+        UC21ActivitySummary: {
+            activityId: string;
+            title: string;
+            categoryId: string | null;
+            organizationName: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            initialDeadlineAt: string | null;
+            initialOverdue: boolean;
+            resultState: components["schemas"]["UC21ResultState"];
+            progress: components["schemas"]["UC21Progress"];
+            latestVersion: number | null;
+        };
+        UC21SessionCard: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            /** @description Null when the qualifying roster is unavailable. */
+            registeredCount: number | null;
+            /** @description Null when the list is missing. Zero denotes a saved empty list. */
+            attendedCount: number | null;
+            listState: components["schemas"]["UC21ListState"];
+            registrationEvidenceAvailable: boolean;
+        };
+        UC21Queue: {
+            items: components["schemas"]["UC21ActivitySummary"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21Activity: {
+            activity: components["schemas"]["UC21ActivitySummary"];
+            sessions: components["schemas"]["UC21SessionCard"][];
+            blockers: components["schemas"]["UC21EvidenceBlocker"][];
+        };
+        UC21Student: {
+            registrationId: string;
+            studentNumber: string;
+            studentName: string;
+        };
+        UC21SessionStudent: {
+            student: components["schemas"]["UC21Student"];
+            inList: boolean;
+            registrationEligible: boolean;
+        };
+        UC21Session: {
+            activityId: string;
+            session: components["schemas"]["UC21SessionCard"];
+            items: components["schemas"]["UC21SessionStudent"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        /** @enum {string} */
+        UC21Operation: "create" | "add" | "remove" | "replace";
+        UC21ManualDraft: {
+            operation: components["schemas"]["UC21Operation"];
+            /** @description Confirmed registrations in this session. Repeated IDs are reported and skipped. Use an explicit empty array for an empty manual Create or Replace. */
+            registrationIds: string[];
+        };
+        UC21PreviewEdit: {
+            rowId: string;
+            studentNumber: string;
+        };
+        UC21PreviewUpdate: {
+            operation?: components["schemas"]["UC21Operation"];
+            repairs?: components["schemas"]["UC21PreviewEdit"][];
+            excludeRowIds?: string[];
+        };
+        UC21InputRow: {
+            /** @enum {string} */
+            kind: "input";
+            rowId: string;
+            rowNumber: number;
+            studentNumber: string | null;
+            /** @enum {string} */
+            disposition: "accepted" | "duplicate" | "invalid" | "already_present" | "no_match" | "excluded";
+            reasonCode: string | null;
+            student?: components["schemas"]["UC21Student"];
+        };
+        UC21ChangedRow: {
+            /** @enum {string} */
+            kind: "added" | "removed" | "final";
+            student: components["schemas"]["UC21Student"];
+        };
+        UC21PreviewSummary: {
+            submitted: number;
+            duplicatesSkipped: number;
+            invalid: number;
+            alreadyPresent: number;
+            nonmatching: number;
+            excluded: number;
+            added: number;
+            removed: number;
+            finalCount: number;
+        };
+        UC21Preview: {
+            /** Format: uuid */
+            previewId: string;
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            source: "manual" | "csv" | "xlsx";
+            /** @enum {string} */
+            state: "parsed" | "review" | "applied" | "cancelled" | "expired";
+            /** @enum {string|null} */
+            operation: "create" | "add" | "remove" | "replace" | null;
+            applicableOperations: components["schemas"]["UC21Operation"][];
+            /** Format: date-time */
+            expiresAt: string;
+            summary: components["schemas"]["UC21PreviewSummary"];
+            canSave: boolean;
+            requiresDestructiveAcknowledgement: boolean;
+            requiresReason: boolean;
+            /** @enum {string} */
+            view: "input" | "added" | "removed" | "final";
+            items: (components["schemas"]["UC21InputRow"] | components["schemas"]["UC21ChangedRow"])[];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21Confirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+            acknowledgeDestructive?: boolean;
+            reason?: string;
+        };
+        UC21DestructiveConfirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+            reason?: string;
+        };
+        UC21Cancelled: {
+            /** @enum {string} */
+            status: "cancelled";
+        };
+        UC21Receipt: {
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            operation: "create" | "add" | "remove" | "replace" | "delete";
+            unchanged: boolean;
+            listState: components["schemas"]["UC21ListState"];
+            listRevision: string;
+            added: number;
+            removed: number;
+            finalCount: number | null;
+            auditId: string | null;
+        };
+        UC21ProposalRow: {
+            student: components["schemas"]["UC21Student"];
+            /** @enum {string} */
+            difference: "added" | "removed" | "unchanged";
+            proposedAttendedCount: number | null;
+            confirmedAttendedCount: number | null;
+        };
+        UC21Proposal: {
+            activity: components["schemas"]["UC21ActivitySummary"];
+            hasProposal: boolean;
+            canConfirm: boolean;
+            blockers: components["schemas"]["UC21EvidenceBlocker"][];
+            participantCount: number | null;
+            addedCount: number | null;
+            removedCount: number | null;
+            unchangedCount: number | null;
+            items: components["schemas"]["UC21ProposalRow"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionConfirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+        };
+        UC21VersionSummary: {
+            version: number;
+            /** Format: date-time */
+            confirmedAt: string;
+            confirmedByUserId: string;
+            confirmedByName: string;
+            participantCount: number;
+            initialLate: boolean | null;
+        };
+        UC21Versions: {
+            items: components["schemas"]["UC21VersionSummary"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionParticipant: {
+            student: components["schemas"]["UC21Student"];
+            attendedSessionIds: string[];
+            attendedCount: number;
+        };
+        UC21VersionSession: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            registeredCount: number;
+            attendedCount: number;
+        };
+        UC21Version: {
+            activityId: string;
+            title: string;
+            /** Format: date-time */
+            completedAt: string;
+            /** Format: date-time */
+            initialDeadlineAt: string;
+            scoringSemesterId: string;
+            minimumAttendedSessions: number;
+            summary: components["schemas"]["UC21VersionSummary"];
+            sessions: components["schemas"]["UC21VersionSession"][];
+            items: components["schemas"]["UC21VersionParticipant"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionResult: {
+            activityId: string;
+            summary: components["schemas"]["UC21VersionSummary"];
+            previousVersion: number | null;
+            addedParticipants: number;
+            removedParticipants: number;
+            unchangedParticipants: number;
+            awardedCredits: number;
+            reactivatedCredits: number;
+            excludedDependentCredits: number;
+            retainedIndependentCredits: number;
+            auditId: string;
+        };
+        UC21AttendanceEvent: {
+            /** @enum {string} */
+            operation: "create" | "add" | "remove" | "replace" | "delete";
+            sessionId: string;
+            beforeState: components["schemas"]["UC21ListState"];
+            afterState: components["schemas"]["UC21ListState"];
+            beforeRevision: string;
+            afterRevision: string;
+            addedRegistrationIds: string[];
+            removedRegistrationIds: string[];
+        };
+        UC21ConfirmationEvent: {
+            version: number;
+            previousVersion: number | null;
+            awardedCredits: number;
+            reactivatedCredits: number;
+            excludedDependentCredits: number;
+            retainedIndependentCredits: number;
+        };
+        UC21OperationEvent: {
+            auditId: string;
+            actorUserId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            reason: string | null;
+            change: components["schemas"]["UC21AttendanceEvent"] | components["schemas"]["UC21ConfirmationEvent"];
+        };
+        UC21History: {
+            items: components["schemas"]["UC21OperationEvent"][];
+            pagination: components["schemas"]["Pagination"];
         };
     };
     responses: {
@@ -8510,6 +9016,640 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompletedAttendanceActivities: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                categoryId?: string;
+                resultState?: components["schemas"]["UC21ResultState"];
+                initialOverdue?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Queue"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Activity"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getSessionAttendanceList: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                view?: "attendees" | "registered";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Session"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21ManualDraft"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview created. */
+            201: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    /** @description Canonical scoped preview GET URI. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    deleteSessionAttendanceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21DestructiveConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Receipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelAttendanceListPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Cancelled"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    updateAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21PreviewUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    saveAttendanceListPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Receipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getActivityParticipationProposal: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Proposal"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listParticipationListVersions: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Versions"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmParticipationListVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21VersionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21VersionResult"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getParticipationListVersion: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Version"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listAttendanceResultOperations: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21History"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    exportLatestParticipationList: {
+        parameters: {
+            query?: {
+                language?: "vi" | "en";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    "Content-Disposition": string;
+                    "Content-Language": "vi" | "en";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
         };
     };
 }

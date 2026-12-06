@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.7.0
+  version: 1.8.1
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -89,6 +89,7 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: verifyActivityParticipation
+      deprecated: true
       description: UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification.
       x-implementation-status: planned
       security:
@@ -168,6 +169,7 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: getActivityVerificationReceipt
+      deprecated: true
       description: UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID.
       x-implementation-status: planned
       security:
@@ -238,6 +240,7 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: exportActivityParticipation
+      deprecated: true
       description: UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance.
       x-implementation-status: planned
       security:
@@ -1243,6 +1246,7 @@ paths:
           type: string
     get:
       operationId: getAttendanceRoster
+      deprecated: true
       description: UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID.
       tags:
         - Attendance & Result
@@ -1341,7 +1345,8 @@ paths:
           type: string
     post:
       operationId: createAttendancePreview
-      description: UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState.
+      deprecated: true
+      description: UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
       tags:
         - Attendance & Result
       security:
@@ -1435,6 +1440,7 @@ paths:
           type: string
     get:
       operationId: getAttendancePreview
+      deprecated: true
       description: UC-21, FR-002, FR-020. Creator-owned preview.
       tags:
         - Attendance & Result
@@ -1511,7 +1517,8 @@ paths:
           $ref: "#/components/responses/Function7Error503"
     patch:
       operationId: repairAttendancePreview
-      description: UC-21, FR-002, FR-019. Repair or exclude rows and advance revision.
+      deprecated: true
+      description: UC-21, FR-002, FR-019. Repair or exclude rows and advance revision. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
       tags:
         - Attendance & Result
       security:
@@ -1583,6 +1590,7 @@ paths:
           $ref: "#/components/responses/Function7Error503"
     delete:
       operationId: cancelAttendancePreview
+      deprecated: true
       description: UC-21, FR-002, FR-019. Cancel without attendance writes.
       tags:
         - Attendance & Result
@@ -1660,7 +1668,8 @@ paths:
           type: string
     post:
       operationId: confirmAttendancePreview
-      description: UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt.
+      deprecated: true
+      description: UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
       tags:
         - Attendance & Result
       security:
@@ -1735,6 +1744,7 @@ paths:
           type: string
     get:
       operationId: getParticipationReview
+      deprecated: true
       description: UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers.
       tags:
         - Attendance & Result
@@ -5262,6 +5272,761 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  # UC-21 revised Attendance & Result
+  /manager/attendance-result/activities:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: listCompletedAttendanceActivities
+      description: UC-21, FR-001/005/018/020. Requires attendance.record and authorized manager activity scope. Scoped Completed activities. Apply search and filters before pagination. Sort by actual completion ascending, then activity ID. Legacy rows without reliable completion follow known rows with null timing.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 150 }
+        - name: categoryId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1 }
+        - name: resultState
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/UC21ResultState" }
+        - name: initialOverdue
+          in: query
+          required: false
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Queue" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: getAttendanceActivity
+      description: UC-21, FR-001/004/005/018/020. Requires attendance.record and authorized manager activity scope. Activity result summary and actual session cards in scheduled start time and session ID order.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Activity" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/sessions/{sessionId}:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: getSessionAttendanceList
+      description: UC-21, FR-001–003/018/020. Requires attendance.record and authorized manager activity scope. Page registered candidates or saved attendees by student number and registration ID. Saved empty is distinct from missing.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[1-9][0-9]*$" }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 150 }
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [ attendees, registered ], default: attendees }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            ETag:
+              required: true
+              schema: { type: string, minLength: 1 }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Session" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/sessions/{sessionId}/previews:
+    post:
+      tags: [ Attendance & Result ]
+      operationId: createAttendanceListPreview
+      description: UC-21, FR-001–003/018–020. Requires attendance.record and authorized manager activity scope. Stage a manual operation or parse a student-number CSV/XLSX upload before operation selection.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[1-9][0-9]*$" }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [ input, added, removed, final ], default: input }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UC21ManualDraft" }
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ file ]
+              properties:
+                file: { type: string, format: binary }
+              description: One CSV or XLSX file with the studentNumber header. Normalized row and expanded workbook limits follow the existing bounded upload path.
+      responses:
+        "201":
+          description: Preview created.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            ETag:
+              required: true
+              schema: { type: string, minLength: 1 }
+            Location:
+              required: true
+              description: Canonical scoped preview GET URI.
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Preview" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/sessions/{sessionId}/delete-list:
+    post:
+      tags: [ Attendance & Result ]
+      operationId: deleteSessionAttendanceList
+      description: UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Manually delete a saved list. If-Match binds the reviewed list. Reason is required if the deletion affects prior verification.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[1-9][0-9]*$" }
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag of the reviewed resource. Wildcards are not accepted.
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UC21DestructiveConfirmation" }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Receipt" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/previews/{previewId}:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: getAttendanceListPreview
+      description: UC-21, FR-002/018/020. Requires attendance.record and authorized manager activity scope. Read the owned draft and its requested input, delta or final-list page.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: previewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [ input, added, removed, final ], default: input }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            ETag:
+              required: true
+              schema: { type: string, minLength: 1 }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Preview" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    patch:
+      tags: [ Attendance & Result ]
+      operationId: updateAttendanceListPreview
+      description: UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Select a compatible operation, repair identifiers or explicitly exclude invalid rows. Recompute the whole proposal.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: previewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag of the reviewed resource. Wildcards are not accepted.
+          schema: { type: string, minLength: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [ input, added, removed, final ], default: input }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UC21PreviewUpdate" }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            ETag:
+              required: true
+              schema: { type: string, minLength: 1 }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Preview" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    delete:
+      tags: [ Attendance & Result ]
+      operationId: cancelAttendanceListPreview
+      description: UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Cancel the owned draft without business mutation.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: previewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag of the reviewed resource. Wildcards are not accepted.
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Cancelled" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/previews/{previewId}/confirm:
+    post:
+      tags: [ Attendance & Result ]
+      operationId: saveAttendanceListPreview
+      description: UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Save the entire reviewed list proposal under live scope and revision. Require explicit acknowledgement of Replace and destructive changes, and a reason if removals affect verified results.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: previewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag of the reviewed resource. Wildcards are not accepted.
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UC21Confirmation" }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Receipt" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/proposal:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: getActivityParticipationProposal
+      description: UC-21, FR-004–007/018–020. Requires attendance.record and authorized manager activity scope. A single strong ETag covers all actual sessions, saved-list revisions and members, participant and registration identities, qualifying associations, completion and threshold, latest official version, policy and award inputs across all pages. Identity changes with unchanged counts still change the ETag.
+      x-implementation-status: planned
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            ETag:
+              required: true
+              schema: { type: string, minLength: 1 }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Proposal" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/versions:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: listParticipationListVersions
+      description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. List official versions newest first. Include empty versions.
+      x-implementation-status: planned
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Versions" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    post:
+      tags: [ Attendance & Result ]
+      operationId: confirmParticipationListVersion
+      description: UC-21, FR-004–007/017–020/022. Requires attendance.record and authorized manager activity scope. Under lock, a new request returns 428 without If-Match, 412 for a proposal ETag mismatch, and 409 if the ETag matches but a business prerequisite is unmet. Exact authorized replay returns its original committed result even if the latest version changed.
+      x-implementation-status: planned
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: If-Match
+          in: header
+          required: true
+          description: Strong ETag of the reviewed resource. Wildcards are not accepted.
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UC21VersionConfirmation" }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21VersionResult" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/versions/{version}:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: getParticipationListVersion
+      description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. Read the immutable version and its participant page within activity scope.
+      x-implementation-status: planned
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21Version" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/history:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: listAttendanceResultOperations
+      description: UC-21, FR-007/018/020. Requires attendance.record and authorized manager activity scope. Page committed attendance deltas and version events newest first using audit ID as tie-breaker.
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ success, data ]
+                properties:
+                  success: { type: boolean, enum: [ true ] }
+                  data: { $ref: "#/components/schemas/UC21History" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/attendance-result/activities/{activityId}/export:
+    get:
+      tags: [ Attendance & Result ]
+      operationId: exportLatestParticipationList
+      description: UC-21, FR-008/018/021. Requires attendance.record and authorized manager activity scope. Export only the latest official version, including during Pending Reconfirmation. Return 409 INVALID_STATE until a version is available.
+      x-implementation-status: planned
+      security:
+        - { bearerAuth: [] }
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: language
+          in: query
+          required: false
+          schema: { type: string, enum: [ vi, en ], default: vi }
+      responses:
+        "200":
+          description: Success.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, enum: [ no-store ] }
+            Content-Disposition:
+              required: true
+              schema: { type: string, minLength: 1 }
+            Content-Language:
+              required: true
+              schema: { type: string, enum: [ vi, en ] }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "405": { $ref: "#/components/responses/Function7Error405" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
 components:
   securitySchemes:
     bearerAuth:
@@ -9804,6 +10569,359 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActivityAnnouncement'
+    # UC-21 revised Attendance & Result
+    UC21ResultState: { type: string, enum: [ incomplete_attendance, pending_verification, verified, pending_reconfirmation ] }
+    UC21ListState: { type: string, enum: [ missing, saved_empty, saved_nonempty ] }
+    UC21Progress:
+      type: object
+      required: [ savedSessions, totalSessions ]
+      properties:
+        savedSessions: { type: integer, minimum: 0 }
+        totalSessions: { type: integer, minimum: 0 }
+    UC21EvidenceBlocker:
+      type: string
+      description: COMPLETION_UNAVAILABLE is used by revised Attendance & Result routes. Deprecated participation review and existing owned participation history retain COMPLETION_ANCHOR_UNAVAILABLE.
+      enum: [ COMPLETION_UNAVAILABLE, NO_CONFIGURED_SESSIONS, REGISTRATION_EVIDENCE_UNAVAILABLE, INCOMPLETE_ATTENDANCE, INVALID_THRESHOLD, SCORING_CONFIGURATION_REQUIRED, AWARD_INTEGRATION_UNAVAILABLE, DATA_INTEGRITY_VIOLATION ]
+    UC21ActivitySummary:
+      type: object
+      required: [ activityId, title, categoryId, organizationName, completedAt, initialDeadlineAt, initialOverdue, resultState, progress, latestVersion ]
+      properties:
+        activityId: { type: string, minLength: 1 }
+        title: { type: string }
+        categoryId: { type: string, minLength: 1, nullable: true }
+        organizationName: { type: string, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        initialDeadlineAt: { type: string, format: date-time, nullable: true }
+        initialOverdue: { type: boolean }
+        resultState: { $ref: "#/components/schemas/UC21ResultState" }
+        progress: { $ref: "#/components/schemas/UC21Progress" }
+        latestVersion: { type: integer, minimum: 1, nullable: true }
+    UC21SessionCard:
+      type: object
+      required: [ sessionId, startsAt, endsAt, location, registeredCount, attendedCount, listState, registrationEvidenceAvailable ]
+      properties:
+        sessionId: { type: string, pattern: "^[1-9][0-9]*$" }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string, nullable: true }
+        registeredCount: { type: integer, minimum: 0, nullable: true, description: Null when the qualifying roster is unavailable. }
+        attendedCount: { type: integer, minimum: 0, nullable: true, description: Null when the list is missing. Zero denotes a saved empty list. }
+        listState: { $ref: "#/components/schemas/UC21ListState" }
+        registrationEvidenceAvailable: { type: boolean }
+    UC21Queue:
+      type: object
+      required: [ items, pagination ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21ActivitySummary" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21Activity:
+      type: object
+      required: [ activity, sessions, blockers ]
+      properties:
+        activity: { $ref: "#/components/schemas/UC21ActivitySummary" }
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/UC21SessionCard" }
+        blockers:
+          type: array
+          items: { $ref: "#/components/schemas/UC21EvidenceBlocker" }
+    UC21Student:
+      type: object
+      required: [ registrationId, studentNumber, studentName ]
+      properties:
+        registrationId: { type: string, pattern: "^[1-9][0-9]*$" }
+        studentNumber: { type: string, minLength: 1 }
+        studentName: { type: string }
+    UC21SessionStudent:
+      type: object
+      required: [ student, inList, registrationEligible ]
+      properties:
+        student: { $ref: "#/components/schemas/UC21Student" }
+        inList: { type: boolean }
+        registrationEligible: { type: boolean }
+    UC21Session:
+      type: object
+      required: [ activityId, session, items, pagination ]
+      properties:
+        activityId: { type: string, minLength: 1 }
+        session: { $ref: "#/components/schemas/UC21SessionCard" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21SessionStudent" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21Operation: { type: string, enum: [ create, add, remove, replace ] }
+    UC21ManualDraft:
+      type: object
+      additionalProperties: false
+      required: [ operation, registrationIds ]
+      properties:
+        operation: { $ref: "#/components/schemas/UC21Operation" }
+        registrationIds:
+          type: array
+          items: { type: string, pattern: "^[1-9][0-9]*$" }
+          description: Confirmed registrations in this session. Repeated IDs are reported and skipped. Use an explicit empty array for an empty manual Create or Replace.
+    UC21PreviewEdit:
+      type: object
+      additionalProperties: false
+      required: [ rowId, studentNumber ]
+      properties:
+        rowId: { type: string, minLength: 1 }
+        studentNumber: { type: string, minLength: 1 }
+    UC21PreviewUpdate:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        operation: { $ref: "#/components/schemas/UC21Operation" }
+        repairs:
+          type: array
+          items: { $ref: "#/components/schemas/UC21PreviewEdit" }
+        excludeRowIds:
+          type: array
+          items: { type: string, minLength: 1 }
+          uniqueItems: true
+    UC21InputRow:
+      type: object
+      required: [ kind, rowId, rowNumber, studentNumber, disposition, reasonCode ]
+      properties:
+        kind: { type: string, enum: [ input ] }
+        rowId: { type: string, minLength: 1 }
+        rowNumber: { type: integer, minimum: 1 }
+        studentNumber: { type: string, nullable: true }
+        disposition: { type: string, enum: [ accepted, duplicate, invalid, already_present, no_match, excluded ] }
+        reasonCode: { type: string, nullable: true }
+        student: { $ref: "#/components/schemas/UC21Student" }
+    UC21ChangedRow:
+      type: object
+      required: [ kind, student ]
+      properties:
+        kind: { type: string, enum: [ added, removed, final ] }
+        student: { $ref: "#/components/schemas/UC21Student" }
+    UC21PreviewSummary:
+      type: object
+      required: [ submitted, duplicatesSkipped, invalid, alreadyPresent, nonmatching, excluded, added, removed, finalCount ]
+      properties:
+        submitted: { type: integer, minimum: 0 }
+        duplicatesSkipped: { type: integer, minimum: 0 }
+        invalid: { type: integer, minimum: 0 }
+        alreadyPresent: { type: integer, minimum: 0 }
+        nonmatching: { type: integer, minimum: 0 }
+        excluded: { type: integer, minimum: 0 }
+        added: { type: integer, minimum: 0 }
+        removed: { type: integer, minimum: 0 }
+        finalCount: { type: integer, minimum: 0 }
+    UC21Preview:
+      type: object
+      required: [ previewId, activityId, sessionId, source, state, operation, applicableOperations, expiresAt, summary, canSave, requiresDestructiveAcknowledgement, requiresReason, view, items, pagination ]
+      properties:
+        previewId: { type: string, format: uuid }
+        activityId: { type: string, minLength: 1 }
+        sessionId: { type: string, pattern: "^[1-9][0-9]*$" }
+        source: { type: string, enum: [ manual, csv, xlsx ] }
+        state: { type: string, enum: [ parsed, review, applied, cancelled, expired ] }
+        operation: { type: string, enum: [ create, add, remove, replace ], nullable: true }
+        applicableOperations:
+          type: array
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/UC21Operation" }
+        expiresAt: { type: string, format: date-time }
+        summary: { $ref: "#/components/schemas/UC21PreviewSummary" }
+        canSave: { type: boolean }
+        requiresDestructiveAcknowledgement: { type: boolean }
+        requiresReason: { type: boolean }
+        view: { type: string, enum: [ input, added, removed, final ] }
+        items:
+          type: array
+          items:
+            oneOf:
+              - { $ref: "#/components/schemas/UC21InputRow" }
+              - { $ref: "#/components/schemas/UC21ChangedRow" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21Confirmation:
+      type: object
+      additionalProperties: false
+      required: [ confirmed ]
+      properties:
+        confirmed: { type: boolean, enum: [ true ] }
+        acknowledgeDestructive: { type: boolean }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    UC21DestructiveConfirmation:
+      type: object
+      additionalProperties: false
+      required: [ confirmed ]
+      properties:
+        confirmed: { type: boolean, enum: [ true ] }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    UC21Cancelled:
+      type: object
+      required: [ status ]
+      properties:
+        status: { type: string, enum: [ cancelled ] }
+    UC21Receipt:
+      type: object
+      required: [ activityId, sessionId, operation, unchanged, listState, listRevision, added, removed, finalCount, auditId ]
+      properties:
+        activityId: { type: string, minLength: 1 }
+        sessionId: { type: string, pattern: "^[1-9][0-9]*$" }
+        operation: { type: string, enum: [ create, add, remove, replace, delete ] }
+        unchanged: { type: boolean }
+        listState: { $ref: "#/components/schemas/UC21ListState" }
+        listRevision: { type: string, minLength: 1 }
+        added: { type: integer, minimum: 0 }
+        removed: { type: integer, minimum: 0 }
+        finalCount: { type: integer, minimum: 0, nullable: true }
+        auditId: { type: string, pattern: "^[1-9][0-9]*$", nullable: true }
+    UC21ProposalRow:
+      type: object
+      required: [ student, difference, proposedAttendedCount, confirmedAttendedCount ]
+      properties:
+        student: { $ref: "#/components/schemas/UC21Student" }
+        difference: { type: string, enum: [ added, removed, unchanged ] }
+        proposedAttendedCount: { type: integer, minimum: 0, nullable: true }
+        confirmedAttendedCount: { type: integer, minimum: 0, nullable: true }
+    UC21Proposal:
+      type: object
+      required: [ activity, hasProposal, canConfirm, blockers, participantCount, addedCount, removedCount, unchangedCount, items, pagination ]
+      properties:
+        activity: { $ref: "#/components/schemas/UC21ActivitySummary" }
+        hasProposal: { type: boolean }
+        canConfirm: { type: boolean }
+        blockers:
+          type: array
+          items: { $ref: "#/components/schemas/UC21EvidenceBlocker" }
+        participantCount: { type: integer, minimum: 0, nullable: true }
+        addedCount: { type: integer, minimum: 0, nullable: true }
+        removedCount: { type: integer, minimum: 0, nullable: true }
+        unchangedCount: { type: integer, minimum: 0, nullable: true }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21ProposalRow" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21VersionConfirmation:
+      type: object
+      additionalProperties: false
+      required: [ confirmed ]
+      properties:
+        confirmed: { type: boolean, enum: [ true ] }
+    UC21VersionSummary:
+      type: object
+      required: [ version, confirmedAt, confirmedByUserId, confirmedByName, participantCount, initialLate ]
+      properties:
+        version: { type: integer, minimum: 1 }
+        confirmedAt: { type: string, format: date-time }
+        confirmedByUserId: { type: string, minLength: 1 }
+        confirmedByName: { type: string }
+        participantCount: { type: integer, minimum: 0 }
+        initialLate: { type: boolean, nullable: true }
+    UC21Versions:
+      type: object
+      required: [ items, pagination ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21VersionSummary" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21VersionParticipant:
+      type: object
+      required: [ student, attendedSessionIds, attendedCount ]
+      properties:
+        student: { $ref: "#/components/schemas/UC21Student" }
+        attendedSessionIds:
+          type: array
+          items: { type: string, pattern: "^[1-9][0-9]*$" }
+          uniqueItems: true
+        attendedCount: { type: integer, minimum: 0 }
+    UC21VersionSession:
+      type: object
+      required: [ sessionId, startsAt, endsAt, location, registeredCount, attendedCount ]
+      properties:
+        sessionId: { type: string, pattern: "^[1-9][0-9]*$" }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string, nullable: true }
+        registeredCount: { type: integer, minimum: 0 }
+        attendedCount: { type: integer, minimum: 0 }
+    UC21Version:
+      type: object
+      required: [ activityId, title, completedAt, initialDeadlineAt, scoringSemesterId, minimumAttendedSessions, summary, sessions, items, pagination ]
+      properties:
+        activityId: { type: string, minLength: 1 }
+        title: { type: string }
+        completedAt: { type: string, format: date-time }
+        initialDeadlineAt: { type: string, format: date-time }
+        scoringSemesterId: { type: string, pattern: "^[1-9][0-9]*$" }
+        minimumAttendedSessions: { type: integer, minimum: 1 }
+        summary: { $ref: "#/components/schemas/UC21VersionSummary" }
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/UC21VersionSession" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21VersionParticipant" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+    UC21VersionResult:
+      type: object
+      required: [ activityId, summary, previousVersion, addedParticipants, removedParticipants, unchangedParticipants, awardedCredits, reactivatedCredits, excludedDependentCredits, retainedIndependentCredits, auditId ]
+      properties:
+        activityId: { type: string, minLength: 1 }
+        summary: { $ref: "#/components/schemas/UC21VersionSummary" }
+        previousVersion: { type: integer, minimum: 1, nullable: true }
+        addedParticipants: { type: integer, minimum: 0 }
+        removedParticipants: { type: integer, minimum: 0 }
+        unchangedParticipants: { type: integer, minimum: 0 }
+        awardedCredits: { type: integer, minimum: 0 }
+        reactivatedCredits: { type: integer, minimum: 0 }
+        excludedDependentCredits: { type: integer, minimum: 0 }
+        retainedIndependentCredits: { type: integer, minimum: 0 }
+        auditId: { type: string, pattern: "^[1-9][0-9]*$" }
+    UC21AttendanceEvent:
+      type: object
+      required: [ operation, sessionId, beforeState, afterState, beforeRevision, afterRevision, addedRegistrationIds, removedRegistrationIds ]
+      properties:
+        operation: { type: string, enum: [ create, add, remove, replace, delete ] }
+        sessionId: { type: string, pattern: "^[1-9][0-9]*$" }
+        beforeState: { $ref: "#/components/schemas/UC21ListState" }
+        afterState: { $ref: "#/components/schemas/UC21ListState" }
+        beforeRevision: { type: string, minLength: 1 }
+        afterRevision: { type: string, minLength: 1 }
+        addedRegistrationIds:
+          type: array
+          items: { type: string, pattern: "^[1-9][0-9]*$" }
+        removedRegistrationIds:
+          type: array
+          items: { type: string, pattern: "^[1-9][0-9]*$" }
+    UC21ConfirmationEvent:
+      type: object
+      required: [ version, previousVersion, awardedCredits, reactivatedCredits, excludedDependentCredits, retainedIndependentCredits ]
+      properties:
+        version: { type: integer, minimum: 1 }
+        previousVersion: { type: integer, minimum: 1, nullable: true }
+        awardedCredits: { type: integer, minimum: 0 }
+        reactivatedCredits: { type: integer, minimum: 0 }
+        excludedDependentCredits: { type: integer, minimum: 0 }
+        retainedIndependentCredits: { type: integer, minimum: 0 }
+    UC21OperationEvent:
+      type: object
+      required: [ auditId, actorUserId, occurredAt, reason, change ]
+      properties:
+        auditId: { type: string, pattern: "^[1-9][0-9]*$" }
+        actorUserId: { type: string, minLength: 1 }
+        occurredAt: { type: string, format: date-time }
+        reason: { type: string, nullable: true }
+        change:
+          oneOf:
+            - { $ref: "#/components/schemas/UC21AttendanceEvent" }
+            - { $ref: "#/components/schemas/UC21ConfirmationEvent" }
+    UC21History:
+      type: object
+      required: [ items, pagination ]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UC21OperationEvent" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
   responses:
     Function7Error400:
       description: VALIDATION_FAILED or UNSUPPORTED_FILE.

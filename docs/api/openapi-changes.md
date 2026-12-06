@@ -4,7 +4,15 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.7.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.8.1). Published planned operations require implementation before callers enable them.
+
+## 1.8.1 - UC-21 Increment B1
+
+Clarifies revised `COMPLETION_UNAVAILABLE` and preserves legacy `COMPLETION_ANCHOR_UNAVAILABLE`. Defines whole-activity proposal ETags and 428/412/409 ordering before future implementation. Manual attendance drafts accept repeated identifiers for review and deduplication. B1 enables attendance list operations and retires deprecated attendance writers with scoped contract errors. Official participation confirmation remains planned.
+
+## 1.8.0 - UC-21 Attendance and Result Management
+
+Publishes the planned `/manager/attendance-result` namespace for the Completed queue, session list drafts, participation proposals and immutable official versions, history and latest-version PDF. CSV and XLSX use a student-number-only template. The 1.7 attendance and review operations remain documented with their existing schemas and are deprecated. Coordinate legacy writer shutdown when enabling the revised writers, remove the old application calls and keep any temporary legacy reads owner-scoped. UC-22/23/24 wire shapes stay compatible. No route enablement or migration is part of Phase A.
 
 ## 1.7.0 - Function 7 Increment 1
 

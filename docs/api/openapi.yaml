@@ -72,6 +72,8 @@ tags:
   description: Register for activities, waiting lists, cancellation and registration status (UC-10..UC-13); Activity Managers manage registrations of assigned activities (UC-14). Rule failures are 409 with a machine code in the error details (see API-GAP-REG-01).
 - name: AI Student Assistant
   description: Chat with the AI Student Assistant (UC-06). Implementation notes in openapi-changes.md API-GAP-AI-01.
+- name: Notifications
+  description: Receive, list and read activity notifications (UC-17).
 security:
 - bearerAuth: []
 paths:
@@ -3807,6 +3809,133 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: List notifications for the authenticated recipient
+      operationId: listNotifications
+      description: UC-17. Returns only notifications owned by the authenticated Student or Activity Manager.
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: unreadOnly
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Notification inbox retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/unread-count:
+    get:
+      tags:
+      - Notifications
+      summary: Get unread notification count
+      operationId: getUnreadNotificationCount
+      description: UC-17. Returns the unread count owned by the authenticated recipient.
+      responses:
+        '200':
+          description: Unread count retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadNotificationCountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/{notificationId}/read:
+    patch:
+      tags:
+      - Notifications
+      summary: Mark a notification as read
+      operationId: markNotificationRead
+      description: UC-17. Idempotently marks one owned notification as read.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification marked read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/{notificationId}/target:
+    get:
+      tags:
+      - Notifications
+      summary: Resolve an owned notification target
+      operationId: resolveNotificationTarget
+      description: UC-17. Returns a safe application path only when the authenticated Student or Activity Manager may open the target; stale or unauthorized targets return available false with no path.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Target resolution completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTargetResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/{notificationId}/delivery/retry:
+    post:
+      tags:
+      - Notifications
+      summary: Retry owned notification email delivery
+      operationId: retryNotificationEmailDelivery
+      description: UC-17. Retries an existing email delivery row; it never creates a duplicate notification or delivery row.
+      parameters:
+      - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Email delivery retry accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDeliveryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Delivery is already sent or has reached the retry limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -3814,6 +3943,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[1-9][0-9]*$'
+      description: Notification identifier.
     UserId:
       name: userId
       in: path
@@ -6161,6 +6298,169 @@ components:
               $ref: '#/components/schemas/ActivityAnnouncement'
             notifications:
               $ref: '#/components/schemas/NotificationOutcome'
+    NotificationDelivery:
+      type: object
+      required:
+      - deliveryId
+      - notificationId
+      - channel
+      - status
+      - attemptCount
+      - lastAttemptAt
+      properties:
+        deliveryId:
+          type: string
+        notificationId:
+          type: string
+        channel:
+          type: string
+          enum:
+          - email
+        status:
+          type: string
+          enum:
+          - pending
+          - retrying
+          - sent
+          - exhausted
+        attemptCount:
+          type: integer
+          minimum: 0
+          maximum: 3
+        lastError:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastAttemptAt:
+          type: string
+          format: date-time
+          nullable: true
+    Notification:
+      type: object
+      required:
+      - notificationId
+      - recipientUserId
+      - type
+      - message
+      - createdAt
+      - readAt
+      properties:
+        notificationId:
+          type: string
+        recipientUserId:
+          type: string
+        activityId:
+          type: string
+          nullable: true
+        announcementId:
+          type: string
+          nullable: true
+        appealId:
+          type: string
+          nullable: true
+        targetType:
+          type: string
+          nullable: true
+        targetId:
+          type: string
+          nullable: true
+        type:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        delivery:
+          allOf:
+          - $ref: '#/components/schemas/NotificationDelivery'
+          nullable: true
+    NotificationListResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - items
+          - pagination
+          - unreadCount
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            pagination:
+              $ref: '#/components/schemas/Pagination'
+            unreadCount:
+              type: integer
+              minimum: 0
+    NotificationResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/Notification'
+    UnreadNotificationCountResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - unreadCount
+          properties:
+            unreadCount:
+              type: integer
+              minimum: 0
+    NotificationTargetResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          required:
+          - available
+          - href
+          properties:
+            available:
+              type: boolean
+            href:
+              type: string
+              nullable: true
+    NotificationDeliveryResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NotificationDelivery'
     NotificationOutcomeResponse:
       type: object
       required:

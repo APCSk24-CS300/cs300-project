@@ -24,7 +24,7 @@ async function get(id: string, sub: string | null) {
 before(() => { console.error = () => {}; });
 beforeEach(() => {
 	world = ManagerWorld.default();
-	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: world.accessStore(), managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, quiet: true });
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: world.accessStore(), managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityDiscoveryStore: { list: async () => [] } as any, quiet: true });
 	server?.close();
 	server = app.listen(0);
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;

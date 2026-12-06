@@ -6,6 +6,21 @@
 >
 > The tracked contract is `docs/api/openapi.yaml` (version 1.3.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
 
+## API-GAP-UC17 — Notification inbox and delivery management
+
+| Field | Value |
+|---|---|
+| Feature | Notification Management |
+| Use case | UC-17 |
+| Status | accepted — applied in OpenAPI 1.7.0 |
+| Operations | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{notificationId}/read`, `POST /notifications/{notificationId}/delivery/retry` |
+| Authorization | Every operation is owner-scoped to the bearer subject; Student and Manager inboxes exclude other recipients |
+| Delivery semantics | Email is best-effort. Notification creation and in-app visibility remain independent of external email retries |
+
+### Convergence Addendum — Authorized target resolution and delivery audit
+
+OpenAPI 1.8.0 adds `GET /notifications/{notificationId}/target` for owner-only safe target resolution and `NotificationDelivery.lastAttemptAt` for delivery auditability. Notification routes authorize active Students and Activity Managers from the server-side role store; Administrators are excluded. Unavailable targets return `available: false` and `href: null` without target details.
+
 ## API-GAP-001 — Read active activity categories for interests
 
 | Field | Value |

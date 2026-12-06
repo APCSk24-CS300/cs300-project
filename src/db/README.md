@@ -113,6 +113,23 @@ It stops before changing anything if `"ImportSession"` does not exist, an activi
 
 `activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
 
+## Notification schema (UC-17)
+
+Migration `migrations/008_notification_management.sql` adds UC-17 inbox targeting and event deduplication:
+
+- `Notification.event_key` and a unique partial index on `(recipient_user_id, event_key)` prevent repeat or retry processing from creating duplicate recipient notifications.
+- `Notification.target_type` is restricted to activity, registration, waiting list, request, appeal, participation verification or announcement targets.
+- `Notification.target_id` identifies the authorized related status/context.
+- Recipient-created and recipient-unread indexes support paginated inbox reads.
+
+Run migrations in name order through `migrate.sh`; migration 008 must run after 007.
+
+Migration `migrations/009_notification_attempt_timestamp.sql` adds the latest
+email-attempt timestamp and a time-limited claim token to the delivery outbox.
+The claim fields let multiple worker instances safely process retries without
+sending the same attempt twice. Run migration 009 after 008 with the same
+`migrate.sh` workflow before deploying the notification delivery worker.
+
 ## Lookup table values
 
 The following tables list every lookup/reference row supplied by `seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.

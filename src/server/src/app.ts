@@ -154,6 +154,12 @@ import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryCont
 import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
 import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
 import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
+import type { NotificationStore } from './types/Notification.ts';
+import { NotificationRepository } from './repositories/NotificationRepository.ts';
+import { NotificationService } from './services/NotificationService.ts';
+import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { NotificationController } from './controllers/NotificationController.ts';
+import { createNotificationRoute } from './routes/NotificationRoute.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -183,6 +189,7 @@ export interface AppOptions {
 	managerReportStore?: ManagerReportStore,
 	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
 	activityDiscoveryStore?: ActivityDiscoveryStore,
+	notificationStore?: NotificationStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -267,6 +274,9 @@ export function createApp(options: AppOptions = {}) {
 	const managerReportController = new ManagerReportController(managerReportService);
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
+	const notificationController = new NotificationController(
+		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool), new ExternalEmailClient())
+	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
@@ -338,6 +348,7 @@ export function createApp(options: AppOptions = {}) {
 	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
 	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
 	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/notifications', createNotificationRoute(notificationController, identityStore));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

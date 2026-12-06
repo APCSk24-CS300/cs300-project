@@ -111,7 +111,9 @@ import { AttendanceService } from './services/AttendanceService.ts';
 import { ParticipationReviewService } from './services/ParticipationReviewService.ts';
 import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
 import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
-import { createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
+import { AttendanceListService } from './services/AttendanceListService.ts';
+import { AttendanceListController } from './controllers/AttendanceListController.ts';
+import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
 import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
 import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
@@ -195,9 +197,11 @@ export function createApp(options: AppOptions = {}) {
 	if (!options.quiet) app.use(morgan('dev'));
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
-	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits);
+	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
 	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
+	app.use('/api/v1/manager', createAttendanceListRoute(
+		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.

@@ -368,11 +368,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!before) return { kind: 'not_found' };
 			if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
 			if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
-			await client.query('UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1', [activityId, to]);
+			const transition = await client.query<{ transitioned_at: string }>(
+				`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
+				 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
+				[activityId, to]);
 			const after = (await this.load(client, activityId, actorUserId))!;
 			await writeAudit(client, {
 				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: actorScope ? { status: to, actorScope } : { status: to }
+				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...(actorScope ? { actorScope } : {}),
+					...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
 			});
 			return { kind: 'ok', activity: after, previous: before.status };
 		});

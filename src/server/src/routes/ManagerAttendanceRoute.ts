@@ -1,6 +1,7 @@
 import { json, Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import { fail } from '../helper/adminResponses.ts';
 import type { AdminAccess } from '../middleware/RequireAdminAccess.ts';
+import type { AttendanceListController } from '../controllers/AttendanceListController.ts';
 import type { ManagerAttendanceController } from '../controllers/ManagerAttendanceController.ts';
 
 export const privateFunction7Response: RequestHandler = (_req, res, next) => {
@@ -19,13 +20,33 @@ export function createManagerAttendanceRoute(controller: ManagerAttendanceContro
 	const router = Router();
 	const guard = access.permission('attendance.record');
 	router.all('/activities/:activityId/sessions/:sessionId/attendance', privateFunction7Response, access.method(['GET']), ...guard, controller.roster);
-	router.all('/activities/:activityId/sessions/:sessionId/attendance/previews', privateFunction7Response, access.method(['POST']), ...guard, parseJson, controller.create, badJson);
+	router.all('/activities/:activityId/sessions/:sessionId/attendance/previews', privateFunction7Response, access.method(['POST']), ...guard, controller.retireSessionWriter);
 	const handlePreview: RequestHandler = (req, res, next) => {
-		const handle = req.method === 'PATCH' ? controller.repair : req.method === 'DELETE' ? controller.cancel : controller.get;
+		const handle = req.method === 'PATCH' ? controller.retirePreviewWriter : req.method === 'DELETE' ? controller.cancel : controller.get;
 		return handle(req, res, next);
 	};
 	router.all('/attendance-previews/:previewId', privateFunction7Response, access.method(['GET', 'PATCH', 'DELETE']),
-		...guard, access.json(['PATCH']), parseJson, handlePreview, badJson);
-	router.all('/attendance-previews/:previewId/confirm', privateFunction7Response, access.method(['POST']), ...guard, access.json(['POST']), parseJson, controller.confirm, badJson);
+		...guard, handlePreview);
+	router.all('/attendance-previews/:previewId/confirm', privateFunction7Response, access.method(['POST']), ...guard, controller.retirePreviewWriter);
+	return router;
+}
+
+export function createAttendanceListRoute(controller: AttendanceListController, access: AdminAccess): Router {
+	const router = Router();
+	const guard = [privateFunction7Response, ...access.permission('attendance.record')];
+	const base = '/attendance-result';
+	const activity = base + '/activities/:activityId';
+	const session = activity + '/sessions/:sessionId';
+	const draft = base + '/previews/:previewId';
+	router.all(base + '/activities', access.method(['GET']), ...guard, controller.list);
+	router.all(activity, access.method(['GET']), ...guard, controller.detail);
+	router.all(activity + '/history', access.method(['GET']), ...guard, controller.history);
+	router.all(session, access.method(['GET']), ...guard, controller.session);
+	router.all(session + '/previews', access.method(['POST']), ...guard, parseJson, controller.create, badJson);
+	router.all(session + '/delete-list', access.method(['POST']), ...guard, access.json(['POST']), parseJson, controller.delete, badJson);
+	const handleDraft: RequestHandler = (req, res, next) =>
+		(req.method === 'PATCH' ? controller.update : req.method === 'DELETE' ? controller.cancel : controller.get)(req, res, next);
+	router.all(draft, access.method(['GET', 'PATCH', 'DELETE']), ...guard, access.json(['PATCH']), parseJson, handleDraft, badJson);
+	router.all(draft + '/confirm', access.method(['POST']), ...guard, access.json(['POST']), parseJson, controller.confirm, badJson);
 	return router;
 }

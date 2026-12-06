@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import busboy from 'busboy';
 
-export const ATTENDANCE_UPLOAD_FIELDS = { intent: (value: string) => value === 'record' || value === 'correct' };
+
 export const NON_ACTIVITY_UPLOAD_FIELDS = {
 	facultyId: (value: string) => /^[A-Za-z0-9_-]{1,64}$/.test(value),
 	semesterId: (value: string) => /^[1-9][0-9]{0,9}$/.test(value) && Number(value) <= 2147483647,

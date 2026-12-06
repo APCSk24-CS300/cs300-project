@@ -69,6 +69,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `009_function7_previews.sql` | extends the import resource discriminator and provisions student-owned read permissions |
 | `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
 | `011_function7_verification.sql` | adds nullable participation invalidation metadata |
+| `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 

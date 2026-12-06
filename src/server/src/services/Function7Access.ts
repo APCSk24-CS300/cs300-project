@@ -19,7 +19,7 @@ export function missing(): never {
 	throw new Function7Error(404, 'NOT_FOUND', 'The requested resource was not found');
 }
 
-async function requireActor(db: Queryable, actor: string, role: 'manager' | 'student', permissions: readonly string[], lock: boolean) {
+export async function requireActor(db: Queryable, actor: string, role: 'manager' | 'student', permissions: readonly string[], lock: boolean) {
 	const account = await db.query<{ is_active: boolean | null; must_change_password: boolean }>(
 		`SELECT is_active, must_change_password FROM "User" WHERE user_id = $1 ${lock ? 'FOR SHARE' : ''}`, [actor]);
 	if (!account.rows[0]) throw new Function7Error(401, 'UNAUTHENTICATED', 'Sign in to continue');

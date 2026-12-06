@@ -13,9 +13,9 @@ export interface PreviewRecord<Row, Context, Receipt> {
 }
 
 export class Function7PreviewRepository<Row, Context, Receipt> {
-	private readonly resource: 'attendance' | 'non-activity-scores';
+	private readonly resource: 'attendance' | 'attendance-list' | 'non-activity-scores';
 
-	constructor(resource: 'attendance' | 'non-activity-scores') {
+	constructor(resource: 'attendance' | 'attendance-list' | 'non-activity-scores') {
 		this.resource = resource;
 	}
 
@@ -34,10 +34,10 @@ export class Function7PreviewRepository<Row, Context, Receipt> {
 		return result.rows[0];
 	}
 
-	async repair(db: Queryable, id: string, rows: Row[], valid: number) {
+	async repair(db: Queryable, id: string, rows: Row[], valid: number, context?: Context) {
 		const result = await db.query<PreviewRecord<Row, Context, Receipt>>(
-			`UPDATE "ImportSession" SET rows = $2, valid_rows = $3, invalid_rows = total_rows - $3, version = version + 1
-				WHERE import_id = $1 RETURNING *`, [id, JSON.stringify(rows), valid]);
+			`UPDATE "ImportSession" SET rows = $2, impact = COALESCE($4::jsonb, impact), valid_rows = $3, invalid_rows = total_rows - $3, version = version + 1
+				WHERE import_id = $1 RETURNING *`, [id, JSON.stringify(rows), valid, context === undefined ? null : JSON.stringify(context)]);
 		return result.rows[0];
 	}
 

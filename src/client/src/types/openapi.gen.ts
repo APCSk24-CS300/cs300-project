@@ -1539,6 +1539,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my activity calendar
+         * @description Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["getMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export my activity calendar
+         * @description Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["exportMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registrations/me": {
         parameters: {
             query?: never;
@@ -3171,6 +3211,34 @@ export interface components {
             sessionIds?: string[];
             joinWaitlist?: boolean;
             acknowledgeConflicts?: boolean;
+        };
+        CalendarEntry: {
+            /** @description Stable identity derived from the registration/session or follow/activity schedule. */
+            id: string;
+            activityId: string;
+            activityTitle: string;
+            /** @enum {string} */
+            status: "Confirmed" | "Waitlisted" | "Followed";
+            /** @enum {string} */
+            entryType: "SelectedSession" | "ParticipationWindow";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            /** @enum {string|null} */
+            accessMode: "online" | "offline" | "hybrid" | null;
+            accessLink: string | null;
+            /** @description True only when this Confirmed entry overlaps another Confirmed entry. */
+            conflict: boolean;
+        };
+        CalendarView: {
+            /**
+             * @description IANA time zone used to display the calendar.
+             * @example Asia/Ho_Chi_Minh
+             */
+            timezone: string;
+            entries: components["schemas"]["CalendarEntry"][];
         };
         MyRegistration: {
             id: string;
@@ -7117,6 +7185,80 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar entries retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["CalendarView"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description iCalendar file generated. */
+            200: {
+                headers: {
+                    /** @description Download filename. */
+                    "Content-Disposition": string;
+                    /** @description Prevents caching of the personal calendar export. */
+                    "Cache-Control": string;
+                    /** @description Prevents MIME-type sniffing. */
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is unavailable or export generation failed; no partial file is returned. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listMyRegistrations: {

@@ -67,6 +67,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
 | `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
 | `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+| `009_calendar_participation_windows.sql` | table `RegistrationParticipationWindow` for confirmed registration-owned calendar intervals (spec 008, UC-15/UC-16; runs after 007) |
 
 Two files carry the number 008 (they were written on two branches). `migrate.sh` records each by its full name and applies them in
 name order, so both run. Do not rename either: a database that already recorded the old name would apply it again, and

@@ -38,7 +38,7 @@ describe("navigation", () => {
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
         "/manager/dashboard", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/registrations",
-        "/notifications", "/notifications",
+        "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
         "/settings", "/settings", "/settings",

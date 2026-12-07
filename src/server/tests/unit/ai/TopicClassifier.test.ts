@@ -80,3 +80,10 @@ test('a 429 on the main key is retried once with the backup key', async () => {
 	assert.equal((await c.classify('hi', { roles: ['student'] })).topic, 'activities');
 	assert.deepEqual(keys, ['k', 'b']);
 });
+
+test('an HTTP error names the provider\'s error code, not its message', async () => {
+	const ctx = { roles: ['student' as const] };
+	await assert.rejects(
+		new DecisionClassifier({ apiKey: 'k', model: 'm', fetchFn: stub(400, { error: { code: 'safety', message: 'Request blocked: hi' } }) }).classify('hi', ctx),
+		(err: Error) => err instanceof ClassifierError && err.message === 'Decisions API returned HTTP 400 [safety]');
+});

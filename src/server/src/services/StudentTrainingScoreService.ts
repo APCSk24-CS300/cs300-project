@@ -117,7 +117,13 @@ export function calculateStudentTrainingScores(
 	studentId: string, semesterId: string, criteria: readonly ScoreCriterion[], evidence: readonly ScoreEvidence[],
 ) {
 	const activityAwards = new Map<string, Set<string>>();
-	for (const { source, contributionId } of evidence) {
+	const adjustmentAwards = new Map<string, Set<string>>();
+	for (const { source, contributionId, appliedAdjustments } of evidence) {
+		if (!isExcluded(source)) for (const { adjustmentId } of appliedAdjustments) {
+			const awards = adjustmentAwards.get(adjustmentId) ?? new Set<string>();
+			awards.add(contributionId);
+			adjustmentAwards.set(adjustmentId, awards);
+		}
 		if (source.type !== 'activity_participation' || !source.activityId || source.participation === 'attendance_only') continue;
 		const awards = activityAwards.get(source.activityId) ?? new Set<string>();
 		awards.add(contributionId);
@@ -167,6 +173,7 @@ export function calculateStudentTrainingScores(
 		const ref = sourceRef(row);
 		const amount = hundredths(row.amount);
 		if (!ref || amount === null || !Number.isFinite(Date.parse(row.occurredAt)) ||
+			row.appliedAdjustments.some(({ adjustmentId }) => (adjustmentAwards.get(adjustmentId)?.size ?? 0) > 1) ||
 			(policy?.versionId && row.policyVersionId !== policy.versionId) ||
 			(fixedPoints !== null && !matchesEffectiveValue(row, amount, fixedPoints))) {
 			recordIssue(row, 'INVALID_AWARD_SOURCE', row.contributionId);

@@ -1,4 +1,5 @@
 import { http } from "msw";
+import { policyEvidenceHandlers } from "./function7-policy-evidence";
 import { z } from "zod";
 import { withAuth } from "@/mocks/handlers/guards";
 import { mockPage } from "@/mocks/handlers/function7-attendance";
@@ -211,6 +212,8 @@ function precondition(preview: Preview, request: Request) {
 }
 
 export const function7NonActivityHandlers = [
+  ...policyEvidenceHandlers((actor,faculty,semester) => scopeError(actor,faculty,semester) ?? undefined,
+    (semester,student,faculty) => (semester === "20261" ? currentMembership : verifiedMembership).get(student) === faculty),
   http.get(apiUrl(`${root}/faculties`), actor((_, ctx) =>
     ok({ items: assignments.has(ctx.user.id) ? [faculty] : [] }, 200, cache))),
   http.get(apiUrl(`${root}/semesters`), actor(({ request }, ctx) => {

@@ -19,9 +19,9 @@ export interface FacultyEvidenceRequest {
 /** The provider must hold its authorization facts through transaction commit. */
 export type FacultyEvidenceProvider = (db: PoolClient, request: FacultyEvidenceRequest) => Promise<FacultyEvidence | null>;
 
-export async function authorizeTrainingEvidenceFaculty(
+export async function trainingEvidenceFacultyMemberships(
 	db: PoolClient, request: FacultyEvidenceRequest, provider?: FacultyEvidenceProvider,
-): Promise<string> {
+) {
 	await requireActor(db, request.actor, 'manager', ['score.submit'], true);
 	const evidence = await provider?.(db, request);
 	if (!evidence?.revision.trim() || !evidence.currentSemesterId.trim()) {
@@ -35,12 +35,19 @@ export async function authorizeTrainingEvidenceFaculty(
 			[request.studentIds]);
 		memberships = new Map(result.rows.map(row => [row.user_id, row.faculty_id]));
 	}
+	return { memberships, fence: JSON.stringify([evidence.revision, evidence.currentSemesterId]) };
+}
+
+export async function authorizeTrainingEvidenceFaculty(
+	db: PoolClient, request: FacultyEvidenceRequest, provider?: FacultyEvidenceProvider,
+): Promise<string> {
+	const { memberships, fence } = await trainingEvidenceFacultyMemberships(db, request, provider);
 	for (const student of request.studentIds) {
 		const faculty = memberships.get(student);
 		if (!faculty) throw new Function7Error(503, 'FACULTY_EVIDENCE_UNAVAILABLE', 'Student faculty cannot be verified');
 		if (faculty !== request.facultyId) throw new Function7Error(403, 'FORBIDDEN', 'Student faculty is outside this scope');
 	}
-	return JSON.stringify([evidence.revision, evidence.currentSemesterId]);
+	return fence;
 }
 
 /** Isolated fixtures supply a controlled snapshot. Application composition supplies no default provider. */

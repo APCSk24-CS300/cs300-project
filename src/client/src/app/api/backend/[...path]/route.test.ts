@@ -62,6 +62,17 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     }
   });
 
+  it("forwards UC-22 confirmation preconditions and the original report key", async () => {
+    const draft = ["manager","training-score-evidence","previews","4f1c2a3b-0000-4000-8000-123456789abc","confirm"];
+    const result = await POST(request(draft.join("/"), {
+      method:"POST", body:"{}", headers:{ "If-Match":'"review:2"',"Idempotency-Key":"same-confirmation" },
+    }), ctx(...draft));
+    expect(result.status).toBe(200);
+    const forwarded = fetchMock.mock.lastCall![1].headers as Headers;
+    expect(forwarded.get("If-Match")).toBe('"review:2"');
+    expect(forwarded.get("Idempotency-Key")).toBe("same-confirmation");
+  });
+
   it("passes the user's bearer on unchanged and never swaps in the dev token", async () => {
     vi.stubEnv("ALLOW_DEV_BACKEND_TOKEN", "true");
     await GET(request("hub/services", { headers: { Authorization: "Bearer user-token" } }), ctx("hub", "services"));

@@ -3,7 +3,7 @@ import { parseCsv } from "@/mocks/utils/csv";
 type Parsed = { source: "csv" | "xlsx"; studentNumbers: string[] };
 type Rejected = { status: number; code: string };
 
-function boundedWorkbook(bytes: ArrayBuffer) {
+export function boundedMockWorkbook(bytes: ArrayBuffer) {
   const zip = new DataView(bytes);
   for (let end = zip.byteLength - 22; end >= Math.max(0, zip.byteLength - 65_557); end--) {
     if (zip.getUint32(end, true) !== 0x06054b50 || end + 22 + zip.getUint16(end + 20, true) !== zip.byteLength) continue;
@@ -39,7 +39,7 @@ export async function parseMockAttendanceFile(request: Request): Promise<Parsed 
       table = text.slice(0, 1024).includes("\0") ? null : parseCsv(text);
     } else {
       const bytes = await file.arrayBuffer();
-      if (!boundedWorkbook(bytes)) return unreadable;
+      if (!boundedMockWorkbook(bytes)) return unreadable;
       const { readSheet } = await import("read-excel-file/universal");
       const cells = await readSheet(new Uint8Array(bytes));
       table = cells.map(row => row.map(value => value === null ? "" : String(value).trim()));

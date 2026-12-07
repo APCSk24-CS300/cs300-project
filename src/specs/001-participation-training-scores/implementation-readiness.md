@@ -84,3 +84,7 @@ The evaluator has no existing route wiring. F2, G and H can consume its entry va
 ## F2a evidence foundation checkpoint
 
 T038 focused local cases passed. T039, T040 and T042 supply the additive persistence, controlled faculty consumer and normalized confirmation lifecycle. G can read current effective evidence with the authorized student and semester. T041 review preparation/repair, import and UC-22 transport/UI remain open. This increment keeps production policy binding, faculty authority, linked evidence insertion and managed rollout gated. Q08, Q10, Q12, Q13, CHK028 and INT-01/03/08 remain open.
+
+## F2b UC-22 checkpoint
+
+UC-22 manual, CSV/XLSX review, repair, exclusion and confirmation are wired through the canonical 1.11.0 operations and the existing evidence lifecycle. The bilingual page, current evidence, correction/revocation and receipts passed focused component and transport tests. Real isolated PostgreSQL HTTP acceptance used controlled providers. T036/T037/T041/T043-T046 are complete for local implementation, and the UC-22 portion of T005 is complete. T042 remains gated for the authoritative writer. Normal composition still requires owner faculty assignment and historical membership, approved policy/publication and approved managed evidence access. INT-01/03/08, Q08/Q10/Q12/Q13 and CHK028 remain open. G/H retain their independent scopes.

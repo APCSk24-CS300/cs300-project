@@ -48,7 +48,7 @@ export interface CurrentTrainingEvidence extends Omit<EvidenceIdentity, 'occurre
 
 export interface EvidenceReceipt {
 	reviewId: string;
-	rows: { rowId: string; recordId: string; revision: number; changed: boolean }[];
+	rows: { rowId: string; recordId: string; revision: number; changed: boolean; record: CurrentTrainingEvidence }[];
 }
 
 export interface StoredEvidenceReview {
@@ -56,6 +56,9 @@ export interface StoredEvidenceReview {
 	scope: EvidenceScope;
 	revision: number;
 	expired: boolean;
+	expiresAt: string;
+	cancelled: boolean;
+	prepared: unknown;
 	policyKey: string;
 	interpretationRevision: string;
 	fence: string;
@@ -111,13 +114,28 @@ export async function readTrainingEvidenceIdentity(db: Queryable, scope: Evidenc
 export async function lockTrainingEvidenceReview(db: Queryable, actor: string, reviewId: string) {
 	const { rows } = await db.query<StoredEvidenceReview>(`
 		SELECT review_id AS "reviewId", revision, expires_at <= clock_timestamp() AS expired,
+			expires_at AS "expiresAt", coalesce((reviewed_rows->0->>'cancelled')::boolean,false) AS cancelled,
+			reviewed_rows->0->'prepared' AS prepared,
 			policy_key AS "policyKey", interpretation_revision AS "interpretationRevision",
 			CASE WHEN activity_id IS NULL THEN jsonb_build_object('kind','faculty','facultyId',faculty_id,
 				'semesterId',semester_id::text) ELSE jsonb_build_object('kind','activity','activityId',activity_id,
 				'semesterId',semester_id::text) END AS scope,
-			authorization_fence AS fence, reviewed_rows AS rows,
+			authorization_fence AS fence, coalesce(reviewed_rows->0->'rows',reviewed_rows) AS rows,
 			request_fingerprint AS fingerprint, receipt
 		FROM "TrainingEvidenceReview" WHERE review_id = $1 AND actor_user_id = $2 FOR UPDATE
 	`, [reviewId, actor]);
 	return rows[0];
+}
+
+/** Current non-activity records, including revoked, for a previously authorized set of students. */
+export async function readTrainingEvidenceForStudents(db: Queryable, semesterId: string, studentIds: readonly string[]) {
+	if (!studentIds.length) return [];
+	const { rows } = await db.query<CurrentTrainingEvidence>(`
+		SELECT ${currentFields}
+		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
+		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
+		WHERE s.student_user_id = ANY($1::text[]) AND s.semester_id = $2 AND s.activity_id IS NULL
+		ORDER BY s.record_id
+	`, [studentIds, semesterId]);
+	return rows;
 }

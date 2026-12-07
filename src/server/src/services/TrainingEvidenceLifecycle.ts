@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import {
 	lockTrainingEvidenceReview, readTrainingEvidenceIdentity,
-	type CurrentTrainingEvidence, type EvidenceReceipt, type EvidenceReviewRow, type EvidenceScope, type ReviewedEvidenceRow,
+	type CurrentTrainingEvidence, type EvidenceReceipt, type EvidenceReviewRow, type EvidenceScope, type ReviewedEvidenceRow, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { Function7Error, missing } from './Function7Access.ts';
@@ -22,7 +22,7 @@ export interface RuleEvidenceWrite {
 	submissionRef: string;
 }
 
-interface EvidenceDependencies {
+export interface EvidenceDependencies {
 	faculty?: FacultyEvidenceProvider;
 	/** Owner boundary. There is no default writer or runtime grant. */
 	insertRuleEvidence?: (db: PoolClient, input: RuleEvidenceWrite) => Promise<string>;
@@ -98,6 +98,16 @@ function groupRows(rows: readonly ReviewedEvidenceRow[]) {
 	return [...grouped.values()];
 }
 
+type PreparedBuilder = (db: PoolClient, scope: EvidenceScope, policy: PolicyInterpretation, prior: unknown) =>
+	Promise<{ payload: unknown; rows: readonly EvidenceReviewRow[]; fence: string }>;
+
+type PreparedRequest =
+	| { operation: 'create'; scope: EvidenceScope; build: PreparedBuilder }
+	| { operation: 'get'; reviewId: string }
+	| { operation: 'repair'; reviewId: string; revision: number; build: PreparedBuilder }
+	| { operation: 'cancel'; reviewId: string; revision: number };
+
+
 export class TrainingEvidenceLifecycle {
 	private readonly pool: Pick<Pool, 'connect'>;
 	private readonly dependencies: EvidenceDependencies;
@@ -114,15 +124,59 @@ export class TrainingEvidenceLifecycle {
 			const fence = await this.authorize(db, actor, scope, rows);
 			const policy = await this.policy(db, scope.semesterId);
 			const reviewed = groupRows(rows.map(row => prepare(policy, row, scope)));
-			const reviewId = randomUUID();
-			await db.query(`INSERT INTO "TrainingEvidenceReview"
-				(review_id, actor_user_id, semester_id, faculty_id, activity_id, policy_key,
-				 interpretation_revision, expires_at, authorization_fence, reviewed_rows)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp() + interval '30 minutes',$8,$9)`,
-			[reviewId, actor, scope.semesterId, scope.kind === 'faculty' ? scope.facultyId : null,
-				scope.kind === 'activity' ? scope.activityId : null, policy.policyKey, policy.revision, fence, JSON.stringify(reviewed)]);
+			const reviewId = await this.insertPreview(db, actor, scope, policy, fence, reviewed);
 			return { reviewId, revision: 1, rows: reviewed };
 		});
+	}
+
+	/** Stores repairable inputs and the eligible normalized selection in the same review row. */
+	async preparedReview(actor: string, request: PreparedRequest): Promise<StoredEvidenceReview> {
+		return withTransaction(this.pool, async db => {
+			if (request.operation === 'create') {
+				await this.authorize(db, actor, request.scope, []);
+				const policy = await this.policy(db, request.scope.semesterId);
+				const result = await request.build(db, request.scope, policy, null);
+				const rows = groupRows(result.rows.map(row => prepare(policy, row, request.scope)));
+				const id = await this.insertPreview(db, actor, request.scope, policy, result.fence, [{ rows, prepared: result.payload }]);
+				return (await lockTrainingEvidenceReview(db, actor, id))!;
+			}
+			const review = await lockTrainingEvidenceReview(db, actor, request.reviewId);
+			if (!review?.prepared || review.scope.kind !== 'faculty') return missing();
+			const disclosed = (review.prepared as { items?: { before?: { studentNumber: string } }[] }).items ?? [];
+			const studentIds = request.operation === 'get'
+				? [...new Set(disclosed.flatMap(item => item.before ? [item.before.studentNumber] : []))].sort() : [];
+			await authorizeTrainingEvidenceFaculty(db, { actor, facultyId: review.scope.facultyId,
+				semesterId: review.scope.semesterId, studentIds }, this.dependencies.faculty);
+			if (request.operation === 'get') return review;
+			if (review.revision !== request.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
+			if (review.expired || review.cancelled || review.receipt) return conflict('The preview is closed');
+			if (request.operation === 'cancel') {
+				await db.query(`UPDATE "TrainingEvidenceReview" SET revision=revision+1,
+					reviewed_rows=jsonb_set(reviewed_rows,'{0,cancelled}','true') WHERE review_id=$1`, [review.reviewId]);
+			} else {
+				const policy = await this.policy(db, review.scope.semesterId);
+				if (policy.policyKey !== review.policyKey || policy.revision !== review.interpretationRevision) {
+					return conflict('The historical policy differs from the reviewed binding');
+				}
+				const result = await request.build(db, review.scope, policy, review.prepared);
+				const rows = groupRows(result.rows.map(row => prepare(policy, row, review.scope)));
+				await db.query(`UPDATE "TrainingEvidenceReview" SET revision=revision+1, authorization_fence=$2, reviewed_rows=$3
+					WHERE review_id=$1`, [review.reviewId, result.fence, JSON.stringify([{ rows, prepared: result.payload }])]);
+			}
+			return (await lockTrainingEvidenceReview(db, actor, review.reviewId))!;
+		});
+	}
+
+	private async insertPreview(db: PoolClient, actor: string, scope: EvidenceScope, policy: PolicyInterpretation,
+		fence: string, rows: unknown[]) {
+		const reviewId = randomUUID();
+		await db.query(`INSERT INTO "TrainingEvidenceReview"
+			(review_id, actor_user_id, semester_id, faculty_id, activity_id, policy_key,
+			 interpretation_revision, expires_at, authorization_fence, reviewed_rows)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,clock_timestamp()+interval '30 minutes',$8,$9)`,
+		[reviewId, actor, scope.semesterId, scope.kind === 'faculty' ? scope.facultyId : null,
+			scope.kind === 'activity' ? scope.activityId : null, policy.policyKey, policy.revision, fence, JSON.stringify(rows)]);
+		return reviewId;
 	}
 
 	async confirm(actor: string, command: ConfirmEvidenceReview): Promise<EvidenceReceipt> {
@@ -150,7 +204,8 @@ export class TrainingEvidenceLifecycle {
 				if (replay.fingerprint !== fingerprint) return conflict('The confirmation key belongs to another request');
 				return replay.receipt;
 			}
-			if (review.receipt || review.expired || review.revision !== command.revision || fence !== review.fence) {
+			if (review.revision !== command.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
+			if (review.receipt || review.expired || review.cancelled || fence !== review.fence) {
 				return conflict('Re-review the evidence against its current revision and authority');
 			}
 			if (selected.some(item => item.row.operation !== 'confirm') && command.acknowledgeChanges !== true) {
@@ -228,7 +283,7 @@ export class TrainingEvidenceLifecycle {
 				(row.expectedRevision > 0 && current.revision !== row.expectedRevision)) {
 				return conflict('Evidence differs from the reviewed revision or stable identity');
 			}
-			if (same) return { rowId: row.rowId, recordId, revision: current.revision, changed: false };
+			if (same) return { rowId: row.rowId, recordId, revision: current.revision, changed: false, record: current };
 		}
 		const previousRevision = current?.revision ?? null;
 		const revision = (previousRevision ?? 0) + 1;
@@ -257,6 +312,10 @@ export class TrainingEvidenceLifecycle {
 		[recordId, revision, previousRevision, policy.policyKey, ruleKey, evidenceId, status, entry === null ? null : JSON.stringify(entry),
 			points, row.operation, reason, actor, reviewId, row.inputRows, auditId]);
 		if (current) await db.query('UPDATE "TrainingEvidenceState" SET current_revision=$2 WHERE record_id=$1', [recordId, revision]);
-		return { rowId: row.rowId, recordId, revision, changed: true };
+		return { rowId: row.rowId, recordId, revision, changed: true, record: {
+			recordId, studentId: row.studentId, group: row.group, occurrenceRef: row.occurrenceRef ?? null,
+			semesterId: scope.semesterId, activityId, policyKey: policy.policyKey, interpretationRevision: policy.revision,
+			revision, status, entry, ruleKey, points, evidenceId,
+		} };
 	}
 }

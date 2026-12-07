@@ -3,36 +3,41 @@ import type { components } from "@/types/openapi.gen";
 
 type Schema = components["schemas"];
 type Envelope<T> = { data: T };
-export type CountScope = Pick<Schema["CountProposal"], "facultyId" | "semesterId">;
+export type Scope = Extract<Schema["F7PolicyEvidenceScope"], { kind: "non_activity" }>;
+export type EvidenceInput = Schema["F7PolicyEvidenceInput"];
+export type EvidenceValue = Schema["F7PolicyEvidenceValue"];
+export type EvidenceRecord = Schema["F7PolicyEvidenceRecord"];
+export type EvidenceGroup = Schema["F7PolicyEvidenceOptions"]["groups"][number];
+export type EvidenceReceipt = Schema["F7PolicyEvidenceReceipt"];
 
-const path = "/manager/non-activity-scores";
-const previewPath = (id: string) => `/manager/non-activity-score-previews/${encodeURIComponent(id)}`;
+const base = "/manager/training-score-evidence";
+const references = "/manager/non-activity-scores";
+const path = (id: string) => base + "/previews/" + encodeURIComponent(id);
 const get = async <T,>(url: string) => unwrap(await api.get<Envelope<T>>(url));
 const match = (etag: string) => ({ "If-Match": etag });
 
-async function readPreview(url: string, method: string, body?: unknown, revision?: string) {
-  const response = await api.request<Envelope<Schema["CountPreview"]>>(url, method, {
-    body, headers: revision ? match(revision) : undefined,
+async function preview(url: string, method: string, body?: unknown, etag?: string) {
+  const response = await api.request<Envelope<Schema["F7PolicyEvidencePreview"]>>(url, method, {
+    body, headers: etag ? match(etag) : undefined,
   });
-  const etag = response.headers.get("ETag");
-  if (!etag) throw new Error("Preview revision is unavailable");
-  return { data: unwrap(response.data), etag };
+  const revision = response.headers.get("ETag");
+  if (!revision) throw new Error("Preview revision is unavailable");
+  return { data: unwrap(response.data), etag: revision };
 }
 
-export type CountReview = Awaited<ReturnType<typeof readPreview>>;
+export type EvidenceReview = Awaited<ReturnType<typeof preview>>;
 
 export const nonActivityScoreApi = {
-  faculties: () => get<{ items: Schema["Function7FacultyRef"][] }>(`${path}/faculties`),
-  semesters: (facultyId: string) =>
-    get<{ items: Schema["Function7SemesterRef"][] }>(`${path}/semesters?${new URLSearchParams({ facultyId })}`),
-  criteria: (scope: CountScope) =>
-    get<{ items: Schema["PolicyChoice"][]; pagination: Schema["Pagination"] }>(
-      `${path}/criteria?${new URLSearchParams({ ...scope, limit: "100" })}`,
-    ),
-  create: (body: Schema["CountProposal"] | FormData) => readPreview(`${path}/previews`, "POST", body),
-  get: (id: string, page = 1) => readPreview(`${previewPath(id)}?page=${page}`, "GET"),
-  repair: (id: string, etag: string, body: Schema["CountRepair"]) => readPreview(previewPath(id), "PATCH", body, etag),
-  cancel: (id: string, etag: string) => api.delete(previewPath(id), { headers: match(etag) }),
-  confirm: async (id: string, etag: string, body: Schema["ConfirmCountPreview"]) =>
-    unwrap(await api.post<Envelope<Schema["CountReceipt"]>>(`${previewPath(id)}/confirm`, body, { headers: match(etag) })),
+  faculties: () => get<{ items: Schema["Function7FacultyRef"][] }>(references + "/faculties"),
+  semesters: (facultyId: string) => get<{ items: Schema["Function7SemesterRef"][] }>(
+    references + "/semesters?" + new URLSearchParams({ facultyId })),
+  options: (scope: Scope) => get<Schema["F7PolicyEvidenceOptions"]>(base + "/options?" + new URLSearchParams(scope)),
+  records: (scope: Scope, page: number) => get<{ items: EvidenceRecord[]; pagination: Schema["Pagination"] }>(
+    base + "/records?" + new URLSearchParams({ ...scope, page: String(page) })),
+  create: (body: { scope: Scope; rows: EvidenceInput[] } | FormData) => preview(base + "/previews", "POST", body),
+  get: (id: string) => preview(path(id),"GET"),
+  repair: (id: string, etag: string, body: Schema["F7PolicyEvidenceRepair"]) => preview(path(id),"PATCH",body,etag),
+  cancel: (id: string, etag: string) => api.delete(path(id),{ headers:match(etag) }),
+  confirm: async (id: string, etag: string, key: string, body: Schema["F7PolicyEvidenceConfirm"]) =>
+    unwrap(await api.post<Envelope<EvidenceReceipt>>(path(id)+"/confirm",body,{ headers:{ ...match(etag),"Idempotency-Key":key } })),
 };

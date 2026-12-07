@@ -10,7 +10,7 @@ import type { NavItem } from "@/libs/navigation";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
 import { participationDevelopmentLanguage, participationLocale } from "@/features/participation-shared/locale";
 import { historyMessages } from "@/features/student-participation/messages";
-import { countMessages } from "@/features/non-activity-scores/messages";
+import { evidenceMessages } from "@/features/non-activity-scores/messages";
 import { scoreMessages } from "@/features/student-training-scores/messages";
 
 type SideNavProps = {
@@ -106,7 +106,7 @@ export function SideNav({ items, currentPath, onNavigate }: SideNavProps) {
         };
         const icon = <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />;
         const messages = item.ucId === "UC-23" ? historyMessages
-          : item.ucId === "UC-22" ? countMessages
+          : item.ucId === "UC-22" ? evidenceMessages
           : item.ucId === "UC-24" ? scoreMessages : undefined;
         const link = <Link {...linkProps}>
           {icon}

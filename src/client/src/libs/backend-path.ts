@@ -52,6 +52,9 @@ const EXACT = new Set([
   "manager/faculties",
   "manager/categories",
   "manager/attendance-result/activities",
+  "manager/training-score-evidence/options",
+  "manager/training-score-evidence/records",
+  "manager/training-score-evidence/previews",
   "manager/semesters",
   "manager/reports/activities",
   "manager/reports/registrations",
@@ -98,6 +101,7 @@ export function isAllowedBackendPath(path: string): boolean {
     return false;
   }
   if (EXACT.has(path)) return true;
+  if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(segments[3] ?? "")) return false;

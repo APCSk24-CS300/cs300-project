@@ -11,387 +11,286 @@ import { FormField } from "@/components/ui/FormField";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { Select, type SelectOption } from "@/components/ui/Select";
 import { TextInput } from "@/components/ui/TextInput";
-import { ParticipationPager } from "@/features/manager-participation/ParticipationPager";
-import { participationInstant, participationLocale, type ParticipationLocale } from "@/features/participation-shared/locale";
+import { participationLocale } from "@/features/participation-shared/locale";
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
-import type { components } from "@/types/openapi.gen";
-import { countMessages } from "./messages";
-import { nonActivityScoreApi as api, type CountReview } from "./non-activity-score-api";
+import { evidenceMessages } from "./messages";
+import { nonActivityScoreApi as api, type EvidenceGroup, type EvidenceInput, type EvidenceReceipt,
+  type EvidenceRecord, type EvidenceReview, type EvidenceValue, type Scope } from "./non-activity-score-api";
 
-type Schema = components["schemas"];
-type Row = Schema["CountPreviewRow"];
-type Messages = (typeof countMessages)[ParticipationLocale];
-type Entry = { key: number; studentNumber: string; count: string };
-type Edit = Omit<Entry, "key"> & { rowId: string; criterionId: string };
-const emptyEntry = (key: number): Entry => ({ key, studentNumber: "", count: "" });
-const selectable = (row: Row) => ["ready", "unchanged", "duplicate_group"].includes(row.disposition);
+type Copy = (typeof evidenceMessages)[keyof typeof evidenceMessages];
+type Row = EvidenceReview["data"]["items"][number];
+type Entry = {
+  studentNumber: string; groupKey: string; occurrenceRef: string; choice: string; points: string;
+  status: "" | Extract<EvidenceValue,{ kind:"status" }>["status"];
+  action: EvidenceInput["action"]; recordId?: string; expectedRevision?: number; reason: string;
+};
+const emptyEntry: Entry = { studentNumber:"",groupKey:"",occurrenceRef:"",choice:"",points:"",status:"",action:"record",reason:"" };
+const selectable = (row: Row) => row.disposition === "ready" || row.disposition === "unchanged";
 
-function labelError(code: string, messages: Messages) {
-  const message = Object.hasOwn(messages, code) ? messages[code as keyof Messages] : undefined;
-  return typeof message === "string" ? message : messages.error;
+function message(code: string, m: Copy) {
+  const messages: Record<string,string> = {
+    FACULTY_EVIDENCE_UNAVAILABLE:m.authority, SCORING_CONFIGURATION_REQUIRED:m.configuration, EVIDENCE_WRITER_UNAVAILABLE:m.writer,
+    FORBIDDEN:m.denied, PRECONDITION_FAILED:m.stale, EVIDENCE_CONFLICT:m.conflict, CONFLICTING_EVIDENCE:m.conflict,
+    EXISTING_EVIDENCE:m.conflict, STALE_EVIDENCE:m.stale, INVALID_INPUT:m.validation, INVALID_POLICY_VALUE:m.validation,
+    VALIDATION_FAILED:m.validation, INVALID_EVIDENCE_REVIEW:m.validation, UNSUPPORTED_FILE:m.unsupported,
+    POLICY_REVIEW:m.prerequisite,DUPLICATE_EVIDENCE:m.duplicateIssue,
+  };
+  return messages[code] ?? m.error;
+}
+const errorMessage = (error: unknown, m: Copy) => isApiError(error)
+  ? message(typeof error.body.code === "string" ? error.body.code : error.code,m) : m.error;
+const fromInput = (input?: EvidenceInput): Entry => {
+  const value=input?.value;
+  return input ? { ...emptyEntry,...input,occurrenceRef:input.occurrenceRef ?? "",reason:input.reason ?? "",
+    choice:value?.kind === "rule" ? "rule:"+value.ruleKey : value?.kind ?? "",
+    points:value && "points" in value && value.points !== undefined ? String(value.points) : "",
+    status:value?.kind === "status" ? value.status : "",
+  } : { ...emptyEntry };
+};
+
+function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined {
+  const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,choice,points,status }=entry;
+  if (!studentNumber.trim() || !group || (group.requiresOccurrenceRef && !occurrenceRef.trim()) ||
+    (action !== "record" && (!recordId || !expectedRevision || !reason.trim()))) return;
+  let value: EvidenceValue | undefined;
+  const whole = /^-?\d+$/.test(points.trim()) && Number.isSafeInteger(Number(points));
+  if (choice.startsWith("rule:")) {
+    const rule=group.rules.find(item=>item.ruleKey === choice.slice(5));
+    if (!rule || rule.fixedPoints === null && !whole) return;
+    value={ kind:"rule",ruleKey:rule.ruleKey,...(rule.fixedPoints === null && { points:Number(points) }) };
+  } else if (choice === "points" && whole) value={ kind:"points",points:Number(points) };
+  else if (choice === "unknown") value={ kind:"unknown" };
+  else if (choice === "status" && status) value={ kind:"status",status };
+  if (action !== "revoke" && !value) return;
+  return { studentNumber:studentNumber.trim(),groupKey,action,...(group.requiresOccurrenceRef && { occurrenceRef:occurrenceRef.trim() }),
+    ...(action !== "record" && { recordId,expectedRevision,reason:reason.trim() }),
+    ...(action !== "revoke" && { value }) };
 }
 
-function displayPoints(value: string | null, locale: ParticipationLocale, showPlus = true) {
-  if (value === null) return "—";
-  const localized = locale === "vi" ? value.replace(".", ",") : value;
-  return showPlus && /^(?:[1-9]|0\.[0-9]*[1-9])/.test(value) ? "+" + localized : localized;
-}
-
-function validCount(value: string) {
-  return /^\d+$/.test(value.trim()) && Number(value) <= 2147483647;
-}
-
-function Options<T>({ resource, messages, empty, children }: {
-  resource: Resource<{ items: T[] }>; messages: Messages; empty: string; children: (items: T[]) => ReactNode;
-}) {
-  if (resource.status === "loading") return <LoadingState label={messages.loading} />;
-  if (!resource.data) {
-    return <div role="alert"><ErrorState title={labelError(isApiError(resource.error) ? resource.error.code : "", messages)}
-      onRetry={resource.retry} retryLabel={messages.retry} /></div>;
+function ResourceView<T>({ resource, m, children }: { resource:Resource<T>;m:Copy;children:(data:T)=>ReactNode }) {
+  if (resource.status === "loading") return <LoadingState label={m.loading}/>;
+  if (resource.status !== "success" || !resource.data) {
+    return <ErrorState title={errorMessage(resource.error,m)} onRetry={resource.retry} retryLabel={m.retry}/>;
   }
-  return resource.data.items.length ? children(resource.data.items) : <EmptyState title={empty} />;
+  return children(resource.data);
 }
 
-function Picker({ label, value, options, onChange, placeholder, disabled }: {
-  label: string; value: string; options: SelectOption[]; onChange: (value: string) => void; placeholder: string; disabled?: boolean;
+function Picker({ label,value,options,onChange,placeholder,disabled }: {
+  label:string;value:string;options:SelectOption[];onChange:(value:string)=>void;placeholder:string;disabled?:boolean;
 }) {
-  return <FormField label={label} hideRequirementBadge>
-    <Select value={value} placeholder={placeholder} options={options} disabled={disabled} onChange={event => onChange(event.target.value)} />
-  </FormField>;
+  return <FormField label={label} hideRequirementBadge><Select value={value} placeholder={placeholder} options={options}
+    disabled={disabled} onChange={event=>onChange(event.target.value)}/></FormField>;
 }
 
-function EntryFields({ value, onChange, messages: m, disabled }: {
-  value: Omit<Entry, "key">; onChange: (value: Omit<Entry, "key">) => void; messages: Messages; disabled?: boolean;
+function EntryFields({ entry, groups, m, set, disabled }: {
+  entry:Entry;groups:EvidenceGroup[];m:Copy;set:(entry:Entry)=>void;disabled:boolean;
 }) {
-  return <>
-    <FormField label={m.student} hideRequirementBadge>
-      <TextInput value={value.studentNumber} disabled={disabled} onChange={event => onChange({ ...value, studentNumber: event.target.value })} />
-    </FormField>
-    <FormField label={m.submitted} hideRequirementBadge>
-      <TextInput inputMode="numeric" value={value.count} disabled={disabled} onChange={event => onChange({ ...value, count: event.target.value })} />
-    </FormField>
-  </>;
+  const group=groups.find(item=>item.groupKey===entry.groupKey);
+  const rule=group?.rules.find(item=>"rule:"+item.ruleKey===entry.choice);
+  const change=(patch:Partial<Entry>)=>set({ ...entry,...patch });
+  const existing=entry.action!=="record";
+  const choices=group ? [
+    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:item.label+" ("+item.ruleKey+")" })),
+    ...(group.allowedPoints.length ? [{ value:"points",label:m.points }] : []),
+    ...(group.allowedStatuses.length ? [{ value:"status",label:m.status }] : []),
+    ...(group.identity==="semester_assessment" && !group.allowedStatuses.length ? [{ value:"unknown",label:m.unknown }] : []),
+  ] : [];
+  return <div className="grid gap-3 sm:grid-cols-2">
+    <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing}
+      onChange={event=>change({ studentNumber:event.target.value })}/></FormField>
+    <Picker label={m.group} value={entry.groupKey} placeholder={m.choose} disabled={disabled||existing}
+      options={groups.map(item=>({ value:item.groupKey,label:item.groupKey==="orientation"?m.status:item.groupKey }))}
+      onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:"" })}/>
+    {group?.requiresOccurrenceRef && <FormField label={m.occurrence} hideRequirementBadge><TextInput value={entry.occurrenceRef}
+      disabled={disabled||existing} onChange={event=>change({ occurrenceRef:event.target.value })}/></FormField>}
+    {group && entry.action!=="revoke" && <Picker label={m.choice} value={entry.choice} placeholder={m.choose} disabled={disabled}
+      options={choices} onChange={choice=>change({ choice,points:"",status:"" })}/>}
+    {entry.action!=="revoke" && (entry.choice==="points" || rule?.fixedPoints===null) &&
+      <FormField label={m.points} hint={entry.choice==="points" ? group?.allowedPoints.join(", ") : rule?.minimumPoints+"–"+rule?.maximumPoints}
+        hideRequirementBadge><TextInput value={entry.points} inputMode="numeric" disabled={disabled}
+          onChange={event=>change({ points:event.target.value })}/></FormField>}
+    {entry.action!=="revoke" && entry.choice==="status" && <Picker label={m.status} value={entry.status} placeholder={m.choose}
+      disabled={disabled} options={(group?.allowedStatuses ?? []).map(status=>({ value:status,label:m[status] }))}
+      onChange={status=>change({ status:status as Entry["status"] })}/>}
+    {existing && <FormField label={m.reason} hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
+      onChange={event=>change({ reason:event.target.value })}/></FormField>}
+  </div>;
 }
 
 export function NonActivityTrainingScoresView({ language }: { language?: string }) {
-  const locale = participationLocale(language);
-  const m = countMessages[locale];
-  const [facultyId, setFaculty] = useState("");
-  const [semesterId, setSemester] = useState("");
-  const [criterionId, setCriterion] = useState("");
-  const [entries, setEntries] = useState<Entry[]>([emptyEntry(1)]);
-  const nextEntry = useRef(2);
-  const [file, setFile] = useState<File>();
-  const [preview, setPreview] = useState<CountReview>();
-  const [selected, setSelected] = useState<Row[]>([]);
-  const [receipt, setReceipt] = useState<Schema["CountReceipt"]>();
-  const [receiptRows, setReceiptRows] = useState<Row[]>([]);
-  const [cancelled, setCancelled] = useState(false);
-  const [editing, setEditing] = useState<Edit>();
-  const [confirming, setConfirming] = useState(false);
-  const [reason, setReason] = useState("");
-  const [acknowledged, setAcknowledged] = useState<string[]>([]);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [recovery, setRecovery] = useState("");
-  const busy = useRef(false);
-  const scope = { facultyId, semesterId };
-  const faculties = useAsyncResource(api.faculties, []);
-  const semesters = useAsyncResource(() => api.semesters(facultyId), [facultyId], Boolean(facultyId));
-  const criteria = useAsyncResource(() => api.criteria(scope), [facultyId, semesterId], Boolean(facultyId && semesterId));
-  const policyOptions = criteria.data?.items.map(item => ({
-    value: item.criterionId,
-    label: `${item.code} · ${m.criterionNames[item.code as keyof typeof m.criterionNames] ?? item.label} (${displayPoints(item.pointsPerOccurrence, locale, false)})`,
-  })) ?? [];
-  const chosenPolicy = criteria.data?.items.find(item => item.criterionId === criterionId);
-  const reductions = selected.filter(row => row.requiresReductionConfirmation);
-  const previewState = preview?.data.state;
-  const terminal = previewState === "expired" || previewState === "cancelled" || previewState === "confirmed" ||
-    ["IMPORT_EXPIRED", "INVALID_STATE", "ALREADY_CONFIRMED"].includes(recovery);
-  const stale = recovery === "STALE_PREVIEW" || recovery === "PRECONDITION_FAILED";
-  const locked = Boolean(preview) || pending;
-  const rowActionsDisabled = pending || terminal || stale;
+  const locale=participationLocale(language), m=evidenceMessages[locale];
+  const [facultyId,setFaculty]=useState(""), [semesterId,setSemester]=useState("");
+  const [entry,setEntry]=useState<Entry>(emptyEntry), [batch,setBatch]=useState<EvidenceInput[]>([]);
+  const [file,setFile]=useState<File>(), [preview,setPreview]=useState<EvidenceReview>();
+  const [receipt,setReceipt]=useState<EvidenceReceipt>(), [selected,setSelected]=useState<string[]>([]);
+  const [editor,setEditor]=useState<{ rowId?:string; entry:Entry }>();
+  const [confirming,setConfirming]=useState(false), [ack,setAck]=useState(false), [pending,setPending]=useState(false);
+  const [error,setError]=useState(""), [page,setPage]=useState(1);
+  const locked=useRef(false), attempt=useRef<{ intent:string; key:string }|undefined>(undefined);
+  const scope: Scope={ kind:"non_activity",facultyId,semesterId };
+  const scoped=Boolean(facultyId&&semesterId);
+  const faculties=useAsyncResource(api.faculties,[]);
+  const semesters=useAsyncResource(()=>api.semesters(facultyId),[facultyId],Boolean(facultyId));
+  const options=useAsyncResource(()=>api.options(scope),[facultyId,semesterId],scoped);
+  const records=useAsyncResource(()=>api.records(scope,page),[facultyId,semesterId,page],scoped&&options.status==="success");
+  const groups=options.data?.groups ?? [];
+  const current=toInput(entry,groups.find(group=>group.groupKey===entry.groupKey));
+  const open=preview?.data.status==="open";
+  const selectedRows=preview?.data.items.filter(row=>selected.includes(row.rowId)) ?? [];
+  const needsAck=selectedRows.some(row=>row.input?.action!=="record");
+  const fmt=(value:string|null|undefined)=>value===null||value===undefined?"—":locale==="vi"?value.replace(".",","):value;
+  const run=async (work:()=>Promise<void>)=>{
+    if (locked.current) return;
+    locked.current=true; setPending(true); setError("");
+    try { await work(); } catch (failure) { setError(errorMessage(failure,m)); }
+    finally { locked.current=false; setPending(false); }
+  };
+  const accept=(next:EvidenceReview)=>{ setPreview(next);setSelected([]);setConfirming(false);setAck(false); };
+  const begin=(body:{scope:Scope;rows:EvidenceInput[]}|FormData)=>run(async()=>{
+    accept(await api.create(body));setReceipt(undefined);setEditor(undefined);setBatch([]);setEntry(emptyEntry);setFile(undefined);
+  });
+  const changeScope=(faculty:string,semester:string)=>{
+    setFaculty(faculty);setSemester(semester);setPage(1);setPreview(undefined);setReceipt(undefined);
+    setEntry(emptyEntry);setBatch([]);setFile(undefined);setError("");
+  };
+  const editRecord=(record:EvidenceRecord,action:"correct"|"revoke")=>{
+    setEditor({ entry:fromInput({ action,studentNumber:record.studentNumber,groupKey:record.groupKey,
+      occurrenceRef:record.occurrenceRef ?? undefined,recordId:record.recordId,expectedRevision:record.revision,value:record.value }) });
+  };
+  const saveEdit=()=>{
+    if (!editor) return;
+    const value=toInput(editor.entry,groups.find(group=>group.groupKey===editor.entry.groupKey));
+    if (!value) { setError(m.validation);return; }
+    if (!editor.rowId || !preview) { void begin({ scope,rows:[value] });return; }
+    const rowId=editor.rowId;
+    void run(async()=>{ accept(await api.repair(preview.data.previewId,preview.etag,{ edits:[{ rowId,replacement:value }] }));setEditor(undefined); });
+  };
+  const confirm=()=>preview && run(async()=>{
+    const confirmedRowIds=[...selected].sort();
+    const intent=JSON.stringify([preview.etag,confirmedRowIds,ack]);
+    if (attempt.current?.intent!==intent) attempt.current={ intent,key:crypto.randomUUID() };
+    const result=await api.confirm(preview.data.previewId,preview.etag,attempt.current.key,
+      { confirmedRowIds,acknowledgeCorrectionsAndRevocations:ack });
+    setReceipt(result);setPreview(undefined);setConfirming(false);setSelected([]);records.retry();
+  });
 
-  function clearConfirmation() {
-    setConfirming(false);
-    setReason("");
-    setAcknowledged([]);
-  }
-
-  function updateReview(review: CountReview) {
-    setPreview(review);
-    setRecovery("");
-    setSelected([]);
-    setEditing(undefined);
-    clearConfirmation();
-  }
-
-  function returnToEntry() {
-    setPreview(undefined);
-    setRecovery("");
-    setSelected([]);
-    setError("");
-    setFile(undefined);
-  }
-
-  function resetResults() {
-    setReceipt(undefined);
-    setCancelled(false);
-    setError("");
-  }
-
-  async function run(action: () => Promise<void>) {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setError("");
-    try {
-      await action();
-    } catch (failure) {
-      const code = isApiError(failure) ? failure.code : "UNKNOWN";
-      setError(code);
-      if (["STALE_PREVIEW", "PRECONDITION_FAILED", "IMPORT_EXPIRED", "INVALID_STATE", "ALREADY_CONFIRMED"].includes(code)) {
-        setRecovery(code);
-        setSelected([]);
-        setEditing(undefined);
-        clearConfirmation();
-      }
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
-  }
-
-  function begin(body: Schema["CountProposal"] | FormData) {
-    resetResults();
-    void run(async () => {
-      updateReview(await api.create(body));
-      setFile(undefined);
-    });
-  }
-
-  function changeScope(nextFaculty: string, nextSemester: string) {
-    setFaculty(nextFaculty);
-    setSemester(nextSemester);
-    setCriterion("");
-    setFile(undefined);
-    resetResults();
-  }
-
-  function manual() {
-    if (!entries.every(entry => entry.studentNumber.trim() && validCount(entry.count))) {
-      setError("enterBoth");
-      return;
-    }
-    begin({ ...scope, rows: entries.map(entry => ({
-      studentNumber: entry.studentNumber.trim(), occurrenceCount: Number(entry.count), criterionId,
-    })) });
-  }
-
-  function repair(body: Schema["CountRepair"]) {
-    if (!preview) return;
-    void run(async () => updateReview(await api.repair(preview.data.previewId, preview.etag, body)));
-  }
-
-  function pageTo(page: number) {
-    if (!preview) return;
-    void run(async () => {
-      const result = await api.get(preview.data.previewId, page);
-      if (result.etag !== preview.etag || result.data.state !== "review") updateReview(result);
-      else setPreview(result);
-    });
-  }
-
-  function cancel() {
-    if (!preview) return;
-    void run(async () => {
-      await api.cancel(preview.data.previewId, preview.etag);
-      returnToEntry();
-      setCancelled(true);
-    });
-  }
-
-  function confirm() {
-    if (!preview || !reason.trim() || reductions.length !== acknowledged.length) return;
-    void run(async () => {
-      const result = await api.confirm(preview.data.previewId, preview.etag, {
-        rowIds: selected.map(row => row.rowId), reductionConfirmations: acknowledged, reason: reason.trim(),
-      });
-      setReceipt(result);
-      setReceiptRows(selected);
-      setEntries([emptyEntry(nextEntry.current++)]);
-      clearConfirmation();
-      returnToEntry();
-    });
-  }
-
-  const failure = error && <Alert variant="error">{labelError(error, m)}</Alert>;
-  const previewData = preview?.data;
-  const statusError = previewState === "expired" ? m.IMPORT_EXPIRED : previewState === "cancelled" ? m.INVALID_STATE :
-    previewState === "confirmed" ? m.ALREADY_CONFIRMED : undefined;
-
+  const feedback=error && <Alert variant="error">{error}</Alert>;
   return <main lang={locale} className="space-y-6 p-4 sm:p-6">
     <h1 className="text-2xl font-semibold">{m.title}</h1>
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Options resource={faculties} messages={m} empty={m.noFaculty}>{items =>
-        <Picker label={m.faculty} value={facultyId} placeholder={m.choose} disabled={locked}
-          options={items.map(item => ({ value: item.facultyId,
-            label: locale === "vi" && item.facultyId === "120" ? "Công nghệ thông tin" : item.name }))}
-          onChange={value => changeScope(value, "")} />}</Options>
-      {facultyId && <Options resource={semesters} messages={m} empty={m.noSemester}>{items =>
-        <Picker label={m.semester} value={semesterId} placeholder={m.choose} disabled={locked}
-          options={items.map(item => ({ value: item.semesterId, label: `${m.term} ${item.name} · ${item.academicYear}` }))}
-          onChange={value => changeScope(facultyId, value)} />}</Options>}
-      {semesterId && <Options resource={criteria} messages={m} empty={m.noCriteria}>{() =>
-        <div className="space-y-1">
-          <Picker label={m.criterion} value={criterionId} placeholder={m.choose} disabled={locked}
-            options={policyOptions} onChange={value => { setCriterion(value); resetResults(); }} />
-          {chosenPolicy && <p className="text-sm text-text-muted">
-            {m.fixed} {displayPoints(chosenPolicy.pointsPerOccurrence, locale, false)}
-          </p>}
-        </div>}</Options>}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <ResourceView resource={faculties} m={m}>{data=>data.items.length ?
+        <Picker label={m.faculty} value={facultyId} placeholder={m.choose} disabled={pending||!!preview}
+          options={data.items.map(item=>({ value:item.facultyId,label:item.name }))}
+          onChange={value=>changeScope(value,"")}/> : <EmptyState title={m.empty}/>}</ResourceView>
+      {facultyId && <ResourceView resource={semesters} m={m}>{data=><Picker label={m.semester} value={semesterId}
+        placeholder={m.choose} disabled={pending||!!preview} options={data.items.map(item=>({ value:item.semesterId,label:item.name+" · "+item.academicYear }))}
+        onChange={value=>changeScope(facultyId,value)}/>}</ResourceView>}
     </div>
-
-    {pending && <p role="status">{m.pending}</p>}
-    {!editing && !confirming && failure}
-    {cancelled && <Alert variant="success">{m.cancelled}</Alert>}
-    {receipt && <section className="space-y-3" aria-label={m.updated}>
-      <Alert variant="success">{m.updated}</Alert>
-      <dl className="text-sm text-text-muted">
-        <div className="flex flex-wrap gap-x-2"><dt>{m.confirmedAt}</dt><dd>{participationInstant(receipt.confirmedAt, locale)}</dd></div>
-        {receipt.auditRef && <div className="flex flex-wrap gap-x-2"><dt>{m.auditRef}</dt><dd className="break-all">{receipt.auditRef}</dd></div>}
-      </dl>
-      <DataTable caption={m.updated} rows={receipt.resultRows} rowKey={row => row.rowId} columns={[
-        { key: "student", header: m.student, cell: row => receiptRows.find(item => item.rowId === row.rowId)?.studentNumber ?? "—" },
-        { key: "old", header: m.existing, cell: row => row.beforeCount },
-        { key: "new", header: m.submitted, cell: row => row.afterCount },
-        { key: "effect", header: m.impact, cell: row => displayPoints(row.signedScoreChange, locale) },
-        { key: "status", header: m.status, cell: row => m[row.outcome] },
-      ]} />
+    {!editor&&!confirming&&feedback}
+    {receipt && <section aria-label={m.receipt} className="space-y-2">
+      <Alert variant="success">{m.receipt}</Alert>
+      <DataTable caption={m.receipt} rows={receipt.items} rowKey={item=>item.rowId} columns={[
+        { key:"student",header:m.student,cell:item=>item.record.studentNumber },
+        { key:"group",header:m.group,cell:item=>item.record.groupKey },
+        { key:"points",header:m.points,cell:item=>fmt(item.record.rawPoints) },
+        { key:"result",header:m.status,cell:item=>m[item.disposition] },
+      ]}/>
     </section>}
-
-    {!previewData && policyOptions.length > 0 && <div className="grid items-start gap-4 lg:grid-cols-2">
-      {criterionId && <section className="space-y-3 rounded-xl border border-divider bg-surface p-4" aria-label={m.manual}>
-        <h2 className="text-lg font-semibold">{m.manual}</h2>
-        {entries.map((entry, index) =>
-          <fieldset key={entry.key} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-            <legend className="sr-only">{m.row} {index + 1}</legend>
-            <EntryFields value={entry} messages={m} disabled={pending}
-              onChange={value => setEntries(items => items.map(item => item.key === entry.key ? { ...item, ...value } : item))} />
-            {entries.length > 1 && <Button variant="secondary" disabled={pending}
-              aria-label={`${m.remove} ${m.row.toLowerCase()} ${index + 1}`}
-              onClick={() => setEntries(items => items.filter(item => item.key !== entry.key))}>{m.remove}</Button>}
-          </fieldset>)}
+    {scoped && <ResourceView resource={options} m={m}>{()=> <>
+      {!preview && <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section aria-label={m.manual} className="space-y-3 rounded-xl border border-divider bg-surface p-4">
+          <h2 className="text-lg font-semibold">{m.manual}</h2>
+          <EntryFields entry={entry} groups={groups} m={m} set={setEntry} disabled={pending}/>
+          {batch.length>0 && <ul className="space-y-1">{batch.map((item,index)=><li key={index} className="flex items-center justify-between gap-2">
+            <span>{item.studentNumber} · {item.groupKey}</span>
+            <Button variant="secondary" disabled={pending} onClick={()=>setBatch(rows=>rows.filter((_,i)=>i!==index))}>{m.remove}</Button>
+          </li>)}</ul>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={pending||!current||batch.length>=4999} onClick={()=>{
+              if (current) { setBatch([...batch,current]);setEntry(emptyEntry); }
+            }}>{m.enqueue}</Button>
+            <Button disabled={pending||(!current&&!batch.length)} onClick={()=>void begin({ scope,rows:current?[...batch,current]:batch })}>{m.review}</Button>
+          </div>
+        </section>
+        <section aria-label={m.importFile} className="space-y-3 rounded-xl border border-divider bg-surface p-4">
+          <h2 className="text-lg font-semibold">{m.importFile}</h2>
+          <div className="flex gap-4 text-sm underline"><a href="/templates/training-evidence.csv" download>{m.csv}</a>
+            <a href="/templates/training-evidence.xlsx" download>{m.xlsx}</a></div>
+          <FormField label={m.file} hideRequirementBadge><TextInput type="file" accept=".csv,.xlsx" disabled={pending}
+            onChange={event=>setFile(event.target.files?.[0])}/></FormField>
+          <Button disabled={pending||!file} onClick={()=>{
+            if (!file) return;
+            const body=new FormData();
+            for (const [key,value] of Object.entries(scope)) body.set(key,value);
+            body.set("file",file);void begin(body);
+          }}>{m.upload}</Button>
+        </section>
+      </div>}
+      {preview && <section className="space-y-3" aria-label={m.preview} aria-busy={pending}>
+        <h2 className="text-xl font-semibold">{m.preview}</h2>
+        {!open && <Alert variant="warning">{preview.data.status==="expired"?m.expired:preview.data.status==="cancelled"?m.cancelled:m.confirmed}</Alert>}
+        <DataTable caption={m.preview} rows={preview.data.items} rowKey={row=>row.rowId} columns={[
+          { key:"select",header:m.select,cell:row=>selectable(row)&&<input type="checkbox" disabled={pending||!open}
+            aria-label={m.select+" "+row.inputRows.join(", ")} checked={selected.includes(row.rowId)}
+            onChange={event=>setSelected(ids=>event.target.checked?[...ids,row.rowId]:ids.filter(id=>id!==row.rowId))}/> },
+          { key:"row",header:m.row,cell:row=>row.inputRows.join(", ") },
+          { key:"student",header:m.student,cell:row=>row.input?.studentNumber ?? "—" },
+          { key:"group",header:m.group,cell:row=>row.input?.groupKey ?? "—" },
+          { key:"before",header:m.before,cell:row=>fmt(row.before?.rawPoints) },
+          { key:"proposed",header:m.proposed,cell:row=>row.proposedValue?.kind==="status" ? m[row.proposedValue.status]
+            : row.proposedValue?.kind==="unknown"?m.unknown:fmt(row.proposedPoints) },
+          { key:"delta",header:m.delta,cell:row=>fmt(row.deltaPoints) },
+          { key:"state",header:m.status,cell:row=><>{m[row.disposition]}{row.issues.map(problem=><p key={problem.code}>{message(problem.code,m)}</p>)}</> },
+          { key:"actions",header:m.repair,cell:row=><div className="flex gap-2">
+            <Button variant="secondary" disabled={pending||!open} onClick={()=>setEditor({ rowId:row.rowId,entry:fromInput(row.input) })}>{m.repair}</Button>
+            <Button variant="secondary" disabled={pending||!open||row.disposition==="excluded"} onClick={()=>void run(async()=>{
+              accept(await api.repair(preview.data.previewId,preview.etag,{ excludedRowIds:[row.rowId] }));
+            })}>{m.exclude}</Button>
+          </div> },
+        ]}/>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={pending || entries.length >= 5000}
-            onClick={() => setEntries([...entries, emptyEntry(nextEntry.current++)])}>{m.add}</Button>
-          <Button disabled={pending} onClick={manual}>{m.previewManual}</Button>
+          {open && <><Button variant="secondary" disabled={pending} onClick={()=>setSelected(preview.data.items.filter(selectable).map(row=>row.rowId))}>{m.selectAll}</Button>
+            <Button disabled={pending||!selected.length} onClick={()=>{ setConfirming(true);setAck(false); }}>{m.confirm}</Button>
+            <Button variant="secondary" disabled={pending} onClick={()=>void run(async()=>{ await api.cancel(preview.data.previewId,preview.etag);setPreview(undefined); })}>{m.cancel}</Button></>}
+          <Button variant="secondary" disabled={pending} onClick={()=>void run(async()=>accept(await api.get(preview.data.previewId)))}>{m.refresh}</Button>
+          {!open&&<Button variant="secondary" onClick={()=>setPreview(undefined)}>{m.close}</Button>}
         </div>
       </section>}
-      <section className="space-y-3 rounded-xl border border-divider bg-surface p-4" aria-label={m.upload}>
-        <h2 className="text-lg font-semibold">{m.upload}</h2>
-        <FormField label={m.file} hint={m.csvHint} hideRequirementBadge>
-          <TextInput type="file" accept=".csv,text/csv" disabled={pending} onChange={event => setFile(event.target.files?.[0])} />
-        </FormField>
-        <Button disabled={pending || !file} onClick={() => {
-          if (!file) return;
-          const form = new FormData();
-          form.set("facultyId", facultyId);
-          form.set("semesterId", semesterId);
-          form.set("file", file);
-          begin(form);
-        }}>{m.previewFile}</Button>
-      </section>
-    </div>}
-
-    {preview && previewData && <section className="space-y-3" aria-label={m.preview} aria-busy={pending}>
-      <h2 className="text-xl font-semibold">{m.preview}</h2>
-      {statusError && <Alert variant="warning">{statusError}</Alert>}
-      <DataTable caption={m.preview} rows={previewData.rows.items} rowKey={row => row.rowId}
-        empty={<EmptyState title={m.empty} />} columns={[
-          { key: "select", header: m.select, cell: row => selectable(row) && <input type="checkbox" disabled={rowActionsDisabled}
-            aria-label={`${m.select} ${row.rowNumbers.length > 1 ? m.rows.toLowerCase() : m.row.toLowerCase()} ${row.rowNumbers.join(", ")}`}
-            checked={selected.some(item => item.rowId === row.rowId)}
-            onChange={event => {
-              const checked = event.target.checked;
-              setSelected(items => checked ? [...items, row] : items.filter(item => item.rowId !== row.rowId));
-            }} /> },
-          { key: "references", header: m.rows, cell: row => row.rowNumbers.join(", ") },
-          { key: "student", header: m.student, cell: row => row.studentNumber ?? "—" },
-          { key: "criterion", header: m.criterion, cell: row => row.criterionId ?? "—" },
-          { key: "current", header: m.existing, cell: row => row.currentCount ?? "—" },
-          { key: "submitted", header: m.submitted, cell: row => row.submittedCount ?? "—" },
-          { key: "change", header: m.impact, cell: row => displayPoints(row.signedScoreChange, locale) },
-          { key: "status", header: m.status, cell: row => <>
-            <p>{m[row.disposition]}</p>
-            {row.requiresReductionConfirmation && <p className="font-semibold text-warning">{m.reduction}</p>}
-            {row.issues.map(issue => <p key={issue.code} className="text-sm text-text-muted">{labelError(issue.code, m)}</p>)}
-          </> },
-          { key: "actions", header: m.actions, cell: row => row.disposition !== "excluded" && !terminal &&
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" disabled={rowActionsDisabled} aria-label={`${m.repair} ${m.row.toLowerCase()} ${row.rowNumbers.join(", ")}`}
-                onClick={() => setEditing({ rowId: row.rowId, studentNumber: row.studentNumber ?? "",
-                  count: row.submittedCount === null ? "" : String(row.submittedCount), criterionId: row.criterionId ?? criterionId })}>
-                {m.repair}
-              </Button>
-              <Button variant="secondary" disabled={rowActionsDisabled} aria-label={`${m.exclude} ${m.row.toLowerCase()} ${row.rowNumbers.join(", ")}`}
-                onClick={() => repair({ excludeRowIds: [row.rowId] })}>{m.exclude}</Button>
+      <section className="space-y-3" aria-label={m.records}>
+        <h2 className="text-xl font-semibold">{m.records}</h2>
+        <ResourceView resource={records} m={m}>{data=><>
+          <DataTable caption={m.records} rows={data.items} rowKey={item=>item.recordId} empty={<EmptyState title={m.empty}/>} columns={[
+            { key:"student",header:m.student,cell:item=>item.studentNumber },
+            { key:"group",header:m.group,cell:item=>item.groupKey },
+            { key:"occurrence",header:m.occurrence,cell:item=>item.occurrenceRef??"—" },
+            { key:"points",header:m.points,cell:item=>fmt(item.rawPoints) },
+            { key:"state",header:m.status,cell:item=>m[item.state] },
+            { key:"actions",header:m.correct,cell:item=><div className="flex gap-2">
+              <Button variant="secondary" disabled={pending||!!preview} onClick={()=>editRecord(item,"correct")}>{m.correct}</Button>
+              <Button variant="secondary" disabled={pending||!!preview||item.state==="revoked"} onClick={()=>editRecord(item,"revoke")}>{m.revoke}</Button>
             </div> },
-        ]} />
-      <ParticipationPager locale={locale} page={previewData.rows.pagination.page} totalPages={previewData.rows.pagination.totalPages}
-        onChange={pageTo} disabled={rowActionsDisabled} />
-      <div className="flex flex-wrap gap-2">
-        {terminal ? <Button onClick={returnToEntry}>{m.back}</Button> : <>
-          <Button variant="secondary" disabled={pending} onClick={cancel}>{m.cancel}</Button>
-          {stale ? <Button disabled={pending} onClick={() => {
-            if (recovery === "PRECONDITION_FAILED") void run(async () => updateReview(await api.get(previewData.previewId)));
-            else repair({});
-          }}>{m.refresh}</Button> :
-            <Button disabled={pending || !selected.length}
-              onClick={() => { setError(""); setConfirming(true); }}>{m.confirm}</Button>}
-        </>}
-      </div>
-    </section>}
-
-    <Dialog open={Boolean(editing)} title={m.repair} onClose={() => { if (!pending) { setEditing(undefined); setError(""); } }}>
-      {editing && <div className="space-y-3">
-        {failure}
-        <EntryFields value={editing} messages={m} disabled={pending} onChange={value => setEditing({ ...editing, ...value })} />
-        <Picker label={m.criterion} value={editing.criterionId} placeholder={m.choose} options={policyOptions} disabled={pending}
-          onChange={value => setEditing({ ...editing, criterionId: value })} />
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={pending} onClick={() => { setEditing(undefined); setError(""); }}>{m.close}</Button>
-          <Button disabled={pending || !editing.studentNumber.trim() || !validCount(editing.count) || !editing.criterionId}
-            onClick={() => repair({ edits: [{ rowId: editing.rowId, studentNumber: editing.studentNumber,
-              occurrenceCount: Number(editing.count), criterionId: editing.criterionId }] })}>{m.save}</Button>
-        </div>
-      </div>}
+          ]}/>
+          {data.pagination.totalPages>1 && <div className="flex items-center gap-2">
+            <Button variant="secondary" aria-label={locale==="vi"?"Trang trước":"Previous page"} disabled={page<=1} onClick={()=>setPage(page-1)}>‹</Button>
+            <span>{page} / {data.pagination.totalPages}</span>
+            <Button variant="secondary" aria-label={locale==="vi"?"Trang tiếp":"Next page"} disabled={page>=data.pagination.totalPages} onClick={()=>setPage(page+1)}>›</Button>
+          </div>}
+        </>}</ResourceView>
+      </section>
+    </>}</ResourceView>}
+    <Dialog open={!!editor} title={editor?.rowId?m.repair:editor?.entry.action==="revoke"?m.revoke:m.correct}
+      onClose={()=>{ if (!pending) { setEditor(undefined);setError(""); } }}>
+      {feedback}
+      {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} disabled={pending}
+        set={value=>setEditor({ ...editor,entry:value })}/>
+        <Button disabled={pending} onClick={saveEdit}>{m.save}</Button></div>}
     </Dialog>
-
-    <Dialog open={confirming} title={m.confirm} description={m.reviewPrompt} onClose={() => { if (!pending) clearConfirmation(); }}>
-      <div className="space-y-3">
-        {failure}
-        <ul className="max-h-48 space-y-1 overflow-y-auto">
-          {selected.map(row => <li key={row.rowId} className="text-sm">
-            {row.studentNumber} · {row.criterionId} · {row.currentCount} → {row.submittedCount} ({displayPoints(row.signedScoreChange, locale)})
-          </li>)}
-        </ul>
-        {reductions.map(row => <label key={row.rowId} className="flex gap-2 text-sm font-semibold">
-          <input type="checkbox" disabled={pending} checked={acknowledged.includes(row.rowId)} onChange={event => {
-            const checked = event.target.checked;
-            setAcknowledged(items => checked ? [...items, row.rowId] : items.filter(id => id !== row.rowId));
-          }} />
-          {m.acknowledge} {row.studentNumber} · {row.criterionId} ({row.currentCount} → {row.submittedCount})
-        </label>)}
-        <FormField label={m.reason} hideRequirementBadge required>
-          <TextInput value={reason} disabled={pending} onChange={event => setReason(event.target.value)} />
-        </FormField>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={pending} onClick={clearConfirmation}>{m.close}</Button>
-          <Button disabled={pending || !reason.trim() || acknowledged.length !== reductions.length} onClick={confirm}>{m.submit}</Button>
-        </div>
-      </div>
+    <Dialog open={confirming} title={m.confirm} onClose={()=>{ if (!pending) { setConfirming(false);setError(""); } }}>
+      {feedback}
+      {needsAck&&<label className="flex items-center gap-2"><input type="checkbox" checked={ack}
+        onChange={event=>setAck(event.target.checked)}/>{m.acknowledge}</label>}
+      <Button disabled={pending||needsAck&&!ack} onClick={()=>void confirm()}>{m.confirm}</Button>
     </Dialog>
   </main>;
 }

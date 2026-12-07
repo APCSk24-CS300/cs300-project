@@ -814,3 +814,9 @@ F0 records the Resolution V2 architecture, additive OpenAPI 1.11.0 changes and r
 ## F2a evidence foundation checkpoint
 
 Numbered 021 and pending hosted 20261207093000 add review and receipt, current state and immutable event history. Local PostgreSQL 18 passed nine tests including the parent case, with zero failures or skips. Normalized L01–L07 and L11–L19 cover stable identities, immutable corrections, revocation, typed zero/unknown, replay, races, rollback and live faculty revalidation. Local numbered/hosted parity and server TypeScript validation passed. Full import/repair, HTTP/UI, production authority and managed grants remain gated or assigned to later slices.
+
+## F2b UC-22 checkpoint
+
+- Passed five isolated PostgreSQL HTTP tests, including the parent case, with canonical OpenAPI 1.11.0 response assertions. Manual, CSV and XLSX produced equivalent ready rows and committed receipts. Repair, exclusion, authority failures, exact replay, conditional requests, corrections and revocations were exercised.
+- Passed 48 focused component, MSW and proxy tests and both TypeScript checks. Legacy criterion mock operations retain their wire semantics. L01-L12 and L15-L22 have direct or carried-forward coverage. L13/L14 retain the F2a concurrent-write and rollback results.
+- INT-01/03/08 remain open for production policy, faculty and managed evidence access. Existing F1/F2a acceptance carries forward. No new migration applies to this checkpoint.

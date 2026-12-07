@@ -1,147 +1,146 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { afterEach, expect, it, vi } from "vitest";
-import NonActivityTrainingScoresPage from "@/app/(protected)/manager/non-activity-training-scores/page";
+import { afterEach, expect, it } from "vitest";
 import { setTokenProvider } from "@/libs/api-client";
-import { readDb, updateDb } from "@/mocks/db/store";
+import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { issueToken } from "@/mocks/utils/token";
 import { NonActivityTrainingScoresView } from "./NonActivityTrainingScoresView";
+import { nonActivityScoreApi as api } from "./non-activity-score-api";
+import { evidenceMessages } from "./messages";
 
-const url = "http://localhost:8080/api/v1/manager";
-afterEach(() => {
-  setTokenProvider(null);
-  vi.unstubAllEnvs();
-});
-
-function open(language = "en", id = "user-002") {
-  const token = issueToken(readDb().users.find(user => user.id === id)!).token;
-  setTokenProvider(() => token);
-  render(<NonActivityTrainingScoresView language={language} />);
+const url="http://localhost:8080/api/v1/manager";
+const en=evidenceMessages.en, vi=evidenceMessages.vi;
+afterEach(()=>setTokenProvider(null));
+function token() {
+  const jwt=issueToken(readDb().users.find(user=>user.id==="user-002")!).token;
+  setTokenProvider(()=>jwt);
+}
+function open(language="en") {
+  token();
+  render(<NonActivityTrainingScoresView language={language}/>);
+}
+async function choose(label:string,value:string,container=screen) {
+  fireEvent.change(await container.findByRole("combobox",{name:label}),{ target:{value} });
+}
+async function selectScope(language:"en"|"vi"="en",semester="20261") {
+  const m=evidenceMessages[language];
+  await choose(m.faculty,"120");
+  await choose(m.semester,semester);
+}
+function type(label:string,value:string,container:Pick<typeof screen,"getByLabelText">=screen) {
+  fireEvent.change(container.getByLabelText(label),{ target:{value} });
+}
+function click(label:string,container:Pick<typeof screen,"getByRole">=screen) {
+  fireEvent.click(container.getByRole("button",{ name:label }));
 }
 
-async function choose(label: string, value: string) {
-  fireEvent.change(await screen.findByRole("combobox", { name: label }), { target: { value } });
-}
-
-async function selectScope() {
-  await choose("Faculty", "120");
-  await choose("Semester", "20261");
-  await choose("Criterion", "SERVICE");
-}
-
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
-
-function click(name: string, container: Pick<typeof screen, "getByRole"> = screen) {
-  fireEvent.click(container.getByRole("button", { name }));
-}
-
-it("shows Vietnamese loading, retry and unavailable policy states", async () => {
-  let attempts = 0;
-  server.use(http.get(`${url}/non-activity-scores/faculties`, () => {
-    if (++attempts === 1) return HttpResponse.json({ success: false, code: "UNKNOWN" }, { status: 500 });
+it("shows Vietnamese unavailable authority and historical policy states",async()=>{
+  let failed=false;
+  server.use(http.get(url+"/non-activity-scores/faculties",()=>{
+    if (failed) return;
+    failed=true;
+    return HttpResponse.json({ success:false,code:"FACULTY_EVIDENCE_UNAVAILABLE",message:"blocked" },{ status:503 });
   }));
   open("vi");
-  expect(screen.getByRole("status")).toHaveTextContent("Đang tải");
-  const error = await screen.findByRole("alert");
-  click("Thử lại", within(error));
-  await choose("Khoa", "120");
-  await choose("Học kỳ", "20251");
-  expect(await screen.findByText("Học kỳ này chưa có tiêu chí được phê duyệt.")).toBeVisible();
-  await choose("Học kỳ", "20261");
-  await choose("Tiêu chí", "CONDUCT");
-  type("Mã số sinh viên", "23127004");
-  type("Số lần đề xuất", "3");
-  click("Xem trước dữ liệu nhập");
-  expect(await screen.findByText("-3,75")).toBeVisible();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn dòng 1" }));
-  click("Xem lại trước khi xác nhận");
-  const dialog = within(screen.getByRole("dialog", { name: "Xem lại trước khi xác nhận" }));
-  expect(dialog.getByLabelText("Lý do")).toBeVisible();
-  expect(dialog.getByRole("button", { name: "Áp dụng các thay đổi đã chọn" })).toBeDisabled();
+  expect(await screen.findByText(vi.authority)).toBeVisible();
+  click(vi.retry);
+  await selectScope("vi","20251");
+  expect(await screen.findByText(vi.configuration)).toBeVisible();
 });
 
-it("shows the unavailable state from the real-mode entry point without loading mock controls", async () => {
-  vi.stubEnv("NEXT_PUBLIC_API_MODE", "real");
-  render(await NonActivityTrainingScoresPage({ searchParams: Promise.resolve({}) }));
-  expect(screen.getByText("Hiện chưa thể nhập điểm rèn luyện ngoài hoạt động.")).toBeVisible();
-  expect(screen.queryByRole("combobox")).toBeNull();
-});
-
-it("shows the empty assigned faculty state", async () => {
-  updateDb(db => db.users.push({ ...db.users.find(user => user.id === "user-002")!, id: "uc22-no-faculty" }));
-  open("en", "uc22-no-faculty");
-  expect(await screen.findByText("You have no assigned faculties.")).toBeVisible();
-  expect(screen.queryByRole("combobox")).toBeNull();
-});
-
-it("reviews CSV conflicts, repairs a row, selects the group and explicitly approves a reduction to zero", async () => {
+it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction",async()=>{
   open();
   await selectScope();
-  const file = new File(["studentNumber,criterionId,occurrenceCount\n23127001,SERVICE,0\n23127001,SERVICE,3\nunknown,SERVICE,8"], "demo.csv");
-  fireEvent.change(screen.getByLabelText("CSV file"), { target: { files: [file] } });
-  click("Preview CSV");
-  const region = await screen.findByRole("region", { name: "Count preview" });
-  expect(within(region).getAllByText("Conflicting counts")).toHaveLength(2);
-  expect(within(region).queryByRole("checkbox")).toBeNull();
-  click("Repair row 2", within(region));
-  const repair = within(screen.getByRole("dialog"));
-  fireEvent.change(repair.getByLabelText("Submitted count"), { target: { value: "0" } });
-  click("Save repair", repair);
-  expect(await within(region).findByRole("checkbox", { name: "Select rows 1, 2" })).toBeVisible();
-  click("Exclude row 3", within(region));
-  expect(await within(region).findByText("Excluded")).toBeVisible();
-  expect(within(region).getByText("-5")).toBeVisible();
-  fireEvent.click(within(region).getByRole("checkbox", { name: "Select rows 1, 2" }));
-  click("Review confirmation", within(region));
-  const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Corrected count" } });
-  expect(dialog.getByRole("button", { name: "Apply selected updates" })).toBeDisabled();
-  fireEvent.click(dialog.getByRole("checkbox", { name: /23127001.*2.*0/ }));
-  click("Apply selected updates", dialog);
-  const receipt = within(await screen.findByRole("region", { name: "Updates confirmed" }));
-  expect(receipt.getByRole("status")).toHaveTextContent("Updates confirmed");
-  expect(receipt.getByText("Confirmed at")).toBeVisible();
-  expect(receipt.getByText("Audit reference")).toBeVisible();
-  type("Student number", "23127001");
-  type("Submitted count", "1");
-  click("Preview manual entries");
-  const updated = await screen.findByRole("region", { name: "Count preview" });
-  expect(within(updated).getByText("+2.5")).toBeVisible();
-  click("Cancel preview", within(updated));
-  expect(await screen.findByText("Preview cancelled")).toBeVisible();
+  await choose(en.group,"gpa");
+  type(en.student,"23127004");
+  await choose(en.choice,"points");
+  type(en.points,"0");
+  click(en.review);
+  expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
+  click(en.selectAll);
+  click(en.confirm);
+  let dialog=within(await screen.findByRole("dialog"));
+  click(en.confirm,dialog);
+  const receipt=await screen.findByRole("table",{ name:en.receipt });
+  expect(within(receipt).getByText("0")).toBeVisible();
+  const records=await screen.findByRole("table",{ name:en.records });
+  click(en.correct,within(records));
+  dialog=within(await screen.findByRole("dialog"));
+  type(en.reason,"Checked semester assessment",dialog);
+  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"points"} });
+  type(en.points,"10",dialog);
+  click(en.save,dialog);
+  expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
+  click(en.selectAll);
+  click(en.confirm);
+  dialog=within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("button",{ name:en.confirm })).toBeDisabled();
+  fireEvent.click(dialog.getByRole("checkbox",{ name:en.acknowledge }));
+  click(en.confirm,dialog);
+  expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.corrected)).toBeVisible();
 });
 
-it.each([
-  ["STALE_PREVIEW", "Counts changed since this preview. Refresh before confirming.", "Refresh preview"],
-  ["IMPORT_EXPIRED", "This preview expired. Create a new preview to continue.", "Return to entry"],
-])("clears confirmation when the preview returns %s", async (code, message, action) => {
-  let calls = 0;
-  server.use(http.post(`${url}/non-activity-score-previews/:id/confirm`, async () => {
-    calls++;
-    await new Promise(resolve => setTimeout(resolve, 25));
-    return HttpResponse.json({ success: false, code }, { status: 409 });
-  }));
+it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the chosen grouped row",async()=>{
   open();
   await selectScope();
-  type("Student number", "23127004");
-  type("Submitted count", "2");
-  click("Preview manual entries");
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select row 1" }));
-  click("Review confirmation");
-  const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Fixture" } });
-  click("Apply selected updates", dialog);
-  click("Apply selected updates", dialog);
-  expect(await screen.findByText(message)).toBeVisible();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(calls).toBe(1);
-  click(action);
-  if (code === "STALE_PREVIEW") {
-    expect(await screen.findByRole("checkbox", { name: "Select row 1" })).not.toBeChecked();
-  } else {
-    expect(screen.queryByRole("region", { name: "Count preview" })).toBeNull();
-  }
+  expect(await screen.findByRole("link",{ name:en.xlsx })).toHaveAttribute("href","/templates/training-evidence.xlsx");
+  const ref="csv-ui-"+crypto.randomUUID();
+  const data="studentNumber,groupKey,occurrenceRef,action,kind,ruleKey\n"+
+    ["23127001,4.1.blood,"+ref+",record,rule,4.1.blood","23127001,4.1.blood,"+ref+",record,rule,4.1.blood",
+      "23127001,4.1.blood,bad,record,rule,unknown"].join("\n");
+  fireEvent.change(screen.getByLabelText(en.file),{ target:{ files:[new File([data],"entries.csv",{type:"text/csv"})] } });
+  click(en.upload);
+  expect(await screen.findByText(en.duplicate)).toBeVisible();
+  const invalid=screen.getByText(en.invalid).closest("tr")!;
+  click(en.repair,within(invalid));
+  const dialog=within(await screen.findByRole("dialog"));
+  type(en.student,"23127001",dialog);
+  fireEvent.change(dialog.getByRole("combobox",{ name:en.group }),{ target:{value:"4.1.blood"} });
+  type(en.occurrence,ref+"-repair",dialog);
+  fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"rule:4.1.blood"} });
+  click(en.save,dialog);
+  await screen.findByRole("checkbox",{ name:en.select+" 3" });
+  const third=screen.getByRole("checkbox",{ name:en.select+" 3" }).closest("tr")!;
+  click(en.exclude,within(third));
+  expect(await screen.findByText(en.excluded)).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox",{name:en.select+" 1, 2"}));
+  click(en.confirm);
+  click(en.confirm,within(await screen.findByRole("dialog")));
+  expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.recorded)).toBeVisible();
+});
+
+it("L11 MSW returns the original receipt on exact replay with conditional headers",async()=>{
+  token();
+  const scope={kind:"non_activity",facultyId:"120",semesterId:"20261"} as const;
+  const result=await api.create({scope,rows:[{ studentNumber:"23127001",groupKey:"4.1.blood",action:"record",
+    occurrenceRef:"client-replay-"+crypto.randomUUID(),value:{kind:"rule",ruleKey:"4.1.blood"} }]});
+  const key=crypto.randomUUID();
+  const body={confirmedRowIds:[result.data.items[0].rowId]};
+  const receipt=await api.confirm(result.data.previewId,result.etag,key,body);
+  expect(await api.confirm(result.data.previewId,result.etag,key,body)).toEqual(receipt);
+  expect(receipt.items[0].record.rawPoints).toBe("5");
+});
+
+it("L05 revokes an existing occurrence with a reason and explicit acknowledgement",async()=>{
+  token();
+  const scope={kind:"non_activity",facultyId:"120",semesterId:"20261"} as const;
+  const ref="revocation-ui-"+crypto.randomUUID();
+  const preview=await api.create({scope,rows:[{ studentNumber:"23127001",groupKey:"4.1.blood",action:"record",
+    occurrenceRef:ref,value:{kind:"rule",ruleKey:"4.1.blood"} }]});
+  await api.confirm(preview.data.previewId,preview.etag,crypto.randomUUID(),{ confirmedRowIds:[preview.data.items[0].rowId] });
+  open();
+  await selectScope();
+  const record=(await screen.findByText(ref)).closest("tr")!;
+  click(en.revoke,within(record));
+  let dialog=within(await screen.findByRole("dialog"));
+  type(en.reason,"Incorrect occurrence",dialog);
+  click(en.save,dialog);
+  await screen.findByRole("table",{name:en.preview});
+  click(en.selectAll);
+  click(en.confirm);
+  dialog=within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("checkbox",{name:en.acknowledge}));
+  click(en.confirm,dialog);
+  expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.revoked)).toBeVisible();
 });

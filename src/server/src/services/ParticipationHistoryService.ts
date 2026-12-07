@@ -6,10 +6,17 @@ import { missingParticipation, reportFunction7Integrity } from './Function7Integ
 import { attendedThreshold, unverifiedOutcome, verificationDeadline } from './ParticipationReviewService.ts';
 
 function outcomeFor(row: HistoryEvidence, deadline: Date | null, minimum: number | null, now: Date) {
+	if (row.official) {
+		if (!row.official.evaluated) return { outcome: null, integrityIssue: null, dependencyCode: 'ATTENDANCE_EVIDENCE_UNAVAILABLE' };
+		if (!row.official.eligible) return { outcome: 'not_eligible' as const, integrityIssue: null };
+		if (!row.verifiedAt || row.invalidatedAt) return { outcome: null, integrityIssue: missingParticipation };
+		return { outcome: 'verified' as const, integrityIssue: null };
+	}
 	if (row.verificationAuditId && !row.verifiedAt) return { outcome: null, integrityIssue: missingParticipation };
 	if (row.verifiedAt && !row.invalidatedAt) return { outcome: 'verified' as const, integrityIssue: null };
 	if (!deadline) return { outcome: null, integrityIssue: null, dependencyCode: 'COMPLETION_ANCHOR_UNAVAILABLE' };
 	if (!row.associated || minimum === null) return { outcome: null, integrityIssue: null, dependencyCode: 'ATTENDANCE_EVIDENCE_UNAVAILABLE' };
+	if (row.revisedAttendance) return { outcome: unverifiedOutcome(deadline, now), integrityIssue: null };
 	return { outcome: row.attended < minimum ? 'not_eligible' as const : unverifiedOutcome(deadline, now), integrityIssue: null };
 }
 
@@ -26,7 +33,8 @@ export function historyView(row: HistoryEvidence, now: Date) {
 		...status, corrected: row.corrected,
 		verifiedAt: status.outcome === 'verified' && row.verifiedAt ? new Date(row.verifiedAt).toISOString() : null,
 		deadlineAt: deadline?.toISOString() ?? null,
-		attendance: { countedSessions: row.associated ? row.attended : null, minimumAttendedSessions: minimum },
+		attendance: { countedSessions: row.official ? (row.official.evaluated ? row.official.attended : null) :
+			(row.associated && !row.revisedAttendance ? row.attended : null), minimumAttendedSessions: minimum },
 	};
 }
 

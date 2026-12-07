@@ -34,6 +34,7 @@ export function attendanceError(error: unknown, m: AttendanceCopy) {
   if (error.status === 403) return m.forbidden;
   if (error.status === 404) return m.missingRecord;
   if (error.status === 428 || error.status === 412) return m.staleHeader;
+  if (error.code === "IMPORT_EXPIRED") return m.expiredDraft;
   if (isAttendanceStale(error)) return m.stale;
   if (error.code === "ATTENDANCE_EVIDENCE_UNAVAILABLE") return m.registrationEvidence;
   if (error.status === 400 || error.status === 422 || error.status === 409) return m.validation;

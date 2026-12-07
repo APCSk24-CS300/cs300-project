@@ -3,6 +3,7 @@ import type { MockDb } from "@/mocks/db/types";
 import type { components } from "@/types/openapi.gen";
 
 type Receipt = components["schemas"]["VerifyReceipt"];
+export const officialConfirmationMockActivityId = "UC21-E1-CONFIRM";
 export interface StoredVerification {
   actor: string;
   revision: string;

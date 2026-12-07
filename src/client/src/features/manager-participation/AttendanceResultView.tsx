@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -12,6 +13,8 @@ import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { TextInput } from "@/components/ui/TextInput";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { participationInstant } from "../participation-shared/locale";
+import { AttendanceHistory } from "./AttendanceHistory";
+import { AttendanceParticipationResults } from "./AttendanceParticipationResults";
 import { attendanceApi, type AttendanceFilters } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 import { attendanceHref, readAttendanceQuery, type AttendanceNavigation } from "./attendance-navigation";
@@ -96,11 +99,13 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
   const { locale } = navigation;
   const m = attendanceB2[locale];
   const resource = useAsyncResource(() => attendanceApi.activity(activityId), [activityId]);
+  const [confirmation, setConfirmation] = useState<{ activityId: string; version: number } | null>(null);
   const detail = resource.data;
   return <main lang={locale} className="space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3"><Link className={attendanceLink} href={attendanceHref(navigation)}>{m.queueBack}</Link>
       <AttendanceLanguage navigation={navigation} activityId={activityId} /></div>
     <h1 className="text-2xl font-semibold text-heading">{detail?.activity.title ?? m.title}</h1>
+    {confirmation?.activityId === activityId && <Alert variant="success">{locale === "vi" ? "Đã xác nhận phiên bản" : "Confirmed version"} {confirmation.version}</Alert>}
     <AttendanceResource resource={resource} copy={m}>
       {detail && <>
         <SurfaceCard className="space-y-4 p-5">
@@ -108,6 +113,7 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
           <AttendanceStatus activity={detail.activity} copy={m} />
           <AttendanceFacts activity={detail.activity} locale={locale} />
           {detail.blockers.includes("COMPLETION_UNAVAILABLE") && <p className="text-sm text-text-muted">{m.completionEvidence}</p>}
+          {detail.blockers.includes("DATA_INTEGRITY_VIOLATION") && <p className="text-sm text-text-muted">{m.integrity}</p>}
         </SurfaceCard>
         <section aria-label={m.sessions} className="space-y-4">
           <h2 className="text-xl font-semibold text-heading">{m.sessions}</h2>
@@ -133,12 +139,10 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
               </SurfaceCard>
             </li>)}</ul>}
         </section>
-        <section aria-label={m.results}><SurfaceCard className="space-y-3 p-5">
-          <h2 className="text-xl font-semibold text-heading">{m.results}</h2>
-          <Badge tone="neutral">{m[detail.activity.resultState]}</Badge>
-          <p className="text-sm text-text-muted">{m.resultsUnavailable}</p>
-          {detail.blockers.includes("DATA_INTEGRITY_VIOLATION") && <p className="text-sm text-text-muted">{m.integrity}</p>}
-        </SurfaceCard></section>
+        <AttendanceHistory key={`history:${activityId}`} activityId={activityId} locale={locale} />
+        <AttendanceParticipationResults key={`proposal:${activityId}`} activityId={activityId} locale={locale}
+          latestVersion={detail.activity.latestVersion}
+          onConfirmed={receipt => { setConfirmation({ activityId, version: receipt.summary.version }); resource.retry(); }} />
       </>}
     </AttendanceResource>
   </main>;

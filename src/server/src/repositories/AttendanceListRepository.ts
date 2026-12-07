@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
-import { completedTransition } from './ParticipationReviewRepository.ts';
+import { completedTransition, reliableCompletion, savedParticipationEvidence } from './ParticipationReviewRepository.ts';
+import { verificationDeadlineInterval } from '../helper/verificationTime.ts';
+import { evaluateSavedParticipation, participationEvidenceKey } from '../services/ParticipationProposal.ts';
 import { writeAudit } from './AdminAudit.ts';
 import { missing } from '../services/Function7Access.ts';
 
@@ -23,6 +25,7 @@ interface ActivityRow {
 	resultState: AttendanceResultState;
 	saved: number;
 	total: number;
+	latestVersion: number | null;
 	legacyVerification: boolean;
 }
 export type AttendanceQueueFilter = PageParams & {
@@ -46,25 +49,27 @@ export interface AttendanceListReceipt {
 
 const pending = 'incomplete_attendance';
 const completion = `LEFT JOIN LATERAL (
-	SELECT CASE WHEN count(*) = 1 THEN min(CASE
-		WHEN after_values->>'completedAt' ~ '^\\d{4}-\\d{2}-\\d{2}T.*(Z|[+-]\\d{2}:\\d{2})$'
-			AND pg_input_is_valid(after_values->>'completedAt', 'timestamp with time zone')
-		THEN (after_values->>'completedAt')::timestamptz END) END AS completed
+	SELECT CASE WHEN count(*) = 1 THEN min(${reliableCompletion}) END AS completed
 	FROM "AuditLog" WHERE entity_id = a.activity_id AND ${completedTransition}
 ) completion ON true`;
+const latestVersion = `LEFT JOIN LATERAL (
+	SELECT version, evidence_key FROM "ParticipationListVersion" WHERE activity_id = a.activity_id ORDER BY version DESC LIMIT 1
+) latest ON true`;
 const priorVerification = `EXISTS (
 	SELECT 1 FROM "Registration" r JOIN "Participation" p USING (registration_id)
 	WHERE r.activity_id = a.activity_id
 )`;
-const activitySummary = (scope: string, clock: string) => `
+const activitySummary = (scope: string, clock: string, verified: string) => `
 	SELECT a.activity_id AS "activityId", a.title, a.category_id::text AS "categoryId", o.name AS "organizationName",
-		completion.completed AS "completedAt", completion.completed + interval '120 hours' AS "initialDeadlineAt",
-		COALESCE(completion.completed + interval '120 hours' < ${clock}::timestamptz AND NOT legacy.verified, false) AS "initialOverdue",
-		CASE WHEN counts.total = 0 OR counts.saved < counts.total THEN '${pending}' ELSE 'pending_verification' END AS "resultState",
-		counts.saved, counts.total, legacy.verified AS "legacyVerification"
+		completion.completed AS "completedAt", completion.completed + ${verificationDeadlineInterval} AS "initialDeadlineAt",
+		COALESCE(completion.completed + ${verificationDeadlineInterval} < ${clock}::timestamptz AND latest.version IS NULL, false) AS "initialOverdue",
+		CASE WHEN latest.version IS NOT NULL THEN CASE WHEN ${verified} THEN 'verified' ELSE 'pending_reconfirmation' END
+			WHEN counts.total = 0 OR counts.saved < counts.total THEN '${pending}' ELSE 'pending_verification' END AS "resultState",
+		counts.saved, counts.total, latest.version AS "latestVersion",
+		(latest.version IS NULL AND ${priorVerification}) AS "legacyVerification"
 	FROM "Activity" a JOIN "Organization" o USING (organization_id)
 	${completion}
-	CROSS JOIN LATERAL (SELECT ${priorVerification} AS verified) legacy
+	${latestVersion}
 	CROSS JOIN LATERAL (
 		SELECT count(*)::int AS total, count(*) FILTER (WHERE al.is_saved)::int AS saved
 		FROM "ActivitySchedule" s LEFT JOIN "AttendanceList" al USING (schedule_id, activity_id)
@@ -79,8 +84,20 @@ export function toAttendanceSummary(row: ActivityRow) {
 		completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null,
 		initialDeadlineAt: row.initialDeadlineAt ? new Date(row.initialDeadlineAt).toISOString() : null,
 		progress: { savedSessions: saved, totalSessions: total },
-		latestVersion: null,
 	};
+}
+
+async function matchingOfficialActivities(db: PoolClient, scope: string, values: unknown[]) {
+	const { rows } = await db.query<{ activity_id: string; evidence_key: string }>(`
+		SELECT a.activity_id, latest.evidence_key FROM "Activity" a ${latestVersion}
+		WHERE a.status = 'completed' AND latest.version IS NOT NULL AND ${scope}`, values);
+	const verified: string[] = [];
+	for (const { activity_id, evidence_key } of rows) {
+		const evidence = await savedParticipationEvidence(db, activity_id);
+		if (participationEvidenceKey(evidence) === evidence_key && evaluateSavedParticipation(evidence).hasProposal
+			&& evidence.completion.length === 1 && evidence.completion[0].completedAt) verified.push(activity_id);
+	}
+	return verified;
 }
 
 export async function completedAttendanceQueue(db: PoolClient, actor: string, organizationIds: string[], office: boolean,
@@ -90,8 +107,10 @@ export async function completedAttendanceQueue(db: PoolClient, actor: string, or
 		AND ($3 OR EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1))
 		AND ($4::text IS NULL OR strpos(lower(a.title), lower($4)) > 0)
 		AND ($5::text IS NULL OR a.category_id::text = $5)`;
+	const scopeValues = [actor, organizationIds, office, filter.q ?? null, filter.categoryId ?? null];
+	const verified = await matchingOfficialActivities(db, scope, scopeValues);
 	const result = await db.query<{ items: ActivityRow[]; total: number }>(`
-		WITH summaries AS (${activitySummary(scope, '$10')}), filtered AS (
+		WITH summaries AS (${activitySummary(scope, '$10', 'a.activity_id = ANY($11::text[])')}), filtered AS (
 			SELECT * FROM summaries WHERE ($6::text IS NULL OR "resultState" = $6)
 				AND ($7::boolean IS NULL OR "initialOverdue" = $7)
 		), listing AS (
@@ -99,13 +118,13 @@ export async function completedAttendanceQueue(db: PoolClient, actor: string, or
 		)
 		SELECT (SELECT count(*)::int FROM filtered) AS total,
 			COALESCE(jsonb_agg(to_jsonb(listing) ORDER BY "completedAt" ASC NULLS LAST, "activityId" ASC), '[]') AS items
-		FROM listing`, [actor, organizationIds, office, filter.q ?? null, filter.categoryId ?? null,
-		filter.resultState ?? null, filter.initialOverdue ?? null, limit, (page - 1) * limit, now]);
+		FROM listing`, [...scopeValues, filter.resultState ?? null, filter.initialOverdue ?? null, limit, (page - 1) * limit, now, verified]);
 	return paged(result.rows[0].items.map(toAttendanceSummary), page, limit, result.rows[0].total);
 }
 
-export async function completedActivitySummary(db: PoolClient, activityId: string, now: Date) {
-	const result = await db.query<ActivityRow>(activitySummary('a.activity_id = $1', '$2'), [activityId, now]);
+export async function completedActivitySummary(db: PoolClient, activityId: string, now: Date, matchesVersion?: boolean) {
+	const verified = matchesVersion ?? ((await matchingOfficialActivities(db, 'a.activity_id = $1', [activityId])).length > 0);
+	const result = await db.query<ActivityRow>(activitySummary('a.activity_id = $1', '$2', '$3::boolean'), [activityId, now, verified]);
 	return result.rows[0] ?? missing();
 }
 
@@ -162,8 +181,8 @@ export async function attendanceSessionRoster(db: PoolClient, activityId: string
 }
 
 export async function attendancePreviouslyVerified(db: PoolClient, activityId: string) {
-	const { rows } = await db.query<{ verified: boolean }>(`SELECT ${priorVerification} AS verified
-		FROM "Activity" a WHERE a.activity_id = $1`, [activityId]);
+	const { rows } = await db.query<{ verified: boolean }>(`SELECT (${priorVerification} OR latest.version IS NOT NULL) AS verified
+		FROM "Activity" a ${latestVersion} WHERE a.activity_id = $1`, [activityId]);
 	return rows[0]?.verified ?? false;
 }
 
@@ -222,19 +241,29 @@ export async function replayAttendanceDelete(db: PoolClient, activityId: string,
 
 export async function attendanceListHistory(db: PoolClient, activityId: string, { page, limit }: PageParams) {
 	const { rows } = await db.query<{ total: number; items: unknown[] }>(`
-		WITH events AS (
-			SELECT audit_id, occurred_at, jsonb_build_object('auditId', audit_id::text, 'actorUserId', actor_user_id,
-				'occurredAt', to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-				'reason', NULLIF(reason, action), 'change', jsonb_build_object(
+		WITH activity_audit AS (
+			SELECT a.*, COALESCE(v.confirmed_at, a.occurred_at) AS event_at
+			FROM "AuditLog" a LEFT JOIN "ParticipationListVersion" v ON v.audit_id = a.audit_id AND v.activity_id = a.entity_id
+			WHERE a.entity_id = $1 AND ((a.entity_type = 'AttendanceList' AND a.action = 'attendance.list.change')
+				OR (v.audit_id IS NOT NULL AND a.entity_type = 'ParticipationListVersion'
+					AND a.action = 'participation.list.confirm' AND a.after_values ? 'awardedCredits'))
+		), events AS (
+			SELECT audit_id, event_at, jsonb_build_object('auditId', audit_id::text, 'actorUserId', actor_user_id,
+				'occurredAt', to_char(event_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+				'reason', NULLIF(reason, action), 'change', CASE WHEN action = 'participation.list.confirm' THEN
+					jsonb_build_object('version', after_values->'version', 'previousVersion', after_values->'previousVersion',
+						'awardedCredits', after_values->'awardedCredits', 'reactivatedCredits', after_values->'reactivatedCredits',
+						'excludedDependentCredits', after_values->'excludedDependentCredits', 'retainedIndependentCredits', after_values->'retainedIndependentCredits')
+				ELSE jsonb_build_object(
 					'operation', after_values->'operation', 'sessionId', after_values->'sessionId',
 					'beforeState', before_values->'listState', 'afterState', after_values->'listState',
 					'beforeRevision', before_values->'revision', 'afterRevision', after_values->'revision',
 					'addedRegistrationIds', after_values->'addedRegistrationIds', 'removedRegistrationIds', after_values->'removedRegistrationIds'
-				)) AS event
-			FROM "AuditLog" WHERE entity_type = 'AttendanceList' AND action = 'attendance.list.change' AND entity_id = $1
-		), listing AS (SELECT * FROM events ORDER BY occurred_at DESC, audit_id DESC LIMIT $2 OFFSET $3)
+				) END) AS event
+			FROM activity_audit
+		), listing AS (SELECT * FROM events ORDER BY event_at DESC, audit_id DESC LIMIT $2 OFFSET $3)
 		SELECT (SELECT count(*)::int FROM events) AS total,
-			COALESCE(jsonb_agg(event ORDER BY occurred_at DESC, audit_id DESC), '[]') AS items FROM listing`,
+			COALESCE(jsonb_agg(event ORDER BY event_at DESC, audit_id DESC), '[]') AS items FROM listing`,
 		[activityId, limit, (page - 1) * limit]);
 	return paged(rows[0].items, page, limit, rows[0].total);
 }

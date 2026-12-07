@@ -1,12 +1,17 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { paged, type PageParams } from '../helper/adminResponses.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { participationEvidence } from '../repositories/ParticipationReviewRepository.ts';
-import { attendanceAccess, Function7Error } from './Function7Access.ts';
+import { completedActivitySummary, toAttendanceSummary } from '../repositories/AttendanceListRepository.ts';
+import { listParticipationListVersions, readParticipationListVersion } from '../repositories/ParticipationListVersionRepository.ts';
+import { attendanceAccess, Function7Error, missing } from './Function7Access.ts';
 import { fingerprint } from './Function7PreviewService.ts';
+import type { ActivityPolicySource } from './Function7Policy.ts';
+import { proposalDifferences } from './ParticipationProposal.ts';
+import { readOfficialParticipationReview, type ParticipationVerificationService } from './ParticipationVerificationService.ts';
+import { verificationDeadline } from '../helper/verificationTime.ts';
 
-export const verificationDeadline = (completedAt: Date | null) =>
-	completedAt ? new Date(completedAt.getTime() + 120 * 60 * 60 * 1000) : null;
+export { verificationDeadline };
 export const unverifiedOutcome = (deadline: Date, now: Date) =>
 	now > deadline ? 'overdue' : 'pending_verification';
 export const attendedThreshold = (minimum: number | null, sessionCount: number) =>
@@ -45,10 +50,59 @@ export function evaluateEligibility(
 export class ParticipationReviewService {
 	private readonly pool: Pool;
 	private readonly clock: () => Date;
+	private readonly policySource?: ActivityPolicySource;
+	private readonly verification?: ParticipationVerificationService;
 
-	constructor(pool: Pool, clock = () => new Date()) {
+	constructor(pool: Pool, clock = () => new Date(), policySource?: ActivityPolicySource, verification?: ParticipationVerificationService) {
 		this.pool = pool;
 		this.clock = clock;
+		this.policySource = policySource;
+		this.verification = verification;
+	}
+
+	private scopedRead<T>(actor: string, activityId: string, read: (db: PoolClient) => Promise<T>) {
+		return withTransaction(this.pool, async db => {
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+			const activity = await attendanceAccess(db, actor, activityId, false);
+			if (activity.status !== 'completed') throw new Function7Error(409, 'INVALID_STATE', 'The activity must be completed');
+			return read(db);
+		});
+	}
+
+	proposal(actor: string, activityId: string, { page, limit }: PageParams) {
+		return this.scopedRead(actor, activityId, async db => {
+			const { latest, evaluation, matchesVersion, revision, blockers, plan } = await readOfficialParticipationReview(db, activityId,
+				this.verification?.policySource ?? this.policySource, Boolean(this.verification));
+			const activity = toAttendanceSummary(await completedActivitySummary(db, activityId, this.clock(), matchesVersion));
+			const { items, ...counts } = evaluation.hasProposal ? proposalDifferences(evaluation.evaluated, latest?.snapshot.participants ?? [])
+				: { items: [], participantCount: null, addedCount: null, removedCount: null, unchangedCount: null };
+			return { revision, data: { activity, hasProposal: evaluation.hasProposal, canConfirm: Boolean(plan && !blockers.length), blockers,
+				...counts, ...paged(items.slice((page - 1) * limit, page * limit), page, limit, items.length) } };
+		});
+	}
+
+	versions(actor: string, activityId: string, page: PageParams) {
+		return this.scopedRead(actor, activityId, db => listParticipationListVersions(db, activityId, page));
+	}
+
+	latestForExport(actor: string, activityId: string) {
+		return this.scopedRead(actor, activityId, async db => {
+			const stored = await readParticipationListVersion(db, activityId);
+			if (!stored) throw new Function7Error(409, 'INVALID_STATE', 'There is no confirmed Participation List');
+			return stored;
+		});
+	}
+
+	version(actor: string, activityId: string, version: number, { page, limit }: PageParams) {
+		return this.scopedRead(actor, activityId, async db => {
+			const stored = await readParticipationListVersion(db, activityId, version);
+			if (!stored) return missing();
+			const { snapshot, title, completedAt, initialDeadlineAt, scoringSemesterId, minimumAttendedSessions,
+				confirmedAt, confirmedByUserId, confirmedByName, participantCount, initialLate } = stored;
+			return { activityId, title, completedAt, initialDeadlineAt, scoringSemesterId, minimumAttendedSessions,
+				summary: { version, confirmedAt, confirmedByUserId, confirmedByName, participantCount, initialLate },
+				sessions: snapshot.sessions, ...paged(snapshot.participants.slice((page - 1) * limit, page * limit), page, limit, participantCount) };
+		});
 	}
 
 	read(actor: string, activityId: string, { page, limit }: PageParams, query?: string) {

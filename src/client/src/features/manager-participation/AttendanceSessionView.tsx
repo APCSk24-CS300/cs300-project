@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
@@ -69,7 +70,7 @@ export function AttendanceSessionView({ activityId, sessionId, navigation }: {
   activityId: string; sessionId: string; navigation: AttendanceNavigation;
 }) {
   const m = attendanceB2[navigation.locale];
-  const resource = useAsyncResource(() => attendanceApi.snapshot(activityId, sessionId), [activityId, sessionId]);
+  const resource = useAsyncResource(() => attendanceApi.snapshot(activityId, sessionId), [activityId, sessionId, navigation.locale]);
   return <main lang={navigation.locale} className="space-y-5 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3">
       <Link className={attendanceLink} href={attendanceHref(navigation, activityId)}>{m.detailBack}</Link>
@@ -93,7 +94,8 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
   const [replace, setReplace] = useState(false);
   const [preview, setPreview] = useState<AttendancePreview>();
   const [attempt, setAttempt] = useState<AttendanceConfirmation>();
-  const [dialog, setDialog] = useState<"delete" | "replace" | null>(null);
+  const [dialog, setDialog] = useState<"delete" | "replace" | "import" | null>(null);
+  const [file, setFile] = useState<File>();
   const [reason, setReason] = useState("");
   const [needsReason, setNeedsReason] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -131,7 +133,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     } catch (error) {
       const conflict = isAttendanceStale(error) || (isApiError(error) && error.status === 409);
       if (conflict) setStale(true);
-      setProblem(conflict && isApiError(error) && error.status === 409 ? m.stale : attendanceError(error, m));
+      setProblem(attendanceError(error, m));
       onError?.(error);
     } finally {
       inFlight.current = false;
@@ -197,6 +199,28 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     });
   }
 
+  function closeImport() {
+    setDialog(null);
+    setFile(undefined);
+  }
+
+  function upload() {
+    if (!file || changed || preview) return;
+    void act(async () => {
+      const latest = await attendanceApi.session(activityId, sessionId, "attendees", 1, "", 1);
+      if (latest.etag !== snapshot.etag) throw new AttendanceSnapshotChanged();
+      setPreview(await attendanceApi.upload(activityId, sessionId, file));
+      closeImport();
+    }, error => {
+      if (isAttendanceStale(error) || (isApiError(error) && error.status === 409)) closeImport();
+      if (!isApiError(error)) return;
+      if (error.status === 413) setProblem(m.fileTooLarge);
+      else if (error.code === "UNSUPPORTED_FILE") setProblem(m.unsupportedFile);
+      else if (error.status === 400) setProblem(m.fileStructure);
+      else if (error.status === 422) setProblem(m.fileRowsLimit);
+    });
+  }
+
   function save(body: AttendanceConfirmation) {
     if (!preview) return;
     void act(async () => {
@@ -250,7 +274,8 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       {session.listState === "missing" && <p className="text-sm text-text-muted">{m.missingDetail}</p>}
     </SurfaceCard>
     <div className="flex flex-wrap items-center gap-3">
-      <Button disabled variant="activity" aria-describedby={scopeId + "-import"}>{m.import}</Button>
+      <Button disabled={!editing || changed} variant="activity" aria-describedby={changed ? scopeId + "-import" : undefined}
+        onClick={() => { setProblem(""); setDialog("import"); }}>{m.import}</Button>
       <details className="rounded-md border border-divider px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium text-heading">{m.templates}</summary>
         <div className="mt-2 flex flex-wrap gap-3">
@@ -258,10 +283,10 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
           <a className={attendanceLink} href="/templates/attendance-import-template.xlsx" download>{m.xlsx}</a>
         </div>
       </details>
-      <p id={scopeId + "-import"} className="text-sm text-text-muted">{m.importLater}</p>
+      {changed && <p id={scopeId + "-import"} className="text-sm text-text-muted">{m.importDirty}</p>}
     </div>
     {!available && <Alert variant="warning">{m.registrationEvidence}</Alert>}
-    {problem && dialog !== "delete" && <Alert variant="error">{problem}</Alert>}
+    {problem && dialog !== "delete" && dialog !== "import" && <Alert variant="error">{problem}</Alert>}
     {message && <p role="status" className="text-sm font-medium text-heading">{message}</p>}
     {stale && <Button disabled={busy} variant="activity" onClick={() => void act(async () => {
       await dismissPreview();
@@ -311,7 +336,22 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     {preview && <AttendanceDraftReview key={preview.etag} draft={preview} locale={locale} busy={busy} blocked={stale}
       retryBody={attempt} onConfirm={save} onReturn={() => void act(dismissPreview)}
       onDiscard={() => void act(async () => { await dismissPreview(); resetWorking(); setMessage(m.cancelled); })}
-      onExclude={id => void act(async () => { setPreview(await attendanceApi.repair(preview, { excludeRowIds: [id] })); })} />}
+      onAmend={change => void act(async () => { setPreview(await attendanceApi.repair(preview, change)); })} />}
+    <Dialog open={dialog === "import"} title={m.import} description={m.uploadHint}
+      onClose={() => { if (!inFlight.current) { closeImport(); setProblem(""); } }}>
+      <form className="space-y-4" onSubmit={event => { event.preventDefault(); upload(); }}>
+        {problem && dialog === "import" && <Alert variant="error">{problem}</Alert>}
+        <FormField label={m.uploadFile} hideRequirementBadge>
+          <TextInput type="file" accept=".csv,.xlsx" required disabled={busy}
+            className="h-auto py-2 file:mr-3 file:rounded-md file:border-0 file:bg-surface-muted file:px-3 file:py-1"
+            onChange={event => { setFile(event.currentTarget.files?.[0]); setProblem(""); }} />
+        </FormField>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" isLoading={busy} disabled={!file}>{m.uploadAction}</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => { closeImport(); setProblem(""); }}>{m.cancel}</Button>
+        </div>
+      </form>
+    </Dialog>
     <ConfirmDialog open={dialog === "replace"} title={m.replacePrompt} confirmLabel={m.beginReplacement} cancelLabel={m.stay}
       onCancel={() => setDialog(null)} onConfirm={() => {
         setWorking([]); setChecked([]); setReplace(true); setPage(1); setDialog(null);

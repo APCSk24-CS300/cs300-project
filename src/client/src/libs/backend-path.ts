@@ -95,7 +95,8 @@ export function isAllowedBackendPath(path: string): boolean {
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(segments[3] ?? "")) return false;
-    if (segments.length === 4 || (segments.length === 5 && segments[4] === "history")) return true;
+    if (segments.length === 4 || (segments.length === 5 && ["history", "proposal", "versions", "export"].includes(segments[4]!))) return true;
+    if (segments[4] === "versions") return segments.length === 6 && /^[1-9][0-9]{0,9}$/.test(segments[5] ?? "");
     return segments[4] === "sessions" && /^[1-9][0-9]{0,18}$/.test(segments[5] ?? "") &&
       (segments.length === 6 || (segments.length === 7 && ["previews", "delete-list"].includes(segments[6]!)));
   }

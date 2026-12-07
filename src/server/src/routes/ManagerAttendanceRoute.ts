@@ -9,8 +9,8 @@ export const privateFunction7Response: RequestHandler = (_req, res, next) => {
 	next();
 };
 
-const parseJson = json({ limit: '256kb' });
-const badJson: ErrorRequestHandler = (error, _req, res, _next) => {
+export const parseFunction7Json = json({ limit: '256kb' });
+export const badFunction7Json: ErrorRequestHandler = (error, _req, res, _next) => {
 	const status = error.status === 413 || error.status === 415 ? error.status : 400;
 	fail(res, status, status === 415 ? 'UNSUPPORTED_MEDIA_TYPE' : 'VALIDATION_FAILED',
 		status === 413 ? 'The JSON body is too large' : 'Send a valid JSON body');
@@ -42,11 +42,11 @@ export function createAttendanceListRoute(controller: AttendanceListController, 
 	router.all(activity, access.method(['GET']), ...guard, controller.detail);
 	router.all(activity + '/history', access.method(['GET']), ...guard, controller.history);
 	router.all(session, access.method(['GET']), ...guard, controller.session);
-	router.all(session + '/previews', access.method(['POST']), ...guard, parseJson, controller.create, badJson);
-	router.all(session + '/delete-list', access.method(['POST']), ...guard, access.json(['POST']), parseJson, controller.delete, badJson);
+	router.all(session + '/previews', access.method(['POST']), ...guard, parseFunction7Json, controller.create, badFunction7Json);
+	router.all(session + '/delete-list', access.method(['POST']), ...guard, access.json(['POST']), parseFunction7Json, controller.delete, badFunction7Json);
 	const handleDraft: RequestHandler = (req, res, next) =>
 		(req.method === 'PATCH' ? controller.update : req.method === 'DELETE' ? controller.cancel : controller.get)(req, res, next);
-	router.all(draft, access.method(['GET', 'PATCH', 'DELETE']), ...guard, access.json(['PATCH']), parseJson, handleDraft, badJson);
-	router.all(draft + '/confirm', access.method(['POST']), ...guard, access.json(['POST']), parseJson, controller.confirm, badJson);
+	router.all(draft, access.method(['GET', 'PATCH', 'DELETE']), ...guard, access.json(['PATCH']), parseFunction7Json, handleDraft, badFunction7Json);
+	router.all(draft + '/confirm', access.method(['POST']), ...guard, access.json(['POST']), parseFunction7Json, controller.confirm, badFunction7Json);
 	return router;
 }

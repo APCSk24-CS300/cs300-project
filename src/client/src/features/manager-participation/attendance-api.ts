@@ -1,5 +1,6 @@
 import { api, unwrap } from "@/libs/api-client";
 import type { components } from "@/types/openapi.gen";
+import type { ParticipationLocale } from "../participation-shared/locale";
 
 type Schema = components["schemas"];
 type Envelope<T> = { success: boolean; data: T };
@@ -11,6 +12,9 @@ export type ManualAttendance = Schema["UC21ManualDraft"];
 export type AttendanceOperation = Schema["UC21Operation"];
 export type AttendancePreviewData = Schema["UC21Preview"];
 export type AttendanceConfirmation = Schema["UC21Confirmation"];
+export type ParticipationConfirmationResult = Schema["UC21VersionResult"];
+export type OfficialParticipationVersion = Schema["UC21Version"];
+export type AttendanceAmendment = Schema["UC21PreviewUpdate"];
 export type AttendanceListState = Schema["UC21ListState"];
 export type AttendanceFilters = {
   q?: string;
@@ -38,7 +42,7 @@ export class AttendanceSnapshotChanged extends Error {}
 async function tagged<T>(path: string, method = "GET", body?: unknown, etag?: string) {
   const response = await api.request<Envelope<T>>(path, method, { body, headers: etag ? match(etag) : undefined });
   const revision = response.headers.get("ETag");
-  if (!revision) throw new Error("The server did not provide an attendance revision");
+  if (!revision) throw new Error("The server did not provide an evidence revision");
   return { data: unwrap(response.data), etag: revision, location: response.headers.get("Location") };
 }
 
@@ -58,6 +62,19 @@ export const attendanceApi = {
     unwrap(await api.get<Envelope<Schema["UC21Queue"]>>(activities + query({ ...filter, limit: 10 }))),
   activity: async (activityId: string) =>
     unwrap(await api.get<Envelope<AttendanceActivity>>(activityPath(activityId))),
+  proposal: (activityId: string, page: number) =>
+    tagged<Schema["UC21Proposal"]>(activityPath(activityId) + "/proposal" + query({ page, limit: 10 })),
+  versions: async (activityId: string, page: number) =>
+    unwrap(await api.get<Envelope<Schema["UC21Versions"]>>(activityPath(activityId) + "/versions" + query({ page, limit: 10 }))),
+  version: async (activityId: string, version: number, page: number) =>
+    unwrap(await api.get<Envelope<OfficialParticipationVersion>>(activityPath(activityId) + `/versions/${version}` + query({ page, limit: 10 }))),
+  exportLatest: (activityId: string, language: ParticipationLocale) =>
+    api.request<Blob>(activityPath(activityId) + "/export" + query({ language }), "GET", {
+      responseType: "blob", headers: { Accept: "application/pdf" },
+    }),
+  confirmParticipation: async (activityId: string, etag: string) =>
+    unwrap(await api.post<Envelope<ParticipationConfirmationResult>>(activityPath(activityId) + "/versions",
+      { confirmed: true } satisfies Schema["UC21VersionConfirmation"], { headers: match(etag) })),
   session: (activityId: string, sessionId: string, view: "registered" | "attendees", page = 1, q = "", limit = 10) =>
     tagged<AttendanceSession>(sessionPath(activityId, sessionId) + query({ view, page, q, limit })),
   snapshot: async (activityId: string, sessionId: string) => {
@@ -75,8 +92,15 @@ export const attendanceApi = {
   },
   create: (activityId: string, sessionId: string, body: ManualAttendance) =>
     preview(sessionPath(activityId, sessionId) + "/previews", "POST", body),
+  upload: (activityId: string, sessionId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return preview(sessionPath(activityId, sessionId) + "/previews", "POST", body);
+  },
+  history: async (activityId: string, page: number) =>
+    unwrap(await api.get<Envelope<Schema["UC21History"]>>(activityPath(activityId) + "/history" + query({ page, limit: 10 }))),
   get: (draft: AttendancePreview, view: PreviewView, page = 1) => preview(draft.endpoint + query({ view, page })),
-  repair: (draft: AttendancePreview, body: Schema["UC21PreviewUpdate"]) => preview(draft.endpoint, "PATCH", body, draft.etag),
+  repair: (draft: AttendancePreview, body: AttendanceAmendment) => preview(draft.endpoint, "PATCH", body, draft.etag),
   cancel: (draft: AttendancePreview) => api.delete<Envelope<Schema["UC21Cancelled"]>>(draft.endpoint, { headers: match(draft.etag) }),
   confirm: async (draft: AttendancePreview, body: AttendanceConfirmation) =>
     unwrap(await api.post<Envelope<Schema["UC21Receipt"]>>(draft.endpoint + "/confirm", body, { headers: match(draft.etag) })),

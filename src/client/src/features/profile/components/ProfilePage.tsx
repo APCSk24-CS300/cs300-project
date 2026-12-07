@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -35,11 +36,12 @@ function Section({ id, title, description, children }: { id: string; title: stri
 }
 
 function ReadOnlyField({ label, value }: { label: string; value: string | null }) {
+  const t = useTranslations("profile.page");
   return (
     <div className="rounded-2xl border border-divider bg-surface-muted/40 px-4 py-3">
       <dt className="text-sm font-medium text-text-muted">{label}</dt>
       <dd className="mt-1 break-words text-base font-semibold text-heading">
-        {value || <span className="font-normal text-text-muted">Not provided</span>}
+        {value || <span className="font-normal text-text-muted">{t("notProvided")}</span>}
       </dd>
     </div>
   );
@@ -74,6 +76,8 @@ function ProfileLoading() {
  * Every saved change also refreshes the AuthProvider user, so AccountMenu follows (plan 006 O4).
  */
 export function ProfilePage() {
+  const t = useTranslations("profile.page");
+  const tRoot = useTranslations();
   const state = useMyProfile();
   const { user, refresh } = useAuth();
   const loaded = state.profile !== null;
@@ -94,31 +98,31 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="My profile" description="Your saved contact details, picture and password." />
+      <PageHeader title={t("title")} description={t("description")} />
 
       <div aria-busy={state.status === "loading"} data-status={state.status} className="flex flex-col gap-6">
         <p className="sr-only" role="status" aria-live="polite">
           {state.status === "loading"
-            ? "Loading your profile"
+            ? t("loading")
             : state.status === "error"
-              ? "Your profile could not be loaded"
-              : "Your profile is loaded"}
+              ? t("failedStatus")
+              : t("loaded")}
         </p>
 
         {state.status === "loading" ? <ProfileLoading /> : null}
 
         {state.status === "error" ? (
           <ErrorState
-            title="Profile could not be loaded"
-            description="Your saved profile information is unavailable right now. Please try again."
-            retryLabel="Retry"
+            title={t("errorTitle")}
+            description={t("errorDescription")}
+            retryLabel={t("retry")}
             onRetry={state.retry}
           />
         ) : null}
 
         {profile ? (
           <>
-            <Section id="profile-picture-heading" title="Profile picture">
+            <Section id="profile-picture-heading" title={t("picture")}>
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
                 <ProfileAvatar avatarUrl={profile.avatarUrl} name={profile.fullName} size="lg" showRetry />
                 <div className="min-w-0 flex-1">
@@ -135,27 +139,27 @@ export function ProfilePage() {
 
             <Section
               id="profile-account-heading"
-              title="Account details"
-              description="Managed by the university. Contact the administrator if something is wrong."
+              title={t("account")}
+              description={t("accountDescription")}
             >
               <span className="w-fit rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-semibold text-text-muted">
-                Read only
+                {t("readOnly")}
               </span>
               <dl className="grid gap-4 sm:grid-cols-2">
-                <ReadOnlyField label="Full name" value={profile.fullName} />
-                <ReadOnlyField label="Email" value={profile.email} />
-                {user ? <ReadOnlyField label="Role" value={ROLE_LABEL[user.role]} /> : null}
+                <ReadOnlyField label={t("fullName")} value={profile.fullName} />
+                <ReadOnlyField label={t("email")} value={profile.email} />
+                {user ? <ReadOnlyField label={t("role")} value={tRoot(ROLE_LABEL[user.role])} /> : null}
                 {academicInfo ? (
                   <>
-                    <ReadOnlyField label="Student number" value={academicInfo.studentNumber} />
-                    <ReadOnlyField label="Faculty" value={academicInfo.faculty?.name ?? null} />
+                    <ReadOnlyField label={t("studentNumber")} value={academicInfo.studentNumber} />
+                    <ReadOnlyField label={t("faculty")} value={academicInfo.faculty?.name ?? null} />
                   </>
                 ) : null}
               </dl>
-              {academicInfo ? null : <p className="text-sm text-text-muted">No academic information available</p>}
+              {academicInfo ? null : <p className="text-sm text-text-muted">{t("noAcademic")}</p>}
             </Section>
 
-            <Section id="profile-contact-heading" title="Contact information">
+            <Section id="profile-contact-heading" title={t("contact")}>
               <PhoneForm
                 phoneNumber={profile.phoneNumber}
                 onSaved={(saved) => {
@@ -166,7 +170,7 @@ export function ProfilePage() {
             </Section>
 
             <div id={CHANGE_PASSWORD_ANCHOR} tabIndex={-1}>
-              <Section id="profile-password-heading" title="Change password" description="Enter your current password first.">
+              <Section id="profile-password-heading" title={t("changePassword")} description={t("passwordDescription")}>
                 <ChangePasswordForm variant="profile" />
               </Section>
             </div>

@@ -30,6 +30,29 @@ describe("AppShell (FR-023, FR-027)", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("collapses and expands the sidebar, remembers it, and keeps the links named", async () => {
+    window.localStorage.removeItem("myhcmus.settings");
+    const first = renderShell("student");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(nav).toHaveAttribute("data-collapsed", "false");
+    await userEvent.click(collapse);
+    const expand = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(nav).toHaveAttribute("data-collapsed", "true");
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-label", "Dashboard");
+    expect(JSON.parse(window.localStorage.getItem("myhcmus.settings") ?? "{}").sidebarCollapsed).toBe(true);
+
+    // A new visit in the same browser starts collapsed.
+    first.unmount();
+    renderShell("student");
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveAttribute("data-collapsed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveAttribute("data-collapsed", "false");
+    window.localStorage.removeItem("myhcmus.settings");
+  });
+
   it("has a skip link to main", () => {
     renderShell("student");
     expect(screen.getByRole("link", { name: /skip to main content/i })).toHaveAttribute("href", "#main");

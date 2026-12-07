@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
@@ -44,6 +46,7 @@ function Metric({ label, value }: { label: string; value: number | string }) {
 }
 
 function Breakdown({ title, rows }: { title: string; rows: { key: string; label: string; count: number }[] }) {
+  const t = useTranslations("adminReports.view");
   const max = Math.max(0, ...rows.map((r) => r.count));
   return (
     <section aria-label={title} className="flex flex-col gap-3 rounded-lg border border-divider bg-surface p-5 shadow-xs">
@@ -53,9 +56,9 @@ function Breakdown({ title, rows }: { title: string; rows: { key: string; label:
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr className="text-text-muted">
-              <th scope="col" className="py-1.5 pr-3 font-medium">Name</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Activities</th>
-              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">Share</span></th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">{t("name")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">{t("activities")}</th>
+              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">{t("share")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -73,48 +76,56 @@ function Breakdown({ title, rows }: { title: string; rows: { key: string; label:
   );
 }
 
+const STATUS_CODES = ["draft", "published", "ongoing", "completed", "cancelled"] as const;
+const isStatusCode = (code: string): code is (typeof STATUS_CODES)[number] => (STATUS_CODES as readonly string[]).includes(code);
+
 function ActivitiesBody({ report }: { report: Extract<ReportData, { area: "activities" }> }) {
+  const t = useTranslations("adminReports.view");
+  const tStatus = useTranslations("adminReports.statusCode");
   const { totals, byStatus, byCategory, byOrganization } = report.data;
+  // A status code the app does not know is shown as the server sent it.
+  const statusText = (code: string) => (isStatusCode(code) ? tStatus(code) : code);
   return (
     <div className="flex flex-col gap-6">
       <dl className="stagger grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Metric label="Activities" value={totals.activities} />
-        <Metric label="Published" value={totals.published} />
-        <Metric label="Completed" value={totals.completed} />
-        <Metric label="Cancelled" value={totals.cancelled} />
-        <Metric label="Confirmed registrations" value={totals.registrationsConfirmed} />
-        <Metric label="Verified participations" value={totals.verifiedParticipations} />
+        <Metric label={t("activities")} value={totals.activities} />
+        <Metric label={t("published")} value={totals.published} />
+        <Metric label={t("completed")} value={totals.completed} />
+        <Metric label={t("cancelled")} value={totals.cancelled} />
+        <Metric label={t("confirmedRegistrations")} value={totals.registrationsConfirmed} />
+        <Metric label={t("verified")} value={totals.verifiedParticipations} />
       </dl>
       <div className="grid gap-6 lg:grid-cols-3">
-        <Breakdown title="By status" rows={byStatus.map((s) => ({ key: s.status, label: s.status, count: s.count }))} />
-        <Breakdown title="By category" rows={byCategory.map((c) => ({ key: c.categoryId, label: c.name, count: c.count }))} />
-        <Breakdown title="By organization" rows={byOrganization.map((o) => ({ key: o.organizationId, label: o.name, count: o.count }))} />
+        <Breakdown title={t("byStatus")} rows={byStatus.map((s) => ({ key: s.status, label: statusText(s.status), count: s.count }))} />
+        <Breakdown title={t("byCategory")} rows={byCategory.map((c) => ({ key: c.categoryId, label: c.name, count: c.count }))} />
+        <Breakdown title={t("byOrganization")} rows={byOrganization.map((o) => ({ key: o.organizationId, label: o.name, count: o.count }))} />
       </div>
     </div>
   );
 }
 
 function RegistrationsBody({ report }: { report: Extract<ReportData, { area: "registrations" }> }) {
+  const t = useTranslations("adminReports.view");
   const { totals, weekly } = report.data;
   const max = Math.max(0, ...weekly.map((w) => w.confirmed + w.waitlisted + w.cancelled));
   return (
     <div className="flex flex-col gap-6">
       <dl className="stagger grid grid-cols-3 gap-3">
-        <Metric label="Confirmed" value={totals.confirmed} />
-        <Metric label="Waitlisted" value={totals.waitlisted} />
-        <Metric label="Cancelled" value={totals.cancelled} />
+        <Metric label={t("confirmed")} value={totals.confirmed} />
+        <Metric label={t("waitlisted")} value={totals.waitlisted} />
+        <Metric label={t("cancelled")} value={totals.cancelled} />
       </dl>
-      <p className="text-sm text-text-muted">Confirmed, waitlisted and cancelled registrations are counted separately and are not added together.</p>
+      <p className="text-sm text-text-muted">{t("separateNote")}</p>
       <div className="overflow-x-auto rounded-lg border border-divider bg-surface p-5 shadow-xs">
         <table className="w-full min-w-[480px] text-left text-sm">
-          <caption className="sr-only">Registrations per week</caption>
+          <caption className="sr-only">{t("perWeek")}</caption>
           <thead>
             <tr className="text-text-muted">
-              <th scope="col" className="py-1.5 pr-3 font-medium">Week starting</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Confirmed</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Waitlisted</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Cancelled</th>
-              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">Volume</span></th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">{t("weekStarting")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">{t("confirmed")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">{t("waitlisted")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">{t("cancelled")}</th>
+              <th scope="col" className="w-1/3 py-1.5 font-medium"><span className="sr-only">{t("volume")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -135,23 +146,24 @@ function RegistrationsBody({ report }: { report: Extract<ReportData, { area: "re
 }
 
 function ScoresBody({ report }: { report: Extract<ReportData, { area: "training-scores" }> }) {
+  const t = useTranslations("adminReports.view");
   const { totalStudents, averageScore, distribution } = report.data;
   const max = Math.max(0, ...distribution.map((b) => b.studentCount));
   return (
     <div className="flex flex-col gap-6">
       <dl className="stagger grid grid-cols-2 gap-3">
-        <Metric label="Students" value={totalStudents} />
-        <Metric label="Average score" value={averageScore} />
+        <Metric label={t("students")} value={totalStudents} />
+        <Metric label={t("averageScore")} value={averageScore} />
       </dl>
-      <p className="text-sm text-text-muted">Each student&apos;s score is the sum of the points awarded to them. Students with no awarded score are in the 0-49 band.</p>
+      <p className="text-sm text-text-muted">{t("bandNote")}</p>
       <div className="overflow-x-auto rounded-lg border border-divider bg-surface p-5 shadow-xs">
         <table className="w-full min-w-[420px] text-left text-sm">
-          <caption className="sr-only">Students per score band</caption>
+          <caption className="sr-only">{t("perBand")}</caption>
           <thead>
             <tr className="text-text-muted">
-              <th scope="col" className="py-1.5 pr-3 font-medium">Score band</th>
-              <th scope="col" className="py-1.5 pr-3 text-right font-medium">Students</th>
-              <th scope="col" className="w-1/2 py-1.5 font-medium"><span className="sr-only">Share</span></th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">{t("scoreBand")}</th>
+              <th scope="col" className="py-1.5 pr-3 text-right font-medium">{t("students")}</th>
+              <th scope="col" className="w-1/2 py-1.5 font-medium"><span className="sr-only">{t("share")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -175,6 +187,8 @@ function ScoresBody({ report }: { report: Extract<ReportData, { area: "training-
  * failed load shows an error with a retry, never earlier figures (A5).
  */
 export function ReportsView() {
+  const tm = useMessage();
+  const t = useTranslations("adminReports.view");
   const [area, setArea] = useState<ReportArea>("activities");
   const [draft, setDraft] = useState<ReportFilters>(EMPTY_REPORT_FILTERS);
   const [applied, setApplied] = useState<ReportFilters>(EMPTY_REPORT_FILTERS);
@@ -201,38 +215,38 @@ export function ReportsView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Report area" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t("area")} className="flex flex-wrap gap-2">
         {AREAS.map((a) => (
           <Button key={a} type="button" variant={a === area ? "primary" : "outline"} aria-pressed={a === area} onClick={() => setArea(a)}>
-            {REPORT_AREA_LABEL[a]}
+            {tm(REPORT_AREA_LABEL[a])}
           </Button>
         ))}
       </div>
 
-      <form aria-label="Report filters" onSubmit={apply} noValidate className="grid items-start gap-4 rounded-2xl border border-divider bg-surface p-4 shadow-xs md:grid-cols-4">
-        <SemesterSelect hideRequirementBadge allLabel="All semesters" value={draft.semesterId} onChange={(v) => setDraft((d) => ({ ...d, semesterId: v }))} />
-        <FormField label="From" size="comfortable" hideRequirementBadge>
+      <form aria-label={t("filters")} onSubmit={apply} noValidate className="grid items-start gap-4 rounded-2xl border border-divider bg-surface p-4 shadow-xs md:grid-cols-4">
+        <SemesterSelect hideRequirementBadge allLabel={t("allSemesters")} value={draft.semesterId} onChange={(v) => setDraft((d) => ({ ...d, semesterId: v }))} />
+        <FormField label={t("from")} size="comfortable" hideRequirementBadge>
           <TextInput type="date" value={draft.from} onChange={set("from")} />
         </FormField>
-        <FormField label="To" size="comfortable" hideRequirementBadge error={submitted ? rangeError : undefined}>
+        <FormField label={t("to")} size="comfortable" hideRequirementBadge error={submitted ? tm(rangeError) : undefined}>
           <TextInput type="date" value={draft.to} onChange={set("to")} />
         </FormField>
-        <OrganizationSelect hideRequirementBadge allLabel="All organizations" value={draft.organizationId} onChange={(v) => setDraft((d) => ({ ...d, organizationId: v }))} />
+        <OrganizationSelect hideRequirementBadge allLabel={t("allOrganizations")} value={draft.organizationId} onChange={(v) => setDraft((d) => ({ ...d, organizationId: v }))} />
         <div className="flex flex-wrap gap-3 md:col-span-4">
-          <Button type="submit">Apply filters</Button>
-          <Button type="button" variant="outline" onClick={clear}>Clear filters</Button>
+          <Button type="submit">{t("apply")}</Button>
+          <Button type="button" variant="outline" onClick={clear}>{t("clear")}</Button>
         </div>
       </form>
 
-      <section aria-label={REPORT_AREA_LABEL[area]} aria-busy={report.status === "loading"} className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold text-heading">{REPORT_AREA_LABEL[area]}</h2>
-        {report.status === "loading" ? <LoadingState label="Loading the report…" /> : null}
+      <section aria-label={tm(REPORT_AREA_LABEL[area])} aria-busy={report.status === "loading"} className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold text-heading">{tm(REPORT_AREA_LABEL[area])}</h2>
+        {report.status === "loading" ? <LoadingState label={t("loading")} /> : null}
         {report.status === "error" ? (
-          <ErrorState className="min-h-0" title="The report could not be loaded" description={toUserMessage(report.error, "load")} onRetry={report.retry} />
+          <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(report.error, "load")} onRetry={report.retry} />
         ) : null}
         {report.status === "success" && report.data ? (
           isEmptyReport(report.data) ? (
-            <EmptyState className="min-h-0" title="No data for these filters" description="No records match the selected semester, dates and organization. Change the filters to see other figures." />
+            <EmptyState className="min-h-0" title={t("noData")} description={t("noDataDescription")} />
           ) : report.data.area === "activities" ? (
             <ActivitiesBody report={report.data} />
           ) : report.data.area === "registrations" ? (

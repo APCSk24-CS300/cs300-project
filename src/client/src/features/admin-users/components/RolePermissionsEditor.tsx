@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -29,6 +32,7 @@ interface RoleCardProps {
 }
 
 function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onApplied: (message: string) => void }) {
+  const tRoot = useTranslations();
   const [selected, setSelected] = useState<string[]>(() => set.permissions.map((p) => p.id));
   const [confirming, setConfirming] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -40,7 +44,9 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
   const added = offered.filter((p) => selected.includes(p.id) && !current.has(p.id));
   const removed = set.permissions.filter((p) => !selected.includes(p.id));
   const unchanged = added.length === 0 && removed.length === 0;
-  const label = ROLE_LABEL[set.role];
+  const label = tRoot(ROLE_LABEL[set.role]);
+  const msgRole = msg(ROLE_LABEL[set.role]);
+  const t = useTranslations("adminUsers.roleDefaults");
 
   function review(event: FormEvent) {
     event.preventDefault();
@@ -60,14 +66,14 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
 
   return (
     <SurfaceCard className="p-6">
-      <form onSubmit={review} noValidate aria-label={`Permissions of ${label}`} className="flex flex-col gap-4">
+      <form onSubmit={review} noValidate aria-label={t("ofRole", { role: label })} className="flex flex-col gap-4">
         <h3 className="text-lg font-semibold text-heading">{label}</h3>
         <p className="text-sm text-text-muted">
-          Allowed for this role (fixed, changed only by a database migration):{" "}
-          <span className="font-mono text-[0.8125rem]">{set.allowed.map((p) => p.code).join(", ") || "none"}</span>
+          {t("allowed")}{" "}
+          <span className="font-mono text-[0.8125rem]">{set.allowed.map((p) => p.code).join(", ") || t("none")}</span>
         </p>
         <PermissionChecklist
-          legend={`Default permissions of ${label}`}
+          legend={t("defaultsOf", { role: label })}
           allowed={offered}
           selected={selected}
           onChange={setSelected}
@@ -75,27 +81,27 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
         />
         {!unchanged ? (
           <p className="text-sm text-text-muted" role="status">
-            {added.length > 0 ? `Adds: ${added.map((p) => p.code).join(", ")}. ` : ""}
-            {removed.length > 0 ? `Removes: ${removed.map((p) => p.code).join(", ")}.` : ""}
+            {added.length > 0 ? `${t("adds", { list: added.map((p) => p.code).join(", ") })} ` : ""}
+            {removed.length > 0 ? t("removes", { list: removed.map((p) => p.code).join(", ") }) : ""}
           </p>
         ) : null}
-        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+        <FormField label={t("reason")} size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div className="flex flex-wrap gap-3">
           <Button type="submit" isLoading={change.pending} disabled={unchanged}>
-            Review permission change
+            {t("review")}
           </Button>
           <Button variant="ghost" className="border border-divider" disabled={!unchanged || change.pending} onClick={() => setApplying(true)}>
-            Apply default to existing accounts
+            {t("apply")}
           </Button>
         </div>
       </form>
-      <ConfirmDialog open={confirming} title={`Change the permissions of ${label}?`} confirmLabel="Save permissions" onConfirm={confirm} onCancel={() => setConfirming(false)}>
-        {added.length > 0 ? `Adds ${added.map((p) => p.code).join(", ")}. ` : ""}
-        {removed.length > 0 ? `Removes ${removed.map((p) => p.code).join(", ")}. ` : ""}
-        Only accounts created afterwards receive the new default. Existing accounts keep their permissions.
+      <ConfirmDialog open={confirming} title={t("question", { role: label })} confirmLabel={t("save")} onConfirm={confirm} onCancel={() => setConfirming(false)}>
+        {added.length > 0 ? `${t("confirmAdds", { list: added.map((p) => p.code).join(", ") })} ` : ""}
+        {removed.length > 0 ? `${t("confirmRemoves", { list: removed.map((p) => p.code).join(", ") })} ` : ""}
+        {t("onlyNew")}
       </ConfirmDialog>
       <ApplyDefaultDialog
         set={set}
@@ -103,7 +109,7 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
         onClose={() => setApplying(false)}
         onApplied={(updated) => {
           setApplying(false);
-          onApplied(`The ${label} default was applied to ${updated} ${updated === 1 ? "account" : "accounts"}.`);
+          onApplied(msg("adminUsers.roleDefaults.applied", { role: msgRole, count: updated }));
         }}
       />
     </SurfaceCard>
@@ -112,29 +118,31 @@ function RoleCard({ set, onSaved, onConflict, onApplied }: RoleCardProps & { onA
 
 /** UC-29 step 3: the default permissions of each role, inside its fixed allowed set (spec 008 FR-001, FR-003 to FR-005). */
 export function RolePermissionsEditor() {
+  const t = useTranslations("adminUsers.roleDefaults");
+  const tm = useMessage();
   const resource = useRolePermissionEditor();
   const [saved, setSaved] = useState<Record<string, RolePermissionSet>>({});
   const [message, setMessage] = useState<string | null>(null);
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/admin/dashboard" />;
-  if (resource.status === "loading") return <LoadingState label="Loading permissions…" />;
+  if (resource.status === "loading") return <LoadingState label={t("loading")} />;
   if (resource.status === "error" || !resource.data) {
-    return <ErrorState title="The permissions could not be loaded" description={toUserMessage(resource.error, "load")} onRetry={resource.retry} />;
+    return <ErrorState title={t("failed")} description={toUserMessage(resource.error, "load")} onRetry={resource.retry} />;
   }
   const roles = resource.data;
   if (roles.length === 0) {
-    return <p className="text-[0.9375rem] text-text-muted">No roles are configured.</p>;
+    return <p className="text-[0.9375rem] text-text-muted">{t("noRoles")}</p>;
   }
 
   return (
     <section aria-labelledby="role-permissions-editor" className="flex flex-col gap-4">
       <h2 id="role-permissions-editor" className="text-xl font-semibold text-heading">
-        Role defaults
+        {t("title")}
       </h2>
       <p className="text-sm text-text-muted">
-        The default is copied to new accounts. To change one existing account, open it from the list above.
+        {t("intro")}
       </p>
-      {message ? <Alert variant="success">{message}</Alert> : null}
+      {message ? <Alert variant="success">{tm(message)}</Alert> : null}
       {roles.map((role) => {
         const current = saved[role.roleId] && saved[role.roleId].version > role.version ? saved[role.roleId] : role;
         return (
@@ -144,7 +152,7 @@ export function RolePermissionsEditor() {
             onApplied={setMessage}
             onSaved={(next) => {
               setSaved((prev) => ({ ...prev, [next.roleId]: next }));
-              setMessage(`Permissions of ${ROLE_LABEL[next.role]} saved. New accounts receive them; existing accounts are unchanged.`);
+              setMessage(msg("adminUsers.roleDefaults.saved", { role: msg(ROLE_LABEL[next.role]) }));
             }}
             onConflict={() => {
               setSaved({});

@@ -397,3 +397,21 @@ Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` chan
 | Status | `accepted`, applied in 1.9.0 |
 
 `GET /manager/activities` gains two optional boolean query parameters: `manageable` (only rows whose `canManage` is true) and `createdByMe` (only activities the caller created). Both narrow the caller's scope and never widen it. Any value other than `true` or `false` is `400`. No response body changes.
+
+## Version 1.10.0: paged Activity Discovery
+
+| Field | Value |
+|---|---|
+| Version | 1.9.0 to 1.10.0 |
+| Status | `accepted`, applied in 1.10.0 |
+
+`GET /activities` gains optional `page` (default 1) and `limit` (default 12, at most 50) and returns `data.pagination { page, limit, hasMore }`. The server reads `limit + 1` rows to set `hasMore`, so no COUNT query runs. A non-integer or out-of-range value is `400`. A request with neither parameter now returns the first 12 activities, not all of them, so a client that needs more must ask for the next page.
+
+## Version 1.11.0: notification preferences
+
+| Field | Value |
+|---|---|
+| Version | 1.10.0 to 1.11.0 |
+| Status | `accepted`, applied in 1.11.0 |
+
+New `GET` and `PATCH /notifications/preferences` (student and manager). The object is `{ matrix, markReadOnOpen }`; `matrix` has one `{ inApp, email, push }` entry per notification type (`registration_result`, `activity_reminder`, `activity_change`, `activity_availability`, `activity_new`, `announcement`). A user with no saved row gets the defaults. `PATCH` is partial; a locked cell (`inApp` of `registration_result`, `activity_change`, `announcement`) set to false is `400 LOCKED_PREFERENCE`. The server skips creating a notification whose `inApp` is false and skips queueing the email delivery whose `email` is false. `push` is stored only. Types with no row here (requests, participation verification) are always delivered. New table `NotificationPreference` in migration `010`.

@@ -397,7 +397,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				`INSERT INTO "Notification"
 				 (recipient_user_id, activity_id, announcement_id, event_key, target_type, target_id, type, message)
 				 SELECT u, $2, $3,
-				        $4 || ':' || $2 || ':' || u,
+				        $4 || ':' || $2 || COALESCE(':' || ($3::bigint)::text, '') || ':' || u,
 				        CASE WHEN $4='activity_announcement' THEN 'announcement' ELSE 'activity' END,
 				        $2, $4, $5
 				 FROM unnest($1::text[]) AS u

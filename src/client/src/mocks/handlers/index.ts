@@ -23,6 +23,7 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { referenceHandlers } from "@/mocks/handlers/reference";
 import { registrationHandlers } from "@/mocks/handlers/registrations";
 import { notificationHandlers } from "@/mocks/handlers/notifications";
+import { notificationPreferenceHandlers } from "@/mocks/handlers/notification-preferences";
 
 /** One handler set for the browser worker (mock mode) and Vitest (msw/node). */
 export const handlers = [
@@ -50,5 +51,6 @@ export const handlers = [
   ...referenceHandlers,
   ...hubHandlers,
   ...aiHandlers,
+  ...notificationPreferenceHandlers,
   ...notificationHandlers,
 ];

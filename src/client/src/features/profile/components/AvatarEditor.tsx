@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +24,7 @@ type AvatarEditorProps = {
  * saved picture is kept and the chosen file stays selected for a retry.
  */
 export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
+  const t = useTranslations("profile.avatar");
   const inputId = useId();
   const hintId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -29,6 +33,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tm = useMessage();
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => () => {
@@ -49,7 +54,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
     try {
       onSaved(await profileService.uploadAvatar(file));
       clearSelection();
-      setMessage("Profile picture updated.");
+      setMessage(msg("profile.avatar.updated"));
     } catch (failure) {
       setError(toUserMessage(failure, "avatarUpload"));
     } finally {
@@ -67,7 +72,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
       await profileService.removeAvatar();
       onSaved(null);
       clearSelection();
-      setMessage("Profile picture removed.");
+      setMessage(msg("profile.avatar.removed"));
     } catch (failure) {
       setError(toUserMessage(failure, "avatarRemove"));
     } finally {
@@ -76,10 +81,10 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
   }
 
   return (
-    <section aria-label="Manage profile picture" className="flex flex-col gap-3">
+    <section aria-label={t("manage")} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <label htmlFor={inputId} className="text-[0.9375rem] font-semibold text-heading">
-          Choose profile picture
+          {t("choose")}
         </label>
         <input
           ref={inputRef}
@@ -108,7 +113,7 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
           }}
         />
         <p id={hintId} className="text-sm text-text-muted">
-          JPG or PNG, up to 10 MB.
+          {t("formats")}
         </p>
       </div>
 
@@ -116,34 +121,35 @@ export function AvatarEditor({ avatarUrl, onSaved }: AvatarEditorProps) {
         <div className="flex flex-wrap items-center gap-4">
           {/* A local preview of the chosen file (an object URL); next/image cannot load it. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="New profile picture preview" className="size-20 rounded-full border border-divider object-cover" />
+          <img src={preview} alt={t("previewAlt")} className="size-20 rounded-full border border-divider object-cover" />
           <Button size="sm" onClick={upload} isLoading={busy} disabled={busy}>
-            {busy ? "Saving…" : "Save picture"}
+            {busy ? t("saving") : t("save")}
           </Button>
         </div>
       ) : null}
 
       {avatarUrl ? (
         <div>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmRemove(true)}>
-            Remove picture
+          <Button size="sm" variant="dangerOutline" disabled={busy} onClick={() => setConfirmRemove(true)}>
+            {t("remove")}
           </Button>
         </div>
       ) : null}
 
-      {busy ? <IndeterminateBar label="Updating your picture" /> : null}
+      {busy ? <IndeterminateBar label={t("updating")} /> : null}
 
-      {error ? <Alert variant="error">{error}</Alert> : null}
-      {message ? <Alert variant="success">{message}</Alert> : null}
+      {error ? <Alert variant="error">{tm(error)}</Alert> : null}
+      {message ? <Alert variant="success">{tm(message)}</Alert> : null}
 
       <ConfirmDialog
         open={confirmRemove}
-        title="Remove your profile picture?"
-        confirmLabel="Confirm removal"
+        title={t("removeTitle")}
+        confirmLabel={t("confirmRemove")}
+        confirmVariant="danger"
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => void remove()}
       >
-        The default picture (your initials) is shown instead. You can choose a new picture at any time.
+        {t("removeBody")}
       </ConfirmDialog>
     </section>
   );

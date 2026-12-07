@@ -1723,6 +1723,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my notification preferences
+         * @description Returns the caller's notification preferences. A user with no saved row gets the defaults. Locked cells (`inApp` of registration_result, activity_change and announcement) are always true.
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my notification preferences
+         * @description Partial update. Only the cells and fields sent change. Setting a locked cell to false is rejected with 400 LOCKED_PREFERENCE. The `inApp` and `email` cells decide whether a notification is created and whether an email delivery is queued; `push` is stored only, there is no push delivery yet.
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
     "/notifications/unread-count": {
         parameters: {
             query?: never;
@@ -2837,6 +2861,36 @@ export interface components {
             success: boolean;
             data: components["schemas"]["Notification"];
         };
+        /** @enum {string} */
+        NotificationPreferenceType: "registration_result" | "activity_reminder" | "activity_change" | "activity_availability" | "activity_new" | "announcement";
+        NotificationChannelPreference: {
+            inApp: boolean;
+            email: boolean;
+            push: boolean;
+        };
+        NotificationPreferences: {
+            /** @description One entry for every NotificationPreferenceType. */
+            matrix: {
+                [key: string]: components["schemas"]["NotificationChannelPreference"];
+            };
+            /** @description Mark a notification as read when the user opens it. Default true. */
+            markReadOnOpen: boolean;
+        };
+        NotificationPreferencesPatch: {
+            /** @description Keys are NotificationPreferenceType; each value holds only the channels to change. */
+            matrix?: {
+                [key: string]: {
+                    inApp?: boolean;
+                    email?: boolean;
+                    push?: boolean;
+                };
+            };
+            markReadOnOpen?: boolean;
+        };
+        NotificationPreferencesResponse: {
+            success: boolean;
+            data: components["schemas"]["NotificationPreferences"];
+        };
         UnreadNotificationCountResponse: {
             success: boolean;
             data: {
@@ -3083,7 +3137,7 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant";
             text: string;
-            /** @description Planned (specs/003 R6). Echo of the `signature` the server returned with an assistant turn. Not checked yet. */
+            /** @description Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
             signature?: string;
         };
         AiChatRequest: {
@@ -3104,6 +3158,8 @@ export interface components {
              * @description Id of the usage log row, for support.
              */
             request_id?: string;
+            /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
+            signature?: string;
         };
         AiChatResponse: {
             /** @example true */
@@ -6942,6 +6998,10 @@ export interface operations {
                 topic?: "A" | "B" | "neither";
                 scoreCriterionId?: string;
                 registrationStatus?: "upcoming" | "open" | "full" | "closed";
+                /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
+                page?: number;
+                /** @description Activities per page. */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -6949,7 +7009,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Visible activities in a ServiceResponse envelope. */
+            /** @description One page of visible activities in a ServiceResponse envelope. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6964,6 +7024,12 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
+                                pagination?: {
+                                    page: number;
+                                    limit: number;
+                                    /** @description True when another page follows. No total is returned, so no COUNT query runs. */
+                                    hasMore: boolean;
+                                };
                             };
                         };
                     };
@@ -7016,7 +7082,7 @@ export interface operations {
                     "application/json": components["schemas"]["AiChatResponse"];
                 };
             };
-            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`. */
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7037,6 +7103,15 @@ export interface operations {
             };
             /** @description Only POST is allowed (`Allow: POST` header). */
             405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The body is over 16 KB. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7496,6 +7571,55 @@ export interface operations {
                     "application/json": components["schemas"]["NotificationListResponse"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesPatch"];
+            };
+        };
+        responses: {
+            /** @description Preferences saved. Returns the full object. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };

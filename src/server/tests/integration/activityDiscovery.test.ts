@@ -140,3 +140,15 @@ test('closed and hidden activities reject new follows; expired sessions cannot w
  const response=await fetch(`${base}/activities/ACT100/follow`,{method:'POST',headers:{Authorization:`Bearer ${expired}`}});
  assert.equal(response.status,401);
 });
+
+test('activity catalog is paged: defaults, bounds, and a hasMore flag that needs no COUNT', async () => {
+	followed = false; fail = false;
+	const first = await call('GET', '/activities', 'student');
+	assert.deepEqual(first.body.payload.data.pagination, { page: 1, limit: 12, hasMore: false });
+	const second = await call('GET', '/activities?page=2&limit=5', 'student');
+	assert.equal(second.status, 200);
+	assert.deepEqual(second.body.payload.data.pagination, { page: 2, limit: 5, hasMore: false });
+	for (const query of ['page=0', 'limit=0', 'limit=51', 'limit=abc', 'page=-1']) {
+		assert.equal((await call('GET', `/activities?${query}`, 'student')).status, 400, query);
+	}
+});

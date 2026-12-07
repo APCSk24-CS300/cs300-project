@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDownIcon, LogoutIcon, NavItemIcon } from "@/components/icons/NavIcons";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
@@ -30,6 +31,8 @@ type AccountMenuProps = {
 
 /** Menu-button with the account name, role label, "My profile" (UC-03), "Settings" and "Log out" (UC-02 step 1, A1). */
 export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: AccountMenuProps) {
+  const tRoot = useTranslations();
+  const t = useTranslations("shell");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -89,10 +92,10 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
         )}
         <span className="hidden flex-col sm:flex">
           <span className="text-[0.9375rem] font-semibold leading-tight text-heading">{user.fullName}</span>
-          <span className="text-[0.8125rem] text-text-muted">{ROLE_LABEL[user.role]}</span>
+          <span className="text-[0.8125rem] text-text-muted">{tRoot(ROLE_LABEL[user.role])}</span>
         </span>
         <ChevronDownIcon className={cn("hidden size-4 text-text-muted transition-transform duration-(--duration-base) sm:block", open && "rotate-180")} />
-        <span className="sr-only">Account menu</span>
+        <span className="sr-only">{t("accountMenu")}</span>
       </button>
 
       {open ? (
@@ -100,7 +103,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
           ref={menuRef}
           id={menuId}
           role="menu"
-          aria-label="Account"
+          aria-label={t("account")}
           className="absolute right-0 z-40 mt-2 w-72 origin-top-right animate-pop-in rounded-card border border-divider bg-surface p-2.5 shadow-lg"
         >
           <div className="flex items-start gap-3 px-3 py-2.5">
@@ -117,7 +120,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               <p className="truncate text-[0.9375rem] font-semibold text-heading">{user.fullName}</p>
               <p className="truncate text-[0.8125rem] text-text-muted">{user.email}</p>
               <span className="mt-1.5 inline-flex rounded-pill bg-info-surface px-2.5 py-0.5 text-xs font-semibold text-primary">
-                {ROLE_LABEL[user.role]}
+                {tRoot(ROLE_LABEL[user.role])}
               </span>
             </div>
           </div>
@@ -130,7 +133,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-heading transition-colors hover:bg-surface-muted"
             >
               <NavItemIcon id="profile" className="size-4 shrink-0" />
-              <span>My profile</span>
+              <span>{t("myProfile")}</span>
               <LinkPending />
             </Link>
             <Link
@@ -140,7 +143,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-heading transition-colors hover:bg-surface-muted"
             >
               <NavItemIcon id="settings" className="size-4 shrink-0" />
-              <span>Settings</span>
+              <span>{t("settings")}</span>
               <LinkPending />
             </Link>
             <button
@@ -154,7 +157,7 @@ export function AccountMenu({ user, onLogout, pending = false, renderAvatar }: A
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold text-danger transition-colors hover:bg-danger-surface disabled:cursor-not-allowed disabled:opacity-60"
             >
               <LogoutIcon className="size-4 shrink-0" />
-              <span>{pending ? "Logging out…" : "Log out"}</span>
+              <span>{pending ? t("loggingOut") : t("logOut")}</span>
             </button>
           </div>
         </div>

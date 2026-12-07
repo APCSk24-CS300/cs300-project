@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -7,17 +8,18 @@ import { UserListView } from "@/features/admin-users/components/UserListView";
 
 /** User Management (UC-29 steps 1–2, A1). */
 export default function UserManagementPage() {
+  const t = useTranslations("pages.users");
   return (
     <>
       <PageHeader
-        title="User Management"
-        description="Accounts and their roles."
+        title={t("title")}
+        description={t("description")}
         actions={
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" href="/admin/users/import">
-              Import from file
+              {t("import")}
             </Button>
-            <Button href="/admin/users/new">Create account</Button>
+            <Button href="/admin/users/new">{t("create")}</Button>
           </div>
         }
       />

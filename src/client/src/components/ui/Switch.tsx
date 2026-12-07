@@ -26,20 +26,51 @@ export function Switch({ label, description, checked, onChange }: SwitchProps) {
           </span>
         ) : null}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={descriptionId}
-        onClick={() => onChange(!checked)}
-        className="inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-pill"
-      >
-        <span aria-hidden="true" className={cn("relative h-7 w-12 rounded-pill border-2 transition-colors", checked ? "border-primary bg-primary" : "border-border-strong bg-surface-muted")}>
-          {/* Placed with `left`: the reduced-motion rules in globals.css cancel every `translate`. */}
-          <span className={cn("absolute top-0.5 size-5 rounded-pill transition-[left]", checked ? "left-5.5 bg-on-primary" : "left-0.5 bg-border-strong")} />
-        </span>
-      </button>
+      <SwitchControl
+        checked={checked}
+        onChange={onChange}
+        labelledBy={`${id}-label`}
+        describedBy={descriptionId}
+      />
     </div>
+  );
+}
+
+type SwitchControlProps = {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Accessible name when there is no visible label element. */
+  label?: string;
+  labelledBy?: string;
+  describedBy?: string;
+  /** Not changeable. `locked` keeps it focusable (aria-disabled) so a screen reader can reach its explanation. */
+  disabled?: boolean;
+  locked?: boolean;
+  className?: string;
+};
+
+/** The bare switch (a native button, role="switch"), for tables and rows that bring their own label. */
+export function SwitchControl({ checked, onChange, label, labelledBy, describedBy, disabled = false, locked = false, className }: SwitchControlProps) {
+  const inert = disabled || locked;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-disabled={inert || undefined}
+      disabled={disabled && !locked}
+      onClick={() => {
+        if (!inert) onChange(!checked);
+      }}
+      className={cn("inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-pill", inert ? "cursor-not-allowed" : "cursor-pointer", className)}
+    >
+      <span aria-hidden="true" className={cn("relative h-7 w-12 rounded-pill border-2 transition-colors", checked ? "border-primary bg-primary" : "border-border-strong bg-surface-muted", inert && "opacity-55")}>
+        {/* Placed with `left`: the reduced-motion rules in globals.css cancel every `translate`. */}
+        <span className={cn("absolute top-0.5 size-5 rounded-pill transition-[left]", checked ? "left-5.5 bg-on-primary" : "left-0.5 bg-border-strong")} />
+      </span>
+    </button>
   );
 }

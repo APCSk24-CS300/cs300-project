@@ -4,7 +4,7 @@ import { isActivityIdSegment } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
   it("forwards the notification inbox and only supported notification operations", () => {
-    for (const path of ["notifications", "notifications/unread-count", "notifications/101/read", "notifications/101/target", "notifications/101/delivery/retry"]) {
+    for (const path of ["notifications", "notifications/unread-count", "notifications/preferences", "notifications/101/read", "notifications/101/target", "notifications/101/delivery/retry"]) {
       expect(isAllowedBackendPath(path), path).toBe(true);
     }
     for (const path of ["notifications/101", "notifications/101/delete", "notifications/101/read/extra", "notifications/abc/read", "notifications/../read", "notifications/%2F/read", "notifications/101/delivery", "notifications/101/delivery/retry/extra"]) {

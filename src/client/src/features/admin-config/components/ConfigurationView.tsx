@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ImportWizard } from "@/features/admin-users/components/ImportWizard";
 import { CategoriesSection } from "@/features/admin-config/components/CategoriesSection";
 import { CriteriaSection } from "@/features/admin-config/components/CriteriaSection";
@@ -9,13 +10,14 @@ import { CriteriaSection } from "@/features/admin-config/components/CriteriaSect
  * Every change shows its impact first, historical scoring rules are never rewritten, and every change is audited.
  */
 export function ConfigurationView() {
+  const t = useTranslations("adminConfig.view");
   return (
     <div className="flex flex-col gap-10">
       <CategoriesSection />
       <CriteriaSection />
       <section aria-labelledby="config-import-heading" className="flex flex-col gap-4">
         <h2 id="config-import-heading" className="text-xl font-semibold text-heading">
-          Import from a file
+          {t("importTitle")}
         </h2>
         <ImportWizard resources={["activity-categories", "score-criteria"]} />
       </section>

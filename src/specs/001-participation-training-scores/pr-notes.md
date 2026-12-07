@@ -810,3 +810,7 @@ F0 records the Resolution V2 architecture, additive OpenAPI 1.11.0 changes and r
 - U12 passed on disposable PostgreSQL 18 for numbered fresh and populated upgrade, hosted-style schema compatibility, replay, drift rejection, unchanged evidence, immutable definitions/bindings and restricted binding writes. The payload is the original policy key, 29 sections and 74 rules.
 - OPEN combinations remain review-only when encountered. These include same-event 4.2/4.3 overlap, mixed competition roles, ambiguous cross-section identity, legacy fractions and unresolved provenance. No automatic orientation deductions or historical owner facts are inferred.
 - Deferred F2/G/H lifecycle, writer, owned reader and browser cases retain their original scope. Managed-target U12 and Q08/Q10/Q12/Q13/CHK028 remain owner-gated.
+
+## F2a evidence foundation checkpoint
+
+Numbered 021 and pending hosted 20261207093000 add review and receipt, current state and immutable event history. Local PostgreSQL 18 passed nine tests including the parent case, with zero failures or skips. Normalized L01–L07 and L11–L19 cover stable identities, immutable corrections, revocation, typed zero/unknown, replay, races, rollback and live faculty revalidation. Local numbered/hosted parity and server TypeScript validation passed. Full import/repair, HTTP/UI, production authority and managed grants remain gated or assigned to later slices.

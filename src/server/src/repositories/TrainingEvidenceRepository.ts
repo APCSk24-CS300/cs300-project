@@ -1,0 +1,123 @@
+import type { PoolClient } from 'pg';
+import type { PolicyEntry } from '../services/TrainingPolicyEvaluator.ts';
+
+export type EvidenceScope =
+	| { kind: 'faculty'; semesterId: string; facultyId: string }
+	| { kind: 'activity'; semesterId: string; activityId: string };
+
+export interface EvidenceIdentity {
+	studentId: string;
+	group: string;
+	/** Stable issuer reference, retained across retries. Omit for single logical assessments. */
+	occurrenceRef?: string;
+}
+
+interface EvidenceReviewRowBase extends EvidenceIdentity {
+	rowId: string;
+	inputRows: readonly number[];
+	expectedRevision: number;
+}
+
+export type EvidenceReviewRow = EvidenceReviewRowBase & (
+	| { operation: 'confirm'; entry: PolicyEntry }
+	| { operation: 'correct'; entry: PolicyEntry; reason: string }
+	| { operation: 'revoke'; reason: string }
+);
+
+export interface ReviewedEvidenceRow {
+	row: EvidenceReviewRow;
+	ruleKey: string | null;
+	points: number | null;
+	status: CurrentTrainingEvidence['status'];
+}
+
+export interface CurrentTrainingEvidence extends Omit<EvidenceIdentity, 'occurrenceRef'> {
+	occurrenceRef: string | null;
+	recordId: string;
+	semesterId: string;
+	activityId: string | null;
+	policyKey: string;
+	interpretationRevision: string;
+	revision: number;
+	status: 'confirmed' | 'unknown' | 'revoked';
+	entry: PolicyEntry | null;
+	ruleKey: string | null;
+	points: number | null;
+	evidenceId: string | null;
+}
+
+export interface EvidenceReceipt {
+	reviewId: string;
+	rows: { rowId: string; recordId: string; revision: number; changed: boolean }[];
+}
+
+export interface StoredEvidenceReview {
+	reviewId: string;
+	scope: EvidenceScope;
+	revision: number;
+	expired: boolean;
+	policyKey: string;
+	interpretationRevision: string;
+	fence: string;
+	rows: ReviewedEvidenceRow[];
+	fingerprint: string | null;
+	receipt: EvidenceReceipt | null;
+}
+
+const currentFields = `
+	s.record_id AS "recordId", s.student_user_id AS "studentId", s.semester_id::text AS "semesterId",
+	s.activity_id AS "activityId", s.group_key AS "group", s.occurrence_ref AS "occurrenceRef",
+	s.policy_key AS "policyKey", s.interpretation_revision AS "interpretationRevision",
+	s.current_revision AS revision, e.effect_status AS status, e.entry, e.rule_key AS "ruleKey",
+	e.points, e.evidence_id::text AS "evidenceId"`;
+
+type Queryable = Pick<PoolClient, 'query'>;
+
+/** Student ID comes from the authorized subject or staff scope. The caller owns the read snapshot. */
+export async function readEffectiveTrainingEvidence(db: Queryable, studentId: string, semesterId: string) {
+	const { rows } = await db.query<CurrentTrainingEvidence>(`
+		SELECT ${currentFields}
+		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
+		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
+		WHERE s.student_user_id = $1 AND s.semester_id = $2 AND e.effect_status <> 'revoked'
+		ORDER BY s.record_id
+	`, [studentId, semesterId]);
+	return rows;
+}
+
+/** Current state, including revoked, for review preparation and confirmation. */
+export async function readTrainingEvidenceIdentity(db: Queryable, scope: EvidenceScope, identity: EvidenceIdentity, lock = false) {
+	const where = `
+		WHERE s.student_user_id = $1 AND s.group_key = $2 AND s.occurrence_ref IS NOT DISTINCT FROM $3::text
+		  AND (($4::text IS NULL AND s.activity_id IS NULL AND s.semester_id = $5)
+		    OR ($4::text IS NOT NULL AND s.activity_id = $4))
+	`;
+	const parameters = [identity.studentId, identity.group, identity.occurrenceRef ?? null,
+		scope.kind === 'activity' ? scope.activityId : null, scope.semesterId];
+	if (lock) {
+		// Read the event in a new statement after any wait for a concurrent pointer update.
+		const locked = await db.query(`SELECT s.record_id FROM "TrainingEvidenceState" s ${where} FOR UPDATE OF s`, parameters);
+		if (!locked.rowCount) return undefined;
+	}
+	const { rows } = await db.query<CurrentTrainingEvidence>(`
+		SELECT ${currentFields}
+		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
+		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
+		${where}
+	`, parameters);
+	return rows[0];
+}
+
+export async function lockTrainingEvidenceReview(db: Queryable, actor: string, reviewId: string) {
+	const { rows } = await db.query<StoredEvidenceReview>(`
+		SELECT review_id AS "reviewId", revision, expires_at <= clock_timestamp() AS expired,
+			policy_key AS "policyKey", interpretation_revision AS "interpretationRevision",
+			CASE WHEN activity_id IS NULL THEN jsonb_build_object('kind','faculty','facultyId',faculty_id,
+				'semesterId',semester_id::text) ELSE jsonb_build_object('kind','activity','activityId',activity_id,
+				'semesterId',semester_id::text) END AS scope,
+			authorization_fence AS fence, reviewed_rows AS rows,
+			request_fingerprint AS fingerprint, receipt
+		FROM "TrainingEvidenceReview" WHERE review_id = $1 AND actor_user_id = $2 FOR UPDATE
+	`, [reviewId, actor]);
+	return rows[0];
+}

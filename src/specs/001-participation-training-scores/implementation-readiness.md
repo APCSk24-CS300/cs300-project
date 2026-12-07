@@ -80,3 +80,7 @@ Q08, Q10/CHK028, Q12, Q13, managed grants/RLS and existing release gates stay op
 T025's F1 foundation is complete and its H activity base-rule adapter remains open. T053 revised local acceptance is complete. Numbered 019 prepares the compatible policy objects and original seed. Numbered 020 and its pending hosted equivalent provide the immutable semester binding. Runtime owner approvals, policy bindings, grants and shared activation remain gated. The current interpretation is pinned to the upstream metadata payload and the reader uses the designated semester, with controlled providers for unavailable owner inputs.
 
 The evaluator has no existing route wiring. F2, G and H can consume its entry validation and effective evaluation interfaces under their separate dependencies. Q08, Q10, Q12, Q13 and CHK028 remain open. [Focused evidence](pr-notes.md#f1-policy-foundation-checkpoint)
+
+## F2a evidence foundation checkpoint
+
+T038 focused local cases passed. T039, T040 and T042 supply the additive persistence, controlled faculty consumer and normalized confirmation lifecycle. G can read current effective evidence with the authorized student and semester. T041 review preparation/repair, import and UC-22 transport/UI remain open. This increment keeps production policy binding, faculty authority, linked evidence insertion and managed rollout gated. Q08, Q10, Q12, Q13, CHK028 and INT-01/03/08 remain open.

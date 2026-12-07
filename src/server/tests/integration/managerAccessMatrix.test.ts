@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 
 // The access matrix of the manager area (spec 007, FR-001 to FR-004, SC-003): every operation against every kind of caller, with the
 // fixture managers of D-055: M1 linked to ACT-1 (faculty IT), M2 and MF faculty managers of IT but not linked, M3 with no membership, M4 a club manager of
-// another organization, MC the club manager of IT Club (below IT), MO the office manager (every organization, no link, audited as office-override).
+// another organization, MC the club manager of IT Club (below IT), MO the office manager (every organization, no link).
 // Permissions: activity.manage opens the activity operations, activity.reports.view (new in 007, manager role only) opens the reports and exports;
 // the admin permission reports.view is not accepted for them.
 process.env.JWT_SECRET = 'manager-matrix-test-secret';
@@ -57,6 +57,8 @@ const OPS: Op[] = [
 	{ key: 'PATCH /manager/activities/{activityId}', method: 'PATCH', path: '/manager/activities/ACT-1', body: { title: 'Matrix edit' }, ifMatch: true, expect: { ...NOT_MANAGER, M1: 200, M2: 403, M3: 404, M4: 404 } },
 	{ key: 'POST /manager/activities/{activityId}/publish', method: 'POST', path: '/manager/activities/ACT-DRAFT/publish', ifMatch: true, expect: { ...NOT_MANAGER, M1: 422, M2: 403, M3: 404, M4: 404 } },
 	{ key: 'POST /manager/activities/{activityId}/transitions', method: 'POST', path: '/manager/activities/ACT-1/transitions', body: { to: 'cancelled' }, ifMatch: true, expect: { ...NOT_MANAGER, M1: 200, M2: 403, M3: 404, M4: 404 } },
+	// the change history (D-100): the same readers as the activity itself
+	{ key: 'GET /manager/activities/{activityId}/history', method: 'GET', path: '/manager/activities/ACT-1/history', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
 	{ key: 'GET /manager/organizations', method: 'GET', path: '/manager/organizations', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'GET /manager/faculties', method: 'GET', path: '/manager/faculties', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'GET /manager/categories', method: 'GET', path: '/manager/categories', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
@@ -101,6 +103,7 @@ const HIERARCHY: Record<string, Partial<Record<'MC' | 'MF' | 'MO', number>>> = {
 	'PATCH /manager/activities/{activityId}': { MC: 404, MF: 403, MO: 200 },
 	'POST /manager/activities/{activityId}/publish': { MC: 404, MF: 403, MO: 422 },
 	'POST /manager/activities/{activityId}/transitions': { MC: 404, MF: 403, MO: 200 },
+	'GET /manager/activities/{activityId}/history': { MC: 404, MF: 200, MO: 200 },
 	'GET /manager/activities/{activityId}/announcements': { MC: 404, MF: 200, MO: 200 },
 	'POST /manager/activities/{activityId}/announcements': { MC: 404, MF: 403, MO: 201 },
 	'GET /manager/imports/{importId}': { MC: 404, MF: 404, MO: 404 },

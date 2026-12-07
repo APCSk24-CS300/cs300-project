@@ -6,9 +6,14 @@ import type {
 	AdminUser, AdminUserStore, ChangeContext, CreateUserInput, FacultySummary, RoleCode, UpdateUserPatch, UserChange, UserFilters
 } from '../../src/types/AdminUser.ts';
 import type {
-	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, RoleChange, RolePermissions
+	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, DefaultApplication, DefaultApply, DefaultPreview,
+	RoleChange, RolePermissions
 } from '../../src/types/AdminRole.ts';
 import { PROTECTED_ADMIN_PERMISSIONS } from '../../src/types/AdminRole.ts';
+import { ADMINISTRATORS_MANAGE, type AccountPermissionChange, type AccountPermissions, type AccountPermissionStore, type PermissionRefusal } from '../../src/types/PermissionModel.ts';
+import {
+	appliedDefault, difference, holds, lostPermissions, outsideCeiling, readOnlyReason, sameSet, type AdministratorState
+} from '../../src/helper/permissionRules.ts';
 import type {
 	AdminImportStore, CancelOutcome, ConfirmOutcome, ImportSession, NewImportSession, PreparedImport
 } from '../../src/types/AdminImport.ts';
@@ -27,8 +32,16 @@ const ROLES: AdminRole[] = [
 ];
 
 const PERMISSIONS: AdminPermission[] = [
-	{ id: '1', code: 'registration.create' }, { id: '9', code: 'criteria.manage' }, { id: '10', code: 'reports.view' },
-	{ id: '900', code: 'ai.chat' }, { id: '920', code: 'users.manage' }, { id: '921', code: 'roles.manage' }, { id: '922', code: 'audit.read' }
+	{ id: '1', code: 'registration.create' }, { id: '2', code: 'activity.manage' }, { id: '9', code: 'criteria.manage' }, { id: '10', code: 'reports.view' },
+	{ id: '900', code: 'ai.chat' }, { id: '902', code: 'ai.usage.read' }, { id: '920', code: 'users.manage' }, { id: '921', code: 'roles.manage' },
+	{ id: '922', code: 'audit.read' }, { id: '923', code: 'activity.reports.view' }, { id: '929', code: 'administrators.manage' }
+];
+
+/** The allowed set of each role (ids), as migration 008 fills it, restricted to the permissions of this fake. */
+const ALLOWED: [string, string[]][] = [
+	['1', ['1', '900']],
+	['2', ['2', '900', '923']],
+	['3', ['9', '10', '902', '920', '921', '922', '929']]
 ];
 
 export interface AuditInput {
@@ -44,11 +57,15 @@ export class FakeAdminWorld {
 	roles = ROLES.map(r => ({ ...r }));
 	roleVersion = new Map<string, number>([['1', 1], ['2', 1], ['3', 1]]);
 	permissions = PERMISSIONS.map(p => ({ ...p }));
+	/** Role defaults. */
 	rolePermissions = new Map<string, Set<string>>([
 		['1', new Set(['1', '900'])],
-		['2', new Set(['900'])],
-		['3', new Set(['9', '10', '900', '920', '921', '922'])]
+		['2', new Set(['2', '900'])],
+		['3', new Set(['9', '10', '902', '920', '921', '922'])]
 	]);
+	allowed = new Map<string, Set<string>>(ALLOWED.map(([role, ids]) => [role, new Set(ids)]));
+	/** The own set of each account (permission ids). */
+	userPermissions = new Map<string, Set<string>>();
 	audit: (AuditEntryView & { n: number })[] = [];
 	imports = new Map<string, ImportSession & { createdByUserId: string, rawStatus: 'validated' | 'confirmed' | 'cancelled', expires: number }>();
 	/** The clock the import store uses, so a test can move past an expiry. */
@@ -61,23 +78,81 @@ export class FakeAdminWorld {
 	/** Accounts: admin and admin2 (administrators), manager1, student1 and student2. */
 	static default(): FakeAdminWorld {
 		const w = new FakeAdminWorld();
-		const add = (id: string, role: RoleCode, extra: Partial<FakeUserRow> = {}) => w.users.set(id, {
+		const add = (id: string, role: RoleCode, extra: Partial<FakeUserRow> = {}) => w.addUser({
 			id, email: `${id.toLowerCase()}@example.com`, fullName: `User ${id}`, phoneNumber: null, active: true,
 			facultyId: role === 'student' ? 'SEED-FAC-IT' : null, role, createdAt: '2026-09-01T00:00:00.000Z', version: 1,
 			mustChangePassword: false, passwordHash: 'hash', ...extra
 		});
 		add('admin', 'administrator'); add('admin2', 'administrator'); add('manager1', 'manager');
 		add('student1', 'student'); add('student2', 'student');
+		// Both default administrators may govern administrators; a test that needs one without it revokes it.
+		w.grant('admin', ADMINISTRATORS_MANAGE); w.grant('admin2', ADMINISTRATORS_MANAGE);
 		return w;
+	}
+
+	/** Adds an account holding the default of its role. */
+	addUser(row: FakeUserRow): void {
+		this.users.set(row.id, row);
+		this.userPermissions.set(row.id, new Set(this.rolePermissions.get(this.roleOf(row.role).id)));
+	}
+	idOf(code: string): string { return this.permissions.find(p => p.code === code)!.id; }
+	/** For tests of the permission check itself: lets one account hold a code its role could not really hold. */
+	force(userId: string, code: string, granted = true): void {
+		if (!this.permissions.some(p => p.code === code)) this.permissions.push({ id: String(8000 + this.permissions.length), code, description: null });
+		this.allowed.get(this.roleOf(this.users.get(userId)!.role).id)!.add(this.idOf(code));
+		if (granted) this.grant(userId, code); else this.revoke(userId, code);
+	}
+	grant(userId: string, ...codes: string[]): void { for (const c of codes) this.userPermissions.get(userId)!.add(this.idOf(c)); }
+	revoke(userId: string, ...codes: string[]): void { for (const c of codes) this.userPermissions.get(userId)!.delete(this.idOf(c)); }
+	codesOf(ids: Iterable<string>): string[] { return [...ids].map(id => this.permissions.find(p => p.id === id)!.code).sort(); }
+	permissionsOf(ids: Iterable<string>): AdminPermission[] {
+		const set = new Set(ids);
+		return this.permissions.filter(p => set.has(p.id)).sort((a, b) => a.code.localeCompare(b.code)).map(p => ({ ...p }));
+	}
+	ownCodes(userId: string): string[] { return this.codesOf(this.userPermissions.get(userId) ?? []); }
+	administrators(): AdministratorState[] {
+		return [...this.users.values()].filter(u => u.role === 'administrator').map(u => ({ id: u.id, active: u.active, codes: this.ownCodes(u.id) }));
+	}
+	snapshotAccounts() {
+		return {
+			users: new Map([...this.users].map(([k, v]) => [k, { ...v }])),
+			userPermissions: new Map([...this.userPermissions].map(([k, v]) => [k, new Set(v)])),
+			audit: [...this.audit]
+		};
+	}
+	restoreAccounts(s: ReturnType<FakeAdminWorld['snapshotAccounts']>): void { this.users = s.users; this.userPermissions = s.userPermissions; this.audit = s.audit; }
+	/** Applies a write and undoes it when a guarded permission lost its last holder, like the rolled-back transaction. */
+	guarded(write: () => void): PermissionRefusal | null {
+		const before = this.administrators();
+		const snapshot = this.snapshotAccounts();
+		write();
+		const lost = lostPermissions(before, this.administrators());
+		if (lost.length === 0) return null;
+		this.restoreAccounts(snapshot);
+		return { kind: 'last_permission_holder', codes: lost };
+	}
+	/** The set an account receives with a role, or why not. */
+	choose(role: RoleCode, requested: string[] | undefined, mayEdit: boolean): { kind: 'ok', ids: string[] } | { kind: 'unknown_permission', ids: string[] } | PermissionRefusal {
+		const roleId = this.roleOf(role).id;
+		const defaults = [...this.rolePermissions.get(roleId)!];
+		if (requested === undefined) return { kind: 'ok', ids: defaults };
+		const unknown = requested.filter(id => !this.permissions.some(p => p.id === id));
+		if (unknown.length > 0) return { kind: 'unknown_permission', ids: unknown };
+		if (!mayEdit && !sameSet(requested, defaults)) return { kind: 'roles_manage_required' };
+		const outside = outsideCeiling(this.codesOf(requested), this.codesOf(this.allowed.get(roleId)!));
+		return outside.length > 0 ? { kind: 'not_allowed_for_role', codes: outside } : { kind: 'ok', ids: requested };
 	}
 
 	roleOf(code: RoleCode): AdminRole { return this.roles.find(r => r.code === code)!; }
 	codesOfRole(roleId: string): string[] {
-		return [...(this.rolePermissions.get(roleId) ?? [])].map(id => this.permissions.find(p => p.id === id)!.code).sort();
+		return this.codesOf(this.rolePermissions.get(roleId) ?? []);
 	}
+	/** What authorization sees: the account set inside the allowed set of its role. */
 	codesOfUser(userId: string): string[] {
 		const u = this.users.get(userId);
-		return u ? this.codesOfRole(this.roleOf(u.role).id) : [];
+		if (!u) return [];
+		const allowed = this.allowed.get(this.roleOf(u.role).id)!;
+		return this.codesOf([...(this.userPermissions.get(userId) ?? [])].filter(id => allowed.has(id)));
 	}
 	activeAdministrators(): FakeUserRow[] { return [...this.users.values()].filter(u => u.role === 'administrator' && u.active); }
 
@@ -150,15 +225,20 @@ export class FakeAdminUserStore implements AdminUserStore {
 		this.w.maybeFail();
 		if ([...this.w.users.values()].some(u => u.email.toLowerCase() === input.email.toLowerCase())) return { kind: 'duplicate', field: 'email' };
 		if (this.w.users.has(input.id)) return { kind: 'duplicate', field: 'studentNumber' };
+		const admins = this.w.administrators();
+		if (input.role === 'administrator' && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
 		if (input.facultyId && !this.w.faculties.some(f => f.id === input.facultyId)) return { kind: 'unknown_faculty' };
+		const chosen = this.w.choose(input.role, input.permissionIds, holds(admins, ctx.actorUserId, 'roles.manage'));
+		if (chosen.kind !== 'ok') return chosen;
 		const row: FakeUserRow = {
 			id: input.id, email: input.email, fullName: input.fullName, phoneNumber: input.phoneNumber, active: true,
 			facultyId: input.role === 'student' ? input.facultyId : null, role: input.role, createdAt: '2026-11-30T00:00:00.000Z',
 			version: 1, mustChangePassword: true, passwordHash: input.passwordHash
 		};
-		this.w.users.set(row.id, row);
-		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: row.id, action: 'user.create', reason: ctx.reason,
-			after: { id: row.id, email: row.email, fullName: row.fullName, role: row.role, facultyId: row.facultyId } });
+		this.w.addUser(row);
+		this.w.userPermissions.set(row.id, new Set(chosen.ids));
+		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: row.id, action: 'user.create', reason: ctx.reason ?? 'Account created with the reviewed permissions',
+			after: { id: row.id, email: row.email, fullName: row.fullName, role: row.role, facultyId: row.facultyId, permissions: this.w.codesOf(chosen.ids) } });
 		return { kind: 'ok', user: this.view(row, true) };
 	}
 
@@ -176,17 +256,23 @@ export class FakeAdminUserStore implements AdminUserStore {
 		return { kind: 'ok', user: this.view(u, true) };
 	}
 
-	async findForImport(emails: string[], ids: string[]) {
+	async findForImport(emails: string[], ids: string[], actorUserId: string) {
 		const wanted = new Set(emails.map(e => e.toLowerCase()));
 		const users = [...this.w.users.values()]
 			.filter(u => wanted.has(u.email.toLowerCase()) || ids.includes(u.id))
 			.map(u => ({ id: u.id, email: u.email, role: u.role, active: u.active, facultyId: u.facultyId }));
-		return { users, activeAdministrators: this.w.activeAdministrators().length };
+		return { users, activeAdministrators: this.w.activeAdministrators().length, administratorsManage: holds(this.w.administrators(), actorUserId, ADMINISTRATORS_MANAGE) };
+	}
+
+	/** Another administrator may be touched only with administrators.manage. */
+	private ungoverned(u: FakeUserRow, actor: string): boolean {
+		return u.role === 'administrator' && u.id !== actor && !holds(this.w.administrators(), actor, ADMINISTRATORS_MANAGE);
 	}
 
 	async setTemporaryPassword(id: string, passwordHash: string, ctx: ChangeContext): Promise<UserChange> {
 		const u = this.w.users.get(id);
 		if (!u) return { kind: 'not_found' };
+		if (this.ungoverned(u, ctx.actorUserId)) return { kind: 'administrators_manage_required' };
 		this.w.maybeFail();
 		u.passwordHash = passwordHash;
 		u.mustChangePassword = true;
@@ -195,42 +281,100 @@ export class FakeAdminUserStore implements AdminUserStore {
 		return { kind: 'ok', user: this.view(u, true) };
 	}
 
-	/** Self-protection and the last-administrator rule, applied only when the change removes an active administrator. */
-	private guard(u: FakeUserRow, actor: string, removesAdministrator: boolean): UserChange | null {
-		if (!removesAdministrator) return null;
-		if (u.id === actor) return { kind: 'self_protection' };
-		if (this.w.activeAdministrators().length <= 1) return { kind: 'last_administrator' };
-		return null;
-	}
-
-	async changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext): Promise<UserChange> {
+	async changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext, permissionIds?: string[]): Promise<UserChange> {
 		const u = this.w.users.get(id);
 		if (!u) return { kind: 'not_found' };
+		const admins = this.w.administrators();
+		const roleChanges = u.role !== role;
+		const own = [...this.w.userPermissions.get(id)!];
+		const differs = permissionIds !== undefined && !sameSet(permissionIds, own);
+		if (id === ctx.actorUserId && (roleChanges || differs)) return { kind: 'self_protection' };
+		if (roleChanges && (u.role === 'administrator' || role === 'administrator') && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) {
+			return { kind: 'administrators_manage_required' };
+		}
 		if (version !== null && version !== u.version) return { kind: 'precondition_failed', current: this.view(u, true) };
-		const blocked = this.guard(u, ctx.actorUserId, u.role === 'administrator' && u.active && role !== 'administrator');
-		if (blocked) return blocked;
+		if (!roleChanges && differs) return { kind: 'role_unchanged_permissions' };
+		if (roleChanges && u.role === 'administrator' && u.active && this.w.activeAdministrators().length <= 1) return { kind: 'last_administrator' };
+		let next = own;
+		if (roleChanges) {
+			const chosen = this.w.choose(role, permissionIds, holds(admins, ctx.actorUserId, 'roles.manage'));
+			if (chosen.kind !== 'ok') return chosen;
+			next = chosen.ids;
+		}
 		this.w.maybeFail();
-		const before = { role: u.role };
-		u.role = role;
-		u.version += 1;
-		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.role.update', reason: ctx.reason, before, after: { role } });
-		return { kind: 'ok', user: this.view(u, true) };
+		const before = { role: u.role, permissions: this.w.codesOf(own) };
+		const refused = this.w.guarded(() => {
+			const row = this.w.users.get(id)!;
+			row.role = role;
+			row.version += 1;
+			this.w.userPermissions.set(id, new Set(next));
+		});
+		if (refused) return refused;
+		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.role.update', reason: ctx.reason,
+			before, after: { role, permissions: this.w.codesOf(next) } });
+		return { kind: 'ok', user: this.view(this.w.users.get(id)!, true) };
 	}
 
 	async changeStatus(id: string, active: boolean, version: number | null, ctx: ChangeContext): Promise<UserChange> {
 		const u = this.w.users.get(id);
 		if (!u) return { kind: 'not_found' };
+		const disables = !active && u.active;
+		if (disables && u.id === ctx.actorUserId) return { kind: 'self_protection' };
+		if (this.ungoverned(u, ctx.actorUserId)) return { kind: 'administrators_manage_required' };
 		if (version !== null && version !== u.version) return { kind: 'precondition_failed', current: this.view(u, true) };
-		if (!active && u.active && u.id === ctx.actorUserId) return { kind: 'self_protection' };
-		const blocked = this.guard(u, ctx.actorUserId, !active && u.active && u.role === 'administrator');
-		if (blocked) return blocked;
+		if (disables && u.role === 'administrator' && this.w.activeAdministrators().length <= 1) return { kind: 'last_administrator' };
 		this.w.maybeFail();
 		const before = { status: u.active ? 'active' : 'inactive' };
-		u.active = active;
-		u.version += 1;
+		const refused = this.w.guarded(() => {
+			const row = this.w.users.get(id)!;
+			row.active = active;
+			row.version += 1;
+		});
+		if (refused) return refused;
 		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: id, action: 'user.status.update', reason: ctx.reason,
 			before, after: { status: active ? 'active' : 'inactive' } });
-		return { kind: 'ok', user: this.view(u, true) };
+		return { kind: 'ok', user: this.view(this.w.users.get(id)!, true) };
+	}
+}
+
+/** The permissions of one account over the same world. */
+export class FakeAccountPermissionStore implements AccountPermissionStore {
+	private readonly w: FakeAdminWorld;
+	constructor(world: FakeAdminWorld) { this.w = world; }
+
+	private view(userId: string, actorUserId: string): AccountPermissions | null {
+		const u = this.w.users.get(userId);
+		if (!u) return null;
+		const roleId = this.w.roleOf(u.role).id;
+		return {
+			userId, role: u.role, permissions: this.w.permissionsOf(this.w.userPermissions.get(userId)!),
+			allowed: this.w.permissionsOf(this.w.allowed.get(roleId)!), roleDefault: this.w.permissionsOf(this.w.rolePermissions.get(roleId)!),
+			version: u.version, readOnlyReason: readOnlyReason(actorUserId, this.w.codesOfUser(actorUserId), userId, u.role)
+		};
+	}
+
+	async get(userId: string, actorUserId: string) { return this.view(userId, actorUserId); }
+
+	async replace(userId: string, permissionIds: string[], version: number | null, ctx: ChangeContext): Promise<AccountPermissionChange> {
+		const u = this.w.users.get(userId);
+		if (!u) return { kind: 'not_found' };
+		if (userId === ctx.actorUserId) return { kind: 'self_protection' };
+		if (u.role === 'administrator' && !holds(this.w.administrators(), ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
+		if (version !== null && version !== u.version) return { kind: 'precondition_failed', current: this.view(userId, ctx.actorUserId)! };
+		const chosen = this.w.choose(u.role, permissionIds, true);
+		if (chosen.kind !== 'ok') return chosen;
+		this.w.maybeFail();
+		const before = this.w.ownCodes(userId);
+		const refused = this.w.guarded(() => {
+			this.w.userPermissions.set(userId, new Set(permissionIds));
+			this.w.users.get(userId)!.version += 1;
+		});
+		if (refused) return refused;
+		const after = this.w.ownCodes(userId);
+		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: userId,
+			action: before.includes(ADMINISTRATORS_MANAGE) !== after.includes(ADMINISTRATORS_MANAGE) ? 'administrator.governance.update' : 'user.permissions.replace',
+			reason: ctx.reason, before: { permissions: before }, after: { permissions: after } });
+		return { kind: 'ok', value: this.view(userId, ctx.actorUserId)! };
 	}
 }
 
@@ -243,17 +387,22 @@ export class FakeAdminRoleStore implements AdminRoleStore {
 	private view(roleId: string): RolePermissions | null {
 		const role = this.w.roles.find(r => r.id === roleId);
 		if (!role) return null;
-		const ids = this.w.rolePermissions.get(roleId) ?? new Set<string>();
-		return { role: { ...role }, permissions: this.w.permissions.filter(p => ids.has(p.id)).map(p => ({ ...p })), version: this.w.roleVersion.get(roleId)! };
+		return {
+			role: { ...role }, permissions: this.w.permissionsOf(this.w.rolePermissions.get(roleId) ?? []),
+			allowed: this.w.permissionsOf(this.w.allowed.get(roleId) ?? []), version: this.w.roleVersion.get(roleId)!
+		};
 	}
 	async getRolePermissions(roleId: string) { return this.view(roleId); }
 
 	async replaceRolePermissions(roleId: string, permissionIds: string[], version: number | null, ctx: ChangeContext): Promise<RoleChange> {
 		const current = this.view(roleId);
 		if (!current) return { kind: 'not_found' };
+		if (current.role.code === 'administrator' && !holds(this.w.administrators(), ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
 		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
 		const unknown = permissionIds.filter(id => !this.w.permissions.some(p => p.id === id));
 		if (unknown.length > 0) return { kind: 'unknown_permission', ids: unknown };
+		const outside = outsideCeiling(this.w.codesOf(permissionIds), current.allowed.map(p => p.code).filter(c => c !== ADMINISTRATORS_MANAGE));
+		if (outside.length > 0) return { kind: 'not_allowed_for_role', codes: outside };
 		if (current.role.code === 'administrator') {
 			const codes = new Set(this.w.permissions.filter(p => permissionIds.includes(p.id)).map(p => p.code));
 			const missing = PROTECTED_ADMIN_PERMISSIONS.filter(c => !codes.has(c));
@@ -266,6 +415,54 @@ export class FakeAdminRoleStore implements AdminRoleStore {
 		this.w.record({ actorUserId: ctx.actorUserId, entityType: 'Role', entityId: roleId, action: 'role.permissions.replace', reason: ctx.reason,
 			before: { permissions: before }, after: { permissions: this.w.codesOfRole(roleId) } });
 		return { kind: 'ok', value: this.view(roleId)! };
+	}
+
+	private application(roleId: string, actorUserId: string): DefaultApplication {
+		const current = this.view(roleId)!;
+		const defaults = current.permissions.map(p => p.code);
+		const accounts = [...this.w.users.values()]
+			.filter(u => u.role === current.role.code && u.id !== actorUserId)
+			.sort((a, b) => a.fullName.localeCompare(b.fullName) || a.id.localeCompare(b.id))
+			.map(u => ({ u, codes: this.w.ownCodes(u.id) }))
+			.filter(({ codes }) => !sameSet(codes, appliedDefault(codes, defaults)))
+			.map(({ u, codes }) => ({
+				userId: u.id, fullName: u.fullName, email: u.email, status: u.active ? 'active' as const : 'inactive' as const,
+				...difference(codes, appliedDefault(codes, defaults))
+			}));
+		return { role: current.role, version: current.version, accounts };
+	}
+
+	private refusedFor(roleId: string, actorUserId: string): boolean {
+		return this.view(roleId)!.role.code === 'administrator' && !holds(this.w.administrators(), actorUserId, ADMINISTRATORS_MANAGE);
+	}
+
+	async previewDefault(roleId: string, actorUserId: string): Promise<DefaultPreview> {
+		if (!this.view(roleId)) return { kind: 'not_found' };
+		if (this.refusedFor(roleId, actorUserId)) return { kind: 'administrators_manage_required' };
+		return { kind: 'ok', value: this.application(roleId, actorUserId) };
+	}
+
+	async applyDefault(roleId: string, userIds: string[], version: number | null, ctx: ChangeContext): Promise<DefaultApply> {
+		if (!this.view(roleId)) return { kind: 'not_found' };
+		if (this.refusedFor(roleId, ctx.actorUserId)) return { kind: 'administrators_manage_required' };
+		const preview = this.application(roleId, ctx.actorUserId);
+		if ((version !== null && version !== preview.version) || !sameSet(userIds, preview.accounts.map(a => a.userId))) return { kind: 'precondition_failed', current: preview };
+		this.w.maybeFail();
+		const defaults = this.w.codesOfRole(roleId);
+		const entries: AuditInput[] = [];
+		const refused = this.w.guarded(() => {
+			for (const account of preview.accounts) {
+				const before = this.w.ownCodes(account.userId);
+				const after = appliedDefault(before, defaults);
+				this.w.userPermissions.set(account.userId, new Set(after.map(c => this.w.idOf(c))));
+				this.w.users.get(account.userId)!.version += 1;
+				entries.push({ actorUserId: ctx.actorUserId, entityType: 'User', entityId: account.userId, action: 'role.default.apply', reason: ctx.reason,
+					before: { permissions: before }, after: { permissions: after } });
+			}
+		});
+		if (refused) return refused;
+		entries.forEach(e => this.w.record(e));
+		return { kind: 'ok', updated: preview.accounts.length };
 	}
 }
 
@@ -325,12 +522,11 @@ export class FakeAdminImportStore implements AdminImportStore {
 		if (entry.rawStatus === 'cancelled') return { kind: 'cancelled' };
 		if (this.w.now() >= entry.expires) return { kind: 'expired' };
 
-		const snapshot = { users: new Map([...this.w.users].map(([k, v]) => [k, { ...v }])), audit: [...this.w.audit] };
+		const snapshot = this.w.snapshotAccounts();
 		const configHandle = this.config as unknown as { snapshot?: () => unknown, restore?: (s: unknown) => void } | null;
 		const configSnapshot = configHandle?.snapshot?.();
 		const restore = () => {
-			this.w.users = snapshot.users;
-			this.w.audit = snapshot.audit;
+			this.w.restoreAccounts(snapshot);
 			if (configHandle?.restore && configSnapshot !== undefined) configHandle.restore(configSnapshot);
 		};
 		let created = 0, updated = 0;

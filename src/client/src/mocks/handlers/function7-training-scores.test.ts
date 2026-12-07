@@ -71,8 +71,8 @@ it("validates requests and scopes every result to the authenticated student", as
   expect(empty).toMatchObject({ state: "no_records", total: "0", criteria: { items: [] } });
   await request(detail, 404, "user-004");
   updateDb(db => {
-    const studentRole = db.roles.find(role => role.code === "student")!;
-    db.rolePermissions[studentRole.id] = db.rolePermissions[studentRole.id].filter(code => code !== "score.read_own");
+    const current = db.userPermissions?.["user-001"] ?? db.rolePermissions["role-student"];
+    (db.userPermissions ??= {})["user-001"] = current.filter(code => code !== "score.read_own");
   });
   await request(own, 403);
   await request(detail, 403);

@@ -21,9 +21,14 @@ docs/pa
 /.claude/
 /.mcp.json
 /CLAUDE.md
+/AGENTS.md
 # <<< code-review-graph install files <<<
 
 # Python venv (code-review-graph, local only)
 /.venv/
 .vercel
 .env*
+
+# Personal Claude/Codex QA setup (local only)
+qa/
+scripts/

@@ -3,12 +3,20 @@ import { forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backe
 import { isActivityIdSegment } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
+  it("forwards the notification inbox and only supported notification operations", () => {
+    for (const path of ["notifications", "notifications/unread-count", "notifications/101/read", "notifications/101/target", "notifications/101/delivery/retry"]) {
+      expect(isAllowedBackendPath(path), path).toBe(true);
+    }
+    for (const path of ["notifications/101", "notifications/101/delete", "notifications/101/read/extra", "notifications/abc/read", "notifications/../read", "notifications/%2F/read", "notifications/101/delivery", "notifications/101/delivery/retry/extra"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
+    }
+  });
   it("allows exactly the operations the client calls", () => {
     for (const p of [
       "hub/services", "hub/services/3", "admin/services", "admin/services/3",
       "auth/login", "auth/logout", "auth/me", "profile/password",
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
-      "activities/landing", "profile", "profile/avatar", "ai/chat",
+      "activities/landing", "profile", "profile/avatar", "ai/chat", "calendar", "calendar/export",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
       "admin/semesters", "admin/organizations", "activities/ACT001/attachments/7", "manager/activities/ACT001/attachments", "manager/activities/ACT001/attachments/7", "admin/organizations/12/members", "admin/organizations/12/members/305", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
       "admin/activity-categories", "admin/activity-categories/2", "admin/score-criteria", "admin/score-criteria/1",

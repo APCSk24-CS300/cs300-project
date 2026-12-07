@@ -23,6 +23,10 @@ export function createManagerActivitiesRoute(controller: ManagerActivityControll
 		access.method([HTTPMethod.GET, HTTPMethod.PATCH]), ...guard, access.json([HTTPMethod.PATCH]),
 		(req: Request, res: Response) => req.method === HTTPMethod.PATCH ? controller.update(req, res) : controller.get(req, res)
 	);
+	router.all('/:activityId/history',
+		access.method([HTTPMethod.GET]), ...guard,
+		(req: Request, res: Response) => controller.history(req, res)
+	);
 	router.all('/:activityId/publish',
 		access.method([HTTPMethod.POST]), ...guard,
 		(req: Request, res: Response) => controller.publish(req, res)

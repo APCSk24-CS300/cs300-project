@@ -1,10 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 import type { ChangeContext } from '../types/AdminUser.ts';
 import type {
-	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, RoleChange, RolePermissions
+	AdminAuditStore, AdminPermission, AdminRole, AdminRoleStore, AuditEntryView, AuditFilters, DefaultApplication, DefaultApply, DefaultPreview,
+	RoleChange, RolePermissions
 } from '../types/AdminRole.ts';
 import { PROTECTED_ADMIN_PERMISSIONS } from '../types/AdminRole.ts';
+import { ADMINISTRATORS_MANAGE } from '../types/PermissionModel.ts';
+import { appliedDefault, difference, holds, outsideCeiling, sameSet } from '../helper/permissionRules.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { assertNothingLost, lockAdministrators, permissionsById, PermissionRefused, readAdministrators, roleSets, writeAccountSet } from './AccountPermissionRepository.ts';
 
 type Queryable = Pick<PoolClient, 'query'>;
 
@@ -17,9 +21,11 @@ const toRole = (r: RoleRow): AdminRole => ({ id: r.id, code: r.code, name: r.nam
 const toPermission = (p: PermissionRow): AdminPermission => ({ id: p.id, code: p.code, ...(p.description ? { description: p.description } : {}) });
 
 /**
- * <code>AdminRoleStore</code> over "Role", "Permission" and "RolePermission". Replacing a role's permissions locks the
- * role row, checks its version, applies the change and writes the audit entry in one transaction. The permissions
- * administration needs (<code>PROTECTED_ADMIN_PERMISSIONS</code>) can never be removed from the administrator role.
+ * <code>AdminRoleStore</code> over "Role", "Permission", "RolePermission" (the role default) and "RoleAllowedPermission"
+ * (the allowed set, read only). Replacing a default locks the role row, checks its version, applies the change and writes
+ * the audit entry in one transaction; it changes no account. The permissions administration needs
+ * (<code>PROTECTED_ADMIN_PERMISSIONS</code>) can never be removed from the administrator default. Applying a default to
+ * existing accounts is a separate operation.
  *
  * @example <caption>Usage</caption>
  * const store = new AdminRoleRepository(DbConnection.pool);
@@ -47,11 +53,8 @@ export class AdminRoleRepository implements AdminRoleStore {
 		const role = await client.query<RoleRow>(
 			`SELECT role_id::text AS id, code, name, description, version FROM "Role" WHERE role_id = $1${lock ? ' FOR UPDATE' : ''}`, [roleId]);
 		if (!role.rows[0]) return null;
-		const permissions = await client.query<PermissionRow>(
-			`SELECT p.permission_id::text AS id, p.code, p.description
-			 FROM "RolePermission" rp JOIN "Permission" p ON p.permission_id = rp.permission_id
-			 WHERE rp.role_id = $1 ORDER BY p.code`, [roleId]);
-		return { role: toRole(role.rows[0]), permissions: permissions.rows.map(toPermission), version: role.rows[0].version };
+		const sets = await roleSets(client, role.rows[0].code);
+		return { role: toRole(role.rows[0]), permissions: sets.defaults, allowed: sets.allowed, version: role.rows[0].version };
 	}
 
 	getRolePermissions(roleId: string): Promise<RolePermissions | null> {
@@ -60,27 +63,28 @@ export class AdminRoleRepository implements AdminRoleStore {
 
 	async replaceRolePermissions(roleId: string, permissionIds: string[], version: number | null, ctx: ChangeContext): Promise<RoleChange> {
 		return withTransaction(this.pool, async (client): Promise<RoleChange> => {
+			const admins = await lockAdministrators(client);
 			const current = await this.load(client, roleId, true);
 			if (!current) return { kind: 'not_found' };
+			if (current.role.code === 'administrator' && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
 			if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
 
-			const wanted = permissionIds.filter(id => WHOLE_NUMBER.test(id));
-			const known = await client.query<PermissionRow>(
-				`SELECT permission_id::text AS id, code, description FROM "Permission" WHERE permission_id = ANY($1::int[])`, [wanted]);
-			const knownIds = new Set(known.rows.map(r => r.id));
-			const unknown = permissionIds.filter(id => !knownIds.has(id));
+			const { known, unknown } = await permissionsById(client, permissionIds);
 			if (unknown.length > 0) return { kind: 'unknown_permission', ids: unknown };
+			const allowed = current.allowed.map(p => p.code).filter(c => c !== ADMINISTRATORS_MANAGE);
+			const outside = outsideCeiling(known.map(p => p.code), allowed);
+			if (outside.length > 0) return { kind: 'not_allowed_for_role', codes: outside };
 			if (current.role.code === 'administrator') {
-				const codes = new Set(known.rows.map(r => r.code));
+				const codes = new Set(known.map(p => p.code));
 				const missing = PROTECTED_ADMIN_PERMISSIONS.filter(c => !codes.has(c));
 				if (missing.length > 0) return { kind: 'protected_permission', codes: missing };
 			}
 
 			await client.query(`DELETE FROM "RolePermission" WHERE role_id = $1`, [roleId]);
-			if (wanted.length > 0) {
+			if (permissionIds.length > 0) {
 				await client.query(
 					`INSERT INTO "RolePermission" (role_id, permission_id) SELECT $1, permission_id FROM "Permission" WHERE permission_id = ANY($2::int[])`,
-					[roleId, wanted]);
+					[roleId, permissionIds]);
 			}
 			await client.query(`UPDATE "Role" SET version = version + 1 WHERE role_id = $1`, [roleId]);
 			const next = (await this.load(client, roleId))!;
@@ -90,6 +94,69 @@ export class AdminRoleRepository implements AdminRoleStore {
 			});
 			return { kind: 'ok', value: next };
 		});
+	}
+
+	/** The accounts of the role, except the caller, whose own set differs from what the default would give them. */
+	private async application(client: Queryable, current: RolePermissions, actorUserId: string): Promise<DefaultApplication> {
+		const { rows } = await client.query<{ user_id: string, full_name: string, email: string, is_active: boolean | null, codes: string[] | null }>(
+			`SELECT u.user_id, u.full_name, u.email, u.is_active,
+			        ARRAY(SELECT p.code FROM "UserPermission" up JOIN "Permission" p ON p.permission_id = up.permission_id WHERE up.user_id = u.user_id ORDER BY p.code) AS codes
+			 FROM "User" u JOIN "UserRole" ur ON ur.user_id = u.user_id
+			 WHERE ur.role_id = $1 AND u.user_id <> $2 ORDER BY lower(u.full_name), u.user_id`, [current.role.id, actorUserId]);
+		const defaults = current.permissions.map(p => p.code);
+		const accounts = rows
+			.map(r => ({ row: r, codes: r.codes ?? [] }))
+			.filter(({ codes }) => !sameSet(codes, appliedDefault(codes, defaults)))
+			.map(({ row, codes }) => ({
+				userId: row.user_id, fullName: row.full_name, email: row.email,
+				status: row.is_active === false ? 'inactive' as const : 'active' as const,
+				...difference(codes, appliedDefault(codes, defaults))
+			}));
+		return { role: current.role, version: current.version, accounts };
+	}
+
+	async previewDefault(roleId: string, actorUserId: string): Promise<DefaultPreview> {
+		const current = await this.load(this.pool, roleId);
+		if (!current) return { kind: 'not_found' };
+		if (current.role.code === 'administrator' && !holds(await readAdministrators(this.pool), actorUserId, ADMINISTRATORS_MANAGE)) {
+			return { kind: 'administrators_manage_required' };
+		}
+		return { kind: 'ok', value: await this.application(this.pool, current, actorUserId) };
+	}
+
+	async applyDefault(roleId: string, userIds: string[], version: number | null, ctx: ChangeContext): Promise<DefaultApply> {
+		try {
+			return await withTransaction(this.pool, async (client): Promise<DefaultApply> => {
+				const admins = await lockAdministrators(client);
+				const current = await this.load(client, roleId, true);
+				if (!current) return { kind: 'not_found' };
+				if (current.role.code === 'administrator' && !holds(admins, ctx.actorUserId, ADMINISTRATORS_MANAGE)) return { kind: 'administrators_manage_required' };
+				const preview = await this.application(client, current, ctx.actorUserId);
+				// The caller confirmed a list: apply to exactly that list, or show the new one.
+				if ((version !== null && version !== current.version) || !sameSet(userIds, preview.accounts.map(a => a.userId))) {
+					return { kind: 'precondition_failed', current: preview };
+				}
+				const ids = new Map(current.allowed.map(p => [p.code, p.id]));
+				const defaults = current.permissions.map(p => p.code);
+				for (const account of preview.accounts) {
+					const own = await client.query<{ code: string }>(
+						`SELECT p.code FROM "UserPermission" up JOIN "Permission" p ON p.permission_id = up.permission_id WHERE up.user_id = $1 ORDER BY p.code`, [account.userId]);
+					const before = own.rows.map(r => r.code);
+					const after = appliedDefault(before, defaults).filter(c => ids.has(c));
+					await writeAccountSet(client, account.userId, after.map(c => ids.get(c)!), ctx.actorUserId);
+					await client.query(`UPDATE "User" SET version = version + 1 WHERE user_id = $1`, [account.userId]);
+					await writeAudit(client, {
+						actorUserId: ctx.actorUserId, entityType: 'User', entityId: account.userId, action: 'role.default.apply', reason: ctx.reason,
+						before: { permissions: before }, after: { permissions: after }
+					});
+				}
+				await assertNothingLost(client, admins);
+				return { kind: 'ok', updated: preview.accounts.length };
+			});
+		} catch (err) {
+			if (err instanceof PermissionRefused) return err.refusal;
+			throw err;
+		}
 	}
 }
 

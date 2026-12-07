@@ -29,9 +29,10 @@ describe("SideNav (FR-024)", () => {
 
   it("coming-soon items have no href, are aria-disabled, skipped by Tab and labelled", async () => {
     render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
-    const calendar = screen.getByText("Calendar").closest("[aria-disabled]");
-    expect(calendar).toHaveAttribute("aria-disabled", "true");
-    expect(calendar?.closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/student/calendar");
+    const training = screen.getByText("DRS Management").closest("[aria-disabled]");
+    expect(training).toHaveAttribute("aria-disabled", "true");
+    expect(training?.closest("a")).toBeNull();
     const available = NAVIGATION.student.filter((i) => i.status === "available");
     expect(screen.getAllByText("Coming soon")).toHaveLength(NAVIGATION.student.length - available.length);
 

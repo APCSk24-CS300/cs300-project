@@ -40,6 +40,8 @@ export interface MockActivity {
   descriptionDoc?: RichDoc | null;
   /** True once the activity was published; a cancelled activity that never was stays hidden from students. */
   wasPublished: boolean;
+  /** The account that created it (`Activity.created_by_user_id`); absent for rows someone else made. */
+  createdBy?: string;
 }
 
 export interface MockRegistration {
@@ -183,9 +185,9 @@ export function createManagerSeed(): MockManager {
   };
   return {
     activities: [
-      mk("ACT-1", "1", "Open Day", "published"),
+      mk("ACT-1", "1", "Open Day", "published", { createdBy: "user-002" }),
       mk("ACT-2", "1", "Research Skills Bootcamp", "published", { waitlistEnabled: false, capacity: 2 }),
-      mk("ACT-DRAFT", "1", "Draft workshop", "draft", { description: null, categoryId: null, semesterId: null, scoringSemesterId: null, registrationOpensAt: null, registrationClosesAt: null, sessions: [], cancellationDeadline: null }),
+      mk("ACT-DRAFT", "1", "Draft workshop", "draft", { createdBy: "user-002", description: null, categoryId: null, semesterId: null, scoringSemesterId: null, registrationOpensAt: null, registrationClosesAt: null, sessions: [], cancellationDeadline: null }),
       mk("ACT-DONE", "1", "Finished event", "completed"),
       mk("ACT-RESTRICTED", "1", "IT year 2024 only", "published", { eligibility: { enrollmentYears: [2024], facultyIds: ["120"] } }),
       mk("ACT-OTHER", "2", "Other department event", "published"),

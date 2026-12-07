@@ -46,12 +46,12 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 		for (const migration of [
 			'001_schema_migrations', '002_system_admin', '003_activity_management', '004_activity_organization_hierarchy',
 			'005_activity_organization_parents', '006_activity_rich_content', '007_activity_attachments',
-			'009_function7_previews', '010_function7_attendance', '011_function7_verification',
 		]) await pool.query(await dbFile(`migrations/${migration}.sql`));
 		await pool.query(`
 			INSERT INTO "Role" (role_id,code,name) VALUES (41,'manager','Manager'),(42,'student','Student');
-			INSERT INTO "Permission" (permission_id,code,description) VALUES (50,'attendance.record','Record'),(51,'activity.manage','Activity management');
-			INSERT INTO "RolePermission" (role_id,permission_id) VALUES (41,50),(41,51);
+			INSERT INTO "Permission" (permission_id,code,description) VALUES (50,'attendance.record','Record'),(51,'activity.manage','Activity management'),
+				(52,'activity.discovery.read','Discover published activities'),(53,'score.submit','Submit training scores');
+			INSERT INTO "RolePermission" (role_id,permission_id) VALUES (41,50),(41,51),(41,53);
 			INSERT INTO "User" (user_id,email,password_hash,full_name) VALUES
 				('f7-manager','f7-manager@example.invalid','test-hash','Scoped manager'),
 				('f7-other','f7-other@example.invalid','test-hash','Unassigned manager'),
@@ -80,8 +80,12 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 			INSERT INTO "RegistrationSession" (activity_id,registration_id,schedule_id)
 				VALUES ('F7-ACT',1,1),('F7-ACT',2,1),('F7-ACT',2,2),('F7-ACT',3,1);
 		`);
-		// Replay the additive SQL with populated lookup and roster rows.
-		for (const name of ['009_function7_previews', '010_function7_attendance', '011_function7_verification']) {
+		for (const name of ['008_function7_legacy_permission_ceiling', '008_permission_model', '009_account_function7_access',
+			'009_function7_previews', '010_function7_attendance', '011_function7_verification']) {
+			await pool.query(await dbFile(`migrations/${name}.sql`));
+		}
+		// Replay with populated lookup, grant and roster rows.
+		for (const name of ['009_account_function7_access', '009_function7_previews', '010_function7_attendance', '011_function7_verification']) {
 			await pool.query(await dbFile(`migrations/${name}.sql`));
 		}
 		if (applyListMigration) await applyAttendanceListMigration(pool);

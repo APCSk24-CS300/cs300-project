@@ -13,8 +13,12 @@ function setup(as = "admin@example.invalid") {
 const MANAGER = "Trần Thị Bích";
 const memberCount = (org: string) => ensureManager(readDb()).members.filter((m) => m.organizationId === org && !m.endsAt).length;
 
+const tree = () => screen.findByRole("navigation", { name: "Organizations" });
+/** A row of the tree is named by the organization followed by its type. */
+const row = (name: string) => new RegExp(`^${name.replace(/[()]/g, "\\$&")}\\s*(Office|Faculty|Department|Club)$`);
+
 async function choose(name: string) {
-  await userEvent.selectOptions(await screen.findByLabelText("Organization"), name);
+  await userEvent.click(within(await tree()).getByRole("button", { name: row(name) }));
 }
 
 async function openAssign() {
@@ -44,6 +48,22 @@ describe("OrganizationManagersView (UC-29, spec 007)", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("shows the hierarchy: clubs sit under their faculty, branches fold and a search keeps the path", async () => {
+    setup();
+    const nav = within(await tree());
+    const faculty = nav.getByRole("button", { name: row("Faculty of IT") }).closest("li")!;
+    expect(within(faculty).getByRole("button", { name: row("Old Debate Club (inactive)") })).toBeInTheDocument();
+    expect(within(faculty).queryByRole("button", { name: row("Chess club") })).not.toBeInTheDocument();
+    await userEvent.click(nav.getByRole("button", { name: "Organizations under Faculty of IT" }));
+    expect(nav.queryByRole("button", { name: row("Old Debate Club (inactive)") })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Find an organization"), "debate");
+    expect(nav.getByRole("button", { name: row("Old Debate Club (inactive)") })).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: row("Faculty of IT") })).toBeInTheDocument();
+    expect(nav.queryByRole("button", { name: row("Chess club") })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Find an organization"), "zzz");
+    expect(screen.getByText("No organization matches this name.")).toBeInTheDocument();
+  });
+
   it("empty: an organization with no managers says so and offers the assignment", async () => {
     setup();
     expect(await screen.findByText("No managers yet")).toBeInTheDocument();
@@ -56,7 +76,7 @@ describe("OrganizationManagersView (UC-29, spec 007)", () => {
     expect(await screen.findByText("The organizations could not be loaded")).toBeInTheDocument();
     setMockFailures([]);
     await userEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
-    expect(await screen.findByLabelText("Organization")).toBeInTheDocument();
+    expect(await tree()).toBeInTheDocument();
     setMockFailures(["manageMemberships"]);
     await choose("Faculty of IT");
     expect(await screen.findByText("The managers could not be loaded")).toBeInTheDocument();

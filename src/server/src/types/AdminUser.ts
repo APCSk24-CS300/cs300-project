@@ -1,4 +1,5 @@
 // User accounts for the administrator area (UC-29), shaped like openapi.yaml AdminUser.
+import type { PermissionRefusal } from './PermissionModel.ts';
 
 export type RoleCode = 'student' | 'manager' | 'administrator';
 export const ROLE_CODES: readonly RoleCode[] = ['student', 'manager', 'administrator'];
@@ -47,7 +48,9 @@ export interface CreateUserInput {
 	studentNumber: string | null,
 	facultyId: string | null,
 	phoneNumber: string | null,
-	passwordHash: string
+	passwordHash: string,
+	/** The reviewed permission set; absent means the role default. */
+	permissionIds?: string[]
 }
 
 export interface UpdateUserPatch {
@@ -63,7 +66,10 @@ export type UserChange =
 	| { kind: 'self_protection' }
 	| { kind: 'last_administrator' }
 	| { kind: 'duplicate', field: 'email' | 'studentNumber' }
-	| { kind: 'unknown_faculty' };
+	| { kind: 'unknown_faculty' }
+	| { kind: 'unknown_permission', ids: string[] }
+	| { kind: 'role_unchanged_permissions' }
+	| PermissionRefusal;
 
 /** An existing account matched by a bulk import (UC-29 step 5). */
 export interface ImportUserInfo {
@@ -86,12 +92,15 @@ export interface AdminUserStore {
 	create(input: CreateUserInput, ctx: ChangeContext): Promise<UserChange>,
 	/** Audit action <code>user.update</code>. <code>version</code> null skips the precondition. */
 	update(id: string, patch: UpdateUserPatch, version: number | null, ctx: ChangeContext): Promise<UserChange>,
-	/** Replaces the single role. Refuses the acting administrator and the last active administrator. Audit action <code>user.role.update</code>. */
-	changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext): Promise<UserChange>,
+	/**
+	 * Replaces the single role and the account's permissions with the reviewed set of the new role (its default when absent).
+	 * Refuses the acting administrator, the last active administrator and the permission rules of spec 008. Audit action <code>user.role.update</code>.
+	 */
+	changeRole(id: string, role: RoleCode, version: number | null, ctx: ChangeContext, permissionIds?: string[]): Promise<UserChange>,
 	/** Enables or disables the account. Same safeguards as <code>changeRole</code>. Audit action <code>user.status.update</code>. */
 	changeStatus(id: string, active: boolean, version: number | null, ctx: ChangeContext): Promise<UserChange>,
-	/** Accounts matching any of these emails or ids, and how many administrators are active, for validating an import. */
-	findForImport(emails: string[], ids: string[]): Promise<{ users: ImportUserInfo[], activeAdministrators: number }>,
+	/** Accounts matching any of these emails or ids, how many administrators are active and whether the caller may govern them. */
+	findForImport(emails: string[], ids: string[], actorUserId: string): Promise<{ users: ImportUserInfo[], activeAdministrators: number, administratorsManage: boolean }>,
 	/** Stores a new temporary-password hash, marks the account as requiring a password change, bumps the version. Audit action <code>user.password.reissue</code> (no password in it). */
 	setTemporaryPassword(id: string, passwordHash: string, ctx: ChangeContext): Promise<UserChange>
 }

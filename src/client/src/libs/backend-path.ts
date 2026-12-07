@@ -18,9 +18,11 @@
  * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
+ * - calendar | calendar/export                           UC-15 / UC-16 (008)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
+ * - notifications[/unread-count] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([
   "auth/login",
@@ -42,6 +44,10 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "notifications",
+  "notifications/unread-count",
+  "calendar",
+  "calendar/export",
   "manager/organizations",
   "manager/faculties",
   "manager/categories",
@@ -116,6 +122,10 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "sessions" && segments[5] === "attendance") {
     return isActivityIdSegment(segments[2]!) && /^[1-9][0-9]{0,18}$/.test(segments[4]!) &&
       (segments.length === 6 || (segments.length === 7 && segments[6] === "previews"));
+  }
+  if (segments[0] === "notifications" && NUMERIC_ID.test(segments[1] ?? "")) {
+    return (segments.length === 3 && ["read", "target"].includes(segments[2]!))
+      || (segments.length === 4 && segments[2] === "delivery" && segments[3] === "retry");
   }
   if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
   if (segments.length === 4 && segments[0] === "activities" && segments[2] === "attachments") return isActivityIdSegment(segments[1]!) && NUMERIC_ID.test(segments[3]!);

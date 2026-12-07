@@ -34,7 +34,7 @@ export function LookupSelect<T>({ label, noun, resource, toOption, value, onChan
     const message = resource.status === "forbidden" ? `You do not have permission to load the ${noun}.` : `The ${noun} could not be loaded. ${toUserMessage(resource.error, "load")}`;
     return (
       <div role="group" aria-label={label} className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-medium text-text">{label}</span>
+        <span className="text-[0.9375rem] font-medium text-text">{label}</span>
         <p role="alert" className="text-sm text-danger">{message}</p>
         {resource.status === "error" ? (
           <div>

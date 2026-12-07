@@ -104,3 +104,19 @@ it("paginates reviewed inputs and expires a preview without applying any rows", 
   const next = await preview([item(4, "23127004")]);
   expect(next.data.rows.items[0]).toMatchObject({ currentCount: 0, submittedCount: 4, signedScoreChange: "10" });
 });
+
+it("requires the live score submission grant after a manager has reviewed a preview", async () => {
+  const reviewed = await preview([item(4)]);
+  updateDb(db => {
+    const current = db.userPermissions?.["user-002"] ?? db.rolePermissions["role-manager"];
+    (db.userPermissions ??= {})["user-002"] = current.filter(code => code !== "score.submit");
+  });
+  await call("POST", reviewed.path + "/confirm", 403, {
+    rowIds: [reviewed.data.rows.items[0].rowId], reductionConfirmations: [], reason: "Reviewed mock count",
+  }, reviewed.etag);
+  updateDb(db => { delete db.userPermissions?.["user-002"]; });
+  const fresh = await preview([item(4)]);
+  expect(fresh.data.rows.items[0]).toMatchObject({
+    currentCount: reviewed.data.rows.items[0].currentCount, submittedCount: 4,
+  });
+});

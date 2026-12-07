@@ -65,7 +65,7 @@ function ActivitiesBody({ report }: { report: ManagerActivitiesReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Activities" value={report.totals.activities} />
         <Metric label="Sessions" value={report.totals.sessions} />
         {Object.entries(report.byStatus).map(([status, n]) => (
@@ -95,7 +95,7 @@ function RegistrationsBody({ report }: { report: ManagerRegistrationsReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Confirmed" value={r.confirmed} />
         <Metric label="Waitlisted" value={r.waitlisted} />
         <Metric label="Cancelled" value={r.cancelled} />
@@ -122,7 +122,7 @@ function ScoresBody({ report }: { report: ManagerTrainingScoresReport }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid gap-4 sm:grid-cols-2">
+      <dl className="stagger grid gap-4 sm:grid-cols-2">
         <Metric label="Students" value={students} />
         <Metric label="Verified awards" value={report.verifiedAwards} />
       </dl>
@@ -194,12 +194,12 @@ export function ManagerReportsView() {
       <SurfaceCard className="p-6">
         <form onSubmit={apply} noValidate aria-label="Report filters" className="flex flex-col gap-4">
           <fieldset className="flex flex-wrap gap-6">
-            <legend className="mb-1.5 text-[15px] font-semibold text-heading">Scope</legend>
-            <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <legend className="mb-1.5 text-[0.9375rem] font-semibold text-heading">Scope</legend>
+            <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
               <input type="radio" className="accent-primary" name="scope" value="department" checked={draft.scope === "department"} onChange={() => setDraft((d) => ({ ...d, scope: "department" }))} />
               My department
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-[15px] text-text">
+            <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
               <input type="radio" className="accent-primary" name="scope" value="activity" checked={draft.scope === "activity"} onChange={() => setDraft((d) => ({ ...d, scope: "activity" }))} />
               One activity
             </label>
@@ -239,13 +239,13 @@ export function ManagerReportsView() {
                 role="tab"
                 aria-selected={area === a}
                 onClick={() => setArea(a)}
-                className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[15px] font-semibold transition-colors ${area === a ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
+                className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[0.9375rem] font-semibold transition-colors ${area === a ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
               >
                 {REPORT_AREA_LABEL[a]}
               </button>
             ))}
           </div>
-          <div role="tabpanel" aria-label={REPORT_AREA_LABEL[area]}>
+          <div role="tabpanel" aria-label={REPORT_AREA_LABEL[area]} key={area} className="animate-fade-in">
             <AreaBody key={`${area}-${JSON.stringify(applied)}`} area={area} query={applied} />
           </div>
         </section>

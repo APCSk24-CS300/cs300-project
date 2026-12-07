@@ -22,6 +22,7 @@ process.env.JWT_SECRET = 'function7-disposable-demo';
 const fixturePassword = await bcrypt.hash('function7-demo', 10);
 await db.pool.query(`
 	INSERT INTO "Role" (role_id,code,name) VALUES (43,'administrator','Audit fixture');
+	INSERT INTO "RoleAllowedPermission" (role_id,permission_code) VALUES (43,'audit.read');
 	INSERT INTO "RolePermission" (role_id,permission_id)
 		SELECT 43, permission_id FROM "Permission" WHERE code = 'audit.read';
 `);

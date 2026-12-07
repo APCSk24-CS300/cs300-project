@@ -83,6 +83,23 @@ test('list: only the manager\'s organizations, canManage per activity, filters a
 	assert.equal((await call('GET', '/manager/activities?page=0', 'M1')).status, 400);
 });
 
+test('list: "can manage" and "created by me" narrow the scope, combine with other filters and refuse other values (D-105)', async () => {
+	const ids = async (query: string, who = 'M1') => (await call('GET', `/manager/activities?limit=100${query}`, who)).body.data.items.map((a: any) => a.activityId);
+	const all = (await call('GET', '/manager/activities?limit=100', 'M1')).body.data.items;
+	assert.deepEqual(await ids('&manageable=true'), all.filter((a: any) => a.canManage).map((a: any) => a.activityId));
+	assert.ok(!(await ids('&manageable=true')).includes('ACT-DONE'));
+	assert.deepEqual(await ids('&manageable=false&createdByMe=false'), all.map((a: any) => a.activityId));
+	const made = (await call('POST', '/manager/activities', 'M1', { title: 'Made by me', organizationId: '1' })).body.data.activityId;
+	assert.deepEqual(await ids('&createdByMe=true'), [made]);
+	assert.deepEqual(await ids('&createdByMe=true&manageable=true&status=published'), []);
+	assert.deepEqual(await ids('&createdByMe=true', 'M4'), []);
+	for (const query of ['manageable=yes', 'createdByMe=1']) {
+		const out = await call('GET', `/manager/activities?${query}`, 'M1');
+		assert.equal(out.status, 400);
+		assert.equal(out.body.errors[0].field, query.split('=')[0]);
+	}
+});
+
 test('create: a draft needs a title and an organization, links the creator, is audited, and is not visible to students', async () => {
 	const out = await call('POST', '/manager/activities', 'M1', { title: '  Seminar  ', organizationId: '1' });
 	assert.equal(out.status, 201);
@@ -178,7 +195,7 @@ test('edit: a member who is not linked is refused with 403 and the attempt is au
 	assert.equal(ok.status, 200);
 	const entry = world.audit.find(a => a.action === 'activity.update' && a.entityId === 'ACT-1')!;
 	assert.deepEqual(entry.before, { title: 'Open Day' });
-	assert.deepEqual(entry.after, { title: 'Open Day 2026' });
+	assert.deepEqual(entry.after, { title: 'Open Day 2026', actorOrganizationId: '1', actorOrganizationName: 'Faculty of Information Technology', owningOrganizationId: '1', owningOrganizationName: 'Faculty of Information Technology' });
 	assert.ok(entry.at && entry.actorUserId === 'M1');
 });
 

@@ -436,3 +436,17 @@ Pop-Location
 Record which scenarios passed in mock and real modes and which depended on external capabilities. Verify the real-mode runs with actual activity scope, faculty membership, approved policy inputs, Recognition and Appeals integration, retry-safe notification delivery and shared locale switching. Re-run scheduler and delivery work to confirm replay does not duplicate reminder or overdue notifications. Simulate delivery failure and check completed business transactions remain committed.
 
 Re-run existing Activity Management, Registration, Recognition and Appeals, UC-30 policy activation, and Manager/Admin contract and report checks where those owners have corresponding suites. Compare identical staff-report requests before edits, during Pending Reconfirmation, and after successful reconfirmation. Existing shapes, scopes, filters, formulas and sources must match their contracts. Results should exclude invalidated participation-derived awards while retaining independent credit, then include the same valid effective award after authorized requalification. Include UC-24 and any affected AI score projection in this regression coverage. A passing development simulation or intentional missing-configuration case does not establish release readiness for a dependency that is still unavailable.
+
+
+## M2/M3 isolated compatibility commands
+
+Use the integration worktree and a disposable PostgreSQL 18 container. Boot using `src/db/docker-init/00-myhcmus.sh` and mount its `src/db` directory read-only at `/myhcmus-db`. The combined runner applies 25 distinct basenames. Re-run the same runner and expect zero new entries.
+
+```powershell
+docker exec function7-m23-pg18 env MIGRATE_DB=myHCMUS sh /myhcmus-db/migrate.sh
+docker exec function7-m23-pg18 psql -X -U function7_test -d myHCMUS -At -c 'select name from schema_migrations order by name'
+```
+
+For an E2 populated rehearsal, start from the exact E2 parent SQL and its recorded 17-file chain, including the pre-merge 017. Upgrade using the combined runner without replaying the seed-replacement 008. Inspect the eighth AI registration column and snapshot-view dependencies, and compare row fingerprints and account grants before and after. For a hosted rehearsal apply the 30 active timestamped files, the pending Student catalogue, numbered Function 7 009?016, then the two pending AI migrations. Run `src/supabase/tests/ai_activity_search.sql` as a database owner so it can select the existing AI role. The [E2 target preflight](#e2-target-preflight) still requires a managed scratch target and approved runtime grants.
+
+Server tests use `NODE_OPTIONS=--experimental-transform-types`, an explicitly disposable loopback `FUNCTION7_TEST_DATABASE_URL`, and the initialized application's database settings for owner regressions. Run Function 7 HTTP and PostgreSQL, Reports, calendar, notifications, permissions and AI files with `node --test --test-concurrency=1`. Client checks use `npm ci`, `npm run gen:api`, `npx --no-install tsc --noEmit`, `npm run lint`, `npm test` and `npm run build`. [Recorded outcomes](pr-notes.md#m2m3-isolated-dev-integration)

@@ -88,7 +88,7 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
           </FormField>
           {faculties.status === "loading" ? (
             <div className="flex flex-col gap-1.5" role="status" aria-busy="true">
-              <span className="text-[15px] font-semibold text-heading">Faculty</span>
+              <span className="text-[0.9375rem] font-semibold text-heading">Faculty</span>
               <Skeleton className="h-12 w-full rounded-2xl" />
               <span className="sr-only">Loading faculties…</span>
             </div>
@@ -102,7 +102,7 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
             </FormField>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[15px] font-semibold text-heading">Faculty</span>
+              <span className="text-[0.9375rem] font-semibold text-heading">Faculty</span>
               <p role="alert" className="text-sm text-danger">
                 The faculty list could not be loaded.
               </p>

@@ -1,3 +1,5 @@
+import { SERVICE_GRID_CLASSES } from "@/features/services/components/card-styles";
+import { cn } from "@/libs/cn";
 import { ServiceCard } from "@/features/services/components/ServiceCard";
 import type { UniversityService } from "@/features/services/types/service";
 
@@ -9,9 +11,9 @@ type ServiceGridProps = {
 /** Responsive grid of clickable service cards (1 column on phones, up to 3 on desktop). */
 export function ServiceGrid({ services, showDescription = false }: ServiceGridProps) {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="University services">
+    <ul className={cn("stagger", SERVICE_GRID_CLASSES)} aria-label="University services">
       {services.map((service) => (
-        <li key={service.id}>
+        <li key={service.id} className="flex min-w-0">
           <ServiceCard service={service} showDescription={showDescription} />
         </li>
       ))}

@@ -42,7 +42,8 @@ description: "Task list for Activity Management (UC-18, UC-19, UC-20)"
 | 2026-12-02 | Release checks: T070, T094 and T132 marked BLOCKED (need the user at the screen), T129 blocked for the SC-010 stopwatch only, T136 stays open (provisional mapping) | D-089, D-090 | tasks.md (T070, T094, T129, T132, T136) | No task added or removed | 3eea6cd |
 | 2026-12-02 | Editor refinement and previews: Phase 14 appended | D-091 to D-095 | tasks.md (Change Log; Phase 14) | T137 to T145 added and done; T146 added, blocked | 95518eb |
 | 2026-12-02 | Text alignment in the editor: tasks appended to Phase 14 | D-096 | tasks.md (Change Log; Phase 14) | T147 to T150 added and done; T146 (browser walk-through) now covers alignment | 78c68f2 |
-| 2026-12-02 | Inline images keep their shape and can be aligned: tasks appended to Phase 14 | D-097 | tasks.md (Change Log; Phase 14) | T151 to T153 added and done | commit "fix(manager): keep inline image aspect ratio and add alignment" |
+| 2026-12-02 | Inline images keep their shape and can be aligned: tasks appended to Phase 14 | D-097 | tasks.md (Change Log; Phase 14) | T151 to T153 added and done | 1ee6c74 |
+| 2026-12-03 | Phase 15 appended: cross-scope edit history | D-099 to D-104 | tasks.md (Change Log; Phase 15, T154 to T161) | New: T154 to T161 | 63b9e0a |
 
 ## Cut order (deadline, D-069)
 
@@ -406,6 +407,17 @@ If time runs short, cut in this order and record each cut as a decision in `SPEC
 - [X] T151 Contract, server allowlist, mock and rule cases: `textAlign` on `image` (116 cases) (D-097)
 - [X] T152 Renderer keeps the image shape and aligns it; the writing area shows the picture through the same component; Alignment menu and shortcuts for a selected image (`C/src/components/ui/RichTextView.tsx`, `RichTextEditorImpl.tsx`, `rich-text-align.ts`)
 - [X] T153 Tests, and a measurement in headless Edge of wide, tall, small and large images at 800 and 340 px
+
+## Phase 15: Cross-scope edit history (amendment of 2026-12-03, ships on `feat/permission-model`; FR-056 to FR-058)
+
+- [X] T154 Repair the checks that already fail on `dev` at `ff1ca75` (3 server, 12 client), so that the gates can pass (D-103, D-104)
+- [X] T155 Contract 1.7.0: `GET /manager/activities/{activityId}/history` and its schemas (`docs/api/openapi.yaml`, `openapi-changes.md`); `npm run gen:api`
+- [X] T156 Server marker: `S/src/helper/parentScope.ts`, `S/src/repositories/ChangeOriginQuery.ts`, and the marker on every audited activity write (D-099)
+- [X] T157 Server history read: repository, service, controller and route (D-100)
+- [X] T158 Server tests: faculty and office changes marked, same-scope changes not marked, club manager reads them, outside scope 404, 401, 403, validation, contract match, repository queries
+- [X] T159 Client: types, service, History tab with badge and before/after values; mock handlers record the same rows
+- [X] T160 Client tests: loading, empty, error, 401, 403, not found, paging, badge only for parent changes, axe
+- [X] T161 Record the deferred notification of the child organization in `pr-notes.md` (FR-059, D-101)
 
 ## Dependencies and execution order
 

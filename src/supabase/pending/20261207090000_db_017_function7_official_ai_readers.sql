@@ -16,7 +16,8 @@ BEGIN
                ) END AS sessions_attended,
                CASE WHEN latest.snapshot IS NULL THEN (
                    SELECT count(*) FROM "ActivitySchedule" s WHERE s.activity_id = r.activity_id
-               ) ELSE jsonb_array_length(latest.snapshot->'sessions')::bigint END AS sessions_total
+               ) ELSE jsonb_array_length(latest.snapshot->'sessions')::bigint END AS sessions_total,
+               r.activity_id
         FROM "Registration" r
         JOIN "Activity" a ON a.activity_id = r.activity_id
         LEFT JOIN LATERAL (

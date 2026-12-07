@@ -40,8 +40,8 @@ describe("SemesterSelect", () => {
     const labels = screen.getAllByRole("option").map((o) => o.textContent);
     expect(labels[0]).toBe("All semesters");
     expect(labels).toHaveLength(3);
-    expect(labels[1]).toContain("Semester 2 / 2026");
-    expect(labels[2]).toContain("Semester 1 / 2026");
+    expect(labels[1]).toContain("Q1/2027");
+    expect(labels[2]).toContain("Q3/2026");
     await userEvent.selectOptions(screen.getByLabelText("Semester"), "20261");
     expect(screen.getByTestId("picked")).toHaveTextContent("20261");
     await expectNoA11yViolations(container);

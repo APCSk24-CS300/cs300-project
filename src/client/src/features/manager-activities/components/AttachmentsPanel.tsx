@@ -117,7 +117,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
     <li key={a.attachmentId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-surface p-4">
       <div className="min-w-0">
         <p className="truncate font-semibold text-heading">{a.fileName}</p>
-        <p className="text-[13px] text-text-muted tabular-nums">
+        <p className="text-[0.8125rem] text-text-muted tabular-nums">
           {KIND[a.mimeType] ?? a.mimeType} · {size(a.sizeBytes)} · {vnDateTime(a.createdAt)}
           {a.uploadedByName ? ` · ${a.uploadedByName}` : ""}
         </p>
@@ -144,7 +144,7 @@ export function AttachmentsPanel({ activityId, canChange, onFiles }: Props) {
           <h2 className="text-lg font-semibold text-heading">Add a file</h2>
           <p className="text-sm text-text-muted">PDF, PNG, JPEG or WEBP, up to 10 MB each. {files.length} of {MAX_FILES} files used. Eligible students can download these files once the activity is published.</p>
           <div>
-            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-divider bg-surface px-4 text-[15px] font-semibold text-text hover:bg-skeleton/60 ${pending || atCap ? "pointer-events-none opacity-50" : ""}`}>
+            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-divider bg-surface px-4 text-[0.9375rem] font-semibold text-text hover:bg-skeleton/60 ${pending || atCap ? "pointer-events-none opacity-50" : ""}`}>
               {pending ? "Working…" : "Choose a file"}
               <input ref={input} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose a file" disabled={pending || atCap} onChange={(e) => void upload(e.target.files?.[0])} />
             </label>

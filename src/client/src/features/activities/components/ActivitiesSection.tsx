@@ -32,7 +32,7 @@ export function ActivitiesSection() {
 
   return (
     <Section id="activities" labelledBy="activities-heading">
-      <Container>
+      <Container className="reveal">
         <div ref={headingRef} tabIndex={-1}>
           <SectionHeader
             id="activities-heading"

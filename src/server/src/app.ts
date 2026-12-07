@@ -14,10 +14,13 @@ import { GeminiClient } from './clients/GeminiClient.ts';
 import type { LLMClient } from './clients/LLMClient.ts';
 import { AIService } from './services/AIService.ts';
 import { AIController } from './controllers/AIController.ts';
+import { HistorySigner } from './ai/history/HistorySigner.ts';
 import { createRateLimiter } from './middleware/RateLimitMiddleware.ts';
 import { createLoadIdentity } from './middleware/LoadIdentity.ts';
 import { createRequirePermission } from './middleware/RequirePermission.ts';
 import { AIGateway } from './ai/AIGateway.ts';
+import { DecisionClassifier } from './ai/guards/TopicClassifier.ts';
+import type { InputClassifier } from './ai/guards/TopicClassifier.ts';
 import { AISettings } from './ai/settings/AISettings.ts';
 import type { SettingsSource } from './repositories/AiSettingsRepository.ts';
 import { UsageLogger } from './ai/logging/UsageLogger.ts';
@@ -100,6 +103,10 @@ import { AdminRoleService, AdminAuditService } from './services/AdminRoleService
 import { AdminUserController } from './controllers/AdminUserController.ts';
 import { AdminRoleController, AdminAuditController } from './controllers/AdminRoleController.ts';
 import { createAdminUsersRoute, createAdminFacultiesRoute } from './routes/AdminUsersRoute.ts';
+import { AccountPermissionRepository } from './repositories/AccountPermissionRepository.ts';
+import { AccountPermissionService } from './services/AccountPermissionService.ts';
+import { AccountPermissionController } from './controllers/AccountPermissionController.ts';
+import type { AccountPermissionStore } from './types/PermissionModel.ts';
 import { createAdminRolesRoute, createAdminPermissionsRoute, createAdminAuditRoute } from './routes/AdminRolesRoute.ts';
 
 // callbacks
@@ -157,6 +164,19 @@ import { ActivityDiscoveryController } from './controllers/ActivityDiscoveryCont
 import { ActivityDiscoveryRepository } from './repositories/ActivityDiscoveryRepository.ts';
 import { createActivityDiscoveryRoute } from './routes/ActivityDiscoveryRoute.ts';
 import type { ActivityDiscoveryStore } from './types/ActivityDiscovery.ts';
+import type { CalendarStore } from './types/Calendar.ts';
+import { CalendarRepository } from './repositories/CalendarRepository.ts';
+import { CalendarService } from './services/CalendarService.ts';
+import { CalendarExportService } from './services/CalendarExportService.ts';
+import { CalendarController } from './controllers/CalendarController.ts';
+import { createCalendarRoute } from './routes/CalendarRoute.ts';
+import { createRequireStudent } from './middleware/RequireStudent.ts';
+import type { NotificationStore } from './types/Notification.ts';
+import { NotificationRepository } from './repositories/NotificationRepository.ts';
+import { NotificationService } from './services/NotificationService.ts';
+import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { NotificationController } from './controllers/NotificationController.ts';
+import { createNotificationRoute } from './routes/NotificationRoute.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -164,10 +184,12 @@ export interface AppOptions {
 	settingsSource?: SettingsSource,     // production reads PostgreSQL
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
+	classifier?: InputClassifier,        // input check before the model; production calls the Gemini Decisions API
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
 	adminUserStore?: AdminUserStore,
+	accountPermissionStore?: AccountPermissionStore,
 	adminImportStore?: AdminImportStore,
 	adminConfigStore?: AdminConfigStore,
 	adminReportStore?: AdminReportStore,
@@ -184,6 +206,8 @@ export interface AppOptions {
 	managerReportStore?: ManagerReportStore,
 	registrationStore?: RegistrationStore, // Activity Registration; production reads PostgreSQL
 	activityDiscoveryStore?: ActivityDiscoveryStore,
+	calendarStore?: CalendarStore,
+	notificationStore?: NotificationStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -213,9 +237,16 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
 		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()))
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool())),
+		// Tests that pass a fake model get no classifier unless they pass one too.
+		classifier: options.classifier
+			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
+				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
+				: undefined)
 	});
-	const aiController = new AIController(new AIService(gateway));
+	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
+	const historySigner = new HistorySigner(config.ai.historySecret);
+	const aiController = new AIController(new AIService(gateway, historySigner), historySigner);
 	const profileController = new ProfileController(new ProfileService(
 		new ProfileRepository(DbConnection.pool),
 		InMemoryAuthRepository
@@ -225,6 +256,7 @@ export function createApp(options: AppOptions = {}) {
 		new PasswordAuthService(options.passwordCredentialStore ?? new PasswordCredentialRepository(DbConnection.pool))
 	);
 	const requirePermission = createRequirePermission(identityStore);
+	const requireStudent = createRequireStudent(identityStore);
 	const hubController = new HubController(
 		new HubService(options.serviceLinkStore ?? new ServiceLinkRepository(DbConnection.pool))
 	);
@@ -235,9 +267,17 @@ export function createApp(options: AppOptions = {}) {
 		options.registrationStore && !options.activityDiscoveryStore ? undefined : discoveryStore,
 		options.registrationStore && !options.activityPublicStore ? undefined : activityPublicStore
     );
+    const calendarStore = options.calendarStore ?? new CalendarRepository(DbConnection.pool);
+    const calendarController = new CalendarController(
+        new CalendarService(calendarStore),
+        calendarStore,
+        new CalendarExportService()
+    );
 
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
+	const accountPermissionController = new AccountPermissionController(
+		new AccountPermissionService(options.accountPermissionStore ?? new AccountPermissionRepository(DbConnection.pool)));
 	const adminConfigRepository = options.adminConfigStore ? null : new AdminConfigRepository(DbConnection.pool);
 	const adminConfigStore = options.adminConfigStore ?? adminConfigRepository!;
 	const adminConfigController = new AdminConfigController(new AdminConfigService(adminConfigStore));
@@ -267,6 +307,9 @@ export function createApp(options: AppOptions = {}) {
 	const managerReportController = new ManagerReportController(managerReportService);
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
+	const notificationController = new NotificationController(
+		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool), new ExternalEmailClient())
+	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
@@ -303,7 +346,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/hub', createHubRoute(hubController, { requirePermission }));
 	app.use('/api/v1/admin/services', createAdminServicesRoute(hubController, { requirePermission }));
 	// System Administration (specs/006-system-admin): contract envelope, permission checked from the database per request
-	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess));
+	app.use('/api/v1/admin/users', createAdminUsersRoute(adminUserController, adminAccess, accountPermissionController));
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
@@ -337,7 +380,9 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/activities', createActivityRegistrationRoute(registrationController, { requirePermission }));
 	if (!preferInjectedPublicStore) app.use('/api/v1/activities', activityPublicRoute);
 	app.use('/api/v1/registrations', createMyRegistrationsRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/calendar', createCalendarRoute(calendarController, { requireStudent }));
 	app.use('/api/v1/manager', createManagerRegistrationRoute(registrationController, { requirePermission }));
+	app.use('/api/v1/notifications', createNotificationRoute(notificationController, identityStore));
 	app.get('/', rootCallback);
 	app.get('/health', healthCallback);
 	app.use(nonexistentRouteCallback);

@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import { ManagerActivityRepository } from '../repositories/ManagerActivityRepository.ts';
 
+import { EFFECTIVE_PERMISSION_JOINS } from '../repositories/effectivePermissions.ts';
+
 type Queryable = Pick<PoolClient, 'query'>;
 type StudentPermission = 'participation.read_own' | 'score.read_own';
 
@@ -26,10 +28,10 @@ export async function requireActor(db: Queryable, actor: string, role: 'manager'
 	if (account.rows[0].is_active === false) throw new Function7Error(403, 'ACCOUNT_DISABLED', 'This account is disabled');
 	if (account.rows[0].must_change_password) throw new Function7Error(403, 'PASSWORD_CHANGE_REQUIRED', 'Set a new password');
 	const grant = await db.query(`SELECT 1 FROM "UserRole" ur JOIN "Role" r USING (role_id)
-		JOIN "RolePermission" rp USING (role_id) JOIN "Permission" p USING (permission_id)
+		${EFFECTIVE_PERMISSION_JOINS}
 		WHERE ur.user_id = $1 AND r.code = $2 AND p.code = ANY($3::text[])
 		AND NOT EXISTS (SELECT 1 FROM "UserRole" other WHERE other.user_id = ur.user_id AND other.role_id <> ur.role_id)
-		${lock ? 'FOR SHARE OF ur, r, rp, p' : ''}`, [actor, role, permissions]);
+		${lock ? 'FOR SHARE OF ur, r, up, p, a' : ''}`, [actor, role, permissions]);
 	if (!grant.rowCount) throw new Function7Error(403, 'FORBIDDEN', 'The required role and permission are missing');
 }
 

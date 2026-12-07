@@ -84,7 +84,7 @@ async function restrictedRuntime(db: Awaited<ReturnType<typeof disposableFunctio
 	};
 	try {
 		await db.pool.query(`GRANT USAGE ON SCHEMA ${db.schema} TO ${role};
-			GRANT SELECT ON "User","UserRole","Role","RolePermission","Permission","Manager","Student","Faculty","Semester",
+			GRANT SELECT ON "User","UserRole","Role","UserPermission","RoleAllowedPermission","Permission","Manager","Student","Faculty","Semester",
 				"Organization","OrganizationMember","ActivityCategory","ScoreCriterion","Activity","ActivityManage","ActivitySchedule","Registration",
 				"RegistrationSession","Attendance","AttendanceList","AttendanceListMember","ImportSession","AuditLog","ActivityScore",
 				"ScoringPolicyVersion","Participation","TrainingScore","ActivityAwardCandidate","ActivityScoreAwardClaim","Appeal",
@@ -98,7 +98,8 @@ async function restrictedRuntime(db: Awaited<ReturnType<typeof disposableFunctio
 			GRANT UPDATE (score_id) ON "TrainingScore" TO ${role};
 			GRANT UPDATE (version) ON "User", "Role", "Activity", "ScoringPolicyVersion" TO ${role};
 			GRANT UPDATE (semester_id) ON "Semester" TO ${role};
-			GRANT UPDATE (role_id) ON "UserRole", "RolePermission" TO ${role};
+			GRANT UPDATE (role_id) ON "UserRole", "RoleAllowedPermission" TO ${role};
+			GRANT UPDATE (user_id) ON "UserPermission" TO ${role};
 			GRANT UPDATE (permission_id) ON "Permission" TO ${role};
 			GRANT UPDATE (organization_id) ON "Organization", "OrganizationMember" TO ${role};
 			GRANT UPDATE (activity_id) ON "ActivityManage", "ActivityScore" TO ${role};
@@ -132,7 +133,8 @@ test('restricted runtime supports UC-21 and denies unauthorized reads, writes an
 	const runtime = await restrictedRuntime(db, databaseUrl!);
 	closeRuntime = runtime.close;
 	const policy = async () => [historicalPolicy];
-	const http = await function7Http(runtime.pool, undefined, policy, new ParticipationVerificationService(runtime.pool, policy));
+	const verification = new ParticipationVerificationService(runtime.pool, policy);
+	const http = await function7Http(runtime.pool, undefined, policy, verification);
 	closeHttp = http.close;
 	const proposal = () => http.call('GET', activity + '/proposal', 200);
 	const save = async (session: number, registrationIds: string[]) => {
@@ -152,9 +154,14 @@ test('restricted runtime supports UC-21 and denies unauthorized reads, writes an
 	await db.pool.query(`UPDATE "User" SET is_active=false WHERE user_id='f7-manager'`);
 	assert.equal((await send(403)).body.code, 'ACCOUNT_DISABLED');
 	await db.pool.query(`UPDATE "User" SET is_active=true WHERE user_id='f7-manager';
-		DELETE FROM "RolePermission" WHERE role_id=41 AND permission_id=50`);
+		DELETE FROM "UserPermission" WHERE user_id='f7-manager' AND permission_id=50`);
 	assert.equal((await send(403)).body.code, 'FORBIDDEN');
-	await db.pool.query(`INSERT INTO "RolePermission" (role_id,permission_id) VALUES (41,50);
+	await assert.rejects(verification.confirm('f7-manager', 'F7-ACT', review.etag, true), { code: 'FORBIDDEN' });
+	await db.pool.query(`INSERT INTO "UserPermission" (user_id,permission_id) VALUES ('f7-manager',50);
+		DELETE FROM "RoleAllowedPermission" WHERE role_id=41 AND permission_code='attendance.record'`);
+	assert.equal((await send(403)).body.code, 'FORBIDDEN');
+	await assert.rejects(verification.confirm('f7-manager', 'F7-ACT', review.etag, true), { code: 'FORBIDDEN' });
+	await db.pool.query(`INSERT INTO "RoleAllowedPermission" (role_id,permission_code) VALUES (41,'attendance.record');
 		DELETE FROM "ActivityManage" WHERE activity_id='F7-ACT' AND user_id='f7-manager'`);
 	await send(404);
 	await db.pool.query(`INSERT INTO "ActivityManage" VALUES ('F7-ACT','f7-manager')`);

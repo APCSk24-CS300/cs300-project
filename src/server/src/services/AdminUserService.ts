@@ -39,6 +39,17 @@ function unknownFields(body: Record<string, unknown>, allowed: string[]): FieldE
 		.map(k => ({ field: k, code: 'UNKNOWN_FIELD', message: 'This field is not allowed' }));
 }
 
+/** An optional list of permission ids: undefined when absent, errors added when it is not a list of distinct ids. */
+export function permissionIdList(value: unknown, errors: FieldError[], field = 'permissionIds'): string[] | undefined {
+	if (value === undefined) return undefined;
+	if (!Array.isArray(value) || value.some(i => typeof i !== 'string' || !i.trim())) {
+		errors.push({ field, code: 'INVALID_TYPE', message: 'Send a list of ids' });
+		return undefined;
+	}
+	if (new Set(value).size !== value.length) errors.push({ field, code: 'DUPLICATE_VALUE', message: 'Each id may appear once' });
+	return value as string[];
+}
+
 /** An attempt to give an account several roles, in any of the shapes a client might send. */
 function wantsSeveralRoles(body: Record<string, unknown>): boolean {
 	return Array.isArray(body.role) || Array.isArray(body.roles) || (typeof body.roles === 'string');
@@ -120,7 +131,8 @@ export class AdminUserService {
 	async create(body: unknown, actor: ChangeContext): Promise<UserOutcome> {
 		if (!isRecord(body)) return { kind: 'invalid', errors: [{ field: 'body', code: 'INVALID', message: 'A JSON object is required' }] };
 		if (wantsSeveralRoles(body)) return { kind: 'policy_violation', message: ONE_ROLE_GUIDANCE };
-		const errors = unknownFields(body, ['email', 'fullName', 'role', 'studentNumber', 'facultyId', 'phoneNumber', 'initialPassword', 'reason']);
+		const errors = unknownFields(body, ['email', 'fullName', 'role', 'studentNumber', 'facultyId', 'phoneNumber', 'initialPassword', 'reason', 'permissionIds']);
+		const permissionIds = permissionIdList(body.permissionIds, errors);
 
 		const email = text(body.email);
 		if (!email) errors.push({ field: 'email', code: 'REQUIRED', message: 'Enter an email address' });
@@ -157,7 +169,7 @@ export class AdminUserService {
 		const passwordHash = await this.hasher.hash(password as string, this.saltRounds);
 		return this.store.create({
 			id, email: email!, fullName: fullName!, role: role as RoleCode, studentNumber, facultyId: role === 'student' ? facultyId : null,
-			phoneNumber: phone, passwordHash
+			phoneNumber: phone, passwordHash, ...(permissionIds ? { permissionIds } : {})
 		}, { ...actor, reason: text(body.reason) || undefined });
 	}
 
@@ -210,12 +222,13 @@ export class AdminUserService {
 	async changeRole(id: string, body: unknown, version: number | null, actor: ChangeContext): Promise<UserOutcome> {
 		if (!isRecord(body)) return { kind: 'invalid', errors: [{ field: 'body', code: 'INVALID', message: 'A JSON object is required' }] };
 		if (wantsSeveralRoles(body)) return { kind: 'policy_violation', message: ONE_ROLE_GUIDANCE };
-		const errors = unknownFields(body, ['role', 'reason']);
+		const errors = unknownFields(body, ['role', 'reason', 'permissionIds']);
+		const permissionIds = permissionIdList(body.permissionIds, errors);
 		const role = text(body.role);
 		if (!role || !(ROLE_CODES as readonly string[]).includes(role)) errors.push({ field: 'role', code: 'INVALID_VALUE', message: 'Use student, manager or administrator' });
 		const reason = requireReason(body, errors);
 		if (errors.length > 0) return { kind: 'invalid', errors };
-		return this.store.changeRole(id, role as RoleCode, version, { ...actor, reason });
+		return this.store.changeRole(id, role as RoleCode, version, { ...actor, reason }, permissionIds);
 	}
 
 	/** Enables (<code>active</code>) or disables (<code>inactive</code>) the account. Accounts are never deleted. */

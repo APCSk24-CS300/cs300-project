@@ -11,6 +11,7 @@ import {
   SERVICES,
   SERVICES_CONTENT,
 } from "@/features/landing/config/services";
+import { SERVICE_GRID_CLASSES } from "@/features/services/components/card-styles";
 import { ServiceCard } from "@/features/services/components/ServiceCard";
 import { ServiceGrid } from "@/features/services/components/ServiceGrid";
 import { ServiceGridSkeleton } from "@/features/services/components/ServiceGridSkeleton";
@@ -34,7 +35,7 @@ export function ServicesSection({ service }: ServicesSectionProps) {
 
   return (
     <Section id="services" labelledBy="services-heading" background="primary-dark">
-      <Container>
+      <Container className="reveal">
         <SectionHeader
           id="services-heading"
           eyebrow={SERVICES_CONTENT.eyebrow}
@@ -66,7 +67,7 @@ export function ServicesSection({ service }: ServicesSectionProps) {
           </div>
         ) : (
           <div className="relative mt-10">
-            <div aria-hidden="true" inert className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div aria-hidden="true" inert className={SERVICE_GRID_CLASSES}>
               {SERVICES.map((preview) => (
                 <ServiceCard key={preview.id} service={preview} locked />
               ))}

@@ -11,6 +11,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { TextInput } from "@/components/ui/TextInput";
 import { toUserMessage } from "@/libs/error-messages";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { AuditEntryDialog, ChangePreview } from "@/features/admin-audit/components/AuditChange";
 import { adminAuditService } from "@/features/admin-audit/services/admin-audit.service";
 import { EMPTY_AUDIT_FILTERS, type AuditEntry, type AuditFilters, type AuditPage } from "@/features/admin-audit/types/admin-audit";
 
@@ -24,27 +25,22 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-const show = (values: Record<string, unknown> | null) => (values ? JSON.stringify(values) : "—");
-
-const COLUMNS: Column<AuditEntry>[] = [
+const columnsWith = (onMore: (entry: AuditEntry) => void): Column<AuditEntry>[] => [
   { key: "when", header: "When", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (e) => timeFormat.format(e.occurredAt) },
   { key: "who", header: "Who", className: "whitespace-nowrap", cell: (e) => <span className="font-medium text-heading">{e.actorName}</span> },
-  { key: "what", header: "What", className: "whitespace-nowrap", cell: (e) => <span className="font-mono text-[13px]">{e.action}</span> },
+  { key: "what", header: "What", className: "whitespace-nowrap", cell: (e) => <span className="font-mono text-[0.8125rem]">{e.action}</span> },
   { key: "entity", header: "On", className: "whitespace-nowrap", cell: (e) => `${e.entityType} ${e.entityId}` },
   { key: "reason", header: "Reason", cell: (e) => e.reason || "—" },
   {
     key: "change",
     header: "Before and after",
-    cell: (e) => (
-      <span className="break-all font-mono text-xs text-text-muted">
-        {show(e.beforeValues)} → {show(e.afterValues)}
-      </span>
-    ),
+    cell: (e) => <ChangePreview entry={e} onMore={onMore} />,
   },
 ];
 
 /** UC-29 and UC-30: read-only audit trail with filters, newest first (BR-ADM-03, FR-031). */
 export function AuditLogView() {
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
   const [filters, setFilters] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
   const [draft, setDraft] = useState<AuditFilters>(EMPTY_AUDIT_FILTERS);
   const rangeError = draft.from && draft.to && draft.to < draft.from ? "The end date must not be before the start date" : undefined;
@@ -98,7 +94,7 @@ export function AuditLogView() {
       </form>
       <DataTable
         caption="Audit trail"
-        columns={COLUMNS}
+        columns={columnsWith(setSelected)}
         rows={page?.items ?? []}
         rowKey={(e) => e.id}
         loading={resource.status === "loading"}
@@ -118,6 +114,7 @@ export function AuditLogView() {
       {page && resource.status === "success" && page.totalItems > 0 ? (
         <Pagination page={page.page} totalPages={page.totalPages} onPageChange={(p) => setFilters({ ...filters, page: p })} />
       ) : null}
+      <AuditEntryDialog entry={selected} when={selected ? timeFormat.format(selected.occurredAt) : ""} onClose={() => setSelected(null)} />
     </div>
   );
 }

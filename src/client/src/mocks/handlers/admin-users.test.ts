@@ -88,7 +88,7 @@ describe("reference data", () => {
     const roles = (await (await get("/admin/roles")).json()).data;
     expect(roles.map((r: { code: string }) => r.code)).toEqual(["student", "manager", "administrator"]);
     const perms = (await (await get("/admin/roles/role-administrator/permissions")).json()).data;
-    expect(perms.permissions.map((p: { code: string }) => p.code)).toContain("role.manage");
+    expect(perms.permissions.map((p: { code: string }) => p.code)).toContain("roles.manage");
     expect((await get("/admin/roles/role-x/permissions")).status).toBe(404);
   });
 });

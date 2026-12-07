@@ -37,6 +37,10 @@ export type ApiErrorCode =
   | "PRECONDITION_FAILED"
   | "SELF_PROTECTION"
   | "LAST_ADMINISTRATOR"
+  // account permissions (spec 008)
+  | "PERMISSION_NOT_ALLOWED_FOR_ROLE"
+  | "ADMINISTRATORS_MANAGE_REQUIRED"
+  | "LAST_PERMISSION_HOLDER"
   | "CATEGORY_IN_USE"
   // manager activities, announcements, import and export (spec 007)
   | "NOT_PUBLISHABLE"
@@ -122,6 +126,7 @@ const KNOWN_CODES = new Set<string>([
   "ROLE_POLICY_VIOLATION", "POLICY_VERSION_IMMUTABLE", "IMPORT_EXPIRED", "PRECONDITION_FAILED",
   "STALE_PREVIEW", "ATTENDANCE_EVIDENCE_UNAVAILABLE", "SCORING_CONFIGURATION_REQUIRED", "PRECONDITION_REQUIRED",
   "SELF_PROTECTION", "LAST_ADMINISTRATOR", "CATEGORY_IN_USE",
+  "PERMISSION_NOT_ALLOWED_FOR_ROLE", "ADMINISTRATORS_MANAGE_REQUIRED", "LAST_PERMISSION_HOLDER",
   "NOT_PUBLISHABLE", "INVALID_TRANSITION", "CAPACITY_CONFIRMATION_REQUIRED", "ACTIVITY_CLOSED", "ACTIVITY_UNAVAILABLE",
   "ALREADY_CONFIRMED", "EXPORT_FAILED",
   "INTERNAL_ERROR",
@@ -259,7 +264,12 @@ async function send<T>(
   try {
     response = await fetch(url, { ...init, method, headers, body });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === "AbortError") {
+    if (init.signal?.aborted) {
+      const error = new Error("The request was aborted.");
+      error.name = "AbortError";
+      throw error;
+    }
+    if (typeof cause === "object" && cause !== null && "name" in cause && cause.name === "AbortError") {
       throw cause;
     }
     throw new ApiError({ status: 0, code: "NETWORK_ERROR" });

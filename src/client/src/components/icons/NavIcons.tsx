@@ -97,8 +97,9 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
     case "assistant":
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M10 2.5v2m0 11v2M4.7 4.7l1.4 1.4m7.8 7.8 1.4 1.4M2.5 10h2m11 0h2M4.7 15.3l1.4-1.4m7.8-7.8 1.4-1.4" />
-          <circle cx="10" cy="10" r="2.75" />
+          {/* Sparkles: the usual mark for an AI feature. */}
+          <path strokeLinejoin="round" d="M8.5 4.5c.6 3.6 2.4 5.4 6.5 6.5-4.1 1.1-5.9 2.9-6.5 6.5-.6-3.6-2.4-5.4-6.5-6.5 4.1-1.1 5.9-2.9 6.5-6.5Z" />
+          <path strokeLinejoin="round" d="M15 2c.3 1.3.9 2 2.5 2.5-1.6.5-2.2 1.2-2.5 2.5-.3-1.3-.9-2-2.5-2.5 1.6-.5 2.2-1.2 2.5-2.5Z" />
         </svg>
       );
     case "services":
@@ -119,6 +120,13 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
       return (
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M10 5.5V10l2.75 1.75M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" />
+          <circle cx="12" cy="12" r="3" />
         </svg>
       );
     case "profile":

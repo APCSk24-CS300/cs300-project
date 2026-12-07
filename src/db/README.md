@@ -51,8 +51,8 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 - Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
 - A migration that has been pushed is never edited: fix forward with a new file.
 - `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
-- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, then `migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
-- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
 - Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
@@ -65,8 +65,15 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
-| `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
-| `009_function7_previews.sql` | extends the import resource discriminator and provisions student-owned read permissions |
+| `008_calendar_participation_windows.sql` | stores confirmed registration-owned calendar intervals (UC-15/16) |
+| `008_function7_legacy_permission_ceiling.sql` | prepares the approved Student ceiling before 008 copies legacy E2 role defaults on upgrade |
+| `008_notification_management.sql` | adds notification event and target metadata (UC-17) |
+| `008_permission_model.sql` | installs role ceilings, account sets, guards and the initial copy of role defaults (UC-29) |
+| `008_semester_quarter_labels.sql` | replaces seed activities and related records with the demo catalogue and stores start-date quarter codes |
+| `009_account_function7_access.sql` | registers Student-owned read codes, defaults and first-time account grants before legacy 009 |
+| `009_ai_registration_activity_id.sql` | appends the activity identifier to the AI registration view |
+| `009_function7_previews.sql` | extends the import resource discriminator and provisions Student-owned read defaults |
+| `009_notification_attempt_timestamp.sql` | records delivery attempts and retry lease metadata |
 | `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
 | `011_function7_verification.sql` | adds nullable participation invalidation metadata |
 | `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
@@ -74,11 +81,21 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `014_function7_activity_award_claims.sql` | adds immutable student/activity award claims and quarantines established duplicate Participation-backed awards without changing score or participation rows. Applies after 013. Shared writer activation and runtime grants require coordinated Requests rollout |
 | `015_function7_participation_replays.sql` | adds immutable, actor-scoped confirmation request receipts referencing committed official versions, including unchanged confirmations. Applies after 014 and starts empty |
 | `016_function7_verification_notices.sql` | adds one durable marker per audited completion and notice kind. Each marker references the existing Notification and commits with its pending email intent. Applies after 015 and starts empty. The shared runner and deployment grants remain owner-gated |
-| `017_function7_official_ai_readers.sql` | updates existing AI registration and score views after 016, using official session evidence and excluding invalidated awards with a participation-origin claim. Install the optional AI schema before the numbered runner when using AI. The equivalent is staged under `supabase/pending/` pending prerequisite migrations, grants, and rollout coordination |
+| `017_function7_official_ai_readers.sql` | uses confirmed session evidence and excludes only proven invalidated participation credit. Retains the upstream final `activity_id` view column |
+| `018_function7_ai_registration_upgrade.sql` | restores official registration evidence when upstream 009 followed an already recorded local E2 017 |
 
-Function 7 E2 exercised the complete standard initialization on a fresh `pgvector/pgvector:pg18-trixie` container. Its ordered rerun found 17 recorded migrations and applied zero. Migration 008 is the existing demo activity replacement and needs the seed lookups and semester. Use a disposable database for a fresh run. For a populated Function 7 upgrade, keep 008 recorded and apply the following numbered files in order. E2 verified preserved legacy data using 009–011 as the baseline, then applied and directly replayed 012–017. Run fixtures serially in one database because migration 002 checks parts of the catalog across schemas.
+The runner orders full filenames and records each complete basename in the transaction that applies the SQL. Shared 008 and 009 prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001?007, the discovery schema and the rest of the numbered files. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
 
-The active Supabase migration chain contains timestamped equivalents of 001–008. The E2 local rehearsal ran that chain first, then the numbered 009–017 and the pending 017 equivalent. Both 017 files record the same logical ledger entry. The active `app_runtime` grants predate the Function 7 relations. Managed Supabase needs approved grants, role and RLS checks and coordinated migration packaging before the compatible readers and confirmation writer can be released. [E2 target preflight](../specs/001-participation-training-scores/quickstart.md#e2-target-preflight)
+The hosted SQL rehearsal applied the 30 active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+
+### Permissions since 008
+
+- `RoleAllowedPermission` is the allowed set of a role (changed only by a migration), `RolePermission` its default for new accounts, `UserPermission` the set of one account. Authorization reads only the account set.
+- A migration that adds a permission must add it to the allowed set, the default, the accounts that need it, and the list in `apply_permission_catalogue()`; a grant in `RolePermission` alone reaches new accounts only, and is refused without an allowed row.
+- The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
+- The upstream catalogue can bootstrap after seeding via `SELECT apply_permission_catalogue();`. For Function 7, install the Student role before the numbered 009 catalogue as the standard seeded Docker and hosted SQL paths do. An alternative seed-after-009 rollout needs an explicit, reviewed grant plan for the two owned-read codes. Readers deny access without the live account grant and ceiling.
+- The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
+- Check script: `permission_model_test.sql` (scratch database, rolls back).
 
 The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
 
@@ -111,6 +128,23 @@ It stops before changing anything if `"ImportSession"` does not exist, an activi
 - Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
 
 `activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+
+## Notification schema (UC-17)
+
+Migration `migrations/008_notification_management.sql` adds UC-17 inbox targeting and event deduplication:
+
+- `Notification.event_key` and a unique partial index on `(recipient_user_id, event_key)` prevent repeat or retry processing from creating duplicate recipient notifications.
+- `Notification.target_type` is restricted to activity, registration, waiting list, request, appeal, participation verification or announcement targets.
+- `Notification.target_id` identifies the authorized related status/context.
+- Recipient-created and recipient-unread indexes support paginated inbox reads.
+
+Run migrations in name order through `migrate.sh`; migration 008 must run after 007.
+
+Migration `migrations/009_notification_attempt_timestamp.sql` adds the latest
+email-attempt timestamp and a time-limited claim token to the delivery outbox.
+The claim fields let multiple worker instances safely process retries without
+sending the same attempt twice. Run migration 009 after 008 with the same
+`migrate.sh` workflow before deploying the notification delivery worker.
 
 ## Lookup table values
 

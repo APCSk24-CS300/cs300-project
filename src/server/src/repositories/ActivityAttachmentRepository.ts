@@ -4,6 +4,7 @@ import type { ActivityAttachmentStore, AttachmentView, CreateAttachmentOutcome, 
 import { MAX_FILES, MAX_INLINE_IMAGES } from '../types/ActivityAttachment.ts';
 import type { ActivityStatus } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
+import { originForActivity } from './ChangeOriginQuery.ts';
 
 interface Row {
 	attachment_id: string, activity_id: string, file_name: string, mime_type: string, size_bytes: number, is_inline: boolean,
@@ -62,16 +63,17 @@ export class ActivityAttachmentRepository implements ActivityAttachmentStore {
 				 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING attachment_id::text AS id`,
 				[input.activityId, input.fileName, input.mimeType, input.sizeBytes, input.storageKey, input.isInline, input.actorUserId]);
 			const id = inserted.rows[0]!.id;
+			const origin = await originForActivity(client, input.actorUserId, input.activityId);
 			await writeAudit(client, {
 				actorUserId: input.actorUserId, entityType: 'Activity', entityId: input.activityId, action: 'activity.attachment_upload', reason: 'Attachment uploaded',
-				after: { attachmentId: id, fileName: input.fileName, mimeType: input.mimeType, sizeBytes: input.sizeBytes, isInline: input.isInline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) }
+				after: { attachmentId: id, fileName: input.fileName, mimeType: input.mimeType, sizeBytes: input.sizeBytes, isInline: input.isInline, ...origin }
 			});
 			const { rows } = await client.query<Row>(`${ATTACHMENT_SELECT} WHERE t.attachment_id = $1`, [id]);
 			return { kind: 'ok', attachment: toView(rows[0]!) };
 		});
 	}
 
-	async remove(input: { activityId: string, attachmentId: string, actorUserId: string, actorScope?: 'office-override' }): Promise<RemoveAttachmentOutcome> {
+	async remove(input: { activityId: string, attachmentId: string, actorUserId: string }): Promise<RemoveAttachmentOutcome> {
 		if (!isId(input.attachmentId)) return { kind: 'not_found' };
 		return withTransaction(this.pool, async (client): Promise<RemoveAttachmentOutcome> => {
 			const head = await client.query<{ status: ActivityStatus }>('SELECT status FROM "Activity" WHERE activity_id = $1 FOR UPDATE', [input.activityId]);
@@ -91,9 +93,11 @@ export class ActivityAttachmentRepository implements ActivityAttachmentStore {
 				if ((ann.rowCount ?? 0) > 0) return { kind: 'in_use', where: `the announcement "${ann.rows[0]!.title}"` };
 			}
 			await client.query('UPDATE "ActivityAttachment" SET deleted_at = CURRENT_TIMESTAMP WHERE attachment_id = $1', [input.attachmentId]);
+			const origin = await originForActivity(client, input.actorUserId, input.activityId);
 			await writeAudit(client, {
 				actorUserId: input.actorUserId, entityType: 'Activity', entityId: input.activityId, action: 'activity.attachment_delete', reason: 'Attachment deleted',
-				before: { attachmentId: input.attachmentId, fileName: row.file_name, mimeType: row.mime_type, sizeBytes: row.size_bytes, isInline: row.is_inline, ...(input.actorScope ? { actorScope: input.actorScope } : {}) }
+				before: { attachmentId: input.attachmentId, fileName: row.file_name, mimeType: row.mime_type, sizeBytes: row.size_bytes, isInline: row.is_inline },
+				after: origin
 			});
 			return { kind: 'ok', storageKey: row.storage_key };
 		});

@@ -39,10 +39,11 @@ test('UC-23 scopes every read, filters activity semesters, and pages by completi
 		const terms = await http.call('GET', `${semesters}?academicYear=2026-2027`, 200, student);
 		assert.deepEqual(terms.body.data.items.map((term: { semesterId: string }) => term.semesterId), ['2','1']);
 		assert.deepEqual((await http.call('GET', `${semesters}?academicYear=2025-2026`, 200, student)).body.data.items, []);
-		await db.pool.query(`DELETE FROM "RolePermission" WHERE role_id=42 AND permission_id IN
+		await db.pool.query(`DELETE FROM "UserPermission" WHERE user_id='f7-s1' AND permission_id IN
 			(SELECT permission_id FROM "Permission" WHERE code='participation.read_own')`);
 		await http.call('GET', semesters, 200, student);
 		await http.call('GET', history, 403, student);
+		await http.call('GET', history, 200, { actor: 'f7-s2' });
 	} finally {
 		await http.close();
 		await db.close();

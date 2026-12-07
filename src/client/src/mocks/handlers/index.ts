@@ -7,18 +7,22 @@ import { adminLookupHandlers } from "@/mocks/handlers/admin-lookups";
 import { adminMembershipHandlers } from "@/mocks/handlers/admin-memberships";
 import { managerActivityHandlers } from "@/mocks/handlers/manager-activities";
 import { managerAttachmentHandlers } from "@/mocks/handlers/manager-attachments";
+import { managerHistoryHandlers } from "@/mocks/handlers/manager-history";
 import { managerImportHandlers } from "@/mocks/handlers/manager-imports";
 import { managerAnnouncementHandlers } from "@/mocks/handlers/manager-announcements";
 import { managerReportHandlers } from "@/mocks/handlers/manager-reports";
 import { adminImportHandlers } from "@/mocks/handlers/admin-imports";
+import { adminPermissionHandlers } from "@/mocks/handlers/admin-permissions";
 import { adminRoleHandlers } from "@/mocks/handlers/admin-roles";
 import { adminUserWriteHandlers } from "@/mocks/handlers/admin-users-write";
 import { authHandlers } from "@/mocks/handlers/auth";
+import { calendarHandlers } from "@/mocks/handlers/calendar";
 import { activityDiscoveryHandlers } from "@/mocks/handlers/activity-discovery";
 import { hubHandlers } from "@/mocks/handlers/hub";
 import { profileHandlers } from "@/mocks/handlers/profile";
 import { referenceHandlers } from "@/mocks/handlers/reference";
 import { registrationHandlers } from "@/mocks/handlers/registrations";
+import { notificationHandlers } from "@/mocks/handlers/notifications";
 
 import { function7AttendanceHandlers } from "@/mocks/handlers/function7-attendance";
 import { function7AttendanceListHandlers } from "@/mocks/handlers/function7-attendance-lists";
@@ -30,11 +34,13 @@ import { function7TrainingScoresHandlers } from "@/mocks/handlers/function7-trai
 /** One handler set for the browser worker (mock mode) and Vitest (msw/node). */
 export const handlers = [
   ...authHandlers,
+  ...calendarHandlers,
   ...activityDiscoveryHandlers,
   ...profileHandlers,
   ...adminUserHandlers,
   ...adminUserWriteHandlers,
   ...adminRoleHandlers,
+  ...adminPermissionHandlers,
   ...adminAuditHandlers,
   ...adminImportHandlers,
   ...adminConfigHandlers,
@@ -50,10 +56,12 @@ export const handlers = [
   ...function7NonActivityHandlers,
   ...function7TrainingScoresHandlers,
   ...managerAttachmentHandlers,
+  ...managerHistoryHandlers,
   ...managerImportHandlers,
   ...managerAnnouncementHandlers,
   ...managerReportHandlers,
   ...referenceHandlers,
   ...hubHandlers,
   ...aiHandlers,
+  ...notificationHandlers,
 ];

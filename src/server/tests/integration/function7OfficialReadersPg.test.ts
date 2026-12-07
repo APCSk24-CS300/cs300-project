@@ -84,14 +84,23 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	const aiMetadata = async () => (await db.pool.query(`SELECT relname, relacl::text, relowner FROM pg_class
 		WHERE relnamespace=current_schema()::regnamespace AND relname IN ('ai_my_registration_v','ai_my_score_v') ORDER BY relname`)).rows;
 	const metadata = await aiMetadata();
+	await db.pool.query(await read('../../../db/migrations/009_ai_registration_activity_id.sql'));
 	const numbered = await read(localMigration);
 	const staged = await read(supabaseMigration);
 	assert.equal(numbered, staged);
 	await db.pool.query(numbered);
 	assert.deepEqual(await aiMetadata(), metadata);
-	// Test the Supabase baseline view definitions and the same fix-forward SQL in the disposable schema.
-	await installExistingAiViews(db.pool, '../../../supabase/migrations/20261130090000_ai_assistant.sql');
+	// Upstream 009 may have run after E2 already recorded 017. Exercise the repair with the hosted view definition.
+	const upstream = await read('../../../supabase/migrations/20261206020000_ai_registration_activity_id.sql');
+	await db.pool.query(upstream.replaceAll('public.', ''));
+	const fixForward = await read('../../../db/migrations/018_function7_ai_registration_upgrade.sql');
+	assert.equal(fixForward, await read('../../../supabase/pending/20261207091000_db_018_function7_ai_registration_upgrade.sql'));
+	await db.pool.query(fixForward);
+	await db.pool.query(fixForward);
+	assert.equal((await db.pool.query(`SELECT FROM schema_migrations WHERE name='018_function7_ai_registration_upgrade'`)).rowCount, 1);
 	await db.pool.query(staged);
+	assert.deepEqual((await db.pool.query(`SELECT activity_id FROM ai_my_registration_v WHERE user_id='f7-s1'`)).rows,
+		[{ activity_id: 'F7-ACT' }]);
 	assert.deepEqual(await aiMetadata(), metadata);
 	assert.equal((await db.pool.query(`SELECT FROM schema_migrations WHERE name='017_function7_official_ai_readers'`)).rowCount, 1);
 

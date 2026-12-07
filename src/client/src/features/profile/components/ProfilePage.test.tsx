@@ -221,3 +221,17 @@ it("shows the forbidden view when the API refuses the profile with 403", async (
     expect(screen.getByRole("link", { name: "Go to my dashboard" })).toHaveAttribute("href", "/student/dashboard"),
   );
 });
+
+describe("ProfilePage: arriving from Settings (specs/008-user-settings, FR-019)", () => {
+  it("moves to the Change password section once the profile has loaded", async () => {
+    window.history.replaceState(null, "", "/profile#change-password");
+    try {
+      setup();
+      await screen.findByLabelText(/^current password/i);
+      await waitFor(() => expect(document.getElementById("change-password")).toHaveFocus());
+      expect(window.scrollTo).toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+});

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { Tag } from "@/components/ui/Tag";
 import { RegistrationStateBadge, RegistrationStatusBadge } from "@/features/registrations/components/RegistrationBadges";
@@ -28,7 +29,7 @@ function ActivityRow({ activity }: { activity: OpenActivity }) {
   const headingId = `activity-${activity.id}-title`;
   return (
     <li>
-      <SurfaceCard className="flex h-full flex-col gap-4 p-5">
+      <SurfaceCard className="lift flex h-full flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Tag>{activity.category}</Tag>
           <RegistrationStateBadge state={activity.registrationState} />
@@ -81,6 +82,7 @@ function ListSkeleton() {
   return (
     <div role="status" aria-busy="true" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <span className="sr-only">Loading activities…</span>
+      <ProgressSignal />
       {Array.from({ length: 6 }, (_, i) => (
         <Skeleton key={i} className="h-64 w-full rounded-card" />
       ))}
@@ -101,7 +103,7 @@ export function OpenActivitiesView({ service }: { service?: RegistrationService 
   if (state.status === "empty") return <EmptyState title={COPY.emptyTitle} description={COPY.emptyDescription} />;
 
   return (
-    <ul aria-label={COPY.listLabel} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <ul aria-label={COPY.listLabel} className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {state.activities.map((activity) => (
         <ActivityRow key={activity.id} activity={activity} />
       ))}

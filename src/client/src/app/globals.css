@@ -1,36 +1,50 @@
 @import "tailwindcss";
 
+/* `motion-reduce:` answers to the system setting and to the user's own choice. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-motion="reduce"] *) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #111827;
+  --foreground: #131a2b;
 }
 
-@theme {
+/* UI v2 tokens. `static` keeps every variable available to the hand-written rules below. */
+@theme static {
+  /* Palette: HCMUS blue stays primary, gold stays the accent and focus color; neutrals are blue-tinted. */
   --color-primary: #1f4fa3;
-  --color-primary-dark: #17409a;
+  --color-primary-dark: #15387a;
   --color-primary-navy: #0f2557;
+  --color-primary-bright: #3b72d9;
   --color-accent-gold: #f2b31b;
-  --color-accent-gold-strong: #a16207;
-  --color-text: #111827;
-  --color-text-muted: #5b6472;
+  --color-accent-gold-strong: #8a5300;
+  --color-text: #131a2b;
+  --color-text-muted: #4d586b;
   --color-surface: #ffffff;
-  --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-neutral-status: #5b6472;
+  --color-success: #136c35;
+  --color-warning: #944708;
+  --color-neutral-status: #4d586b;
   --color-guide-gradient-from: #ffffff;
-  --color-guide-gradient-to: #e3eefb;
-  --color-focus-ring: #f2b31b;
-  --color-danger: #b91c1c;
-  --color-danger-surface: #fef2f2;
+  --color-guide-gradient-to: #e6eefc;
+  /* A deeper gold than the accent, so the focus ring reaches 3:1 against light surfaces. */
+  --color-focus-ring: #b47b00;
+  --color-danger: #b01b1b;
+  --color-danger-surface: #fdf1f1;
   --color-info: #1f4fa3;
-  --color-info-surface: #eef4fc;
-  --color-border: #b5b5b5;
-  --color-border-subtle: #d4d8df;
-  --color-border-strong: #8a8f98;
-  --color-page: #f8f8f8;
-  --color-heading: #10132f;
-  --color-placeholder: #8a8a8a;
+  --color-info-surface: #eaf1fd;
+  --color-border: #858fa5;
+  --color-border-subtle: #d3d9ea;
+  --color-border-strong: #67728a;
+  --color-page: #f3f5fb;
+  --color-heading: #0c1433;
+  --color-placeholder: #667085;
   /* The text colours of a rich description (spec 007 D-091): a document stores the key, never the value. All at least 4.5:1 on white. */
   --color-rich-gray: #4b5563;
   --color-rich-red: #b91c1c;
@@ -40,26 +54,208 @@
   --color-rich-teal: #0f766e;
   --color-rich-blue: #1d4ed8;
   --color-rich-purple: #7e22ce;
-  /* C-VI: tokens for the values previously written as raw palette utilities (same values). */
-  --color-on-primary: #ffffff; /* was white */
-  --color-hover-tint: rgb(0 0 0 / 0.05); /* was black/5 */
-  --color-overlay: #000000; /* was black, used as overlay/30 and overlay/40 */
+  --color-on-primary: #ffffff;
+  --color-hover-tint: rgb(21 56 122 / 0.07);
+  --color-overlay: #070d24;
   --color-auth-overlay-from: rgb(15 37 87 / 0.88);
-  --color-auth-overlay-to: rgb(23 64 154 / 0.78);
-  --color-skeleton: oklch(92.9% 0.013 255.508); /* was slate-200 */
-  --color-surface-muted: oklch(96.8% 0.007 247.896); /* was slate-100 */
-  --color-divider: oklch(92.9% 0.013 255.508); /* was slate-200 (borders) */
-  --color-hero-headline: #ffa800; /* was [#FFA800] */
-  --color-hero-shadow: rgb(0 0 0 / 0.9); /* was rgba(0,0,0,0.9) */
-  --radius-card: 24px;
+  --color-auth-overlay-to: rgb(21 56 122 / 0.78);
+  --color-skeleton: #e2e8f4;
+  --color-skeleton-highlight: #f7f9fe;
+  --color-surface-muted: #edf1f9;
+  --color-divider: #dfe5f1;
+  --color-hero-headline: #ffa800;
+  --color-hero-shadow: rgb(0 0 0 / 0.9);
+  /* Blue and red are both fills (under white text) and text. Text and borders take these, so a theme can set them apart. */
+  --text-color-primary: var(--color-primary);
+  --text-color-primary-dark: var(--color-primary-dark);
+  --text-color-danger: var(--color-danger);
+  --text-color-info: var(--color-info);
+  --border-color-primary: var(--color-primary);
+
+  /* Type */
+  --tracking-tight: -0.022em;
+  --tracking-display: -0.034em;
+
+  /* Shape and depth: layered, blue-tinted shadows */
+  --radius-card: 20px;
   --radius-auth-card: 20px;
   --radius-pill: 9999px;
-  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.1);
-  --shadow-auth-card: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-xs: 0 1px 2px rgb(16 32 80 / 0.06), 0 1px 1px rgb(16 32 80 / 0.04);
+  --shadow-sm: 0 2px 4px rgb(16 32 80 / 0.07), 0 1px 2px rgb(16 32 80 / 0.05);
+  --shadow-card: 0 1px 2px rgb(16 32 80 / 0.05), 0 10px 28px -8px rgb(16 32 80 / 0.14);
+  --shadow-lg: 0 4px 8px rgb(16 32 80 / 0.06), 0 22px 44px -12px rgb(16 32 80 / 0.24);
+  --shadow-auth-card: var(--shadow-lg);
+
+  /* Layout */
   --container-landing: 1200px;
   --header-height: 56px;
   --page-gutter: 24px;
   --focus-ring-width: 3px;
+  --progress-height: 3px;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-slow: 300ms;
+  --duration-enter: 450ms;
+  --duration-stagger: 45ms;
+  --duration-shimmer: 1400ms;
+  --duration-progress: 8000ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-out) backwards;
+  --animate-fade-up: fade-up var(--duration-enter) var(--ease-out) backwards;
+  --animate-pop-in: pop-in var(--duration-base) var(--ease-spring) backwards;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  }
+  @keyframes fade-out {
+    to { opacity: 0; }
+  }
+  @keyframes shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+  @keyframes progress-grow {
+    0% { transform: scaleX(0.04); }
+    10% { transform: scaleX(0.35); }
+    40% { transform: scaleX(0.68); }
+    100% { transform: scaleX(0.92); }
+  }
+  @keyframes progress-finish {
+    0% { transform: scaleX(0.92); opacity: 1; }
+    60% { transform: scaleX(1); opacity: 1; }
+    100% { transform: scaleX(1); opacity: 0; }
+  }
+  @keyframes progress-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+  }
+}
+
+/* Dark theme (specs/008-user-settings): token values only, so no component carries its own dark styles. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #141b2d;
+  --foreground: #e3e8f4;
+
+  --color-primary: #3a6fd0;
+  --color-primary-dark: #23488f;
+  --color-primary-navy: #0a1738;
+  --color-primary-bright: #6a9cf0;
+  --text-color-primary: #93b6ff;
+  --text-color-primary-dark: #bcd1ff;
+  --border-color-primary: #7ea6fb;
+  --color-accent-gold-strong: #ffcb52;
+  --color-text: #e3e8f4;
+  --color-text-muted: #b0bad2;
+  --color-heading: #f5f7ff;
+  --color-placeholder: #98a3bd;
+  --color-page: #0b1020;
+  --color-surface: #141b2d;
+  --color-surface-muted: #1d263c;
+  --color-divider: #2b3551;
+  --color-border-subtle: #354060;
+  --color-border: #6e7b9e;
+  --color-border-strong: #8e9abb;
+  --color-hover-tint: rgb(147 182 255 / 0.12);
+  --color-overlay: #000000;
+  --color-skeleton: #232d46;
+  --color-skeleton-highlight: #323e5e;
+  --color-guide-gradient-from: #141b2d;
+  --color-guide-gradient-to: #1c2745;
+  --color-focus-ring: #ffcb52;
+
+  --color-success: #6fd694;
+  --color-warning: #ffb86f;
+  --color-neutral-status: #b0bad2;
+  --color-danger: #c93636;
+  --text-color-danger: #ffa3a3;
+  --color-danger-surface: #331a21;
+  --color-info: #93b6ff;
+  --text-color-info: #93b6ff;
+  --color-info-surface: #1a2748;
+
+  --color-rich-gray: #b9c1d1;
+  --color-rich-red: #ffa3a3;
+  --color-rich-orange: #ffae7d;
+  --color-rich-amber: #f2c456;
+  --color-rich-green: #70d796;
+  --color-rich-teal: #62d6c6;
+  --color-rich-blue: #93b6ff;
+  --color-rich-purple: #d6aaff;
+}
+
+/* Pastel themes: light surfaces tinted, with a deeper shade of the same hue under white text. */
+:root[data-theme="blossom"] {
+  --background: #fffafc;
+  --foreground: #432238;
+  --color-primary: #9d3a6e;
+  --color-primary-dark: #7e2c57;
+  --color-primary-navy: #58203f;
+  --color-primary-bright: #c4608f;
+  --color-text: #432238;
+  --color-text-muted: #6e4a5e;
+  --color-heading: #3d1830;
+  --color-placeholder: #7a586b;
+  --color-page: #fdeef5;
+  --color-surface: #fffafc;
+  --color-surface-muted: #fbe6f0;
+  --color-divider: #f4d6e4;
+  --color-border-subtle: #ecc6da;
+  --color-border: #a8798f;
+  --color-border-strong: #8a5b72;
+  --color-info: #9d3a6e;
+  --color-info-surface: #fce3ef;
+  --color-neutral-status: #6e4a5e;
+  --color-hover-tint: rgb(157 58 110 / 0.08);
+  --color-skeleton: #f6dfea;
+  --color-skeleton-highlight: #fdf1f7;
+  --color-guide-gradient-from: #fffafc;
+  --color-guide-gradient-to: #fde2ef;
+  --color-auth-overlay-from: rgb(88 32 63 / 0.86);
+  --color-auth-overlay-to: rgb(157 58 110 / 0.74);
+}
+
+:root[data-theme="mint"] {
+  --background: #fbfffd;
+  --foreground: #17382f;
+  --color-primary: #1d6b5c;
+  --color-primary-dark: #145246;
+  --color-primary-navy: #0e3b33;
+  --color-primary-bright: #3a9784;
+  --color-text: #17382f;
+  --color-text-muted: #416156;
+  --color-heading: #0f2f27;
+  --color-placeholder: #527166;
+  --color-page: #ecf8f2;
+  --color-surface: #fbfffd;
+  --color-surface-muted: #e1f3ea;
+  --color-divider: #cfe9dc;
+  --color-border-subtle: #bde0d0;
+  --color-border: #679583;
+  --color-border-strong: #4f7a69;
+  --color-info: #1d6b5c;
+  --color-info-surface: #d9f1e6;
+  --color-neutral-status: #416156;
+  --color-hover-tint: rgb(29 107 92 / 0.08);
+  --color-skeleton: #d9ede4;
+  --color-skeleton-highlight: #eefaf5;
+  --color-guide-gradient-from: #fbfffd;
+  --color-guide-gradient-to: #dcf3e9;
+  --color-auth-overlay-from: rgb(14 59 51 / 0.86);
+  --color-auth-overlay-to: rgb(29 107 92 / 0.74);
 }
 
 @theme inline {
@@ -73,6 +269,14 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 :focus-visible {
@@ -92,6 +296,198 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Text size (specs/008-user-settings, FR-006): everything sized in rem follows the root size. */
+html[data-text-size="small"] {
+  font-size: 93.75%;
+}
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+
+/* Density (FR-008): tables only, vertical padding only; buttons keep their size. */
+:root[data-density="compact"] table :where(th, td) {
+  padding-block: 0.5rem;
+}
+/* The small report and criteria tables are already that tight, so they go one step further. */
+:root[data-density="compact"] table.text-sm :where(th, td) {
+  padding-block: 0.25rem;
+}
+
+@layer components {
+  /* Skeleton shimmer: a highlight sweeps across the block. */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-skeleton);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--color-skeleton-highlight), transparent);
+    animation: shimmer var(--duration-shimmer) var(--ease-in-out) infinite;
+  }
+
+  /* Children of a grid enter one after another. */
+  .stagger > * {
+    animation: var(--animate-fade-up);
+  }
+  .stagger > :nth-child(2) { animation-delay: calc(var(--duration-stagger) * 1); }
+  .stagger > :nth-child(3) { animation-delay: calc(var(--duration-stagger) * 2); }
+  .stagger > :nth-child(4) { animation-delay: calc(var(--duration-stagger) * 3); }
+  .stagger > :nth-child(5) { animation-delay: calc(var(--duration-stagger) * 4); }
+  .stagger > :nth-child(6) { animation-delay: calc(var(--duration-stagger) * 5); }
+  .stagger > :nth-child(n + 7) { animation-delay: calc(var(--duration-stagger) * 6); }
+
+  /* Card that reacts to the pointer. */
+  .lift {
+    transition:
+      transform var(--duration-base) var(--ease-out),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-base) var(--ease-out),
+      background-color var(--duration-base) var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+  }
+  .lift:active {
+    transform: translateY(-1px) scale(0.99);
+  }
+
+  /* Modal dialogs: fade and rise on open. */
+  .motion-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-spring);
+  }
+  .motion-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  .motion-dialog::backdrop {
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+  .motion-dialog[open]::backdrop {
+    opacity: 1;
+  }
+  /* Also animate the way out, for dialogs that keep their content while closing. */
+  .motion-dialog-exit {
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out),
+      overlay var(--duration-base) allow-discrete,
+      display var(--duration-base) allow-discrete;
+  }
+  .motion-dialog-exit::backdrop {
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      overlay var(--duration-base) allow-discrete,
+      display var(--duration-base) allow-discrete;
+  }
+  @starting-style {
+    .motion-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+    .motion-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* Side sheet of the public site menu (slides from the right). */
+  .motion-sheet {
+    transform: translateX(100%);
+    transition:
+      transform var(--duration-slow) var(--ease-out),
+      overlay var(--duration-slow) allow-discrete,
+      display var(--duration-slow) allow-discrete;
+  }
+  .motion-sheet[open] {
+    transform: none;
+  }
+  @starting-style {
+    .motion-sheet[open] {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Navigation drawer of the app shell below the lg breakpoint (slides from the left). */
+  @media (width < 64rem) {
+    .app-drawer {
+      transform: translateX(-100%);
+      transition:
+        transform var(--duration-slow) var(--ease-out),
+        display var(--duration-slow) allow-discrete;
+    }
+    .app-drawer[data-open="true"] {
+      transform: none;
+    }
+    @starting-style {
+      .app-drawer[data-open="true"] {
+        transform: translateX(-100%);
+      }
+    }
+  }
+
+  /* Sliding highlight behind the current navigation item. */
+  .nav-indicator {
+    opacity: 0;
+  }
+  [data-indicator="on"] > .nav-indicator {
+    opacity: 1;
+  }
+  [data-indicator-ready] > .nav-indicator {
+    transition:
+      transform var(--duration-slow) var(--ease-spring),
+      opacity var(--duration-fast) var(--ease-out);
+  }
+
+  /* Top progress bar. */
+  .route-progress-bar {
+    transform-origin: left;
+    animation: progress-grow var(--duration-progress) var(--ease-out) forwards;
+  }
+  [data-phase="done"] > .route-progress-bar {
+    animation: progress-finish var(--duration-slow) var(--ease-out) forwards;
+  }
+  .indeterminate-bar {
+    animation: progress-slide var(--duration-shimmer) var(--ease-in-out) infinite;
+  }
+
+  /* Landing sections rise into view while scrolling, where scroll-driven animations exist. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .reveal {
+        animation: fade-up linear both;
+        animation-timeline: view();
+        animation-range: entry 0px entry 180px;
+      }
+    }
+  }
+}
+
+/* The sidebar highlight replaces the current link's own background once it has been measured. */
+[data-indicator="on"] a[aria-current="page"] {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Page transitions (React <ViewTransition> in the app shell). Only the page content moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.page) {
+  animation: fade-out var(--duration-fast) var(--ease-in-out) both;
+}
+::view-transition-new(.page) {
+  animation: fade-up var(--duration-slow) var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -99,11 +495,67 @@ html {
 
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
     translate: none !important;
   }
+
+  .skeleton::after {
+    display: none;
+  }
+
+  .lift:hover,
+  .lift:active {
+    transform: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* The same rules when the user chose "Reduce motion always" (FR-007). */
+html[data-motion="reduce"] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion="reduce"],
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after,
+:root[data-motion="reduce"] *::backdrop {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  translate: none !important;
+}
+
+:root[data-motion="reduce"] .skeleton::after {
+  display: none;
+}
+
+:root[data-motion="reduce"] .reveal {
+  animation: none !important;
+}
+
+:root[data-motion="reduce"] .lift:hover,
+:root[data-motion="reduce"] .lift:active {
+  transform: none;
+}
+
+:root[data-motion="reduce"]::view-transition-group(*),
+:root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) {
+  animation: none !important;
 }

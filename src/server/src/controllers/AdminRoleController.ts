@@ -2,11 +2,13 @@ import type { Request, Response } from 'express';
 import type { AdminAuditService, AdminRoleService } from '../services/AdminRoleService.ts';
 import { fail, ok, paged, withEtag } from '../helper/adminResponses.ts';
 import { guarded, readIfMatch } from './AdminUserController.ts';
+import { refuse } from '../helper/permissionResponses.ts';
 
 /**
  * HTTP handling for roles, permissions and the audit trail (UC-29, UC-30).
  *
- * - <code>GET /roles</code>, <code>GET|PUT /roles/:roleId/permissions</code>, <code>GET /permissions</code> (<code>roles.manage</code>)
+ * - <code>GET /roles</code>, <code>GET /roles/:roleId/permissions</code> (<code>users.manage</code> or <code>roles.manage</code>)
+ * - <code>PUT /roles/:roleId/permissions</code>, <code>GET|POST /roles/:roleId/default-application</code>, <code>GET /permissions</code> (<code>roles.manage</code>)
  * - <code>GET /audit-logs</code> (<code>audit.read</code>), read-only
  */
 export class AdminRoleController {
@@ -50,6 +52,35 @@ export class AdminRoleController {
 			case 'precondition_failed':
 				withEtag(res, outcome.current.version);
 				return void res.status(412).json({ success: false, code: 'PRECONDITION_FAILED', message: 'The role was changed by someone else, review the latest permissions', current: outcome.current });
+			default:
+				return refuse(res, outcome);
+		}
+	});
+
+	previewDefault = (req: Request, res: Response): Promise<void> => guarded(res, 'role_default_preview', async () => {
+		const outcome = await this.service.previewDefault(String(req.params.roleId), String((res.locals.user as { sub: string }).sub));
+		if (outcome.kind === 'not_found') return fail(res, 404, 'NOT_FOUND', 'This role does not exist');
+		if (outcome.kind !== 'ok') return refuse(res, outcome);
+		withEtag(res, outcome.value.version);
+		ok(res, outcome.value);
+	});
+
+	applyDefault = (req: Request, res: Response): Promise<void> => guarded(res, 'role_default_apply', async () => {
+		const version = readIfMatch(req, res);
+		if (version === undefined) return;
+		const outcome = await this.service.applyDefault(String(req.params.roleId), req.body, version, { actorUserId: String((res.locals.user as { sub: string }).sub) });
+		switch (outcome.kind) {
+			case 'ok':
+				return ok(res, { updated: outcome.updated });
+			case 'invalid':
+				return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', outcome.errors);
+			case 'not_found':
+				return fail(res, 404, 'NOT_FOUND', 'This role does not exist');
+			case 'precondition_failed':
+				withEtag(res, outcome.current.version);
+				return void res.status(412).json({ success: false, code: 'PRECONDITION_FAILED', message: 'The accounts affected have changed, review the new list', current: outcome.current });
+			default:
+				return refuse(res, outcome);
 		}
 	});
 }

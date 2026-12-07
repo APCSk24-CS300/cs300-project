@@ -4,6 +4,7 @@ import type { ConversationTurn } from '../types/PromptRequest.ts';
 
 export interface GeminiOptions {
 	apiKey?: string,
+	backupApiKey?: string,      // used when the main key returns HTTP 429 (rate limit or quota)
 	model: string,
 	timeoutMs: number,
 	fetchFn?: typeof fetch      // replaced by a stub in tests
@@ -11,6 +12,29 @@ export interface GeminiOptions {
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_OUTPUT_TOKENS = 1024;
+const MAIN_KEY_COOLDOWN_MS = 60_000;
+
+// One generateContent request with a timeout. Network errors become LLMError; HTTP errors are left to the caller.
+async function send(doFetch: typeof fetch, url: string, body: unknown, key: string, timeoutMs: number): Promise<Response> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		return await doFetch(url, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+			body: JSON.stringify(body),
+			signal: controller.signal
+		});
+	} catch (err) {
+		const name = err instanceof Error ? err.name : 'UnknownError';
+		if (name === 'AbortError' || name === 'TimeoutError') {
+			throw new LLMError('timeout', `No answer within ${timeoutMs} ms`);
+		}
+		throw new LLMError('unavailable', `Network error (${name})`);
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 /**
  * Calls Google's Gemini REST API (generateContent). The only class that knows Gemini's
@@ -19,6 +43,7 @@ const MAX_OUTPUT_TOKENS = 1024;
  */
 export class GeminiClient implements LLMClient {
 	private readonly options: GeminiOptions;
+	private mainLimitedUntil = 0;   // after a 429 on the main key, try the backup key first for a while
 
 	constructor(options: GeminiOptions) {
 		this.options = options;
@@ -53,24 +78,16 @@ export class GeminiClient implements LLMClient {
 			body.tools = [{ functionDeclarations: tools.declarations }];
 		}
 
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		let res: Response;
-		try {
-			res = await doFetch(`${BASE_URL}/${encodeURIComponent(model)}:generateContent`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-				body: JSON.stringify(body),
-				signal: controller.signal
-			});
-		} catch (err) {
-			const name = err instanceof Error ? err.name : 'UnknownError';
-			if (name === 'AbortError' || name === 'TimeoutError') {
-				throw new LLMError('timeout', `No answer within ${timeoutMs} ms`);
-			}
-			throw new LLMError('unavailable', `Network error (${name})`);
-		} finally {
-			clearTimeout(timer);
+		const backup = this.options.backupApiKey;
+		const keys = !backup ? [apiKey]
+			: Date.now() < this.mainLimitedUntil ? [backup, apiKey] : [apiKey, backup];
+		const url = `${BASE_URL}/${encodeURIComponent(model)}:generateContent`;
+		let res!: Response;
+		for (const [i, key] of keys.entries()) {
+			res = await send(doFetch, url, body, key, timeoutMs);
+			if (res.status !== 429) break;
+			if (key === apiKey) this.mainLimitedUntil = Date.now() + MAIN_KEY_COOLDOWN_MS;
+			if (i < keys.length - 1) console.error(`[AI] ${new Date().toISOString()} kind=quota detail=HTTP 429, trying the other API key`);
 		}
 
 		if (res.status === 429) {

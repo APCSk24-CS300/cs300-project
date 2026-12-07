@@ -1,3 +1,4 @@
+import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, MockPermission, MockServiceLink, MockUser } from "@/mocks/db/types";
 
 /** Password of every seeded account (use-case-specifications §5.1 demo accounts). */
@@ -30,7 +31,12 @@ export function migrateOwnParticipationPermissions(db: MockDb): boolean {
   const missing = OWN_PARTICIPATION_PERMISSIONS.filter(permission => !db.permissions.some(row => row.code === permission.code));
   if (!missing.length) return false;
   db.permissions.push(...missing);
-  (db.rolePermissions["role-student"] ??= []).push(...missing.map(permission => permission.code));
+  const codes = missing.map(permission => permission.code);
+  db.rolePermissions["role-student"] = [...new Set([...(db.rolePermissions["role-student"] ?? []), ...codes])];
+  for (const user of db.users) {
+    const current = db.userPermissions?.[user.id];
+    if (user.role === "student" && current) current.push(...codes.filter(code => !current.includes(code)));
+  }
   return true;
 }
 
@@ -280,5 +286,6 @@ export function createSeed(): MockDb {
     nextServiceLinkId: SERVICE_LINK_SEED.length + 1,
   };
   migrateAdmin(db);
+  migratePermissionModel(db);
   return db;
 }

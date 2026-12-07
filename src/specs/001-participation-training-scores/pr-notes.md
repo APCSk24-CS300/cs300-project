@@ -803,3 +803,10 @@ M4/M5 provide a validated local checkpoint for the separate M6 operation. CHK028
 ## F0 scoring rebaseline
 
 F0 records the Resolution V2 architecture, additive OpenAPI 1.11.0 changes and regenerated client types. E2 and M4 acceptance stays attributable to its original revisions. Revised scoring acceptance and owner gates remain open. See [implementation readiness](implementation-readiness.md#f0-disposition-and-f1-scope).
+
+## F1 policy foundation checkpoint
+
+- Passed 113 focused tests with zero failures or skips, and server TypeScript validation. R01–R29 independently cover all 74 rules. A01–A40 and C01–C14 use controlled normalized inputs. The legacy policy and criterion aggregation regressions passed.
+- U12 passed on disposable PostgreSQL 18 for numbered fresh and populated upgrade, hosted-style schema compatibility, replay, drift rejection, unchanged evidence, immutable definitions/bindings and restricted binding writes. The payload is the original policy key, 29 sections and 74 rules.
+- OPEN combinations remain review-only when encountered. These include same-event 4.2/4.3 overlap, mixed competition roles, ambiguous cross-section identity, legacy fractions and unresolved provenance. No automatic orientation deductions or historical owner facts are inferred.
+- Deferred F2/G/H lifecycle, writer, owned reader and browser cases retain their original scope. Managed-target U12 and Q08/Q10/Q12/Q13/CHK028 remain owner-gated.

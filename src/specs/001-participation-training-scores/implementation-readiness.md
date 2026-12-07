@@ -74,3 +74,9 @@ F0 is design and contract only. M0–M6 are the prior integration baseline. The 
 Then deliver **F2** (UC-22 and the evidence lifecycle), **G** (UC-24), **H** (UC-21 scoring and Additional Awards) and **I** (owner integrations and final acceptance). G can begin with the F1 evaluator and controlled read interfaces. Its real evidence read depends on the F2 persistence/read slice, independent of the writer and UI. H uses F1 and the reusable lifecycle. See [task dependencies](tasks.md#dependencies-and-execution-order).
 
 Q08, Q10/CHK028, Q12, Q13, managed grants/RLS and existing release gates stay open. No blocker prevents F1's controlled implementation. Unverified legacy effective amounts, owner cross-source identity and an approved evidence insert/reader contract block affected live activation.
+
+## F1 implementation checkpoint
+
+T025's F1 foundation is complete and its H activity base-rule adapter remains open. T053 revised local acceptance is complete. Numbered 019 prepares the compatible policy objects and original seed. Numbered 020 and its pending hosted equivalent provide the immutable semester binding. Runtime owner approvals, policy bindings, grants and shared activation remain gated. The current interpretation is pinned to the upstream metadata payload and the reader uses the designated semester, with controlled providers for unavailable owner inputs.
+
+The evaluator has no existing route wiring. F2, G and H can consume its entry validation and effective evaluation interfaces under their separate dependencies. Q08, Q10, Q12, Q13 and CHK028 remain open. [Focused evidence](pr-notes.md#f1-policy-foundation-checkpoint)

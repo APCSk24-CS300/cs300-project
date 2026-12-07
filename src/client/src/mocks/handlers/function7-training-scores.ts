@@ -1,4 +1,5 @@
 import { http, type HttpResponseResolver } from "msw";
+import { function7OwnedPolicyScoreHandlers } from "./function7-owned-policy-score";
 import { withAuth } from "@/mocks/handlers/guards";
 import { mockStudentSemesters } from "@/mocks/handlers/function7-history";
 import { fail, ok } from "@/mocks/utils/envelope";
@@ -122,6 +123,7 @@ function studentScore(detail: boolean): HttpResponseResolver {
 const summaryPath = apiUrl("/training-scores/me");
 const detailPath = apiUrl("/training-scores/me/criteria/:criterionId/contributions");
 export const function7TrainingScoresHandlers = [
+  ...function7OwnedPolicyScoreHandlers,
   http.get(summaryPath, studentScore(false)),
   http.get(detailPath, studentScore(true)),
   http.all(summaryPath, wrongMethod),

@@ -52,6 +52,8 @@ const EXACT = new Set([
   "manager/faculties",
   "manager/categories",
   "manager/attendance-result/activities",
+  "training-scores/me/policy-summary",
+  "training-scores/me/policy-contributions",
   "manager/training-score-evidence/options",
   "manager/training-score-evidence/records",
   "manager/training-score-evidence/previews",

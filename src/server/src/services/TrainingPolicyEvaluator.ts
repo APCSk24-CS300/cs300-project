@@ -1,4 +1,4 @@
-import { categoryCaps, type PolicyInterpretation, type Rule } from './TrainingPolicyInterpretation.ts';
+import { categoryCaps, distinctEntitlementRevision, type PolicyInterpretation, type Rule } from './TrainingPolicyInterpretation.ts';
 
 export type PolicyEntry =
 	| { kind: 'rule'; ruleKey: string; points?: number }
@@ -82,6 +82,8 @@ export interface EffectivePolicyInput {
 	eligibility: 'verified' | 'ineligible' | 'unknown';
 	/** Stable real occurrence across related rules, e.g. a base and its supplement. */
 	occurrenceRef?: string;
+	/** Canonical entitlement attested by the source adapter, independent of rule and semester. */
+	entitlementRef?: string;
 	/** Verified effective replacement of an earlier outcome in the same entitlement. */
 	replacesId?: string;
 	/** Exact historical/effect amount from a verified reader, including any approved adjustment once. */
@@ -115,7 +117,7 @@ type Effect = { source: EffectivePolicyInput; value: AcceptedEntry; points: bigi
 
 function fingerprint(source: EffectivePolicyInput): string {
 	return JSON.stringify([source.studentId, source.semesterId, source.state, source.provenance, source.eligibility,
-		source.occurrenceRef, source.replacesId, source.effectivePoints, source.requiredSessionsMet,
+		source.occurrenceRef, source.entitlementRef, source.replacesId, source.effectivePoints, source.requiredSessionsMet,
 		Object.entries(source.entry).sort(([a], [b]) => a.localeCompare(b))]);
 }
 
@@ -124,6 +126,8 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 	const effects = new Map<string, Effect>();
 	const seen = new Map<string, string>();
 	const excluded = new Set<string>();
+	const contributionEffects = new Map<string, { points: string | null; reason?: string }>();
+	const distinctEntitlements = input.policy?.revision === distinctEntitlementRevision;
 	let orientation = input.orientation;
 	if (!input.policy) issues.push({ status: 'unavailable', reason: 'historical_policy' });
 	for (const source of input.contributions) {
@@ -175,7 +179,9 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 		const prior = effects.get(source.replacesId);
 		if (!prior) continue; // A normalized snapshot can omit prior revisions.
 		const replacement = effects.get(source.id)!;
-		if (prior.source.id === source.id || prior.entitlement !== entitlement || replacement.points === null) {
+		if (prior.source.id === source.id || prior.entitlement !== entitlement || replacement.points === null ||
+			(distinctEntitlements && prior.source.entitlementRef && source.entitlementRef &&
+				prior.source.entitlementRef !== source.entitlementRef)) {
 			issues.push({ status: 'integrity_exception', reason: 'invalid_replacement', id: source.id });
 			excluded.add(source.id);
 			continue;
@@ -198,14 +204,24 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 	}
 
 	const active = [...effects.values()].filter(effect => !excluded.has(effect.source.id));
-	const byOccurrence = groupBy(active.filter(effect => effect.value.rule?.scope === 'occurrence' && effect.source.occurrenceRef && effect.points !== null),
+	if (distinctEntitlements) {
+		for (const group of groupBy(active.filter(effect => effect.source.entitlementRef), effect => effect.source.entitlementRef!).values()) {
+			if (group.length < 2) continue;
+			issues.push({ status: 'integrity_exception', reason: 'conflicting_entitlement', id: group[0].source.id });
+			group.forEach(effect => excluded.add(effect.source.id));
+		}
+	}
+	const byOccurrence = groupBy(active.filter(effect => !excluded.has(effect.source.id) &&
+		effect.value.rule?.scope === 'occurrence' && effect.source.occurrenceRef && effect.points !== null),
 		effect => effect.source.occurrenceRef!);
 	for (const group of byOccurrence.values()) {
 		const sections = new Set(group.map(effect => effect.value.rule?.section));
 		const keys = new Set(group.map(effect => effect.value.rule?.key));
-		const ambiguous = sections.size > 1 || ['4.2', '4.3'].some(section =>
-			group.filter(effect => effect.value.rule?.section === section).length > 1) ||
-			['1.3.2', '3.1'].some(section => group.filter(effect => effect.value.rule?.section === section).length > 1);
+		const trustedDistinct = group.every(effect => effect.source.entitlementRef) &&
+			new Set(group.map(effect => effect.source.entitlementRef)).size === group.length;
+		const ambiguous = sections.size > 1 && !(distinctEntitlements && trustedDistinct) ||
+			!distinctEntitlements && ['4.2', '4.3', '1.3.2', '3.1'].some(section =>
+				group.filter(effect => effect.value.rule?.section === section).length > 1);
 		if (ambiguous || keys.size !== group.length) {
 			issues.push({ status: 'integrity_exception', reason: 'occurrence_overlap_requires_review', id: group[0].source.id });
 			group.forEach(effect => excluded.add(effect.source.id));
@@ -259,6 +275,16 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 			if (rule.maxPoints !== undefined && effective > BigInt(rule.maxPoints)) effective = BigInt(rule.maxPoints);
 			subtotals[rule.category - 1] += effective;
 		}
+		for (const effect of group) {
+			const override = rule.category === 2 && orientation === 'mandatory_not_completed';
+			const limited = effective !== raw;
+			contributionEffects.set(effect.source.id, {
+				points: override ? '0' : limited && group.length > 1 || effective === null ? null
+					: limited ? effective.toString() : effect.points!.toString(),
+				...(override ? { reason: 'orientation_override' } :
+					limited ? { reason: effective === null ? 'unequal_occurrence_limit' : 'rule_limit' } : {}),
+			});
+		}
 		breakdown.set(key, { raw: raw.toString(), effective: effective?.toString() ?? null });
 	}
 	const bounded = boundPolicyCategories(subtotals, orientation);
@@ -272,5 +298,5 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 		assessmentStates: new Map(valid.filter(effect => !effect.value.rule || effect.value.rule.scope === 'semester')
 			.map(effect => [effect.value.group, effect.source.state === 'unknown' || effect.points === null && !effect.value.orientation
 				? 'unknown' : 'confirmed'] as const)),
-		excludedIds: [...excluded].sort(), contributions: input.contributions };
+		contributionEffects, excludedIds: [...excluded].sort(), contributions: input.contributions };
 }

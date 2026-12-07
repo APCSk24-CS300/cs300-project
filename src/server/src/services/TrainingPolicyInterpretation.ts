@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 export const policyKey = 'hcmus-1028-2020-v1';
 export const interpretationRevision = 'function7-v2.1';
+export const distinctEntitlementRevision = 'function7-v2.2';
 export const categoryCaps = [20, 25, 20, 25, 10, 20] as const;
 
 export interface PolicyMetadata {
@@ -79,13 +80,17 @@ function identity(key: string, section: string) {
 
 /** Resolution V2 interpretation pinned to the complete immutable upstream snapshot. */
 export function loadTrainingPolicy(key: string, revision: string, metadata: PolicyMetadata): PolicyInterpretation | undefined {
-	if (key !== policyKey || revision !== interpretationRevision || metadataFingerprint(metadata) !== '0bbda1fa35b9a59175ce2dc4112bfb95327b0b301683db5b002113c4bc67b944') return;
+	if (key !== policyKey || ![interpretationRevision, distinctEntitlementRevision].includes(revision) || metadataFingerprint(metadata) !== '0bbda1fa35b9a59175ce2dc4112bfb95327b0b301683db5b002113c4bc67b944') return;
 	const rules = new Map<string, Rule>();
 	const assessments = new Map<string, AssessmentGroup>();
 	const categories = new Map(metadata.sections.map(section => [section.sectionKey, section.category]));
 	for (const row of metadata.rules) {
 		const { ruleKey, sectionKey, metadata: value } = row;
-		const group = identity(ruleKey, sectionKey);
+		const group = revision === distinctEntitlementRevision &&
+			['1.3.2', '3.1'].includes(sectionKey) &&
+			(ruleKey === sectionKey + '.organizer' || ruleKey === sectionKey + '.collaborator')
+			? { scope: 'occurrence' as const, group: sectionKey + '.organizing-role' }
+			: identity(ruleKey, sectionKey);
 		const rule: Rule = {
 			key: ruleKey, section: sectionKey, category: categories.get(sectionKey)!,
 			...group, points: value.points as number | null,

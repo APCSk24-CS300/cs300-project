@@ -820,3 +820,9 @@ Numbered 021 and pending hosted 20261207093000 add review and receipt, current s
 - Passed five isolated PostgreSQL HTTP tests, including the parent case, with canonical OpenAPI 1.11.0 response assertions. Manual, CSV and XLSX produced equivalent ready rows and committed receipts. Repair, exclusion, authority failures, exact replay, conditional requests, corrections and revocations were exercised.
 - Passed 48 focused component, MSW and proxy tests and both TypeScript checks. Legacy criterion mock operations retain their wire semantics. L01-L12 and L15-L22 have direct or carried-forward coverage. L13/L14 retain the F2a concurrent-write and rollback results.
 - INT-01/03/08 remain open for production policy, faculty and managed evidence access. Existing F1/F2a acceptance carries forward. No new migration applies to this checkpoint.
+
+## G owned score checkpoint
+
+- Passed 10 focused server tests, including real isolated PostgreSQL HTTP with canonical OpenAPI 1.11.0 response validation. Covered U01-U05 and U07-U09 and parameterized O01-O04. Verified prior interpretation retention, duplicate cross-term detection, linked evidence and adjustments counted once, and unavailable legacy totals withheld.
+- Passed 21 focused bilingual UI, MSW legacy compatibility and proxy allowlist tests. Server and client TypeScript checks passed. Equal-value occurrences over a rule cap show the effective rule subtotal and leave individual attribution unspecified.
+- Base rule mappings and approved external effects remain controlled. U06 paired owner acceptance and INT-01/04/07 remain gated; U10-U12 retain earlier evidence or their assigned later increments. This checkpoint adds no migrations or grants.

@@ -88,3 +88,9 @@ T038 focused local cases passed. T039, T040 and T042 supply the additive persist
 ## F2b UC-22 checkpoint
 
 UC-22 manual, CSV/XLSX review, repair, exclusion and confirmation are wired through the canonical 1.11.0 operations and the existing evidence lifecycle. The bilingual page, current evidence, correction/revocation and receipts passed focused component and transport tests. Real isolated PostgreSQL HTTP acceptance used controlled providers. T036/T037/T041/T043-T046 are complete for local implementation, and the UC-22 portion of T005 is complete. T042 remains gated for the authoritative writer. Normal composition still requires owner faculty assignment and historical membership, approved policy/publication and approved managed evidence access. INT-01/03/08, Q08/Q10/Q12/Q13 and CHK028 remain open. G/H retain their independent scopes.
+
+## G owned score checkpoint
+
+T054-T060 and the UC-24 portion of T005 are complete locally. The owned summary and contribution routes evaluate one repeatable-read snapshot per request with the shared evaluator. Real local reads cover historical bindings, effective F2 evidence, assessment context and legacy award candidates. Approved base mappings and Function 10 effects use controlled inputs until owner contracts arrive. Unavailable and conflicting amounts withhold authoritative totals, including Q13. The O01-O04 project decisions apply in function7-v2.2. Historical bindings remain untouched.
+
+H owns real activity base-rule mappings and Additional Awards. INT-01/04/07 remain open for policy approval, approved source/effective-amount integration, and equivalent consumer acceptance. Q08, Q10, Q12, Q13 and CHK028 remain open. Earlier E2/M4/M6/F1/F2 evidence carries forward.

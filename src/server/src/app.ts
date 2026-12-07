@@ -124,6 +124,8 @@ import { AttendanceListService } from './services/AttendanceListService.ts';
 import { AttendanceListController } from './controllers/AttendanceListController.ts';
 import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
+import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
+import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
 import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
 import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
 import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
@@ -230,6 +232,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(new OwnedTrainingPolicyScoreService(DbConnection.pool), adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));

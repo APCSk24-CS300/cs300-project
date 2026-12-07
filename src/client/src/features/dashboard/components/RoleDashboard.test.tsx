@@ -1,19 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "@/features/dashboard";
+import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
 import { NAVIGATION } from "@/libs/navigation";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
 import { registrationService } from "@/features/registrations/services/registration.service";
-import { adminReportsService } from "@/features/admin-reports/services/admin-reports.service";
-import type { ReportArea, ReportData } from "@/features/admin-reports/types/admin-reports";
 import { expectNoA11yViolations, render, screen, within } from "../../../../tests/test-utils";
 
 afterEach(() => vi.restoreAllMocks());
-
-const report = (area: ReportArea): ReportData => area === "activities"
-  ? { area, data: { totals: { activities: 0, published: 0, completed: 0, cancelled: 0, registrationsConfirmed: 0, verifiedParticipations: 0 }, byStatus: [], byCategory: [], byOrganization: [] } }
-  : area === "registrations"
-    ? { area, data: { totals: { confirmed: 0, waitlisted: 0, cancelled: 0 }, weekly: [] } }
-    : { area, data: { semesterId: null, totalStudents: 0, averageScore: 0, distribution: [] } };
 
 vi.mock("@/features/dashboard/hooks/useAdminDashboardData", () => ({
   useAdminDashboardData: () => ({ status: "success", data: { totalUsers: 0, studentCount: 0, managerCount: 0, adminCount: 0, facultiesCount: 0, faculties: [], recentUsers: [] }, error: null, retry: vi.fn() }),
@@ -30,8 +23,6 @@ const user = (role: RoleCode) => ({
 describe("RoleDashboard (UC-32, FR-025)", () => {
   it.each(ROLE_CODES)("shows greeting, account details, shortcuts and a role overview for %s", async (role) => {
     if (role === "student") vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
-    if (role === "manager") vi.spyOn(registrationService, "listManagedActivities").mockResolvedValue([]);
-    if (role === "administrator") vi.spyOn(adminReportsService, "getReport").mockImplementation(async area => report(area));
     const { container } = render(<RoleDashboard user={user(role)} />);
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText(`Welcome, Test ${role}`)).toBeInTheDocument();
@@ -54,14 +45,20 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     );
 
     const overview = screen.getByRole("region", { name: "Overview" });
-    expect(within(overview).getByRole("combobox", { name: "Reporting period" })).toBeInTheDocument();
-    expect(within(overview).getAllByRole("status").length).toBeGreaterThan(0);
-    if (role === "student") await within(overview).findByText("Registration states");
-    if (role === "manager") await within(overview).findByText("My activities");
-    if (role === "administrator") {
-      await within(overview).findByText("System activities");
-      await within(overview).findByText("Registration states");
-      await within(overview).findByText("Average training score");
+    const overviewActions: Record<RoleCode, [string, string, string][]> = {
+      student: [["Open calendar", "/student/calendar", "upcoming"], ["View registrations", "/student/registrations", "registrations"], ["View activities", "/student/activities", "score"], ["View notifications", "/notifications", "requests"]],
+      manager: [["Manage activities", "/manager/activities", "activities"], ["View registrations", "/manager/registrations", "registrations"], ["Manage activities", "/manager/activities", "upcoming"], ["View reports", "/manager/reports", "verifications"]],
+      administrator: [["View reports", "/admin/reports", "activity"], ["View reports", "/admin/reports", "registrations"], ["View reports", "/admin/reports", "participation"], ["View reports", "/admin/reports", "scores"]],
+    };
+    for (const [label, href, id] of overviewActions[role]) {
+      const section = DASHBOARD_SECTIONS[role].find((item) => item.id === id)!;
+      const card = within(overview).getByRole("heading", { name: section.title }).parentElement!.parentElement!.parentElement!;
+      expect(within(card).getByRole("link", { name: label })).toHaveAttribute("href", href);
+    }
+    if (role === "student") {
+      await within(overview).findByText("Registered activities this semester");
+      expect(within(overview).getByText("Expected accumulated training score")).toBeInTheDocument();
+      expect(within(overview).getByText(/Mock estimate/)).toBeInTheDocument();
     }
     await expectNoA11yViolations(container);
   });

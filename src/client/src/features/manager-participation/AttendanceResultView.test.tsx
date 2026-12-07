@@ -156,6 +156,21 @@ it("retries the same conditional confirmation after an uncertain result and requ
   ]);
 });
 
+it.each([
+  ["required_numeric_base", "en", "Eligible participation earns the approved base award."],
+  ["participation_only", "en", "This confirmation records participation without awarding base points."],
+  ["outcome_deferred", "vi", "X?c nh?n n?y ghi nh?n tham gia. ?i?m ph? thu?c v?o k?t qu? ???c ph? duy?t sau."],
+])("displays the approved %s scoring mode on the proposal", async (scoringMode, lang, label) => {
+  const activity = (await attendanceApi.activity(activityId)).activity;
+  server.use(http.get(api + `/activities/${activityId}/proposal`, () => Response.json({ success: true, data: {
+    activity, hasProposal: true, canConfirm: true, scoringMode, blockers: [], participantCount: 0,
+    addedCount: 0, removedCount: 0, unchangedCount: 0, items: [],
+    pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 },
+  } }, { headers: { ETag: '"approved"' } })));
+  render(<AttendanceActivityView activityId={activityId} navigation={readAttendanceQuery({ lang })} />);
+  expect(await screen.findByText(label)).toBeVisible();
+});
+
 it("recovers a proposal read failure and displays a valid empty proposal", async () => {
   const activity = (await attendanceApi.activity(activityId)).activity;
   let calls = 0;

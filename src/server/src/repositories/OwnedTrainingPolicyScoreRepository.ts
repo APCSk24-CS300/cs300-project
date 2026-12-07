@@ -1,4 +1,7 @@
 import type { PoolClient } from 'pg';
+import { activityPolicyEntitlementRef } from '../services/TrainingPolicyOccurrence.ts';
+import type { PolicyInterpretation } from '../services/TrainingPolicyInterpretation.ts';
+import { hasConsistentAdjustments } from './ParticipationRepository.ts';
 import { readEffectiveTrainingEvidence, type CurrentTrainingEvidence } from './TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from './TrainingPolicyRepository.ts';
 import type { ClassificationContext, EffectivePolicyInput, Orientation } from '../services/TrainingPolicyEvaluator.ts';
@@ -78,7 +81,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 	const names = ['SemesterTrainingPolicy','TrainingPolicy','TrainingPolicySection','TrainingPolicyRule',
 		'TrainingPolicyEvidence','TrainingAssessmentContext','TrainingEvidenceState','TrainingEvidenceEvent',
 		'TrainingScore','Participation','Registration','Activity','ActivityScoreAwardClaim','Recognition','Appeal',
-		'ScoreAdjustment','ScoreChange'];
+		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink'];
 	const { rows: grants } = await db.query<{ name: string; readable: boolean }>(`
 		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable
 		FROM unnest($1::text[]) AS name`, [names]);
@@ -130,10 +133,53 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 			WHERE r.user_id=$1 OR rec.student_user_id=$1
 		`, [studentId]));
 	} else unavailable.push('award_reader_unavailable');
+	const mapped = binding.kind === 'resolved' && can('ActivityTrainingPolicy','TrainingScoreRuleLink','ActivityScoreAwardClaim')
+		? await readMappedActivityAwards(db,studentId,semesterId,binding.policy,awards) : [];
+	const owner = approvedReader ? await approvedReader(db,studentId,semesterId) : { effects:[] };
 	const { rows: [context] } = can('TrainingAssessmentContext') ? await db.query<ClassificationContext>(`
 		SELECT discipline,disability,suspended,expelled FROM "TrainingAssessmentContext"
 		WHERE student_user_id=$1 AND semester_id=$2 AND isfinite(verified_at)
 	`, [studentId,semesterId]) : { rows: [] };
 	return { binding,evidence,links,awards,context,unavailable,
-		approved: approvedReader ? await approvedReader(db,studentId,semesterId) : { effects:[] } };
+		approved: { ...owner,effects:[...mapped,...owner.effects] } };
+}
+
+
+async function readMappedActivityAwards(db: PoolClient, studentId: string, semesterId: string, policy: PolicyInterpretation, awards: readonly LegacyAward[]) {
+	if (!awards.length) return [];
+	const { rows } = await db.query<{
+		scoreId: string; activityId: string; semesterId: string; policyKey: string; revision: string;
+		ruleKey: string; approvalRef: string; evidenceId: string | null;
+	}>(`
+		SELECT m.score_id::text AS "scoreId",m.activity_id AS "activityId",m.semester_id::text AS "semesterId",
+			m.policy_key AS "policyKey",m.interpretation_revision AS revision,m.rule_key AS "ruleKey",
+			b.approval_ref AS "approvalRef",m.evidence_id::text AS "evidenceId"
+		FROM "TrainingScoreRuleLink" m JOIN "ActivityTrainingPolicy" b USING (activity_id,semester_id,policy_key,interpretation_revision)
+		JOIN "ActivityScoreAwardClaim" c USING (activity_id,score_id)
+		JOIN "TrainingScore" t USING (score_id)
+		WHERE m.score_id=ANY($1::bigint[]) AND c.student_id=$2 AND m.semester_id=$3
+			AND c.state='claimed' AND c.origin='participation'
+			AND b.published_at <= t.awarded_at AND c.approval_ref=b.approval_ref AND b.base_rule_key=m.rule_key
+			AND (t.policy_version_id,t.criterion_id,t.semester_id) = (b.policy_version_id,b.criterion_id,b.semester_id)
+			AND (c.policy_version_id,c.criterion_id,c.semester_id) = (t.policy_version_id,t.criterion_id,t.semester_id)
+			AND t.base_points=c.fixed_points AND t.weighted_points=t.base_points
+	`, [awards.map(award => award.id),studentId,semesterId]);
+	const byScore = new Map(awards.map(award => [award.id,award]));
+	const effects: ApprovedPolicyEffect[] = [];
+	for (const row of rows) {
+		const award = byScore.get(row.scoreId)!;
+		const rule = policy.rules.get(row.ruleKey);
+		if (!rule || award.activityId !== row.activityId || award.recognitionId || award.targetSemesterId !== row.semesterId) continue;
+		if (award.changeCount && !await hasConsistentAdjustments(db,row.scoreId,row.activityId,studentId,award.rawPoints)) continue;
+		effects.push({
+			sourceId:'activity-base:' + row.scoreId,
+			entitlementRef:activityPolicyEntitlementRef(studentId,row.activityId,rule.group),
+			legacyScoreId:row.scoreId, linkedEvidenceId:row.evidenceId ?? undefined,
+			approvalRef:row.approvalRef, policyKey:row.policyKey, interpretationRevision:row.revision, kind:'base_award',
+			rawPoints:award.rawPoints, effectivePoints:award.awardedPoints, adjustments:award.adjustments,
+			input:{ id:row.scoreId,studentId,semesterId:row.semesterId,state:'confirmed',provenance:'verified',
+				eligibility:'verified',occurrenceRef:row.activityId,entry:{ kind:'rule',ruleKey:row.ruleKey } },
+		});
+	}
+	return effects;
 }

@@ -4820,6 +4820,11 @@ export interface components {
             activity: components["schemas"]["UC21ActivitySummary"];
             hasProposal: boolean;
             canConfirm: boolean;
+            /**
+             * @description Approved historical activity scoring mode, when resolved.
+             * @enum {string}
+             */
+            scoringMode?: "required_numeric_base" | "participation_only" | "outcome_deferred";
             blockers: components["schemas"]["UC21EvidenceBlocker"][];
             participantCount: number | null;
             addedCount: number | null;

@@ -4,6 +4,10 @@ export function policyOccurrenceKey(studentId: string, occurrenceRef: string) {
 	return JSON.stringify([studentId, occurrenceRef]);
 }
 
+export function activityPolicyEntitlementRef(studentId: string, activityId: string, group: string, occurrenceRef = activityId) {
+	return JSON.stringify([studentId, activityId, group, occurrenceRef]);
+}
+
 export function spansScoringSemesters(claims: readonly { semesterId: string }[]) {
 	return new Set(claims.map(claim => claim.semesterId)).size > 1;
 }

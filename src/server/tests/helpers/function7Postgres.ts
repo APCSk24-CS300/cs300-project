@@ -30,18 +30,18 @@ export async function applyVerificationNoticeMigration(pool: Pool) {
 	await pool.query(await dbFile('migrations/016_function7_verification_notices.sql'));
 }
 
-export async function disposableFunction7Database(url: string, applyListMigration = true, applyVersionMigration = true) {
+export async function disposableFunction7Database(url: string, applyListMigration = true, applyVersionMigration = true, isolatedDatabase = false) {
 	const target = new URL(url);
 	if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || !/^\/function7_test(?:_[a-z0-9_]+)?$/.test(target.pathname)) {
 		throw new Error('Function 7 requires an explicitly disposable loopback function7_test database');
 	}
-	const schema = `f7_${randomUUID().replaceAll('-', '')}`;
+	const schema = isolatedDatabase ? 'public' : `f7_${randomUUID().replaceAll('-', '')}`;
 	const admin = new Pool({ connectionString: url });
 	const pool = new Pool({ connectionString: url, options: `-c search_path=${schema},public` });
-	await admin.query(`CREATE SCHEMA ${schema}`);
+	if (!isolatedDatabase) await admin.query(`CREATE SCHEMA ${schema}`);
 	async function close() {
 		await pool.end();
-		try { await admin.query(`DROP SCHEMA ${schema} CASCADE`); }
+		try { if (!isolatedDatabase) await admin.query(`DROP SCHEMA ${schema} CASCADE`); }
 		finally { await admin.end(); }
 	}
 	try {

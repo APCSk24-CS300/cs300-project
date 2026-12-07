@@ -71,12 +71,13 @@ export class ParticipationReviewService {
 
 	proposal(actor: string, activityId: string, { page, limit }: PageParams) {
 		return this.scopedRead(actor, activityId, async db => {
-			const { latest, evaluation, matchesVersion, revision, blockers, plan } = await readOfficialParticipationReview(db, activityId,
+			const { latest, evaluation, matchesVersion, revision, blockers, plan, policy } = await readOfficialParticipationReview(db, activityId,
 				this.verification?.policySource ?? this.policySource, Boolean(this.verification));
 			const activity = toAttendanceSummary(await completedActivitySummary(db, activityId, this.clock(), matchesVersion));
 			const { items, ...counts } = evaluation.hasProposal ? proposalDifferences(evaluation.evaluated, latest?.snapshot.participants ?? [])
 				: { items: [], participantCount: null, addedCount: null, removedCount: null, unchangedCount: null };
 			return { revision, data: { activity, hasProposal: evaluation.hasProposal, canConfirm: Boolean(plan && !blockers.length), blockers,
+				...(policy && policy.mode !== 'legacy_numeric' && { scoringMode:policy.mode }),
 				...counts, ...paged(items.slice((page - 1) * limit, page * limit), page, limit, items.length) } };
 		});
 	}

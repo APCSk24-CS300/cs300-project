@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
+import { readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import { attendanceSessionCards } from '../repositories/AttendanceListRepository.ts';
 import { applyParticipationReconciliation, lockParticipationCredits, planParticipationReconciliation } from '../repositories/ParticipationRepository.ts';
 import { confirmationReceipt, readConfirmationReplay, readParticipationListVersion, recordConfirmationReplay,
@@ -7,8 +8,11 @@ import { confirmationReceipt, readConfirmationReplay, readParticipationListVersi
 import { savedParticipationEvidence } from '../repositories/ParticipationReviewRepository.ts';
 import { attendanceAccess, Function7Error } from './Function7Access.ts';
 import { readActivityPolicy, type ActivityPolicySource } from './Function7Policy.ts';
+import { findActivityBaseOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateSavedParticipation, participationEvidenceKey } from './ParticipationProposal.ts';
+
+type ConfirmationPolicySource = ActivityPolicySource | 'approved_binding';
 
 async function confirmationStorage(db: PoolClient) {
 	const { rows: [storage] } = await db.query<{ available: boolean }>(`SELECT
@@ -17,30 +21,36 @@ async function confirmationStorage(db: PoolClient) {
 	return storage.available;
 }
 
-export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ActivityPolicySource,
+export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ConfirmationPolicySource,
 	awardIntegration = false, lockPolicy = false) {
 	let evidence = await savedParticipationEvidence(db, activityId);
-	const ownerPolicy = policySource && await readActivityPolicy(db, evidence.activity, policySource, lockPolicy);
+	const base = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db, evidence.activity, lockPolicy) : null;
+	const ownerPolicy = typeof policySource === 'function' && await readActivityPolicy(db, evidence.activity, policySource, lockPolicy);
 	const storage = awardIntegration && await confirmationStorage(db);
 	if (lockPolicy && storage) await lockParticipationCredits(db, activityId);
 	if (lockPolicy) evidence = await savedParticipationEvidence(db, activityId);
 	const storageKey = participationEvidenceKey(evidence);
 	if (ownerPolicy) evidence.policy.ownerEvidence = ownerPolicy.evidence;
+	if (base) evidence.policy.activityBinding = base.binding;
 	const latest = await readParticipationListVersion(db, activityId);
 	const evaluation = evaluateSavedParticipation(evidence);
 	const participants = evaluation.evaluated.filter(row => row.eligible).map(({ eligible: _eligible, ...row }) => row);
 	const completedAt = evidence.completion.length === 1 ? evidence.completion[0].completedAt : null;
 	const fullKey = participationEvidenceKey(evidence);
 	const matchesVersion = evaluation.hasProposal && Boolean(completedAt) && Boolean(latest && (
-		latest.snapshot.confirmation && ownerPolicy ? latest.snapshot.confirmation.evidenceKey === fullKey : latest.evidenceKey === storageKey));
+		latest.snapshot.confirmation && (ownerPolicy || base) ? latest.snapshot.confirmation.evidenceKey === fullKey : latest.evidenceKey === storageKey));
 	const revision = fingerprint(['uc21-proposal-v1', fullKey,
 		latest && [latest.version, latest.auditId, latest.evidenceKey, latest.reviewToken]]);
-	const policy = ownerPolicy?.resolution.kind === 'resolved' ? ownerPolicy.resolution.policy : null;
+	const legacy = ownerPolicy && ownerPolicy.resolution.kind === 'resolved' ? ownerPolicy.resolution.policy : null;
+	const policy = base ?? (legacy && { mode:'legacy_numeric' as const, semesterId:legacy.semesterId, legacy });
 	const awards = evidence.awards.sharedEvidence;
 	const knownConflict = awards && (awards.conflicts.length > 0 || awards.claims.some(claim => claim.state === 'quarantined'));
 	const unknownVersion = awardIntegration && latest && !latest.snapshot.confirmation;
 	const canPlan = evaluation.hasProposal && completedAt && policy && storage && !knownConflict && !unknownVersion;
-	const plan = canPlan ? await planParticipationReconciliation(db, activityId, policy, participants, latest?.snapshot.participants ?? []) : null;
+	const occupied = canPlan && policy.mode === 'required_numeric_base' &&
+		await findActivityBaseOccurrenceConflicts(db, policy, participants.map(row => row.student.studentNumber),
+			latest?.snapshot.participants.map(row => row.student.studentNumber) ?? [], lockPolicy);
+	const plan = canPlan && !occupied ? await planParticipationReconciliation(db, activityId, policy, participants, latest?.snapshot.participants ?? []) : null;
 	const issues = knownConflict || unknownVersion || (canPlan && !plan);
 	const blockers = [...evaluation.blockers,
 		...(!completedAt ? ['COMPLETION_UNAVAILABLE'] as const : []),
@@ -61,7 +71,7 @@ const staleReview = () => new Function7Error(412, 'PRECONDITION_FAILED', 'Review
 
 /** Construct only with authoritative owner dependencies. The normal app does not supply this writer. */
 export class ParticipationVerificationService {
-	constructor(private readonly pool: Pool, readonly policySource: ActivityPolicySource) {}
+	constructor(private readonly pool: Pool, readonly policySource: ConfirmationPolicySource) {}
 
 	confirm(actor: string, activityId: string, ifMatch: string | undefined, confirmed: true) {
 		return withTransaction(this.pool, async db => {
@@ -101,6 +111,7 @@ export class ParticipationVerificationService {
 			const committed = await savedParticipationEvidence(db, activityId);
 			const evidenceKey = participationEvidenceKey(committed);
 			committed.policy.ownerEvidence = review.evidence.policy.ownerEvidence;
+			if (review.evidence.policy.activityBinding) committed.policy.activityBinding = review.evidence.policy.activityBinding;
 			const version = (review.latest?.version ?? 0) + 1;
 			const correctedRegistrationIds = new Set(review.latest?.snapshot.confirmation?.correctedRegistrationIds);
 			if (review.latest) for (const row of review.plan) {
@@ -111,7 +122,8 @@ export class ParticipationVerificationService {
 					correctedRegistrationIds: [...correctedRegistrationIds].sort() } };
 			const auditId = await writeAudit(db, { actorUserId: actor, entityType: 'ParticipationListVersion', entityId: activityId,
 				action: 'participation.list.confirm', after: { version, previousVersion: review.latest?.version ?? null,
-					confirmedAt: clock.confirmedAt, ...counts } }, true);
+					confirmedAt: clock.confirmedAt, ...counts,
+					...(review.policy.mode !== 'legacy_numeric' && { activityBinding:review.policy.binding }) } }, true);
 			const stored = await recordParticipationListVersion(db, { activityId, actor, version, confirmedAt: clock.confirmedAt,
 				completedAt: review.completedAt, evidenceKey, reviewToken: token, auditId, scoringSemesterId: review.policy.semesterId,
 				minimum: review.evidence.activity.minimum, snapshot });

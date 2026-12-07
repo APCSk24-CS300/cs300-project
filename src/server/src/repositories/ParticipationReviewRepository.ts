@@ -1,3 +1,4 @@
+import type { ActivityBaseConfiguration } from './ActivityTrainingPolicyRepository.ts';
 import type { PoolClient } from 'pg';
 import { readActivityAwardEvidence } from './ActivityAwardRepository.ts';
 import type { readActivityPolicy } from '../services/Function7Policy.ts';
@@ -43,7 +44,8 @@ export interface ProposalEvidence {
 	}[];
 	registrations: (Student & { studentIdentity: boolean; confirmedAt: string | null; sessionIds: string[] })[];
 	policy: { authority: 'unavailable'; designatedSemester: unknown; bindings: unknown[]; semesterVersions: unknown[];
-		ownerEvidence?: Awaited<ReturnType<typeof readActivityPolicy>>['evidence'] };
+		ownerEvidence?: Awaited<ReturnType<typeof readActivityPolicy>>['evidence'];
+		activityBinding?: ActivityBaseConfiguration['binding'] };
 	awards: { authority: 'unavailable'; participations: unknown[]; scores: unknown[]; changes: unknown[]; adjustments: unknown[];
 		appeals: unknown[]; recognitions: unknown[]; sharedEvidence?: NonNullable<Awaited<ReturnType<typeof readActivityAwardEvidence>>> };
 }

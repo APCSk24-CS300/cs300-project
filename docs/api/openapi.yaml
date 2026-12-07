@@ -12774,6 +12774,10 @@ components:
         activity: { $ref: "#/components/schemas/UC21ActivitySummary" }
         hasProposal: { type: boolean }
         canConfirm: { type: boolean }
+        scoringMode:
+          type: string
+          enum: [ required_numeric_base, participation_only, outcome_deferred ]
+          description: Approved historical activity scoring mode, when resolved.
         blockers:
           type: array
           items: { $ref: "#/components/schemas/UC21EvidenceBlocker" }

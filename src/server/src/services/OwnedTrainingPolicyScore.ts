@@ -120,7 +120,8 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 				: effect.kind === 'approved_recognition' || ((effect.kind === 'approved_appeal') !== (award.claimOrigin === 'internal_appeal'))))) {
 			add('integrity_exception','invalid_award_source'); continue;
 		}
-		if (award && effect.kind === 'base_award' && !award.participationActive) continue;
+		const inactiveBase = award && effect.kind === 'base_award' && !award.participationActive;
+		if (inactiveBase && !effect.linkedEvidenceId) continue;
 		if (!policy || effect.policyKey !== policy.policyKey || effect.interpretationRevision !== policy.revision) {
 			add('unavailable','policy_mapping_unavailable'); continue;
 		}
@@ -133,12 +134,13 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			const alias = evidence.get(effect.linkedEvidenceId);
 			if (!alias || alias.studentId !== studentId || alias.semesterId !== semesterId || alias.status !== 'confirmed' ||
 				localDuplicates.has(alias.recordId) || alias.policyKey !== effect.policyKey || alias.interpretationRevision !== effect.interpretationRevision ||
-				alias.ruleKey !== accepted.rule?.key || alias.occurrenceRef !== (effect.input.occurrenceRef ?? null) ||
+				alias.ruleKey !== accepted.rule?.key || (alias.occurrenceRef ?? alias.activityId) !== (effect.input.occurrenceRef ?? null) ||
 				scaled(alias.points === null ? null : String(alias.points)) !== amount.raw || !validLink(alias,snapshot)) {
 				add('integrity_exception','invalid_evidence_link'); continue;
 			}
 			linked.add(effect.linkedEvidenceId);
 		}
+		if (inactiveBase) continue;
 		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,input:{
 			...effect.input,id:'approved:'+effect.sourceId, entitlementRef:effect.entitlementRef,
 			effectivePoints:integer(effect.effectivePoints),

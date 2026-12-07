@@ -28,6 +28,11 @@ const copy = {
     available: "Unconfirmed participation proposal", unavailable: "Participation proposal unavailable",
     noCandidates: "No registered students to evaluate", noPage: "No results on this page", eligible: "Eligible", notEligible: "Not eligible",
     outcome: "Proposed eligibility", previousOnly: "Previously confirmed", counted: "Qualifying sessions attended", change: "Membership change",
+    scoringMode: {
+      required_numeric_base: "Eligible participation earns the approved base award.",
+      participation_only: "This confirmation records participation without awarding base points.",
+      outcome_deferred: "This confirmation records participation. Scoring depends on a later approved outcome.",
+    },
     blockers: {
       COMPLETION_UNAVAILABLE: "The actual completion time could not be verified.",
       NO_CONFIGURED_SESSIONS: "Configure at least one activity session before generating a proposal.",
@@ -43,6 +48,11 @@ const copy = {
     available: "Đề xuất tham gia chưa xác nhận", unavailable: "Chưa có đề xuất tham gia",
     noCandidates: "Không có sinh viên đăng ký để đánh giá", noPage: "Không có kết quả trên trang này", eligible: "Đủ điều kiện", notEligible: "Không đủ điều kiện",
     outcome: "Điều kiện tham gia đề xuất", previousOnly: "Đã xác nhận trước đây", counted: "Số buổi có mặt hợp lệ", change: "Thay đổi danh sách",
+    scoringMode: {
+      required_numeric_base: "Sinh vi?n ?? ?i?u ki?n ???c c?p ?i?m c? b?n ?? ph? duy?t.",
+      participation_only: "X?c nh?n n?y ghi nh?n tham gia v? kh?ng c?p ?i?m c? b?n.",
+      outcome_deferred: "X?c nh?n n?y ghi nh?n tham gia. ?i?m ph? thu?c v?o k?t qu? ???c ph? duy?t sau.",
+    },
     blockers: {
       COMPLETION_UNAVAILABLE: "Chưa xác minh được thời điểm hoàn thành thực tế.",
       NO_CONFIGURED_SESSIONS: "Cần thiết lập ít nhất một buổi cho hoạt động để tạo đề xuất.",
@@ -142,6 +152,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
         <Badge tone={proposal.activity.resultState === "verified" ? "success" : "neutral"}>{m[proposal.activity.resultState]}</Badge>
         {proposal.activity.latestVersion && <p className="text-sm">{confirmation.version} {proposal.activity.latestVersion}</p>}
         <h3 className="font-semibold text-heading">{proposal.hasProposal ? result.available : result.unavailable}</h3>
+        {proposal.scoringMode && <p className="text-sm text-text-muted">{result.scoringMode[proposal.scoringMode]}</p>}
         {proposal.blockers.length > 0 && <ul className="list-disc space-y-1 pl-5 text-sm text-text-muted">
           {proposal.blockers.map(blocker => <li key={blocker}>{result.blockers[blocker]}</li>)}
         </ul>}

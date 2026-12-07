@@ -159,7 +159,7 @@ it("retries the same conditional confirmation after an uncertain result and requ
 it.each([
   ["required_numeric_base", "en", "Eligible participation earns the approved base award."],
   ["participation_only", "en", "This confirmation records participation without awarding base points."],
-  ["outcome_deferred", "vi", "X?c nh?n n?y ghi nh?n tham gia. ?i?m ph? thu?c v?o k?t qu? ???c ph? duy?t sau."],
+  ["outcome_deferred", "vi", "Xác nhận này ghi nhận tham gia. Điểm phụ thuộc vào kết quả được phê duyệt sau."],
 ])("displays the approved %s scoring mode on the proposal", async (scoringMode, lang, label) => {
   const activity = (await attendanceApi.activity(activityId)).activity;
   server.use(http.get(api + `/activities/${activityId}/proposal`, () => Response.json({ success: true, data: {

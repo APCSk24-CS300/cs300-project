@@ -165,13 +165,13 @@ it("O04 mock review and confirmation reject a reused occurrence under another fi
 it("H08/H10 reviews and confirms a bilingual activity award through the shared MSW lifecycle",async()=>{
   token();
   render(<NonActivityTrainingScoresView activityId="UC21-B3-VERIFIED" language="vi"/>);
-  expect(await screen.findByRole("heading",{name:vi.activityTitle})).toBeVisible();
+  expect(await screen.findByRole("heading",{name:"Điểm thưởng bổ sung"})).toBeVisible();
   expect(screen.queryByRole("combobox",{name:vi.faculty})).toBeNull();
   await choose(vi.group,"1.3.2.organizing-role");
   type(vi.student,"23127999");
   await choose(vi.choice,"rule:1.3.2.organizer");
   expect(screen.getByRole("button",{name:vi.review})).toBeDisabled();
-  type(vi.attestation,"?? x?c minh vai tr? t? ch?c");
+  type(vi.attestation,"Đã xác minh vai trò tổ chức");
   click(vi.review);
   expect(await screen.findByRole("table",{name:vi.preview})).toBeVisible();
   click(vi.selectAll);

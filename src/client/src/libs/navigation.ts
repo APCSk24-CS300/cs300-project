@@ -68,8 +68,7 @@ export function getDashboardPath(role?: RoleCode | null): string {
 
 export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
   const items = NAVIGATION[role];
-  if (!mockMode) return items;
-  if (role === "student" && permissions.includes("score.read_own")) {
+  if (mockMode && role === "student" && permissions.includes("score.read_own")) {
     return items.map(item => item.ucId === "UC-24" ? {
       ...item, label: "My Training Scores", href: "/student/training-scores", status: "available",
     } : item);

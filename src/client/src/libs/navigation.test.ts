@@ -61,13 +61,14 @@ describe("navigation", () => {
     expect(isPathAllowedForRole(path, "administrator")).toBe(false);
   });
 
-  it("exposes UC-22 in mock mode to managers with score submission permission", () => {
+  it.each([true, false])("places UC-22 after attendance for authorized managers (mock: %s)", (mockMode) => {
     const path = "/manager/non-activity-training-scores";
-    const item = navigationForRole("manager", true, ["score.submit"]).find(item => item.ucId === "UC-22");
+    const items = navigationForRole("manager", mockMode, ["score.submit"]);
+    const attendance = items.findIndex(item => item.ucId === "UC-21");
+    const item = items[attendance + 1];
     expect(item).toMatchObject({ href: path, status: "available" });
-    expect(navigationForRole("manager", false, ["score.submit"]).some(item => item.ucId === "UC-22")).toBe(false);
-    expect(navigationForRole("manager", true, ["attendance.record"]).some(item => item.ucId === "UC-22")).toBe(false);
-    expect(navigationForRole("student", true, ["score.submit"]).some(item => item.ucId === "UC-22")).toBe(false);
+    expect(navigationForRole("manager", mockMode, ["attendance.record"]).some(item => item.ucId === "UC-22")).toBe(false);
+    expect(navigationForRole("student", mockMode, ["score.submit"]).some(item => item.ucId === "UC-22")).toBe(false);
     expect(isPathAllowedForRole(path, "student")).toBe(false);
     expect(isPathAllowedForRole(path, "administrator")).toBe(false);
   });

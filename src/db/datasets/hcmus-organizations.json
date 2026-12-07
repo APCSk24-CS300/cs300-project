@@ -222,5 +222,20 @@
       "name": "University Sports Club",
       "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
     }
+  ],
+  "demo_links": [
+    {
+      "user_id": "DEMO-STUDENT",
+      "required_role": "student",
+      "faculty_id": "SEED-FAC-IT",
+      "major_id": null,
+      "note": "Replace the placeholder faculty and clear the placeholder major."
+    },
+    {
+      "user_id": "DEMO-MANAGER",
+      "required_role": "manager",
+      "organization_name": "Student Affairs Office",
+      "responsibility": "Activity Coordinator"
+    }
   ]
 }

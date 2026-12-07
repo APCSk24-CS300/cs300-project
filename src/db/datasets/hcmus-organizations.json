@@ -1,0 +1,226 @@
+{
+  "metadata": {
+    "researched_at": "2026-12-07",
+    "code_policy": "IDs and codes are internal database identifiers, not HCMUS-issued codes.",
+    "research_dataset": "https://agent.tinyfish.ai/playground/datasets/742f1956-d2c8-47b7-93f9-de32cad9cedf",
+    "faculty_source": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/",
+    "department_source": "https://hcmus.edu.vn/phong-chuc-nang/",
+    "club_source": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+  },
+  "faculties": [
+    {
+      "faculty_id": "SEED-FAC-MCS",
+      "code": "MCS",
+      "name": "Khoa Toán – Tin học",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "SEED-FAC-IT",
+      "code": "IT",
+      "name": "Khoa Công nghệ Thông tin",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "code": "PHYS",
+      "name": "Khoa Vật lý – Vật lý kỹ thuật",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "code": "CHEM",
+      "name": "Khoa Hóa học",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-BIO",
+      "code": "BIO",
+      "name": "Khoa Sinh học – Công nghệ Sinh học",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-ENV",
+      "code": "ENV",
+      "name": "Khoa Môi trường",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-GEO",
+      "code": "GEO",
+      "name": "Khoa Địa chất",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-MAT",
+      "code": "MAT",
+      "name": "Khoa Khoa học và Công nghệ Vật liệu",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-ELT",
+      "code": "ELT",
+      "name": "Khoa Điện tử – Viễn thông",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-INT",
+      "code": "INT",
+      "name": "Khoa Khoa học Liên ngành",
+      "source_url": "https://tuyensinh.hcmus.edu.vn/khoa-dao-tao/"
+    }
+  ],
+  "departments": [
+    {
+      "department_id": "HCMUS-DEP-EDU",
+      "code": "EDU",
+      "name": "Phòng Đào tạo",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "SEED-DEP-AFFAIRS",
+      "code": "AFFAIRS",
+      "name": "Phòng Công tác Sinh viên",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-HR",
+      "code": "HR",
+      "name": "Phòng Tổ chức – Hành chính",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-GRAD",
+      "code": "GRAD",
+      "name": "Phòng Đào tạo sau Đại học",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-LEGAL",
+      "code": "LEGAL",
+      "name": "Phòng Thanh tra – Pháp chế",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-QA",
+      "code": "QA",
+      "name": "Phòng Khảo thí và Đảm bảo chất lượng",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-SCI",
+      "code": "SCI",
+      "name": "Phòng Khoa học – Công nghệ",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-IR",
+      "code": "IR",
+      "name": "Phòng Quan hệ Đối ngoại",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-FIN",
+      "code": "FIN",
+      "name": "Phòng Kế hoạch – Tài chính",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-COMMS",
+      "code": "COMMS",
+      "name": "Phòng Thông tin – Truyền thông",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    },
+    {
+      "department_id": "HCMUS-DEP-FACILITY",
+      "code": "FACILITY",
+      "name": "Phòng Quản trị thiết bị",
+      "source_url": "https://hcmus.edu.vn/phong-chuc-nang/"
+    }
+  ],
+  "clubs": [
+    {
+      "club_id": "SEED-CLUB-5",
+      "code": "CLUB-5",
+      "name": "English Speaking Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-2",
+      "code": "CLUB-2",
+      "name": "Arts and Culture Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-11",
+      "code": "CLUB-11",
+      "name": "Student Union",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-9",
+      "code": "CLUB-9",
+      "name": "Photography Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-10",
+      "code": "CLUB-10",
+      "name": "Robotics and AI Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-4",
+      "code": "CLUB-4",
+      "name": "Computer Science Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-8",
+      "code": "CLUB-8",
+      "name": "International Student Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-7",
+      "code": "CLUB-7",
+      "name": "Green Campus Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-6",
+      "code": "CLUB-6",
+      "name": "Environmental Research Group",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "HCMUS-CLUB-YOUTH",
+      "code": "YOUTH",
+      "name": "HCMUS Youth Union",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-12",
+      "code": "CLUB-12",
+      "name": "Student Volunteer Network",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-3",
+      "code": "CLUB-3",
+      "name": "Business and Economics Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-1",
+      "code": "CLUB-1",
+      "name": "Academic Skills Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    },
+    {
+      "club_id": "SEED-CLUB-13",
+      "code": "CLUB-13",
+      "name": "University Sports Club",
+      "source_ref": "attached image: codex-clipboard-e91b5f2a-ca27-434f-9636-e5cdb64d2620.png"
+    }
+  ]
+}

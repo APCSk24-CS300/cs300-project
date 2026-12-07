@@ -2369,5 +2369,96 @@
       "title": "Log in",
       "subtitle": "Use your HCMUS account to continue."
     }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "subtitle": "Your registered and followed activities in one place",
+    "pageTitle": "Calendar | myHCMUS",
+    "subscribe": "Subscribe (.ics)",
+    "subscribeIcon": "Download calendar file (.ics)",
+    "downloaded": "Calendar file downloaded.",
+    "nothingToExport": "There are no upcoming registered or followed activities to export.",
+    "toolbar": {
+      "label": "Calendar controls",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "today": "Today",
+      "views": "Calendar view",
+      "month": "Month",
+      "week": "Week",
+      "agenda": "Agenda",
+      "chooseDate": "Choose a date",
+      "pickerTitle": "Go to a date",
+      "pickerLabel": "Date",
+      "pickerGo": "Go"
+    },
+    "filters": {
+      "label": "Show",
+      "group": "Show on the calendar"
+    },
+    "status": {
+      "registered": "Registered",
+      "following": "Following",
+      "open": "Open for registration",
+      "past": "Past"
+    },
+    "grid": {
+      "label": "{month}",
+      "dayLabel": "{date}, {count, plural, =0 {no activities} one {# activity} other {# activities}}",
+      "more": "+{count} more",
+      "moreShort": "+{count}",
+      "today": "today"
+    },
+    "event": {
+      "label": "{time}, {title}, {status}",
+      "open": "Open {title}",
+      "waitlisted": "On the waiting list"
+    },
+    "details": {
+      "label": "Activity details",
+      "when": "When",
+      "where": "Where",
+      "category": "Category",
+      "status": "Status",
+      "places": "Places left",
+      "placesValue": "{count, plural, one {# place} other {# places}}",
+      "view": "View",
+      "register": "Register",
+      "addToCalendar": "Add to calendar",
+      "close": "Close"
+    },
+    "day": {
+      "count": "{count, plural, one {# activity} other {# activities}}",
+      "empty": "No activities on this day",
+      "emptyHint": "Nothing is scheduled for you here.",
+      "browse": "Browse activities",
+      "title": "{date}"
+    },
+    "agenda": {
+      "empty": "No activities this month",
+      "emptyHint": "Activities you register for or follow appear here."
+    },
+    "weekStrip": {
+      "label": "Week of {date}",
+      "day": "{date}, {count, plural, =0 {no activities} one {# activity} other {# activities}}"
+    },
+    "upNext": {
+      "title": "Up next",
+      "viewRegistrations": "View my registrations",
+      "empty": "Nothing coming up yet.",
+      "emptyHint": "Register for or follow an activity and it shows here.",
+      "now": "Happening now",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "inDays": "{count, plural, one {In # day} other {In # days}}"
+    },
+    "loading": "Loading calendar",
+    "error": {
+      "title": "Calendar unavailable",
+      "description": "The calendar could not be loaded. Please try again.",
+      "retry": "Try again"
+    }
   }
 }

@@ -2369,5 +2369,96 @@
       "title": "Đăng nhập",
       "subtitle": "Dùng tài khoản HCMUS của bạn để tiếp tục."
     }
+  },
+  "calendar": {
+    "title": "Lịch",
+    "subtitle": "Các hoạt động bạn đã đăng ký và theo dõi, ở một nơi",
+    "pageTitle": "Lịch | myHCMUS",
+    "subscribe": "Đăng ký lịch (.ics)",
+    "subscribeIcon": "Tải tệp lịch (.ics)",
+    "downloaded": "Đã tải tệp lịch.",
+    "nothingToExport": "Chưa có hoạt động sắp tới đã đăng ký hoặc theo dõi để xuất.",
+    "toolbar": {
+      "label": "Điều khiển lịch",
+      "previousMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "previousWeek": "Tuần trước",
+      "nextWeek": "Tuần sau",
+      "today": "Hôm nay",
+      "views": "Chế độ xem lịch",
+      "month": "Tháng",
+      "week": "Tuần",
+      "agenda": "Danh sách",
+      "chooseDate": "Chọn ngày",
+      "pickerTitle": "Đi đến ngày",
+      "pickerLabel": "Ngày",
+      "pickerGo": "Đi"
+    },
+    "filters": {
+      "label": "Hiển thị",
+      "group": "Hiển thị trên lịch"
+    },
+    "status": {
+      "registered": "Đã đăng ký",
+      "following": "Đang theo dõi",
+      "open": "Đang mở đăng ký",
+      "past": "Đã qua"
+    },
+    "grid": {
+      "label": "{month}",
+      "dayLabel": "{date}, {count, plural, =0 {không có hoạt động} other {# hoạt động}}",
+      "more": "+{count} nữa",
+      "moreShort": "+{count}",
+      "today": "hôm nay"
+    },
+    "event": {
+      "label": "{time}, {title}, {status}",
+      "open": "Mở {title}",
+      "waitlisted": "Trong danh sách chờ"
+    },
+    "details": {
+      "label": "Chi tiết hoạt động",
+      "when": "Thời gian",
+      "where": "Địa điểm",
+      "category": "Danh mục",
+      "status": "Trạng thái",
+      "places": "Số chỗ còn lại",
+      "placesValue": "{count} chỗ",
+      "view": "Xem",
+      "register": "Đăng ký",
+      "addToCalendar": "Thêm vào lịch",
+      "close": "Đóng"
+    },
+    "day": {
+      "count": "{count} hoạt động",
+      "empty": "Không có hoạt động nào trong ngày này",
+      "emptyHint": "Bạn chưa có lịch cho ngày này.",
+      "browse": "Xem các hoạt động",
+      "title": "{date}"
+    },
+    "agenda": {
+      "empty": "Không có hoạt động nào trong tháng này",
+      "emptyHint": "Các hoạt động bạn đăng ký hoặc theo dõi sẽ hiện ở đây."
+    },
+    "weekStrip": {
+      "label": "Tuần của {date}",
+      "day": "{date}, {count, plural, =0 {không có hoạt động} other {# hoạt động}}"
+    },
+    "upNext": {
+      "title": "Sắp tới",
+      "viewRegistrations": "Xem đăng ký của tôi",
+      "empty": "Chưa có gì sắp tới.",
+      "emptyHint": "Đăng ký hoặc theo dõi một hoạt động và nó sẽ hiện ở đây.",
+      "now": "Đang diễn ra",
+      "today": "Hôm nay",
+      "tomorrow": "Ngày mai",
+      "inDays": "Sau {count} ngày"
+    },
+    "loading": "Đang tải lịch",
+    "error": {
+      "title": "Không thể hiển thị lịch",
+      "description": "Không thể tải lịch. Vui lòng thử lại.",
+      "retry": "Thử lại"
+    }
   }
 }

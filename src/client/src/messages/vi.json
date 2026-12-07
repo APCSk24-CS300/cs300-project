@@ -2185,7 +2185,7 @@
     "conflict": "Trùng lịch",
     "anyway": "Vẫn đăng ký",
     "dont": "Không đăng ký",
-    "noMatch": "Không có hoạt động phù hợp",
+    "noMatch": "Không có hoạt động nào khớp bộ lọc",
     "allClosed": "Mọi hoạt động phù hợp đều đã đóng đăng ký. Bỏ chọn \"Ẩn hoạt động đã đóng đăng ký\" để xem.",
     "tryOther": "Hãy thử bộ lọc khác hoặc xóa bộ lọc.",
     "clearFilters": "Xóa bộ lọc",
@@ -2236,6 +2236,73 @@
       "topic": "chủ đề",
       "scoreCriterionId": "tiêu chí",
       "registrationStatus": "trạng thái đăng ký"
+    },
+    "card": {
+      "filtersButton": "Bộ lọc",
+      "hideClosedShort": "Ẩn đã đóng",
+      "quickFilters": "Lọc nhanh",
+      "sorted": "Sắp xếp theo sớm nhất",
+      "featured": "Nổi bật",
+      "details": "Chi tiết",
+      "tba": "TBA",
+      "dateTba": "Ngày sẽ được thông báo",
+      "locationTba": "Địa điểm sẽ được thông báo",
+      "otherCategory": "Khác",
+      "sessions": "{count} buổi",
+      "more": "+ nơi khác",
+      "follow": "Theo dõi",
+      "following": "Đang theo dõi",
+      "followLabel": "Theo dõi {title}",
+      "followingLabel": "Đang theo dõi {title}",
+      "chip": {
+        "all": "Tất cả",
+        "open": "Đang mở",
+        "week": "Tuần này",
+        "following": "Đang theo dõi",
+        "registered": "Đã đăng ký"
+      },
+      "status": {
+        "open": "Đang mở",
+        "few": "Chỉ còn {count} chỗ",
+        "registered": "Đã đăng ký",
+        "waitlisted": "Trong danh sách chờ",
+        "pending_approval": "Chờ duyệt",
+        "full": "Hết chỗ",
+        "closed": "Đã đóng đăng ký",
+        "past": "Đã kết thúc"
+      },
+      "cta": {
+        "register": "Đăng ký",
+        "registerNow": "Đăng ký ngay",
+        "myRegistration": "Xem đăng ký của tôi",
+        "full": "Hết chỗ",
+        "details": "Xem chi tiết",
+        "joinWaitlist": "Vào danh sách chờ"
+      },
+      "relative": {
+        "today": "Hôm nay",
+        "tomorrow": "Ngày mai",
+        "ongoing": "Đang diễn ra",
+        "ended": "Đã kết thúc",
+        "inDays": "Còn {days} ngày"
+      },
+      "starts": {
+        "today": "Bắt đầu hôm nay",
+        "tomorrow": "Bắt đầu ngày mai",
+        "ongoing": "Đang diễn ra",
+        "inDays": "Bắt đầu sau {days} ngày"
+      },
+      "capacity": {
+        "completed": "Đã kết thúc · {registered}/{capacity} tham gia",
+        "completedNoLimit": "Đã kết thúc · {registered} tham gia",
+        "confirmed": "Chỗ của bạn đã được xác nhận",
+        "waitlisted": "Bạn đang trong danh sách chờ",
+        "pending": "Đang chờ duyệt",
+        "noLimit": "Không giới hạn chỗ",
+        "full": "Hết chỗ · {capacity}/{capacity}",
+        "few": "Chỉ còn {left}/{capacity} chỗ",
+        "available": "Còn {left} chỗ"
+      }
     }
   },
   "assistant": {

@@ -2185,7 +2185,7 @@
     "conflict": "Schedule conflict",
     "anyway": "Register anyway",
     "dont": "Don't register",
-    "noMatch": "No activities match",
+    "noMatch": "No activities match your filters",
     "allClosed": "All matching activities have closed registration. Uncheck Hide closed registrations to see them.",
     "tryOther": "Try other filters or clear them.",
     "clearFilters": "Clear filters",
@@ -2236,6 +2236,73 @@
       "topic": "topic",
       "scoreCriterionId": "scoreCriterionId",
       "registrationStatus": "registrationStatus"
+    },
+    "card": {
+      "filtersButton": "Filters",
+      "hideClosedShort": "Hide closed",
+      "quickFilters": "Quick filters",
+      "sorted": "Sorted by soonest",
+      "featured": "Featured",
+      "details": "Details",
+      "tba": "TBA",
+      "dateTba": "Date to be announced",
+      "locationTba": "Location to be announced",
+      "otherCategory": "Other",
+      "sessions": "{count} sessions",
+      "more": "+more",
+      "follow": "Follow",
+      "following": "Following",
+      "followLabel": "Follow {title}",
+      "followingLabel": "Following {title}",
+      "chip": {
+        "all": "All",
+        "open": "Open now",
+        "week": "This week",
+        "following": "Following",
+        "registered": "Registered"
+      },
+      "status": {
+        "open": "Open",
+        "few": "Only {count} left",
+        "registered": "Registered",
+        "waitlisted": "Waitlisted",
+        "pending_approval": "Pending approval",
+        "full": "Full",
+        "closed": "Registration closed",
+        "past": "Completed"
+      },
+      "cta": {
+        "register": "Register",
+        "registerNow": "Register now",
+        "myRegistration": "View my registration",
+        "full": "Full",
+        "details": "View details",
+        "joinWaitlist": "Join waitlist"
+      },
+      "relative": {
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "ongoing": "Ongoing",
+        "ended": "Ended",
+        "inDays": "In {days} days"
+      },
+      "starts": {
+        "today": "Starts today",
+        "tomorrow": "Starts tomorrow",
+        "ongoing": "Ongoing",
+        "inDays": "Starts in {days} days"
+      },
+      "capacity": {
+        "completed": "Completed · {registered}/{capacity} joined",
+        "completedNoLimit": "Completed · {registered} joined",
+        "confirmed": "Your place is confirmed",
+        "waitlisted": "You are on the waitlist",
+        "pending": "Waiting for approval",
+        "noLimit": "No seat limit",
+        "full": "Full · {capacity}/{capacity}",
+        "few": "Only {left} of {capacity} places left",
+        "available": "{left, plural, one {# place available} other {# places available}}"
+      }
     }
   },
   "assistant": {

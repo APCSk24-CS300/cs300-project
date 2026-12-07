@@ -30,6 +30,23 @@
   --color-surface: #ffffff;
   --color-success: #136c35;
   --color-warning: #944708;
+  --color-warning-surface: #fff1cc;
+  --color-success-surface: #e3f6ea;
+  /* Activity categories: cover and tile gradients (white text only on the tiles) and the ink of the category line. */
+  --color-cat-community-from: #0e7c66;
+  --color-cat-community-to: #1e3f9b;
+  --color-cat-community-ink: #0f6b38;
+  --color-cat-leadership-from: #5b3fa8;
+  --color-cat-leadership-ink: #5b3fa8;
+  --color-cat-academic-from: #b45f06;
+  --color-cat-academic-to: #e3a92b;
+  --color-cat-academic-tile-from: #7a4305;
+  --color-cat-academic-tile-to: #a86210;
+  --color-cat-academic-ink: #8a5a00;
+  --color-cat-other-to: #0f2557;
+  --color-cat-other-ink: #1f4fa3;
+  --color-cat-gray-from: #5b6280;
+  --color-cat-gray-to: #404766;
   --color-neutral-status: #4d586b;
   --color-guide-gradient-from: #ffffff;
   --color-guide-gradient-to: #e6eefc;
@@ -147,6 +164,12 @@
 /* Dark theme (specs/008-user-settings): token values only, so no component carries its own dark styles. */
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --color-warning-surface: #3a2b05;
+  --color-success-surface: #0f2f1d;
+  --color-cat-community-ink: #7fd6a4;
+  --color-cat-leadership-ink: #c4b0ff;
+  --color-cat-academic-ink: #f0c36a;
+  --color-cat-other-ink: #bcd1ff;
   --background: #141b2d;
   --foreground: #e3e8f4;
 

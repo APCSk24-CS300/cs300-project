@@ -46,6 +46,7 @@ const BY_TYPE: Record<string, NotificationKind> = {
 	participation_verification_overdue: 'reminder',
 	activity_schedule_changed: 'update',
 	activity_changed: 'update',
+	activity_announcement: 'update',
 	activity_capacity_waitlisted: 'update',
 	request_submitted: 'update',
 	request_decision: 'update',

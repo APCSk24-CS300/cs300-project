@@ -5,14 +5,19 @@ import { useEffect, useMemo, useRef } from "react";
 import { addDays, buildMonthGrid, parseDayKey, sameMonth, startOfWeek, weekDays } from "../lib/dates";
 import { monthTitle, weekdayShort } from "../lib/format";
 import type { CalendarEvent } from "../lib/events";
+import { layoutWeekSpans } from "../lib/spans";
 import { DayCell } from "./DayCell";
+import { SpanBar } from "./SpanBar";
 
 interface MonthGridProps {
   /** Any day of the month to show. */
   monthOf: string;
   selected: string;
   today: string;
+  /** Events drawn as chips in their day. */
   eventsByDay: Map<string, CalendarEvent[]>;
+  /** Continuous multi-day events, drawn as bars across the days (wide screens only). */
+  spans?: CalendarEvent[];
   compact: boolean;
   limit: number;
   tag: string;
@@ -26,10 +31,11 @@ interface MonthGridProps {
  * The month as a grid (Monday first, 5 or 6 weeks). One day is in the Tab order; the arrow keys move
  * by a day or a week, Home and End go to the start and end of the week, Enter opens the day.
  */
-export function MonthGrid({ monthOf, selected, today, eventsByDay, compact, limit, tag, onSelect, onActivate, onOpenEvent }: MonthGridProps) {
+export function MonthGrid({ monthOf, selected, today, eventsByDay, spans = [], compact, limit, tag, onSelect, onActivate, onOpenEvent }: MonthGridProps) {
   const t = useTranslations("calendar");
   const { year, month } = parseDayKey(monthOf);
   const grid = useMemo(() => buildMonthGrid(year, month), [year, month]);
+  const weekSpans = useMemo(() => grid.map((week) => layoutWeekSpans(week.map((day) => day.key), spans)), [grid, spans]);
   const root = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
 
@@ -76,9 +82,21 @@ export function MonthGrid({ monthOf, selected, today, eventsByDay, compact, limi
           </div>
         ))}
       </div>
-      {grid.map((week) => (
-        <div key={week[0]!.key} role="row" className="grid grid-cols-7 [&>*:nth-child(7n)]:border-r-0">
-          {week.map((day) => (
+      {grid.map((week, row) => (
+        <div key={week[0]!.key} role="row" className="relative grid grid-cols-7 [&>[role=gridcell]:nth-child(7n)]:border-r-0">
+          {weekSpans[row]!.segments.length > 0 ? (
+            // Same seven columns as the row, right under the day numbers (cell padding 6 + number 28 + gap 4).
+            <div
+              role="presentation"
+              className="pointer-events-none absolute inset-x-0 top-[38px] z-10 grid"
+              style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gridAutoRows: "24px", rowGap: 3 }}
+            >
+              {weekSpans[row]!.segments.map((segment) => (
+                <SpanBar key={`${segment.event.id}-${segment.startCol}`} segment={segment} tag={tag} onOpen={onOpenEvent} />
+              ))}
+            </div>
+          ) : null}
+          {week.map((day, col) => (
             <DayCell
               key={day.key}
               dayKey={day.key}
@@ -90,6 +108,8 @@ export function MonthGrid({ monthOf, selected, today, eventsByDay, compact, limi
               compact={compact}
               limit={limit}
               tag={tag}
+              reserve={weekSpans[row]!.reserve}
+              spanCount={weekSpans[row]!.segments.filter((segment) => segment.startCol <= col + 1 && segment.endCol >= col + 1).length}
               onActivate={onActivate}
               onOpenEvent={onOpenEvent}
             />

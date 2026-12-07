@@ -20,7 +20,18 @@ export function StatusChip({ status, className }: { status: EventStatus; classNa
 export function useEventLabel() {
   const t = useTranslations("calendar");
   return (event: CalendarEvent) =>
-    t("event.label", { time: hhmm(event.start), title: event.title, status: t(STATUS_CONFIG[event.status].labelKey) });
+    t("event.label", { time: event.allDay ? t("event.allDay") : hhmm(event.start), title: event.title, status: t(STATUS_CONFIG[event.status].labelKey) }) +
+    (event.sessionCount && event.sessionCount > 1 ? `, ${t("event.session", { index: event.sessionIndex ?? 1, count: event.sessionCount })}` : "");
+}
+
+/** "2/4" for one session of an activity that has several separate ones. */
+export function SessionBadge({ event }: { event: CalendarEvent }) {
+  if (!event.sessionCount || event.sessionCount < 2) return null;
+  return (
+    <span aria-hidden="true" className="shrink-0 rounded-sm bg-black/10 px-1 text-[0.6875rem] font-semibold tabular-nums">
+      {event.sessionIndex}/{event.sessionCount}
+    </span>
+  );
 }
 
 /**
@@ -45,8 +56,9 @@ export function EventChip({ event, compact, onOpen }: { event: CalendarEvent; co
         STATUS_CONFIG[event.status].chip,
       )}
     >
-      <span className="shrink-0 font-semibold tabular-nums">{hhmm(event.start)}</span>
-      <span className="truncate">{event.title}</span>
+      {event.allDay ? null : <span className="shrink-0 font-semibold tabular-nums">{hhmm(event.start)}</span>}
+      <span className="min-w-0 flex-1 truncate">{event.title}</span>
+      <SessionBadge event={event} />
     </button>
   );
 }

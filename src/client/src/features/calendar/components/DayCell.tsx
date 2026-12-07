@@ -19,15 +19,19 @@ interface DayCellProps {
   /** How many events show before "+N more". */
   limit: number;
   tag: string;
+  /** Multi-day bars that cross this day (drawn by the week overlay, so only counted here). */
+  spanCount?: number;
+  /** Space kept free above the chips for the week's bars. */
+  reserve?: number;
   onActivate: (dayKey: string) => void;
   onOpenEvent: (event: CalendarEvent) => void;
 }
 
-export function DayCell({ dayKey, inMonth, isToday, isSelected, tabbable, events, compact, limit, tag, onActivate, onOpenEvent }: DayCellProps) {
+export function DayCell({ dayKey, inMonth, isToday, isSelected, tabbable, events, compact, limit, tag, spanCount = 0, reserve = 0, onActivate, onOpenEvent }: DayCellProps) {
   const t = useTranslations("calendar");
   const shown = events.slice(0, limit);
   const hidden = events.length - shown.length;
-  const label = `${t("grid.dayLabel", { date: longDay(dayKey, tag), count: events.length })}${isToday ? `, ${t("grid.today")}` : ""}`;
+  const label = `${t("grid.dayLabel", { date: longDay(dayKey, tag), count: events.length + spanCount })}${isToday ? `, ${t("grid.today")}` : ""}`;
   return (
     <div
       role="gridcell"
@@ -58,7 +62,7 @@ export function DayCell({ dayKey, inMonth, isToday, isSelected, tabbable, events
       >
         {dayNumber(dayKey)}
       </span>
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1" style={reserve > 0 ? { paddingTop: reserve } : undefined}>
         {shown.map((event) => (
           <EventChip key={event.id} event={event} compact={compact} onOpen={onOpenEvent} />
         ))}

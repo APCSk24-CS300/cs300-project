@@ -9,7 +9,7 @@ import { INTL_TAG, parseLocale } from "@/i18n/config";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useCalendarUrlState, useMediaQuery, type CalendarView } from "../hooks";
 import { addDays, addMonths, dayKeyOf, monthStart, parseDayKey, sameMonth, visibleRange, weekDays } from "../lib/dates";
-import { countByStatus, groupEventsByDay, upNext, type CalendarEvent } from "../lib/events";
+import { countByStatus, groupEventsByDay, isSpan, upNext, type CalendarEvent } from "../lib/events";
 import { monthTitle } from "../lib/format";
 import { loadCalendarEvents, type LoadedCalendar } from "../lib/load-events";
 import { AgendaList, DayAgenda } from "./DayAgenda";
@@ -65,6 +65,9 @@ export function CalendarPage({ load = loadCalendarEvents }: { load?: () => Promi
   const all = useMemo(() => resource.data?.events ?? [], [resource.data]);
   const shown = useMemo(() => all.filter((event) => url.show.has(event.status)), [all, url.show]);
   const eventsByDay = useMemo(() => groupEventsByDay(shown), [shown]);
+  // On wide screens a continuous multi-day event is one bar across the month, not a chip in every day.
+  const spans = useMemo(() => (large ? shown.filter(isSpan) : []), [large, shown]);
+  const chipsByDay = useMemo(() => (large ? groupEventsByDay(shown.filter((event) => !isSpan(event))) : eventsByDay), [large, shown, eventsByDay]);
 
   const { year, month } = parseDayKey(selected);
   const range = visibleRange(year, month);
@@ -116,7 +119,8 @@ export function CalendarPage({ load = loadCalendarEvents }: { load?: () => Promi
               monthOf={selected}
               selected={selected}
               today={today}
-              eventsByDay={eventsByDay}
+              eventsByDay={chipsByDay}
+              spans={spans}
               compact={!large}
               limit={large ? 2 : 3}
               tag={tag}

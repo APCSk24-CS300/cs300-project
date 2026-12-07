@@ -2414,7 +2414,12 @@
     "event": {
       "label": "{time}, {title}, {status}",
       "open": "Mở {title}",
-      "waitlisted": "Trong danh sách chờ"
+      "waitlisted": "Trong danh sách chờ",
+      "spanLabel": "{title}, từ {from} đến {to}, {status}",
+      "session": "Buổi {index} trên {count}",
+      "allDay": "Cả ngày",
+      "continuesBefore": "Tiếp tục từ tuần trước",
+      "continuesAfter": "Tiếp tục sang tuần sau"
     },
     "details": {
       "label": "Chi tiết hoạt động",

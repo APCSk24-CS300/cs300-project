@@ -12,7 +12,7 @@ const now = new Date("2026-12-07T03:00:00.000Z");
 function event(id: string, start: string, status: CalendarEvent["status"], extra: Partial<CalendarEvent> = {}): CalendarEvent {
   const from = new Date(start);
   return {
-    id, activityId: id, title: `Activity ${id}`, start: from, end: new Date(from.getTime() + 60 * 60 * 1000),
+    id, activityId: id, title: `Activity ${id}`, start: from, end: new Date(from.getTime() + 60 * 60 * 1000), allDay: false,
     location: "Room 101", category: null, status, placesLeft: null, waitlisted: false, registrationUrl: `/student/activities/${id}`, ...extra,
   };
 }
@@ -173,5 +173,36 @@ describe("CalendarPage on a phone", () => {
     render(<CalendarPage load={load} />);
     await user.click(await screen.findByRole("button", { name: "09:00, Nghiên cứu khoa học, Registered" }));
     expect(await screen.findByRole("dialog", { name: "Nghiên cứu khoa học" })).toBeInTheDocument();
+  });
+});
+
+describe("multi-day events and sessions in the month grid", () => {
+  const stay = event("camp", "2026-12-09T17:00:00.000Z", "registered", { title: "Summer camp", end: new Date("2026-12-12T16:59:00.000Z"), allDay: true });
+  const sessions = [1, 2].map((n) => event(`s${n}`, `2026-12-${n === 1 ? "08" : "15"}T02:00:00.000Z`, "registered", { title: "Workshop", sessionIndex: n, sessionCount: 2 }));
+  const loadMore = () => Promise.resolve<LoadedCalendar>({ events: [stay, ...sessions], now });
+
+  beforeEach(() => {
+    setMockRoute("/student/calendar");
+    mockViewport(() => true);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("draws a continuous event as one bar across its days, not a chip in each", async () => {
+    render(<CalendarPage load={loadMore} />);
+    const grid = await screen.findByRole("grid");
+    const bars = within(grid).getAllByRole("button", { name: /^Summer camp, Thursday 10 December to Saturday 12 December, Registered$/ });
+    expect(bars).toHaveLength(1);
+    expect(bars[0]).toHaveStyle({ gridColumn: "4 / 7" });
+    expect(within(grid).getByRole("gridcell", { name: /Friday 11 December, 1 activity/ })).toBeInTheDocument();
+  });
+
+  it("keeps separate sessions as their own chips with an n/N badge", async () => {
+    render(<CalendarPage load={loadMore} />);
+    const grid = await screen.findByRole("grid");
+    const chips = within(grid).getAllByRole("button", { name: /^09:00, Workshop, Registered, Session \d of 2$/ });
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveTextContent("1/2");
+    expect(chips[1]).toHaveTextContent("2/2");
+    expect(within(grid).queryAllByRole("button", { name: /Workshop, .* to / })).toHaveLength(0);
   });
 });

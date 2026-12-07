@@ -9,7 +9,7 @@ import type { NotificationItem } from './types';
 
 const POLL_MS = 60_000;
 const LATEST = 20;
-const TOAST_KINDS = new Set(['confirmed', 'cancelled', 'reminder']);
+const TOAST_KINDS = new Set(['confirmed', 'cancelled', 'reminder', 'update']);
 
 export interface NotificationsContextValue {
 	/** False for roles without notifications: nothing is polled, and the bell and badges stay hidden. */

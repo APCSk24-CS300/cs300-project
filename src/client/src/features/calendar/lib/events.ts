@@ -1,6 +1,6 @@
 import type { DiscoverySummary } from "@/features/activity-discovery/types";
 import type { CalendarEntry } from "../types";
-import { dayKeyOf, daysBetween } from "./dates";
+import { dayKeyOf, daysBetween, hhmm } from "./dates";
 import { deriveEventStatus, STATUS_CONFIG, type EventStatus } from "./event-status";
 
 export interface CalendarEvent {
@@ -9,6 +9,11 @@ export interface CalendarEvent {
   title: string;
   start: Date;
   end: Date;
+  /** Runs from midnight to midnight (or 23:59): shown without a time. */
+  allDay: boolean;
+  /** Which session this is, for an activity with several separate sessions ("2/4"). Absent otherwise. */
+  sessionIndex?: number;
+  sessionCount?: number;
   location: string | null;
   category: string | null;
   status: EventStatus;
@@ -17,6 +22,26 @@ export interface CalendarEvent {
   /** A waiting-list registration is "registered" here; this tells the details which one it is. */
   waitlisted: boolean;
   registrationUrl: string;
+}
+
+/** From local midnight to the next midnight (or 23:59), so there is no time of day to show. */
+export function isAllDay(start: Date, end: Date): boolean {
+  return hhmm(start) === "00:00" && (hhmm(end) === "00:00" || hhmm(end) === "23:59") && end.getTime() > start.getTime();
+}
+
+/** The last day an event touches: an end exactly at midnight belongs to the day before. */
+export function lastDayOf(event: Pick<CalendarEvent, "start" | "end">): string {
+  return dayKeyOf(new Date(Math.max(event.start.getTime(), event.end.getTime() - 1)));
+}
+
+export const isMultiSession = (event: Pick<CalendarEvent, "sessionCount">) => (event.sessionCount ?? 0) > 1;
+
+/**
+ * A continuous event over several days (one date range) is drawn as a bar across the days. The
+ * separate sessions of an activity are never joined: each one stays a chip on its own day.
+ */
+export function isSpan(event: CalendarEvent): boolean {
+  return !isMultiSession(event) && dayKeyOf(event.start) !== lastDayOf(event);
 }
 
 export const activityUrl = (activityId: string) => `/student/activities/${encodeURIComponent(activityId)}`;
@@ -48,9 +73,11 @@ export function eventsFromEntries(entries: CalendarEntry[], now: Date): Calendar
     events.push({
       id: entry.id,
       activityId: entry.activityId,
-      title: sessions.length > 1 && number > 0 ? `${entry.activityTitle} (Session ${number})` : entry.activityTitle,
+      title: entry.activityTitle,
       start: entry.startsAt,
       end: entry.endsAt,
+      allDay: isAllDay(entry.startsAt, entry.endsAt),
+      ...(sessions.length > 1 && number > 0 ? { sessionIndex: number, sessionCount: sessions.length } : {}),
       location: entry.location,
       category: null,
       status,
@@ -83,6 +110,7 @@ export function eventsFromOpenActivities(activities: DiscoverySummary[], now: Da
       title: activity.title,
       start,
       end,
+      allDay: isAllDay(start, end),
       location: activity.location,
       category: activity.category || null,
       status,
@@ -102,8 +130,7 @@ export function groupEventsByDay(events: CalendarEvent[]): Map<string, CalendarE
   const days = new Map<string, CalendarEvent[]>();
   for (const event of [...events].sort(byTime)) {
     const first = dayKeyOf(event.start);
-    // An end exactly at midnight belongs to the day before.
-    const last = dayKeyOf(new Date(Math.max(event.start.getTime(), event.end.getTime() - 1)));
+    const last = lastDayOf(event);
     const span = Math.min(daysBetween(first, last), 31);
     for (let offset = 0; offset <= span; offset += 1) {
       const key = offset === 0 ? first : dayKeyOf(new Date(event.start.getTime() + offset * 86_400_000));

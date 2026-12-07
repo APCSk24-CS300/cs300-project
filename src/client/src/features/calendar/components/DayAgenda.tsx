@@ -26,7 +26,8 @@ export function EventCard({ event, onOpen }: { event: CalendarEvent; onOpen: (ev
           {event.title}
         </button>
         <p className="text-sm text-text-muted">
-          <span className="tabular-nums">{hhmm(event.start)}–{hhmm(event.end)}</span>
+          <span className="tabular-nums">{event.allDay ? t("event.allDay") : `${hhmm(event.start)}–${hhmm(event.end)}`}</span>
+          {event.sessionCount && event.sessionCount > 1 ? ` · ${t("event.session", { index: event.sessionIndex ?? 1, count: event.sessionCount })}` : ""}
           {event.location ? ` · ${event.location}` : ""}
         </p>
         <StatusChip status={event.status} />

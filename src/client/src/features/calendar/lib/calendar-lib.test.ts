@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { CalendarEntry } from "../types";
 import { addDays, addMonths, buildMonthGrid, dayKeyOf, hhmm, isDayKey, startOfWeek, visibleRange } from "./dates";
 import { deriveEventStatus } from "./event-status";
-import { countByStatus, eventsFromEntries, groupEventsByDay, upNext, type CalendarEvent } from "./events";
+import { countByStatus, eventsFromEntries, groupEventsByDay, isAllDay, isSpan, upNext, type CalendarEvent } from "./events";
 import { generateIcs } from "./ics";
+import { layoutWeekSpans } from "./spans";
 
 const now = new Date("2026-12-07T03:00:00.000Z"); // 10:00 in Ho Chi Minh City
 
@@ -103,7 +104,9 @@ describe("eventsFromEntries", () => {
       entry("a", "A1", "2026-12-10T03:00:00.000Z", "2026-12-10T04:00:00.000Z"),
       entry("c", "A2", "2026-12-11T03:00:00.000Z", "2026-12-11T04:00:00.000Z", "Followed"),
     ], now);
-    expect(events.map((event) => event.title)).toEqual(["Activity A1 (Session 2)", "Activity A1 (Session 1)", "Activity A2"]);
+    expect(events.map((event) => event.title)).toEqual(["Activity A1", "Activity A1", "Activity A2"]);
+    expect(events.map((event) => event.sessionIndex)).toEqual([2, 1, undefined]);
+    expect(events.map((event) => event.sessionCount)).toEqual([2, 2, undefined]);
     expect(events.map((event) => event.status)).toEqual(["registered", "registered", "following"]);
   });
 
@@ -118,7 +121,7 @@ describe("eventsFromEntries", () => {
 });
 
 function event(id: string, start: string, end: string, status: CalendarEvent["status"] = "registered"): CalendarEvent {
-  return { id, activityId: id, title: id, start: new Date(start), end: new Date(end), location: null, category: null, status, placesLeft: null, waitlisted: false, registrationUrl: `/student/activities/${id}` };
+  return { id, activityId: id, title: id, start: new Date(start), end: new Date(end), allDay: false, location: null, category: null, status, placesLeft: null, waitlisted: false, registrationUrl: `/student/activities/${id}` };
 }
 
 describe("groupEventsByDay", () => {
@@ -194,5 +197,48 @@ describe("generateIcs", () => {
     const empty = generateIcs([], { now });
     expect(empty).not.toContain("BEGIN:VEVENT");
     expect(empty).toContain("END:VCALENDAR");
+  });
+});
+
+describe("multi-day events and sessions", () => {
+  // Week of Monday 7 to Sunday 13 December 2026.
+  const week = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"];
+  const span = (id: string, from: string, to: string) => event(id, `${from}T01:00:00.000Z`, `${to}T10:00:00.000Z`);
+
+  it("is a span only for one continuous multi-day event, never for separate sessions", () => {
+    expect(isSpan(span("a", "2026-12-10", "2026-12-12"))).toBe(true);
+    expect(isSpan(event("one", "2026-12-10T01:00:00.000Z", "2026-12-10T03:00:00.000Z"))).toBe(false);
+    expect(isSpan({ ...span("s", "2026-12-10", "2026-12-12"), sessionIndex: 1, sessionCount: 3 })).toBe(false);
+    // ends at midnight: still one day
+    expect(isSpan(event("edge", "2026-12-10T10:00:00.000Z", "2026-12-10T17:00:00.000Z"))).toBe(false);
+  });
+
+  it("finds an all-day event", () => {
+    expect(isAllDay(new Date("2026-12-09T17:00:00.000Z"), new Date("2026-12-10T16:59:00.000Z"))).toBe(true);
+    expect(isAllDay(new Date("2026-12-10T02:00:00.000Z"), new Date("2026-12-10T03:00:00.000Z"))).toBe(false);
+  });
+
+  it("cuts a span at the week edges with its continuation flags", () => {
+    const monday = layoutWeekSpans(week, [span("a", "2026-12-04", "2026-12-09")]); // Fri 4 to Wed 9
+    expect(monday.segments[0]).toMatchObject({ startCol: 1, endCol: 3, continuesBefore: true, continuesAfter: false, lane: 1 });
+    const next = layoutWeekSpans(week, [span("b", "2026-12-12", "2026-12-16")]); // Sat 12 to Wed 16
+    expect(next.segments[0]).toMatchObject({ startCol: 6, endCol: 7, continuesBefore: false, continuesAfter: true });
+    expect(layoutWeekSpans(week, [span("c", "2026-12-20", "2026-12-22")]).segments).toHaveLength(0);
+  });
+
+  it("stacks overlapping bars in lanes, longer first, and reuses a lane once it is free", () => {
+    const result = layoutWeekSpans(week, [
+      span("short", "2026-12-07", "2026-12-08"),
+      span("long", "2026-12-07", "2026-12-11"),
+      span("after", "2026-12-10", "2026-12-12"),
+      span("mid", "2026-12-09", "2026-12-10"),
+    ]);
+    const lane = (id: string) => result.segments.find((s) => s.event.id === id)!.lane;
+    expect(lane("long")).toBe(1);
+    expect(lane("short")).toBe(2);
+    expect(lane("mid")).toBe(2); // Wed to Thu: lane 2 ended Tue
+    expect(lane("after")).toBe(3); // Thu to Sat: lane 1 runs to Fri, lane 2 to Thu
+    expect(result.lanes).toBe(3);
+    expect(result.reserve).toBe(3 * 27);
   });
 });

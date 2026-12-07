@@ -2414,7 +2414,12 @@
     "event": {
       "label": "{time}, {title}, {status}",
       "open": "Open {title}",
-      "waitlisted": "On the waiting list"
+      "waitlisted": "On the waiting list",
+      "spanLabel": "{title}, {from} to {to}, {status}",
+      "session": "Session {index} of {count}",
+      "allDay": "All day",
+      "continuesBefore": "Continues from the previous week",
+      "continuesAfter": "Continues into the next week"
     },
     "details": {
       "label": "Activity details",

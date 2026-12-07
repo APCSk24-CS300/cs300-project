@@ -73,9 +73,10 @@ export function generateIcs(events: CalendarEvent[], { origin = "", now = new Da
       "BEGIN:VEVENT",
       `UID:${event.id}@myhcmus`,
       `DTSTAMP:${utcStamp(now)}`,
-      `DTSTART;TZID=${TZ}:${localStamp(event.start)}`,
-      `DTEND;TZID=${TZ}:${localStamp(end)}`,
-      `SUMMARY:${escapeText(event.title)}`,
+      ...(event.allDay
+        ? [`DTSTART;VALUE=DATE:${localStamp(event.start).slice(0, 8)}`, `DTEND;VALUE=DATE:${localStamp(new Date(Math.max(end.getTime() - 1, event.start.getTime()) + 86_400_000)).slice(0, 8)}`]
+        : [`DTSTART;TZID=${TZ}:${localStamp(event.start)}`, `DTEND;TZID=${TZ}:${localStamp(end)}`]),
+      `SUMMARY:${escapeText(event.sessionCount && event.sessionCount > 1 ? `${event.title} (${event.sessionIndex}/${event.sessionCount})` : event.title)}`,
     );
     if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`);
     lines.push(`URL:${origin}${event.registrationUrl}`, "END:VEVENT");

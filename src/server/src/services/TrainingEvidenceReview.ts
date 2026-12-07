@@ -9,6 +9,7 @@ import { Function7Error, requireActor } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, trainingEvidenceFacultyMemberships } from './TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput, type PolicyEntry } from './TrainingPolicyEvaluator.ts';
+import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import type { PolicyInterpretation, Rule } from './TrainingPolicyInterpretation.ts';
 import { parseUpload } from './import/parsers.ts';
 
@@ -223,7 +224,11 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 		}
 	}
 
-	return { rows,fence:auth.fence,payload:{ inputs,items } satisfies Draft };
+	const conflicts = await findEvidenceOccurrenceConflicts(db,policy,scope,rows,false);
+	for (const item of items) if (conflicts.has(item.rowId)) {
+		issueItem(item,'conflict','CONFLICTING_EVIDENCE','Repair or exclude overlapping occurrence claims');
+	}
+	return { rows:rows.filter(row => !conflicts.has(row.rowId)),fence:auth.fence,payload:{ inputs,items } satisfies Draft };
 }
 
 export class TrainingEvidenceReviewService {

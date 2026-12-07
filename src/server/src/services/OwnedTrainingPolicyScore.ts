@@ -7,6 +7,7 @@ import {
 import { function7StudentIdentity, missing } from './Function7Access.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
+import { policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
 
 type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null };
 type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
@@ -88,9 +89,17 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			...effect.adjustments.map(adjustment => adjustment.id && 'adjustment:' + adjustment.id)]
 			.filter((key): key is string => !!key)
 			.map(key => ({ id:String(index),key,semesterId:externalRelevant(effect) ? semesterId : effect.input.semesterId }))),semesterId);
-	const localDuplicates = conflictIds(snapshot.evidence.filter(row => row.occurrenceRef && row.status === 'confirmed').map(row => ({
-		id:row.recordId,key:JSON.stringify([row.activityId,row.group,row.occurrenceRef]),semesterId:row.semesterId,
-	})),semesterId);
+	const occurrences = new Map<string, typeof snapshot.evidence[number][]>();
+	for (const row of snapshot.evidence) {
+		const ref = row.occurrenceRef ?? row.activityId;
+		if (!ref || row.status !== 'confirmed' || !row.ruleKey) continue;
+		const key = policyOccurrenceKey(row.studentId, ref);
+		const claims = occurrences.get(key) ?? [];
+		claims.push(row);
+		occurrences.set(key, claims);
+	}
+	const localDuplicates = new Set([...occurrences.values()].flatMap(claims =>
+		claims.some(row => row.semesterId === semesterId) && spansScoringSemesters(claims) ? claims.map(row => row.recordId) : []));
 	if (legacyDuplicates.size || externalDuplicates.size || localDuplicates.size) add('integrity_exception','conflicting_entitlement');
 	const linked = new Set<string>();
 	const claimed = new Set<string>();

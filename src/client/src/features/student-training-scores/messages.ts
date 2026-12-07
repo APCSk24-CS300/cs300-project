@@ -108,7 +108,7 @@ export const policyScoreMessages = {
     grades:{ excellent:"Excellent",good:"Good",fairly_good:"Fairly good",average:"Average",weak:"Weak",poor:"Poor" },
     sources:{ base_award:"Activity base award",additional_award:"Additional award",non_activity:"Non-activity evidence",
       approved_appeal:"Approved appeal",approved_recognition:"Approved recognition" },
-    effects:{ included:"Included",excluded:"Excluded",confirmed_zero:"Confirmed zero",unknown:"Assessment missing or unknown",
+    effects:{ included:"Included",excluded:"Excluded",confirmed_zero:"Confirmed zero",unknown:"Assessment recorded as unknown",
       revoked:"Revoked",requires_review:"Requires review" },
     reasons:{ orientation_override:"Mandatory orientation sets this category to zero.",orientation_unknown:"Orientation assessment is unknown.",
       rule_limit:"The rule limit applies to the group of contributions.",category_limit:"The category maximum applies.",

@@ -9,6 +9,7 @@ import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepo
 import { Function7Error, missing } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
+import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
 
 export interface RuleEvidenceWrite {
@@ -221,6 +222,9 @@ export class TrainingEvidenceLifecycle {
 			const receipt: EvidenceReceipt = { reviewId: review.reviewId, rows: [] };
 			const prepared = selected.map(item => prepare(policy, item.row, review.scope))
 				.sort((a, b) => identity(a.row) < identity(b.row) ? -1 : identity(a.row) > identity(b.row) ? 1 : 0);
+			if ((await findEvidenceOccurrenceConflicts(db, policy, review.scope, prepared.map(item => item.row), true)).size) {
+				return conflict('An occurrence conflicts with existing or selected evidence. Re-review the entitlement');
+			}
 			for (const item of prepared) {
 				receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
 			}

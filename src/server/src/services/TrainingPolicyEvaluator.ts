@@ -1,4 +1,5 @@
 import { categoryCaps, distinctEntitlementRevision, type PolicyInterpretation, type Rule } from './TrainingPolicyInterpretation.ts';
+import { conflictsOnPolicyOccurrence } from './TrainingPolicyOccurrence.ts';
 
 export type PolicyEntry =
 	| { kind: 'rule'; ruleKey: string; points?: number }
@@ -215,14 +216,10 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 		effect.value.rule?.scope === 'occurrence' && effect.source.occurrenceRef && effect.points !== null),
 		effect => effect.source.occurrenceRef!);
 	for (const group of byOccurrence.values()) {
-		const sections = new Set(group.map(effect => effect.value.rule?.section));
-		const keys = new Set(group.map(effect => effect.value.rule?.key));
-		const trustedDistinct = group.every(effect => effect.source.entitlementRef) &&
-			new Set(group.map(effect => effect.source.entitlementRef)).size === group.length;
-		const ambiguous = sections.size > 1 && !(distinctEntitlements && trustedDistinct) ||
-			!distinctEntitlements && ['4.2', '4.3', '1.3.2', '3.1'].some(section =>
-				group.filter(effect => effect.value.rule?.section === section).length > 1);
-		if (ambiguous || keys.size !== group.length) {
+		if (conflictsOnPolicyOccurrence(group.map(effect => ({
+			semesterId: effect.source.semesterId, group: effect.value.group, ruleKey: effect.value.rule!.key,
+			section: effect.value.rule!.section, entitlementRef: effect.source.entitlementRef,
+		})), input.policy?.revision)) {
 			issues.push({ status: 'integrity_exception', reason: 'occurrence_overlap_requires_review', id: group[0].source.id });
 			group.forEach(effect => excluded.add(effect.source.id));
 		}

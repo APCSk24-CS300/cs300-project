@@ -10,6 +10,8 @@ import config from '../../src/config/config.ts';
 import { createStudentTrainingPolicyScoreRoute } from '../../src/routes/StudentTrainingPolicyScoreRoute.ts';
 import { createRequireAdminAccess } from '../../src/middleware/RequireAdminAccess.ts';
 import { AdminAccessRepository } from '../../src/repositories/AdminAccessRepository.ts';
+import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
+import { TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
 import { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import { policyKey, interpretationRevision, distinctEntitlementRevision } from '../../src/services/TrainingPolicyInterpretation.ts';
 import { assertMatchesContract } from '../helpers/openapiContract.ts';
@@ -188,4 +190,67 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 		}
 	});
 
+	await t.test('O01-O04 F2 and G agree on stable groups, overlaps, and concurrent cross-rule confirmation',async()=>{
+		await pool.query(`
+			INSERT INTO "Permission" (permission_id,code,description) VALUES (54,'score.submit','Submit scores')
+				ON CONFLICT (code) DO NOTHING;
+			INSERT INTO "RoleAllowedPermission" (role_id,permission_code) VALUES (41,'score.submit') ON CONFLICT DO NOTHING;
+			INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+				SELECT 'owner',permission_id,'owner' FROM "Permission" WHERE code='score.submit';
+		`);
+		const reviews=new TrainingEvidenceReviewService(pool,{
+			faculty:controlledTrainingEvidenceFaculty(()=>({
+				assigned:true,revision:'alignment',currentSemesterId:'1',historicalFaculty:new Map([['other','A']]),
+			})),
+			insertRuleEvidence:async(db,input)=>{
+				const { rows }=await db.query(`INSERT INTO "TrainingPolicyEvidence"
+					(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,reviewed_points,status,verified_by_user_id,verified_at)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,'verified',$8,now()) RETURNING evidence_id::text AS id`,
+				[input.studentId,input.scope.semesterId,input.policyKey,input.ruleKey,input.occurrenceKey,input.submissionRef,input.points,input.actor]);
+				return rows[0].id;
+			},
+		});
+		const actor='owner';
+		const first={ kind:'faculty' as const,facultyId:'A',semesterId:'1' };
+		const draft=(rows:unknown[],semesterId='1')=>reviews.create(actor,{...first,semesterId},rows);
+		const confirm=(preview:Awaited<ReturnType<typeof draft>>,ids=['1'])=>
+			reviews.confirm(actor,preview.previewId,preview.revision,randomUUID(),ids,true);
+		const row=(ruleKey:string,occurrenceRef:string,groupKey=ruleKey)=>({
+			studentNumber:'other',groupKey,occurrenceRef,action:'record',value:{kind:'rule',ruleKey},
+		});
+		for (const [occurrence,a,b] of [
+			['O01','4.2.volunteer','4.2.organizer'],['O02','4.3.community','4.3.recognition'],
+		]) {
+			const preview=await draft([row(a,occurrence),row(b,occurrence)]);
+			assert.deepEqual(preview.items.map(item=>item.disposition),['ready','ready']);
+			assert.equal((await confirm(preview,['1','2'])).items.length,2);
+		}
+		const role=row('1.3.2.organizer','O03','1.3.2.organizing-role');
+		const start=(await confirm(await draft([role,row('1.3.2.participation','O03','1.3.2.contestant')]),['1','2'])).items
+			.find(item=>item.record.groupKey===role.groupKey)!.record;
+		const correction={ ...row('1.3.2.collaborator','O03',role.groupKey),action:'correct',recordId:start.recordId,
+			expectedRevision:start.revision,reason:'Verified organizing role' };
+		const revised=(await confirm(await draft([correction]))).items[0].record;
+		assert.equal(revised.recordId,start.recordId);
+		assert.equal(revised.revision,2);
+		await confirm(await draft([{ studentNumber:'other',groupKey:'orientation',action:'record',value:{kind:'status',status:'completed'} }]));
+		assert.equal((await get(summary+'?semesterId=1',200,'other')).total,27);
+		const beforeRace=await Promise.all([draft([row('4.2.volunteer','O04')]),draft([row('4.4.community','O04')])]);
+		assert(beforeRace.every(review=>review.items[0].disposition==='ready'));
+		const race=await Promise.allSettled(beforeRace.map(review=>confirm(review)));
+		assert.equal(race.filter(result=>result.status==='fulfilled').length,1);
+		const winner=race.find(result=>result.status==='fulfilled')!.value.items[0].record;
+		assert.match(String(race.find(result=>result.status==='rejected')?.reason),/occurrence conflicts/i);
+		const alternate=row(winner.groupKey==='4.2.volunteer'?'4.4.community':'4.2.volunteer','O04');
+		assert.equal((await draft([alternate])).items[0].disposition,'conflict');
+		assert.equal((await draft([alternate],'2')).items[0].disposition,'conflict');
+		const resolution=await draft([{ ...row(winner.groupKey,'O04'),action:'revoke',value:undefined,
+			recordId:winner.recordId,expectedRevision:winner.revision,reason:'Select the applicable rule' },alternate]);
+		assert.deepEqual(resolution.items.map(item=>item.disposition),['ready','ready']);
+		await assert.rejects(confirm(resolution,['2']),/occurrence conflicts/i);
+		assert.equal((await confirm(resolution,['1','2'])).items.length,2);
+		const violation=await draft([row('2.1.reprimand','one-violation'),row('2.1.warning','one-violation')]);
+		assert.deepEqual(violation.items.map(item=>item.disposition),['conflict','conflict']);
+		assert.equal((await get(summary+'?semesterId=1',200,'other')).total,32);
+	});
 });

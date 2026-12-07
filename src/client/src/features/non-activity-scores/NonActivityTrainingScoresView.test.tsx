@@ -144,3 +144,19 @@ it("L05 revokes an existing occurrence with a reason and explicit acknowledgemen
   click(en.confirm,dialog);
   expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.revoked)).toBeVisible();
 });
+
+it("O04 mock review and confirmation reject a reused occurrence under another fixture rule",async()=>{
+  token();
+  const scope={ kind:"non_activity",facultyId:"120",semesterId:"20261" } as const;
+  const ref="overlap-ui-"+crypto.randomUUID();
+  const input=(ruleKey:string)=>({ studentNumber:"23127001",groupKey:ruleKey,occurrenceRef:ref,
+    action:"record" as const,value:{ kind:"rule" as const,ruleKey } });
+  const first=await api.create({ scope,rows:[input("4.1.blood")] });
+  const competing=await api.create({ scope,rows:[input("1.1.violation")] });
+  expect(competing.data.items[0].disposition).toBe("ready");
+  await api.confirm(first.data.previewId,first.etag,crypto.randomUUID(),{ confirmedRowIds:["1"] });
+  await expect(api.confirm(competing.data.previewId,competing.etag,crypto.randomUUID(),
+    { confirmedRowIds:["1"] })).rejects.toMatchObject({ status:409 });
+  const refreshed=await api.create({ scope,rows:[input("1.1.violation")] });
+  expect(refreshed.data.items[0].disposition).toBe("conflict");
+});

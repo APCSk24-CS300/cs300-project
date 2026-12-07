@@ -95,6 +95,18 @@ function effect(input:EvidenceInput,group:EvidenceGroup):{ value?:EvidenceInput[
   }
 }
 
+// The mock's repeatable rules belong to distinct sections. It has no trusted cross-section identity provider.
+function occurrenceConflicts(scope: Scope, rows: readonly Row[]) {
+  const inputs=rows.flatMap(row=>row.input?.occurrenceRef?[row.input]:[]);
+  const changed=new Set(inputs.map(input=>key(scope,input)));
+  const candidates=inputs.filter(input=>input.action!=="revoke");
+  const same=(a:EvidenceInput,b:Pick<EvidenceInput,"studentNumber"|"occurrenceRef">)=>a.studentNumber===b.studentNumber&&
+    a.occurrenceRef===b.occurrenceRef;
+  return new Set(candidates.filter(candidate=>candidates.some(other=>other!==candidate&&same(candidate,other))||
+    [...records].some(([identity,record])=>!changed.has(identity)&&record.state==="confirmed"&&
+      same(candidate,{ studentNumber:record.studentNumber,occurrenceRef:record.occurrenceRef??undefined }))));
+}
+
 export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:string,student:string,faculty:string)=>boolean) {
   function refresh(draft:Draft) {
     const scope=draft.view.scope as Scope;
@@ -133,6 +145,10 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
         rows[0].inputRows=rows.flatMap(row=>row.inputRows);
         for (const row of rows.slice(1)) { row.disposition="duplicate";row.issues=[{ code:"DUPLICATE_EVIDENCE",message:"Duplicate input" }]; }
       }
+    }
+    const conflicts=occurrenceConflicts(scope,draft.view.items.filter(row=>["ready","unchanged"].includes(row.disposition)));
+    for (const row of draft.view.items) if (row.input && conflicts.has(row.input)) {
+      row.disposition="conflict";row.issues=[{code:"CONFLICTING_EVIDENCE",message:"Overlapping occurrence claims"}];
     }
   }
   const authorize=(actor:string,scope:Scope)=>scope.kind!=="non_activity" ? problem(503,"EVIDENCE_SCOPE_UNAVAILABLE")
@@ -226,7 +242,8 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       if (mismatch||draft.view.status!=="open") return mismatch??problem(409,"EVIDENCE_CONFLICT");
       if (selected.length!==body.confirmedRowIds.length||selected.some(row=>!["ready","unchanged"].includes(row.disposition)||
         row.input?.action!=="record"&&!body.acknowledgeCorrectionsAndRevocations)) return problem(422,"INVALID_EVIDENCE_REVIEW");
-      if (selected.some(row=>records.get(key(scope,row.input!))?.revision!==row.before?.revision)) return problem(409,"EVIDENCE_CONFLICT");
+      if (occurrenceConflicts(scope,selected).size ||
+        selected.some(row=>records.get(key(scope,row.input!))?.revision!==row.before?.revision)) return problem(409,"EVIDENCE_CONFLICT");
       const items:EvidenceReceipt["items"]=selected.map(row=>{
         const input=row.input!, previous=row.before;
         if (row.disposition==="unchanged"&&previous) return { rowId:row.rowId,disposition:"unchanged",record:previous };

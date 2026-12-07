@@ -103,3 +103,51 @@ test('U07 cross-term conflicts are detected before the selected-semester read',(
 		approved:{ effects:[approval,recognized],orientation:'not_applicable' },
 	})).summary.status,'integrity_exception');
 });
+
+
+test('O04 treats one violation as one entitlement without reinterpreting an older semester',()=>{
+	const inputs=[entry('reprimand','2.1.reprimand'),entry('warning','2.1.warning')];
+	const request={studentId:'S',semesterId:'1',orientation:'not_applicable' as const,classification:context,contributions:inputs};
+	assert.equal(evaluateTrainingPolicy({...request,policy:oldPolicy}).categories[1].raw,'-20');
+	assert.equal(evaluateTrainingPolicy({...request,policy}).status,'integrity_exception');
+	assert.equal(evaluateTrainingPolicy({...request,policy,
+		contributions:[inputs[0],{...inputs[1],occurrenceRef:'other-violation'}]}).categories[1].raw,'-20');
+});
+
+test('O04 detects local occurrence collisions even when the recorded rule group changed across semesters',()=>{
+	const base={
+		recordId:'one',studentId:'S',semesterId:'1',activityId:null,policyKey,interpretationRevision:revision,
+		group:'4.2.volunteer',occurrenceRef:'same-event',ruleKey:'4.2.volunteer',revision:1,status:'confirmed' as const,
+		entry:{kind:'rule' as const,ruleKey:'4.2.volunteer'},points:5,evidenceId:'1',
+	};
+	const result=evaluateOwnedTrainingPolicy('S','1',snapshot({ awards:[],approved:{ effects:[],orientation:'not_applicable' },
+		evidence:[base,{ ...base,recordId:'two',semesterId:'2',group:'4.4.community',ruleKey:'4.4.community',
+			entry:{kind:'rule',ruleKey:'4.4.community'},evidenceId:'2' }],
+	}));
+	assert.equal(result.summary.total,null);
+	assert.equal(result.summary.status,'integrity_exception');
+	assert(result.summary.reasonCodes.includes('conflicting_entitlement'));
+});
+
+test('confirmed zero, missing records, unknown, unavailable, integrity and classification states remain distinct',()=>{
+	const base=snapshot({awards:[],approved:{effects:[],orientation:'not_applicable'}});
+	const gpa={
+		recordId:'gpa',studentId:'S',semesterId:'1',activityId:null,policyKey,interpretationRevision:revision,
+		group:'gpa',occurrenceRef:null,ruleKey:null,revision:1,status:'confirmed' as const,
+		entry:{kind:'points' as const,group:'gpa',points:0},points:0,evidenceId:null,
+	};
+	const run=(overrides:Partial<OwnedTrainingPolicySnapshot>={})=>evaluateOwnedTrainingPolicy('S','1',{...base,...overrides});
+	const zero=run({evidence:[gpa]});
+	assert.deepEqual([zero.summary.status,zero.summary.total,zero.items[0].state],['available',0,'confirmed_zero']);
+	const missing=run();
+	assert.deepEqual([missing.summary.status,missing.summary.total,missing.items.length],['no_records',null,0]);
+	const unknown=run({evidence:[{...gpa,status:'unknown',entry:{kind:'unknown',group:'gpa'},points:null}]});
+	assert.deepEqual([unknown.summary.status,unknown.summary.total,unknown.items[0].state],['incomplete',null,'unknown']);
+	assert.equal(run({binding:{kind:'unavailable',reason:'missing'}}).summary.status,'unavailable');
+	assert.equal(run({awards:[award]}).summary.status,'integrity_exception');
+	const unassessed=run({evidence:[gpa],context:{...context,suspended:true}});
+	assert.deepEqual([unassessed.summary.status,unassessed.summary.total,unassessed.summary.classificationStatus],
+		['not_assessed',null,'not_assessed']);
+	const review=run({evidence:[gpa],context:{...context,discipline:'warning',disability:true}});
+	assert.deepEqual([review.summary.status,review.summary.total,review.summary.classificationStatus],['available',0,'requires_review']);
+});

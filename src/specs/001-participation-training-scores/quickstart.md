@@ -466,3 +466,6 @@ Repeat the [E2 isolated browser and benchmark procedure](#increment-e2-isolated-
 - For M5 schema comparison, use `to_regclass` for each of the six policy relations under the standard numbered runner and the standalone 30-file hosted SQL replay. Inspect `pg_policies`, `pg_roles` and `has_table_privilege` for SELECT and writes. Keep managed-target checks on the existing authorization and reader-first release track.
 
 [Actual test and measurement results](pr-notes.md#m4-post-merge-acceptance) | [M5 schema and source handoff](m5-source-handoff.md)
+
+
+For final integrated replay, set `FUNCTION7_TEST_DATABASE_URL` to a disposable loopback Function 7 database and set `FUNCTION7_POLICY_TEST_DATABASE_URL` and `FUNCTION7_EVIDENCE_TEST_DATABASE_URL` to its loopback maintenance database. On Node 22, pass `--experimental-transform-types` through `NODE_OPTIONS` so the notice replay subprocess inherits it. Run the server suite serially to isolate fixtures that install the same migration objects. Use the pgvector image for the full numbered and hosted-style rehearsals.

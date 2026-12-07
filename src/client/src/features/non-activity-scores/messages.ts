@@ -4,7 +4,7 @@ export const evidenceMessages = {
     activityAuthority:"Approved activity award access is unavailable.",
     activityOfficial:"Confirm an official participation list before reviewing awards.",
     activityEligibility:"Check the student's eligibility, attestation and any required official sessions or prerequisite award.",
-    title:"Non-activity training scores", faculty:"Faculty", semester:"Semester", choose:"Select", loading:"Loading…",
+    title:"Non-Activity Training Scores", faculty:"Faculty", semester:"Semester", choose:"Select", loading:"Loading…",
     empty:"No records", error:"The operation could not be completed.", retry:"Retry", authority:"Authoritative faculty access is unavailable.",
     configuration:"The approved policy for this semester is unavailable.", writer:"The approved evidence write service is unavailable.",
     denied:"You do not have access to this scope.", stale:"The review has changed. Refresh it before continuing.",

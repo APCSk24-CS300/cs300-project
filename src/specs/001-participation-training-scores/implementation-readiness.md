@@ -110,3 +110,10 @@ T032 and T034 are complete for local implementation and acceptance. The existing
 Eligibility that depends on attendance is derived from the latest committed official snapshot. Reconfirmation commits the snapshot and affected eligibility audit together. Independent awards and original base identities are preserved. The controlled required-session case uses the full committed activity schedule. Authoritative required and optional session contracts remain with the Registration owner. Local Activity and faculty writers share the occurrence lock. Production identities shared with other owners remain gated.
 
 No schema changes were needed beyond 021/022. Shared writer access, owner publication and activity authority, Function 10 effects, equivalent consumer parity and managed rollout remain open for I. Q08/Q10/Q12/Q13, CHK028 and the applicable INT-01 through INT-08 gates retain their prior dispositions. [Focused evidence](pr-notes.md#h2-additional-awards-checkpoint)
+
+
+## I final integration checkpoint
+
+Independent Function 7 implementation is complete. UC-21 attendance, the three confirmation modes and Additional Awards, UC-22 reviewed evidence, UC-23 owned official history, and UC-24 unified scoring passed the local integrated API and PostgreSQL workflows. Local application and regression results are separate from the owner integrations and managed deployment.
+
+The existing Reports and AI interfaces retained their source-specific meanings in the local regression. INT-01 through INT-08 remain open for authoritative publication, Activity and registration evidence, faculty authority, Requests and identity, shared locale and notice delivery, equivalent consumer approval, and managed access. Q08/Q10/Q12/Q13 and CHK028 remain open. Independent local acceptance does not authorize activation. [Final validation evidence](pr-notes.md#i-final-integration-checkpoint)

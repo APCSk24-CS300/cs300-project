@@ -44,6 +44,10 @@ test('UC-23 scopes every read, filters activity semesters, and pages by completi
 		await http.call('GET', semesters, 200, student);
 		await http.call('GET', history, 403, student);
 		await http.call('GET', history, 200, { actor: 'f7-s2' });
+		await db.pool.query(`DELETE FROM "UserPermission" WHERE user_id='f7-s1' AND permission_id IN
+			(SELECT permission_id FROM "Permission" WHERE code='score.read_own')`);
+		await http.call('GET', semesters, 403, student);
+		await http.call('GET', semesters, 200, { actor: 'f7-s2' });
 	} finally {
 		await http.close();
 		await db.close();

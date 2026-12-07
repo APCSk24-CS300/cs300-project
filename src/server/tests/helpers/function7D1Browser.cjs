@@ -191,6 +191,13 @@ async function main() {
       assert.equal(replay.body.data.awardedCredits, 1);
       assert.deepEqual(await officialState(), first);
       assert.equal(first.claims.length, 2);
+      const current = await api(`${apiPath}/proposal`, 'GET', token);
+      const noOp = await api(`${apiPath}/versions`, 'POST', token, { confirmed: true }, current.etag);
+      assert.equal(noOp.status, 200);
+      assert.equal(noOp.body.data.summary.version, 1);
+      assert.equal(noOp.body.data.awardedCredits, 0);
+      assert.equal(noOp.body.data.unchangedParticipants, 1);
+      assert.deepEqual(await officialState(), first);
     }
     await click('View Participation List');
     await until(popup('Latest confirmed version'));
@@ -293,6 +300,31 @@ async function main() {
     if (e2) {
       assert.equal((await api('/participation/me/1', 'GET', student)).body.data.outcome, 'verified');
       assert.equal((await api('/participation/me/2', 'GET', student)).status, 404);
+
+      await send('Network.clearBrowserCookies');
+      await send('Storage.clearDataForOrigin', { origin: web, storageTypes: 'local_storage,session_storage' });
+      await navigate('/login');
+      await until("document.querySelector('input[type=password]')");
+      await wait(1000);
+      await fill('input[type=email]', 'f7-s1@example.invalid');
+      await fill('input[type=password]', 'function7-demo');
+      await evaluate("document.querySelector('button[type=submit]').click()");
+      await until("!location.pathname.startsWith('/login')");
+      const { historyMessages } = await import('../../../client/src/features/student-participation/messages.ts');
+      const history = historyMessages.vi;
+      await navigate('/student/participation-history');
+      await until(text(history.title));
+      await until(`document.querySelector('main select option[value="1"]')`);
+      await evaluate("(()=>{const select=document.querySelector('main select');select.value='1';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
+      await fill('main input[maxlength="64"]', 'F7-ACT');
+      await click(history.apply);
+      const ownedRow = "Array.from(document.querySelectorAll('main tbody tr')).find(row => row.innerText.includes('F7-ACT'))";
+      await until(`${ownedRow}?.innerText.includes(${JSON.stringify(history.corrected)})`);
+      await evaluate(`${ownedRow}.querySelector('button').click()`);
+      await until(popup(history.verified));
+      await until(popup(history.corrected));
+      await until(popup(history.attendance));
+      console.log('Student browser history shows the filtered, corrected official result and owned attendance detail.');
     }
     assert.equal((await api(`${apiPath}/versions`, 'GET', outside)).status, 404);
     assert.equal((await api(`${apiPath}/versions/1`, 'GET', outside)).status, 404);

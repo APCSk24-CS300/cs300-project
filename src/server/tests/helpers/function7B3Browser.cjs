@@ -258,10 +258,13 @@ async function main() {
         method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: "{}",
       });
       assert.equal(old.status, 404);
+      const nonActivity = await apiRequest("/manager/non-activity-scores/previews", "POST", auth,
+        { facultyId: "F7", semesterId: "1", rows: [] });
+      assert.equal(nonActivity.status, 404);
       assert.equal((await apiRequest(api + "/export?language=en", "GET", auth)).status, 409);
       assert.deepEqual((await apiRequest(api + "/versions", "GET", auth)).data.items, []);
       assert.deepEqual(await official(), before);
-      console.log("PASS normal confirmation gate. Complete proposal, disabled confirmation, deprecated writer absent, no official versions or award changes.");
+      console.log("PASS normal confirmation gate. Complete proposal, disabled confirmation, deprecated writer and real UC-22 preview absent, no official versions or award changes.");
     }
     console.log("PASS B3 Chrome through the Next proxy, B1 API and PostgreSQL. Both templates downloaded and imported. Vietnamese Create and English Add, Remove, Replace, repair, exclusion, cancellation, stale review, history, reload and progress verified.");
     console.log("PASS PostgreSQL. Exact leading zeros, expected persisted members, six scoped audit deltas and unchanged Participation and TrainingScore rows. Captured "

@@ -146,7 +146,16 @@ test('restricted runtime supports UC-21 and denies unauthorized reads, writes an
 	await http.call('GET', activity, 404, { actor: 'f7-other' });
 	await http.call('GET', activity, 403, { actor: 'f7-s1' });
 	await http.call('GET', '/participation/me/2', 404, { actor: 'f7-s1' });
-	await save(1, ['1']);
+	const draft = await http.call('POST', activity + '/sessions/1/previews', 201,
+		{ data: { operation: 'create', registrationIds: ['1'] } });
+	const draftPath = `/manager/attendance-result/previews/${draft.body.data.previewId}`;
+	await http.call('GET', draftPath, 404, { actor: 'f7-other' });
+	await db.pool.query(`DELETE FROM "UserPermission" WHERE user_id='f7-manager' AND permission_id=50`);
+	await http.call('GET', draftPath, 403);
+	await http.call('POST', draftPath + '/confirm', 403, { data: { confirmed: true }, etag: draft.etag });
+	assert.equal((await db.pool.query('SELECT FROM "AttendanceList"')).rowCount, 0);
+	await db.pool.query(`INSERT INTO "UserPermission" (user_id,permission_id) VALUES ('f7-manager',50)`);
+	await http.call('POST', draftPath + '/confirm', 200, { data: { confirmed: true }, etag: draft.etag });
 	await save(2, []);
 	const review = await proposal();
 	assert.equal(review.body.data.canConfirm, true);

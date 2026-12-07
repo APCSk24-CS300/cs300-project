@@ -21,6 +21,11 @@ export async function applyConfirmationReplayMigration(pool: Pool) {
 	await pool.query(await dbFile('migrations/015_function7_participation_replays.sql'));
 }
 
+export async function applyNotificationManagementMigrations(pool: Pool) {
+	await pool.query(await dbFile('migrations/008_notification_management.sql'));
+	await pool.query(await dbFile('migrations/009_notification_attempt_timestamp.sql'));
+}
+
 export async function applyVerificationNoticeMigration(pool: Pool) {
 	await pool.query(await dbFile('migrations/016_function7_verification_notices.sql'));
 }

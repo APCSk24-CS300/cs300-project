@@ -3,11 +3,12 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
 import type { Pool } from 'pg';
+import { NotificationRepository } from '../../src/repositories/NotificationRepository.ts';
 import { ParticipationNoticeService, type VerificationNoticeRecipientSource } from '../../src/services/ParticipationNoticeService.ts';
 import { ParticipationReviewService } from '../../src/services/ParticipationReviewService.ts';
 import { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
 import { historicalPolicy, seedConfirmationFixture } from '../helpers/function7C2bFixture.ts';
-import { applyVerificationNoticeMigration, databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
+import { applyNotificationManagementMigrations, applyVerificationNoticeMigration, databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
 
 const activity = 'F7-ACT';
 const anchor = '2026-11-01T12:00:00.000Z';
@@ -21,6 +22,7 @@ async function setup(t: { after: (cleanup: () => Promise<void>) => void }, withS
 	const fixture = await disposableFunction7Database(databaseUrl!);
 	t.after(() => fixture.close());
 	await seedConfirmationFixture(fixture.pool, false, completedAt);
+	await applyNotificationManagementMigrations(fixture.pool);
 	await applyVerificationNoticeMigration(fixture.pool);
 	await fixture.pool.query(`UPDATE "Activity" SET title='Hoạt động tình nguyện' WHERE activity_id='F7-ACT';
 		INSERT INTO "AttendanceList" (schedule_id,activity_id,is_saved,revision) VALUES (1,'F7-ACT',true,1),(2,'F7-ACT',true,1);`);
@@ -139,6 +141,22 @@ test('failed notification persistence rolls back all three records and can retry
 	await pool.query('DROP TRIGGER reject_notice_delivery ON "NotificationDelivery"');
 	assert.equal((await runner.runBatch()).results[0].state, 'queued');
 	assert.equal((await records(pool)).length, 1);
+});
+
+test('the upstream delivery repository can lease a persisted verification intent without dispatching it', { skip: !databaseUrl }, async t => {
+	const { pool } = await setup(t);
+	const notices = new ParticipationNoticeService(pool, owner, clock(reminder));
+	assert.equal((await notices.evaluate(activity)).state, 'queued');
+	assert.equal((await records(pool))[0].status, 'pending');
+	const repository = new NotificationRepository(pool);
+	const leased = await repository.claimPendingEmailDeliveries(1);
+	assert.equal(leased.length, 1);
+	assert.equal(leased[0].recipientUserId, 'f7-manager');
+	assert.equal(leased[0].attemptCount, 1);
+	assert.ok(leased[0].claimToken);
+	assert.deepEqual(await repository.claimPendingEmailDeliveries(1), []);
+	assert.equal((await notices.evaluate(activity)).state, 'already_queued');
+	assert.equal((await records(pool))[0].status, 'retrying');
 });
 
 test('a committed empty first version suppresses due work even after attendance changes', { skip: !databaseUrl }, async t => {

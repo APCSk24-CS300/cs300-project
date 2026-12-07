@@ -2394,10 +2394,349 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/training-score-evidence/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List policy evidence input options
+         * @description Supply facultyId and semesterId for non_activity or activityId for additional_award. Requires live score.submit and authoritative faculty scope or authorized activity scope and an existing official result, respectively.
+         */
+        get: operations["listTrainingScoreEvidenceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List effective policy evidence records
+         * @description Uses the same scope as the options operation. Returns current records and revisions for reviewed correction or revocation.
+         */
+        get: operations["listTrainingScoreEvidenceRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a policy evidence preview
+         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview.
+         */
+        post: operations["createTrainingScoreEvidencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a policy evidence preview
+         * @description Returns the creator's scoped preview and its current ETag.
+         */
+        get: operations["getTrainingScoreEvidencePreview"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a policy evidence preview
+         * @description Close the selected revision without score effects.
+         */
+        delete: operations["cancelTrainingScoreEvidencePreview"];
+        options?: never;
+        head?: never;
+        /**
+         * Repair or exclude policy evidence rows
+         * @description Revalidate and recompute the affected effective rows.
+         */
+        patch: operations["repairTrainingScoreEvidencePreview"];
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm reviewed policy evidence
+         * @description Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged.
+         */
+        post: operations["confirmTrainingScoreEvidencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/policy-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the owned semester policy score summary
+         * @description Returns six independently bounded categories when policy is available. Only a complete compatible calculation has an authoritative total. Classification is separate.
+         */
+        get: operations["getOwnPolicyTrainingScoreSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/policy-contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read owned policy score contributions
+         * @description Returns a page evaluated against the entire owned semester snapshot, with optional category, section or rule filtering. A ruleKey is resolved within the bound policy.
+         */
+        get: operations["listOwnPolicyTrainingScoreContributions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        F7PolicyEvidenceScope: {
+            /** @enum {string} */
+            kind: "non_activity";
+            facultyId: string;
+            semesterId: string;
+        } | {
+            /** @enum {string} */
+            kind: "additional_award";
+            activityId: string;
+        };
+        /** @description The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule. */
+        F7PolicyEvidenceValue: {
+            /** @enum {string} */
+            kind: "rule";
+            /** @description Published rule key from the bound policy. */
+            ruleKey: string;
+            points?: number;
+        } | {
+            /** @enum {string} */
+            kind: "points";
+            points: number;
+        } | {
+            /** @enum {string} */
+            kind: "status";
+            /** @enum {string} */
+            status: "completed" | "mandatory_not_completed" | "unknown";
+        } | {
+            /** @enum {string} */
+            kind: "unknown";
+        };
+        /** @description Supply a stable occurrenceRef for repeatable entries. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value, revoke omits it. */
+        F7PolicyEvidenceInput: {
+            studentNumber: string;
+            /** @description Policy-defined logical group key returned by the options operation. */
+            groupKey: string;
+            occurrenceRef?: string;
+            /** @enum {string} */
+            action: "record" | "correct" | "revoke";
+            recordId?: string;
+            expectedRevision?: number;
+            value?: components["schemas"]["F7PolicyEvidenceValue"];
+            reason?: string;
+        };
+        F7PolicyEvidenceOptions: {
+            policyKey: string;
+            interpretationRevision: string;
+            semesterId: string;
+            groups: {
+                /** @description Policy-defined logical group key returned by the options operation. */
+                groupKey: string;
+                sectionKey: string;
+                category: number;
+                /** @enum {string} */
+                identity: "occurrence" | "semester_assessment" | "activity_group";
+                /** @enum {string} */
+                awardEffect: "contribution" | "replacement" | "supplementary" | "context";
+                requiresOccurrenceRef: boolean;
+                allowedStatuses: ("completed" | "mandatory_not_completed" | "unknown")[];
+                allowedPoints: number[];
+                rules: {
+                    /** @description Published rule key from the bound policy. */
+                    ruleKey: string;
+                    label: string;
+                    fixedPoints: number | null;
+                    minimumPoints: number | null;
+                    maximumPoints: number | null;
+                }[];
+            }[];
+        };
+        F7PolicyEvidenceRecord: {
+            recordId: string;
+            revision: number;
+            studentNumber: string;
+            /** @description Policy-defined logical group key returned by the options operation. */
+            groupKey: string;
+            occurrenceRef: string | null;
+            /** @enum {string} */
+            state: "confirmed" | "unknown" | "revoked";
+            value?: components["schemas"]["F7PolicyEvidenceValue"];
+            /** @description Exact signed decimal amount encoded as a string. */
+            rawPoints: string | null;
+        };
+        F7PolicyEvidenceIssue: {
+            code: string;
+            message: string;
+        };
+        F7PolicyEvidencePreview: {
+            previewId: string;
+            scope: components["schemas"]["F7PolicyEvidenceScope"];
+            policyKey: string;
+            interpretationRevision: string;
+            revision: number;
+            /** @enum {string} */
+            status: "open" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            items: {
+                rowId: string;
+                inputRows: number[];
+                input?: components["schemas"]["F7PolicyEvidenceInput"];
+                /** @enum {string} */
+                disposition: "ready" | "unchanged" | "duplicate" | "conflict" | "invalid" | "excluded";
+                before?: components["schemas"]["F7PolicyEvidenceRecord"];
+                proposedValue?: components["schemas"]["F7PolicyEvidenceValue"];
+                /** @description Exact signed decimal amount encoded as a string. */
+                proposedPoints: string | null;
+                /** @description Exact signed decimal amount encoded as a string. */
+                deltaPoints: string | null;
+                issues: components["schemas"]["F7PolicyEvidenceIssue"][];
+            }[];
+        };
+        /** @description Supply at least one edit or exclusion. Exclusions and edits are applied to the reviewed revision and issue a fresh ETag. */
+        F7PolicyEvidenceRepair: {
+            edits?: {
+                rowId: string;
+                replacement: components["schemas"]["F7PolicyEvidenceInput"];
+            }[];
+            excludedRowIds?: string[];
+        };
+        F7PolicyEvidenceConfirm: {
+            confirmedRowIds: string[];
+            acknowledgeCorrectionsAndRevocations?: boolean;
+        };
+        F7PolicyEvidenceReceipt: {
+            previewId: string;
+            items: {
+                rowId: string;
+                /** @enum {string} */
+                disposition: "recorded" | "corrected" | "revoked" | "unchanged";
+                record: components["schemas"]["F7PolicyEvidenceRecord"];
+            }[];
+        };
+        F7PolicyScoreSummary: {
+            semesterId: string;
+            policyKey: string | null;
+            interpretationRevision: string | null;
+            /** @enum {string} */
+            status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
+            total: number | null;
+            semesterCapExcess: number | null;
+            /** @enum {string} */
+            classificationStatus: "classified" | "incomplete" | "unavailable" | "requires_review" | "not_assessed";
+            /** @enum {string|null} */
+            classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
+            categories: {
+                category: number;
+                maximum: number;
+                /** @description Exact signed decimal amount encoded as a string. */
+                rawPoints: string | null;
+                /** @description Exact signed decimal amount encoded as a string. */
+                effectivePoints: string | null;
+                reasonCodes: string[];
+                sections: {
+                    sectionKey: string;
+                    /** @description Exact signed decimal amount encoded as a string. */
+                    rawPoints: string | null;
+                    /** @description Exact signed decimal amount encoded as a string. */
+                    effectivePoints: string | null;
+                    reasonCodes: string[];
+                    rules: {
+                        /** @description Published rule key from the bound policy. */
+                        ruleKey: string;
+                        /** @description Exact signed decimal amount encoded as a string. */
+                        rawPoints: string | null;
+                        /** @description Exact signed decimal amount encoded as a string. */
+                        effectivePoints: string | null;
+                        reasonCodes: string[];
+                    }[];
+                }[];
+            }[];
+            reasonCodes: string[];
+        };
+        F7PolicyScoreContribution: {
+            contributionId: string;
+            category: number;
+            sectionKey: string;
+            ruleKey: string | null;
+            groupKey: string | null;
+            /** @enum {string} */
+            state: "included" | "excluded" | "confirmed_zero" | "unknown" | "revoked" | "requires_review";
+            /** @enum {string} */
+            source: "base_award" | "additional_award" | "non_activity" | "approved_appeal" | "approved_recognition";
+            sourceLabel: string;
+            /** @description Exact signed decimal amount encoded as a string. */
+            rawPoints: string | null;
+            /** @description Exact signed decimal amount encoded as a string. */
+            effectivePoints: string | null;
+            /** @description Exact signed decimal amount encoded as a string. */
+            adjustmentPoints: string | null;
+            reasonCodes: string[];
+        };
         Function7FacultyRef: {
             facultyId: string;
             name: string;
@@ -10565,6 +10904,379 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    listTrainingScoreEvidenceOptions: {
+        parameters: {
+            query: {
+                kind: "non_activity" | "additional_award";
+                facultyId?: string;
+                semesterId?: string;
+                activityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized historical policy input options. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidenceOptions"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listTrainingScoreEvidenceRecords: {
+        parameters: {
+            query: {
+                kind: "non_activity" | "additional_award";
+                facultyId?: string;
+                semesterId?: string;
+                activityId?: string;
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                studentNumber?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["F7PolicyEvidenceRecord"][];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                totalItems: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: components["schemas"]["F7PolicyEvidenceScope"];
+                    rows: components["schemas"]["F7PolicyEvidenceInput"][];
+                };
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    kind: "non_activity" | "additional_award";
+                    facultyId?: string;
+                    semesterId?: string;
+                    activityId?: string;
+                    /**
+                     * Format: binary
+                     * @description CSV or XLSX.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created scoped expiring preview. */
+            201: {
+                headers: {
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current preview. */
+            200: {
+                headers: {
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["F7PolicyEvidenceRepair"];
+            };
+        };
+        responses: {
+            /** @description Revised preview. */
+            200: {
+                headers: {
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["F7PolicyEvidenceConfirm"];
+            };
+        };
+        responses: {
+            /** @description Atomic confirmation receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidenceReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnPolicyTrainingScoreSummary: {
+        parameters: {
+            query: {
+                semesterId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned score summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyScoreSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnPolicyTrainingScoreContributions: {
+        parameters: {
+            query: {
+                semesterId: string;
+                category?: number;
+                sectionKey?: string;
+                ruleKey?: string;
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned contribution page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            semesterId: string;
+                            policyKey: string | null;
+                            interpretationRevision: string | null;
+                            /** @enum {string} */
+                            status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
+                            reasonCodes: string[];
+                            items: components["schemas"]["F7PolicyScoreContribution"][];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                totalItems: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
         };
     };
 }

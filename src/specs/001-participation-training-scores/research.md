@@ -19,29 +19,17 @@ This is a design review of the working checkout, not runtime certification. The 
 
 Keep list state independent of attendance row count. Preserve legacy rows intact by adding a list head and attendee membership, recording audit deltas and preserving official evidence in immutable versions.
 
-## R2 · Authoritative semester policy and faculty scope
+## R2 · Historical policy and faculty authority
 
-**Decision** — Consume an owner-approved criterion/semester fixed value and maximum. Use existing authoritative current student faculty where supported and owner-verified semester evidence for historical writes. Recheck the current Student Affairs assignment and membership on confirmation. Treat SemesterCriterionPolicy, StudentSemesterFaculty and StaffFacultyAssignment as owner interfaces. No default Function 7 tables for those capabilities.
+M5 verified that the numbered runner lacks the hosted policy tables and that the old policy adapter consumes a separate numeric version and criterion. Reuse immutable policy metadata with a versioned interpretation and the additive binding and parity plan in the [data model](data-model.md#policy-and-faculty-prerequisites). Current faculty is available from `Student.faculty_id`; historical membership and Manager assignment are different authoritative inputs. Q08 is deferred outside Function 7. Use controlled adapters without investigating the faculty producer in F0.
 
-**Rationale** — The existing policy version tracks semester, version, activation and legacy weights/ranges/caps. The manager activity model does not guarantee one criterion at publication, and the legacy ActivityScore relation can hold multiple policies with activity-level base points. The student record stores current faculty only. Office activity scope does not identify faculties assigned for UC-22. Use the existing one-role/permission model as an authorization foundation, with explicit faculty assignment.
+## R3 · Evidence and signed effects
 
-**Alternatives considered** — Picking the largest version ID, treating a legacy range/weight as fixed points, and substituting current faculty for a previous term each risks incorrect scoring or access. Auto-recalculating awards on activation would violate the confirmed rule. Keep the quoted next-semester rule under the current incomplete BR-SCO- identifier and cite BR-SCO-12–14/19 and UC-30. UC-30's existing activation test supports prior award preservation. [Legacy ActivityScore](../../db/schema.sql#L225) · [Policy config](../../server/src/repositories/AdminConfigRepository.ts#L215) · [Activation test](../../server/tests/integration/adminConfig.test.ts#L177) · [Student faculty](../../db/schema.sql#L133) · [Activity scope](../../server/src/repositories/ManagerActivityRepository.ts#L119) · [Business Rules](../../../docs/analysis-and-design/business-rules.md#L104)
+The existing evidence table accepts rule-backed facts and a nonblank reference. M5 verified an internal reference shape and SELECT-only runtime access. Correction across rule identities, confirmed zero without a rule, explicit unknown and revocation require the [current-state and history sidecars](data-model.md#evidence-lifecycle-and-current-state). Keep one effective revision; append-only storage and the live insert boundary require restricted owner approval before activation.
 
-## R3 · Non-activity count and signed effect storage
+## R4 · Award identity and historical integrity
 
-**Decision** — Keep a current cumulative row with a unique student/criterion/semester key and append signed events with policy and audit linkage. Sum signed events once in personal aggregation and use the count row for current-state comparison. Show event details for explanation. Store integer counts and exact decimal effects. Do not store individual occurrences.
-
-**Rationale** — TrainingScore requires one Participation or Recognition and nonnegative award fields. ScoreAdjustment requires an existing score and linked change. A standalone deduction starts with neither. Separate additive storage protects current foreign keys, reports, AI projections, and appeals. Count state and immutable events let the server repeat a confirmation safely and recover the history behind corrections to zero.
-
-**Alternatives considered** — Widening TrainingScore to a third source and signed values would change constraints and existing assumptions about score origin. A delta-only event store would require reconstructing current counts and additional concurrency guard rows. Synthetic participation or recognition would corrupt provenance. [Score schema](../../db/schema.sql#L392) · [Scoring semantics](../../../docs/analysis-and-design/db/business-requirements.md#L236) · [Manager report source projection](../../server/src/repositories/ManagerReportRepository.ts#L98)
-
-## R4 · Award identity, integrity and correction
-
-**Decision** — Reuse awards and the shared Student + Activity database claim for participation and internal Appeals. Confirm whole-activity eligibility and reconcile only on that commit. Preserve independent awards, adjustments, source values and prior evidence.
-
-**Rationale** — Existing source/criterion keys cannot prevent two independent awards, and preserving underlying score rows keeps appeal references and audit intact. A single Participation invalidation marker is enough. Keep stored amounts and approved adjustment records untouched; do not use a separate effective-zero write or saved restoration field. Any conflict with historical base or approved adjustment processing is a Requests owner gate. Use only the data-access filter needed for existing reports and AI projections to reflect corrections without changing their contract or formulas.
-
-**Alternatives considered** — A service-only check races with an Appeal writer. Destructive deduplication and synthetic sources corrupt provenance. Audit alone does not provide reproducible version evidence. Persist the required version snapshot and compact audit.
+Keep Migration 014's Student + Activity claim and existing Participation/Recognition constraints. A base rule mapping describes the same award, and an Additional Award uses a policy-defined exclusive or supplementary entitlement. Agree cross-source keys and writer behavior with Function 10 under Q10/CHK028 and Q12. Withhold Q13's ambiguous effective amounts rather than selecting a number from the award/change/adjustment chain. [M5 source evidence](m5-source-handoff.md)
 
 ## R5 · Review confirmation and wire conventions
 

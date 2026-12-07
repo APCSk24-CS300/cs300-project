@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.10.0
+  version: 1.11.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -22,7 +22,7 @@ info:
 
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
-    - Function 7 attendance and participation operations are defined here. Planned operations require their owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
+    - Function 7 attendance, participation and planned policy scoring operations are defined here. Existing criterion paths retain their published semantics. Planned operations require applicable owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
 
 
     - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).'
@@ -6524,6 +6524,579 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /manager/training-score-evidence/options:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: "listTrainingScoreEvidenceOptions"
+      summary: "List policy evidence input options"
+      description: "Supply facultyId and semesterId for non_activity or activityId for additional_award. Requires live score.submit and authoritative faculty scope or authorized activity scope and an existing official result, respectively."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "kind"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            enum: ["non_activity","additional_award"]
+        -
+          name: "facultyId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "semesterId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "activityId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+      responses:
+        "200":
+          description: "Authorized historical policy input options."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyEvidenceOptions"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/training-score-evidence/records:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: "listTrainingScoreEvidenceRecords"
+      summary: "List effective policy evidence records"
+      description: "Uses the same scope as the options operation. Returns current records and revisions for reviewed correction or revocation."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "kind"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            enum: ["non_activity","additional_award"]
+        -
+          name: "facultyId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "semesterId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "activityId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+        -
+          name: "studentNumber"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+      responses:
+        "200":
+          description: "Scoped records."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    type: "object"
+                    required: ["items","pagination"]
+                    properties:
+                      items:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/F7PolicyEvidenceRecord"
+                      pagination:
+                        type: "object"
+                        required: ["page","limit","totalItems","totalPages"]
+                        properties:
+                          page:
+                            type: "integer"
+                            minimum: 1
+                          limit:
+                            type: "integer"
+                            minimum: 1
+                          totalItems:
+                            type: "integer"
+                            minimum: 0
+                          totalPages:
+                            type: "integer"
+                            minimum: 0
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/training-score-evidence/previews:
+    post:
+      tags: ["Participation and Training Scores"]
+      operationId: "createTrainingScoreEvidencePreview"
+      summary: "Create a policy evidence preview"
+      description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required: ["scope","rows"]
+              properties:
+                scope:
+                  $ref: "#/components/schemas/F7PolicyEvidenceScope"
+                rows:
+                  type: "array"
+                  items:
+                    $ref: "#/components/schemas/F7PolicyEvidenceInput"
+                  minItems: 1
+                  maxItems: 5000
+          multipart/form-data:
+            schema:
+              type: "object"
+              description: "Supply the same scope fields as the options operation."
+              required: ["kind","file"]
+              properties:
+                kind:
+                  type: "string"
+                  enum: ["non_activity","additional_award"]
+                facultyId:
+                  type: "string"
+                  minLength: 1
+                semesterId:
+                  type: "string"
+                  minLength: 1
+                activityId:
+                  type: "string"
+                  minLength: 1
+                file:
+                  type: "string"
+                  description: "CSV or XLSX."
+                  format: "binary"
+      responses:
+        "201":
+          description: "Created scoped expiring preview."
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: "string"
+            Location:
+              required: true
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyEvidencePreview"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/training-score-evidence/previews/{previewId}:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: "getTrainingScoreEvidencePreview"
+      summary: "Read a policy evidence preview"
+      description: "Returns the creator's scoped preview and its current ETag."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "previewId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+      responses:
+        "200":
+          description: "Current preview."
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyEvidencePreview"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    patch:
+      tags: ["Participation and Training Scores"]
+      operationId: "repairTrainingScoreEvidencePreview"
+      summary: "Repair or exclude policy evidence rows"
+      description: "Revalidate and recompute the affected effective rows."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "previewId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "If-Match"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            description: "Strong ETag of the reviewed preview."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/F7PolicyEvidenceRepair"
+      responses:
+        "200":
+          description: "Revised preview."
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: "string"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyEvidencePreview"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    delete:
+      tags: ["Participation and Training Scores"]
+      operationId: "cancelTrainingScoreEvidencePreview"
+      summary: "Cancel a policy evidence preview"
+      description: "Close the selected revision without score effects."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "previewId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "If-Match"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            description: "Strong ETag of the reviewed preview."
+      responses:
+        "204":
+          description: "Preview cancelled."
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/training-score-evidence/previews/{previewId}/confirm:
+    post:
+      tags: ["Participation and Training Scores"]
+      operationId: "confirmTrainingScoreEvidencePreview"
+      summary: "Confirm reviewed policy evidence"
+      description: "Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "previewId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "If-Match"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            description: "Strong ETag of the reviewed preview."
+        -
+          name: "Idempotency-Key"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/F7PolicyEvidenceConfirm"
+      responses:
+        "200":
+          description: "Atomic confirmation receipt."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyEvidenceReceipt"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /training-scores/me/policy-summary:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: "getOwnPolicyTrainingScoreSummary"
+      summary: "Read the owned semester policy score summary"
+      description: "Returns six independently bounded categories when policy is available. Only a complete compatible calculation has an authoritative total. Classification is separate."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "semesterId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+      responses:
+        "200":
+          description: "Owned score summary."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/F7PolicyScoreSummary"
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+  /training-scores/me/policy-contributions:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: "listOwnPolicyTrainingScoreContributions"
+      summary: "Read owned policy score contributions"
+      description: "Returns a page evaluated against the entire owned semester snapshot, with optional category, section or rule filtering. A ruleKey is resolved within the bound policy."
+      x-implementation-status: "planned"
+      security:
+        -
+          bearerAuth: []
+      parameters:
+        -
+          name: "semesterId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 6
+        -
+          name: "sectionKey"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            minLength: 1
+        -
+          name: "ruleKey"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            description: "Published rule key from the bound policy."
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: "Owned contribution page."
+          content:
+            application/json:
+              schema:
+                type: "object"
+                required: ["success","data"]
+                properties:
+                  success:
+                    type: "boolean"
+                    enum: [true]
+                  data:
+                    type: "object"
+                    required: ["semesterId","policyKey","interpretationRevision","status","reasonCodes","items","pagination"]
+                    properties:
+                      semesterId:
+                        type: "string"
+                        minLength: 1
+                      policyKey:
+                        type: "string"
+                        nullable: true
+                      interpretationRevision:
+                        type: "string"
+                        nullable: true
+                      status:
+                        type: "string"
+                        enum: ["available","no_records","incomplete","unavailable","integrity_exception","not_assessed"]
+                      reasonCodes:
+                        type: "array"
+                        items:
+                          type: "string"
+                          minLength: 1
+                      items:
+                        type: "array"
+                        items:
+                          $ref: "#/components/schemas/F7PolicyScoreContribution"
+                      pagination:
+                        type: "object"
+                        required: ["page","limit","totalItems","totalPages"]
+                        properties:
+                          page:
+                            type: "integer"
+                            minimum: 1
+                          limit:
+                            type: "integer"
+                            minimum: 1
+                          totalItems:
+                            type: "integer"
+                            minimum: 0
+                          totalPages:
+                            type: "integer"
+                            minimum: 0
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
 components:
   securitySchemes:
     bearerAuth:
@@ -6765,6 +7338,472 @@ components:
         type: string
       description: Registration identifier.
   schemas:
+    F7PolicyEvidenceScope:
+      oneOf:
+        -
+          type: "object"
+          required: ["kind","facultyId","semesterId"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["non_activity"]
+            facultyId:
+              type: "string"
+              minLength: 1
+            semesterId:
+              type: "string"
+              minLength: 1
+        -
+          type: "object"
+          required: ["kind","activityId"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["additional_award"]
+            activityId:
+              type: "string"
+              minLength: 1
+    F7PolicyEvidenceValue:
+      oneOf:
+        -
+          type: "object"
+          required: ["kind","ruleKey"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["rule"]
+            ruleKey:
+              type: "string"
+              description: "Published rule key from the bound policy."
+            points:
+              type: "integer"
+        -
+          type: "object"
+          required: ["kind","points"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["points"]
+            points:
+              type: "integer"
+        -
+          type: "object"
+          required: ["kind","status"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["status"]
+            status:
+              type: "string"
+              enum: ["completed","mandatory_not_completed","unknown"]
+        -
+          type: "object"
+          required: ["kind"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["unknown"]
+      description: "The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule."
+    F7PolicyEvidenceInput:
+      type: "object"
+      description: "Supply a stable occurrenceRef for repeatable entries. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value, revoke omits it."
+      required: ["studentNumber","groupKey","action"]
+      properties:
+        studentNumber:
+          type: "string"
+          minLength: 1
+        groupKey:
+          type: "string"
+          description: "Policy-defined logical group key returned by the options operation."
+        occurrenceRef:
+          type: "string"
+          minLength: 1
+        action:
+          type: "string"
+          enum: ["record","correct","revoke"]
+        recordId:
+          type: "string"
+          minLength: 1
+        expectedRevision:
+          type: "integer"
+          minimum: 1
+        value:
+          $ref: "#/components/schemas/F7PolicyEvidenceValue"
+        reason:
+          type: "string"
+          minLength: 1
+    F7PolicyEvidenceOptions:
+      type: "object"
+      required: ["policyKey","interpretationRevision","semesterId","groups"]
+      properties:
+        policyKey:
+          type: "string"
+          minLength: 1
+        interpretationRevision:
+          type: "string"
+          minLength: 1
+        semesterId:
+          type: "string"
+          minLength: 1
+        groups:
+          type: "array"
+          items:
+            type: "object"
+            required: ["groupKey","sectionKey","category","identity","awardEffect","requiresOccurrenceRef","allowedStatuses","allowedPoints","rules"]
+            properties:
+              groupKey:
+                type: "string"
+                description: "Policy-defined logical group key returned by the options operation."
+              sectionKey:
+                type: "string"
+                minLength: 1
+              category: { type: integer, minimum: 1, maximum: 6 }
+              identity:
+                type: "string"
+                enum: ["occurrence","semester_assessment","activity_group"]
+              awardEffect:
+                type: "string"
+                enum: ["contribution","replacement","supplementary","context"]
+              requiresOccurrenceRef:
+                type: "boolean"
+              allowedStatuses:
+                type: "array"
+                items:
+                  type: "string"
+                  enum: ["completed","mandatory_not_completed","unknown"]
+              allowedPoints:
+                type: "array"
+                items:
+                  type: "integer"
+              rules:
+                type: "array"
+                items:
+                  type: "object"
+                  required: ["ruleKey","label","fixedPoints","minimumPoints","maximumPoints"]
+                  properties:
+                    ruleKey:
+                      type: "string"
+                      description: "Published rule key from the bound policy."
+                    label:
+                      type: "string"
+                      minLength: 1
+                    fixedPoints:
+                      type: "integer"
+                      nullable: true
+                    minimumPoints:
+                      type: "integer"
+                      nullable: true
+                    maximumPoints:
+                      type: "integer"
+                      nullable: true
+    F7PolicyEvidenceRecord:
+      type: "object"
+      required: ["recordId","revision","studentNumber","groupKey","occurrenceRef","state","rawPoints"]
+      properties:
+        recordId:
+          type: "string"
+          minLength: 1
+        revision:
+          type: "integer"
+          minimum: 1
+        studentNumber:
+          type: "string"
+          minLength: 1
+        groupKey:
+          type: "string"
+          description: "Policy-defined logical group key returned by the options operation."
+        occurrenceRef:
+          type: "string"
+          nullable: true
+        state:
+          type: "string"
+          enum: ["confirmed","unknown","revoked"]
+        value: { $ref: "#/components/schemas/F7PolicyEvidenceValue" }
+        rawPoints:
+          type: "string"
+          description: "Exact signed decimal amount encoded as a string."
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          nullable: true
+    F7PolicyEvidenceIssue:
+      type: "object"
+      required: ["code","message"]
+      properties:
+        code:
+          type: "string"
+          minLength: 1
+        message:
+          type: "string"
+    F7PolicyEvidencePreview:
+      type: "object"
+      required: ["previewId","scope","policyKey","interpretationRevision","revision","status","expiresAt","items"]
+      properties:
+        previewId:
+          type: "string"
+          minLength: 1
+        scope:
+          $ref: "#/components/schemas/F7PolicyEvidenceScope"
+        policyKey:
+          type: "string"
+          minLength: 1
+        interpretationRevision:
+          type: "string"
+          minLength: 1
+        revision:
+          type: "integer"
+          minimum: 1
+        status:
+          type: "string"
+          enum: ["open","confirmed","cancelled","expired"]
+        expiresAt:
+          type: "string"
+          format: "date-time"
+        items:
+          type: "array"
+          items:
+            type: "object"
+            required: ["rowId","inputRows","disposition","proposedPoints","deltaPoints","issues"]
+            properties:
+              rowId:
+                type: "string"
+                minLength: 1
+              inputRows:
+                type: "array"
+                items:
+                  type: "integer"
+                  minimum: 1
+                minItems: 1
+              input: { $ref: "#/components/schemas/F7PolicyEvidenceInput" }
+              disposition:
+                type: "string"
+                enum: ["ready","unchanged","duplicate","conflict","invalid","excluded"]
+              before: { $ref: "#/components/schemas/F7PolicyEvidenceRecord" }
+              proposedValue: { $ref: "#/components/schemas/F7PolicyEvidenceValue" }
+              proposedPoints:
+                type: "string"
+                description: "Exact signed decimal amount encoded as a string."
+                pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                nullable: true
+              deltaPoints:
+                type: "string"
+                description: "Exact signed decimal amount encoded as a string."
+                pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                nullable: true
+              issues:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/F7PolicyEvidenceIssue"
+    F7PolicyEvidenceRepair:
+      type: "object"
+      description: "Supply at least one edit or exclusion. Exclusions and edits are applied to the reviewed revision and issue a fresh ETag."
+      required: []
+      properties:
+        edits:
+          type: "array"
+          items:
+            type: "object"
+            required: ["rowId","replacement"]
+            properties:
+              rowId:
+                type: "string"
+                minLength: 1
+              replacement:
+                $ref: "#/components/schemas/F7PolicyEvidenceInput"
+          minItems: 1
+        excludedRowIds:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+    F7PolicyEvidenceConfirm:
+      type: "object"
+      required: ["confirmedRowIds"]
+      properties:
+        confirmedRowIds:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+          minItems: 1
+          uniqueItems: true
+        acknowledgeCorrectionsAndRevocations:
+          type: "boolean"
+    F7PolicyEvidenceReceipt:
+      type: "object"
+      required: ["previewId","items"]
+      properties:
+        previewId:
+          type: "string"
+          minLength: 1
+        items:
+          type: "array"
+          items:
+            type: "object"
+            required: ["rowId","disposition","record"]
+            properties:
+              rowId:
+                type: "string"
+                minLength: 1
+              disposition:
+                type: "string"
+                enum: ["recorded","corrected","revoked","unchanged"]
+              record:
+                $ref: "#/components/schemas/F7PolicyEvidenceRecord"
+    F7PolicyScoreSummary:
+      type: "object"
+      required: ["semesterId","policyKey","interpretationRevision","status","total","semesterCapExcess","classificationStatus","classification","categories","reasonCodes"]
+      properties:
+        semesterId:
+          type: "string"
+          minLength: 1
+        policyKey:
+          type: "string"
+          nullable: true
+        interpretationRevision:
+          type: "string"
+          nullable: true
+        status:
+          type: "string"
+          enum: ["available","no_records","incomplete","unavailable","integrity_exception","not_assessed"]
+        total:
+          type: "integer"
+          nullable: true
+          minimum: 0
+          maximum: 100
+        semesterCapExcess:
+          type: "integer"
+          nullable: true
+          minimum: 0
+        classificationStatus:
+          type: "string"
+          enum: ["classified","incomplete","unavailable","requires_review","not_assessed"]
+        classification:
+          type: "string"
+          nullable: true
+          enum: ["excellent","good","fairly_good","average","weak","poor",null]
+        categories:
+          type: "array"
+          items:
+            type: "object"
+            required: ["category","maximum","rawPoints","effectivePoints","reasonCodes","sections"]
+            properties:
+              category: { type: integer, minimum: 1, maximum: 6 }
+              maximum:
+                type: "integer"
+              rawPoints:
+                type: "string"
+                description: "Exact signed decimal amount encoded as a string."
+                pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                nullable: true
+              effectivePoints:
+                type: "string"
+                description: "Exact signed decimal amount encoded as a string."
+                pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                nullable: true
+              reasonCodes:
+                type: "array"
+                items:
+                  type: "string"
+                  minLength: 1
+              sections:
+                type: "array"
+                items:
+                  type: "object"
+                  required: ["sectionKey","rawPoints","effectivePoints","reasonCodes","rules"]
+                  properties:
+                    sectionKey:
+                      type: "string"
+                      minLength: 1
+                    rawPoints:
+                      type: "string"
+                      description: "Exact signed decimal amount encoded as a string."
+                      pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                      nullable: true
+                    effectivePoints:
+                      type: "string"
+                      description: "Exact signed decimal amount encoded as a string."
+                      pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                      nullable: true
+                    reasonCodes:
+                      type: "array"
+                      items:
+                        type: "string"
+                        minLength: 1
+                    rules:
+                      type: "array"
+                      items:
+                        type: "object"
+                        required: ["ruleKey","rawPoints","effectivePoints","reasonCodes"]
+                        properties:
+                          ruleKey:
+                            type: "string"
+                            description: "Published rule key from the bound policy."
+                          rawPoints:
+                            type: "string"
+                            description: "Exact signed decimal amount encoded as a string."
+                            pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                            nullable: true
+                          effectivePoints:
+                            type: "string"
+                            description: "Exact signed decimal amount encoded as a string."
+                            pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                            nullable: true
+                          reasonCodes:
+                            type: "array"
+                            items:
+                              type: "string"
+                              minLength: 1
+          maxItems: 6
+        reasonCodes:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+    F7PolicyScoreContribution:
+      type: "object"
+      required: ["contributionId","category","sectionKey","ruleKey","groupKey","state","source","sourceLabel","rawPoints","effectivePoints","adjustmentPoints","reasonCodes"]
+      properties:
+        contributionId:
+          type: "string"
+          minLength: 1
+        category: { type: integer, minimum: 1, maximum: 6 }
+        sectionKey:
+          type: "string"
+          minLength: 1
+        ruleKey:
+          type: "string"
+          nullable: true
+        groupKey:
+          type: "string"
+          nullable: true
+        state:
+          type: "string"
+          enum: ["included","excluded","confirmed_zero","unknown","revoked","requires_review"]
+        source:
+          type: "string"
+          enum: ["base_award","additional_award","non_activity","approved_appeal","approved_recognition"]
+        sourceLabel:
+          type: "string"
+          minLength: 1
+        rawPoints:
+          type: "string"
+          description: "Exact signed decimal amount encoded as a string."
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          nullable: true
+        effectivePoints:
+          type: "string"
+          description: "Exact signed decimal amount encoded as a string."
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          nullable: true
+        adjustmentPoints:
+          type: "string"
+          description: "Exact signed decimal amount encoded as a string."
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          nullable: true
+        reasonCodes:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
     Function7FacultyRef:
       type: object
       additionalProperties: false

@@ -37,10 +37,12 @@
 - [x] Audit deltas, stale/retry handling, deadline equality and owner-gated duplicate-credit protection have testable outcomes.
 - [x] UC-23/24 official compatibility and the real PostgreSQL/browser acceptance sequence are documented. CHK028 remains open in the Plan review checklist.
 
-## Notes
+## F0 scoring acceptance
 
-- All 22 functional requirements have acceptance coverage across the six user stories. Confirmed scenarios include supported session associations and unavailable evidence, participation outcomes and integrity exceptions, existing independently authorized activity credit, legacy duplicates, the 120-hour boundary, and identical and conflicting occurrence-count rows.
-- Historical faculty authorization, attendance-correction authority, and semester-policy selection are resolved. The next-semester policy text is traceable to the Business Rules row with the incomplete identifier `BR-SCO-`.
-- The revised design retains the designated scoring semester and shared internal Appeal identity. It requires explicit reconfirmation for post-verification result and credit changes. The Requests award-source dependency remains open.
-- Authoritative configured sessions and qualifying links, legacy policy compatibility, award enforcement, cancellation cutoff, notifications and locale remain integration dependencies.
-- The BR-SCO-08 and NFR-REL-03 wording discrepancy remains documented alongside UC-24's explicit source list. The post-Plan review clarifies FR-006 outcomes and effective duplicate-row confirmation without changing the 16/16 baseline. The reviewer-owned plan review records individual recommendations and the unresolved Requests award-source gate.
+- [ ] Verify F1 immutable policy interpretation, historical binding and P01–P08 fixtures.
+- [ ] Verify F2 direct integer/rule/status input and one effective occurrence or semester assessment, including missing faculty authority, correction/revocation and transactional replay.
+- [ ] Verify G owned score and source breakdown, bounds and classification with incomplete, unavailable and integrity states.
+- [ ] Verify H base policy modes and replacement/supplementary activity awards, including qualified students outside the roster.
+- [ ] Close the applicable I owner release gates. Q08 remains external and CHK028 remains open.
+
+The completed UC-21 requirements checks above retain their accepted baseline. See the [task graph](../tasks.md#dependencies-and-execution-order) for the revised acceptance.

@@ -39,7 +39,7 @@
 | BR-ACT-18 | Each scheduled session must specify whether it is online, offline, or hybrid. Online sessions must provide an access link, offline sessions must provide a physical location, and hybrid sessions must provide both. |  |  |
 | BR-ACT-19 | A session can only have one location, schedule, capacity. |  |  |
 | BR-ACT-23 | Activities with flexible participation windows must specify their start time, end time, participation requirements, and applicable location or online access information. |  |  |
-| BR-ACT-24 | Each activity must be associated with exactly one training-score criterion. | | |
+| BR-ACT-24 | An approved historical binding determines required base credit, participation-only or deferred outcomes. Required base uses the designated scoring semester and approved activity rule. | | |
 
 ### 2.3 Registration, cancellation, and waiting lists
 
@@ -83,7 +83,7 @@
 | BR-PAR-08 | Post-verification attendance edits leave official results and credit in force until reconfirmation. Require a reason for destructive changes affecting verified results. Audit committed attendance deltas and result/credit reconciliation through shared AuditLog. | N | UC-21 |
 | BR-PAR-09 | Students may view their own history by semester and activity. Once a confirmed version exists, its official outcome and evidence govern student history until a newer result is confirmed. | N | UC-23 |
 | BR-PAR-10 | All configured sessions need a saved list, including valid empty lists, before a new result may be proposed or confirmed. Unavailable session or qualifying-registration evidence blocks generation. | N | UC-21 |
-| BR-PAR-11 | Explicit initial confirmation and reconfirmation publish an immutable version for new evidence and atomically reconcile Participation and credit. Preserve prior versions, independent authorized credit and approved adjustments. Retries and unchanged evidence create zero new versions and awards. | N | UC-21 |
+| BR-PAR-11 | Explicit confirmation and reconfirmation publish immutable versions and reconcile Participation and required base credit atomically. Preserve prior versions, valid independent credit and compatible adjustments. Exact retries and unchanged evidence add zero effects. Additional Awards have independent reviewed revisions. | N | UC-21 |
 | BR-PAR-12 | Initial verification is due 120 elapsed hours after the actual Completed transition, inclusive. Allow and audit late initial confirmation. Reconfirmation creates no new deadline or notices. | N | UC-21 |
 | BR-PAR-13 | Export only the latest official version as PDF. Export stays available during Pending Reconfirmation, including after deletion of a saved list. | N | UC-21 |
 
@@ -91,26 +91,26 @@
 
 | ID | Business rule | Origin | Source |
 | --- | --- | --- | --- |
-| BR-SCO-01 | Internal training-score credit may be awarded only for verified participation under a criterion applicable to the relevant activity. | E | BR `TrainingScore` constraints; UC-22 |
+| BR-SCO-01 | Ordinary internal base credit requires verified participation and an approved activity rule. Separate activity awards require qualifying rule evidence. Independently approved internal Appeal credit requires the Function 10 contract. | E | BR `TrainingScore` constraints; UC-22 |
 | BR-SCO-02 | Recognition-based score credit may be awarded only following approval of the corresponding recognition request. | E | BR `Recognition`/`TrainingScore`; UC-25/28 |
-| BR-SCO-03 | Each awarded score must identify its underlying source, relevant semester, and applicable evaluation criterion. | E | BR `TrainingScore`; UC-22/24 |
-| BR-SCO-04 | Internal scores must use the activity's relevant semester and applicable activity criterion; recognition scores must use the approved recognition's target semester and criterion. | E | BR `TrainingScore` semantic constraints; UC-24/28 |
-| BR-SCO-05 | The same verified participation or approved recognition must not generate duplicate score credit for the same criterion. | E | BR training-score uniqueness constraints; V NFR-REL-03 |
-| BR-SCO-06 | A score change must be performed by an authorized Activity Manager or by an authorized manager resolving an applicable appeal. | R | BR score-adjustment authorization; UC-22/28 |
-| BR-SCO-07 | Score values and adjustments must comply with the applicable semester's defined criteria, permitted score ranges and limits. | R | BR criterion/max-point constraints; UC-22 A4/A6; UC-30 |
-| BR-SCO-08 | A student's displayed training-score total for a semester must reflect verified participation and approved adjustments only; pending or unverified results must not be counted as verified credit. | N | V NFR-REL-03; UC-24 |
+| BR-SCO-03 | An award identifies its source, scoring semester and approved policy rule. Status or zero without a published rule identifies the logical assessment group. | E | BR `TrainingScore`; UC-22/24 |
+| BR-SCO-04 | Internal awards use the designated activity semester and approved policy binding. Recognition retains its owner-approved target semester and criterion. | E | BR `TrainingScore` semantic constraints; UC-24/28 |
+| BR-SCO-05 | Preserve one Student + Activity base claim. Block duplicate effective awards using policy-defined entitlements and owner-approved cross-source identity. | E | BR training-score uniqueness constraints; V NFR-REL-03 |
+| BR-SCO-06 | Use operation-specific authority for activity credit and faculty-scoped non-activity entries. The Requests owner governs Appeal resolutions. | R | BR score-adjustment authorization; UC-22/28 |
+| BR-SCO-07 | Apply the historical policy, interpretation, ranges and limits. New numeric entries use integers. | R | BR criterion/max-point constraints; UC-22 A4/A6; UC-30 |
+| BR-SCO-08 | UC-24 includes authorized effective credit, deductions and compatible approved adjustments once. Pending or unverified input confers no credit. Withhold affected totals for unresolved integrity. | N | V NFR-REL-03; UC-24 |
 | BR-SCO-09 | Approved appeals must be reflected in the appropriate participation/score records and the recalculated totals without granting the same credit twice. | R | BR score/recognition model; UC-22 A8; UC-24 A3; UC-28 |
 | BR-SCO-10 | Every score adjustment must preserve its actor, reason, change time, and before/after values in an audit record. | E | BR `ScoreChange`; V NFR-SEC-06; UC-22 |
 | BR-SCO-11 | A previously missing score may be created upon an authorized request decision; the system must not require an existing `TrainingScore` record to resolve a missing-score case. | N | UC-26 A1; UC-28 A9; UC-24 A3 |
-| BR-SCO-12 | Earlier semesters' scoring policies and historical results must remain valid when scoring criteria are changed for a later semester. | R | BR criterion immutability; V NFR-SCA-INT-05; UC-22 A6; UC-24 A4; UC-30 |
+| BR-SCO-12 | Earlier semesters retain their approved policy and interpretation and historical result provenance across prospective changes. | R | BR criterion immutability; V NFR-SCA-INT-05; UC-22 A6; UC-24 A4; UC-30 |
 | BR-SCO-13 | Configuration changes must identify their affected/effective semesters and preserve historical scoring rules; weights and score ranges must be supported where the policy defines them. | N | V NFR-MAI-07; UC-30 Basic Flow/A5/A10 |
 | BR-SCO-14 | Changes to criteria, weights, or score ranges must be applicable to the selected semesters within one day, while preserving rules for unaffected historical semesters. | N | V NFR-MAI-07; UC-30 |
 | BR-SCO-15 | Credit for a prior activity granted through recognition must not duplicate credit already issued to the same student for that same activity and criterion. | E | BR recognition anti-duplication constraint; V NFR-REL-03 |
-| BR-SCO-16 | Training-score deductions may only be issued by authorized Student Affairs Office Managers. Each deduction must be associated with a predefined scoring criterion and include the deducted points, reason, and issuing Manager. |  |  |
-| BR-SCO-17 | Non-activity training-score awards may only be issued by authorized Student Affairs Office Managers. Each award must be associated with a predefined scoring criterion and include the awarded points, reason, and issuing Manager. |  |  |
-| BR-SCO-18 | A student's total training score for each semester must range from 0 to 100 points. Each scoring criterion must have its own maximum score greater than zero, and the total score awarded under that criterion must not exceed its maximum. |  |  |
-| BR-SCO-19 | Each training-score criterion has a fixed point value defined by the university's scoring policy. Students who have verified participation in an activity must receive the points specified for its associated criterion. Activity Managers cannot modify this value. |  |  |
-| BR-SCO-20 | All valid training-score entries must be recorded with their predefined point values. When calculating a student's training-score totals, the system must cap each criterion's total at its maximum permitted value and the overall semester total at 100, without modifying the underlying score records. |  |  |    
+| BR-SCO-16 | Only authorized Student Affairs Office Managers may issue UC-22 deductions in their assigned faculty scope. Record the rule, points and responsible Manager with audit provenance. |  |  |
+| BR-SCO-17 | Only authorized Student Affairs Office Managers may issue UC-22 awards in their assigned faculty scope. Record a stable occurrence or logical assessment, applicable rule or status and submission provenance. |  |  |
+| BR-SCO-18 | Bound six categories independently at zero and 20, 25, 20, 25, 10 and 20, then cap their sum at 100. Classify separately. |  |  |
+| BR-SCO-19 | Approved activity configuration distinguishes required base credit, participation without numeric credit and deferred outcomes. Fixed amounts follow the historical rule. Responsible Managers choose integers where a rule permits a reviewed value. |  |  |
+| BR-SCO-20 | Preserve valid signed source values. Apply eligibility, exclusivity, supplementary groups, policy limits, category bounds and orientation override at evaluation. Keep immutable correction and revocation history. |  |  |
 | BR-SCO- | New scoring policies must take effect no earlier than the start of the next semester. They must not be applied retroactively or alter scores calculated under previous policies. |  |  |
 
 ### 2.6 Recognition requests and appeals

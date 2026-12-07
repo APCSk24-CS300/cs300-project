@@ -798,3 +798,8 @@ The first M4 Chromium queue was ready in 303 ms versus 287 ms at E2. The final c
 The user-supplied standalone Version 2 report was found and read. The [technical source inventory](m5-source-handoff.md) records the runtime/schema distinction, immutable policy metadata conflicts, the evidence and award identity limits, and precisely what Q08, Q10, Q12 and Q13 still need. The hosted-style policy schema contains six tables with RLS and SELECT-only application access. Standard numbered PostgreSQL contains none of those extra tables. An isolated rolled-back SQL test accepted an internal Manager submission reference and denied an `app_runtime` update. Existing deployment grant and reader-first conditions remain explicit. No Version 2 business rule, application behavior, table structure or applied migration changed.
 
 M4/M5 provide a validated local checkpoint for the separate M6 operation. CHK028 and all applicable owner-dependent task gates stay open. The full production authorization and shared release decision remain pending. RES-000 and the revised roadmap are recorded in [readiness](implementation-readiness.md#next-checkpoint-and-f0-prerequisites). No F0 rebaseline or later implementation was begun.
+
+
+## F0 scoring rebaseline
+
+F0 records the Resolution V2 architecture, additive OpenAPI 1.11.0 changes and regenerated client types. E2 and M4 acceptance stays attributable to its original revisions. Revised scoring acceptance and owner gates remain open. See [implementation readiness](implementation-readiness.md#f0-disposition-and-f1-scope).

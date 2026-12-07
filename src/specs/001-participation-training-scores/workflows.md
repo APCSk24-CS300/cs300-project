@@ -12,7 +12,7 @@
 
 ## Function overview
 
-Activity Managers record session attendance and review eligibility in UC-21. Authorized Student Affairs Office Managers maintain cumulative non-activity counts in UC-22. Students inspect their own participation outcomes in UC-23 and their own semester scores in UC-24. Shared authorization derives role and grants from the authenticated account. Real mode uses the client proxy and Express routes. Mock mode uses MSW with separate fixtures and browser-side state.
+Activity Managers record session attendance and review eligibility in UC-21. Authorized Student Affairs Office Managers review non-activity occurrences and semester assessments in UC-22. Students inspect their own participation outcomes in UC-23 and their own semester scores in UC-24. Shared authorization derives role and grants from the authenticated account. Real mode uses the client proxy and Express routes. Mock mode uses MSW with separate fixtures and browser-side state.
 
 Solid arrows indicate current data dependencies. Dotted arrows indicate planned integration. The mock scores and history fixtures use independent outcome data.
 
@@ -41,7 +41,7 @@ flowchart LR
 
 **Status key** — Real indicates mounted frontend and server operations. Mock indicates an interactive MSW workflow. Partial indicates that only some layers are integrated. Planned indicates that the feature workflow has no current implementation.
 
-**Cross-check** — [Function 7 requirements](../../../docs/requirements/function_7.md), [use-case specifications](../../../docs/requirements/use-case-specifications.md#uc-21---attendance-and-result-management), [business rules](../../../docs/analysis-and-design/business-rules.md), [OpenAPI 1.8.1](../../../docs/api/openapi.yaml), [spec](spec.md), [plan](plan.md), [data model](data-model.md), [tasks](tasks.md), and [validation notes](pr-notes.md). Route registration, data readers and writers, and mock handlers establish the current status below.
+**Cross-check** — [Function 7 requirements](../../../docs/requirements/function_7.md), [use-case specifications](../../../docs/requirements/use-case-specifications.md#uc-21---attendance-and-result-management), [business rules](../../../docs/analysis-and-design/business-rules.md), [OpenAPI 1.11.0](../../../docs/api/openapi.yaml), [spec](spec.md), [plan](plan.md), [data model](data-model.md), [tasks](tasks.md), and [validation notes](pr-notes.md). Route registration, data readers and writers, and mock handlers establish the current status below.
 
 ## UC-21 · Attendance and Result Management
 
@@ -122,79 +122,20 @@ flowchart TD
   CUR -. "Attendance edits preserve official results" .-> V
 ```
 
+An approved participation-only or deferred-outcome binding permits official confirmation without a numeric award. Required base scoring with unavailable configuration blocks confirmation.
+
 The first official version, including a valid empty result, ends the deadline obligation. The 24-hour reminder and the overdue notice are deduplicated against the actual completion event, with equality on time. Late initial verification is recorded. Pending Reconfirmation preserves the prior version, credit and PDF even when a list is deleted. [State and version model](data-model.md#result-state-and-projections) · [Planned contract](contracts/participation-training-scores-api.md#attendance-and-verification)
+
+### Additional Awards
+
+After the first official version exists, open a separate manual or CSV/XLSX review from the activity for policy-qualified students, including an eligible organizer or collaborator outside the roster. Confirm a policy-defined replacement or supplementary award. Correct or revoke the current revision through a new reviewed operation. Reconfirmation reevaluates attendance-dependent awards. Independently qualifying credit survives. These awards use the shared evidence lifecycle without creating a Registration, Participation or Recognition record.
 
 ## UC-22 · Non-Activity Training Scores
 
-### Faculty, semester, criterion and input
-
-**Status:** Mock  
-**Actor:** Authorized Student Affairs Office Manager  
-**Trigger:** Open `/manager/non-activity-training-scores` in mock mode.
-
-**Current workflow:**
-
-```mermaid
-flowchart TD
-  A["Check Manager and score.submit"] --> B{"Assigned faculty fixture?"}
-  B -->|No| C["Show empty assignments or scope denial"]
-  B -->|Yes| D["Select faculty, semester and applicable criterion"]
-  D --> E{"Applicable policy choices?"}
-  E -->|No| F["Show configuration blocker"]
-  E -->|Yes| G{"Entry method"}
-  G -->|Manual| H["Enter one or more students and cumulative counts"]
-  G -->|File| I["Upload CSV with studentNumber, criterionId and occurrenceCount"]
-  H --> J["Create mock preview"]
-  I --> J
-```
-
-**Key rules and alternative flows:**
-
-- Mock access requires the Manager role and `score.submit`. The fixture assignment is checked independently of activity scope. Semester distinguishes current membership from verified historical membership. A transfer uses the selected semester's faculty. Missing historical evidence is an explicit rejection.
-- Manual entry applies the selected criterion to the entered rows. The CSV can supply criterion IDs per row. Counts are nonnegative whole integers within storage and applicable policy bounds. The server-owned mock policy provides signed fixed points. The UI has no template download for this workflow.
-- **Discrepancy** — The current mock picker and handler accept CSV. Approved UC-22 and OpenAPI also cover XLSX. In real mode the page shows unavailable and the Function 7 count routes are unmounted.
-
-**Planned changes:** T025/T036/T037/T040/T041/T043/T045/T067 connect approved semester policy, authoritative faculty and historical membership, scoped lookups, and shared CSV/XLSX parsing.
-
-**Code references:** [mock-gated page](<../../client/src/app/(protected)/manager/non-activity-training-scores/page.tsx>) · [NonActivityTrainingScoresView](../../client/src/features/non-activity-scores/NonActivityTrainingScoresView.tsx) · [API client](../../client/src/features/non-activity-scores/non-activity-score-api.ts) · [scope, policy and proposal fixtures](../../client/src/mocks/handlers/function7-non-activity.ts).
-
-### Cumulative preview, reductions and submission
-
-**Status:** Mock  
-**Actor:** Authorized Student Affairs Office Manager  
-**Trigger:** Review a manual or CSV proposal under the selected faculty and semester.
-
-**Current workflow:**
-
-```mermaid
-flowchart TD
-  A["Resolve student, criterion, faculty and policy"] --> B{"Valid count and scope?"}
-  B -->|No| C["Show row reason"]
-  B -->|Yes| D["Compare submitted count with current count"]
-  D --> E["Calculate signed score difference"]
-  E --> F["Group identical entries or flag conflicts"]
-  C --> G["Repair, exclude or cancel"]
-  F --> G
-  F --> H["Select confirmable rows"]
-  H --> I{"Any selected count reduction?"}
-  I -->|Yes| J["Acknowledge every selected reduction"]
-  I -->|No| K["Enter reason and confirm"]
-  J --> K
-  K --> L{"Preview owner, revision and count snapshot valid?"}
-  L -->|No| M["Reject and refresh or recreate preview"]
-  L -->|Yes| N["Update in-memory counts and return mock receipt"]
-```
-
-**Key rules and alternative flows:**
-
-- Difference = `(submitted cumulative count − current cumulative count) × signed fixed points per occurrence` for student, criterion and semester. Calculation uses integer hundredths. A reduction of a deduction can raise the score. Equal counts produce zero effect.
-- Identical valid input rows produce a selectable grouped row with source line references. Conflicting counts stay blocked until repaired or excluded. Validation also checks criterion applicability and missing policy or membership.
-- Preview is owner-bound, expiring and revisioned. Confirm requires selected row IDs, a nonblank reason and exact acknowledgement of selected reductions. Cancellation applies no counts. Stale data, expired review, obsolete preconditions and changed consumed requests return errors. Exact successful replay returns the stored receipt.
-- **Discrepancy** — Mock confirmation checks the actor grant, preview ownership and count revisions. It lacks transaction-time faculty, membership and policy revalidation. Confirmation changes an MSW in-memory map. The initiating Student Affairs Manager can inspect the confirmed changes, confirmation time and mock audit reference in the faculty-scoped receipt. Real count events, UC-24 recalculation and retained faculty audit history remain pending.
-
-**Planned changes:** T039/T042/T043 add cumulative state, immutable signed events, stable key locks including first creation, live authorization and policy revalidation, and atomic audited persistence. T036–T038 and T045 complete integration and concurrency acceptance. UC-24 consumes the event read interface through T055.
-
-**Code references:** [resolveInput, evaluate and confirmation handler](../../client/src/mocks/handlers/function7-non-activity.ts) · [component tests](../../client/src/features/non-activity-scores/NonActivityTrainingScoresView.test.tsx) · [MSW contract tests](../../client/src/mocks/handlers/function7-non-activity.test.ts) · [count and event model](data-model.md#non-activity-cumulative-scores).
+1. Select an assigned faculty and a scoring semester. Load allowed groups and historical rule choices. Require live `score.submit` and authoritative assignment and semester-effective faculty membership. Show unavailable evidence or deny unauthorized scope.
+2. Enter individual occurrences with stable references or a semester assessment with a logical group, using manual entry or CSV/XLSX. Enter allowed integers, select a rule or provide a status. Enter confirmed zero only in groups that permit it. Unknown stays explicit. Raw GPA and evidence uploads are optional.
+3. Review prior and proposed state, signed changes, warnings and source row numbers. Group identical rows, repair or exclude conflicts and acknowledge reasoned corrections/revocations.
+4. Confirm using the preview revision and exact-replay key. Revalidate live authority, identities and revisions. Persist the selected batch atomically with audit and a receipt. Revoking a deduction removes the original effect. Cancellation, unchanged records and exact replay create no additional effects.
 
 ## UC-23 · Student Participation History
 
@@ -272,71 +213,9 @@ flowchart TD
 
 ## UC-24 · My Training Scores
 
-### Semester summary and contribution drill-down
-
-**Status:** Mock score summary and detail. Real shared semester reference API exists.  
-**Actor:** Student  
-**Trigger:** Open `/student/training-scores` in mock mode, select a semester and open a criterion.
-
-**Current workflow:**
-
-```mermaid
-flowchart TD
-  A["Load semester choices"] --> B["Request own summary for selected semester"]
-  B --> C{"Student has score.read_own?"}
-  C -->|Denied| D["Show denied or unavailable state"]
-  C -->|Allowed| E["Show signed-in student, semester total and criteria table or empty state"]
-  E --> F{"Missing policy or integrity issue?"}
-  F -->|Yes| G["Withhold affected totals and display reasons"]
-  F -->|No| H["Show fixture total and criterion maxima"]
-  E --> I["Expand a criterion row and request paged contributions"]
-  I --> J["Show source, signed amount, policy version and adjustments below the row"]
-```
-
-**Key rules and alternative flows:**
-
-- Mock reads use the signed-in student and dedicated score grant. Invalid selections and inaccessible criterion data are rejected. Read failures offer retry. The detail fixture includes participation, approved recognition and signed non-activity effects, with adjustment explanations and before/after occurrence counts when supplied.
-- The header shows the selected semester beside the selector. The compact summary uses the authenticated profile name and student number. The criteria table uses API labels, scores and maxima. Contributions expand inline and close when the selected semester or criterion page changes.
-- **Discrepancy** — Mock summary totals and rows are predetermined and never generated from manager demo updates. In real mode the page displays unavailable. The real semester lookup is mounted for both own-read permission families. The real summary and contribution operations remain planned.
-
-**Planned changes:** T054/T055/T057/T059 mount scoped owned score reads, use the existing semester lookup, remove mock-only gating when the real workflow is ready, and acceptance-test paging, integrity responses and unauthorized access.
-
-**Code references:** [mock-gated score page](<../../client/src/app/(protected)/student/training-scores/page.tsx>) · [TrainingScoresView and Contributions](../../client/src/features/student-training-scores/TrainingScoresView.tsx) · [score API client](../../client/src/features/student-training-scores/training-scores-api.ts) · [MSW score fixtures](../../client/src/mocks/handlers/function7-training-scores.ts) · [StudentParticipationRoute](../../server/src/routes/StudentParticipationRoute.ts).
-
-### Contribution validation, duplicate detection and totals
-
-**Status:** Partial. Standalone server calculation tested with controlled evidence.  
-**Actor:** Student indirectly, through the intended owned score read  
-**Trigger:** Call `calculateStudentTrainingScores` with authorized evidence and selected-semester criterion definitions. Current calls are fixture tests.
-
-**Current workflow:**
-
-```mermaid
-flowchart TD
-  A["Index activity award identities across supplied evidence"] --> B["Select rows by stored or designated semester"]
-  B --> C{"Approved or committed source and valid provenance?"}
-  C -->|Excluded evidence| D["Skip pending or uncredited source"]
-  C -->|Duplicate or inconsistent| E["Record opaque integrity issue"]
-  C -->|Candidate| F{"Applicable historical policy and cap?"}
-  F -->|No| G["Mark configuration unavailable"]
-  F -->|Yes| H["Validate effective value and adjustment identities"]
-  H -->|Consistent| I["Sum signed hundredths and cap each criterion"]
-  H -->|Inconsistent| E
-  I --> J["Clamp semester sum to 0 through 100"]
-  E --> K["Withhold affected authoritative total"]
-  G --> K
-```
-
-**Key rules and alternative flows:**
-
-- Activity identity duplicates are detected across supplied terms before the selected-term result. Source attribution uses the activity's scoring semester or the approved Recognition target semester. It excludes attendance-only uncredited evidence, invalidated participation without approved independent credit, pending Recognition and uncommitted count events.
-- Activity values use the fixed historical value. Recognition uses its approved base. Internal independently authorized credit requires provenance from the caller. Approved adjustments are validated against the already-effective amount and shown as provenance. Non-activity amounts must equal the signed count difference times the fixed value.
-- Each criterion has its own upper cap. The semester total is bounded to 0–100 after applying criterion caps. Individual contributions retain full signed amounts. Integrity or unresolved configuration withholds the affected authoritative subtotal/total. A genuine no-records state reports zero.
-- **Discrepancy** — The calculation consumes pre-resolved policy and approval evidence. No owned PostgreSQL repository currently supplies that evidence. The service returns opaque issues in its result. UC-24 has no mounted path that persists those findings or enforces write-side award uniqueness.
-
-**Planned changes:** T025/T055 resolve approved historical values, caps and source provenance in an owned snapshot. T039 supplies committed count events. T026/T068 gate shared award claims and Requests alignment. T054/T057/T059 wire and test owned HTTP reads and authorized findings. T073 compares compatible score consumers.
-
-**Code references:** [calculateStudentTrainingScores](../../server/src/services/StudentTrainingScoreService.ts) · [aggregation fixture tests](../../server/tests/unit/Function7ScoreAggregation.test.ts) · [TrainingScore, ScoreChange and ScoreAdjustment](../../db/schema.sql) · [award identity model](data-model.md#score-award-identity-and-correction).
+1. Select a semester and view an owned snapshot evaluated with the recorded historical policy and interpretation.
+2. Inspect six category subtotals plus sections, rules and source entries. Explain changes from eligibility, replacement, supplementary credit, deductions, rule limits and mandatory orientation override. Show total cap excess separately without redistributing it.
+3. Present classification separately, including Not assessed and Requires Review. Show why the total is incomplete, unavailable or withheld for integrity. Distinguish confirmed zero from no records. Retry failed reads without showing an authoritative fallback.
 
 ## Implementation status summary
 
@@ -346,10 +225,10 @@ flowchart TD
 | UC-21 proposal, confirmation and reconfirmation | C2b real on isolated PostgreSQL | Bilingual Manager actions, whole-activity `If-Match`, immutable versions, atomic reconciliation, scoped receipt replay and operation history. The normal application serves the proposal and version reads and rejects confirmation writes | Authoritative policy and Requests integrations, shared writer enablement and downstream reader rollout | T020–T027, T030–T035, T068, T070, T076 |
 | UC-21 official Participation List and PDF | Real version APIs and bilingual latest-only PDF | The popup pages immutable versions and participants independently. PDF always uses the latest complete snapshot and remains available during Pending Reconfirmation or after Attendance List deletion | Shared locale integration and integrated UC-21 acceptance | T005, T021, T030, T031, T033–T035, T061, T072, T075 |
 | UC-21 initial verification notices | Bounded evaluation and durable queue on isolated PostgreSQL | Original audit deadline, single scoped recipient source, one durable notice per completion and kind, and first-version suppression | Authoritative recipient selection, shared runner, panel and delivery integration | T020, T029, T069 |
-| UC-22 scope, input, preview and commit | Demo | MSW CSV and in-memory counts | XLSX, owner scope/policy, storage, score events and audit | T036–T046, T067 |
+| UC-22 scope, input, preview and commit | Demo | Historical MSW CSV/count mock | F2 policy entry, CSV/XLSX, scope, lifecycle and audit | T036–T046, T067 |
 | UC-23 owned history and integrity | Integrated and exercised against the C2b writer | Reads the latest committed version during Pending Reconfirmation. Published eligibility changes carry the correction marker and supported legacy outcomes remain available. Separate MSW | Upstream evidence signoff and shared consumer rollout | T010, T027, T028, T047–T052, T065, T076 |
 | UC-24 summary and drill-down | Demo | MSW scores, real shared semester reference | Owned score repository and live routes | T049, T054, T055, T057–T060 |
-| UC-24 aggregation | Partial | Standalone server fixture tests | Authoritative evidence, policy and cross-consumer validation | T025, T026, T039, T053, T055, T056, T068, T073 |
+| UC-24 aggregation | Partial | Historical criterion fixture tests | F1 evaluator, G owned reader and I consumer validation | T025, T026, T039, T053, T055, T056, T068, T073 |
 
 ## E1 official-result readers
 

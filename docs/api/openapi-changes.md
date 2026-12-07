@@ -4,7 +4,11 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.10.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.11.0). Published planned operations require implementation before callers enable them.
+
+## 1.11.0 - Function 7 policy scoring rebaseline
+
+Adds planned policy evidence options, records and reviewed manual/CSV/XLSX operations for UC-22 and UC-21 Additional Awards, plus owned semester summary and contribution drill-down for UC-24. Existing `criterionId` operations, attendance, official participation, PDF and history retain their wire contracts. Owner and managed activation gates remain open.
 
 ## 1.10.0 - Function 7 and dev contract integration
 

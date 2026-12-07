@@ -2,6 +2,10 @@
 
 Phase A reviewed the design before application changes. Local checks cover B1–B3 attendance, C1 reads, C2a policy and awards, C2b confirmation, and the D1 official Participation List through real Express/PostgreSQL and the Next proxy. Full UC-21 acceptance follows Phase D and the shared owner gates.
 
+## F0 scoring acceptance
+
+For revised scoring use the focused [F1–I acceptance cases](tasks.md#dependencies-and-execution-order). The historical UC-22 count and UC-24 criterion walkthroughs record the demo baseline. The E2 and M4 UC-21 sections retain their executed acceptance. Run owner-dependent checks in the corresponding integration increment with approved providers.
+
 ## UC-21 design checkpoint
 
 From the workspace root in PowerShell run the read-only prerequisites and diff checks.

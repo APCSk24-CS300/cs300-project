@@ -1,9 +1,10 @@
 import { tEnglish } from "../../../tests/english";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SideNav } from "@/components/layout/SideNav";
-import { NAVIGATION, flattenNav } from "@/libs/navigation";
+import { NAVIGATION, flattenNav, navigationForRole } from "@/libs/navigation";
 import { ROLE_CODES } from "@/libs/roles";
+import { setMockRoute } from "../../../tests/navigation-mock";
 import { render, screen, within } from "../../../tests/test-utils";
 
 describe("SideNav (FR-024)", () => {
@@ -11,7 +12,10 @@ describe("SideNav (FR-024)", () => {
     const { container } = render(<SideNav items={NAVIGATION[role]} currentPath={NAVIGATION[role][0].href} />);
     const labels = Array.from(container.querySelectorAll("[data-nav-label]")).map((el) => el.textContent);
     // A group lists its own label, then its sub-items.
-    expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [tEnglish(i.label), ...(i.children ?? []).map((c) => tEnglish(c.label))]));
+    expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [
+      i.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(i.label),
+      ...(i.children ?? []).map((c) => tEnglish(c.label)),
+    ]));
     for (const other of ROLE_CODES.filter((r) => r !== role)) {
       for (const item of NAVIGATION[other].filter((i) => !NAVIGATION[role].some((m) => m.label === i.label))) {
         expect(screen.queryByText(tEnglish(item.label))).not.toBeInTheDocument();
@@ -30,6 +34,7 @@ describe("SideNav (FR-024)", () => {
 
   it("coming-soon items have no href, are aria-disabled, skipped by Tab and labelled", async () => {
     render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/student/calendar");
     const drs = screen.getByText("DRS Management").closest("[aria-disabled]");
     expect(drs).toHaveAttribute("aria-disabled", "true");
     expect(drs?.closest("a")).toBeNull();
@@ -39,17 +44,61 @@ describe("SideNav (FR-024)", () => {
     // Tab visits only the available items, in order, then leaves the nav.
     for (const item of available) {
       await userEvent.tab();
-      expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveFocus();
+      expect(screen.getByRole("link", { name: item.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(item.label) })).toHaveFocus();
     }
     await userEvent.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  it("keeps the UC-23 language when navigating with the existing development preview", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      setMockRoute("/student/dashboard?lang=en");
+      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
+      expect(screen.getByRole("link", { name: "Participation History" })).toHaveAttribute("href", "/student/participation-history?lang=en");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("localizes the mock UC-22 link and keeps the English development preference", () => {
+    const path = "/manager/non-activity-training-scores";
+    const items = navigationForRole("manager", true, ["score.submit"]);
+    const { unmount } = render(<SideNav items={items} currentPath={path} />);
+    expect(screen.getByRole("link", { name: "Điểm rèn luyện ngoài hoạt động" })).toHaveAttribute("aria-current", "page");
+    unmount();
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      setMockRoute("/manager/dashboard?lang=en");
+      render(<SideNav items={items} currentPath="/manager/dashboard" />);
+      expect(screen.getByRole("link", { name: "Non-Activity Training Scores" })).toHaveAttribute("href", `${path}?lang=en`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("localizes the mock UC-24 link and keeps the English development preference", () => {
+    const path = "/student/training-scores";
+    const items = navigationForRole("student", true, ["score.read_own"]);
+    const { unmount } = render(<SideNav items={items} currentPath={path} />);
+    expect(screen.getByRole("link", { name: "Điểm rèn luyện của tôi" })).toHaveAttribute("aria-current", "page");
+    unmount();
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      setMockRoute("/student/dashboard?lang=en");
+      render(<SideNav items={items} currentPath="/student/dashboard" />);
+      expect(screen.getByRole("link", { name: "My Training Scores" })).toHaveAttribute("href", `${path}?lang=en`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   describe("collapsed rail", () => {
     it("keeps every link's accessible name and the current page", () => {
       render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
       for (const item of NAVIGATION.student.filter((i) => i.status === "available")) {
-        expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveAttribute("aria-label", tEnglish(item.label));
+        const label = item.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(item.label);
+        expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-label", label);
       }
       expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
     });

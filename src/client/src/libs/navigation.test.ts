@@ -7,6 +7,7 @@ import {
   getLoginHref,
   isPathAllowedForRole,
   isSafeRedirectPath,
+  navigationForRole,
 } from "@/libs/navigation";
 
 describe("navigation", () => {
@@ -19,7 +20,7 @@ describe("navigation", () => {
 
   it("lists exactly the FR-024 items, with only built pages available", () => {
     expect(NAVIGATION.student.map((i) => tEnglish(i.label))).toEqual([
-      "Dashboard", "Activities", "DRS Management", "My Registrations", "Notifications",
+      "Dashboard", "Activities", "DRS Management", "My Registrations", "Participation History", "Notifications",
       "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
     expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
@@ -42,14 +43,52 @@ describe("navigation", () => {
     expect(available.sort()).toEqual(
       [
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
-        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/registrations", "/manager/reports", "/student/dashboard",
-        "/student/assistant", "/student/activities", "/student/registrations",
+        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
+        "/student/assistant", "/student/activities", "/student/participation-history", "/student/registrations",
         "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
         "/settings", "/settings", "/settings",
       ].sort(),
     );
+  });
+
+  it("shows UC-21 only in the manager area", () => {
+    expect(NAVIGATION.manager.find(item => item.ucId === "UC-21")).toMatchObject({ href: "/manager/attendance-result", status: "available" });
+    expect(isPathAllowedForRole("/manager/attendance-result", "student")).toBe(false);
+    expect(isPathAllowedForRole("/manager/attendance-result", "administrator")).toBe(false);
+  });
+
+  it("activates the UC-23 route only for students", () => {
+    const path = "/student/participation-history";
+    expect(NAVIGATION.student.find(item => item.ucId === "UC-23")).toMatchObject({ href: path, status: "available" });
+    expect(isPathAllowedForRole(path, "student")).toBe(true);
+    expect(isPathAllowedForRole(path, "manager")).toBe(false);
+    expect(isPathAllowedForRole(path, "administrator")).toBe(false);
+  });
+
+  it.each([true, false])("places UC-22 after attendance for authorized managers (mock: %s)", (mockMode) => {
+    const path = "/manager/non-activity-training-scores";
+    const items = navigationForRole("manager", mockMode, ["score.submit"]);
+    const attendance = items.findIndex(item => item.ucId === "UC-21");
+    const item = items[attendance + 1];
+    expect(item).toMatchObject({ href: path, status: "available", label: "nav.nonActivityTrainingScores" });
+    expect(navigationForRole("manager", mockMode, ["attendance.record"]).some(item => item.ucId === "UC-22")).toBe(false);
+    expect(navigationForRole("student", mockMode, ["score.submit"]).some(item => item.ucId === "UC-22")).toBe(false);
+    expect(isPathAllowedForRole(path, "student")).toBe(false);
+    expect(isPathAllowedForRole(path, "administrator")).toBe(false);
+  });
+
+  it("reuses the UC-24 slot for an authorized student in mock mode", () => {
+    const path = "/student/training-scores";
+    const items = navigationForRole("student", true, ["score.read_own"]).filter(item => item.ucId === "UC-24");
+    expect(items).toEqual([{ id: "drs", label: "nav.myTrainingScores", href: path, status: "available", ucId: "UC-24" }]);
+    expect(navigationForRole("student", false, ["score.read_own"])).toBe(NAVIGATION.student);
+    expect(navigationForRole("student", true, ["participation.read_own"])).toBe(NAVIGATION.student);
+    for (const role of ["manager", "administrator"] as const) {
+      expect(navigationForRole(role, true, ["score.read_own"]).some(item => item.ucId === "UC-24")).toBe(false);
+      expect(isPathAllowedForRole(path, role)).toBe(false);
+    }
   });
 
   it("builds safe login hrefs", () => {

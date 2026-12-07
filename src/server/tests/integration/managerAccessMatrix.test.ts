@@ -37,10 +37,20 @@ interface Op { key: string, method: string, path: string, body?: unknown, ifMatc
 const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200, MC: 200, MF: 200, MO: 200 };
 const NOT_MANAGER = { anon: 401, S1: 403, ADMIN: 403 };
 const ADMIN_ONLY = { anon: 401, S1: 403, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 };
+const NO_ATTENDANCE_PERMISSION = { ...NOT_MANAGER, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 };
 const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403, MC: 403, MF: 200, MO: 200 };
 
 // `key` is the route as the routers declare it, so the coverage scan below can tell when an operation is missing here.
 const OPS: Op[] = [
+	...[
+		['GET', '/manager/activities/{activityId}/sessions/{sessionId}/attendance', '/manager/activities/ACT-1/sessions/1/attendance'],
+		['POST', '/manager/activities/{activityId}/sessions/{sessionId}/attendance/previews', '/manager/activities/ACT-1/sessions/1/attendance/previews'],
+		['GET', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['PATCH', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['DELETE', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['POST', '/manager/attendance-previews/{previewId}/confirm', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001/confirm'],
+		['GET', '/manager/activities/{activityId}/participation-review', '/manager/activities/ACT-1/participation-review'],
+	].map(([method, template, path]) => ({ key: `${method} ${template}`, method, path, expect: NO_ATTENDANCE_PERMISSION })),
 	{ key: 'GET /manager/activities', method: 'GET', path: '/manager/activities', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'POST /manager/activities', method: 'POST', path: '/manager/activities', body: { title: 'Matrix', organizationId: '1' }, expect: { ...NOT_MANAGER, M1: 201, M2: 201, M3: 403, M4: 403 } },
 	{ key: 'GET /manager/activities/{activityId}', method: 'GET', path: '/manager/activities/ACT-1', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
@@ -161,6 +171,8 @@ test('the permission and the account state are read on every request: removing t
 test('coverage: every operation of every Manager*Route.ts router is in the matrix', () => {
 	const prefixes: Record<string, string> = {
 		'ManagerActivitiesRoute.ts': '/manager/activities',
+		'ManagerAttendanceRoute.ts': '/manager',
+		'ManagerParticipationReviewRoute.ts': '/manager',
 		'ManagerAnnouncementsRoute.ts': '/manager/activities/:activityId/announcements',
 		'ManagerAttachmentsRoute.ts': '/manager/activities/:activityId/attachments',
 		'AdminOrganizationMembersRoute.ts': '/admin/organizations',
@@ -181,8 +193,8 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 		for (const factory of factories) {
 			const name = /^(\w+)\(/.exec(factory)![1]!;
 			const lookupBase = lookupPaths[name] ?? '';
-			for (const m of factory.matchAll(/router\.all\(\s*'([^']+)',\s*access\.method\(\[([^\]]+)\]\)/g)) {
-				const methods = [...m[2]!.matchAll(/HTTPMethod\.(\w+)/g)].map(x => x[1]);
+			for (const m of factory.matchAll(/router\.all\(\s*'([^']+)',\s*(?:privateFunction7Response,\s*)?access\.method\(\[([^\]]+)\]\)/g)) {
+				const methods = [...m[2]!.matchAll(/HTTPMethod\.(\w+)|'([A-Z]+)'/g)].map(x => x[1] ?? x[2]);
 				const path = (prefix + lookupBase + (m[1] === '/' ? '' : m[1])).replace(/:(\w+)/g, '{$1}');
 				for (const method of methods) found.add(`${method} ${path}`);
 			}

@@ -11,13 +11,14 @@ import type { NextRequest } from "next/server";
 import { MAX_FORWARDED_BODY_BYTES, forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
 
 /** Request headers passed on to the backend. `content-type` is kept whole (the multipart boundary). */
-const FORWARD_REQUEST_HEADERS = ["content-type", "if-match", "accept"];
+const FORWARD_REQUEST_HEADERS = ["content-type", "if-match", "idempotency-key", "accept"];
 /** Response headers passed back to the browser (incl. the avatar file read). */
 const FORWARD_RESPONSE_HEADERS = [
   "content-type",
   "content-length",
   "etag",
   "location",
+  "content-language",
   "allow",
   "retry-after",
   "www-authenticate",

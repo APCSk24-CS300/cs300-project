@@ -16,7 +16,7 @@ export const GUARDED_CODES = [ADMINISTRATORS_MANAGE, "users.manage", "roles.mana
 
 /** Every code a role can ever hold (data-model.md, "Role catalogue"). */
 export const ROLE_ALLOWED: Record<RoleCode, readonly string[]> = {
-  student: ["registration.create", "appeal.submit", "ai.chat", "hub.services.read", "activity.discovery.read"],
+  student: ["registration.create", "appeal.submit", "ai.chat", "hub.services.read", "activity.discovery.read", "participation.read_own", "score.read_own"],
   manager: [
     "registration.review", "activity.manage", "activity.reports.view", "attendance.record", "score.submit", "score.adjust",
     "appeal.review", "ai.chat", "ai.chat.manager_tools", "hub.services.read", "activity.discovery.read",

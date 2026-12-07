@@ -65,20 +65,35 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
 | `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
-| `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
-| `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
-| `009_calendar_participation_windows.sql` | table `RegistrationParticipationWindow` for confirmed registration-owned calendar intervals (spec 008, UC-15/UC-16; runs after 007) |
+| `008_calendar_participation_windows.sql` | stores confirmed registration-owned calendar intervals (UC-15/16) |
+| `008_function7_legacy_permission_ceiling.sql` | prepares the approved Student ceiling before 008 copies legacy E2 role defaults on upgrade |
+| `008_notification_management.sql` | adds notification event and target metadata (UC-17) |
+| `008_permission_model.sql` | installs role ceilings, account sets, guards and the initial copy of role defaults (UC-29) |
+| `008_semester_quarter_labels.sql` | replaces seed activities and related records with the demo catalogue and stores start-date quarter codes |
+| `009_account_function7_access.sql` | registers Student-owned read codes, defaults and first-time account grants before legacy 009 |
+| `009_ai_registration_activity_id.sql` | appends the activity identifier to the AI registration view |
+| `009_function7_previews.sql` | extends the import resource discriminator and provisions Student-owned read defaults |
+| `009_notification_attempt_timestamp.sql` | records delivery attempts and retry lease metadata |
+| `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
+| `011_function7_verification.sql` | adds nullable participation invalidation metadata |
+| `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
+| `013_function7_participation_versions.sql` | adds immutable activity-scoped Participation List versions with confirmation audit references, predecessor ordering and reproducible evidence snapshots. Applies after 012 and starts with empty version storage |
+| `014_function7_activity_award_claims.sql` | adds immutable student/activity award claims and quarantines established duplicate Participation-backed awards without changing score or participation rows. Applies after 013. Shared writer activation and runtime grants require coordinated Requests rollout |
+| `015_function7_participation_replays.sql` | adds immutable, actor-scoped confirmation request receipts referencing committed official versions, including unchanged confirmations. Applies after 014 and starts empty |
+| `016_function7_verification_notices.sql` | adds one durable marker per audited completion and notice kind. Each marker references the existing Notification and commits with its pending email intent. Applies after 015 and starts empty. The shared runner and deployment grants remain owner-gated |
+| `017_function7_official_ai_readers.sql` | uses confirmed session evidence and excludes only proven invalidated participation credit. Retains the upstream final `activity_id` view column |
+| `018_function7_ai_registration_upgrade.sql` | restores official registration evidence when upstream 009 followed an already recorded local E2 017 |
 
-Two files carry the number 008 (they were written on two branches). `migrate.sh` records each by its full name and applies them in
-name order, so both run. Do not rename either: a database that already recorded the old name would apply it again, and
-`008_semester_quarter_labels` deletes activities. The next migration is 009.
+The runner orders full filenames and records each complete basename in the transaction that applies the SQL. Shared 008 and 009 prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001?007, the discovery schema and the rest of the numbered files. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
+
+The hosted SQL rehearsal applied the 30 active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
 
 ### Permissions since 008
 
 - `RoleAllowedPermission` is the allowed set of a role (changed only by a migration), `RolePermission` its default for new accounts, `UserPermission` the set of one account. Authorization reads only the account set.
 - A migration that adds a permission must add it to the allowed set, the default, the accounts that need it, and the list in `apply_permission_catalogue()`; a grant in `RolePermission` alone reaches new accounts only, and is refused without an allowed row.
 - The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
-- A database migrated while it had no roles: seed it, then run `SELECT apply_permission_catalogue();`.
+- The upstream catalogue can bootstrap after seeding via `SELECT apply_permission_catalogue();`. For Function 7, install the Student role before the numbered 009 catalogue as the standard seeded Docker and hosted SQL paths do. An alternative seed-after-009 rollout needs an explicit, reviewed grant plan for the two owned-read codes. Readers deny access without the live account grant and ceiling.
 - The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
 - Check script: `permission_model_test.sql` (scratch database, rolls back).
 

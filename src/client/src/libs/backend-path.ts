@@ -52,6 +52,12 @@ const EXACT = new Set([
   "manager/organizations",
   "manager/faculties",
   "manager/categories",
+  "manager/attendance-result/activities",
+  "training-scores/me/policy-summary",
+  "training-scores/me/policy-contributions",
+  "manager/training-score-evidence/options",
+  "manager/training-score-evidence/records",
+  "manager/training-score-evidence/previews",
   "manager/semesters",
   "manager/reports/activities",
   "manager/reports/registrations",
@@ -98,6 +104,32 @@ export function isAllowedBackendPath(path: string): boolean {
     return false;
   }
   if (EXACT.has(path)) return true;
+  if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(segments[3] ?? "")) return false;
+    if (segments.length === 4 || (segments.length === 5 && ["history", "proposal", "versions", "export"].includes(segments[4]!))) return true;
+    if (segments[4] === "versions") return segments.length === 6 && /^[1-9][0-9]{0,9}$/.test(segments[5] ?? "");
+    return segments[4] === "sessions" && /^[1-9][0-9]{0,18}$/.test(segments[5] ?? "") &&
+      (segments.length === 6 || (segments.length === 7 && ["previews", "delete-list"].includes(segments[6]!)));
+  }
+  if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
+  if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {
+    return isActivityIdSegment(segments[2]!) && (segments.length === 4 ||
+      (segments.length === 5 && segments[4] === "verify") ||
+      (segments.length === 6 && segments[4] === "verifications" && ID_SEGMENT.test(segments[5]!)));
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-export") {
+    return segments.length === 4 && isActivityIdSegment(segments[2]!);
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "sessions" && segments[5] === "attendance") {
+    return isActivityIdSegment(segments[2]!) && /^[1-9][0-9]{0,18}$/.test(segments[4]!) &&
+      (segments.length === 6 || (segments.length === 7 && segments[6] === "previews"));
+  }
   if (segments[0] === "notifications" && NUMERIC_ID.test(segments[1] ?? "")) {
     return (segments.length === 3 && ["read", "target"].includes(segments[2]!))
       || (segments.length === 4 && segments[2] === "delivery" && segments[3] === "retry");

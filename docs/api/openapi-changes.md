@@ -4,7 +4,31 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.7.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.11.0). Published planned operations require implementation before callers enable them.
+
+## 1.11.0 - Function 7 policy scoring rebaseline
+
+Adds planned policy evidence options, records and reviewed manual/CSV/XLSX operations for UC-22 and UC-21 Additional Awards, plus owned semester summary and contribution drill-down for UC-24. Existing `criterionId` operations, attendance, official participation, PDF and history retain their wire contracts. Owner and managed activation gates remain open.
+
+## 1.10.0 - Function 7 and dev contract integration
+
+Combines upstream 1.9.0 with the revised UC-21 Attendance & Result API and existing UC-22/23/24 contracts. Preserves conditional proposal and confirmation requests, the latest-only PDF response, account permission operations, calendar, AI and notification operations. Owner-gated official writes and planned score workflows retain their release gates.
+
+## 1.8.1 - UC-21 Increment B1
+
+Clarifies revised `COMPLETION_UNAVAILABLE` and preserves legacy `COMPLETION_ANCHOR_UNAVAILABLE`. Defines whole-activity proposal ETags and 428/412/409 ordering before future implementation. Manual attendance drafts accept repeated identifiers for review and deduplication. B1 enables attendance list operations and retires deprecated attendance writers with scoped contract errors. Official participation confirmation remains planned.
+
+## 1.8.0 - UC-21 Attendance and Result Management
+
+Publishes the planned `/manager/attendance-result` namespace for the Completed queue, session list drafts, participation proposals and immutable official versions, history and latest-version PDF. CSV and XLSX use a student-number-only template. The 1.7 attendance and review operations remain documented with their existing schemas and are deprecated. Coordinate legacy writer shutdown when enabling the revised writers, remove the old application calls and keep any temporary legacy reads owner-scoped. UC-22/23/24 wire shapes stay compatible. No route enablement or migration is part of Phase A.
+
+## 1.7.0 - Function 7 Increment 1
+
+Added UC-21 roster, revisioned manual and CSV/XLSX previews, confirmation receipts, and read-only eligibility review. The additive contract includes scoped access, unavailable evidence, scoring blockers, explicit row selection and 409/412/428 review preconditions. UC-21 verification and PDF, UC-22 non-activity scoring, and UC-23/24 student reads have typed planned contracts. The Recognition and Appeal boundary remains with Requests.
+
+## 1.7.0 - Function 7 Increment 2
+
+Activated the published UC-23 history list, owned detail, and student semester reference operations. Request and response schemas retain their 1.7.0 shapes.
 
 ## API-GAP-UC17 — Notification inbox and delivery management
 

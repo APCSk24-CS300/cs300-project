@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
 import { ChevronDownIcon, NavItemIcon } from "@/components/icons/NavIcons";
 import { cn } from "@/libs/cn";
 import type { NavItem } from "@/libs/navigation";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
+import { participationDevelopmentLanguage, participationLocale } from "@/features/participation-shared/locale";
+import { historyMessages } from "@/features/student-participation/messages";
+import { evidenceMessages } from "@/features/non-activity-scores/messages";
+import { scoreMessages } from "@/features/student-training-scores/messages";
 import { useNotifications } from "@/features/notifications/NotificationsProvider";
 
 type SideNavProps = {
@@ -17,6 +22,18 @@ type SideNavProps = {
   /** Icons only from lg up; the labels stay available to assistive technology and in a tooltip. */
   collapsed?: boolean;
 };
+
+function ParticipationLink({ icon, href, messages, ...props }: Omit<ComponentProps<typeof Link>, "href"> & {
+  href: string;
+  icon: React.ReactNode;
+  messages: Record<"vi" | "en", { title: string }>;
+}) {
+  const language = participationDevelopmentLanguage(useSearchParams().get("lang"));
+  const locale = participationLocale(language);
+  return <Link {...props} href={locale === "en" ? `${href}?lang=en` : href} aria-label={messages[locale].title}>
+    {icon}<span data-nav-label="" className="lg:group-data-[collapsed=true]/nav:sr-only" lang={locale}>{messages[locale].title}</span><LinkPending />
+  </Link>;
+}
 
 /** Label flyout of a collapsed item. Shown on hover and keyboard focus, from lg up only. */
 function Flyout({ children }: { children: ReactNode }) {
@@ -231,33 +248,45 @@ export function SideNav({ items, currentPath, onNavigate, collapsed = false }: S
           );
         }
         const current = isCurrent(item, currentPath);
+        const linkProps = {
+          href: item.href,
+          onClick: onNavigate,
+          "aria-current": current ? "page" as const : undefined,
+          className: cn(
+            "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[0.9375rem] font-semibold lg:group-data-[collapsed=true]/nav:justify-center lg:group-data-[collapsed=true]/nav:px-0 transition-[color,background-color,outline-offset,scale] duration-(--duration-base) active:scale-[0.98]",
+            current ? "bg-primary text-on-primary shadow-xs" : "text-heading hover:bg-surface-muted hover:text-primary",
+          ),
+        };
+        const icon = <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />;
+        const messages = item.ucId === "UC-23" ? historyMessages
+          : item.ucId === "UC-22" ? evidenceMessages
+          : item.ucId === "UC-24" && item.href === "/student/training-scores" ? scoreMessages : undefined;
+        const link = <Link {...linkProps}>
+          {icon}
+          {messages ? <span data-nav-label="" className={hideLabel} lang="vi">{messages.vi.title}</span> : <span data-nav-label="" className={hideLabel}>{tRoot(item.label)}</span>}
+          <LinkPending />
+        </Link>;
         return (
           <li key={item.id} className="relative" {...(collapsed ? tipHandlers(item.id) : {})}>
-            <Link
-              href={item.href}
-              onClick={onNavigate}
-              aria-current={current ? "page" : undefined}
-              aria-label={collapsed ? tRoot(item.label) : undefined}
-              className={cn(
-                "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[0.9375rem] font-semibold lg:group-data-[collapsed=true]/nav:justify-center lg:group-data-[collapsed=true]/nav:px-0 transition-[color,background-color,outline-offset,scale] duration-(--duration-base) active:scale-[0.98]",
-                current
-                  ? "bg-primary text-on-primary shadow-xs"
-                  : "text-heading hover:bg-surface-muted hover:text-primary",
-              )}
-            >
-              <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />
-              <span data-nav-label="" className={cn(hideLabel, item.id === "notifications" && unread > 0 && "flex-1")}>{tRoot(item.label)}</span>
-              {item.id === "notifications" && unread > 0 ? (
-                <>
-                  <span aria-hidden="true" className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold leading-none text-on-primary lg:group-data-[collapsed=true]/nav:absolute lg:group-data-[collapsed=true]/nav:right-1.5 lg:group-data-[collapsed=true]/nav:top-1.5 lg:group-data-[collapsed=true]/nav:size-2.5 lg:group-data-[collapsed=true]/nav:min-w-0 lg:group-data-[collapsed=true]/nav:p-0">
-                    <span className="lg:group-data-[collapsed=true]/nav:hidden">{unread > 99 ? "99+" : unread}</span>
-                  </span>
-                  <span className="sr-only">{t("unreadCount", { count: unread })}</span>
-                </>
-              ) : null}
-              <LinkPending />
-            </Link>
-            {collapsed && tip === item.id ? <Flyout>{tRoot(item.label)}</Flyout> : null}
+            {messages
+              ? <Suspense fallback={link}><ParticipationLink {...linkProps} icon={icon} messages={messages} /></Suspense>
+              : <Link
+                  {...linkProps}
+                  aria-label={collapsed ? tRoot(item.label) : undefined}
+                >
+                  {icon}
+                  <span data-nav-label="" className={cn(hideLabel, item.id === "notifications" && unread > 0 && "flex-1")}>{tRoot(item.label)}</span>
+                  {item.id === "notifications" && unread > 0 ? (
+                    <>
+                      <span aria-hidden="true" className="flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold leading-none text-on-primary lg:group-data-[collapsed=true]/nav:absolute lg:group-data-[collapsed=true]/nav:right-1.5 lg:group-data-[collapsed=true]/nav:top-1.5 lg:group-data-[collapsed=true]/nav:size-2.5 lg:group-data-[collapsed=true]/nav:min-w-0 lg:group-data-[collapsed=true]/nav:p-0">
+                        <span className="lg:group-data-[collapsed=true]/nav:hidden">{unread > 99 ? "99+" : unread}</span>
+                      </span>
+                      <span className="sr-only">{t("unreadCount", { count: unread })}</span>
+                    </>
+                  ) : null}
+                  <LinkPending />
+                </Link>}
+            {collapsed && tip === item.id && !messages ? <Flyout>{tRoot(item.label)}</Flyout> : null}
           </li>
         );
       })}

@@ -1,6 +1,8 @@
+import { tEnglish } from "../../tests/english";
 import { describe, expect, it } from "vitest";
 import {
   NAVIGATION,
+  flattenNav,
   getDashboardPath,
   getLoginHref,
   isPathAllowedForRole,
@@ -17,28 +19,32 @@ describe("navigation", () => {
   });
 
   it("lists exactly the FR-024 items, with only built pages available", () => {
-    expect(NAVIGATION.student.map((i) => i.label)).toEqual([
-      "Dashboard", "Activities", "DRS Management", "My Registrations",
-      "Participation History", "Notifications", "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
+    expect(NAVIGATION.student.map((i) => tEnglish(i.label))).toEqual([
+      "Dashboard", "Activities", "DRS Management", "My Registrations", "Participation History", "Notifications",
+      "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
-    expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
-      "Dashboard", "Activity Management", "Registration Management",
-      "Notifications",
-      "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile", "Settings",
+    expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
+      "Dashboard", "Activities", "Registration Management", "Notifications",
+      "Attendance and Results", "Appeals", "University Links", "Profile", "Settings",
     ]);
-    expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
+    expect(flattenNav(NAVIGATION.manager.filter((i) => i.id === "activities")).map((i) => [tEnglish(i.label), i.href])).toEqual([
+      ["Activity Discovery", "/manager/activity-discovery"],
+      ["Activity Management", "/manager/activities"],
+      ["Activity Reports", "/manager/reports"],
+    ]);
+    expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "User Management", "Organization Managers", "Activity Categories",
       "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
-      .flat()
+      .flatMap(flattenNav)
       .filter((i) => i.status === "available")
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
         "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
-        "/manager/dashboard", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
-        "/student/assistant", "/student/activities", "/student/registrations", "/student/participation-history",
+        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
+        "/student/assistant", "/student/activities", "/student/participation-history", "/student/registrations",
         "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",
@@ -66,7 +72,7 @@ describe("navigation", () => {
     const items = navigationForRole("manager", mockMode, ["score.submit"]);
     const attendance = items.findIndex(item => item.ucId === "UC-21");
     const item = items[attendance + 1];
-    expect(item).toMatchObject({ href: path, status: "available" });
+    expect(item).toMatchObject({ href: path, status: "available", label: "nav.nonActivityTrainingScores" });
     expect(navigationForRole("manager", mockMode, ["attendance.record"]).some(item => item.ucId === "UC-22")).toBe(false);
     expect(navigationForRole("student", mockMode, ["score.submit"]).some(item => item.ucId === "UC-22")).toBe(false);
     expect(isPathAllowedForRole(path, "student")).toBe(false);
@@ -76,7 +82,7 @@ describe("navigation", () => {
   it("reuses the UC-24 slot for an authorized student in mock mode", () => {
     const path = "/student/training-scores";
     const items = navigationForRole("student", true, ["score.read_own"]).filter(item => item.ucId === "UC-24");
-    expect(items).toEqual([{ id: "drs", label: "My Training Scores", href: path, status: "available", ucId: "UC-24" }]);
+    expect(items).toEqual([{ id: "drs", label: "nav.myTrainingScores", href: path, status: "available", ucId: "UC-24" }]);
     expect(navigationForRole("student", false, ["score.read_own"])).toBe(NAVIGATION.student);
     expect(navigationForRole("student", true, ["participation.read_own"])).toBe(NAVIGATION.student);
     for (const role of ["manager", "administrator"] as const) {

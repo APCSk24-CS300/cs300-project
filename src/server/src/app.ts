@@ -175,7 +175,8 @@ import { CalendarExportService } from './services/CalendarExportService.ts';
 import { CalendarController } from './controllers/CalendarController.ts';
 import { createCalendarRoute } from './routes/CalendarRoute.ts';
 import { createRequireStudent } from './middleware/RequireStudent.ts';
-import type { NotificationStore } from './types/Notification.ts';
+import type { NotificationStore, NotificationPreferenceStore } from './types/Notification.ts';
+import { NotificationPreferenceRepository } from './repositories/NotificationPreferenceRepository.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
@@ -212,6 +213,7 @@ export interface AppOptions {
 	activityDiscoveryStore?: ActivityDiscoveryStore,
 	calendarStore?: CalendarStore,
 	notificationStore?: NotificationStore,
+	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -314,7 +316,11 @@ export function createApp(options: AppOptions = {}) {
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
 	const notificationController = new NotificationController(
-		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool), new ExternalEmailClient())
+		new NotificationService(
+			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
+			new ExternalEmailClient(),
+			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool))
+		)
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(

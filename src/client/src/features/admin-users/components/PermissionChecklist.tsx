@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { PermissionOption } from "@/features/admin-users/types/admin-users";
 
 type PermissionChecklistProps = {
@@ -13,8 +14,9 @@ type PermissionChecklistProps = {
 };
 
 export function PermissionChecklist({ legend, allowed, selected, onChange, disabled }: PermissionChecklistProps) {
+  const t = useTranslations("adminUsers.change");
   if (allowed.length === 0) {
-    return <p className="text-[0.9375rem] text-text-muted">This role allows no permissions.</p>;
+    return <p className="text-[0.9375rem] text-text-muted">{t("noPermissions")}</p>;
   }
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
 

@@ -11,7 +11,11 @@ export const OPTIONS = {
   weekStart: ["monday", "sunday"],
 } as const;
 
-export type Preferences = { [K in keyof typeof OPTIONS]: (typeof OPTIONS)[K][number] };
+/** The settings chosen from a fixed list of options. */
+export type ChoicePreferences = { [K in keyof typeof OPTIONS]: (typeof OPTIONS)[K][number] };
+
+/** `sidebarCollapsed` is a layout choice of this browser, not offered on the Settings page. */
+export type Preferences = ChoicePreferences & { sidebarCollapsed: boolean };
 
 export const DEFAULTS: Preferences = {
   theme: "system",
@@ -19,6 +23,7 @@ export const DEFAULTS: Preferences = {
   motion: "system",
   density: "comfortable",
   weekStart: "monday",
+  sidebarCollapsed: false,
 };
 
 /** Reads the stored text field by field: anything missing or unknown becomes that field's default (FR-015). */
@@ -30,10 +35,11 @@ export function parsePreferences(raw: string | null): Preferences {
     stored = null;
   }
   const record = (typeof stored === "object" && stored !== null ? stored : {}) as Record<string, unknown>;
-  const result: Record<string, string> = {};
+  const result: Record<string, string | boolean> = {};
   for (const [key, allowed] of Object.entries(OPTIONS)) {
     const value = record[key];
     result[key] = (allowed as readonly unknown[]).includes(value) ? (value as string) : DEFAULTS[key as keyof Preferences];
   }
+  result.sidebarCollapsed = typeof record.sidebarCollapsed === "boolean" ? record.sidebarCollapsed : DEFAULTS.sidebarCollapsed;
   return result as Preferences;
 }

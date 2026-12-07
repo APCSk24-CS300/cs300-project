@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 import type { AIRole } from '../../src/types/AIIdentity.ts';
-import { NotificationFakeStore } from '../helpers/notificationFakes.ts';
+import { NotificationFakeStore, NotificationPreferenceFakeStore } from '../helpers/notificationFakes.ts';
 import { NotificationService } from '../../src/services/NotificationService.ts';
 
 process.env.JWT_SECRET ??= 'notification-integration-test-secret';
@@ -161,4 +161,38 @@ test('1,000-recipient notification wave is deduplicated and isolated', async () 
 	assert.equal(store.items.length, 1000);
 	assert.equal((await service.list('STUDENT-999', 1, 20, false)).items.length, 1);
 	assert.equal((await service.list('STUDENT-1000', 1, 20, false)).items.length, 0);
+});
+
+test('GET and PATCH /notifications/preferences: defaults, partial save, locked cells refused', async () => {
+	const store = new NotificationFakeStore();
+	const preferences = new NotificationPreferenceFakeStore();
+	const identityStore = { getRoles: async () => ['student'] as AIRole[], getFacultyId: async () => null, hasPermission: async () => false };
+	const app = createApp({ notificationStore: store, notificationPreferenceStore: preferences, identityStore, quiet: true });
+	const server = app.listen(0);
+	await new Promise<void>(resolve => server.once('listening', resolve));
+	const address = server.address();
+	assert(address && typeof address === 'object');
+	const base = `http://127.0.0.1:${address.port}/api/v1/notifications/preferences`;
+	const json = { ...auth('STUDENT'), 'Content-Type': 'application/json' };
+	try {
+		assert.equal((await fetch(base)).status, 401);
+		const first = (await (await fetch(base, { headers: auth('STUDENT') })).json()).payload.data;
+		assert.equal(first.markReadOnOpen, true);
+		assert.deepEqual(first.matrix.activity_reminder, { inApp: true, email: false, push: true });
+
+		const saved = await fetch(base, { method: 'PATCH', headers: json, body: JSON.stringify({ matrix: { activity_reminder: { email: true } }, markReadOnOpen: false }) });
+		assert.equal(saved.status, 200);
+		const after = (await (await fetch(base, { headers: auth('STUDENT') })).json()).payload.data;
+		assert.deepEqual(after.matrix.activity_reminder, { inApp: true, email: true, push: true });
+		assert.equal(after.markReadOnOpen, false);
+
+		const locked = await fetch(base, { method: 'PATCH', headers: json, body: JSON.stringify({ matrix: { announcement: { inApp: false } } }) });
+		assert.equal(locked.status, 400);
+		assert.equal((await locked.json()).payload.data.code, 'LOCKED_PREFERENCE');
+		assert.equal(preferences.saved.get('STUDENT')?.matrix.announcement.inApp, true);
+		assert.equal((await fetch(base, { method: 'PATCH', headers: json, body: JSON.stringify({ matrix: { bogus: {} } }) })).status, 400);
+		assert.equal((await fetch(base, { method: 'DELETE', headers: json })).status, 405);
+	} finally {
+		await new Promise<void>(resolve => server.close(() => resolve()));
+	}
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useManagerScope } from "@/features/manager-activities/hooks/useManagerActivities";
@@ -11,14 +13,16 @@ import { toUserMessage } from "@/libs/error-messages";
  * on the next visit. A failed read says so with a retry; it never shows an old line.
  */
 export function ScopeSummary() {
+  const t = useTranslations("managerActivities.scope");
+  const tm = useMessage();
   const scope = useManagerScope();
   if (scope.status === "loading") return <Skeleton className="h-5 w-72" />;
   if (scope.status === "error" || scope.status === "forbidden" || !scope.data) {
     return (
       <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-text-muted">
-        <span>Your scope could not be loaded. {toUserMessage(scope.error, "load")}</span>
+        <span>{t("failed", { reason: tm(toUserMessage(scope.error, "load")) })}</span>
         <Button variant="ghost" size="sm" onClick={scope.retry}>
-          Retry
+          {t("retry")}
         </Button>
       </p>
     );

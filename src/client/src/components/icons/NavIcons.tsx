@@ -144,3 +144,12 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
       );
   }
 }
+
+/** Double chevron for the sidebar toggle; it points left, and the rail flips it with a class. */
+export function CollapseIcon({ className = "size-4.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className} {...props}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="m11.5 5-5 5 5 5M16 5l-5 5 5 5" />
+    </svg>
+  );
+}

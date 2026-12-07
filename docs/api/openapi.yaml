@@ -5092,9 +5092,25 @@ paths:
           - open
           - full
           - closed
+      - name: page
+        in: query
+        description: 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: limit
+        in: query
+        description: Activities per page.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
       responses:
         '200':
-          description: Visible activities in a ServiceResponse envelope.
+          description: One page of visible activities in a ServiceResponse envelope.
           content:
             application/json:
               schema:
@@ -5119,6 +5135,17 @@ paths:
                             type: array
                             items:
                               $ref: '#/components/schemas/ActivityDiscoverySummary'
+                          pagination:
+                            type: object
+                            required: [page, limit, hasMore]
+                            properties:
+                              page:
+                                type: integer
+                              limit:
+                                type: integer
+                              hasMore:
+                                type: boolean
+                                description: True when another page follows. No total is returned, so no COUNT query runs.
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -6430,6 +6457,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/preferences:
+    get:
+      tags:
+      - Notifications
+      summary: Get my notification preferences
+      operationId: getNotificationPreferences
+      description: Returns the caller's notification preferences. A user with no saved row gets the defaults. Locked cells (`inApp` of registration_result, activity_change and announcement) are always true.
+      responses:
+        '200':
+          description: Preferences retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferencesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - Notifications
+      summary: Change my notification preferences
+      operationId: updateNotificationPreferences
+      description: Partial update. Only the cells and fields sent change. Setting a locked cell to false is rejected with 400 LOCKED_PREFERENCE. The `inApp` and `email` cells decide whether a notification is created and whether an email delivery is queued; `push` is stored only, there is no push delivery yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferencesPatch'
+      responses:
+        '200':
+          description: Preferences saved. Returns the full object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferencesResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11267,6 +11337,70 @@ components:
           type: boolean
         data:
           $ref: '#/components/schemas/Notification'
+    NotificationPreferenceType:
+      type: string
+      enum:
+      - registration_result
+      - activity_reminder
+      - activity_change
+      - activity_availability
+      - activity_new
+      - announcement
+    NotificationChannelPreference:
+      type: object
+      required:
+      - inApp
+      - email
+      - push
+      properties:
+        inApp:
+          type: boolean
+        email:
+          type: boolean
+        push:
+          type: boolean
+    NotificationPreferences:
+      type: object
+      required:
+      - matrix
+      - markReadOnOpen
+      properties:
+        matrix:
+          type: object
+          description: One entry for every NotificationPreferenceType.
+          additionalProperties:
+            $ref: '#/components/schemas/NotificationChannelPreference'
+        markReadOnOpen:
+          type: boolean
+          description: Mark a notification as read when the user opens it. Default true.
+    NotificationPreferencesPatch:
+      type: object
+      minProperties: 1
+      properties:
+        matrix:
+          type: object
+          description: Keys are NotificationPreferenceType; each value holds only the channels to change.
+          additionalProperties:
+            type: object
+            properties:
+              inApp:
+                type: boolean
+              email:
+                type: boolean
+              push:
+                type: boolean
+        markReadOnOpen:
+          type: boolean
+    NotificationPreferencesResponse:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NotificationPreferences'
     UnreadNotificationCountResponse:
       type: object
       required:

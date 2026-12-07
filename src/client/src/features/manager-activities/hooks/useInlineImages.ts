@@ -1,5 +1,6 @@
 "use client";
 
+import { msg } from "@/i18n/message";
 import { useCallback, useMemo, useState } from "react";
 import type { ImageLoader } from "@/components/ui/RichTextView";
 import { checkFile, managerAttachmentService, MAX_INLINE_IMAGES } from "@/features/manager-activities/services/manager-attachment.service";
@@ -18,7 +19,7 @@ export function useInlineImages(activityId: string | undefined, initialCount: nu
       const reason = checkFile(file, true);
       if (reason) throw new Error(reason);
       const target = activityId ?? (await createDraft?.());
-      if (!target) throw new Error("Save the draft first, then add images.");
+      if (!target) throw new Error(msg("managerActivities.files.saveFirst"));
       const saved = await managerAttachmentService.upload(target, file, true);
       setCount((n) => n + 1);
       return { attachmentId: saved.attachmentId, alt: file.name.replace(/\.[^.]+$/, "").slice(0, 200) };

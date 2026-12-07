@@ -28,12 +28,12 @@ describe('UC-17 notification handlers', () => {
 		const list = await call('/notifications?page=1&limit=20');
 		expect(list.status).toBe(200);
 		const body = await list.json();
-		expect(body.data.items).toHaveLength(3);
-		expect(body.data.unreadCount).toBe(1);
+		expect(body.data.items).toHaveLength(5);
+		expect(body.data.unreadCount).toBe(3);
 
 		const count = await call('/notifications/unread-count');
 		expect(count.status).toBe(200);
-		expect((await count.json()).data.unreadCount).toBe(1);
+		expect((await count.json()).data.unreadCount).toBe(3);
 	});
 
 	it('marks an owned notification read and reports missing ids', async () => {

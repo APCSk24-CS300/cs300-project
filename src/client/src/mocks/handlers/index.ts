@@ -23,6 +23,7 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { referenceHandlers } from "@/mocks/handlers/reference";
 import { registrationHandlers } from "@/mocks/handlers/registrations";
 import { notificationHandlers } from "@/mocks/handlers/notifications";
+import { notificationPreferenceHandlers } from "@/mocks/handlers/notification-preferences";
 
 import { function7AttendanceHandlers } from "@/mocks/handlers/function7-attendance";
 import { function7AttendanceListHandlers } from "@/mocks/handlers/function7-attendance-lists";
@@ -63,5 +64,6 @@ export const handlers = [
   ...referenceHandlers,
   ...hubHandlers,
   ...aiHandlers,
+  ...notificationPreferenceHandlers,
   ...notificationHandlers,
 ];

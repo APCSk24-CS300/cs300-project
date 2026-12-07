@@ -1,4 +1,5 @@
 /** Activity statistics and reports (UC-20), manager only. Confirmed, waitlisted and cancelled registrations are never summed. */
+import { msg } from "@/i18n/message";
 import type { components } from "@/types/openapi.gen";
 
 type S = components["schemas"];
@@ -8,9 +9,9 @@ export type ReportScopeKind = "activity" | "department";
 export type ExportFormat = "csv" | "pdf";
 
 export const REPORT_AREA_LABEL: Record<ReportArea, string> = {
-  activities: "Activities",
-  registrations: "Registrations and participation",
-  "training-scores": "Training-score distribution",
+  activities: msg("managerReports.area.activities"),
+  registrations: msg("managerReports.area.registrations"),
+  "training-scores": msg("managerReports.area.trainingScores"),
 };
 
 /** What the manager chose; dates are YYYY-MM-DD and every field is required before a request is sent. */

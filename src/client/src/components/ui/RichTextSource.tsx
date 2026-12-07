@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { RichTextView } from "@/components/ui/RichTextView";
@@ -14,6 +15,7 @@ const onLines = (html: string) => html.replace(/(<(?:ul|ol|div)\b[^>]*>|<\/(?:p|
  * elements with their attachment id, because their files have no public address.
  */
 export function RichTextSource({ doc }: { doc: RichDoc }) {
+  const t = useTranslations("richText");
   const [source, setSource] = useState("");
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   const read = useCallback((node: HTMLDivElement | null) => {
@@ -34,15 +36,15 @@ export function RichTextSource({ doc }: { doc: RichDoc }) {
       <div ref={read} hidden aria-hidden="true">
         <RichTextView doc={doc} imagesAsReference />
       </div>
-      <pre tabIndex={0} aria-label="HTML source (read only)" className="max-h-96 min-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border-subtle bg-surface-muted p-4 font-mono text-xs text-text">
+      <pre tabIndex={0} aria-label={t("source")} className="max-h-96 min-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg border border-border-subtle bg-surface-muted p-4 font-mono text-xs text-text">
         {source}
       </pre>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-          Copy source
+          {t("copySource")}
         </Button>
         <p role="status" className="text-sm text-text-muted">
-          {copied === "done" ? "Copied." : copied === "failed" ? "Copy did not work. Select the text and copy it." : "Read only. Edit in the Write tab."}
+          {copied === "done" ? t("sourceCopied") : copied === "failed" ? t("sourceCopyFailed") : t("sourceHint")}
         </p>
       </div>
     </div>

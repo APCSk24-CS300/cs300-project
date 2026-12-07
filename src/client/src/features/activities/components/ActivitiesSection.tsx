@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { CalendarIcon } from "@/components/icons/CalendarIcon";
 import { Container } from "@/components/ui/Container";
@@ -9,21 +10,21 @@ import { Section } from "@/components/ui/Section";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ActivitiesSkeleton } from "@/features/activities/components/ActivitiesSkeleton";
 import { ActivityGrid } from "@/features/activities/components/ActivityGrid";
-import { ACTIVITIES_SECTION } from "@/features/activities/config";
 import { useLandingActivities } from "@/features/activities/hooks/useLandingActivities";
 
 export function ActivitiesSection() {
+  const t = useTranslations("activities.section");
   const { status, data, refetch } = useLandingActivities();
   const headingRef = useRef<HTMLDivElement>(null);
 
   const announcement =
     status === "loading"
-      ? ACTIVITIES_SECTION.loadingAnnouncement
+      ? t("loadingAnnouncement")
       : status === "empty"
-        ? ACTIVITIES_SECTION.emptyAnnouncement
+        ? t("emptyAnnouncement")
         : status === "error"
-          ? ACTIVITIES_SECTION.errorAnnouncement
-          : ACTIVITIES_SECTION.successAnnouncement;
+          ? t("errorAnnouncement")
+          : t("successAnnouncement");
 
   const handleRetry = () => {
     headingRef.current?.focus();
@@ -36,8 +37,8 @@ export function ActivitiesSection() {
         <div ref={headingRef} tabIndex={-1}>
           <SectionHeader
             id="activities-heading"
-            eyebrow={ACTIVITIES_SECTION.eyebrow}
-            title={ACTIVITIES_SECTION.title}
+            eyebrow={t("eyebrow")}
+            title={t("title")}
             align="center"
           />
         </div>
@@ -60,16 +61,16 @@ export function ActivitiesSection() {
           {status === "empty" ? (
             <EmptyState
               icon={<CalendarIcon className="size-10" />}
-              title={ACTIVITIES_SECTION.empty.title}
-              description={ACTIVITIES_SECTION.empty.description}
+              title={t("empty.title")}
+              description={t("empty.description")}
             />
           ) : null}
 
           {status === "error" ? (
             <ErrorState
-              title={ACTIVITIES_SECTION.error.title}
-              description={ACTIVITIES_SECTION.error.description}
-              retryLabel={ACTIVITIES_SECTION.error.retryLabel}
+              title={t("error.title")}
+              description={t("error.description")}
+              retryLabel={t("error.retryLabel")}
               onRetry={handleRetry}
             />
           ) : null}

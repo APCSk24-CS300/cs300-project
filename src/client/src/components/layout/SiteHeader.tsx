@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   useEffect,
   useRef,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { MenuIcon } from "@/components/icons/MenuIcon";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { Logo } from "@/components/layout/Logo";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -27,6 +29,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function SiteHeader({ links }: SiteHeaderProps) {
+  const t = useTranslations("shell");
   const { isLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -142,7 +145,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
   const authAction = isLoading ? (
     <span
       role="status"
-      aria-label="Checking sign-in status"
+      aria-label={t("checkingSignIn")}
       data-testid="auth-skeleton"
       className="inline-flex h-11 w-24 items-center justify-center"
     >
@@ -150,7 +153,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
     </span>
   ) : (
     <Button href={loginHref} size="sm">
-      Log In
+      {t("logIn")}
     </Button>
   );
 
@@ -158,7 +161,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
     <header className="fixed inset-x-0 top-4 z-50">
       <Container>
         <nav
-          aria-label="Primary"
+          aria-label={t("primaryNav")}
           className="mx-auto flex h-14 max-w-landing items-center justify-between gap-4 rounded-pill border border-surface/60 bg-surface/90 px-4 shadow-lg backdrop-blur-md"
         >
           <Logo
@@ -196,12 +199,14 @@ export function SiteHeader({ links }: SiteHeaderProps) {
             })}
           </ul>
 
+          <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           <div className="hidden lg:block">{authAction}</div>
 
           <button
             ref={triggerRef}
             type="button"
-            aria-label="Open navigation menu"
+            aria-label={t("openNavMenu")}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             onClick={() => setMenuOpen(true)}
@@ -209,13 +214,14 @@ export function SiteHeader({ links }: SiteHeaderProps) {
           >
             <MenuIcon aria-hidden="true" className="size-6" />
           </button>
+          </div>
         </nav>
       </Container>
 
       <dialog
         ref={dialogRef}
         id="mobile-navigation"
-        aria-label="Site navigation"
+        aria-label={t("siteNav")}
         onClose={handleDialogClose}
         onCancel={(event) => {
           event.preventDefault();
@@ -238,7 +244,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
               <button
                 type="button"
                 data-dialog-close
-                aria-label="Close navigation menu"
+                aria-label={t("closeNavMenu")}
                 onClick={() => closeMenu()}
                 className="inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               >
@@ -281,7 +287,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
                   className="w-full"
                   onClick={() => closeMenu(false)}
                 >
-                  Log In
+                  {t("logIn")}
                 </Button>
               )}
             </div>

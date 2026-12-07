@@ -1,7 +1,9 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/libs/cn";
 
 /** Shared "Coming soon" marker for unbuilt destinations (FR-024, FR-024a). */
 export function ComingSoonBadge({ className }: { className?: string }) {
+  const t = useTranslations("common");
   return (
     <span
       className={cn(
@@ -9,7 +11,7 @@ export function ComingSoonBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      Coming soon
+      {t("comingSoon")}
     </span>
   );
 }

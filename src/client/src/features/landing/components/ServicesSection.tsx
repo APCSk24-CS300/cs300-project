@@ -1,5 +1,6 @@
 "use client";
 
+import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
 import { useContext } from "react";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -9,7 +10,6 @@ import { AuthContext } from "@/features/auth/context/AuthContext";
 import {
   LANDING_SERVICE_LIMIT,
   SERVICES,
-  SERVICES_CONTENT,
 } from "@/features/landing/config/services";
 import { SERVICE_GRID_CLASSES } from "@/features/services/components/card-styles";
 import { ServiceCard } from "@/features/services/components/ServiceCard";
@@ -29,6 +29,7 @@ type ServicesSectionProps = {
  * see up to six live links from the University Services Hub and a link to the full hub page.
  */
 export function ServicesSection({ service }: ServicesSectionProps) {
+  const { services: text } = useLandingContent();
   const auth = useContext(AuthContext);
   const signedIn = Boolean(auth?.user);
   const state = useHubServices(service, signedIn);
@@ -38,8 +39,8 @@ export function ServicesSection({ service }: ServicesSectionProps) {
       <Container className="reveal">
         <SectionHeader
           id="services-heading"
-          eyebrow={SERVICES_CONTENT.eyebrow}
-          title={SERVICES_CONTENT.title}
+          eyebrow={text.eyebrow}
+          title={text.title}
           tone="dark"
         />
         {signedIn ? (
@@ -49,19 +50,19 @@ export function ServicesSection({ service }: ServicesSectionProps) {
               <ServiceGrid services={(state.services ?? []).slice(0, LANDING_SERVICE_LIMIT)} />
             ) : null}
             {state.status === "empty" ? (
-              <p className="text-on-primary/80">{SERVICES_CONTENT.emptyLabel}</p>
+              <p className="text-on-primary/80">{text.emptyLabel}</p>
             ) : null}
             {state.status === "error" || state.status === "forbidden" ? (
               <div role="alert" className="flex flex-wrap items-center gap-4 text-on-primary">
-                <p>{SERVICES_CONTENT.errorLabel}</p>
+                <p>{text.errorLabel}</p>
                 <Button variant="white" size="sm" onClick={state.refetch}>
-                  {SERVICES_CONTENT.retryLabel}
+                  {text.retryLabel}
                 </Button>
               </div>
             ) : null}
             <div className="mt-8 flex justify-center">
               <Button href="/services" variant="white">
-                {SERVICES_CONTENT.seeAllLabel}
+                {text.seeAllLabel}
               </Button>
             </div>
           </div>
@@ -79,7 +80,7 @@ export function ServicesSection({ service }: ServicesSectionProps) {
             />
             <div className="absolute inset-x-0 bottom-0 flex justify-center p-5">
               <Button href={getLoginHref("/#services")} variant="white">
-                {SERVICES_CONTENT.loginMoreLabel}
+                {text.loginMoreLabel}
               </Button>
             </div>
           </div>

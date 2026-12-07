@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { lazy, Suspense, useState } from "react";
 import { RenderBoundary } from "@/components/ui/RenderBoundary";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -13,12 +14,13 @@ const load = () => lazy(() => import("@/components/ui/RichTextEditorImpl"));
  * area. Pages that only read use `RichTextView`.
  */
 export function RichTextEditor(props: RichTextEditorProps) {
+  const t = useTranslations("ui");
   const [Editor, setEditor] = useState(load);
   return (
-    <RenderBoundary what="The editor" onRetry={() => setEditor(load)}>
+    <RenderBoundary what={t("theEditor")} onRetry={() => setEditor(load)}>
       <Suspense
         fallback={
-          <div role="status" aria-label="Loading the editor">
+          <div role="status" aria-label={t("loadingEditor")}>
             <Skeleton className="h-72 w-full" />
           </div>
         }

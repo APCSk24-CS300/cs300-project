@@ -1,3 +1,5 @@
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/Badge";
 import { STATE_LABEL, STATUS_LABEL } from "@/features/registrations/config/content";
 import type { RegistrationState, RegistrationStatus } from "@/features/registrations/types/registration";
@@ -19,19 +21,22 @@ const STATE_TONE: Record<RegistrationState, "success" | "warning" | "neutral" | 
 
 /** A registration's status, with the waiting-list position when waitlisted. */
 export function RegistrationStatusBadge({ status, queuePosition }: { status: RegistrationStatus; queuePosition?: number | null }) {
+  const t = useTranslations("registrations.badge");
+  const tm = useMessage();
   return (
     <Badge tone={STATUS_TONE[status]} withDot>
-      {STATUS_LABEL[status]}
-      {status === "waitlisted" && queuePosition ? ` · position ${queuePosition}` : ""}
+      {tm(STATUS_LABEL[status])}
+      {status === "waitlisted" && queuePosition ? ` ${t("position", { position: String(queuePosition) })}` : ""}
     </Badge>
   );
 }
 
 /** Whether registration is open, full, closed or opening soon. */
 export function RegistrationStateBadge({ state }: { state: RegistrationState }) {
+  const tm = useMessage();
   return (
     <Badge tone={STATE_TONE[state]} withDot>
-      {STATE_LABEL[state]}
+      {tm(STATE_LABEL[state])}
     </Badge>
   );
 }

@@ -1,3 +1,4 @@
+import en from "@/messages/en.json";
 import type { ServiceCardData } from "@/features/services/components/ServiceCard";
 
 /**
@@ -6,15 +7,7 @@ import type { ServiceCardData } from "@/features/services/components/ServiceCard
  */
 export type ServicePreview = Omit<ServiceCardData, "href" | "description">;
 
-export const SERVICES_CONTENT = {
-  eyebrow: "HCMUS SERVICES",
-  title: "Quick access to essential university services",
-  loginMoreLabel: "Log in for more",
-  seeAllLabel: "See all services",
-  errorLabel: "University services couldn't be loaded.",
-  retryLabel: "Try again",
-  emptyLabel: "No university services are available yet.",
-};
+export const SERVICES_CONTENT = en.landing.services;
 
 /** How many live cards the landing page shows before "See all services". */
 export const LANDING_SERVICE_LIMIT = 6;

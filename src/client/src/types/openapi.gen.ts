@@ -2314,6 +2314,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my notification preferences
+         * @description Returns the caller's notification preferences. A user with no saved row gets the defaults. Locked cells (`inApp` of registration_result, activity_change and announcement) are always true.
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my notification preferences
+         * @description Partial update. Only the cells and fields sent change. Setting a locked cell to false is rejected with 400 LOCKED_PREFERENCE. The `inApp` and `email` cells decide whether a notification is created and whether an email delivery is queued; `push` is stored only, there is no push delivery yet.
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
     "/notifications/unread-count": {
         parameters: {
             query?: never;
@@ -4128,6 +4152,36 @@ export interface components {
         NotificationResponse: {
             success: boolean;
             data: components["schemas"]["Notification"];
+        };
+        /** @enum {string} */
+        NotificationPreferenceType: "registration_result" | "activity_reminder" | "activity_change" | "activity_availability" | "activity_new" | "announcement";
+        NotificationChannelPreference: {
+            inApp: boolean;
+            email: boolean;
+            push: boolean;
+        };
+        NotificationPreferences: {
+            /** @description One entry for every NotificationPreferenceType. */
+            matrix: {
+                [key: string]: components["schemas"]["NotificationChannelPreference"];
+            };
+            /** @description Mark a notification as read when the user opens it. Default true. */
+            markReadOnOpen: boolean;
+        };
+        NotificationPreferencesPatch: {
+            /** @description Keys are NotificationPreferenceType; each value holds only the channels to change. */
+            matrix?: {
+                [key: string]: {
+                    inApp?: boolean;
+                    email?: boolean;
+                    push?: boolean;
+                };
+            };
+            markReadOnOpen?: boolean;
+        };
+        NotificationPreferencesResponse: {
+            success: boolean;
+            data: components["schemas"]["NotificationPreferences"];
         };
         UnreadNotificationCountResponse: {
             success: boolean;
@@ -9601,6 +9655,10 @@ export interface operations {
                 topic?: "A" | "B" | "neither";
                 scoreCriterionId?: string;
                 registrationStatus?: "upcoming" | "open" | "full" | "closed";
+                /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
+                page?: number;
+                /** @description Activities per page. */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -9608,7 +9666,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Visible activities in a ServiceResponse envelope. */
+            /** @description One page of visible activities in a ServiceResponse envelope. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -9623,6 +9681,12 @@ export interface operations {
                                 /** @description Accepted active query filters. */
                                 filters?: Record<string, never>;
                                 items?: components["schemas"]["ActivityDiscoverySummary"][];
+                                pagination?: {
+                                    page: number;
+                                    limit: number;
+                                    /** @description True when another page follows. No total is returned, so no COUNT query runs. */
+                                    hasMore: boolean;
+                                };
                             };
                         };
                     };
@@ -10798,6 +10862,55 @@ export interface operations {
                     "application/json": components["schemas"]["NotificationListResponse"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesPatch"];
+            };
+        };
+        responses: {
+            /** @description Preferences saved. Returns the full object. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };

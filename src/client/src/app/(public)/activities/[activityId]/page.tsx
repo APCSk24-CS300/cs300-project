@@ -1,7 +1,11 @@
+import { getTranslations } from "next-intl/server";
 import { CompactFooter } from "@/components/layout/CompactFooter";
 import { ActivityRegistrationView } from "@/features/registrations";
 
-export const metadata = { title: "Activity | myHCMUS" };
+export async function generateMetadata() {
+  const t = await getTranslations("pages.activity");
+  return { title: t("metaTitle") };
+}
 
 /** Public activity information linked from the homepage. Student actions remain session gated. */
 export default async function PublicActivityPage({ params }: { params: Promise<{ activityId: string }> }) {

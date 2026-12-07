@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/message";
 /** System Configuration (UC-30): activity categories, training-score criteria and their scoring policy versions. */
 
 export interface Category {
@@ -73,8 +74,8 @@ export interface PolicyForm {
 }
 
 export const PROTECTED_STATUS_LABEL: Record<PolicyStatus, string> = {
-  draft: "Draft",
-  scheduled: "Scheduled",
-  active: "Active",
-  superseded: "Superseded",
+  draft: msg("adminConfig.policyStatus.draft"),
+  scheduled: msg("adminConfig.policyStatus.scheduled"),
+  active: msg("adminConfig.policyStatus.active"),
+  superseded: msg("adminConfig.policyStatus.superseded"),
 };

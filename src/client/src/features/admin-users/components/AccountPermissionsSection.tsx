@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -15,9 +18,9 @@ import type { AccountDetails, AccountPermissions, PermissionReadOnlyReason } fro
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 
 const READ_ONLY: Record<PermissionReadOnlyReason, string> = {
-  self: "You cannot change your own permissions. Ask another administrator.",
-  administrators_manage_required: "Only an administrator who can manage administrators may change this account.",
-  roles_manage_required: "You can view these permissions, but changing them needs the right to edit permissions.",
+  self: msg("adminUsers.permissions.self"),
+  administrators_manage_required: msg("adminUsers.permissions.adminsRequired"),
+  roles_manage_required: msg("adminUsers.permissions.rolesRequired"),
 };
 
 type SectionCallbacks = {
@@ -32,6 +35,7 @@ type EditorProps = SectionCallbacks & {
 };
 
 function Editor({ account, data, onSaved, onConflict }: EditorProps) {
+  const t = useTranslations("adminUsers.permissions");
   const current = data.permissions.map((p) => p.id);
   const [selected, setSelected] = useState<string[]>(current);
   const [confirming, setConfirming] = useState(false);
@@ -56,15 +60,15 @@ function Editor({ account, data, onSaved, onConflict }: EditorProps) {
     const saved = await change.run(() => adminUsersService.replaceAccountPermissions(account.id, ids, reason.reason, data.version));
     if (saved) {
       reason.reset();
-      onSaved("Permissions saved. They apply on this account's next request.");
+      onSaved(msg("adminUsers.permissions.saved"));
     }
   }
 
   return (
-    <form onSubmit={review} noValidate aria-label="Account permissions" className="flex flex-col gap-4">
-      {data.permissions.length === 0 ? <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p> : null}
+    <form onSubmit={review} noValidate aria-label={t("formLabel")} className="flex flex-col gap-4">
+      {data.permissions.length === 0 ? <p className="text-[0.9375rem] text-text-muted">{t("none")}</p> : null}
       <PermissionChecklist
-        legend={`Permissions of ${account.fullName}`}
+        legend={t("ofName", { name: account.fullName })}
         allowed={data.allowed}
         selected={selected}
         onChange={setSelected}
@@ -72,34 +76,36 @@ function Editor({ account, data, onSaved, onConflict }: EditorProps) {
       />
       {!unchanged ? (
         <p className="text-sm text-text-muted" role="status">
-          {added.length > 0 ? `Adds: ${added.join(", ")}. ` : ""}
-          {removed.length > 0 ? `Removes: ${removed.join(", ")}.` : ""}
+          {added.length > 0 ? `${t("adds", { list: added.join(", ") })} ` : ""}
+          {removed.length > 0 ? t("removes", { list: removed.join(", ") }) : ""}
         </p>
       ) : null}
-      <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+      <FormField label={t("reason")} size="comfortable" required error={reason.error}>
         <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
       </FormField>
       <ChangeErrors change={change} />
       <div>
         <Button type="submit" isLoading={change.pending} disabled={unchanged}>
-          Review permissions
+          {t("review")}
         </Button>
       </div>
-      <ConfirmDialog open={confirming} title="Change this account's permissions?" confirmLabel="Save permissions" onConfirm={confirm} onCancel={() => setConfirming(false)}>
-        {added.length > 0 ? `Adds ${added.join(", ")}. ` : ""}
-        {removed.length > 0 ? `Removes ${removed.join(", ")}. ` : ""}
-        Only {account.fullName} is affected, from their next request.
+      <ConfirmDialog open={confirming} title={t("question")} confirmLabel={t("save")} onConfirm={confirm} onCancel={() => setConfirming(false)}>
+        {added.length > 0 ? `${t("confirmAdds", { list: added.join(", ") })} ` : ""}
+        {removed.length > 0 ? `${t("confirmRemoves", { list: removed.join(", ") })} ` : ""}
+        {t("onlyAffected", { name: account.fullName })}
       </ConfirmDialog>
     </form>
   );
 }
 
 function ReadOnly({ data, reason }: { data: AccountPermissions; reason: PermissionReadOnlyReason }) {
+  const t = useTranslations("adminUsers.permissions");
+  const tm = useMessage();
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-text-muted">{READ_ONLY[reason]}</p>
+      <p className="text-sm text-text-muted">{tm(READ_ONLY[reason])}</p>
       {data.permissions.length === 0 ? (
-        <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">{t("none")}</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {data.permissions.map((p) => (
@@ -115,24 +121,26 @@ function ReadOnly({ data, reason }: { data: AccountPermissions; reason: Permissi
 
 /** The permission set of one account (spec 008 FR-010, FR-013, FR-019). */
 export function AccountPermissionsSection({ account, onSaved, onConflict }: SectionCallbacks & { account: AccountDetails }) {
+  const t = useTranslations("adminUsers.permissions");
+  const tm = useMessage();
   const resource = useAsyncResource<AccountPermissions>(() => adminUsersService.getAccountPermissions(account.id), [account.id, account.version]);
 
   return (
     <SurfaceCard className="flex flex-col gap-4 p-6">
-      <h2 className="text-lg font-semibold text-heading">Permissions</h2>
+      <h2 className="text-lg font-semibold text-heading">{t("title")}</h2>
       {!account.role ? (
-        <p className="text-[0.9375rem] text-text-muted">This account has no permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">{t("none")}</p>
       ) : resource.status === "loading" ? (
-        <LoadingState label="Loading permissions…" />
+        <LoadingState label={t("loading")} />
       ) : resource.status === "forbidden" ? (
-        <p className="text-[0.9375rem] text-text-muted">You don&apos;t have permission to view these permissions.</p>
+        <p className="text-[0.9375rem] text-text-muted">{t("forbidden")}</p>
       ) : resource.status === "error" || !resource.data ? (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-[0.9375rem] text-danger">
-            The permissions of this account could not be loaded. {toUserMessage(resource.error, "load")}
+            {t("failed", { reason: tm(toUserMessage(resource.error, "load")) })}
           </p>
           <Button variant="ghost" size="sm" className="border border-divider" onClick={resource.retry}>
-            Retry
+            {t("retry")}
           </Button>
         </div>
       ) : resource.data.readOnlyReason ? (

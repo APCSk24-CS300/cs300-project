@@ -1,6 +1,6 @@
 # Participation and Training Scores API design
 
-**Status** — The [canonical OpenAPI 1.8.1](../../../../docs/api/openapi.yaml) publishes the revised UC-21 contract. B1 attendance operations are active in the server. Official result operations remain planned. [Changelog](../../../../docs/api/openapi-changes.md). Existing UC-22–24 shapes retain their published status.
+**Status** — Canonical OpenAPI 1.8.1 publishes the revised UC-21 contract. The server mounts the B1 attendance operations and C1 proposal and immutable version GETs. Official confirmation and export remain planned. Existing UC-22–24 shapes retain their published status. [OpenAPI](../../../../docs/api/openapi.yaml) · [Changelog](../../../../docs/api/openapi-changes.md)
 
 ## Wire conventions and authorization
 
@@ -43,7 +43,7 @@ Preview creation returns ETag and Location. Location identifies the canonical GE
 
 ### Attendance and verification
 
-`{base}` denotes `/manager/attendance-result` under `/api/v1`. All routes use live Manager role, `attendance.record` and authorized activity write scope, including read-only history and export where appropriate. Scoped misses are 404 and cannot disclose registration data. A scoped direct session access or mutation for a non-Completed activity receives INVALID_STATE. B1 attendance, preview, deletion and history routes are active in the server. Result proposal, version and PDF operations are planned. Deprecated attendance writers return a scoped 409 INVALID_STATE and legacy preview resources cannot be confirmed on revised routes. Legacy reads and preview cancellation retain their existing shapes.
+`{base}` denotes `/manager/attendance-result` under `/api/v1`. All routes use live Manager role, `attendance.record` and authorized activity write scope, including read-only history and export where appropriate. Scoped misses are 404 and cannot disclose registration data. A scoped direct session access or mutation for a non-Completed activity receives INVALID_STATE. B1 attendance, preview, deletion and history routes are active in the server. C1 adds the proposal, version list and version detail reads from the table below. The version collection rejects POST with 405 in C1. Deprecated attendance writers return a scoped 409 INVALID_STATE and legacy preview resources cannot be confirmed on revised routes. Legacy reads and preview cancellation retain their existing shapes.
 
 | Method and path | OpenAPI operation ID | Role in UC-21 |
 | --- | --- | --- |

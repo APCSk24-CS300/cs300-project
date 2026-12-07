@@ -44,7 +44,7 @@ beforeEach(() => {
   router.push.mockClear();
   setTokenProvider(() => issueToken(readDb().users.find(user => user.id === "user-002")!).token);
 });
-afterEach(() => setTokenProvider(null));
+afterEach(() => { setTokenProvider(null); vi.unstubAllEnvs(); });
 
 it("renders the server queue in completion order and preserves applied filters in navigation", async () => {
   const { rerender } = render(<AttendanceResultView navigation={navigation} />);
@@ -96,7 +96,104 @@ it("shows configured session cards, missing versus saved empty, and localized re
   expect(manage).toHaveAttribute("href", expect.stringContaining("/sessions/811?q=outreach"));
   expect(create.compareDocumentPosition(manage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText(viCopy.resultsUnavailable)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /xác nhận kết quả/i })).toBeNull();
+  expect(await screen.findByText("Chưa có đề xuất tham gia")).toBeVisible();
+  expect(screen.getByText("Hãy lưu danh sách điểm danh cho tất cả các buổi đã thiết lập.")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Xác nhận tham gia" })).toBeDisabled();
+});
+
+it("shows unconfirmed eligibility and confirmation blockers from the revised proposal", async () => {
+  for (const [id, registrationIds] of [["810", ["1"]], ["811", []]] as const) {
+    const draft = await attendanceApi.create(activityId, id, { operation: "create", registrationIds: [...registrationIds] });
+    await attendanceApi.confirm(draft, { confirmed: true });
+  }
+  render(<AttendanceActivityView activityId={activityId} navigation={navigation} />);
+  const table = within(await screen.findByRole("table", { name: "Unconfirmed participation proposal" }));
+  expect(table.getByRole("row", { name: /Student One 1 Eligible Added/ })).toBeVisible();
+  expect(table.getByRole("row", { name: /Student Two 0 Not eligible/ })).toBeVisible();
+  expect(screen.getByText("Confirmation requires the activity’s approved historical scoring policy.")).toBeVisible();
+  expect(screen.getByText("Confirmation requires the shared activity award integration.")).toBeVisible();
+  expect(screen.getByText(m.deadline)).toBeVisible();
+  expect(screen.getByText(m.overdue)).toBeVisible();
+  expect(button("Confirm participation")).toBeDisabled();
+});
+
+it("retries the same conditional confirmation after an uncertain result and requires a fresh review after 412", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_MODE", "real");
+  const activity = (await attendanceApi.activity(activityId)).activity;
+  const requests: { etag: string | null; body: unknown }[] = [];
+  let current = '"review-one"';
+  let published = false;
+  server.use(http.get(api + `/activities/${activityId}/proposal`, () => Response.json({ success: true, data: {
+    activity: { ...activity, resultState: published ? "verified" : "pending_verification", latestVersion: published ? 1 : null },
+    hasProposal: true, canConfirm: true, blockers: [], participantCount: 0, addedCount: 0, removedCount: 0, unchangedCount: 0,
+    items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 },
+  } }, { headers: { ETag: current } })));
+  server.use(http.post(api + `/activities/${activityId}/versions`, async ({ request }) => {
+    requests.push({ etag: request.headers.get("If-Match"), body: await request.json() });
+    if (requests.length === 1) return Response.json({ success: false, code: "SERVICE_UNAVAILABLE" }, { status: 503 });
+    if (requests.length === 2) {
+      current = '"review-two"';
+      return Response.json({ success: false, code: "PRECONDITION_FAILED" }, { status: 412 });
+    }
+    published = true;
+    return Response.json({ success: true, data: { summary: { version: 1 } } });
+  }));
+  render(<AttendanceActivityView activityId={activityId} navigation={navigation} />);
+  expect(await screen.findByRole("button", { name: "Confirm participation" })).toBeEnabled();
+  click("Confirm participation");
+  click("Publish official result");
+  expect(await screen.findByText(/outcome is uncertain/)).toBeVisible();
+  click("Retry the same confirmation");
+  expect(await screen.findByText(/reviewed evidence changed/)).toBeVisible();
+  await waitFor(() => expect(button("Confirm participation")).toBeEnabled());
+  click("Confirm participation");
+  click("Publish official result");
+  expect(await screen.findByText("Confirmed version 1")).toBeVisible();
+  expect(await screen.findByText("Official version 1")).toBeVisible();
+  expect(requests).toEqual([
+    { etag: '"review-one"', body: { confirmed: true } }, { etag: '"review-one"', body: { confirmed: true } },
+    { etag: '"review-two"', body: { confirmed: true } },
+  ]);
+});
+
+it("recovers a proposal read failure and displays a valid empty proposal", async () => {
+  const activity = (await attendanceApi.activity(activityId)).activity;
+  let calls = 0;
+  server.use(http.get(api + `/activities/${activityId}/proposal`, () => {
+    if (++calls === 1) return Response.json({ success: false, code: "SERVICE_UNAVAILABLE" }, { status: 503 });
+    return Response.json({ success: true, data: { activity, hasProposal: true, canConfirm: false,
+      blockers: ["SCORING_CONFIGURATION_REQUIRED", "AWARD_INTEGRATION_UNAVAILABLE"], participantCount: 0,
+      addedCount: 0, removedCount: 0, unchangedCount: 0, items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 } } },
+    { headers: { ETag: '"empty"' } });
+  }));
+  render(<AttendanceActivityView activityId={activityId} navigation={navigation} />);
+  const results = within(await screen.findByRole("region", { name: m.results }));
+  expect(await results.findByText(m.failure)).toBeVisible();
+  fireEvent.click(results.getByRole("button", { name: m.retry }));
+  expect(await results.findByText("No registered students to evaluate")).toBeVisible();
+});
+
+it("publishes the dedicated mock fixture through the Vietnamese and English dialogs", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_MODE", "mock");
+  const id = "UC21-E1-CONFIRM";
+  const save = async (session: string, registrationIds: string[], operation: "create" | "replace" = "create") => {
+    const draft = await attendanceApi.create(id, session, { operation, registrationIds });
+    return attendanceApi.confirm(draft, { confirmed: true, reason: "Fixture change", acknowledgeDestructive: true });
+  };
+  await save("860", ["61"]);
+  await save("861", []);
+  const viView = render(<AttendanceActivityView activityId={id} navigation={readAttendanceQuery({})} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xác nhận tham gia" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Công bố kết quả chính thức" }));
+  expect(await screen.findByText("Phiên bản chính thức 1")).toBeVisible();
+  viView.unmount();
+
+  await save("860", [], "replace");
+  render(<AttendanceActivityView activityId={id} navigation={navigation} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Reconfirm participation" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Publish official result" }));
+  expect(await screen.findByText("Official version 2")).toBeVisible();
+  expect((await attendanceApi.version(id, 2, 1)).items).toEqual([]);
 });
 
 it("creates, adds, removes individually and in bulk, saves empty and deletes via the revised API", async () => {
@@ -254,10 +351,10 @@ it("retries confirmation with the same ETag and body and returns the stored rece
 });
 
 
-it("offers both template downloads in Vietnamese with file import still disabled", async () => {
+it("offers both template downloads beside file import in Vietnamese", async () => {
   const viCopy = attendanceB2.vi;
   render(<AttendanceSessionView activityId={activityId} sessionId={sessionId} navigation={readAttendanceQuery({})} />);
-  expect(await screen.findByRole("button", { name: viCopy.import })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: viCopy.import })).toBeEnabled();
   await userEvent.click(screen.getByText(viCopy.templates, { selector: "summary" }));
   for (const [format, label] of [["csv", viCopy.csv], ["xlsx", viCopy.xlsx]]) {
     const link = screen.getByRole("link", { name: label });

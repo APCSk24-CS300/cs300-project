@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import type { Pool } from 'pg';
 import jwt from 'jsonwebtoken';
+import type { ActivityPolicySource } from '../../src/services/Function7Policy.ts';
+import type { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
 
 process.env.JWT_SECRET ??= 'function7-local-contract-test';
 const { AdminAccessRepository } = await import('../../src/repositories/AdminAccessRepository.ts');
@@ -17,22 +19,35 @@ const { createAttendanceListRoute, createManagerAttendanceRoute } = await import
 const { createManagerParticipationReviewRoute } = await import('../../src/routes/ManagerParticipationReviewRoute.ts');
 const { StudentParticipationController } = await import('../../src/controllers/StudentParticipationController.ts');
 const { createStudentParticipationRoute } = await import('../../src/routes/StudentParticipationRoute.ts');
-const { assertMatchesContract } = await import('./openapiContract.ts');
+const { assertFileResponse, assertMatchesContract } = await import('./openapiContract.ts');
 
-export async function function7Http(pool: Pool, clock?: () => Date) {
-	const app = express();
+export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, clock?: () => Date,
+	policySource?: ActivityPolicySource, verification?: ParticipationVerificationService) {
 	const access = createRequireAccess(new AdminAccessRepository(pool));
 	const limits = { maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20 };
 	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, access));
 	app.use('/api/v1/manager', createAttendanceListRoute(new AttendanceListController(new AttendanceListService(pool, 30, clock), limits), access));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(
-		new ParticipationReviewController(new ParticipationReviewService(pool, clock)), access));
+		new ParticipationReviewController(new ParticipationReviewService(pool, clock, policySource, verification)), access, verification));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(pool, clock), access));
+}
+
+export async function function7Http(pool: Pool, clock?: () => Date, policySource?: ActivityPolicySource,
+	verification?: ParticipationVerificationService) {
+	const app = express();
+	mountFunction7Http(app, pool, clock, policySource, verification);
 	const server = app.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
 	return {
+		async pdf(path: string, actor = 'f7-manager') {
+			const response = await fetch(base + path, { headers: { Accept: 'application/pdf',
+				Authorization: `Bearer ${jwt.sign({ sub: actor }, process.env.JWT_SECRET!)}` } });
+			const bytes = Buffer.from(await response.arrayBuffer());
+			assertFileResponse(response, bytes, 'pdf');
+			return { bytes, headers: response.headers };
+		},
 		async call(method: string, path: string, code: number, options: { actor?: string | null; data?: unknown; etag?: string } = {}) {
 			const actor = options.actor === undefined ? 'f7-manager' : options.actor;
 			const headers = new Headers();

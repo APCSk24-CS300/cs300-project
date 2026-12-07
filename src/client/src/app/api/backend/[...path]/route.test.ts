@@ -358,4 +358,22 @@ describe("/api/backend forwarder: profile, multipart and binary (plan 006 step 7
       "http://backend:8080/api/v1/manager/reports/registrations/export?scope=department&organizationId=1&from=2026-09-01&to=2026-12-01&format=csv",
     );
   });
+
+  it("preserves UC-21 PDF bytes, selected language, and private attachment headers", async () => {
+    const bytes = new TextEncoder().encode("%PDF-1.4\n");
+    const filename = 'attachment; filename="participation-list-F7-ACT-v2.pdf"';
+    fetchMock.mockResolvedValueOnce(new Response(bytes, { headers: {
+      "Content-Type": "application/pdf", "Content-Language": "vi", "Content-Disposition": filename,
+      "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+    } }));
+    const route = ["manager", "attendance-result", "activities", "F7-ACT", "export"];
+    const res = await GET(request(route.join("/") + "?language=vi", { headers: { Authorization: "Bearer m" } }), ctx(...route));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Language")).toBe("vi");
+    expect(res.headers.get("Content-Disposition")).toBe(filename);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`http://backend:8080/api/v1/${route.join("/")}?language=vi`);
+    expect(new Headers(fetchMock.mock.calls[0]![1].headers).get("Authorization")).toBe("Bearer m");
+  });
 });

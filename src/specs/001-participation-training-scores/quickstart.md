@@ -1,6 +1,6 @@
 # Quickstart: Participation and Training Scores
 
-Phase A reviewed the design before application changes. The local checks cover B1 API and B2 browser acceptance against isolated PostgreSQL. Full UC-21 acceptance follows the remaining work in Phases B–D.
+Phase A reviewed the design before application changes. Local checks cover B1–B3 attendance, C1 reads, C2a policy and awards, C2b confirmation, and the D1 official Participation List through real Express/PostgreSQL and the Next proxy. Full UC-21 acceptance follows Phase D and the shared owner gates.
 
 ## UC-21 design checkpoint
 
@@ -89,6 +89,262 @@ node tests/helpers/function7B2Browser.cjs
 ```
 
 The check signs in as the scoped Manager, navigates to both configured session cards, and exercises manual Create, Add, Remove, bulk Remove, saved-empty and whole-list Delete. It injects a concurrent B1 attendance change, checks stale review recovery and an out-of-scope response, and compares the attendance memberships and official records in PostgreSQL. From `src/client`, run `npm.cmd exec -- next typegen`, `npm.cmd exec -- tsc --noEmit`, `npm.cmd run build`, and the targeted tests recorded in [B2 validation](pr-notes.md#increment-b2-manual-manager-workflow).
+
+## Increment B3 local browser acceptance
+
+Use the isolated PostgreSQL service, real-mode Next settings and the dedicated Chromium profile from the [B2 startup steps](#increment-b2-local-browser-acceptance). Replace the backend demo startup command with the following in `src/server`. This fixture adds a registered student whose number begins with zero and seeds historical participation and credit.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55473/function7_test'
+$env:FUNCTION7_B3_FIXTURE = '1'
+node --experimental-transform-types tests/helpers/function7LocalDemo.ts
+```
+
+In a separate `src/server` terminal, run the browser check with the printed B3 schema. Start a fresh fixture for each run.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55473/function7_test'
+$env:FUNCTION7_B3_SCHEMA = '<schema printed by the demo>'
+node --experimental-transform-types tests/helpers/function7B3Browser.cjs
+```
+
+The check downloads both published templates through the UI. It creates the list with the XLSX template in Vietnamese, switches to English, and uploads the CSV template as an unchanged Add. It then exercises revised Add, Remove, and Replace, duplicate and invalid rows, cancellation, stale review, scoped history and reload. The browser uses the actual backend, and a separate PostgreSQL connection checks attendance list state, memberships, audit deltas and historical credit. For manual file preparation use a single `studentNumber` column and retain identifiers as text, including leading zeros.
+
+## Increment C1 local acceptance
+
+Use a PostgreSQL database named `function7_test` on loopback. The C1 run used a fresh workspace-local cluster. With the unpacked PostgreSQL executable at the path used in the B1 demo, start the following from `src/`.
+
+```powershell
+$pgBin = Join-Path $PWD 'server/node_modules/.function7-pg/package/native/bin'
+$pgData = Join-Path $PWD 'server/node_modules/.function7-pg/c1-data'
+& (Join-Path $pgBin 'initdb.exe') -D $pgData -U function7_test -A trust --no-locale -E UTF8
+& (Join-Path $pgBin 'postgres.exe') -D $pgData -h 127.0.0.1 -p 55473
+```
+
+Initialize the database once on a fresh cluster. From `src/server` in a separate terminal, use the installed `pg` client.
+
+```powershell
+node -e "const {Pool}=require('pg'); const pool=new Pool({connectionString:'postgresql://function7_test@127.0.0.1:55473/postgres'}); pool.query('CREATE DATABASE function7_test').finally(()=>pool.end())"
+```
+
+Start a fresh B3 demo fixture and a dedicated Chromium profile using the [B3 backend](#increment-b3-local-browser-acceptance) and [B2 browser](#increment-b2-local-browser-acceptance) commands. The demo uses an isolated PostgreSQL schema and applies 013 along with the attendance migrations. Use the following real-mode production client commands from `src/client`.
+
+```powershell
+$env:NEXT_PUBLIC_API_MODE = 'real'
+$env:NEXT_PUBLIC_API_BASE_URL = '/api/backend'
+$env:BACKEND_API_URL = 'http://127.0.0.1:8080/api/v1'
+$env:ALLOW_DEV_BACKEND_TOKEN = 'false'
+npm.cmd run build
+npm.cmd run start -- --hostname 127.0.0.1 --port 3000
+```
+
+Run the browser check from `src/server` with the schema printed by the API fixture. The check writes isolated attendance, so restart the fixture before rerunning it.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55473/function7_test'
+$env:FUNCTION7_C1_SCHEMA = '<schema printed by the demo>'
+node tests/helpers/function7C1Browser.cjs
+```
+
+Expect the Manager UI to show an unavailable proposal at 0 of 2 saved lists, eligibility after both are saved, and an unavailable proposal again after deletion. The script checks the Vietnamese and English views, reads the actual proposal through the Next proxy, compares page-independent ETags, swaps one off-page attendee while the first result page and eligible count stay stable, and compares unchanged `Participation` and `TrainingScore` rows through an independent PostgreSQL connection. `POST` to the versions collection returns 405. The fixture starts and finishes with zero official versions.
+
+Run the [C1 test commands](pr-notes.md#c1-validation-commands) to validate threshold boundaries, invalid or unknown evidence, HTTP scope, and equality at the original 120-hour deadline. The isolated version test inserts two version fixtures, one with an empty result, and verifies their immutability and historical read behavior as current attendance changes. In the ordinary demo, the proposal reports the historical-policy and shared-award prerequisites with `canConfirm: false`.
+
+## Increment C2a local acceptance
+
+Use the dedicated loopback `function7_test` database from the C1 setup with a separate data directory and port, then run the [C2a validation commands](pr-notes.md#c2a-validation-commands). The new integration suite installs and replays 014 inside disposable schemas. It uses controlled historical policy and Requests approval fixtures, including a two-connection claim race. Run the PostgreSQL suites serially because migration 002 inspects a catalog without restricting it to the current schema.
+
+Expect `canConfirm: false` in the running application. The fixture supplies policy evidence to exercise the resolved policy path while `AWARD_INTEGRATION_UNAVAILABLE` still blocks readiness. Version GETs and UC-23 official reads serve the stored snapshot during Pending Reconfirmation. [Owner integration and release criteria](pr-notes.md#c2b-readiness-criteria)
+
+## Increment C2b isolated acceptance
+
+Use an isolated loopback PostgreSQL cluster, as in the [C1 setup](#increment-c1-local-acceptance). For the commands below, use port `55475` and create separate databases `function7_test_integration` for serial tests and `function7_test_c2b_resume` for the browser fixture. Migration 002 inspects the database catalog across schemas, so running both in the same database can leave the fixtures with incomplete migration metadata. Run the [C2b validation commands](pr-notes.md#c2b-validation-commands) for transaction and regression coverage.
+
+Start the fixture from `src/server` and retain the printed disposable schema ID. The fixture startup requires a loopback `function7_test*` database and refuses production mode. The normal app has no route activation for the writer.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55475/function7_test_c2b_resume'
+$env:FUNCTION7_C2B_FIXTURE = '1'
+$env:FUNCTION7_DEMO_PORT = '8088'
+node --experimental-transform-types tests/helpers/function7LocalDemo.ts
+```
+
+Build and start Next from `src/client` in a separate terminal. Use a dedicated Chromium profile with its debugging endpoint on loopback port `55384`.
+
+```powershell
+$env:NEXT_PUBLIC_API_MODE = 'real'
+$env:NEXT_PUBLIC_API_BASE_URL = '/api/backend'
+$env:BACKEND_API_URL = 'http://127.0.0.1:8088/api/v1'
+$env:ALLOW_DEV_BACKEND_TOKEN = 'false'
+npm.cmd run build
+npm.cmd run start -- --hostname 127.0.0.1 --port 3008
+```
+
+Run the browser script from `src/server` with the same database URL as the demo and its printed schema. The script resets cookies in the dedicated Chromium profile and changes the fixture, so start a fresh disposable schema for each run.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55475/function7_test_c2b_resume'
+$env:FUNCTION7_C2B_SCHEMA = '<schema printed by the demo>'
+node tests/helpers/function7C2bBrowser.cjs
+```
+
+The acceptance check signs in as the fixture Manager. It opens the English review, swaps a same-count attendance identity, observes 412 and a fresh review, and publishes Version 1. It then reconfirms in Vietnamese and compares the original score and claim with Version 2. The serial PostgreSQL suite covers actor-scoped replay, unchanged submissions, credit requalification, independent credit, rollback, concurrent writers, and deletion of saved attendance. [C2b evidence](pr-notes.md#increment-c2b-atomic-participation-confirmation)
+
+## Increment D1 isolated acceptance
+
+Use the [C2b fixture, production Next build, and dedicated Chromium profile](#increment-c2b-isolated-acceptance). Run the [D1 automated commands](pr-notes.md#d1-validation-commands) on a separate database from the running browser fixture. The local run used `function7_test_d1` for serial tests and `function7_test_d1_browser` for browser acceptance, both on PostgreSQL port `55475`.
+
+Set the `function7_test_d1_browser` URL when starting the known C2b fixture on port `8088`. Start Next on port `3008` and point the browser debugger at port `55384`. From `src/server`, use the new disposable schema printed by the fixture. The browser script changes its attendance and confirms three versions, so each run requires a fresh fixture schema.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55475/function7_test_d1_browser'
+$env:FUNCTION7_C2B_SCHEMA = '<schema printed by the isolated fixture>'
+node tests/helpers/function7D1Browser.cjs
+```
+
+The browser opens the activity before the first confirmation, confirms Version 1, and verifies the official list remains readable while a same-count attendance edit puts the activity into Pending Reconfirmation. It publishes Version 2, opens it by default in Vietnamese, switches to Version 1 and returns to Version 2. It then deletes a saved list, verifies official reads still work, and publishes a valid empty Version 3 after completing attendance again. The script verifies scoped 404/403 responses and compares official rows before and after the read-only operations. [D1 implementation evidence](pr-notes.md#increment-d1-official-participation-list)
+
+## Combined D2 isolated acceptance
+
+### PDF export and Chromium
+
+Use the [C2b startup](#increment-c2b-isolated-acceptance) with the existing C2b fixture on port `8088`, the Next production build on `3008` and the dedicated Chromium debugger on `55384`. Use a fresh disposable browser schema. The Combined D2 run used `function7_test_d2_browser` on loopback PostgreSQL 19 at port `55476`. Run the following from `src/server` after the backend prints its disposable schema.
+
+```powershell
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55476/function7_test_d2_browser'
+$env:FUNCTION7_C2B_SCHEMA = '<schema printed by the isolated fixture>'
+$env:FUNCTION7_PDF_EVIDENCE_DIR = 'node_modules/.function7-pg/d2-evidence'
+node tests/helpers/function7D1Browser.cjs
+```
+
+The directory receives Chromium downloads for bilingual Version 1, Pending Reconfirmation, a historical selection, deletion and a confirmed empty version. Use a fresh evidence directory for repeated runs. Check the localized attachment headers and extract/render the files independently. The evidence run used `pdftotext -enc UTF-8 -layout <pdf> <text>` and `pdftoppm -r 115 -png -f 1 -l 2 <pdf> <prefix>` for representative pages. Inspect full Vietnamese names, continued rows, page headers and empty-list copy. Run the normal fixture without `FUNCTION7_C2B_FIXTURE=1` separately. After saving the lists its proposal should return `canConfirm: false`, the version write should return 405, and export should return 409 with no first version.
+
+### Notification queue and regressions
+
+Run the serial PostgreSQL tests in a separate database from Chromium. The notice suite appends controlled completion audits, injects time, resolves fixture recipients, and applies/replays migration 016. It exercises the same PostgreSQL tables used by the app. The test only creates pending email intents for isolated fixture accounts.
+
+```powershell
+# From src/server
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55476/function7_test_d2'
+$env:NODE_OPTIONS = '--experimental-transform-types'
+node --test --test-concurrency=1 --test-reporter=spec tests/integration/function7ParticipationNotices.test.ts tests/integration/function7VerificationHttp.test.ts
+node --test --test-reporter=spec tests/unit/ParticipationExportService.test.ts tests/unit/PdfReport.test.ts
+node --test --test-concurrency=1 --test-reporter=spec 'tests/**/*.test.ts'
+.\node_modules\.bin\tsc.cmd --noEmit
+```
+
+```powershell
+# From src/client
+npm.cmd run gen:api
+npm.cmd test -- src/features/manager-participation src/features/student-participation src/features/student-training-scores src/libs/backend-path.test.ts 'src/app/api/backend/[...path]/route.test.ts' src/mocks/handlers/function7-attendance.test.ts src/mocks/handlers/function7-verification.test.ts
+npm.cmd test
+.\node_modules\.bin\tsc.cmd --noEmit --incremental false
+.\node_modules\.bin\eslint.cmd .
+npm.cmd run build
+```
+
+The [validation record](pr-notes.md#combined-d2-validation-and-release-gates) gives counts, baseline failures and skips for these commands. Use the [notification checkpoint](tasks.md#combined-d2-notification-checkpoint) when resuming the owner work.
+
+## Increment E1 isolated acceptance
+
+Use PostgreSQL on loopback and a fresh disposable database named `function7_test_e1`. Follow the [C1 cluster startup](#increment-c1-local-acceptance) with a separate data directory and port `55477`, then create `function7_test_e1` on that cluster. Run all PostgreSQL tests serially to avoid the known migration 002 catalog interference. The suite runs baseline and upgraded view definitions in disposable schemas. It uses controlled approval and policy evidence and leaves shared confirmation gated.
+
+```powershell
+# From src/server
+$env:FUNCTION7_TEST_DATABASE_URL = 'postgresql://function7_test@127.0.0.1:55477/function7_test_e1'
+$env:NODE_OPTIONS = '--experimental-transform-types'
+node --test --test-concurrency=1 --test-reporter=spec 'tests/integration/function7*.test.ts' tests/integration/managerReports.test.ts tests/integration/adminReports.test.ts tests/integration/managerImports.test.ts tests/integration/adminImports.test.ts tests/integration/adminConfig.test.ts tests/integration/registration.test.ts tests/integration/aiPrompt.test.ts 'tests/unit/ai/*.test.ts' 'tests/unit/Function7*.test.ts' tests/unit/ParticipationCredit.test.ts tests/unit/ParticipationHistoryService.test.ts tests/unit/ParticipationVerificationService.test.ts tests/unit/ParticipationExportService.test.ts tests/unit/PdfReport.test.ts tests/unit/AdminReports.test.ts tests/unit/AdminConfigRepository.test.ts tests/unit/openapiContract.test.ts
+.\node_modules\.bin\tsc.cmd --noEmit
+```
+
+`function7OfficialReadersPg.test.ts` uses the real confirmation service and reads Manager Reports, Admin Reports, AI, UC-23 and controlled UC-24 aggregation against persisted evidence. It pauses the writer at the replay-receipt insert after award changes and version publication have been written in the transaction. A separate connection must still observe the entire old result. The forced error then rolls back the transaction and a fresh submission can succeed. The case also checks view migration replay, the unchanged view ACL and owner, designated semester, historical Configuration reads, legacy conflicts and source-specific totals.
+
+```powershell
+# From src/client
+npm.cmd run gen:api
+npm.cmd test -- src/features/manager-participation src/features/student-participation src/features/student-training-scores src/features/non-activity-scores src/libs/backend-path.test.ts 'src/app/api/backend/[...path]/route.test.ts' src/mocks/handlers/function7-attendance.test.ts src/mocks/handlers/function7-verification.test.ts src/mocks/handlers/function7-history.test.ts src/mocks/handlers/function7-training-scores.test.ts src/mocks/handlers/function7-non-activity.test.ts
+.\node_modules\.bin\tsc.cmd --noEmit --incremental false
+.\node_modules\.bin\eslint.cmd .
+$env:NEXT_PUBLIC_API_MODE = 'real'
+$env:NEXT_PUBLIC_API_BASE_URL = '/api/backend'
+$env:BACKEND_API_URL = 'http://127.0.0.1:8088/api/v1'
+$env:ALLOW_DEV_BACKEND_TOKEN = 'false'
+npm.cmd run build
+```
+
+In mock mode, open **Official confirmation fixture** with the existing mock Manager. Save both lists and use the confirmation dialog. Edit or delete a list and reload the official popup or download to verify the previous version is still current. Save both empty lists and reconfirm, then restore a participant and reconfirm. The API test replays the original ETag after publication and checks each version, the English and Vietnamese responses, the latest-only PDF body and headers, and notice-window boundaries. The regular mock activities continue to report their configured blockers. Real PDF rendering and Chromium checks from D2 remain applicable.
+
+For the normal-app gate, start `node --experimental-transform-types tests/helpers/function7LocalDemo.ts` from `src/server` with `FUNCTION7_DEMO_PORT=8089`, the same disposable URL, and `FUNCTION7_C2B_FIXTURE=0`. Set `BACKEND_API_URL` to `http://127.0.0.1:8089/api/v1` and start the production build from `src/client` with `npm.cmd run start -- --hostname 127.0.0.1 --port 3009`. Through `/api/backend`, visit the proposal without a token, then sign in as the fixture Manager and save session 1 with registration `1` and session 2 with a saved empty list. Check the authenticated proposal returns `canConfirm: false`, the conditional confirmation receives 405, and the PDF and version reads return 409 and an empty list respectively.
+
+Migrate AI views locally only after the numbered dependencies and the optional baseline AI schema are present. The matching SQL under `supabase/pending/` is held outside active Supabase migration discovery until numbered prerequisites, timestamp, grants and deployment order are approved. See the [E1 rollout notes](pr-notes.md#e1-owner-and-rollout-gates).
+
+## Increment E2 isolated acceptance
+
+The E2 run used the cached Compose image `pgvector/pgvector:pg18-trixie`. The development database service ran in a separate loopback container that mounted the standard Docker initialization and migration directories read-only. The Express and Next processes used the workspace. From `src/` on Windows with that cached image available, run the following for a fresh rehearsal.
+
+```powershell
+$dbSource = (Resolve-Path db).Path
+$initSource = (Resolve-Path db/docker-init).Path
+docker run --detach --rm --pull never --name function7-e2-pg18 --publish 127.0.0.1:55479:5432 --env POSTGRES_USER=function7_test --env POSTGRES_PASSWORD=function7-e2-local-only --mount "type=bind,source=$dbSource,target=/myhcmus-db,readonly" --mount "type=bind,source=$initSource,target=/docker-entrypoint-initdb.d,readonly" pgvector/pgvector:pg18-trixie
+docker exec function7-e2-pg18 pg_isready -U function7_test -d myHCMUS
+docker exec function7-e2-pg18 sh -c 'MIGRATE_DB=myHCMUS sh /myhcmus-db/migrate.sh'
+docker exec function7-e2-pg18 psql -X -U function7_test -d myHCMUS -At -c 'select name from schema_migrations order by name'
+```
+
+Create separate disposable databases for serial tests, performance, and each mutating browser fixture. Set `FUNCTION7_TEST_DATABASE_URL` to the corresponding URL on port `55479` with the fixture login above. A stopped fixture can leave a schema behind. Use a fresh database name for another browser run when that happens because migration 002's catalog lookups can see other schemas in the same database.
+
+```powershell
+# From src/server, after selecting the disposable test database URL
+$env:NODE_OPTIONS = '--experimental-transform-types'
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '55479'
+$env:DB_NAME = 'myHCMUS'
+$env:DB_USER = 'function7_test'
+$env:DB_PASSWORD = 'function7-e2-local-only'
+$env:DB_SSL = 'false'
+node --test --test-concurrency=1 --test-reporter=spec 'tests/**/*.test.ts'
+.\node_modules\.bin\tsc.cmd --noEmit
+# Set FUNCTION7_TEST_DATABASE_URL to the separate performance database first
+node --experimental-transform-types tests/helpers/function7E2Performance.ts
+```
+
+The benchmark defaults to the one-row checked-in XLSX fixture. To reproduce the measured large-workbook case, create an XLSX from the attendance template with its `studentNumber` header and the 350 IDs `f7-s1`, `f7-s2`, `f7-s3`, then `f7-perf-4` through `f7-perf-350`. Set `FUNCTION7_E2_PERF_XLSX` to that file before running the benchmark. E2 generated the workbook using Python's `zipfile` and XML libraries in an ignored fixture directory and verified the 350 parsed data rows with `read-excel-file`.
+
+Run both browser harnesses sequentially on a dedicated Chromium/Edge profile with debugger port `55384`. Build the client once with the E1 real-mode settings. For the attendance and normal-app pass use the `FUNCTION7_B3_FIXTURE=1` backend on `8080`, `FUNCTION7_C2B_FIXTURE=0`, Next on `3000` with `BACKEND_API_URL=http://127.0.0.1:8080/api/v1`, and database schema printed by the B3 fixture. For the isolated confirmation pass use `FUNCTION7_C2B_FIXTURE=1` on `8088`, Next on `3008` with its matching backend URL, and the C2b schema. Start both backends using `node --experimental-transform-types tests/helpers/function7LocalDemo.ts`. Check `/health` on each Express port.
+
+```powershell
+# From src/server, using the schema and database URL from each running backend
+$env:FUNCTION7_E2_BROWSER = '1'
+$env:FUNCTION7_BROWSER_DEBUGGER = 'http://127.0.0.1:55384/json'
+$env:FUNCTION7_B3_SCHEMA = '<B3 fixture schema>'
+node --experimental-transform-types tests/helpers/function7B3Browser.cjs
+# Switch FUNCTION7_TEST_DATABASE_URL to the C2b browser database
+$env:FUNCTION7_C2B_SCHEMA = '<C2b fixture schema>'
+$env:FUNCTION7_PDF_EVIDENCE_DIR = 'node_modules/.function7-pg/e2-browser-final-pdf'
+node --experimental-transform-types tests/helpers/function7D1Browser.cjs
+```
+
+The first script exercises manual and CSV/XLSX changes, cancellation, stale review, audit history, and the normal confirmation gate. The second checks scoped discovery, incomplete evidence, stale and exact replay, four versions, dependent credit invalidation and requalification, independent credit, owner-scoped history, and six bilingual downloads. The PostgreSQL regression suite covers rollback, cross-consumer semantics, and deterministic notice timing without dispatch. Run the client commands in E1 plus `npm.cmd test` for baseline comparison and include `src/features/participation-shared` and `src/libs/navigation.test.ts` in the focused run. [E2 results](pr-notes.md#e2-validation-and-acceptance)
+
+### E2 target preflight
+
+The local Supabase rehearsal ran every active `supabase/migrations/*.sql` file in filename order inside a standalone PostgreSQL 18.7 database with `anon`, `authenticated`, and an `extensions` schema. It then ran numbered 009–017 and directly replayed pending 017. Managed Supabase startup, credentials, owner identities, RLS and grants are separate acceptance prerequisites. The owner must provide an authorized scratch project and validate target inventory before choosing a timestamp and placement for the pending equivalent.
+
+```sh
+psql 'service=function7_e2_approved_scratch' -v ON_ERROR_STOP=1 -X <<'SQL'
+SELECT current_database(), current_user, version();
+SELECT name, applied_at FROM public.schema_migrations ORDER BY name;
+SELECT schemaname, viewname, viewowner FROM pg_views
+ WHERE schemaname = 'public' AND viewname IN ('ai_my_registration_v','ai_my_score_v','ActivityAwardCandidate');
+SELECT grantee, table_name, privilege_type FROM information_schema.table_privileges
+ WHERE table_schema='public' AND grantee IN ('app_runtime','ai_gateway','anon','authenticated')
+ ORDER BY grantee, table_name, privilege_type;
+SELECT schemaname, tablename, policyname, roles, cmd FROM pg_policies
+ WHERE schemaname='public' ORDER BY tablename, policyname;
+SQL
+```
+
+On that scratch target, compare the numbered ledger to the target migration history and verify the accepted 009–016 prerequisites, the existing AI views, and owner-approved reader and writer grants. Apply the approved timestamped package exactly once using the target migration process. Re-run the catalog queries, the restricted-role regression, and the cross-consumer reader regression with the target's supported test roles before the rollout. The existing `app_runtime` migration grants no Function 7 table access beyond its pre-existing core and import tables. The grant list used by the local restricted fixture is validation evidence for the owner, and the current branch keeps 017 outside active Supabase discovery. [Grant and owner gates](implementation-readiness.md#deferred-owner-decisions-before-shared-activation)
 
 ## UC-21 real acceptance after Phases B–D
 

@@ -261,3 +261,27 @@ test('B1 populated migration and cutover retain historical attendance, participa
 		(SELECT jsonb_agg(p) FROM "Participation" p) AS participation,
 		(SELECT jsonb_agg(s) FROM "TrainingScore" s) AS scores`)).rows[0], historical);
 });
+
+
+test('the public CSV and XLSX templates stage an exact student number without writing attendance', options, async t => {
+	const db = await disposableFunction7Database(databaseUrl!);
+	t.after(() => db.close());
+	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, 'f7-manager');
+	const http = await function7Http(db.pool);
+	t.after(() => http.close());
+	for (const format of ['csv', 'xlsx']) {
+		const name = `attendance-import-template.${format}`;
+		const bytes = await readFile(new URL(`../../../client/public/templates/${name}`, import.meta.url));
+		const body = new FormData();
+		body.set('file', new Blob([new Uint8Array(bytes)]), name);
+		const preview = await http.call('POST', session + '/previews', 201, { data: body });
+		assert.equal(preview.body.data.source, format);
+		assert.equal(preview.body.data.state, 'parsed');
+		assert.equal(preview.body.data.operation, null);
+		assert.equal(preview.body.data.summary.submitted, 1);
+		assert.equal(preview.body.data.items[0].studentNumber, '00127001');
+		await http.call('DELETE', draftPath(preview.body.data.previewId), 200, { etag: preview.etag });
+	}
+	assert.equal((await http.call('GET', session, 200)).body.data.session.listState, 'missing');
+	assert.deepEqual((await http.call('GET', activity + '/history', 200)).body.data.items, []);
+});

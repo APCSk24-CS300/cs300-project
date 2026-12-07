@@ -154,3 +154,13 @@ test('keeps pending recognition out and withholds credit with unresolved indepen
 	assert.deepEqual(result.integrityIssues.map(issue => issue.code), ['INVALID_AWARD_SOURCE']);
 	assert.deepEqual(result.criteria[0].contributions, []);
 });
+
+test('withholds both contributions when the same approved adjustment is attributed to two awards', () => {
+	const internal = activity('one');
+	const external = { ...recognition, amount: '30.75', appliedAdjustments: internal.appliedAdjustments };
+	const result = calculateStudentTrainingScores('student-1', current, [criterion('1', '100')], [internal, external]);
+	assert.equal(result.total, null);
+	assert.equal(result.integrityIssues.length, 2);
+	assert.ok(result.integrityIssues.every(issue => issue.code === 'INVALID_AWARD_SOURCE'));
+	assert.deepEqual(result.criteria[0].contributions, []);
+});

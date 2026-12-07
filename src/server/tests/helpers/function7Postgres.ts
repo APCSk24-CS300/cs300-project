@@ -9,7 +9,23 @@ export async function applyAttendanceListMigration(pool: Pool) {
 	await pool.query(await dbFile('migrations/012_function7_attendance_lists.sql'));
 }
 
-export async function disposableFunction7Database(url: string, applyListMigration = true) {
+export async function applyParticipationVersionMigration(pool: Pool) {
+	await pool.query(await dbFile('migrations/013_function7_participation_versions.sql'));
+}
+
+export async function applyActivityAwardMigration(pool: Pool) {
+	await pool.query(await dbFile('migrations/014_function7_activity_award_claims.sql'));
+}
+
+export async function applyConfirmationReplayMigration(pool: Pool) {
+	await pool.query(await dbFile('migrations/015_function7_participation_replays.sql'));
+}
+
+export async function applyVerificationNoticeMigration(pool: Pool) {
+	await pool.query(await dbFile('migrations/016_function7_verification_notices.sql'));
+}
+
+export async function disposableFunction7Database(url: string, applyListMigration = true, applyVersionMigration = true) {
 	const target = new URL(url);
 	if (!['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || !/^\/function7_test(?:_[a-z0-9_]+)?$/.test(target.pathname)) {
 		throw new Error('Function 7 requires an explicitly disposable loopback function7_test database');
@@ -69,6 +85,7 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 			await pool.query(await dbFile(`migrations/${name}.sql`));
 		}
 		if (applyListMigration) await applyAttendanceListMigration(pool);
+		if (applyVersionMigration) await applyParticipationVersionMigration(pool);
 		return { pool, schema, close };
 	} catch (error) {
 		await close();

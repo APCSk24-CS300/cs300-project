@@ -23,7 +23,9 @@ flowchart LR
   A --> L["PostgreSQL AttendanceList and AttendanceListMember"]
   D["Legacy PostgreSQL Attendance evidence"] --> H
   P["Existing PostgreSQL Participation and audit evidence"] --> H
-  L -.-> V["UC-21 official result version workflow"]
+  L --> PR["UC-21 proposal and read-only diff"]
+  I["Immutable Participation List storage"] --> PR
+  PR -.-> V["UC-21 official confirmation workflow"]
   V -.-> P
   V -.-> H
   V -.-> S["UC-24 real score reads"]
@@ -45,21 +47,42 @@ flowchart LR
 
 ### Current UC-21 implementation
 
-Increment B2 connects the Manager queue, activity detail and session editor to the B1 API through the Next proxy. The queue and roster use server filtering and pagination. Attendance confirmation commits the reviewed session list under B1 scope and revision checks. The Results area shows the server's result state. CSV/XLSX upload and operation history UI remain B3 work. [B2 local acceptance](quickstart.md#increment-b2-local-browser-acceptance)
+The Manager queue, activity detail and session editor use the revised API through the Next proxy. The queue and roster use server filtering and pagination. Attendance commits under live scope and revision checks. The activity includes scoped attendance history and a bilingual Participation Results region that loads the actual unconfirmed proposal. [B2 manual acceptance](quickstart.md#increment-b2-local-browser-acceptance) · [B3 import acceptance](quickstart.md#increment-b3-local-browser-acceptance) · [C1 proposal acceptance](quickstart.md#increment-c1-local-acceptance)
 
 ```mermaid
 flowchart LR
   Q["Completed activity queue"] --> A["Activity detail and session cards"]
   A --> S["Session attendance editor"]
   S --> R["Server draft review"]
+  S --> F["Upload CSV or XLSX"]
+  F --> O["Staged file operation"]
+  O --> R
+  R -->|Repair or exclude invalid rows| R
   R -->|Save reviewed changes| P["B1 list and audit transaction"]
   R -->|Stale| S
   R -->|Cancel| S
   S -->|Confirm whole-list deletion| P
   P --> L["PostgreSQL list revision and members"]
-  A -.-> O["Official result versioning, Phase C"]
-  S -.-> F["File import and audit history UI, B3"]
+  A --> G{"Every actual session saved and evidence valid?"}
+  L --> G
+  G -->|Yes| D["Unconfirmed eligibility and membership changes"]
+  G -->|Blocked| B["Progress and prerequisites"]
+  V["Latest immutable version, when present"] --> D
+  L --> H["Scoped audit history"]
+  A --> H
 ```
+
+The proposal evaluates every Confirmed registration using saved members and distinct qualifying session links. A saved empty list completes its session. Drafts and legacy row attendance do not satisfy the completeness gate. The result state, proposal prerequisites and initial verification deadline are independent. A verified result remains available in version reads during Pending Reconfirmation. The Manager view links attendance corrections through the session cards. [C1 evidence](pr-notes.md#increment-c1-read-only-participation-results)
+
+### Export the official Participation List
+
+An authorized Manager opens the official Participation List popup and chooses **Export latest confirmed version (PDF)**. The request through the Next proxy contains the activity ID and selected application language. The server checks live Manager scope and reads the latest immutable version in a read-only snapshot. The popup keeps its current historical version, filter and page. A confirmed empty version downloads with a translated empty message. Pending Reconfirmation and a deleted Attendance List leave the previous official version available. Before first confirmation the direct operation returns `409 INVALID_STATE`. [Combined D2 PDF evidence](pr-notes.md#combined-d2-pdf-export)
+
+### Evaluate initial verification notices
+
+The isolated runner scans Completed activities in bounded pages and evaluates them under the same Activity lock as confirmation. It uses the single reliable actual completion audit for the 120-hour deadline. The reminder window starts 24 hours before that deadline and includes equality. Overdue evaluation starts afterward, including on recovery when the reminder window has already closed. Missing completion and recipient evidence surface as separate evaluation results. A first official version, including an empty version, suppresses future notice creation. [Combined D2 notice evidence](pr-notes.md#combined-d2-initial-verification-notices)
+
+The owner-supplied recipient must still be an active Manager assignee with authorized activity scope. The transaction writes the in-app Notification, pending email intent and unique original-completion marker together. Historical notices remain available in storage. UC-17 owns production scheduling, presentation and provider delivery. [Owner gates](#owner-dependencies-and-release-gates)
 
 ### Revised target · Attendance navigation and drafts
 
@@ -319,18 +342,38 @@ flowchart TD
 
 | Workflow | Current status | Real/Mock | Remaining changes | Related tasks |
 | --- | --- | --- | --- | --- |
-| UC-21 scoped queue, session data and saved list | B1 real backend and B2 manual frontend | Completed ordering, session association roster, reviewed manual changes, CSV/XLSX draft API and audit deltas | B3 file import and scoped history UI, remaining mock parity and owner validation | T005, T011–T019, T028, T075 |
-| UC-21 official result and credit | Phase A design | Real read-only review; older MSW receipt demo | Implement versions, atomic confirmation, shared award identity and compatible readers | T020–T027, T030–T035, T068, T070, T076 |
-| UC-21 PDF and notices | Phase A design | Shared infrastructure | Integrate immutable PDF, responsibility and durable notices | T029, T031, T034, T069 |
+| UC-21 scoped queue, session data and saved list | B1–B3 real attendance management | Scoped Completed queue, reviewed manual and CSV/XLSX edits, scoped paginated audit history | Broader UC-21 acceptance and owner validation | T005, T011–T019, T028, T075 |
+| UC-21 proposal, confirmation and reconfirmation | C2b real on isolated PostgreSQL | Bilingual Manager actions, whole-activity `If-Match`, immutable versions, atomic reconciliation, scoped receipt replay and operation history. The normal application serves the proposal and version reads and rejects confirmation writes | Authoritative policy and Requests integrations, shared writer enablement and downstream reader rollout | T020–T027, T030–T035, T068, T070, T076 |
+| UC-21 official Participation List and PDF | Real version APIs and bilingual latest-only PDF | The popup pages immutable versions and participants independently. PDF always uses the latest complete snapshot and remains available during Pending Reconfirmation or after Attendance List deletion | Shared locale integration and integrated UC-21 acceptance | T005, T021, T030, T031, T033–T035, T061, T072, T075 |
+| UC-21 initial verification notices | Bounded evaluation and durable queue on isolated PostgreSQL | Original audit deadline, single scoped recipient source, one durable notice per completion and kind, and first-version suppression | Authoritative recipient selection, shared runner, panel and delivery integration | T020, T029, T069 |
 | UC-22 scope, input, preview and commit | Demo | MSW CSV and in-memory counts | XLSX, owner scope/policy, storage, score events and audit | T036–T046, T067 |
-| UC-23 owned history and integrity | Integrated | Real PostgreSQL reads and deduplicated AuditLog writes. Separate MSW | Audit producers and upstream evidence signoff | T010, T027, T028, T047–T052, T065 |
+| UC-23 owned history and integrity | Integrated and exercised against the C2b writer | Reads the latest committed version during Pending Reconfirmation. Published eligibility changes carry the correction marker and supported legacy outcomes remain available. Separate MSW | Upstream evidence signoff and shared consumer rollout | T010, T027, T028, T047–T052, T065, T076 |
 | UC-24 summary and drill-down | Demo | MSW scores, real shared semester reference | Owned score repository and live routes | T049, T054, T055, T057–T060 |
 | UC-24 aggregation | Partial | Standalone server fixture tests | Authoritative evidence, policy and cross-consumer validation | T025, T026, T039, T053, T055, T056, T068, T073 |
+
+## E1 official-result readers
+
+| Consumer | Read path and source rule |
+| --- | --- |
+| UC-23 Participation History | `readParticipationHistory` scopes `Registration.user_id` to the authenticated student. From the latest `ParticipationListVersion`, it matches both registration and student identities in the evaluated roster, attendees and participants. It checks current Participation for a verified member and uses committed `correctedRegistrationIds` for the badge. Supported pre-version legacy outcomes still use active Participation and scoped completion, attendance and audit evidence. Newly added registrations absent from the official evaluation receive an unavailable outcome. |
+| UC-24 aggregation | `calculateStudentTrainingScores` consumes controlled evidence for the designated historical semester and policy. It excludes proven invalidated dependent awards, includes approved independent Appeals and approved external Recognition, and uses the effective award amount with adjustment provenance. Duplicate activity identities and ambiguous sources withhold authoritative totals. One adjustment identity cannot contribute through two awards. T055 still owns the production evidence read. |
+| Manager Reports | `registrations()` keeps the existing live `Attendance` totals and separately counts active `Participation` joined through the scoped registration and activity. `trainingScores()` keeps the confirmed-student cohort and existing Participation-linked `TrainingScore.points_awarded` formula. It excludes invalidated rows with a Participation-origin claim. |
+| Admin Reports | `activities()` counts active Participation under the existing activity filters. `trainingScores()` continues to resolve the student through the Participation/Registration or Recognition join and uses the effective award amount and existing filters. The new predicate excludes only proven invalidated dependent credit. The existing organization filter continues to exclude Recognition without a matching activity. |
+| AI registration and scores | `ai_my_registration_v` uses official session evidence once a version exists. Its original registration scope and integer counts remain in use. Before the first official result its existing legacy Attendance and Schedule projections apply. `ai_my_score_v` retains its Participation-backed scope and excludes proven invalidated dependent credit. `AiToolViewsRepository.myRegistrations` continues to bind the authenticated user. The score view has no current tool caller in the server. |
+| System Administration | `AdminConfigRepository` checks historical award existence directly in `TrainingScore` for policy use, criterion award count and criterion/semester policy preview. Those reads continue to see invalidated historical awards. |
+
+The same committed version remains visible after attendance edits and list deletion. A new version and the award effects appear together on successful reconfirmation. Reports and AI retain their existing source definitions, including supported legacy credit, while the Requests owner decides unresolved provenance. The [E1 PostgreSQL comparison](pr-notes.md#e1-isolated-reader-and-mock-evidence) records the transaction pause and rollback, and the exact rollout gates.
+
+## E2 isolated UC-21 workflow
+
+The confirmation service reads claims and award candidates for the whole activity workset together and classifies each identity with the same policy, origin and adjustment checks as before. Each new award retains the existing locked claim path. This removes the repeated database reads in the proposal and reconciliation plan. The normal application still exposes only the read path for official results.
+
+The attendance browser pass used the normal Express app and production Next proxy. The confirmation pass used the same transport with a disposable backend supplied with controlled policy and approved Appeal evidence. It confirmed the initial list, held it through changes, published an empty version and requalified an original award. The deterministic notice suite separately verified enqueue and replay, and the restricted-role test exercised authorization and the persisted pending intent. [E2 acceptance](pr-notes.md#e2-validation-and-acceptance)
 
 ## Owner dependencies and release gates
 
 - **Activity Management and Registration** — Retain the completion event and confirm the responsible Manager, actual qualifying session links and activity-start cutoff. [T064/T065](tasks.md)
 - **System Administration and academic data** — Supply the approved unique activity criterion binding, semester-specific fixed values and caps, assigned Student Affairs faculty and verified historical membership. [T025, T040, T066, T067](tasks.md)
 - **Requests and shared awards** — Coordinate one internal activity award identity, preserve separately authorized credit and approved adjustments, and use approved external Recognition identity. CHK028 remains open for a compliant missing-score Appeal source under the existing Participation/Recognition XOR. Requirements owners still need to align the UC-24 source list with BR-SCO-08 and Vision NFR-REL-03. [T026, T064, T068, T073](tasks.md) · [CHK028](checklists/plan-review.md)
-- **Notifications, localization and consumers** — Connect UC-17 for durable delivery and UC-08 for shared preference and fallback. Current English/Vietnamese views use the Function 7 locale adapter. Coordinate active-participation predicates with Report and both AI projections before enabling shared correction. [T063, T069, T070](tasks.md)
-- **Database and rollout** — Existing migrations 009–011 remain. Number and apply list/version and shared award changes additively, validate legacy preservation, ordered replay and runtime grants. The prior disposable fixture skipped migration 008. [T071/T075](tasks.md)
+- **Notifications, localization and consumers** — Activity Management must supply the single accountable assignee even where several `ActivityManage` rows exist. UC-17 still owns the production runner, notification presentation, and external delivery/retry. Current PDF and popup language uses the Function 7 locale adapter. Notice creation uses the recipient's supplied locale with Vietnamese fallback. UC-08 shared preference and Report/AI consumer integration remain open. [T063, T065, T069, T070](tasks.md)
+- **Database and rollout** — Migrations 012–017 add saved lists, immutable versions, shared award claims, actor-scoped confirmation receipts, durable notice markers and compatible AI views. Isolated replay, rollback, independent credit preservation and paired fixture writers passed. The Supabase equivalent of 017 is staged pending coordinated Requests integration, shared packaging and runtime grants. The disposable fixture omits demo migration 008. [T071/T075](tasks.md)

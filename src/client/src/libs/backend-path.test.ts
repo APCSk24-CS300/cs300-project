@@ -42,16 +42,17 @@ describe("isAllowedBackendPath", () => {
     expect(isAllowedBackendPath("training-scores/me/criteria/1/contributions")).toBe(true);
   });
 
-  it("allows the B1 queue, session, draft and history paths", () => {
+  it("allows the revised queue, session, draft, history, proposal and official version paths", () => {
     const root = "manager/attendance-result";
     const activity = root + "/activities/F7-ACT";
     const draft = root + "/previews/4f1c2a3b-0000-4000-8000-123456789abc";
-    for (const path of [root + "/activities", activity, activity + "/history", activity + "/sessions/1",
+    for (const path of [root + "/activities", activity, activity + "/history", activity + "/proposal", activity + "/versions",
+      activity + "/versions/1", activity + "/export", activity + "/sessions/1",
       activity + "/sessions/1/previews", activity + "/sessions/1/delete-list", draft, draft + "/confirm"]) {
       expect(isAllowedBackendPath(path), path).toBe(true);
     }
-    for (const path of [activity + "/proposal", activity + "/versions", draft + "/history", activity + "/sessions/x",
-      activity + "/history/admin", "manager/activities/F7-ACT/sessions/1/attendance/history"]) {
+    for (const path of [activity + "/proposal/confirm", activity + "/versions/0", activity + "/versions/1/confirm", draft + "/history", activity + "/sessions/x",
+      activity + "/history/admin", activity + "/export/1", "manager/activities/F7-ACT/sessions/1/attendance/history"]) {
       expect(isAllowedBackendPath(path), path).toBe(false);
     }
   });

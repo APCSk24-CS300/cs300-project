@@ -370,6 +370,14 @@ The confirmation service reads claims and award candidates for the whole activit
 
 The attendance browser pass used the normal Express app and production Next proxy. The confirmation pass used the same transport with a disposable backend supplied with controlled policy and approved Appeal evidence. It confirmed the initial list, held it through changes, published an empty version and requalified an original award. The deterministic notice suite separately verified enqueue and replay, and the restricted-role test exercised authorization and the persisted pending intent. [E2 acceptance](pr-notes.md#e2-validation-and-acceptance)
 
+## M4 post-merge workflow evidence
+
+The normal Express and production Next browser pass exercised authentication, navigation, manual and CSV/XLSX review, repairs and exclusions, cancellation, empty saved lists, history, stale recovery and the disabled writer. The controlled pass exercised four official versions, replay and no-op, pending state, loss of eligibility and requalification, independent credit, deletion and latest-only English/Vietnamese PDFs. The Student browser verified owned corrected history, the semester/activity filters and official attendance detail. Scoped ordering and whole-activity evidence were also checked by the serial PostgreSQL/HTTP suite.
+
+The account-level suite checked live permission and ceiling changes, direct preview access, revoked drafts, scoped versions, disabled accounts and separate Student grants. The UC-23 reader and shared reports/AI tests checked committed evidence and rollback. Notices ran against the merged UC-17 tables with deterministic clocks and a lease-only test. [Execution and results](pr-notes.md#m4-post-merge-acceptance)
+
+The UC-22/24 workflow sections above record the tested pre-rebaseline mock and aggregation behavior. Version 2 scoring changes and the associated contract, scope and evidence design await F0 after M6. [M5 source handoff](m5-source-handoff.md)
+
 ## Owner dependencies and release gates
 
 - **Activity Management and Registration** — Retain the completion event and confirm the responsible Manager, actual qualifying session links and activity-start cutoff. [T064/T065](tasks.md)

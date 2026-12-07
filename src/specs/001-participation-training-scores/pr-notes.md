@@ -755,3 +755,46 @@ The focused results and owner findings support the local integration checkpoint.
 The staged compatibility paths pass `git diff --cached --check`. Comparing the complete merge to E2 also reports three blank lines at EOF inherited byte-for-byte from pinned dev in Settings PR notes, the client test setup and the remote schema migration.
 
 M4 scope is full post-merge acceptance on the integrated revision. Re-run the real Express and Next browser lifecycle for Manager and Student, bilingual flows, uploads, stale and replay behavior, immutable history and latest-only PDF, report and AI comparisons, isolated grants and target packaging, and the performance baseline. Keep the production activation assessment separate from fixture acceptance. Track the three parent-baseline client failures with the affected teams. UC-22 F1 and full UC-24 remain future work.
+
+## M4 post-merge acceptance
+
+Validated integration merge `3585859a29a929eeca52716bd75894b0cc502a09` with the final M4 test coverage. No merge-induced runtime regression was identified. M4 changed only acceptance harnesses and tests to close coverage gaps. E2 and M2/M3 evidence above describe their respective earlier checkpoints. The Version 2 decisions were held for F0.
+
+| Check | Actual result |
+| --- | --- |
+| Normal Express and production Next with headless Edge 158.0.4370.61 | `function7B3Browser.cjs` passed with 87 revised proxy responses and six scoped audit deltas. It verified real authentication, scoped UI, both templates, Vietnamese Create, English Add/Remove/Replace, invalid-row repair and exclusion, cancel, stale recovery, read-only official baseline and preserved leading zeros. A saved empty second list allowed a complete proposal with `canConfirm: false`. Conditional write was 405, deprecated verification and the real UC-22 preview path were 404, PDF was 409 and no version or award mutation occurred. `createApp` has no Additional Awards writer and the canonical contract has no such operation. |
+| Controlled Express and production Next through the same Chromium engine | `function7D1Browser.cjs` exercised incomplete and stale evidence, V1 exact replay and unchanged-evidence no-op, Pending Reconfirmation, historical view, deletion, valid empty V3 and V4 requalification with original claims and independent credit. It checked 14 browser version GETs, four publishing operations, scope 404/403 and six actual localized PDF downloads with headers and content. A Student then signed in and opened the owned, corrected official record and attendance detail after filtering by semester and activity. The new assertion uses the existing production Vietnamese default. Express `/health` returned 200 with the fixture database up on each pass. |
+| Live account grants and scope, UC-23 and shared readers | Serial Function 7 PostgreSQL/HTTP suites passed. They verified scoped completion ordering before pagination, whole-activity revisions, revoked drafts and roles/ceiling changes, disabled users, Student grant independence, owned and concealed results, semester/activity filters, corrected and missing records, supported legacy reads, and unchanged-evidence receipts. UC-23, Manager/Admin Reports, AI and controlled UC-24 kept source-specific totals and saw only prior committed state across the forced rollback. |
+| Notice persistence, deadlines and UC-17 leases | The deterministic suite used both merged notification migrations. It verified the actual-completion 120-hour deadline, reminder at 96 hours, strict overdue, durable deduplication, authorized resolver, suppression for any committed first version, rollback of the notification/marker/intent, and application of a single valid upstream delivery lease. No worker or external delivery was started in the acceptance process. |
+| Standard migration inventory and hosted rehearsal | `docker exec function7-m45-pg18 env MIGRATE_DB=myHCMUS sh /myhcmus-db/migrate.sh` showed 25 recorded basenames and applied zero on rerun. `ai_activity_search.sql` passed under `ai_gateway` on both local deployments. Hosted-style replay ran the 30 active timestamped files. Reused M2/M3 populated-upgrade, pending counterparts and account replay evidence because the migrations are byte-identical to that merge. |
+| Full server `node --test --test-concurrency=1 --test-reporter=spec 'tests/**/*.test.ts'` | 841 cases, **836 passed**, zero failed and five skipped. All Function 7 persistence suites ran. Separate environment settings were missing for three Activity Discovery persistence cases, one Profile persistence case and the separate calendar performance benchmark. |
+| Full client `npm test -- --reporter=json --silent=true --outputFile=node_modules/.m45-client.json` | 1,249 cases, **1,245 passed**, four failures, zero skipped. Two Manager Reports mock expectations and the intermittent Profile mock avatar body-read error reproduced on E2. The fixed-size ChatMarkdown Settings assertion reproduced on pinned dev. Semester label cases passed. No unrelated assertion or behavior was changed to remove these failures. |
+| Production build and types/contract | The real-mode `npm run build` and CSS gate passed, and `npx --no-install tsc --noEmit` passed on the final server tests. Reused M2/M3 client TypeScript, lint, canonical OpenAPI validation and byte-identical API generation because their source inputs are unchanged. Next logged its multiple-lockfile advisory. |
+
+### M4 performance compared with E2
+
+Used the E2 harness on Windows with Node 22.20.0, AMD Ryzen 9 7945HX and loopback PostgreSQL 18.7 Docker. Both runs used 81 completed activities, 350 registrations and three sessions. The HTTP/contract timing covers three serial samples per repeatable operation. Confirmation and notice batch are single live executions. Driver call counts include transaction and scope calls. Both files represent 350 data rows. The M4 workbook was 4,114 bytes versus 4,350 at E2.
+
+| Operation | E2 ms | M4 ms | SQL calls, both runs |
+| --- | ---: | ---: | ---: |
+| Completed queue page 2 | 14-17 | 13-17 | 11 |
+| Activity detail | 37-48 | 33-39 | 14 |
+| Session roster filter | 31-36 | 30-35 | 13 |
+| 250-row manual review | 55-77 | 56-84 | 25 |
+| 350-row CSV | 55-58 | 57-61 | 25 |
+| 350-row XLSX | 62-66 | 60-77 | 25 |
+| Proposal, 250 eligible | 33-43 (median 34) | 34-44 (median 35) | 23 |
+| Initial confirmation, 250 new awards | 1,832 | 1,744 | 1,797 |
+| Reconfirmation proposal | 43-46 | 43-44 | 23 |
+| Reconfirmation, 20 invalidations | 168 | 162 | 67 |
+| Historical version read | 13-21 | 14-22 | 12 |
+| Latest PDF, 230 participants | 668-830 | 636-798 | 12 |
+| Notices, 80 due | 1,160 | 1,156 | 1,441 |
+
+The first M4 Chromium queue was ready in 303 ms versus 287 ms at E2. The final controlled browser repeat measured 305 ms. Every measured HTTP sample was below the three-second Vision NFR-PER-01 limit, and the queue sample was within the two-second NFR-PER-02 limit. Loading/progress was observed in the browser and the client suite retains loading tests (NFR-PER-03). The unchanged proposal query count confirms batching survived the merge (NFR-PER-08). Initial guarded individual award writes still dominate SQL calls. These isolated measurements do not validate managed-target latency or concurrent load. [Vision requirements](../../../docs/requirements/vision-document.md#performance-requirements)
+
+## M5 technical reassessment and M6 handoff
+
+The user-supplied standalone Version 2 report was found and read. The [technical source inventory](m5-source-handoff.md) records the runtime/schema distinction, immutable policy metadata conflicts, the evidence and award identity limits, and precisely what Q08, Q10, Q12 and Q13 still need. The hosted-style policy schema contains six tables with RLS and SELECT-only application access. Standard numbered PostgreSQL contains none of those extra tables. An isolated rolled-back SQL test accepted an internal Manager submission reference and denied an `app_runtime` update. Existing deployment grant and reader-first conditions remain explicit. No Version 2 business rule, application behavior, table structure or applied migration changed.
+
+M4/M5 provide a validated local checkpoint for the separate M6 operation. CHK028 and all applicable owner-dependent task gates stay open. The full production authorization and shared release decision remain pending. RES-000 and the revised roadmap are recorded in [readiness](implementation-readiness.md#next-checkpoint-and-f0-prerequisites). No F0 rebaseline or later implementation was begun.

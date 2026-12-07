@@ -173,7 +173,7 @@ description: "Implementation tasks for Participation and Training Scores"
 2. **Phase B** — T002/T005 and T011–T014 prepare generated types, transport, tests and storage. T015/T016 then T028/T017 deliver backend, manual deletion and history. T018 completes real UI after server routes. The supported attendance slice can run independently of scoring.
 3. **Phase C** — T020–T024 establish version storage and full review. T025/T026 resolve policy/award interfaces, then T027/T030/T032 form the atomic writer and scoped reads. Implement T076 UC-23/24 compatibility and coordinate T070 Report/AI predicates before shared activation.
 4. **Phase D** — T029/T069 connect notices, T031/T034 finish popup/history and PDF, and T019/T035/T063 complete bilingual MSW/locale coverage. Use controlled fixtures until owner evidence exists.
-5. **Phase E** — T075 runs real UC-21 acceptance with the applicable T071/T072 migration and parity work. The broader T071–T073 checkpoints remain for all four use cases. Resume remaining UC-22–24 work only after UC-21 is accepted.
+5. **Phase E** — T075 runs real UC-21 acceptance with the applicable T071/T072 migration and parity work. The broader T071–T073 checkpoints remain for all four use cases. Follow RES-000 for independent sequencing. Full UC-21 owner acceptance is a release gate. M6 and F0 precede the revised scoring increments.
 
 Historical checkpoint records preserve their original test evidence. They describe the former 1.7 behaviors and do not complete updated tasks.
 
@@ -356,3 +356,9 @@ T075 validates UC-21 first, including the official-reader compatibility in T076.
 | T072, T075 | Focused client/backend, canonical API, types, lint, production build, browser and cross-consumer acceptance passed for the isolated UC-21 slice. | Full integrated gates and owner's evidence. The full client suite still reproduces the six documented unrelated baseline failures. |
 
 No task was newly closed or reopened. T035 and T076 remain complete. Relevant partial task markers and CHK028 remain open for the evidence listed above. [E2 results](pr-notes.md#e2-validation-and-acceptance) · [Deferred decisions](implementation-readiness.md#deferred-owner-decisions-before-shared-activation)
+
+## M4/M5 checkpoint and RES-000 sequencing
+
+M4 reran the normal and controlled UC-21 browser workflows, live grants, official readers, notice persistence and benchmark on the local merge. No acceptance marker was closed or reopened. T025/T026/T032/T065-T073/T075 retain their owner or integrated acceptance requirements, and CHK028 stays open. [M4 evidence](pr-notes.md#m4-post-merge-acceptance)
+
+The standalone Version 2 report supersedes the count-specific design behind T039. F0 will reconcile the original wording and dependent tasks. T044/T046/T053/T056/T058/T060 retain their historical acceptance. Under RES-000, later G1b can use the applicable schema, read interfaces and evaluator independently of the complete UC-22 writer or frontend. [F0 prerequisites](implementation-readiness.md#next-checkpoint-and-f0-prerequisites)

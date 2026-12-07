@@ -19,6 +19,7 @@ import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { formatQuarterName } from "@/libs/semester";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
+import { TrainingSectionField } from "@/features/manager-activities/components/TrainingSectionField";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
 import {
@@ -47,6 +48,8 @@ function fieldOf(path: string): string {
   if (/^eligibility\.facultyIds/.test(path)) return "facultyIds";
   if (/^eligibility/.test(path)) return "enrollmentYears";
   if (/^description/.test(path)) return "descriptionDoc";
+  if (/^trainingSection\.reason/.test(path)) return "trainingSectionReason";
+  if (/^trainingSection/.test(path)) return "trainingSectionKey";
   return path.replace(/\[(\d+)\]/g, ".$1");
 }
 
@@ -194,6 +197,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             <FormField label="Specialized topic" size="comfortable" error={err("topic")} className="sm:col-start-1">
               <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: TOPIC_LABEL[v] }))} />
             </FormField>
+            <TrainingSectionField
+              control={control}
+              setValue={setValue}
+              readOnly={readOnly}
+              saved={current?.activity.trainingSection ?? null}
+              sectionError={err("trainingSectionKey")}
+              reasonError={err("trainingSectionReason")}
+            />
           </div>
           </fieldset>
         </SurfaceCard>

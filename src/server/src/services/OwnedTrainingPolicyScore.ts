@@ -7,7 +7,8 @@ import {
 import { function7StudentIdentity, missing } from './Function7Access.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
-import { policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
+import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
+import { activityPolicyEntitlementRef, isActivityBaseReplacement, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
 
 type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null };
 type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
@@ -169,10 +170,28 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			accepted.points !== row.points || (accepted.rule?.scope === 'occurrence' && !row.occurrenceRef && !row.activityId)) {
 			add('integrity_exception','invalid_evidence_link'); continue;
 		}
+		const official = row.activityId ? snapshot.activityVersions?.get(row.activityId) : undefined;
+		if (row.activityId && (!official || official.semesterId !== row.semesterId ||
+			official.policyKey !== row.policyKey || official.revision !== row.interpretationRevision)) {
+			add('unavailable','activity_award_official_evidence_unavailable'); continue;
+		}
+		if (row.activityId && (!accepted.rule || !activityAwardRule(accepted.rule) ||
+			row.occurrenceRef !== null && row.occurrenceRef !== row.activityId)) {
+			add('integrity_exception','invalid_activity_award_identity'); continue;
+		}
+		const eligible = !official || activityAwardEligible(accepted.rule!,row.studentId,official.snapshot);
+		const entitlementRef = row.activityId && accepted.rule
+			? activityPolicyEntitlementRef(row.studentId,row.activityId,accepted.rule.group) : undefined;
+		const base = eligible && row.activityId && accepted.rule ? normalized.find(item =>
+			item.kind === 'base_award' && item.input.occurrenceRef === row.activityId &&
+			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
+			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
 		normalized.push({ kind:row.activityId ? 'additional_award' : 'non_activity',
 			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
-				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:'verified',
-				occurrenceRef:row.occurrenceRef ?? row.activityId ?? undefined,
+				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
+				occurrenceRef:row.occurrenceRef ?? row.activityId ?? undefined,entitlementRef,
+				...(row.activityId && { requiredSessionsMet:eligible }),
+				...(base && { replacesId:base.input.id }),
 			} });
 	}
 
@@ -257,7 +276,8 @@ function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot
 		link.activityId === row.activityId && link.policyKey === row.policyKey && link.ruleKey === row.ruleKey &&
 		row.points !== null && scaled(link.points) === BigInt(row.points)*100n &&
 		link.occurrenceKey === 'function7:'+row.recordId+':'+row.revision &&
-		link.ref.startsWith('function7-review:'+link.reviewId+':rows:') && link.status === 'verified' && link.actor === link.eventActor);
+		link.ref.startsWith('function7-review:'+link.reviewId+':rows:') && link.status === 'verified' && link.actor === link.eventActor &&
+		(!row.activityId || link.attestation?.trim()));
 }
 
 export class OwnedTrainingPolicyScoreService {

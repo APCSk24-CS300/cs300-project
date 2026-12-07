@@ -9,15 +9,18 @@ import { badFunction7Json, privateFunction7Response } from './ManagerAttendanceR
 
 const parse = json({ limit:'2mb' });
 const text = (value:unknown) => typeof value === 'string' && value.trim() && value.length <= 200 ? value.trim() : invalid();
-function scope(value:unknown) {
+async function scope(service:TrainingEvidenceReviewService,actor:string,value:unknown) {
 	const input=fields(value,['kind','facultyId','semesterId','activityId']);
-	if (input.kind === 'additional_award') throw new Function7Error(503,'EVIDENCE_SCOPE_UNAVAILABLE','Additional Awards authority is unavailable');
+	if (input.kind === 'additional_award') {
+		if (input.facultyId !== undefined || input.semesterId !== undefined) return invalid('Supply the activity ID only');
+		return service.activityScope(actor,text(input.activityId));
+	}
 	if (input.kind !== 'non_activity' || input.activityId !== undefined) return invalid('Choose a non-activity scope');
 	const facultyId=text(input.facultyId), semesterId=text(input.semesterId);
 	if (!NON_ACTIVITY_UPLOAD_FIELDS.facultyId(facultyId) || !NON_ACTIVITY_UPLOAD_FIELDS.semesterId(semesterId)) return invalid('Invalid faculty or semester');
 	return { kind:'faculty' as const,facultyId,semesterId };
 }
-const queryScope=(req:Request)=>scope({ kind:req.query.kind,facultyId:req.query.facultyId,semesterId:req.query.semesterId,activityId:req.query.activityId });
+const queryScope=(service:TrainingEvidenceReviewService,actor:string,req:Request)=>scope(service,actor,{ kind:req.query.kind,facultyId:req.query.facultyId,semesterId:req.query.semesterId,activityId:req.query.activityId });
 const tag=(id:string,revision:number)=>'"'+id+':'+revision+'"';
 function revision(req:Request,id:string) {
 	const header=req.get('If-Match');
@@ -48,29 +51,30 @@ export function createTrainingEvidenceRoute(service:TrainingEvidenceReviewServic
 		ok(res,await service.semesters(actor,facultyId,year));
 	}));
 	router.all(base+'/options',access.method(['GET']),...guard,function7Handler(async (req,res,actor)=>{
-		ok(res,await service.listOptions(actor,queryScope(req)));
+		ok(res,await service.listOptions(actor,await queryScope(service,actor,req)));
 	}));
 	router.all(base+'/records',access.method(['GET']),...guard,function7Handler(async (req,res,actor)=>{
 		const {page,limit}=pagination(req);
-		ok(res,await service.records(actor,queryScope(req),page,limit,
+		ok(res,await service.records(actor,await queryScope(service,actor,req),page,limit,
 			req.query.studentNumber === undefined ? undefined : text(req.query.studentNumber)));
 	}));
 	router.all(base+'/previews',access.method(['POST']),...guard,parse,function7Handler(async (req,res,actor)=>{
-		let selection:ReturnType<typeof scope>;
+		let selection:Awaited<ReturnType<typeof scope>>;
 		let rows:unknown[];
 		if (req.is('multipart/form-data')) {
 			const upload=await readImportUpload(req,evidenceUploadLimits.maxBytes,
-				{ ...NON_ACTIVITY_UPLOAD_FIELDS,kind:value=>value==='non_activity' });
+				{ ...NON_ACTIVITY_UPLOAD_FIELDS,kind:value=>value==='non_activity' || value==='additional_award',
+					activityId:value=>value.length>0 && value.length<=200 },['kind']);
 			if (upload.kind === 'invalid') return invalid(upload.message);
 			if (upload.kind === 'unsupported') {
 				const tooLarge=upload.message === 'The file is too large';
 				throw new Function7Error(tooLarge ? 413 : 400,tooLarge ? 'FILE_TOO_LARGE' : 'UNSUPPORTED_FILE',upload.message);
 			}
-			selection=scope(upload.upload.metadata);
+			selection=await scope(service,actor,upload.upload.metadata);
 			rows=await parseEvidenceUpload(upload.upload.fileName,upload.upload.buffer);
 		} else if (req.is('application/json')) {
 			const body=fields(req.body,['scope','rows']);
-			selection=scope(body.scope);
+			selection=await scope(service,actor,body.scope);
 			if (!Array.isArray(body.rows)) return invalid('Supply reviewed input rows');
 			rows=body.rows;
 		} else {

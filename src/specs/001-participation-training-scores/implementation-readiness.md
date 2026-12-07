@@ -101,3 +101,12 @@ H owns real activity base-rule mappings and Additional Awards. INT-01/04/07 rema
 The activity portions of T025 and T032 passed in isolated PostgreSQL. T034 displays all three approved modes on the existing bilingual proposal. T055 reads persisted H1 base-rule links and their evidence aliases through the G owned snapshot. The binding pins the designated semester and immutable interpretation. Only compatible fixed nonnegative occurrence rules are supported for numeric base writes. Missing or mismatched configuration blocks confirmation. Confirmed participation and official versions are available for approved participation-only and deferred modes without a score row.
 
 H2 still owns Additional Awards, replacement and fallback, supplementary eligibility and paired-writer acceptance. H1 exposes the Activity-first lock order, shared student occurrence lock and group-based entitlement reference. Q08/Q10/Q12/Q13, CHK028 and INT-01/02/03/04/05/07/08 remain open. Managed access and authoritative activity, policy, Requests, registration and equivalent consumer evidence remain gated. [Focused evidence](pr-notes.md#h1-activity-scoring-checkpoint)
+
+
+## H2 Additional Awards checkpoint
+
+T032 and T034 are complete for local implementation and acceptance. The existing policy-evidence operations support scoped Manager attestation, manual/CSV/XLSX review, repair, selection, confirmation, receipts and revisions after an official version exists. The existing UC-21 page exposes the bilingual workflow. Award-only changes preserve the official list and PDF. UC-24 consumes T055 activity effects through the existing historical evaluator.
+
+Eligibility that depends on attendance is derived from the latest committed official snapshot. Reconfirmation commits the snapshot and affected eligibility audit together. Independent awards and original base identities are preserved. The controlled required-session case uses the full committed activity schedule. Authoritative required and optional session contracts remain with the Registration owner. Local Activity and faculty writers share the occurrence lock. Production identities shared with other owners remain gated.
+
+No schema changes were needed beyond 021/022. Shared writer access, owner publication and activity authority, Function 10 effects, equivalent consumer parity and managed rollout remain open for I. Q08/Q10/Q12/Q13, CHK028 and the applicable INT-01 through INT-08 gates retain their prior dispositions. [Focused evidence](pr-notes.md#h2-additional-awards-checkpoint)

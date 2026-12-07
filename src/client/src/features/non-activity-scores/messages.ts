@@ -1,5 +1,9 @@
 export const evidenceMessages = {
   en: {
+    activityTitle:"Additional Awards", attestation:"Manager eligibility attestation",
+    activityAuthority:"Approved activity award access is unavailable.",
+    activityOfficial:"Confirm an official participation list before reviewing awards.",
+    activityEligibility:"Check the student's eligibility, attestation and any required official sessions or prerequisite award.",
     title:"Non-activity training scores", faculty:"Faculty", semester:"Semester", choose:"Select", loading:"Loading…",
     empty:"No records", error:"The operation could not be completed.", retry:"Retry", authority:"Authoritative faculty access is unavailable.",
     configuration:"The approved policy for this semester is unavailable.", writer:"The approved evidence write service is unavailable.",
@@ -18,6 +22,10 @@ export const evidenceMessages = {
     prerequisite:"Check the policy prerequisite.", duplicateIssue:"Select the grouped row once.",
   },
   vi: {
+    activityTitle:"?i?m th??ng b? sung", attestation:"X?c nh?n ?i?u ki?n c?a qu?n l?",
+    activityAuthority:"Ch?a c? quy?n c?p ?i?m b? sung ?? ???c ph? duy?t.",
+    activityOfficial:"X?c nh?n danh s?ch tham gia ch?nh th?c tr??c khi x?t ?i?m th??ng.",
+    activityEligibility:"Ki?m tra ?i?u ki?n, x?c nh?n c?a qu?n l?, c?c bu?i b?t bu?c v? ?i?m ti?n quy?t.",
     title:"Điểm rèn luyện ngoài hoạt động", faculty:"Khoa", semester:"Học kỳ", choose:"Chọn", loading:"Đang tải…",
     empty:"Chưa có hồ sơ", error:"Không thể hoàn tất thao tác.", retry:"Thử lại", authority:"Chưa có dữ liệu xác thực quyền theo khoa.",
     configuration:"Chưa có chính sách đã duyệt cho học kỳ này.", writer:"Chưa có quyền ghi minh chứng đã được phê duyệt.",

@@ -1,10 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import {
-	readTrainingEvidenceForStudents, type CurrentTrainingEvidence, type EvidenceReviewRow,
+	readActivityTrainingEvidence, readTrainingEvidenceForStudents, type CurrentTrainingEvidence, type EvidenceReviewRow,
 	type EvidenceScope, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { activityAwardIssues, activityAwardRule, authorizeActivityAwards, readActivityAwardScope } from './ActivityAwardEligibility.ts';
 import { Function7Error, requireActor } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, trainingEvidenceFacultyMemberships } from './TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
@@ -13,7 +14,7 @@ import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts
 import type { PolicyInterpretation, Rule } from './TrainingPolicyInterpretation.ts';
 import { parseUpload } from './import/parsers.ts';
 
-type Scope = Extract<EvidenceScope, { kind: 'faculty' }>;
+type Scope = EvidenceScope;
 export type Value = { kind: 'rule'; ruleKey: string; points?: number } | { kind: 'points'; points: number }
 	| { kind: 'status'; status: 'completed' | 'mandatory_not_completed' | 'unknown' } | { kind: 'unknown' };
 export interface Input {
@@ -89,6 +90,10 @@ function normalize(raw: unknown): Input | null {
 		Object.assign(result, { recordId: value.recordId.trim(), expectedRevision: value.expectedRevision, reason: value.reason.trim() });
 	}
 	if (action === 'revoke') return value.value === undefined ? result : null;
+	if (action === 'record' && value.reason !== undefined) {
+		if (!isText(value.reason)) return null;
+		result.reason = value.reason.trim();
+	}
 	const entry = object(value.value);
 	if (!entry) return null;
 	const integer = (points: unknown): points is number => Number.isSafeInteger(points);
@@ -115,7 +120,8 @@ function normalize(raw: unknown): Input | null {
 	return result;
 }
 
-const scopeFields = (scope: Scope) => ({ kind:'non_activity' as const, facultyId:scope.facultyId, semesterId:scope.semesterId });
+const scopeFields = (scope: Scope) => scope.kind === 'activity' ? { kind:'additional_award' as const,activityId:scope.activityId }
+	: { kind:'non_activity' as const,facultyId:scope.facultyId,semesterId:scope.semesterId };
 const wireValue = (entry: PolicyEntry): Value => entry.kind === 'orientation' ? { kind:'status', status:entry.status }
 	: entry.kind === 'rule' ? { kind:'rule',ruleKey:entry.ruleKey,...(entry.points !== undefined && { points:entry.points }) } : entry.kind === 'points' ? { kind:'points', points:entry.points } : { kind:'unknown' };
 const policyEntry = (value: Value, group: string): PolicyEntry => value.kind === 'status' ? { kind:'orientation',status:value.status }
@@ -134,9 +140,10 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 	provider: EvidenceReviewOptions['faculty']) {
 	const normalized = inputs.map(item => ({ item, input:normalize(item.raw) }));
 	const studentIds = [...new Set(normalized.flatMap(({ item,input }) => input && !item.excluded ? [input.studentNumber] : []))].sort();
-	const auth = await trainingEvidenceFacultyMemberships(db, { actor,...scope,studentIds },provider);
-	const allowed = studentIds.filter(id => auth.memberships.get(id) === scope.facultyId);
-	const current = await readTrainingEvidenceForStudents(db,scope.semesterId,allowed);
+	const faculty = scope.kind === 'faculty' ? await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds },provider) : undefined;
+	const fence = faculty?.fence ?? (scope.kind === 'activity' ? await authorizeActivityAwards(db,actor,scope) : '');
+	const current = scope.kind === 'activity' ? await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId)
+		: await readTrainingEvidenceForStudents(db,scope.semesterId,studentIds.filter(id => faculty?.memberships.get(id) === scope.facultyId));
 	const before = new Map(current.map(row => [identity(row.studentId,row.group,row.occurrenceRef),row]));
 	const items: ReviewItem[] = [];
 	const candidates = new Map<string, { item:ReviewItem; row:EvidenceReviewRow; canonical:string }[]>();
@@ -146,10 +153,15 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 		items.push(item);
 		if (source.excluded) { item.disposition='excluded'; continue; }
 		if (!input) { issueItem(item,'invalid','INVALID_INPUT','Check the entry fields and integer values'); continue; }
-		if (auth.memberships.get(input.studentNumber) !== scope.facultyId) {
+		if (scope.kind === 'faculty' && faculty?.memberships.get(input.studentNumber) !== scope.facultyId) {
 			issueItem(item,'invalid','FACULTY_EVIDENCE_UNAVAILABLE','Student membership is unavailable in this faculty scope'); continue;
 		}
-		const key = identity(input.studentNumber,input.groupKey,input.occurrenceRef);
+		if (scope.kind === 'activity' && ((input.occurrenceRef !== undefined && input.occurrenceRef !== scope.activityId) ||
+			(input.action !== 'revoke' && (input.value?.kind !== 'rule' || !input.reason)))) {
+			issueItem(item,'invalid','INVALID_INPUT','Select a rule and attest eligibility for this activity'); continue;
+		}
+		const ref = scope.kind === 'activity' ? undefined : input.occurrenceRef;
+		const key = identity(input.studentNumber,input.groupKey,ref);
 		const previous = before.get(key);
 		if (previous) item.before = evidenceRecord(previous);
 		if (input.action !== 'record' && (!previous || previous.recordId !== input.recordId ||
@@ -157,7 +169,7 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 			issueItem(item,'conflict','STALE_EVIDENCE','Review the current record and revision'); continue;
 		}
 		const base = { rowId:item.rowId,inputRows:item.inputRows,studentId:input.studentNumber,group:input.groupKey,
-			occurrenceRef:input.occurrenceRef,expectedRevision:previous?.revision ?? 0 };
+			occurrenceRef:ref,expectedRevision:previous?.revision ?? 0 };
 		let row:EvidenceReviewRow;
 		if (input.action === 'revoke') {
 			row = { ...base,operation:'revoke',reason:input.reason! };
@@ -166,7 +178,8 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 			const entry = policyEntry(input.value!,input.groupKey);
 			const result = validateTrainingPolicyEntry(policy,entry);
 			if (result.kind !== 'accepted' || result.group !== input.groupKey ||
-				(result.rule?.scope === 'occurrence') !== !!input.occurrenceRef) {
+				(scope.kind === 'activity' ? !result.rule || !activityAwardRule(result.rule)
+					: (result.rule?.scope === 'occurrence') !== !!input.occurrenceRef)) {
 				issueItem(item,'invalid','INVALID_POLICY_VALUE','Select a permitted value and occurrence identity'); continue;
 			}
 			const resolved: PolicyEntry = result.rule ? { kind:'rule',ruleKey:result.rule.key,points:result.points! } : entry;
@@ -177,7 +190,7 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 				issueItem(item,'conflict','EXISTING_EVIDENCE','Use a reviewed correction to change this record'); continue;
 			}
 			if (same) item.disposition='unchanged';
-			row=input.action === 'record' ? { ...base,operation:'confirm',entry:resolved }
+			row=input.action === 'record' ? { ...base,operation:'confirm',entry:resolved,...(scope.kind === 'activity' && { reason:input.reason }) }
 				: { ...base,operation:'correct',reason:input.reason!,entry:resolved };
 		}
 		item.deltaPoints=String(BigInt(item.proposedPoints ?? '0')-BigInt(previous?.points ?? 0));
@@ -206,7 +219,7 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 	}
 	for (const record of current) students.get(record.studentId)?.current.push(record);
 	const byRow = new Map(items.map(item => [item.rowId, item]));
-	for (const [student, work] of students) {
+	for (const [student, work] of scope.kind === 'faculty' ? students : []) {
 		const contributions: EffectivePolicyInput[] = [];
 		const changed = new Set(work.rows.map(row => identity(student,row.group,row.occurrenceRef)));
 		for (const record of work.current) if (record.entry && !changed.has(identity(student,record.group,record.occurrenceRef))) {
@@ -228,13 +241,21 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 	for (const item of items) if (conflicts.has(item.rowId)) {
 		issueItem(item,'conflict','CONFLICTING_EVIDENCE','Repair or exclude overlapping occurrence claims');
 	}
-	return { rows:rows.filter(row => !conflicts.has(row.rowId)),fence:auth.fence,payload:{ inputs,items } satisfies Draft };
+	const candidatesWithoutConflicts = rows.filter(row => !conflicts.has(row.rowId));
+	const eligibility = scope.kind === 'activity' ? await activityAwardIssues(db,scope,candidatesWithoutConflicts) : new Map<string,string>();
+	for (const item of items) {
+		const message = eligibility.get(item.rowId);
+		if (message) issueItem(item,'invalid','INVALID_ACTIVITY_AWARD',message);
+	}
+	return { rows:candidatesWithoutConflicts.filter(row => !eligibility.has(row.rowId)),fence,payload:{ inputs,items } satisfies Draft };
 }
 
 export class TrainingEvidenceReviewService {
 	private readonly lifecycle: TrainingEvidenceLifecycle;
 	constructor(private readonly pool: Pick<Pool,'connect'>, private readonly options: EvidenceReviewOptions = {}) {
-		this.lifecycle = new TrainingEvidenceLifecycle(pool,options);
+		this.lifecycle = new TrainingEvidenceLifecycle(pool,{
+			...options,authorizeActivity:authorizeActivityAwards,validateActivity:activityAwardIssues,
+		});
 	}
 
 	async faculties(actor: string) {
@@ -259,20 +280,27 @@ export class TrainingEvidenceReviewService {
 		});
 	}
 
+	async activityScope(actor:string, activityId:string) {
+		return withTransaction(this.pool,async db => (await readActivityAwardScope(db,actor,activityId,false)).scope);
+	}
+
 	async listOptions(actor: string, scope: Scope) {
 		return withTransaction(this.pool,async db => {
-			await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
+			const activity = scope.kind === 'activity' ? await readActivityAwardScope(db,actor,scope.activityId,false) : null;
+			if (scope.kind === 'faculty') await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
 			const result=await readHistoricalTrainingPolicy(db,scope.semesterId);
 			if (result.kind !== 'resolved') throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
 			const groups=new Map<string,Rule[]>();
-			for (const rule of result.policy.rules.values()) groups.set(rule.group,[...(groups.get(rule.group) ?? []),rule]);
+			for (const rule of result.policy.rules.values()) {
+				if (scope.kind === 'faculty' || activityAwardRule(rule) && rule.key !== activity?.config.binding.baseRuleKey) groups.set(rule.group,[...(groups.get(rule.group) ?? []),rule]);
+			}
 			return { policyKey:result.policy.policyKey,interpretationRevision:result.policy.revision,semesterId:scope.semesterId,
 				groups:[...groups.entries()].map(([groupKey,rules]) => {
 					const rule=rules[0];
 					return { groupKey,sectionKey:rule.section,category:rule.category,
-						identity:rule.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',
+						identity:scope.kind === 'activity' ? 'activity_group' : rule.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',
 						awardEffect:rule.override ? 'context' : rule.requires ? 'supplementary' : rules.length > 1 ? 'replacement' : 'contribution',
-						requiresOccurrenceRef:rule.scope === 'occurrence',
+						requiresOccurrenceRef:scope.kind === 'faculty' && rule.scope === 'occurrence',
 						allowedStatuses:rule.override ? ['completed','mandatory_not_completed','unknown'] : [],
 						allowedPoints:rule.scope === 'semester' && !rule.override ? [...new Set([
 							...rules.flatMap(option => option.points === null ? [] : [option.points]),
@@ -287,9 +315,15 @@ export class TrainingEvidenceReviewService {
 
 	async records(actor:string,scope:Scope,page:number,limit:number,studentNumber?:string) {
 		return withTransaction(this.pool,async db => {
-			await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
+			if (scope.kind === 'activity') await readActivityAwardScope(db,actor,scope.activityId,false);
+			else await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
 			if ((await readHistoricalTrainingPolicy(db,scope.semesterId)).kind !== 'resolved') {
 				throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
+			}
+			if (scope.kind === 'activity') {
+				const records = await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId,studentNumber);
+				return { items:records.slice((page-1)*limit,page*limit).map(evidenceRecord),
+					pagination:{ page,limit,totalItems:records.length,totalPages:Math.max(1,Math.ceil(records.length/limit)) } };
 			}
 			const candidate = await db.query<{ studentId:string }>(`SELECT DISTINCT student_user_id AS "studentId" FROM "TrainingEvidenceState"
 				WHERE semester_id=$1 AND activity_id IS NULL AND ($2::text IS NULL OR student_user_id=$2) ORDER BY 1`,[scope.semesterId,studentNumber ?? null]);

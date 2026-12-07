@@ -16,7 +16,7 @@ import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { evidenceMessages } from "./messages";
 import { nonActivityScoreApi as api, type EvidenceGroup, type EvidenceInput, type EvidenceReceipt,
-  type EvidenceRecord, type EvidenceReview, type EvidenceValue, type Scope } from "./non-activity-score-api";
+  type EvidenceRecord, type EvidenceReview, type EvidenceValue, type EvidenceScope } from "./non-activity-score-api";
 
 type Copy = (typeof evidenceMessages)[keyof typeof evidenceMessages];
 type Row = EvidenceReview["data"]["items"][number];
@@ -30,6 +30,7 @@ const selectable = (row: Row) => row.disposition === "ready" || row.disposition 
 
 function message(code: string, m: Copy) {
   const messages: Record<string,string> = {
+    EVIDENCE_SCOPE_UNAVAILABLE:m.activityAuthority, INVALID_STATE:m.activityOfficial, INVALID_ACTIVITY_AWARD:m.activityEligibility,
     FACULTY_EVIDENCE_UNAVAILABLE:m.authority, SCORING_CONFIGURATION_REQUIRED:m.configuration, EVIDENCE_WRITER_UNAVAILABLE:m.writer,
     FORBIDDEN:m.denied, PRECONDITION_FAILED:m.stale, EVIDENCE_CONFLICT:m.conflict, CONFLICTING_EVIDENCE:m.conflict,
     EXISTING_EVIDENCE:m.conflict, STALE_EVIDENCE:m.stale, INVALID_INPUT:m.validation, INVALID_POLICY_VALUE:m.validation,
@@ -52,7 +53,8 @@ const fromInput = (input?: EvidenceInput): Entry => {
 function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined {
   const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,choice,points,status }=entry;
   if (!studentNumber.trim() || !group || (group.requiresOccurrenceRef && !occurrenceRef.trim()) ||
-    (action !== "record" && (!recordId || !expectedRevision || !reason.trim()))) return;
+    (action !== "record" && (!recordId || !expectedRevision || !reason.trim())) ||
+    (group.identity === "activity_group" && !reason.trim())) return;
   let value: EvidenceValue | undefined;
   const whole = /^-?\d+$/.test(points.trim()) && Number.isSafeInteger(Number(points));
   if (choice.startsWith("rule:")) {
@@ -64,7 +66,8 @@ function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined
   else if (choice === "status" && status) value={ kind:"status",status };
   if (action !== "revoke" && !value) return;
   return { studentNumber:studentNumber.trim(),groupKey,action,...(group.requiresOccurrenceRef && { occurrenceRef:occurrenceRef.trim() }),
-    ...(action !== "record" && { recordId,expectedRevision,reason:reason.trim() }),
+    ...(action !== "record" && { recordId,expectedRevision }),
+    ...((action !== "record" || group.identity === "activity_group") && { reason:reason.trim() }),
     ...(action !== "revoke" && { value }) };
 }
 
@@ -113,12 +116,12 @@ function EntryFields({ entry, groups, m, set, disabled }: {
     {entry.action!=="revoke" && entry.choice==="status" && <Picker label={m.status} value={entry.status} placeholder={m.choose}
       disabled={disabled} options={(group?.allowedStatuses ?? []).map(status=>({ value:status,label:m[status] }))}
       onChange={status=>change({ status:status as Entry["status"] })}/>}
-    {existing && <FormField label={m.reason} hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
+    {(existing || group?.identity === "activity_group") && <FormField label={group?.identity === "activity_group" && !existing ? m.attestation : m.reason} hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
       onChange={event=>change({ reason:event.target.value })}/></FormField>}
   </div>;
 }
 
-export function NonActivityTrainingScoresView({ language }: { language?: string }) {
+export function NonActivityTrainingScoresView({ language, activityId }: { language?: string; activityId?: string }) {
   const locale=participationLocale(language), m=evidenceMessages[locale];
   const [facultyId,setFaculty]=useState(""), [semesterId,setSemester]=useState("");
   const [entry,setEntry]=useState<Entry>(emptyEntry), [batch,setBatch]=useState<EvidenceInput[]>([]);
@@ -128,12 +131,12 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
   const [confirming,setConfirming]=useState(false), [ack,setAck]=useState(false), [pending,setPending]=useState(false);
   const [error,setError]=useState(""), [page,setPage]=useState(1);
   const locked=useRef(false), attempt=useRef<{ intent:string; key:string }|undefined>(undefined);
-  const scope: Scope={ kind:"non_activity",facultyId,semesterId };
-  const scoped=Boolean(facultyId&&semesterId);
-  const faculties=useAsyncResource(api.faculties,[]);
+  const scope: EvidenceScope=activityId ? { kind:"additional_award",activityId } : { kind:"non_activity",facultyId,semesterId };
+  const scoped=Boolean(activityId || facultyId&&semesterId);
+  const faculties=useAsyncResource(api.faculties,[],!activityId);
   const semesters=useAsyncResource(()=>api.semesters(facultyId),[facultyId],Boolean(facultyId));
-  const options=useAsyncResource(()=>api.options(scope),[facultyId,semesterId],scoped);
-  const records=useAsyncResource(()=>api.records(scope,page),[facultyId,semesterId,page],scoped&&options.status==="success");
+  const options=useAsyncResource(()=>api.options(scope),[activityId,facultyId,semesterId],scoped);
+  const records=useAsyncResource(()=>api.records(scope,page),[activityId,facultyId,semesterId,page],scoped&&options.status==="success");
   const groups=options.data?.groups ?? [];
   const current=toInput(entry,groups.find(group=>group.groupKey===entry.groupKey));
   const open=preview?.data.status==="open";
@@ -147,7 +150,7 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
     finally { locked.current=false; setPending(false); }
   };
   const accept=(next:EvidenceReview)=>{ setPreview(next);setSelected([]);setConfirming(false);setAck(false); };
-  const begin=(body:{scope:Scope;rows:EvidenceInput[]}|FormData)=>run(async()=>{
+  const begin=(body:{scope:EvidenceScope;rows:EvidenceInput[]}|FormData)=>run(async()=>{
     accept(await api.create(body));setReceipt(undefined);setEditor(undefined);setBatch([]);setEntry(emptyEntry);setFile(undefined);
   });
   const changeScope=(faculty:string,semester:string)=>{
@@ -176,9 +179,10 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
   });
 
   const feedback=error && <Alert variant="error">{error}</Alert>;
-  return <main lang={locale} className="space-y-6 p-4 sm:p-6">
-    <h1 className="text-2xl font-semibold">{m.title}</h1>
-    <div className="grid gap-3 sm:grid-cols-2">
+  const Container = activityId ? "section" : "main";
+  return <Container lang={locale} aria-label={activityId ? m.activityTitle : undefined} className={activityId ? "space-y-6" : "space-y-6 p-4 sm:p-6"}>
+    {activityId ? <h2 className="text-xl font-semibold">{m.activityTitle}</h2> : <h1 className="text-2xl font-semibold">{m.title}</h1>}
+    {!activityId && <div className="grid gap-3 sm:grid-cols-2">
       <ResourceView resource={faculties} m={m}>{data=>data.items.length ?
         <Picker label={m.faculty} value={facultyId} placeholder={m.choose} disabled={pending||!!preview}
           options={data.items.map(item=>({ value:item.facultyId,label:item.name }))}
@@ -186,7 +190,7 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
       {facultyId && <ResourceView resource={semesters} m={m}>{data=><Picker label={m.semester} value={semesterId}
         placeholder={m.choose} disabled={pending||!!preview} options={data.items.map(item=>({ value:item.semesterId,label:item.name+" · "+item.academicYear }))}
         onChange={value=>changeScope(facultyId,value)}/>}</ResourceView>}
-    </div>
+    </div>}
     {!editor&&!confirming&&feedback}
     {receipt && <section aria-label={m.receipt} className="space-y-2">
       <Alert variant="success">{m.receipt}</Alert>
@@ -292,5 +296,5 @@ export function NonActivityTrainingScoresView({ language }: { language?: string 
         onChange={event=>setAck(event.target.checked)}/>{m.acknowledge}</label>}
       <Button disabled={pending||needsAck&&!ack} onClick={()=>void confirm()}>{m.confirm}</Button>
     </Dialog>
-  </main>;
+  </Container>;
 }

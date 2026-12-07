@@ -19,7 +19,7 @@ interface EvidenceReviewRowBase extends EvidenceIdentity {
 }
 
 export type EvidenceReviewRow = EvidenceReviewRowBase & (
-	| { operation: 'confirm'; entry: PolicyEntry }
+	| { operation: 'confirm'; entry: PolicyEntry; reason?: string }
 	| { operation: 'correct'; entry: PolicyEntry; reason: string }
 	| { operation: 'revoke'; reason: string }
 );
@@ -137,5 +137,24 @@ export async function readTrainingEvidenceForStudents(db: Queryable, semesterId:
 		WHERE s.student_user_id = ANY($1::text[]) AND s.semester_id = $2 AND s.activity_id IS NULL
 		ORDER BY s.record_id
 	`, [studentIds, semesterId]);
+	return rows;
+}
+
+export async function readActivityTrainingEvidence(db: Queryable, activityId: string, semesterId: string, studentId?: string, verifiedOnly = false) {
+	const { rows } = await db.query<CurrentTrainingEvidence>(`
+		SELECT ${currentFields}
+		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
+		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
+		WHERE s.activity_id=$1 AND s.semester_id=$2 AND ($3::text IS NULL OR s.student_user_id=$3)
+			${verifiedOnly ? `AND e.effect_status='confirmed' AND nullif(btrim(e.reason),'') IS NOT NULL AND EXISTS (
+				SELECT FROM "TrainingPolicyEvidence" proof WHERE proof.evidence_id=e.evidence_id
+					AND (proof.activity_id,proof.semester_id,proof.student_user_id,proof.policy_key,proof.rule_key) =
+						(s.activity_id,s.semester_id,s.student_user_id,s.policy_key,e.rule_key)
+					AND proof.status='verified' AND proof.verified_by_user_id=e.actor_user_id AND proof.reviewed_points=e.points
+					AND proof.occurrence_key='function7:'||s.record_id::text||':'||e.revision::text
+					AND proof.evidence_ref LIKE 'function7-review:'||e.review_id::text||':rows:%'
+			)` : ''}
+		ORDER BY s.student_user_id,s.record_id
+	`, [activityId,semesterId,studentId ?? null]);
 	return rows;
 }

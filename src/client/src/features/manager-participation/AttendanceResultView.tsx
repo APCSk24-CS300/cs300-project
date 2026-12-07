@@ -14,6 +14,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { participationInstant } from "../participation-shared/locale";
 import { AttendanceHistory } from "./AttendanceHistory";
+import { NonActivityTrainingScoresView } from "../non-activity-scores/NonActivityTrainingScoresView";
 import { AttendanceParticipationResults } from "./AttendanceParticipationResults";
 import { attendanceApi, type AttendanceFilters } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
@@ -143,6 +144,7 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
         <AttendanceParticipationResults key={`proposal:${activityId}`} activityId={activityId} locale={locale}
           latestVersion={detail.activity.latestVersion}
           onConfirmed={receipt => { setConfirmation({ activityId, version: receipt.summary.version }); resource.retry(); }} />
+        {detail.activity.latestVersion && <NonActivityTrainingScoresView key={activityId} activityId={activityId} language={locale} />}
       </>}
     </AttendanceResource>
   </main>;

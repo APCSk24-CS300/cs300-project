@@ -835,3 +835,10 @@ Numbered 021 and pending hosted 20261207093000 add review and receipt, current s
 - H01?H03, H11, H13, H15?H16 and U10 passed through the real UC-21 HTTP contract and persisted G reader. Tests exercised the three modes, exact replay, forced link-write rollback, unchanged confirmation, latest PDF while reconfirmation was pending, stable score identity, alias deduplication and the distinction between a compatible adjustment and a Q13 amount conflict.
 - Passed 31 focused PostgreSQL/HTTP cases, including four notice persistence and lock-order checks, existing UC-21 award and PDF checks, the affected F2 occurrence guard and G read/contract checks. Passed 17 focused UC-21 frontend tests and both TypeScript checks. Existing E2/M4/M6/F1/F2/G acceptance remains attributable to its original checkpoints.
 - T025/T032 activity adaptation, T034 mode presentation and T055 real base mapping are complete locally. H2 Additional Awards and owner gates remain open, including Q08/Q10/Q12/Q13, CHK028 and INT-01/02/03/04/05/07/08. Shared application composition still has no confirmation writer.
+
+
+## H2 Additional Awards checkpoint
+
+- H04?H10, H12, H14, H17?H18 and U10 passed locally. H18 uses a controlled activity-specific cap fixture. O01?O04 were exercised through additive roles and achievements, stable contestant correction, and overlapping writer tests. Covered exact replay, forced payload rollback, valid fallback, an unregistered organizer and withheld required-session eligibility.
+- Passed 16 focused server cases on isolated PostgreSQL and 39 frontend, MSW and proxy checks. Server and client TypeScript and canonical OpenAPI 1.11.0 responses passed. Published rosters and PDFs survive award-only edits and draft changes. Committed reconfirmation changes the applicable attendance proof atomically with its audit. Independent awards and base records survive.
+- Numbered 021/022 and their existing hosted equivalents are sufficient. T032/T034 local work and the Additional Awards portions of T005/T055 are complete. Q08/Q10/Q12/Q13, CHK028 and applicable owner gates stay open for I. Earlier acceptance evidence carries forward.

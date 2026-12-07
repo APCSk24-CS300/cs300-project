@@ -2576,7 +2576,7 @@ export interface components {
             /** @enum {string} */
             kind: "unknown";
         };
-        /** @description Supply a stable occurrenceRef for repeatable entries. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value, revoke omits it. */
+        /** @description Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it. */
         F7PolicyEvidenceInput: {
             studentNumber: string;
             /** @description Policy-defined logical group key returned by the options operation. */

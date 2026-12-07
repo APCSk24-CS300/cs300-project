@@ -43,12 +43,12 @@ export async function function7StudentIdentity(db: Queryable, actor: string, per
 	return student.rows[0].user_id;
 }
 
-export async function attendanceAccess(db: Queryable, actor: string, activityId: string, lock: boolean) {
+export async function attendanceAccess(db: Queryable, actor: string, activityId: string, lock: boolean, permission = 'attendance.record') {
 	// Align with the registration and activity writer ordering.
 	const activity = await db.query<{ organization_id: string; status: string; version: number; min_attended_sessions: number | null }>(
 		`SELECT organization_id::text, status, version, min_attended_sessions FROM "Activity"
 		 WHERE activity_id = $1 ${lock ? 'FOR UPDATE' : ''}`, [activityId]);
-	await requireActor(db, actor, 'manager', ['attendance.record'], lock);
+	await requireActor(db, actor, 'manager', [permission], lock);
 	const head = activity.rows[0];
 	if (!head) return missing();
 	if (lock) {

@@ -3,6 +3,7 @@ import type { components } from "@/types/openapi.gen";
 
 type Schema = components["schemas"];
 type Envelope<T> = { data: T };
+export type EvidenceScope = Schema["F7PolicyEvidenceScope"];
 export type Scope = Extract<Schema["F7PolicyEvidenceScope"], { kind: "non_activity" }>;
 export type EvidenceInput = Schema["F7PolicyEvidenceInput"];
 export type EvidenceValue = Schema["F7PolicyEvidenceValue"];
@@ -31,10 +32,10 @@ export const nonActivityScoreApi = {
   faculties: () => get<{ items: Schema["Function7FacultyRef"][] }>(references + "/faculties"),
   semesters: (facultyId: string) => get<{ items: Schema["Function7SemesterRef"][] }>(
     references + "/semesters?" + new URLSearchParams({ facultyId })),
-  options: (scope: Scope) => get<Schema["F7PolicyEvidenceOptions"]>(base + "/options?" + new URLSearchParams(scope)),
-  records: (scope: Scope, page: number) => get<{ items: EvidenceRecord[]; pagination: Schema["Pagination"] }>(
+  options: (scope: EvidenceScope) => get<Schema["F7PolicyEvidenceOptions"]>(base + "/options?" + new URLSearchParams(scope)),
+  records: (scope: EvidenceScope, page: number) => get<{ items: EvidenceRecord[]; pagination: Schema["Pagination"] }>(
     base + "/records?" + new URLSearchParams({ ...scope, page: String(page) })),
-  create: (body: { scope: Scope; rows: EvidenceInput[] } | FormData) => preview(base + "/previews", "POST", body),
+  create: (body: { scope: EvidenceScope; rows: EvidenceInput[] } | FormData) => preview(base + "/previews", "POST", body),
   get: (id: string) => preview(path(id),"GET"),
   repair: (id: string, etag: string, body: Schema["F7PolicyEvidenceRepair"]) => preview(path(id),"PATCH",body,etag),
   cancel: (id: string, etag: string) => api.delete(path(id),{ headers:match(etag) }),

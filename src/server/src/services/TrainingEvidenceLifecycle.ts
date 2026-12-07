@@ -27,9 +27,10 @@ export interface EvidenceDependencies {
 	faculty?: FacultyEvidenceProvider;
 	/** Owner boundary. There is no default writer or runtime grant. */
 	insertRuleEvidence?: (db: PoolClient, input: RuleEvidenceWrite) => Promise<string>;
-	/** Future activity consumer supplies verified scope and eligibility through commit. */
+	/** Activity ownership and binding are revalidated within the transaction. */
 	authorizeActivity?: (db: PoolClient, actor: string, scope: Extract<EvidenceScope, { kind: 'activity' }>,
 		rows: readonly EvidenceReviewRow[]) => Promise<string>;
+	validateActivity?: (db: PoolClient, scope: Extract<EvidenceScope, { kind:'activity' }>, rows: readonly EvidenceReviewRow[]) => Promise<ReadonlyMap<string,string>>;
 }
 
 export interface ConfirmEvidenceReview {
@@ -92,7 +93,7 @@ function groupRows(rows: readonly ReviewedEvidenceRow[]) {
 			continue;
 		}
 		const intent = (item: EvidenceReviewRow) => JSON.stringify([item.operation, item.expectedRevision,
-			item.operation === 'confirm' ? null : item.reason.trim(), item.operation === 'revoke' ? null : item.entry]);
+			item.reason?.trim() ?? null, item.operation === 'revoke' ? null : item.entry]);
 		if (intent(previous.row) !== intent(row)) return conflict('Resolve conflicting rows for the same evidence before confirmation');
 		previous.row.inputRows = [...new Set([...previous.row.inputRows, ...row.inputRows])].sort((a, b) => a - b);
 	}
@@ -142,12 +143,14 @@ export class TrainingEvidenceLifecycle {
 				return (await lockTrainingEvidenceReview(db, actor, id))!;
 			}
 			const review = await lockTrainingEvidenceReview(db, actor, request.reviewId);
-			if (!review?.prepared || review.scope.kind !== 'faculty') return missing();
+			if (!review?.prepared) return missing();
 			const disclosed = (review.prepared as { items?: { before?: { studentNumber: string } }[] }).items ?? [];
 			const studentIds = request.operation === 'get'
 				? [...new Set(disclosed.flatMap(item => item.before ? [item.before.studentNumber] : []))].sort() : [];
-			await authorizeTrainingEvidenceFaculty(db, { actor, facultyId: review.scope.facultyId,
-				semesterId: review.scope.semesterId, studentIds }, this.dependencies.faculty);
+			if (review.scope.kind === 'faculty') {
+				await authorizeTrainingEvidenceFaculty(db, { actor, facultyId: review.scope.facultyId,
+					semesterId: review.scope.semesterId, studentIds }, this.dependencies.faculty);
+			} else await this.authorize(db,actor,review.scope,[]);
 			if (request.operation === 'get') return review;
 			if (review.revision !== request.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
 			if (review.expired || review.cancelled || review.receipt) return conflict('The preview is closed');
@@ -196,7 +199,7 @@ export class TrainingEvidenceLifecycle {
 			const requested = new Set(rowIds);
 			const selected = review.rows.filter(item => requested.has(item.row.rowId));
 			if (selected.length !== rowIds.length) return invalid('The selection includes an unknown review row');
-			const fence = await this.authorize(db, actor, review.scope, selected.map(item => item.row));
+			const fence = await this.authorize(db, actor, review.scope, review.scope.kind === 'activity' ? [] : selected.map(item => item.row));
 			const { rows: [replay] } = await db.query<{ fingerprint: string; receipt: EvidenceReceipt }>(`
 				SELECT request_fingerprint AS fingerprint, receipt FROM "TrainingEvidenceReview"
 				WHERE actor_user_id = $1 AND confirmation_key = $2
@@ -224,6 +227,10 @@ export class TrainingEvidenceLifecycle {
 				.sort((a, b) => identity(a.row) < identity(b.row) ? -1 : identity(a.row) > identity(b.row) ? 1 : 0);
 			if ((await findEvidenceOccurrenceConflicts(db, policy, review.scope, prepared.map(item => item.row), true)).size) {
 				return conflict('An occurrence conflicts with existing or selected evidence. Re-review the entitlement');
+			}
+			if (review.scope.kind === 'activity') {
+				const issues = await this.dependencies.validateActivity?.(db,review.scope,prepared.map(item => item.row));
+				if (!issues || issues.size) return conflict(issues?.values().next().value ?? 'Activity eligibility is unavailable');
 			}
 			for (const item of prepared) {
 				receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
@@ -304,7 +311,7 @@ export class TrainingEvidenceLifecycle {
 			[evidenceId, row.studentId, scope.semesterId, activityId, policy.policyKey, ruleKey, occurrenceKey, submissionRef, points, actor]);
 			if (!linked.rowCount) return conflict('The evidence writer returned a payload that does not match this revision');
 		}
-		const reason = row.operation === 'confirm' ? null : row.reason.trim();
+		const reason = row.reason?.trim() ?? null;
 		const auditId = await writeAudit(db, { actorUserId: actor, entityType: 'TrainingEvidenceState', entityId: recordId,
 			action: 'training.evidence.' + row.operation, reason: reason ?? undefined, before: current,
 			after: { revision, scope, policyKey: policy.policyKey, interpretationRevision: policy.revision, status, entry, points,

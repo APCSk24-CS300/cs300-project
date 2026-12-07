@@ -1,4 +1,4 @@
-import { distinctEntitlementRevision } from './TrainingPolicyInterpretation.ts';
+import { distinctEntitlementRevision, type PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
 
 export function policyOccurrenceKey(studentId: string, occurrenceRef: string) {
 	return JSON.stringify([studentId, occurrenceRef]);
@@ -6,6 +6,11 @@ export function policyOccurrenceKey(studentId: string, occurrenceRef: string) {
 
 export function activityPolicyEntitlementRef(studentId: string, activityId: string, group: string, occurrenceRef = activityId) {
 	return JSON.stringify([studentId, activityId, group, occurrenceRef]);
+}
+
+export function isActivityBaseReplacement(policy: PolicyInterpretation, baseRule: string, selectedRule: string) {
+	const selected = policy.rules.get(selectedRule);
+	return baseRule === '1.3.2.participation' && selectedRule !== baseRule && selected?.group === '1.3.2.contestant';
 }
 
 export function spansScoringSemesters(claims: readonly { semesterId: string }[]) {

@@ -1,11 +1,12 @@
 import { http, HttpResponse } from "msw";
-import { withAuth } from "@/mocks/handlers/guards";
+import { mockAdditionalAwardScope } from "@/mocks/handlers/function7-attendance-lists";
+import { withAuth, type AuthContext } from "@/mocks/handlers/guards";
 import { boundedMockWorkbook } from "@/mocks/handlers/function7-attendance-upload";
 import { mockPage } from "@/mocks/handlers/function7-attendance";
 import { parseCsv } from "@/mocks/utils/csv";
 import { fail, ok } from "@/mocks/utils/envelope";
 import { apiUrl, permissionsOf } from "@/mocks/utils/shape";
-import type { EvidenceGroup, EvidenceInput, EvidenceReceipt, EvidenceRecord, EvidenceReview, Scope } from
+import type { EvidenceGroup, EvidenceInput, EvidenceReceipt, EvidenceRecord, EvidenceReview, EvidenceScope } from
   "@/features/non-activity-scores/non-activity-score-api";
 
 const root="/manager/training-score-evidence";
@@ -33,6 +34,17 @@ const groups:EvidenceGroup[]=[
   { ...fixture("orientation","2.5","semester_assessment",[]),awardEffect:"context",
     allowedStatuses:["completed","mandatory_not_completed","unknown"] },
 ];
+const activityGroups:EvidenceGroup[]=[
+  { ...fixture("1.3.2.contestant","1.3.2","activity_group",[
+    rule("1.3.2.first","First prize",10),rule("1.3.2.second","Second prize",9),
+  ]), awardEffect:"replacement" },
+  fixture("1.3.2.organizing-role","1.3.2","activity_group",[
+    rule("1.3.2.organizer","Organizer",10),rule("1.3.2.collaborator","Collaborator",5),
+  ]),
+  fixture("1.3.1.prize","1.3.1","activity_group",[rule("1.3.1.first","Research first prize",10)]),
+];
+const viewGroups=(scope:EvidenceScope)=>scope.kind==="additional_award"?activityGroups:groups;
+const scopeKey=(scope:EvidenceScope)=>scope.kind==="additional_award"?scope.activityId:scope.semesterId;
 type View=EvidenceReview["data"];
 type Row=View["items"][number];
 type Draft={ actor:string; view:View; rows:EvidenceInput[]; excluded:Set<string> };
@@ -40,8 +52,8 @@ type Lookup=(actor:string,facultyId:string|null,semesterId?:string|null)=>Respon
 const previews=new Map<string,Draft>();
 const records=new Map<string,EvidenceRecord>();
 const receipts=new Map<string,{ fingerprint:string; receipt:EvidenceReceipt }>();
-const key=(scope:Scope,input:Pick<EvidenceInput,"studentNumber"|"groupKey"|"occurrenceRef">)=>JSON.stringify(
-  [scope.semesterId,input.studentNumber,input.groupKey,input.occurrenceRef||null]);
+const key=(scope:EvidenceScope,input:Pick<EvidenceInput,"studentNumber"|"groupKey"|"occurrenceRef">)=>JSON.stringify(
+  [scope.kind,scopeKey(scope),input.studentNumber,input.groupKey,scope.kind==="additional_award"?null:input.occurrenceRef||null]);
 const tag=(draft:Draft)=>'"'+draft.view.previewId+':'+draft.view.revision+'"';
 const result=(draft:Draft,status=200)=>ok(draft.view,status,{ ...cache,ETag:tag(draft),
   ...(status===201 && { Location:"/api/v1"+root+"/previews/"+draft.view.previewId }) });
@@ -96,20 +108,21 @@ function effect(input:EvidenceInput,group:EvidenceGroup):{ value?:EvidenceInput[
 }
 
 // The mock's repeatable rules belong to distinct sections. It has no trusted cross-section identity provider.
-function occurrenceConflicts(scope: Scope, rows: readonly Row[]) {
+function occurrenceConflicts(scope: EvidenceScope, rows: readonly Row[]) {
+  if (scope.kind==="additional_award") return new Set<EvidenceInput>();
   const inputs=rows.flatMap(row=>row.input?.occurrenceRef?[row.input]:[]);
   const changed=new Set(inputs.map(input=>key(scope,input)));
   const candidates=inputs.filter(input=>input.action!=="revoke");
   const same=(a:EvidenceInput,b:Pick<EvidenceInput,"studentNumber"|"occurrenceRef">)=>a.studentNumber===b.studentNumber&&
     a.occurrenceRef===b.occurrenceRef;
   return new Set(candidates.filter(candidate=>candidates.some(other=>other!==candidate&&same(candidate,other))||
-    [...records].some(([identity,record])=>!changed.has(identity)&&record.state==="confirmed"&&
+    [...records].some(([identity,record])=>JSON.parse(identity)[0]===scope.kind&&!changed.has(identity)&&record.state==="confirmed"&&
       same(candidate,{ studentNumber:record.studentNumber,occurrenceRef:record.occurrenceRef??undefined }))));
 }
 
 export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:string,student:string,faculty:string)=>boolean) {
   function refresh(draft:Draft) {
-    const scope=draft.view.scope as Scope;
+    const scope=draft.view.scope as EvidenceScope;
     const duplicates=new Map<string,Row[]>();
     draft.view.items=draft.rows.map((input,index)=>{
       const row:Row={ rowId:String(index+1),inputRows:[index+1],disposition:"ready",proposedPoints:null,deltaPoints:null,issues:[] };
@@ -117,12 +130,14 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       if (draft.excluded.has(row.rowId)) return { ...row,input,disposition:"excluded" };
       if (!input || typeof input.studentNumber!=="string" || typeof input.groupKey!=="string" ||
         !["record","correct","revoke"].includes(input.action)) return error("INVALID_INPUT");
-      const group=groups.find(group=>group.groupKey===input.groupKey);
+      const group=viewGroups(scope).find(group=>group.groupKey===input.groupKey);
       const next=group&&effect(input,group);
       // Invalid raw input is left out of the wire row shape.
-      if (!group || !next || group.requiresOccurrenceRef!==!!input.occurrenceRef) return error("INVALID_POLICY_VALUE");
+      if (!group || !next || (scope.kind==="additional_award"
+        ? !!input.occurrenceRef && input.occurrenceRef!==scope.activityId : group.requiresOccurrenceRef!==!!input.occurrenceRef)) return error("INVALID_POLICY_VALUE");
       row.input=input;
-      if (!member(scope.semesterId,input.studentNumber,scope.facultyId)) return error("FACULTY_EVIDENCE_UNAVAILABLE");
+      if (scope.kind==="additional_award" && !input.reason?.trim()) return error("INVALID_ACTIVITY_AWARD");
+      if (scope.kind==="non_activity" && !member(scope.semesterId,input.studentNumber,scope.facultyId)) return error("FACULTY_EVIDENCE_UNAVAILABLE");
       const id=key(scope,input), before=records.get(id);
       if (before) row.before=before;
       if (input.action!=="record" && (!before || before.recordId!==input.recordId ||
@@ -151,58 +166,68 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       row.disposition="conflict";row.issues=[{code:"CONFLICTING_EVIDENCE",message:"Overlapping occurrence claims"}];
     }
   }
-  const authorize=(actor:string,scope:Scope)=>scope.kind!=="non_activity" ? problem(503,"EVIDENCE_SCOPE_UNAVAILABLE")
-    : scopeError(actor,scope.facultyId,scope.semesterId) ?? (scope.semesterId==="20251"?problem(503,"SCORING_CONFIGURATION_REQUIRED"):undefined);
-  const selection=(request:Request)=>Object.fromEntries(new URL(request.url).searchParams) as Scope;
-  const access=(actor:string,id:string)=>{
+  const authorize=(ctx:AuthContext,scope:EvidenceScope)=>{
+    if (scope.kind==="additional_award") {
+      const award=mockAdditionalAwardScope(ctx,scope.activityId);
+      return "status" in award ? problem(award.status!,award.code!) : undefined;
+    }
+    return scope.kind==="non_activity"
+      ? scopeError(ctx.user.id,scope.facultyId,scope.semesterId) ?? (scope.semesterId==="20251"?problem(503,"SCORING_CONFIGURATION_REQUIRED"):undefined)
+      : problem(400,"VALIDATION_FAILED");
+  };
+  const semester=(ctx:AuthContext,scope:EvidenceScope)=>scope.kind==="non_activity" ? scope.semesterId
+    : mockAdditionalAwardScope(ctx,scope.activityId).semesterId;
+  const selection=(request:Request)=>Object.fromEntries(new URL(request.url).searchParams) as EvidenceScope;
+  const access=(ctx:AuthContext,id:string)=>{
     const draft=previews.get(id);
-    if (!draft || draft.actor!==actor) return problem(404,"NOT_FOUND");
-    const denied=authorize(actor,draft.view.scope as Scope);
+    if (!draft || draft.actor!==ctx.user.id) return problem(404,"NOT_FOUND");
+    const denied=authorize(ctx,draft.view.scope as EvidenceScope);
     if (denied) return denied;
     if (draft.view.status==="open" && Date.parse(draft.view.expiresAt)<=Date.now()) draft.view.status="expired";
     return draft;
   };
   return [
     http.get(apiUrl(root+"/options"),guard(({ request },ctx)=>{
-      const scope=selection(request), denied=authorize(ctx.user.id,scope);
-      return denied??ok({ policyKey:"hcmus-1028-2020-v1",interpretationRevision:"function7-v2.1",semesterId:scope.semesterId,groups },200,cache);
+      const scope=selection(request), denied=authorize(ctx,scope);
+      return denied??ok({ policyKey:"hcmus-1028-2020-v1",interpretationRevision:scope.kind==="additional_award"?"function7-v2.2":"function7-v2.1",semesterId:semester(ctx,scope),groups:viewGroups(scope) },200,cache);
     })),
     http.get(apiUrl(root+"/records"),guard(({ request },ctx)=>{
-      const scope=selection(request),denied=authorize(ctx.user.id,scope);
+      const scope=selection(request),denied=authorize(ctx,scope);
       const student=new URL(request.url).searchParams.get("studentNumber");
-      return denied??ok(mockPage([...records].filter(([id,record])=>JSON.parse(id)[0]===scope.semesterId &&
-        (!student||student===record.studentNumber) && member(scope.semesterId,record.studentNumber,scope.facultyId))
+      return denied??ok(mockPage([...records].filter(([id,record])=>JSON.parse(id)[0]===scope.kind && JSON.parse(id)[1]===scopeKey(scope) &&
+        (!student||student===record.studentNumber) && (scope.kind==="additional_award" || member(scope.semesterId,record.studentNumber,scope.facultyId)))
         .map(([,record])=>record),request),200,cache);
     })),
     http.post(apiUrl(root+"/previews"),guard(async ({ request },ctx)=>{
-      let scope:Scope, rows:EvidenceInput[]|null;
+      let scope:EvidenceScope, rows:EvidenceInput[]|null;
       if (request.headers.get("content-type")?.includes("multipart/form-data")) {
         const form=await request.formData(), file=form.get("file");
-        if (!file||typeof file==="string"||[...form.keys()].length!==4) return problem(400,"VALIDATION_FAILED");
-        scope=Object.fromEntries(form) as unknown as Scope;
-        const denied=authorize(ctx.user.id,scope);
+        if (!file||typeof file==="string"||[...form.keys()].length!==(form.get("kind")==="additional_award"?3:4)) return problem(400,"VALIDATION_FAILED");
+        scope=Object.fromEntries(form) as unknown as EvidenceScope;
+        const denied=authorize(ctx,scope);
         if (denied) return denied;
         if (file.size>2*1024*1024) return problem(413,"FILE_TOO_LARGE");
         rows=await importRows(file);
         if (!rows) return problem(400,"UNSUPPORTED_FILE");
       } else {
-        const body=await request.json() as { scope:Scope;rows:EvidenceInput[] };
+        const body=await request.json() as { scope:EvidenceScope;rows:EvidenceInput[] };
         if (!body?.scope) return problem(400,"VALIDATION_FAILED");
         scope=body.scope; rows=body.rows;
       }
-      const denied=authorize(ctx.user.id,scope);
+      const denied=authorize(ctx,scope);
       if (denied||!Array.isArray(rows)||!rows.length||rows.length>5000) return denied??problem(400,"VALIDATION_FAILED");
       const previewId=crypto.randomUUID();
       const draft:Draft={ actor:ctx.user.id,rows,excluded:new Set(),view:{ previewId,
-        scope:{ kind:"non_activity",facultyId:scope.facultyId,semesterId:scope.semesterId },policyKey:"hcmus-1028-2020-v1",
-        interpretationRevision:"function7-v2.1",revision:1,status:"open",expiresAt:new Date(Date.now()+1800000).toISOString(),items:[] } };
+        scope:scope.kind==="additional_award"?{ kind:scope.kind,activityId:scope.activityId }
+          : { kind:scope.kind,facultyId:scope.facultyId,semesterId:scope.semesterId },policyKey:"hcmus-1028-2020-v1",
+        interpretationRevision:scope.kind==="additional_award"?"function7-v2.2":"function7-v2.1",revision:1,status:"open",expiresAt:new Date(Date.now()+1800000).toISOString(),items:[] } };
       refresh(draft);previews.set(previewId,draft);return result(draft,201);
     })),
     http.get(apiUrl(root+"/previews/:id"),guard(({ params },ctx)=>{
-      const draft=access(ctx.user.id,String(params.id));return draft instanceof Response?draft:result(draft);
+      const draft=access(ctx,String(params.id));return draft instanceof Response?draft:result(draft);
     })),
     http.patch(apiUrl(root+"/previews/:id"),guard(async ({ params,request },ctx)=>{
-      const draft=access(ctx.user.id,String(params.id));
+      const draft=access(ctx,String(params.id));
       if (draft instanceof Response) return draft;
       const mismatch=checked(request,draft);
       if (mismatch||draft.view.status!=="open") return mismatch??problem(409,"EVIDENCE_CONFLICT");
@@ -215,7 +240,7 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       ++draft.view.revision;refresh(draft);return result(draft);
     })),
     http.delete(apiUrl(root+"/previews/:id"),guard(({ params,request },ctx)=>{
-      const draft=access(ctx.user.id,String(params.id));
+      const draft=access(ctx,String(params.id));
       if (draft instanceof Response) return draft;
       const mismatch=checked(request,draft);
       if (mismatch||draft.view.status!=="open") return mismatch??problem(409,"EVIDENCE_CONFLICT");
@@ -223,7 +248,7 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       return new HttpResponse(null,{ status:204,headers:cache });
     })),
     http.post(apiUrl(root+"/previews/:id/confirm"),guard(async ({ params,request },ctx)=>{
-      const draft=access(ctx.user.id,String(params.id));
+      const draft=access(ctx,String(params.id));
       if (draft instanceof Response) return draft;
       const keyHeader=request.headers.get("Idempotency-Key");
       if (!keyHeader) return problem(400,"VALIDATION_FAILED");
@@ -234,9 +259,9 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
       const fingerprint=JSON.stringify([draft.view.previewId,request.headers.get("If-Match"),[...body.confirmedRowIds].sort(),
         body.acknowledgeCorrectionsAndRevocations===true]);
       const earlier=receipts.get(receiptKey);
-      const scope=draft.view.scope as Scope;
+      const scope=draft.view.scope as EvidenceScope;
       const selected=draft.view.items.filter(row=>body.confirmedRowIds.includes(row.rowId));
-      if (selected.some(row=>row.input&&!member(scope.semesterId,row.input.studentNumber,scope.facultyId))) return problem(403,"FORBIDDEN");
+      if (scope.kind==="non_activity" && selected.some(row=>row.input&&!member(scope.semesterId,row.input.studentNumber,scope.facultyId))) return problem(403,"FORBIDDEN");
       if (earlier) return earlier.fingerprint===fingerprint?ok(earlier.receipt,200,cache):problem(409,"EVIDENCE_CONFLICT");
       const mismatch=checked(request,draft);
       if (mismatch||draft.view.status!=="open") return mismatch??problem(409,"EVIDENCE_CONFLICT");

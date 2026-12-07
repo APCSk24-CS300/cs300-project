@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { readOfficialAwardEvidence } from '../services/ActivityAwardEligibility.ts';
 import { activityPolicyEntitlementRef } from '../services/TrainingPolicyOccurrence.ts';
 import type { PolicyInterpretation } from '../services/TrainingPolicyInterpretation.ts';
 import { hasConsistentAdjustments } from './ParticipationRepository.ts';
@@ -62,6 +63,7 @@ interface LinkedEvidence {
 	status: string;
 	actor: string | null;
 	eventActor: string;
+	attestation?: string | null;
 	reviewId: string;
 }
 
@@ -71,6 +73,7 @@ export interface OwnedTrainingPolicySnapshot {
 	links: ReadonlyMap<string, LinkedEvidence>;
 	awards: readonly LegacyAward[];
 	context?: ClassificationContext;
+	activityVersions?: Awaited<ReturnType<typeof readOfficialAwardEvidence>>;
 	approved: ApprovedPolicySources;
 	unavailable: string[];
 }
@@ -81,7 +84,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 	const names = ['SemesterTrainingPolicy','TrainingPolicy','TrainingPolicySection','TrainingPolicyRule',
 		'TrainingPolicyEvidence','TrainingAssessmentContext','TrainingEvidenceState','TrainingEvidenceEvent',
 		'TrainingScore','Participation','Registration','Activity','ActivityScoreAwardClaim','Recognition','Appeal',
-		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink'];
+		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink','ParticipationListVersion'];
 	const { rows: grants } = await db.query<{ name: string; readable: boolean }>(`
 		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable
 		FROM unnest($1::text[]) AS name`, [names]);
@@ -101,7 +104,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 			SELECT payload.evidence_id::text AS id,student_user_id AS "studentId",semester_id::text AS "semesterId",
 				activity_id AS "activityId",payload.policy_key AS "policyKey",payload.rule_key AS "ruleKey",reviewed_points::text AS points,
 				occurrence_key AS "occurrenceKey",evidence_ref AS ref,payload.status,verified_by_user_id AS actor,
-				event.actor_user_id AS "eventActor",event.review_id::text AS "reviewId"
+				event.actor_user_id AS "eventActor",event.review_id::text AS "reviewId",event.reason AS attestation
 			FROM "TrainingPolicyEvidence" payload JOIN "TrainingEvidenceEvent" event USING (evidence_id)
 			WHERE student_user_id=$1 AND evidence_id=ANY($2::bigint[])
 		`, [studentId,evidence.flatMap(row=>row.evidenceId ? [row.evidenceId] : [])]);
@@ -140,7 +143,10 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		SELECT discipline,disability,suspended,expelled FROM "TrainingAssessmentContext"
 		WHERE student_user_id=$1 AND semester_id=$2 AND isfinite(verified_at)
 	`, [studentId,semesterId]) : { rows: [] };
-	return { binding,evidence,links,awards,context,unavailable,
+	const activities = [...new Set(evidence.flatMap(row => row.activityId ? [row.activityId] : []))];
+	const activityVersions = activities.length && can('ParticipationListVersion','ActivityTrainingPolicy','Activity')
+		? await readOfficialAwardEvidence(db,activities) : new Map();
+	return { binding,evidence,links,awards,context,unavailable,activityVersions,
 		approved: { ...owner,effects:[...mapped,...owner.effects] } };
 }
 

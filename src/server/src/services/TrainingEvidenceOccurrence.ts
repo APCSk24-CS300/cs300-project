@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { hasActivityPolicyAccess, type ActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import type { EvidenceReviewRow, EvidenceScope } from '../repositories/TrainingEvidenceRepository.ts';
 import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
-import { conflictsOnPolicyOccurrence, policyOccurrenceKey } from './TrainingPolicyOccurrence.ts';
+import { activityPolicyEntitlementRef, conflictsOnPolicyOccurrence, isActivityBaseReplacement, policyOccurrenceKey } from './TrainingPolicyOccurrence.ts';
 
 export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'query'>, policy: PolicyInterpretation,
 	scope: EvidenceScope, rows: readonly EvidenceReviewRow[], lock: boolean): Promise<Set<string>> {
@@ -28,20 +28,29 @@ export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'quer
 		byOccurrence.set(key, previous);
 	}
 	const conflicts = new Set<string>();
-	for (const [key, { changes }] of occurrences) {
+	for (const [key, { studentId, ref, changes }] of occurrences) {
 		const changedGroups = new Set(changes.map(row => row.group));
 		const after = (byOccurrence.get(key) ?? []).filter(row =>
 			row.semesterId !== scope.semesterId || row.activityId !== activityId || !changedGroups.has(row.group));
 		const proposed = changes.flatMap(row => row.operation !== 'revoke' && row.entry.kind === 'rule' ? [{
-			rowId: row.rowId, semesterId: scope.semesterId, group: row.group, ruleKey: row.entry.ruleKey,
+			rowId: row.rowId, activityId, attested:!!row.reason?.trim(), semesterId: scope.semesterId, group: row.group, ruleKey: row.entry.ruleKey,
 		}] : []);
 		if (!proposed.length) continue;
 		const mapped = bases.filter(row => policyOccurrenceKey(row.studentId, row.ref) === key);
 		const aliases = new Set(mapped.flatMap(row => row.evidenceId ? [row.evidenceId] : []));
-		const claims = [...after.filter(row => !aliases.has(row.evidenceId ?? '')), ...mapped, ...proposed].map(row => ({ ...row,
-			group: row.group || policy.rules.get(row.ruleKey)?.group || '',
-			section: policy.rules.get(row.ruleKey)?.section ?? '',
-		}));
+		const stored = after.filter(row => !aliases.has(row.evidenceId ?? ''));
+		const activityOutcomes = [
+			...stored.filter(row => row.activityId === row.ref && row.attested),
+			...proposed.filter(row => activityId === ref && row.attested),
+		];
+		const effectiveBases = mapped.filter(base => !activityOutcomes.some(outcome =>
+			outcome.semesterId === base.semesterId && isActivityBaseReplacement(policy,base.ruleKey,outcome.ruleKey)));
+		const claims = [...stored, ...effectiveBases.map(row => ({ ...row,activityId:ref,attested:true })), ...proposed].map(row => {
+			const rule = policy.rules.get(row.ruleKey);
+			const group = row.group || rule?.group || '';
+			return { ...row,group,section:rule?.section ?? '',
+				entitlementRef:row.activityId === ref && row.attested && group ? activityPolicyEntitlementRef(studentId,ref,group) : undefined };
+		});
 		if (conflictsOnPolicyOccurrence(claims, policy.revision)) {
 			for (const row of proposed) conflicts.add(row.rowId);
 		}
@@ -61,9 +70,10 @@ export async function lockTrainingPolicyOccurrences(db: Query, keys: readonly st
 }
 
 async function readEvidenceOccurrenceClaims(db: Query, requested: readonly Occurrence[]) {
-	const { rows } = await db.query<Claim & { activityId: string | null }>(`
+	const { rows } = await db.query<Claim & { activityId: string | null; attested: boolean }>(`
 		SELECT s.student_user_id AS "studentId", scope.ref, s.semester_id::text AS "semesterId",
-			s.activity_id AS "activityId", s.group_key AS "group", e.rule_key AS "ruleKey", e.evidence_id::text AS "evidenceId"
+			s.activity_id AS "activityId", s.group_key AS "group", e.rule_key AS "ruleKey", e.evidence_id::text AS "evidenceId",
+				nullif(btrim(e.reason),'') IS NOT NULL AS attested
 		FROM unnest($1::text[], $2::text[]) AS scope(student_id, ref)
 		JOIN "TrainingEvidenceState" s ON s.student_user_id=scope.student_id
 			AND (s.occurrence_ref=scope.ref OR (s.occurrence_ref IS NULL AND s.activity_id=scope.ref))
@@ -103,9 +113,13 @@ export async function findActivityBaseOccurrenceConflicts(db: Query,
 	return students.some(studentId => {
 		const alias = bases.find(row => row.studentId === studentId)?.evidenceId;
 		const evidence = current.filter(row => row.studentId === studentId && (!alias || alias !== row.evidenceId));
+		const replacesBase = evidence.some(row => row.activityId === ref && row.attested && row.semesterId === config.semesterId &&
+			isActivityBaseReplacement(config.interpretation,config.rule.key,row.ruleKey));
 		return conflictsOnPolicyOccurrence([
-			{ semesterId:config.semesterId, group:config.rule.group, ruleKey:config.rule.key, section:config.rule.section },
-			...evidence.map(row => ({ ...row, section:config.interpretation.rules.get(row.ruleKey)?.section ?? '' })),
+			...(!replacesBase ? [{ semesterId:config.semesterId, group:config.rule.group, ruleKey:config.rule.key, section:config.rule.section,
+				entitlementRef:activityPolicyEntitlementRef(studentId,ref,config.rule.group) }] : []),
+			...evidence.map(row => ({ ...row, section:config.interpretation.rules.get(row.ruleKey)?.section ?? '',
+				entitlementRef:row.activityId === ref && row.attested ? activityPolicyEntitlementRef(studentId,ref,row.group) : undefined })),
 		], config.interpretation.revision);
 	});
 }

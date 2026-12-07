@@ -135,6 +135,14 @@ const demoVersions: Version[] = [2, 1].map(version => {
   };
 });
 
+export function mockAdditionalAwardScope(ctx:AuthContext, activityId:string) {
+  const activity=scoped(ctx).find(item=>item.id===activityId && item.owner===ctx.user.id);
+  if (!activity) return { status:404,code:"NOT_FOUND" } as const;
+  const latest=officialVersions(activityId)[0];
+  if (!latest) return { status:409,code:"INVALID_STATE" } as const;
+  return { semesterId:latest.scoringSemesterId,version:latest } as const;
+}
+
 function officialVersions(activityId: string): Version[] {
   return versionFixtures.get(activityId)?.versions ?? (activityId === demoActivity.id ? demoVersions : []);
 }

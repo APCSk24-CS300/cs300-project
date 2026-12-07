@@ -7406,7 +7406,7 @@ components:
       description: "The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule."
     F7PolicyEvidenceInput:
       type: "object"
-      description: "Supply a stable occurrenceRef for repeatable entries. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value, revoke omits it."
+      description: "Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it."
       required: ["studentNumber","groupKey","action"]
       properties:
         studentNumber:

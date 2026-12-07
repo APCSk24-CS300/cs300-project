@@ -26,7 +26,8 @@ export type UploadResult =
  * @example <caption>Usage</caption>
  * const result = await readImportUpload(req, 2_097_152);
  */
-export function readImportUpload(req: Request, maxBytes: number, metadataFields?: Readonly<Record<string, (value: string) => boolean>>): Promise<UploadResult> {
+export function readImportUpload(req: Request, maxBytes: number, metadataFields?: Readonly<Record<string, (value: string) => boolean>>,
+	requiredMetadata?: readonly string[]): Promise<UploadResult> {
 	return new Promise(resolve => {
 		const type = String(req.headers['content-type'] ?? '');
 		if (!type.toLowerCase().startsWith('multipart/form-data')) {
@@ -83,7 +84,7 @@ export function readImportUpload(req: Request, maxBytes: number, metadataFields?
 		parser.on('error', () => finish({ kind: 'unsupported', message: 'The upload could not be read' }));
 		parser.on('close', () => {
 			if (tooLarge) return finish({ kind: 'unsupported', message: 'The file is too large' });
-			if (metadataFields && (invalidMetadata || Object.keys(metadataFields).some(name => !Object.hasOwn(metadata, name)))) {
+			if (metadataFields && (invalidMetadata || (requiredMetadata ?? Object.keys(metadataFields)).some(name => !Object.hasOwn(metadata, name)))) {
 				return finish({ kind: 'invalid', field: 'metadata', code: 'INVALID', message: 'Supply each required upload field exactly once' });
 			}
 			if (!metadataFields && !resource) return finish({ kind: 'invalid', field: 'resource', code: 'REQUIRED', message: 'Choose what to import' });

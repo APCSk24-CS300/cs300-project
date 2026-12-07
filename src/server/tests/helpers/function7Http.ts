@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import type { Pool } from 'pg';
 import jwt from 'jsonwebtoken';
+import type { TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
+import type { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import type { ActivityPolicySource } from '../../src/services/Function7Policy.ts';
 import type { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
 
@@ -19,11 +21,16 @@ const { createAttendanceListRoute, createManagerAttendanceRoute } = await import
 const { createManagerParticipationReviewRoute } = await import('../../src/routes/ManagerParticipationReviewRoute.ts');
 const { StudentParticipationController } = await import('../../src/controllers/StudentParticipationController.ts');
 const { createStudentParticipationRoute } = await import('../../src/routes/StudentParticipationRoute.ts');
+const { createTrainingEvidenceRoute } = await import('../../src/routes/TrainingEvidenceRoute.ts');
+const { createStudentTrainingPolicyScoreRoute } = await import('../../src/routes/StudentTrainingPolicyScoreRoute.ts');
 const { assertFileResponse, assertMatchesContract } = await import('./openapiContract.ts');
 
 export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, clock?: () => Date,
-	policySource?: ActivityPolicySource, verification?: ParticipationVerificationService) {
+	policySource?: ActivityPolicySource, verification?: ParticipationVerificationService,
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService) {
 	const access = createRequireAccess(new AdminAccessRepository(pool));
+	if (evidence) app.use('/api/v1/manager',createTrainingEvidenceRoute(evidence,access));
+	if (owned) app.use('/api/v1',createStudentTrainingPolicyScoreRoute(owned,access));
 	const limits = { maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20 };
 	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, access));
@@ -34,9 +41,10 @@ export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, 
 }
 
 export async function function7Http(pool: Pool, clock?: () => Date, policySource?: ActivityPolicySource,
-	verification?: ParticipationVerificationService) {
+	verification?: ParticipationVerificationService,
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService) {
 	const app = express();
-	mountFunction7Http(app, pool, clock, policySource, verification);
+	mountFunction7Http(app, pool, clock, policySource, verification,evidence,owned);
 	const server = app.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -48,9 +56,9 @@ export async function function7Http(pool: Pool, clock?: () => Date, policySource
 			assertFileResponse(response, bytes, 'pdf');
 			return { bytes, headers: response.headers };
 		},
-		async call(method: string, path: string, code: number, options: { actor?: string | null; data?: unknown; etag?: string } = {}) {
+		async call(method: string, path: string, code: number, options: { actor?: string | null; data?: unknown; etag?: string; headers?: HeadersInit } = {}) {
 			const actor = options.actor === undefined ? 'f7-manager' : options.actor;
-			const headers = new Headers();
+			const headers = new Headers(options.headers);
 			if (actor) headers.set('Authorization', `Bearer ${jwt.sign({ sub: actor }, process.env.JWT_SECRET!)}`);
 			if (options.etag) headers.set('If-Match', options.etag);
 			const multipart = options.data instanceof FormData;

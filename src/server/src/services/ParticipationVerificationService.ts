@@ -1,6 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
+import { readActivityTrainingEvidence } from '../repositories/TrainingEvidenceRepository.ts';
+import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { activityAwardEligible } from './ActivityAwardEligibility.ts';
 import { attendanceSessionCards } from '../repositories/AttendanceListRepository.ts';
 import { applyParticipationReconciliation, lockParticipationCredits, planParticipationReconciliation } from '../repositories/ParticipationRepository.ts';
 import { confirmationReceipt, readConfirmationReplay, readParticipationListVersion, recordConfirmationReplay,
@@ -120,9 +123,23 @@ export class ParticipationVerificationService {
 			const snapshot: VersionSnapshot = { schemaVersion: 1, evidence: review.evidence, sessions, participants: review.participants,
 				confirmation: { evidenceKey: participationEvidenceKey(committed), counts, credits,
 					correctedRegistrationIds: [...correctedRegistrationIds].sort() } };
+			const awardEligibilityChanges = [];
+			if (review.latest && review.policy.mode !== 'legacy_numeric') {
+				const historical = await readHistoricalTrainingPolicy(db,review.policy.semesterId);
+				if (historical.kind !== 'resolved') throw new Function7Error(409,'SCORING_CONFIGURATION_REQUIRED','Historical award policy is unavailable');
+				const awards = await readActivityTrainingEvidence(db,activityId,review.policy.semesterId);
+				for (const award of awards) {
+					const rule = historical.policy.rules.get(award.ruleKey ?? '');
+					if (award.status !== 'confirmed' || !rule?.requiresSessions) continue;
+					const before = activityAwardEligible(rule,award.studentId,review.latest.snapshot);
+					const after = activityAwardEligible(rule,award.studentId,snapshot);
+					if (before !== after) awardEligibilityChanges.push({ recordId:award.recordId,revision:award.revision,before,after });
+				}
+			}
 			const auditId = await writeAudit(db, { actorUserId: actor, entityType: 'ParticipationListVersion', entityId: activityId,
 				action: 'participation.list.confirm', after: { version, previousVersion: review.latest?.version ?? null,
 					confirmedAt: clock.confirmedAt, ...counts,
+					...(awardEligibilityChanges.length && { awardEligibilityChanges }),
 					...(review.policy.mode !== 'legacy_numeric' && { activityBinding:review.policy.binding }) } }, true);
 			const stored = await recordParticipationListVersion(db, { activityId, actor, version, confirmedAt: clock.confirmedAt,
 				completedAt: review.completedAt, evidenceKey, reviewToken: token, auditId, scoringSemesterId: review.policy.semesterId,

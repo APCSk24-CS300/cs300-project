@@ -1,3 +1,147 @@
+## Restricted local PostgreSQL for F7/F10
+
+Use the [PowerShell launcher](../local-f7-f10.ps1) from this checkout with a local
+Docker context and Docker Compose. Install backend and frontend dependencies with
+`npm --prefix src/server ci` and `npm --prefix src/client ci` before starting the apps.
+
+### Reuse the verified database
+
+The existing project `myhcmus-f7-f10-local` owns the only container attached to
+`myhcmus-f7-f10-local_postgres`. It publishes `myHCMUS` on `127.0.0.1:15432`.
+Keep that container and its source mounts in the owning worktree. In this worktree,
+configure the two app logins using the existing, ignored backend settings:
+
+```powershell
+$previousBackendEnv = 'path/to/the/owning/worktree/src/server/.env'
+./src/local-f7-f10.ps1 -Mode Reuse -Action Configure -ConfigurationSource $previousBackendEnv
+./src/local-f7-f10.ps1 -Mode Reuse -Action Status
+./src/local-f7-f10.ps1 -Mode Reuse -Action Verify
+```
+
+`Configure` creates `src/server/.env` and, if needed, `src/client/.env.local`.
+It carries over the DB and AI passwords and signing secrets without printing them.
+If the ignored backend file is already provisioned, omit `-ConfigurationSource` to
+validate it. Keep these files private. An existing backend file is never overwritten.
+If the database is stopped, use `-Mode Reuse -Action Start` on the existing container,
+wait for healthy status, then run `Verify`. `Verify` compares the live migration
+ledger to the worktree's numbered basenames and checks database identity and role flags.
+Reuse never runs Compose or migration SQL.
+
+### Bootstrap a separate local database
+
+```powershell
+./src/local-f7-f10.ps1 -Mode Isolated -Action Bootstrap
+./src/local-f7-f10.ps1 -Mode Isolated -Action Status
+./src/local-f7-f10.ps1 -Mode Isolated -Action Verify
+```
+
+This project uses its own `myhcmus-f7-f10-db01-bootstrap_postgres` volume and
+`127.0.0.1:15433`. The existing database can stay online. Bootstrap creates ignored
+`src/db/.env.db01-bootstrap` and `src/server/.env.db01-bootstrap` files with fresh
+credentials. Keep them for subsequent use. The standard Docker initializer applies the
+numbered migrations only on first initialization. The
+[local role SQL](local-foundation-runtime.sql) runs immediately afterward and is
+specific to a fresh volume. If initialization fails after the volume is created,
+inspect the isolated project and its logs before attempting recovery. The launcher
+refuses another bootstrap against an existing project or volume.
+
+### Start and stop the applications
+
+In separate terminals, use the same configured mode for both applications:
+
+```powershell
+./src/local-f7-f10.ps1 -Mode Reuse -Action Server
+./src/local-f7-f10.ps1 -Mode Reuse -Action Client
+```
+
+Use `-Mode Isolated` for the fresh database. Both modes use the same app ports.
+The backend runs `npm start` with the standard `createApp()` entry point. The
+launcher pins DB and AI host, port, database, role, password, and SSL settings
+through the ignored profile. The app uses `app_runtime` and the AI pool uses
+`ai_gateway`. Backend health is at `http://127.0.0.1:18080/health`.
+Sign in at `http://127.0.0.1:13000/login` using an ordinary local account.
+The frontend uses real mode and forwards through `/api/backend` to the local
+versioned API. Development bearer-token fallback is disabled.
+
+Stop the application processes with Ctrl+C. To pause the selected database, use
+`-Action Stop` in the matching mode. `Start` resumes the same container and volume.
+Use `Status` and `Verify` after restarting. Keep the owning Compose project,
+container, and volume together.
+
+### Restricted access checks
+
+DB-01 reuses the existing grants without local corrections. The 34-entry ledger uses
+basenames and has no SQL checksums. The numbered Git tree is identical at `c287b33`
+and `1be657a`. Migration and policy publication remain separate from `app_runtime`.
+Existing authority checks use statement-trigger-protected lock columns. The runtime
+retains sequence usage for supported writes, including audit and the registration
+queue. Official publication, scoring evidence writes, managed Requests writes and
+private payload reads stay outside the runtime boundary.
+
+After verifying the target with the launcher, run the rollback-only acceptance SQL
+from the repository root. Substitute `myhcmus-f7-f10-db01-bootstrap-db-1` for the
+isolated target.
+
+```powershell
+Get-Content -Raw src/db/local-foundation-runtime_test.sql |
+  docker exec -i myhcmus-f7-f10-local-db-1 psql -X -v ON_ERROR_STOP=1 -U postgres -d myHCMUS
+```
+
+The [acceptance SQL](local-foundation-runtime_test.sql) checks active RLS and grants,
+protected history, scoped `FOR SHARE` locks, associated sequence access, denied DML
+and payload access, and AI booked-session, registration and score views. Its temporary
+fixtures exercise completeness under the actual `app_runtime` role and roll back.
+
+### Protected scoring reader contract for DB-06/DB-08
+
+`RequestScoringContext.mayRead` and
+`TrainingEvidenceOccurrence.hasCompleteOccurrenceAccess` require SELECT and
+inactive RLS. A SELECT policy can expose every required row while
+`row_security_active` still returns true. The current gates therefore withhold for
+both complete and filtered RLS visibility. When RLS is inactive and SELECT is
+granted, the gates establish query visibility and the reader still has to validate
+authoritative data. Zero visible rows can represent a proven empty scope, a filtered
+scope, or missing inputs.
+
+Keep the gates in place until the replacement has the following properties:
+
+1. Authorize the subject and operation on the same transaction used to read the
+   result. Bind the read to the authenticated owner or a verified, scoped delegate
+   and to the supplied term and occurrence. Validate current authority in the
+   reader boundary using a trusted identity and scope source.
+2. Expose an explicitly scoped projection of approved request heads, effective
+   decisions, exact assignment and approval audit links, and approved scoring
+   provenance. Return only the keys and facts needed for scoring. Use an
+   independently authorized inventory or a narrowly permissioned database operation
+   that can attest coverage within that scope. An inventory counted through the same
+   possibly filtering policy cannot establish coverage. Maintain separate payload ACLs.
+3. Read under the existing score reader's snapshot and on its database connection.
+   For comparisons used by writers, acquire existing ordered Activity and occurrence
+   locks where applicable, then obtain coverage and comparison facts in one
+   post-lock statement snapshot or an equivalent transaction design. Preserve the
+   shared transaction through approval, evidence, score, audit, and replay writes.
+4. Compare award claims, reviewed evidence and Recognition entitlements across
+   sources and all applicable terms for the authorized occurrence. Resolve aliases
+   and legacy linkages before accepting emptiness or materializing credit. Withhold
+   on incomplete authority, insufficient visibility, missing lineage, or unchecked
+   duplicates. Return an empty result only after establishing full scope coverage and
+   zero relevant records. Keep unauthorized owners' data, counts and keys out of
+   both successful and withheld responses.
+5. Acceptance under restricted roles must distinguish complete and partial visibility
+   under active RLS, denied access, missing authoritative facts, a complete empty
+   scope, and unauthorized owner/delegate access. Add cross-term duplicate,
+   concurrent replay and revocation cases before activating a writer.
+
+| Increment | Access work |
+| --- | --- |
+| DB-02 | Verify account permission and delegation, historical subject/faculty scope, and revocation. |
+| DB-03 / DB-04 | Establish separate term/policy publication and Activity binding authority, plus authoritative required-session reads. |
+| DB-05 | Authorize the historical assessment context and reviewed evidence writer, its state advances and append-only events. |
+| DB-06 | Scope official history and score readers, including the protected projection above. Verify the official confirmation writer's exact locks, immutable versions, claims, receipts, notices and required sequence access when enabled. |
+| DB-07 | Scope managed Requests by owner, assignment and faculty window. Authorize exact evidence revisions, staging, cleanup and retention separately from payload reads. |
+| DB-08 | Apply the completeness contract to occurrence comparisons and approved scoring provenance. Review exact shared-effect grants and sequence usage alongside transactions and consumer acceptance. Function 13 dashboard and semester-summary compatibility remains S08/DB-08 work. |
+| DB-09 | Reconcile and approve hosted packaging and grants separately. |
+
 # Development seed data
 
 ## Administrator login

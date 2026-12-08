@@ -1,7 +1,7 @@
 # Pre-Plan Requirements Checklist for Function 10
 
-**Purpose** — Review the completeness, clarity, consistency, traceability and testability of the Requests System before feature-wide Plan.  
-**Created** — 2026-12-07  
+**Purpose** — Review the completeness, clarity, consistency, traceability and testability of the Requests System before feature-wide Plan.\
+**Created** — 2026-12-07\
 **Feature** — [Requests System specification](../spec.md)
 
 **Review ownership** — Generated with `$speckit-checklist` for the Function 10 reviewer. A reviewer marks `[x]` when the written requirements satisfy the criterion. Implementation and release evidence have their own acceptance conditions.

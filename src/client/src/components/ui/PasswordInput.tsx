@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { forwardRef, useState, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
 import { authInputClasses, inputClasses, type TextInputProps } from "@/components/ui/TextInput";
@@ -38,6 +39,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
   { className, variant = "default", leftIcon, ...rest },
   ref,
 ) {
+  const t = useTranslations("ui");
   const [visible, setVisible] = useState(false);
   const base = variant === "auth" ? authInputClasses : inputClasses;
 
@@ -61,7 +63,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(fu
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-pressed={visible}
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? t("hidePassword") : t("showPassword")}
         className="absolute inset-y-0 right-1 my-auto flex size-10 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-hover-tint hover:text-heading"
       >
         {visible ? <EyeOffIcon /> : <EyeIcon />}

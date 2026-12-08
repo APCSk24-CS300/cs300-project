@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
 
 export interface Planned {
@@ -7,6 +8,7 @@ export interface Planned {
 
 /** Preferences that are not built yet: text only, so there is nothing to operate (FR-021). */
 export function PlannedList({ items }: { items: Planned[] }) {
+  const t = useTranslations("settings.planned");
   return (
     <ul className="flex flex-col gap-3">
       {items.map((item) => (
@@ -17,7 +19,7 @@ export function PlannedList({ items }: { items: Planned[] }) {
           </div>
           <span className="flex">
             <ComingSoonBadge />
-            <span className="sr-only">, unavailable</span>
+            <span className="sr-only">{t("unavailable")}</span>
           </span>
         </li>
       ))}

@@ -1,4 +1,5 @@
 /** Activity Management (UC-18, UC-19), manager only. Domain types derived from the contract (spec 007-activity-management). */
+import { msg } from "@/i18n/message";
 import type { components } from "@/types/openapi.gen";
 
 type S = components["schemas"];
@@ -30,15 +31,15 @@ export type ManagerImportSession = S["ManagerImportSession"];
 export type ManagerImportRow = S["ManagerImportRow"];
 
 export const STATUS_LABEL: Record<ActivityStatus, string> = {
-  draft: "Draft",
-  published: "Published",
-  ongoing: "Ongoing",
-  completed: "Completed",
-  cancelled: "Cancelled",
+  draft: msg("managerActivities.status.draft"),
+  published: msg("managerActivities.status.published"),
+  ongoing: msg("managerActivities.status.ongoing"),
+  completed: msg("managerActivities.status.completed"),
+  cancelled: msg("managerActivities.status.cancelled"),
 };
 
-export const TOPIC_LABEL: Record<ActivityTopic, string> = { a: "Topic A", b: "Topic B", neither: "Neither" };
-export const ACCESS_LABEL: Record<AccessMode, string> = { online: "Online", offline: "Offline", hybrid: "Hybrid" };
+export const TOPIC_LABEL: Record<ActivityTopic, string> = { a: msg("managerActivities.topic.a"), b: msg("managerActivities.topic.b"), neither: msg("managerActivities.topic.neither") };
+export const ACCESS_LABEL: Record<AccessMode, string> = { online: msg("managerActivities.access.online"), offline: msg("managerActivities.access.offline"), hybrid: msg("managerActivities.access.hybrid") };
 
 /** One page of a list, as the services return it. */
 export interface Page<T> {

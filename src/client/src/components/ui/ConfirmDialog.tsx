@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "@/components/ui/Button";
 
@@ -23,12 +24,13 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   confirmDisabled = false,
-  cancelLabel = "Cancel",
+  cancelLabel,
   confirmVariant = "primary",
   cancelVariant = "ghost",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const t = useTranslations("common");
   const ref = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -63,7 +65,7 @@ export function ConfirmDialog({
       {children ? <div className="mt-2 text-[0.9375rem] leading-relaxed text-text-muted">{children}</div> : null}
       <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-divider pt-4">
         <Button variant={cancelVariant} onClick={onCancel}>
-          {cancelLabel}
+          {cancelLabel ?? t("cancel")}
         </Button>
         <Button variant={confirmVariant} onClick={onConfirm} disabled={confirmDisabled}>{confirmLabel}</Button>
       </div>

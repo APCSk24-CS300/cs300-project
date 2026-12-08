@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
 
@@ -38,6 +40,8 @@ export function FormField({
   id,
   footer,
 }: FormFieldProps) {
+  const t = useTranslations("common");
+  const tm = useMessage();
   const autoId = useId();
   const controlId = id ?? children.props.id ?? `field-${autoId}`;
   const hintId = hint ? `${controlId}-hint` : undefined;
@@ -66,14 +70,14 @@ export function FormField({
         <span>{label}</span>
         {hideRequirementBadge ? null : (
           <span className={cn("font-normal text-text-muted", comfortable ? "text-[0.8125rem]" : "text-xs")}>
-            {required ? "Required" : "Optional"}
+            {required ? t("required") : t("optional")}
           </span>
         )}
       </label>
       {control}
       {hint ? (
         <p id={hintId} className={cn("text-text-muted", comfortable ? "text-sm" : "text-xs")}>
-          {hint}
+          {tm(hint)}
         </p>
       ) : null}
       {error ? (
@@ -83,7 +87,7 @@ export function FormField({
               <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 3.25a.75.75 0 0 1 .75.75v3a.75.75 0 0 1-1.5 0v-3A.75.75 0 0 1 8 4.75Zm0 6.5a.875.875 0 1 1 0-1.75.875.875 0 0 1 0 1.75Z" />
             </svg>
           ) : null}
-          <span>{error}</span>
+          <span>{tm(error)}</span>
         </p>
       ) : null}
       {footer}

@@ -20,6 +20,7 @@
     "@tiptap/starter-kit": "3.35.1",
     "jose": "^6.2.14",
     "next": "16.4.6",
+    "next-intl": "^4.16.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.91.0",

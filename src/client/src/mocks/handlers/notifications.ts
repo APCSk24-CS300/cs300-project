@@ -28,6 +28,34 @@ const notifications: NotificationItem[] = [
 		}
 	},
 	{
+		notificationId: '4',
+		recipientUserId: 'user-001',
+		activityId: 'ACT002',
+		announcementId: null,
+		appealId: null,
+		targetType: 'activity',
+		targetId: 'ACT002',
+		type: 'activity_reminder',
+		message: 'Your registration for the Community Volunteer Day starts soon.',
+		createdAt: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
+		readAt: null,
+		delivery: null
+	},
+	{
+		notificationId: '5',
+		recipientUserId: 'user-001',
+		activityId: 'ACT003',
+		announcementId: null,
+		appealId: null,
+		targetType: 'registration',
+		targetId: 'ACT003',
+		type: 'registration_cancelled',
+		message: 'Your registration for the Career Talk was cancelled. Reason: The session was moved to next semester.',
+		createdAt: '2026-12-02T10:00:00+07:00',
+		readAt: null,
+		delivery: null
+	},
+	{
 		notificationId: '2',
 		recipientUserId: 'user-001',
 		activityId: 'ACT001',

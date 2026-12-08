@@ -1,5 +1,10 @@
 "use client";
 
+import { type Locale } from "@/i18n/config";
+import { msg } from "@/i18n/message";
+import { useMessages, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -11,7 +16,6 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { RegistrationStatusBadge } from "@/features/registrations/components/RegistrationBadges";
-import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { useMyRegistrations } from "@/features/registrations/hooks/useMyRegistrations";
 import { toRegistrationProblem } from "@/features/registrations/mappers/registration.mapper";
 import { formatDateTime, formatSpan } from "@/features/registrations/mappers/registration.format";
@@ -20,21 +24,21 @@ import type { MyRegistration } from "@/features/registrations/types/registration
 import { useAuth } from "@/hooks/useAuth";
 import { getDashboardPath } from "@/libs/navigation";
 
-const COPY = REGISTRATION_CONTENT.myRegistrations;
+
 
 type PendingAction = { kind: "cancel" | "leave"; registration: MyRegistration } | null;
 type Notice = { variant: "success" | "error"; text: string } | null;
 
 /** Why the student can or cannot act on a registration right now (UC-12 A2, UC-11 step 2). */
-function nextStep(r: MyRegistration): string | null {
+function nextStep(r: MyRegistration, locale: Locale): string | null {
   if (r.status === "confirmed") {
-    if (r.canCancel) return `You can cancel until ${formatDateTime(r.cancellationDeadline)}.`;
+    if (r.canCancel) return msg("registrations.mine.canCancel", { date: formatDateTime(r.cancellationDeadline, locale) });
     return r.activityStatus === "published" || r.activityStatus === "ongoing"
-      ? `The cancellation period ended on ${formatDateTime(r.cancellationDeadline)}.`
+      ? msg("registrations.mine.periodEnded", { date: formatDateTime(r.cancellationDeadline, locale) })
       : null;
   }
-  if (r.status === "waitlisted") return "You will be confirmed automatically when a place opens.";
-  if (r.status === "pending_approval") return "Waiting for the activity manager's decision.";
+  if (r.status === "waitlisted") return msg("registrations.mine.autoConfirm");
+  if (r.status === "pending_approval") return msg("registrations.mine.waiting");
   return null;
 }
 
@@ -43,7 +47,10 @@ function RegistrationItem({ registration, busy, onAction }: {
   busy: boolean;
   onAction: (kind: "cancel" | "leave") => void;
 }) {
-  const step = nextStep(registration);
+  const locale = useLocale();
+  const t = useTranslations("registrations.mine");
+  const tm = useMessage();
+  const step = nextStep(registration, locale);
   return (
     <li>
       <SurfaceCard className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
@@ -53,31 +60,31 @@ function RegistrationItem({ registration, busy, onAction }: {
             <ul className="text-sm text-text">
               {registration.sessions.map((s) => (
                 <li key={s.id}>
-                  {formatSpan(s.startsAt, s.endsAt)} · {s.location}
+                  {tm(formatSpan(s.startsAt, s.endsAt))} · {s.location}
                 </li>
               ))}
             </ul>
           ) : null}
           <p className="text-sm text-text-muted">
-            Registered {formatDateTime(registration.registeredAt)}
-            {registration.attemptNumber > 1 ? ` · attempt ${registration.attemptNumber}` : ""}
+            {t("registered", { date: formatDateTime(registration.registeredAt, locale) })}
+            {registration.attemptNumber > 1 ? ` ${t("attempt", { number: String(registration.attemptNumber) })}` : ""}
           </p>
-          {step ? <p className="text-sm text-text-muted">{step}</p> : null}
+          {step ? <p className="text-sm text-text-muted">{tm(step)}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           {registration.status !== "cancelled" ? (
             <Button href={`/student/activities/${encodeURIComponent(registration.activityId)}`} variant="activity" size="sm">
-              View activity<span className="sr-only"> {registration.activityTitle}</span>
+              {t("view")}<span className="sr-only"> {registration.activityTitle}</span>
             </Button>
           ) : null}
           {registration.canCancel ? (
-            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
-              Cancel registration<span className="sr-only"> for {registration.activityTitle}</span>
+            <Button variant="dangerOutline" size="sm" isLoading={busy} onClick={() => onAction("cancel")}>
+              {t("cancel")}<span className="sr-only"> {t("forTitle", { title: registration.activityTitle })}</span>
             </Button>
           ) : null}
           {registration.canLeaveWaitlist ? (
-            <Button variant="activity" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
-              Leave waiting list<span className="sr-only"> of {registration.activityTitle}</span>
+            <Button variant="dangerOutline" size="sm" isLoading={busy} onClick={() => onAction("leave")}>
+              {t("leave")}<span className="sr-only"> {t("ofTitle", { title: registration.activityTitle })}</span>
             </Button>
           ) : null}
         </div>
@@ -88,6 +95,10 @@ function RegistrationItem({ registration, busy, onAction }: {
 
 /** UC-12 (track), UC-11 (cancel) and UC-13 A7 (leave the waiting list). */
 export function MyRegistrationsView({ service = registrationService }: { service?: RegistrationService }) {
+  const t = useTranslations("registrations.mine");
+  const copy = useMessages().registrations.content;
+  const COPY = copy.myRegistrations;
+  const tm = useMessage();
   const state = useMyRegistrations(service);
   const { user } = useAuth();
   const [pending, setPending] = useState<PendingAction>(null);
@@ -101,10 +112,10 @@ export function MyRegistrationsView({ service = registrationService }: { service
     try {
       if (action.kind === "cancel") {
         await service.cancelRegistration(action.registration.id);
-        setNotice({ variant: "success", text: `Your registration for "${action.registration.activityTitle}" was cancelled.` });
+        setNotice({ variant: "success", text: msg("registrations.mine.cancelled", { title: action.registration.activityTitle }) });
       } else {
         await service.leaveWaitlist(action.registration.id);
-        setNotice({ variant: "success", text: `You left the waiting list of "${action.registration.activityTitle}".` });
+        setNotice({ variant: "success", text: msg("registrations.mine.left", { title: action.registration.activityTitle }) });
       }
     } catch (error) {
       // A2 / A3 / A5: explain, keep the previous state, refresh to show the current status.
@@ -119,7 +130,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
   if (state.status === "loading") {
     content = (
       <div role="status" aria-busy="true" className="flex flex-col gap-3">
-        <span className="sr-only">Loading your registrations…</span>
+        <span className="sr-only">{t("loading")}</span>
         <ProgressSignal />
         {Array.from({ length: 3 }, (_, i) => (
           <Skeleton key={i} className="h-32 w-full rounded-card" />
@@ -129,7 +140,7 @@ export function MyRegistrationsView({ service = registrationService }: { service
   } else if (state.status === "forbidden") {
     content = <ForbiddenView dashboardHref={getDashboardPath(user?.role)} />;
   } else if (state.status === "error") {
-    content = <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={REGISTRATION_CONTENT.retry} onRetry={state.reload} />;
+    content = <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={copy.retry} onRetry={state.reload} />;
   } else if (state.status === "empty") {
     content = (
       <EmptyState
@@ -157,24 +168,24 @@ export function MyRegistrationsView({ service = registrationService }: { service
     <>
       {notice ? (
         <Alert variant={notice.variant} className="mb-4">
-          {notice.text}
+          {tm(notice.text)}
         </Alert>
       ) : null}
       {content}
       <ConfirmDialog
         open={pending !== null}
-        title={pending?.kind === "leave" ? "Leave the waiting list?" : "Cancel this registration?"}
-        confirmLabel={pending?.kind === "leave" ? "Leave waiting list" : "Cancel registration"}
-        cancelLabel="Keep it"
-        confirmVariant="activity"
+        title={pending?.kind === "leave" ? t("leaveQuestion") : t("cancelQuestion")}
+        confirmLabel={pending?.kind === "leave" ? t("leave") : t("cancel")}
+        cancelLabel={t("keep")}
+        confirmVariant="danger"
         cancelVariant="activity"
         onConfirm={() => pending && void run(pending)}
         onCancel={() => setPending(null)}
       >
         {pending?.kind === "leave"
-          ? `You will lose your place on the waiting list of "${pending.registration.activityTitle}".`
+          ? t("leaveBody", { title: pending.registration.activityTitle })
           : pending
-            ? `Your place in "${pending.registration.activityTitle}" will be released and may go to the next student on the waiting list.`
+            ? t("cancelBody", { title: pending.registration.activityTitle })
             : null}
       </ConfirmDialog>
     </>

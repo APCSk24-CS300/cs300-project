@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 
 type PaginationProps = {
@@ -9,9 +10,10 @@ type PaginationProps = {
 };
 
 export function Pagination({ page, totalPages, onPageChange, disabled = false, labels }: PaginationProps) {
+  const t = useTranslations("ui");
   return (
     <nav
-      aria-label={labels?.navigation ?? "Pagination"}
+      aria-label={labels?.navigation ?? t("pagination")}
       className="flex items-center justify-between gap-3 rounded-2xl border border-divider bg-surface px-4 py-2.5 shadow-xs"
     >
       <Button
@@ -21,10 +23,10 @@ export function Pagination({ page, totalPages, onPageChange, disabled = false, l
         disabled={disabled || page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
-        {labels?.previous ?? "Previous"}
+        {labels?.previous ?? t("previous")}
       </Button>
       <p className="text-sm font-medium text-text-muted tabular-nums" aria-live="polite">
-        {labels?.position ?? `Page ${page} of ${totalPages}`}
+        {labels?.position ?? t("pageOf", { page: String(page), totalPages: String(totalPages) })}
       </p>
       <Button
         variant="ghost"
@@ -33,7 +35,7 @@ export function Pagination({ page, totalPages, onPageChange, disabled = false, l
         disabled={disabled || page >= totalPages}
         onClick={() => onPageChange(page + 1)}
       >
-        {labels?.next ?? "Next"}
+        {labels?.next ?? t("next")}
       </Button>
     </nav>
   );

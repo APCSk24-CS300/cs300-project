@@ -58,7 +58,7 @@ test('managed notices retain one intent and share safe delivery, recovery and re
 	const access = createRequestNoticeAccess(pool,async (_db,actor,scope) =>
 		currentScope && [manager,'f7-other'].includes(actor) && scope.kind === 'faculty' && scope.id === 'F7' ? 'allowed' : 'denied',
 	async (_db,recipient) => preference.get(recipient) ?? null);
-	const service = new NotificationService(repository,email,access);
+	const service = new NotificationService(repository,email,undefined,access);
 	assert.deepEqual(await service.resolveNotificationTarget(student,'student',filing.id),{ available:true,href:'/student/requests/'+requestId });
 	assert.deepEqual(await service.resolveNotificationTarget(manager,'manager',assignment.id),{ available:true,href:'/manager/appeals/'+requestId });
 	assert.deepEqual(await service.resolveNotificationTarget('f7-s2','student',filing.id),missed);
@@ -88,7 +88,7 @@ test('managed notices retain one intent and share safe delivery, recovery and re
 	await email.send({ recipientUserId:manager,message:abandoned.message,idempotencyKey:'notification-email:'+assignment.id });
 	assert.equal(await service.processPendingEmailDeliveries(),0);
 	await pool.query(`UPDATE "NotificationDelivery" SET claimed_until=now()-interval '1 second' WHERE notification_id=$1`,[assignment.id]);
-	const restart = new NotificationService(new NotificationRepository(pool),email,access);
+	const restart = new NotificationService(new NotificationRepository(pool),email,undefined,access);
 	const stop = startNotificationDeliveryWorker(restart,30_000);
 	try {
 		for (let check=0;check<100 && (await repository.getOwned(manager,assignment.id))?.delivery?.status !== 'sent';check++) {

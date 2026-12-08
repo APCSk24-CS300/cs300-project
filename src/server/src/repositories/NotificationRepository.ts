@@ -270,11 +270,13 @@ export class NotificationRepository implements NotificationStore {
 					]
 				);
 				if (rows[0]) {
-					await client.query(
-						`INSERT INTO "NotificationDelivery" (notification_id, channel)
-						 VALUES ($1::bigint, 'email') ON CONFLICT (notification_id, channel) DO NOTHING`,
-						[Number(rows[0].notification_id)]
-					);
+					if (input.emailEnabled !== false) {
+						await client.query(
+							`INSERT INTO "NotificationDelivery" (notification_id, channel)
+							 VALUES ($1::bigint, 'email') ON CONFLICT (notification_id, channel) DO NOTHING`,
+							[Number(rows[0].notification_id)]
+						);
+					}
 					created++;
 				}
 			}

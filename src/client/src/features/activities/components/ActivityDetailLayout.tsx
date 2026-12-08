@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ActivityMeta } from "@/features/activities/components/ActivityMeta";
 import { RichTextView, type ImageLoader } from "@/components/ui/RichTextView";
@@ -54,6 +55,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * The description, with its inline images, comes from the shared read-only renderer.
  */
 export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel }: Props) {
+  const t = useTranslations("activities.detail");
   return (
     <SurfaceCard className="flex flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
@@ -62,15 +64,15 @@ export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel
         <p className="text-sm text-text-muted">{a.organization}</p>
       </header>
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Fact label="Semesters">{a.semesters}</Fact>
-        <Fact label="Training score counted in">{a.scoringSemester}</Fact>
-        <Fact label="Registration period">{a.registrationPeriod}</Fact>
-        <Fact label="Cancellation deadline">{a.cancellationDeadline}</Fact>
-        <Fact label="Capacity">{a.capacity}</Fact>
+        <Fact label={t("semesters")}>{a.semesters}</Fact>
+        <Fact label={t("scoringSemester")}>{a.scoringSemester}</Fact>
+        <Fact label={t("registrationPeriod")}>{a.registrationPeriod}</Fact>
+        <Fact label={t("cancellationDeadline")}>{a.cancellationDeadline}</Fact>
+        <Fact label={t("capacity")}>{a.capacity}</Fact>
       </dl>
-      <section aria-label="Sessions" className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">Sessions</h3>
-        {a.sessions.length === 0 ? <p className="text-sm text-text-muted">No sessions yet.</p> : null}
+      <section aria-label={t("sessions")} className="flex flex-col gap-2">
+        <h3 className="text-lg font-semibold text-heading">{t("sessions")}</h3>
+        {a.sessions.length === 0 ? <p className="text-sm text-text-muted">{t("noSessions")}</p> : null}
         <ul className="flex flex-col gap-3">
           {a.sessions.map((s) => (
             <li key={s.key} className="flex flex-col gap-1 rounded-xl border border-divider p-3">
@@ -89,24 +91,24 @@ export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel
           ))}
         </ul>
       </section>
-      <section aria-label="Who can take part" className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">Who can take part</h3>
+      <section aria-label={t("eligibility")} className="flex flex-col gap-2">
+        <h3 className="text-lg font-semibold text-heading">{t("eligibility")}</h3>
         <dl className="grid gap-4 sm:grid-cols-2">
-          <Fact label="Enrollment years">{a.enrollmentYears}</Fact>
-          <Fact label="Faculties">{a.faculties}</Fact>
-          <Fact label="Waiting list">{a.waitingList}</Fact>
+          <Fact label={t("enrollmentYears")}>{a.enrollmentYears}</Fact>
+          <Fact label={t("faculties")}>{a.faculties}</Fact>
+          <Fact label={t("waitingList")}>{a.waitingList}</Fact>
         </dl>
       </section>
-      <section aria-label="Description" className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">Description</h3>
-        {isBlankDoc(a.description) ? <p className="text-sm text-text-muted">No description yet.</p> : <RichTextView doc={a.description} loadImage={loadImage} missingImageLabel={missingImageLabel} />}
+      <section aria-label={t("description")} className="flex flex-col gap-2">
+        <h3 className="text-lg font-semibold text-heading">{t("description")}</h3>
+        {isBlankDoc(a.description) ? <p className="text-sm text-text-muted">{t("noDescription")}</p> : <RichTextView doc={a.description} loadImage={loadImage} missingImageLabel={missingImageLabel} />}
       </section>
-      <section aria-label="Files" className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">Files</h3>
+      <section aria-label={t("files")} className="flex flex-col gap-2">
+        <h3 className="text-lg font-semibold text-heading">{t("files")}</h3>
         {a.files === null ? (
-          <p className="rounded-lg border border-dashed border-divider px-4 py-3 text-sm text-text-muted">Attachments: not saved yet. Files can be added once the draft is saved.</p>
+          <p className="rounded-lg border border-dashed border-divider px-4 py-3 text-sm text-text-muted">{t("filesUnsaved")}</p>
         ) : a.files.length === 0 ? (
-          <p className="text-sm text-text-muted">No files.</p>
+          <p className="text-sm text-text-muted">{t("noFiles")}</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {a.files.map((f) => (

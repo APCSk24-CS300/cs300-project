@@ -1,7 +1,7 @@
 # Specification Quality Checklist: Requests System
 
-**Purpose** Review the Function 10 specification for completeness and readiness for planning.  
-**Created and reviewed** 2026-12-06 · **Feature** [Requests System](../spec.md)  
+**Purpose** Review the Function 10 specification for completeness and readiness for planning.\
+**Created and reviewed** 2026-12-06 · **Feature** [Requests System](../spec.md)\
 **Review ownership** Built-in Specify requirements-quality review. A checked item records a satisfied quality criterion. An unchecked item identifies an outstanding decision, acceptance condition or verification. **Result** 15 of 16 satisfied. Real-mode release evidence remains open.
 
 ## Content Quality
@@ -51,7 +51,7 @@ These prompts are retained as review history. The accepted decisions and current
 
 #### Question 1 · Lawful source for an internal award (D2)
 
-**Context.** FR-027 says “A new internal award requires a valid authorized participation source under the current contract.”  
+**Context.** FR-027 says “A new internal award requires a valid authorized participation source under the current contract.”\
 **What we need to know.** Which authorized participation evidence can support a new internal award when a score is missing?
 
 | Option | Answer | Implication |
@@ -63,7 +63,7 @@ These prompts are retained as review history. The accepted decisions and current
 
 #### Question 2 · External criterion resolution (D3)
 
-**Context.** S5.2 says “An omitted proposed criterion requires authoritative resolution before scoring.”  
+**Context.** S5.2 says “An omitted proposed criterion requires authoritative resolution before scoring.”\
 **What we need to know.** Who resolves an omitted or inapplicable external scoring criterion and on what authority?
 
 | Option | Answer | Implication |
@@ -75,7 +75,7 @@ These prompts are retained as review history. The accepted decisions and current
 
 #### Question 3 · Non-activity occurrence and count (D4)
 
-**Context.** S5.4 starts with “verified evidence for an authorized count change”.  
+**Context.** S5.4 starts with “verified evidence for an authorized count change”.\
 **What we need to know.** What evidence and authorization determine the cumulative count change for a non-activity appeal?
 
 | Option | Answer | Implication |

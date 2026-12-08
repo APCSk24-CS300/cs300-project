@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { NotificationService } from '../services/NotificationService.ts';
 import { generate200Response } from '../helper/generate200Response.ts';
+import { generate400Response } from '../helper/generate400Response.ts';
 import { generate404Response } from '../helper/generate404Response.ts';
 import { generate503Response } from '../helper/generate503Response.ts';
 import { ServiceResponse } from '../types/ServiceResponse.ts';
@@ -23,6 +24,22 @@ export class NotificationController {
 	constructor(service: NotificationService) {
 		this.service = service;
 	}
+
+	getPreferences = (_req: Request, res: Response): Promise<void> => guarded(res, 'preferences_get', async () => {
+		const response = generate200Response(await this.service.getPreferences(userId(res)));
+		void res.status(response.statusCode).json(response.get());
+	});
+
+	updatePreferences = (req: Request, res: Response): Promise<void> => guarded(res, 'preferences_update', async () => {
+		const result = await this.service.updatePreferences(userId(res), req.body);
+		if ('kind' in result) {
+			const response = generate400Response(result.message);
+			response.payload = { ...response.payload, data: { code: result.code } };
+			return void res.status(response.statusCode).json(response.get());
+		}
+		const response = generate200Response(result);
+		void res.status(response.statusCode).json(response.get());
+	});
 
 	list = (req: Request, res: Response): Promise<void> => guarded(res, 'list', async () => {
 		const page = Math.max(1, Number(req.query.page ?? 1) || 1);

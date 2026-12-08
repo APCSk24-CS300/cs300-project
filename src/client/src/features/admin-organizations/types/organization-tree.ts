@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/message";
 import type { OrganizationOption } from "@/features/admin-lookups/types/admin-lookups";
 
 export interface OrganizationNode {
@@ -9,9 +10,9 @@ export interface OrganizationNode {
 const TYPE_RANK: Record<string, number> = { student_affairs_office: 0, faculty: 1, faculty_unit: 1, department: 2, club: 3 };
 
 export function organizationTypeLabel(type: string): string {
-  if (type === "student_affairs_office") return "Office";
-  if (type === "club") return "Club";
-  return type === "department" ? "Department" : "Faculty";
+  if (type === "student_affairs_office") return msg("adminOrganizations.type.office");
+  if (type === "club") return msg("adminOrganizations.type.club");
+  return type === "department" ? msg("adminOrganizations.type.department") : msg("adminOrganizations.type.faculty");
 }
 
 const order = (a: OrganizationOption, b: OrganizationOption) => (TYPE_RANK[a.type] ?? 9) - (TYPE_RANK[b.type] ?? 9) || a.name.localeCompare(b.name);

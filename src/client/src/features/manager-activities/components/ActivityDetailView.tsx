@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AnnouncementsTab } from "@/features/manager-activities/components/AnnouncementsTab";
 import { AttachmentsPanel } from "@/features/manager-activities/components/AttachmentsPanel";
@@ -17,6 +20,8 @@ import type { ActivityAttachment, VersionedActivity } from "@/features/manager-a
 
 /** One activity: status and lifecycle moves above, the edit form below (UC-18 A2, A7). A newer copy replaces the old one after a save or a move. */
 export function ActivityDetailView({ activityId }: { activityId: string }) {
+  const t = useTranslations("managerActivities.detail");
+  const tm = useMessage();
   const resource = useActivity(activityId);
   const [override, setOverride] = useState<{ source: VersionedActivity; next: VersionedActivity } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -24,12 +29,12 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
   const [files, setFiles] = useState<ActivityAttachment[]>();
 
   if (resource.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
-  if (resource.status === "loading") return <LoadingState variant="page" label="Loading the activity" />;
+  if (resource.status === "loading") return <LoadingState variant="page" label={t("loading")} />;
   if (resource.status === "error" || !resource.data) {
     if (isApiError(resource.error) && resource.error.status === 404) {
-      return <EmptyState title="Activity not found" description="It may not exist, or it belongs to another organization." />;
+      return <EmptyState title={t("notFound")} description={t("notFoundDescription")} />;
     }
-    return <ErrorState title="The activity could not be loaded" description={toUserMessage(resource.error, "load")} onRetry={resource.retry} />;
+    return <ErrorState title={t("loadFailed")} description={toUserMessage(resource.error, "load")} onRetry={resource.retry} />;
   }
 
   // After a change the page shows the saved copy until the next load replaces the one it was based on.
@@ -53,10 +58,10 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
       />
       {notice ? (
         <p role="status" className="text-sm font-medium text-success">
-          {notice}
+          {tm(notice)}
         </p>
       ) : null}
-      <div role="tablist" aria-label="Activity sections" className="flex gap-2 border-b border-divider">
+      <div role="tablist" aria-label={t("sections")} className="flex gap-2 border-b border-divider">
         {(["details", "files", "announcements", "history"] as const).map((id) => (
           <button
             key={id}
@@ -68,7 +73,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
             onClick={() => setTab(id)}
             className={`-mb-px min-h-11 border-b-2 px-4 py-2 text-[0.9375rem] font-semibold transition-colors ${tab === id ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-heading"}`}
           >
-            {id === "details" ? "Details" : id === "files" ? "Files" : id === "announcements" ? "Announcements" : "History"}
+            {t(id)}
           </button>
         ))}
       </div>
@@ -81,7 +86,7 @@ export function ActivityDetailView({ activityId }: { activityId: string }) {
           onSaved={(saved) => {
             apply(saved);
             const n = saved.activity.notifications;
-            setNotice(n ? (n.status === "failed" ? "Saved. The change is stored, but the notices to participants could not be created." : `Saved. ${n.recipientCount} notices were queued.`) : "Saved.");
+            setNotice(n ? (n.status === "failed" ? msg("managerActivities.detail.savedNoNotices") : msg("managerActivities.detail.savedNotices", { count: String(n.recipientCount) })) : msg("managerActivities.detail.saved"));
           }}
           onReload={resource.retry}
         />

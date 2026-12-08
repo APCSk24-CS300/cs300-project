@@ -49,9 +49,9 @@ const copy = {
     noCandidates: "Không có sinh viên đăng ký để đánh giá", noPage: "Không có kết quả trên trang này", eligible: "Đủ điều kiện", notEligible: "Không đủ điều kiện",
     outcome: "Điều kiện tham gia đề xuất", previousOnly: "Đã xác nhận trước đây", counted: "Số buổi có mặt hợp lệ", change: "Thay đổi danh sách",
     scoringMode: {
-      required_numeric_base: "Sinh vi?n ?? ?i?u ki?n ???c c?p ?i?m c? b?n ?? ph? duy?t.",
-      participation_only: "X?c nh?n n?y ghi nh?n tham gia v? kh?ng c?p ?i?m c? b?n.",
-      outcome_deferred: "X?c nh?n n?y ghi nh?n tham gia. ?i?m ph? thu?c v?o k?t qu? ???c ph? duy?t sau.",
+      required_numeric_base: "Sinh viên đủ điều kiện được cấp điểm cơ bản đã phê duyệt.",
+      participation_only: "Xác nhận này ghi nhận tham gia và không cấp điểm cơ bản.",
+      outcome_deferred: "Xác nhận này ghi nhận tham gia. Điểm phụ thuộc vào kết quả được phê duyệt sau.",
     },
     blockers: {
       COMPLETION_UNAVAILABLE: "Chưa xác minh được thời điểm hoàn thành thực tế.",

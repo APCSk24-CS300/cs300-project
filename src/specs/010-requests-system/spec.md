@@ -1,7 +1,7 @@
 # Feature Specification: Requests System
 
-**Feature branch** `feat/functional-group-10` · **Short name** `requests-system` · **Created** 2026-12-06  
-**Status** Draft revised after final review. Two developer decisions supersede earlier rules. D5 filing faculty is confirmed. Ready for feature-wide planning with open integration and release gates.  
+**Feature branch** `feat/functional-group-10` · **Short name** `requests-system` · **Created** 2026-12-06\
+**Status** Draft revised after final review. Two developer decisions supersede earlier rules. D5 filing faculty is confirmed. Ready for feature-wide planning with open integration and release gates.\
 **Input** Function 10 for myHCMUS. A student can submit evidence, follow one request through review and see what changed. An assigned Manager can explain and resolve the request within their authority. [Function 10 requirements](../../../docs/requirements/function_10.md)
 
 ## Clarifications

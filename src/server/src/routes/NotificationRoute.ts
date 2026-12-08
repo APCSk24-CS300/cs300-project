@@ -28,6 +28,9 @@ export function createNotificationRoute(controller: NotificationController, iden
 	const inboxGuard = [ValidatorMiddleware.validateAccessToken, recipientRole];
 
 	router.all('/', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...inboxGuard, controller.list);
+	router.all('/preferences',
+		ValidatorMiddleware.validateMethod([HTTPMethod.GET, HTTPMethod.PATCH]), ...inboxGuard,
+		(req, res, next) => (req.method === 'PATCH' ? controller.updatePreferences(req, res) : controller.getPreferences(req, res)).catch(next));
 	router.all('/unread-count', ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...inboxGuard, controller.unreadCount);
 	router.all('/:notificationId/read',
 		ValidatorMiddleware.validateMethod([HTTPMethod.PATCH]), ...inboxGuard, controller.markRead);

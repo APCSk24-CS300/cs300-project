@@ -104,6 +104,18 @@ test('U07 cross-term conflicts are detected before the selected-semester read',(
 	})).summary.status,'integrity_exception');
 });
 
+test('approved Recognition can supply a verified external entitlement with one legacy score alias',()=>{
+	const recognition: LegacyAward = { ...award,activityId:null,recognitionId:'external',participationActive:false,
+		awardedPoints:'5.00',changeCount:0,adjustments:[] };
+	const effect: ApprovedPolicyEffect = { ...approval,kind:'approved_recognition',effectivePoints:'5',adjustments:[] };
+	const read = (awards: LegacyAward[]) => evaluateOwnedTrainingPolicy('S','1',
+		snapshot({ awards,approved:{ effects:[effect],orientation:'not_applicable' } }));
+	const result = read([recognition]);
+	assert.equal(result.summary.total,5);
+	assert.deepEqual(result.items.map(item=>item.source),['approved_recognition']);
+	assert.equal(read([{ ...recognition,activityId:'event' }]).summary.status,'integrity_exception');
+});
+
 
 test('O04 treats one violation as one entitlement without reinterpreting an older semester',()=>{
 	const inputs=[entry('reprimand','2.1.reprimand'),entry('warning','2.1.warning')];

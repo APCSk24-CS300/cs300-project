@@ -8,6 +8,11 @@ export function activityPolicyEntitlementRef(studentId: string, activityId: stri
 	return JSON.stringify([studentId, activityId, group, occurrenceRef]);
 }
 
+/** Reuse the occurrence/group identity with the verified source reference in the subject slot. */
+export function policyOccurrenceEntitlementRef(studentId: string, occurrenceRef: string, group: string) {
+	return activityPolicyEntitlementRef(studentId,occurrenceRef,group);
+}
+
 export function isActivityBaseReplacement(policy: PolicyInterpretation, baseRule: string, selectedRule: string) {
 	const selected = policy.rules.get(selectedRule);
 	return baseRule === '1.3.2.participation' && selectedRule !== baseRule && selected?.group === '1.3.2.contestant';

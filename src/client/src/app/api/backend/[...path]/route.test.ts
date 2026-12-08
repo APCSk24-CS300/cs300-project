@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { MAX_FORWARDED_BODY_BYTES } from "@/libs/backend-path";
-import { DELETE, GET, PATCH, POST } from "./route";
+import { DELETE, GET, PATCH, POST, PUT } from "./route";
 
 const ctx = (...path: string[]) => ({ params: Promise.resolve({ path }) });
 
@@ -78,6 +78,70 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     await GET(request("hub/services", { headers: { Authorization: "Bearer user-token" } }), ctx("hub", "services"));
     expect(sentAuthorization(fetchMock)).toBe("Bearer user-token");
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("forwards only the mounted Requests slice, without falling back to a development bearer", async () => {
+    vi.stubEnv("ALLOW_DEV_BACKEND_TOKEN", "true");
+    await GET(request("requests/filing-options?type=external_recognition"), ctx("requests", "filing-options"));
+    expect(sentAuthorization(fetchMock)).toBeNull();
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("http://backend:8080/api/v1/requests/filing-options?type=external_recognition");
+    expect((await POST(request("requests/m-1", { method: "POST" }), ctx("requests", "m-1"))).status).toBe(405);
+    expect((await GET(request("requests/m-1/revisions"), ctx("requests", "m-1", "revisions"))).status).toBe(405);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves Requests multipart, bearer, retry key and binary wire headers", async () => {
+    const multipart = "--req-test\r\nContent-Disposition: form-data; name=\"operation\"\r\n\r\ncreate\r\n--req-test--\r\n";
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 201, headers: { ETag: '"1"', Location: "/api/v1/requests/m-1" } }));
+    const staged = await POST(request("requests/evidence-uploads", { method: "POST", body: multipart, headers: {
+      "Content-Type": "multipart/form-data; boundary=req-test", "Idempotency-Key": "stage-retry",
+      "If-Match": '"1"', Authorization: "Bearer student", Cookie: "unrelated=private",
+    } }), ctx("requests", "evidence-uploads"));
+    const wire = fetchMock.mock.lastCall![1];
+    expect(new TextDecoder().decode(wire.body)).toBe(multipart);
+    expect(wire.headers.get("Content-Type")).toBe("multipart/form-data; boundary=req-test");
+    expect(wire.headers.get("Idempotency-Key")).toBe("stage-retry");
+    expect(wire.headers.get("If-Match")).toBe('"1"');
+    expect(wire.headers.get("Authorization")).toBe("Bearer student");
+    expect(wire.headers.has("Cookie")).toBe(false);
+    expect(staged.headers.get("Location")).toBe("/api/v1/requests/m-1");
+    expect(staged.headers.get("ETag")).toBe('"1"');
+    const bytes = new Uint8Array([37, 80, 68, 70, 45, 255]);
+    fetchMock.mockResolvedValueOnce(new Response(bytes, { headers: { "Content-Type": "application/pdf",
+      "Content-Disposition": "inline", "Content-Length": "6", "X-Content-Type-Options": "nosniff" } }));
+    const file = await GET(request("requests/m-1/evidence/1?disposition=inline"), ctx("requests", "m-1", "evidence", "1"));
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
+    expect(file.headers.get("Content-Disposition")).toBe("inline");
+    expect(file.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(file.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("forwards lifecycle, Manager and Administrator mutations with their original preconditions", async () => {
+    for (const [method,path,forward] of [
+      ["POST","requests/m-1/replies",POST],
+      ["POST","manager/appeals/m-1/actions",POST],
+      ["PUT","manager/appeal-windows/F7/1",PUT],
+      ["PUT","admin/request-assignments/m-1",PUT],
+    ] as const) {
+      const headers = { "If-Match":'"1"', "Idempotency-Key":"exact-command", Authorization:"Bearer active-user" };
+      const response = await forward(request(path,{method,headers,body:"{}"}),ctx(...path.split("/")));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      const [url,wire] = fetchMock.mock.lastCall!;
+      expect(url).toBe(`http://backend:8080/api/v1/${path}`);
+      expect(wire.headers.get("If-Match")).toBe('"1"');
+      expect(wire.headers.get("Idempotency-Key")).toBe("exact-command");
+      expect(wire.headers.get("Authorization")).toBe("Bearer active-user");
+    }
+  });
+
+  it("returns the canonical Requests error for a locally rejected upload", async () => {
+    const res = await POST(request("requests/evidence-uploads", { method: "POST",
+      headers: { "Content-Length": String(MAX_FORWARDED_BODY_BYTES + 1) }, body: "test",
+    }), ctx("requests", "evidence-uploads"));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ success: false, code: "FILE_TOO_LARGE" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("forwards without a token by default and lets the backend answer 401", async () => {

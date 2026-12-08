@@ -8,9 +8,9 @@ import { function7StudentIdentity, missing } from './Function7Access.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
 import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
-import { activityPolicyEntitlementRef, isActivityBaseReplacement, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
+import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
 
-type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null };
+type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null; activityBase?: boolean };
 type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
 type Amounts = { raw: string; effective: string | null };
 
@@ -71,7 +71,8 @@ function conflictIds(entries: readonly { id: string; key: string | null; semeste
 
 export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: string, snapshot: OwnedTrainingPolicySnapshot) {
 	const policy = snapshot.binding.kind === 'resolved' ? snapshot.binding.policy : undefined;
-	const findings: Finding[] = snapshot.unavailable.map(reason => ({ status:'unavailable',reason }));
+	const findings: Finding[] = [...(snapshot.approved.findings ?? []),
+		...snapshot.unavailable.map(reason => ({ status:'unavailable' as const,reason }))];
 	const add = (status: Finding['status'], reason: string) => findings.push({ status,reason });
 	const normalized: Normalized[] = [];
 	const legacy = new Map(snapshot.awards.map(award => [award.id,award]));
@@ -101,14 +102,30 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 	}
 	const localDuplicates = new Set([...occurrences.values()].flatMap(claims =>
 		claims.some(row => row.semesterId === semesterId) && spansScoringSemesters(claims) ? claims.map(row => row.recordId) : []));
-	if (legacyDuplicates.size || externalDuplicates.size || localDuplicates.size) add('integrity_exception','conflicting_entitlement');
+	const crossTermRecognitionRefs = new Set(external.flatMap(effect => {
+		const ref = effect.input.occurrenceRef;
+		if (!ref || effect.kind !== 'approved_recognition') return [];
+		const otherClaims = [
+			...(occurrences.get(policyOccurrenceKey(studentId,ref)) ?? []),
+			...snapshot.awards.filter(award => award.activityId === ref && !award.recognitionId &&
+				(award.participationActive || award.claimOrigin === 'internal_appeal')),
+			...external.filter(other => other !== effect && other.input.occurrenceRef === ref).map(other => other.input),
+		];
+		return otherClaims.some(other => other.semesterId !== effect.input.semesterId &&
+			(other.semesterId === semesterId || effect.input.semesterId === semesterId)) ? [ref] : [];
+	}));
+	if (legacyDuplicates.size || externalDuplicates.size || localDuplicates.size || crossTermRecognitionRefs.size) {
+		add('integrity_exception','conflicting_entitlement');
+	}
 	const linked = new Set<string>();
 	const claimed = new Set<string>();
+	const heldScores = new Set(snapshot.approved.heldNative?.scoreIds);
 	for (const [index,effect] of external.entries()) {
 		if (!externalRelevant(effect)) continue;
 		const award = effect.legacyScoreId ? legacy.get(effect.legacyScoreId) : undefined;
 		if (award) claimed.add(award.id);
-		if (externalDuplicates.has(String(index)) || award && legacyDuplicates.has(award.id)) continue;
+		if (externalDuplicates.has(String(index)) || award && (legacyDuplicates.has(award.id) || heldScores.has(award.id)) ||
+			effect.input.occurrenceRef && crossTermRecognitionRefs.has(effect.input.occurrenceRef)) continue;
 		if (!nonblank(effect.sourceId) || !nonblank(effect.entitlementRef) || !nonblank(effect.approvalRef) ||
 			effect.input.studentId !== studentId || effect.input.semesterId !== semesterId ||
 			effect.input.provenance !== 'verified' || effect.input.state !== 'confirmed' ||
@@ -142,13 +159,14 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			linked.add(effect.linkedEvidenceId);
 		}
 		if (inactiveBase) continue;
-		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,input:{
+		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,
+			activityBase:effect.kind === 'base_award' || effect.kind === 'approved_appeal' && !!award?.activityId, input:{
 			...effect.input,id:'approved:'+effect.sourceId, entitlementRef:effect.entitlementRef,
 			effectivePoints:integer(effect.effectivePoints),
 		} });
 	}
 	for (const award of snapshot.awards) {
-		if (claimed.has(award.id) || legacyDuplicates.has(award.id) ||
+		if (claimed.has(award.id) || heldScores.has(award.id) || legacyDuplicates.has(award.id) ||
 			![award.semesterId,award.targetSemesterId].includes(semesterId)) continue;
 		if (award.claimState === 'quarantined' || award.targetSemesterId !== award.semesterId ||
 			award.recognitionId && award.activityId) {
@@ -159,8 +177,13 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			add('unavailable','policy_mapping_unavailable');
 		}
 	}
+	const recognitionRefs = new Set(normalized.flatMap(row => row.kind === 'approved_recognition' && row.input.occurrenceRef ? [row.input.occurrenceRef] : []));
+	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row.revision]));
+	const heldEvidence = new Set(snapshot.approved.heldNative?.evidence.map(row => `${row.recordId}:${row.revision}`));
 	for (const row of snapshot.evidence) {
-		if (row.semesterId !== semesterId || localDuplicates.has(row.recordId) || row.evidenceId && linked.has(row.evidenceId)) continue;
+		const occurrenceRef = row.occurrenceRef ?? row.activityId ?? undefined;
+		if (row.semesterId !== semesterId || localDuplicates.has(row.recordId) || row.evidenceId && linked.has(row.evidenceId) ||
+			occurrenceRef && crossTermRecognitionRefs.has(occurrenceRef) || heldEvidence.has(`${row.recordId}:${row.revision}`)) continue;
 		if (!policy || row.policyKey !== policy.policyKey || row.interpretationRevision !== policy.revision) {
 			add('unavailable','policy_mapping_unavailable'); continue;
 		}
@@ -180,16 +203,16 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			add('integrity_exception','invalid_activity_award_identity'); continue;
 		}
 		const eligible = !official || activityAwardEligible(accepted.rule!,row.studentId,official.snapshot);
-		const entitlementRef = row.activityId && accepted.rule
-			? activityPolicyEntitlementRef(row.studentId,row.activityId,accepted.rule.group) : undefined;
+		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || recognitionRefs.has(occurrenceRef))
+			? policyOccurrenceEntitlementRef(row.studentId,occurrenceRef,accepted.rule.group) : undefined;
 		const base = eligible && row.activityId && accepted.rule ? normalized.find(item =>
-			item.kind === 'base_award' && item.input.occurrenceRef === row.activityId &&
+			item.activityBase && item.input.occurrenceRef === row.activityId &&
 			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
 			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
-		normalized.push({ kind:row.activityId ? 'additional_award' : 'non_activity',
+		normalized.push({ kind:row.activityId ? 'additional_award' : requestEvidence.get(row.recordId) === row.revision ? 'approved_appeal' : 'non_activity',
 			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
 				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
-				occurrenceRef:row.occurrenceRef ?? row.activityId ?? undefined,entitlementRef,
+				occurrenceRef,entitlementRef,
 				...(row.activityId && { requiredSessionsMet:eligible }),
 				...(base && { replacesId:base.input.id }),
 			} });

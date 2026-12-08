@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 import { test } from 'node:test';
 import pg from 'pg';
 import { hostedPolicySql } from '../helpers/trainingPolicySeed.ts';
 import { interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
+import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
+import { withTransaction } from '../../src/repositories/AdminAudit.ts';
 import { readEffectiveTrainingEvidence, readTrainingEvidenceIdentity,
 	type EvidenceReviewRow, type EvidenceScope } from '../../src/repositories/TrainingEvidenceRepository.ts';
 
@@ -150,6 +153,70 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		await assert.rejects(review([donation('D1'),conflicting]), /conflicting rows/);
 		assert.equal(await count('TrainingEvidenceEvent'),2);
 		assert.equal(await count('TrainingPolicyEvidence'),2);
+	});
+
+	await t.test('caller-owned confirmation rolls back with the caller and preserves the public receipt on retry', async () => {
+		const row = donation('caller-rollback');
+		const draft = await review([row]);
+		const intent = command(draft);
+		const client = await pool.connect();
+		try {
+			await assert.rejects(service.confirmInTransaction(client,owner,intent), /active READ COMMITTED transaction/);
+		} finally {
+			client.release();
+		}
+		const tables = ['TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence','AuditLog'];
+		const before = await Promise.all(tables.map(count));
+		await assert.rejects(withTransaction(pool, async db => {
+			const receipt = await service.confirmInTransaction(db,owner,intent);
+			assert.equal((await readTrainingEvidenceIdentity(db,scope,row))?.recordId,receipt.rows[0].recordId);
+			assert.equal(await readTrainingEvidenceIdentity(pool,scope,row),undefined);
+			throw new Error('caller failed after confirmation');
+		}), /caller failed after confirmation/);
+		assert.deepEqual(await Promise.all(tables.map(count)),before);
+		const receipt = await withTransaction(pool,db => service.confirmInTransaction(db,owner,intent));
+		assert.deepEqual(await service.confirm(owner,intent),receipt);
+		await confirm(await review([revoke(row)]));
+	});
+
+	await t.test('an external transaction and UC-22 serialize before a logical assessment exists', async () => {
+		const row = gpa(0);
+		const selection = historical;
+		const draft = await review([row],selection);
+		const external = await pool.connect();
+		let publicWrite: ReturnType<typeof confirm> | undefined;
+		try {
+			await external.query('BEGIN');
+			await lockTrainingPolicyOccurrences(external,[trainingEvidenceLockKey(selection,row)]);
+			assert.equal(await readTrainingEvidenceIdentity(external,selection,row,true),undefined);
+			publicWrite = confirm(draft);
+			let blocked = false;
+			for (let attempt = 0; attempt < 100 && !blocked; attempt++) {
+				const { rows: [row] } = await external.query(`SELECT EXISTS (
+					SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+						AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+				) AS blocked`);
+				blocked = row.blocked;
+				if (!blocked) await setTimeout(5);
+			}
+			assert.equal(blocked,true);
+		} finally {
+			await external.query('ROLLBACK');
+			external.release();
+			await publicWrite;
+		}
+		const zero = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.deepEqual([zero.status,zero.points,zero.revision],['confirmed',0,1]);
+		await withTransaction(pool,async db => {
+			const correction = await review([gpa(5,1)],selection);
+			await service.confirmInTransaction(db,owner,command(correction));
+			const current = await readTrainingEvidenceIdentity(db,selection,row,true);
+			assert.deepEqual([current.recordId,current.status,current.points,current.revision],[zero.recordId,'confirmed',5,2]);
+		});
+		const revokeDraft = await review([revoke(row,2)],selection);
+		await withTransaction(pool,db => service.confirmInTransaction(db,owner,command(revokeDraft)));
+		const revoked = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.deepEqual([revoked.recordId,revoked.status,revoked.points,revoked.revision],[zero.recordId,'revoked',null,3]);
 	});
 
 	await t.test('L04–L07 correction, revocation and current-only reading preserve immutable provenance', async () => {

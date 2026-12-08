@@ -2566,6 +2566,318 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests/filing-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get scoped filing options and confirmation context
+         * @description Student with effective filing authority. Return only owned choices and scoped options. Separate a verified empty result from unavailable term, category, faculty, window or historical scoring context. UC-26 requires a first official result and a numeric ordinary base-award subject. UC-33 requires an authorized historical subject provider.
+         */
+        get: operations["getRequestFilingOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/evidence-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage a private evidence file
+         * @description Student with effective filing authority. Validate one private PDF, JPEG or PNG of 1 to 10,485,760 bytes. Bind the opaque handle to the caller and the intended draft, revision or reply. Return safe metadata without a public URL. Expired or unavailable authorized staging returns 410.
+         */
+        post: operations["stageRequestEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List owned requests
+         * @description Student owner with effective read authority. List owned legacy and managed requests with explicit availability and a stable newest-first order.
+         */
+        get: operations["listMyRequests"];
+        put?: never;
+        /**
+         * Confirm a new student request
+         * @description Student with effective filing authority. Recheck the context token and consume the private stages only on commit. Return 201 and Location. Known-empty routing commits Pending Assignment. Unavailable routing returns 503 before any write. An otherwise eligible UC-26 filing may follow a published ineligible result. Approval still requires official eligibility and valid Participation.
+         */
+        post: operations["createRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an owned request and authorized history
+         * @description Student owner with effective read authority. Include authorized status, version, history, prompts and evidence metadata. Legacy detail is a read-only projection and may carry indeterminate managed fields.
+         */
+        get: operations["getMyRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an ordinary revision
+         * @description Student owner with effective edit authority. Keep the immutable subject and owner. Save an append-only revision using the current request version and applicable appeal window and context.
+         */
+        post: operations["reviseRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to an outstanding prompt on the same request
+         * @description Student owner with effective reply authority. Reply to the outstanding prompt on the same request, including while unassigned or after the filing period closes. Check the current version and preserve prior revisions.
+         */
+        post: operations["replyToRequestPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm owner withdrawal
+         * @description Student owner with effective withdrawal authority. Closing the filing window leaves withdrawal available for unresolved requests. Require explicit confirmation and the current version.
+         */
+        post: operations["withdrawRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/evidence/{evidenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read authorized request evidence
+         * @description Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+         */
+        get: operations["getRequestEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List currently assigned and eligible review cases
+         * @description Manager with effective review permission and live eligible assignment to each returned case. Include the scoped student reference and current strong request ETag.
+         */
+        get: operations["listAssignedRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open assigned request detail and begin review when applicable
+         * @description Manager with effective review permission and a live eligible assignment. Obtain If-Match from the queue or review-context?view=open. Authorized exact retries yield a live detail, refresh-required summary, or closed summary. A lost assignment or permission yields a scoped error.
+         */
+        post: operations["openAssignedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/review-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a read-only opening precondition or authorized review context
+         * @description Manager with effective review permission and a live eligible assignment. View open returns only the authorized version and ETag. View review requires an open case and returns scoped context. An essential inaccessible comparator produces only a generic blocker. Withhold a decision token when its prerequisites cannot be verified.
+         */
+        get: operations["getAssignedRequestReviewContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request information, approve or reject the current assigned request
+         * @description Manager with effective review permission and a live eligible assignment. Approval and Already reflected require the current decision token and verified source context. UC-25 requires approved Recognition lineage and historical policy mapping. UC-26 requires official eligibility, valid Participation and a compatible base-claim and Appeal effect. UC-33 requires historical faculty authority and a caller-owned UC-22 writer. Use 409 for known conflicts or unmet prerequisites, 412 for stale sources or revisions, and 503 for unavailable authority or sources. Unsupported scoring effects leave the request unchanged.
+         */
+        post: operations["actOnAssignedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeal-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get authorized faculty and semester options
+         * @description Student Affairs Office Manager with effective window-configuring authority for each returned faculty. Return an empty set only when scope is known. Unavailable authority or term data returns 503.
+         */
+        get: operations["getAppealWindowOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeal-windows/{facultyId}/{semesterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the scoped faculty and semester window
+         * @description Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Version 0 represents a verified unconfigured window.
+         */
+        get: operations["getFacultyAppealWindow"];
+        /**
+         * Create or update the scoped window
+         * @description Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
+         */
+        put: operations["saveFacultyAppealWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/request-assignments/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get scoped routing context without request contents
+         * @description Administrator with separate effective routing authority and scope for this case. Disclose only minimal routing metadata and eligible candidates.
+         */
+        get: operations["getRequestAssignmentContext"];
+        /**
+         * Assign or reassign to a currently eligible Manager
+         * @description Administrator with separate effective routing authority and scope for this case. Require the current version and a reason. Recheck target eligibility, preserve the request and prompt history, and audit the change.
+         */
+        put: operations["assignRequestManually"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4977,6 +5289,582 @@ export interface components {
             items: components["schemas"]["UC21OperationEvent"][];
             pagination: components["schemas"]["Pagination"];
         };
+        /** @enum {string} */
+        RequestType: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal";
+        /** @enum {string} */
+        RequestStatus: "pending_assignment" | "pending_review" | "under_review" | "additional_information_required" | "approved" | "rejected" | "withdrawn";
+        Ref: {
+            id: string;
+            label: string;
+        };
+        Window: {
+            facultyId: string;
+            semesterId: string;
+            version: number;
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+        };
+        WindowWrite: {
+            expectedVersion: number;
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+        };
+        WindowOptions: {
+            faculties: components["schemas"]["Ref"][];
+            semesters: components["schemas"]["Ref"][];
+        };
+        File: {
+            fileName: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png";
+            sizeBytes: number;
+        };
+        Evidence: {
+            evidenceId: string;
+            file: components["schemas"]["File"];
+            /** @enum {string} */
+            availability: "available" | "unavailable" | "removed";
+        };
+        EvidenceSelection: {
+            keepEvidenceIds: string[];
+            uploadHandles: string[];
+        };
+        UploadStage: {
+            handle: string;
+            file: components["schemas"]["File"];
+            /** @enum {string} */
+            uploadState: "staged" | "consumed" | "expired";
+        };
+        Candidate: {
+            requestId: components["schemas"]["RequestId"];
+            type: components["schemas"]["RequestType"];
+            status: components["schemas"]["RequestStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+            subjectLabel?: string;
+            /** @enum {string} */
+            matchBasis: "category" | "activity_base_award_semester" | "policy_subject_semester" | "external_award_review";
+            hasAuthorizedDetail: boolean;
+        };
+        ActivityOption: {
+            activity: components["schemas"]["Ref"];
+            semesterId: string;
+            baseRule?: components["schemas"]["PolicyRuleRef"];
+            eligibilityCode: string;
+            /** @enum {string} */
+            officialResult: "not_published" | "eligible" | "ineligible" | "missing_participation" | "integrity_conflict" | "unavailable";
+            /** @enum {string} */
+            awardState: "missing" | "present" | "integrity_conflict" | "unavailable" | "not_applicable";
+        };
+        FilingOptions: {
+            type: components["schemas"]["RequestType"];
+            semesters?: components["schemas"]["Ref"][];
+            categories?: components["schemas"]["Ref"][];
+            ruleChoices?: components["schemas"]["HistoricalRuleOption"][];
+            activities?: components["schemas"]["ActivityOption"][];
+            selectedRecord?: components["schemas"]["EffectiveRecordContext"];
+            window?: components["schemas"]["Window"];
+            potentialMatches?: components["schemas"]["Candidate"][];
+            contextToken?: string;
+            /** @enum {string} */
+            availability: "ready" | "empty" | "closed" | "unconfigured" | "unavailable";
+            blockerCodes: string[];
+            nextCursor: string | null;
+            policySubjects?: components["schemas"]["PolicySubjectOption"][];
+        };
+        RecognitionSubmit: {
+            /** @enum {string} */
+            type: "external_recognition";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            subject: string;
+            description: string;
+            categoryCode: string;
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+        };
+        ActivityAppealSubmit: {
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            activityId: string;
+            description: string;
+            relatedReference?: string;
+        };
+        NonActivityAppealSubmit: {
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            semesterId: string;
+            policySubjectRef: string;
+            /** @enum {string} */
+            claim: "missing" | "incorrect" | "revoke";
+            description: string;
+            disputedResultRef?: string;
+        };
+        RevisionWrite: {
+            description: string;
+            evidence: components["schemas"]["EvidenceSelection"];
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+            contextToken?: string;
+        };
+        ReplyWrite: {
+            promptId: string;
+            reply: string;
+            evidence: components["schemas"]["EvidenceSelection"];
+            description?: string;
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+        };
+        WithdrawalWrite: {
+            /** @enum {boolean} */
+            confirmed: true;
+        };
+        RequestCard: {
+            requestId: components["schemas"]["RequestId"];
+            /** @enum {string|null} */
+            type: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal" | null;
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+            semesterId: string | null;
+            activityId: string | null;
+            /** @description Historical legacy display reference only. */
+            legacyCriterionId: string | null;
+            subjectLabel: string;
+            /** @enum {string} */
+            subjectState: "known" | "unavailable" | "legacy";
+            /** @enum {string} */
+            legacyType?: "recognition" | "participation_correction" | "score_correction";
+        };
+        Revision: {
+            revisionId: string;
+            number: number;
+            /** @enum {string} */
+            kind: "initial" | "ordinary" | "reply";
+            description: string;
+            /** Format: date-time */
+            recordedAt: string;
+            proposedRule: components["schemas"]["NullablePolicyRuleRef"];
+            evidence: components["schemas"]["Evidence"][];
+        };
+        Prompt: {
+            promptId: string;
+            note: string;
+            /** Format: date-time */
+            askedAt: string;
+            reply: string | null;
+            replyRevisionId: string | null;
+            /** @enum {string} */
+            state: "outstanding" | "answered" | "closed_unanswered";
+            /** Format: date-time */
+            repliedAt?: string;
+            askedByLabel?: string;
+        };
+        Decision: {
+            decisionId: string;
+            revisionId: string;
+            /** @enum {string} */
+            outcome: "approved" | "rejected";
+            /** @enum {string} */
+            disposition: "approved" | "ordinary_rejection" | "duplicate" | "already_reflected";
+            reason: string | null;
+            note: string | null;
+            relatedResultRef: string | null;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        Detail: {
+            request: components["schemas"]["RequestCard"];
+            description: string;
+            revisions: components["schemas"]["Revision"][];
+            prompts: components["schemas"]["Prompt"][];
+            decision?: components["schemas"]["Decision"];
+            legacyResponse?: string;
+            editContextToken?: string;
+            blockerCodes: string[];
+            actions: ("edit" | "reply" | "withdraw" | "review" | "ask" | "approve" | "reject")[];
+            subjectDetails: components["schemas"]["LegacySubject"] | components["schemas"]["RecognitionSubject"] | components["schemas"]["ActivityAppealSubject"] | components["schemas"]["NonActivityAppealSubject"];
+        };
+        RequestPage: {
+            items: components["schemas"]["RequestCard"][];
+            nextCursor: string | null;
+        };
+        ReviewContext: {
+            requestVersion: number;
+            reviewRevisionId: string;
+            decisionToken?: string;
+            blockerCodes: string[];
+            potentialMatches: components["schemas"]["Candidate"][];
+            /** @enum {string} */
+            relatedSourceState: "not_applicable" | "missing" | "recorded" | "incompatible" | "unavailable" | "integrity_conflict" | "unknown" | "revoked";
+            relatedResultRef?: string;
+            effectiveRecord?: components["schemas"]["EffectiveRecordContext"];
+            nextCursor: string | null;
+            policyChoices?: components["schemas"]["HistoricalRuleOption"][];
+            officialResultVersion?: string;
+            /** @enum {string} */
+            officialParticipationState?: "not_published" | "eligible" | "ineligible" | "missing_participation" | "integrity_conflict" | "unavailable";
+            /** @enum {string} */
+            view: "review";
+            duplicateReview: components["schemas"]["DuplicateReviewContext"];
+        };
+        Ask: {
+            /** @enum {string} */
+            action: "request_information";
+            note: string;
+        };
+        /** @description Resolves one verified entitlement. The server rechecks policy prerequisites, exclusive outcomes and cross-source identity. */
+        ApproveRecognition: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "external_recognition";
+            decisionToken: string;
+            rule: components["schemas"]["PolicyRuleRef"];
+            verificationBasis: string;
+            evidenceIds: string[];
+            ruleSelectionBasis: string;
+            note?: string;
+            occurrenceVerification: components["schemas"]["VerifiedOccurrence"];
+            entitlementBasis: string;
+            /** @description Manager-entered only when the historical rule allows explicit points. Function 7 validates the allowed value. */
+            requestedPoints?: number;
+        };
+        ApproveActivity: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            decisionToken: string;
+            verificationBasis: string;
+            evidenceIds: string[];
+            note?: string;
+        };
+        ApproveNonActivity: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            decisionToken: string;
+            evidenceIds: string[];
+            note?: string;
+            recordChange: components["schemas"]["UC22RecordChange"];
+            verificationBasis: string;
+        };
+        RequestResult: {
+            requestId: components["schemas"]["RequestId"];
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            revisionId?: string;
+            /** Format: date-time */
+            recordedAt: string;
+            promptId?: string;
+            decisionId?: string;
+        };
+        MutationReceipt: {
+            replayed: boolean;
+            original: components["schemas"]["RequestResult"];
+            current: components["schemas"]["RequestResult"];
+        };
+        OpenWrite: {
+            /** @enum {boolean} */
+            open: true;
+        };
+        OpenResult: components["schemas"]["OpenedDetail"] | components["schemas"]["OpeningRefreshRequired"] | components["schemas"]["OpeningClosed"];
+        RoutingContext: {
+            requestId: components["schemas"]["RequestId"];
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            assignedManagerId: string | null;
+            eligibleManagers: components["schemas"]["Ref"][];
+        };
+        RoutingWrite: {
+            managerId: string;
+            reason: string;
+        };
+        WindowResult: {
+            replayed: boolean;
+            original: components["schemas"]["Window"];
+            current: components["schemas"]["Window"];
+        };
+        StageResult: {
+            replayed: boolean;
+            original: components["schemas"]["UploadStage"];
+            /** @enum {string} */
+            currentState: "staged" | "consumed" | "expired";
+        };
+        LegacySubject: {
+            /** @enum {string} */
+            source: "legacy";
+            /** @enum {string} */
+            legacyType: "recognition" | "participation_correction" | "score_correction";
+        };
+        RecognitionSubject: {
+            /** @enum {string} */
+            type: "external_recognition";
+            subject: string;
+            categoryCode: string;
+        };
+        ActivityAppealSubject: {
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            activity: components["schemas"]["Ref"];
+            registrationId: string;
+            baseRule?: components["schemas"]["PolicyRuleRef"];
+        };
+        NonActivityAppealSubject: {
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            policySubject: components["schemas"]["PolicySubjectOption"];
+            /** @enum {string} */
+            claim: "missing" | "incorrect" | "revoke";
+        };
+        OrdinaryRejection: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "ordinary_rejection";
+            reason: string;
+        };
+        DuplicateRejection: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "duplicate";
+            reason: string;
+            verificationBasis: string;
+            evidenceIds: string[];
+            relatedResultRef?: string;
+        };
+        AssignedRequestCard: {
+            requestId: components["schemas"]["RequestId"];
+            /** @enum {string|null} */
+            type: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal" | null;
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+            semesterId: string | null;
+            activityId: string | null;
+            /** @description Historical legacy display reference only. */
+            legacyCriterionId: string | null;
+            subjectLabel: string;
+            /** @enum {string} */
+            subjectState: "known" | "unavailable" | "legacy";
+            /** @enum {string} */
+            legacyType?: "recognition" | "participation_correction" | "score_correction";
+            student: components["schemas"]["Ref"];
+            /** @description Strong ETag for this request. Use verbatim as If-Match. */
+            requestEtag: string;
+        };
+        AssignedRequestPage: {
+            items: components["schemas"]["AssignedRequestCard"][];
+            nextCursor: string | null;
+        };
+        ManagerAssignmentEntry: {
+            manager: components["schemas"]["Ref"];
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @enum {string} */
+            basis: "activity" | "current_faculty";
+            scope: components["schemas"]["Ref"];
+            /** @enum {string} */
+            origin: "system" | "administrator";
+            assignedBy?: components["schemas"]["Ref"];
+            endedReason?: string;
+        };
+        ManagerPrompt: {
+            promptId: string;
+            note: string;
+            /** Format: date-time */
+            askedAt: string;
+            reply: string | null;
+            replyRevisionId: string | null;
+            /** @enum {string} */
+            state: "outstanding" | "answered" | "closed_unanswered";
+            askedBy: components["schemas"]["Ref"];
+            repliedBy?: components["schemas"]["Ref"];
+            /** Format: date-time */
+            repliedAt?: string;
+        };
+        ManagerDetail: {
+            request: components["schemas"]["AssignedRequestCard"];
+            description: string;
+            revisions: components["schemas"]["Revision"][];
+            prompts: components["schemas"]["ManagerPrompt"][];
+            decision?: components["schemas"]["Decision"];
+            legacyResponse?: string;
+            blockerCodes: string[];
+            actions: ("edit" | "reply" | "withdraw" | "review" | "ask" | "approve" | "reject")[];
+            subjectDetails: components["schemas"]["LegacySubject"] | components["schemas"]["RecognitionSubject"] | components["schemas"]["ActivityAppealSubject"] | components["schemas"]["NonActivityAppealSubject"];
+            assignmentHistory: components["schemas"]["ManagerAssignmentEntry"][];
+        };
+        OpenSnapshot: {
+            requestId: components["schemas"]["RequestId"];
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+        };
+        OpenReceipt: {
+            replayed: boolean;
+            original: components["schemas"]["OpenSnapshot"];
+            current: components["schemas"]["OpenSnapshot"];
+        };
+        OpenedDetail: {
+            /** @enum {string} */
+            kind: "detail";
+            receipt: components["schemas"]["OpenReceipt"];
+            detail: components["schemas"]["ManagerDetail"];
+        };
+        OpeningRefreshRequired: {
+            /** @enum {string} */
+            kind: "refresh_required";
+            receipt: components["schemas"]["OpenReceipt"];
+        };
+        OpeningClosed: {
+            /** @enum {string} */
+            kind: "closed";
+            receipt: components["schemas"]["OpenReceipt"];
+        };
+        OpenContext: {
+            /** @enum {string} */
+            view: "open";
+            requestVersion: number;
+        };
+        PriorAwardSummary: {
+            resultRef: string;
+            subjectLabel: string;
+            semester: components["schemas"]["Ref"];
+            policyRule?: components["schemas"]["PolicyRuleRef"];
+            /** @enum {string} */
+            sourceKind: "recognition" | "participation" | "uc22_record" | "policy_evidence";
+            /** Format: date-time */
+            recordedAt?: string;
+            entitlementLabel?: string;
+        };
+        DuplicateReviewContext: {
+            priorResults: components["schemas"]["PriorAwardSummary"][];
+            /** @enum {string} */
+            comparators: "available" | "essential_unavailable";
+        };
+        VerifiedOccurrence: {
+            /**
+             * Format: date-time
+             * @description Required for legacy Recognition. Use only a supported actual instant.
+             */
+            occurredAt?: string;
+            verificationBasis: string;
+            /** @description Optional corroborating source reference. */
+            sourceReference?: string;
+        };
+        AlreadyReflectedActivity: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "already_reflected";
+            reason: string;
+            decisionToken: string;
+            verificationBasis: string;
+            relatedResultRef: string;
+            evidenceIds: string[];
+            /** @enum {string} */
+            type: "activity_score_appeal";
+        };
+        AlreadyReflectedNonActivity: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "already_reflected";
+            reason: string;
+            decisionToken: string;
+            relatedResultRef: string;
+            evidenceIds: string[];
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            recordChange: components["schemas"]["UC22RecordChange"];
+            verificationBasis: string;
+        };
+        /** @description Existing Appeal decimal identifier or namespaced managed request identifier. */
+        RequestId: string;
+        /** @description Proposed Requests projection of an owner-approved historical policy rule identity. */
+        PolicyRuleRef: {
+            policyKey: string;
+            ruleKey: string;
+        };
+        /** @description Proposed Requests projection of an owner-approved historical policy rule identity. */
+        NullablePolicyRuleRef: {
+            policyKey: string;
+            ruleKey: string;
+        } | null;
+        HistoricalRuleOption: {
+            rule: components["schemas"]["PolicyRuleRef"];
+            semesterId: string;
+            label: string;
+        };
+        /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
+        PolicySubjectOption: {
+            subjectRef: string;
+            label: string;
+            /** @enum {string} */
+            kind: "occurrence" | "semester_assessment" | "outcome" | "status";
+            rule?: components["schemas"]["PolicyRuleRef"];
+        };
+        EffectiveRecordContext: components["schemas"]["RecordedEffectiveResult"] | components["schemas"]["RevokedEffectiveResult"] | components["schemas"]["UnresolvedEffectiveResult"];
+        /** @description Authorized result and current revision. Numeric zero is explicit. Legacy exact point values may be fractional. */
+        RecordedEffectiveResult: {
+            /** @enum {string} */
+            state: "recorded";
+            ref: string;
+            revision: string;
+            rule?: components["schemas"]["PolicyRuleRef"];
+            effectivePoints?: string;
+            statusValueRef?: string;
+        };
+        RevokedEffectiveResult: {
+            /** @enum {string} */
+            state: "revoked";
+            ref: string;
+            revision: string;
+        };
+        UnresolvedEffectiveResult: {
+            /** @enum {string} */
+            state: "missing" | "unknown" | "unavailable" | "integrity_conflict";
+        };
+        /** @description Intent for the immutable logical subject of the request. The decision token binds the reviewed identity and effective revision. Shared owner interfaces and applicability remain gated. */
+        UC22RecordChange: components["schemas"]["UC22RecordEntry"] | components["schemas"]["UC22RecordRevocation"];
+        UC22RecordEntry: {
+            /** @enum {string} */
+            operation: "record_missing" | "correct";
+            value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"];
+            /** @description Required when resolving a distinct occurrence. Shared identity is validated by the server. */
+            occurrenceBasis?: string;
+        };
+        UC22RecordRevocation: {
+            /** @enum {string} */
+            operation: "revoke";
+        };
+        UC22RuleValue: {
+            /** @enum {string} */
+            kind: "rule";
+            rule: components["schemas"]["PolicyRuleRef"];
+            /** @description Only for owner-supported discrete or reviewed-value rules. Function 7 validates exact allowed values or range. */
+            requestedPoints?: number;
+        };
+        UC22StatusValue: {
+            /** @enum {string} */
+            kind: "status";
+            statusValueRef: string;
+        };
     };
     responses: {
         /** @description VALIDATION_FAILED or UNSUPPORTED_FILE. */
@@ -5154,6 +6042,96 @@ export interface components {
         };
         /** @description If-Match does not match the current version; another administrator changed the resource. Reload and review. */
         PreconditionFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Invalid request or field validation */
+        InvalidRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authentication required */
+        Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Required operation failed */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authoritative source or service unavailable */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authorized evidence unavailable or staging handle expired */
+        EvidenceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Stale precondition or context */
+        StalePrecondition: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description File too large */
+        FileTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Unsupported multipart or request media type */
+        UnsupportedMediaType: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Semantic validation failed */
+        InvalidSemantics: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Required mutation precondition missing */
+        MissingPrecondition: {
             headers: {
                 [name: string]: unknown;
             };
@@ -11395,6 +12373,796 @@ export interface operations {
             404: components["responses"]["Function7Error404"];
             500: components["responses"]["Function7Error500"];
             503: components["responses"]["Function7Error503"];
+        };
+    };
+    getRequestFilingOptions: {
+        parameters: {
+            query: {
+                type: components["schemas"]["RequestType"];
+                semesterId?: string;
+                activityId?: string;
+                categoryCode?: string;
+                /** @description Opaque selection from the scoped historical policy subjects. */
+                policySubjectRef?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get scoped filing options and confirmation context */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["FilingOptions"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    stageRequestEvidence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    draftKey?: string;
+                    requestId?: components["schemas"]["RequestId"];
+                    /** @enum {string} */
+                    operation: "create" | "edit" | "reply";
+                    promptId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stage a private evidence file */
+            201: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["StageResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            413: components["responses"]["FileTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listMyRequests: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                type?: components["schemas"]["RequestType"];
+                status?: components["schemas"]["RequestStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List owned requests */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["RequestPage"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecognitionSubmit"] | components["schemas"]["ActivityAppealSubmit"] | components["schemas"]["NonActivityAppealSubmit"];
+            };
+        };
+        responses: {
+            /** @description Confirm a new student request */
+            201: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Relative receipt location */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getMyRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an owned request and authorized history */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Detail"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviseRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionWrite"];
+            };
+        };
+        responses: {
+            /** @description Save an ordinary revision */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    replyToRequestPrompt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyWrite"];
+            };
+        };
+        responses: {
+            /** @description Reply to an outstanding prompt on the same request */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    withdrawRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalWrite"];
+            };
+        };
+        responses: {
+            /** @description Confirm owner withdrawal */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRequestEvidence: {
+        parameters: {
+            query?: {
+                disposition?: "inline" | "attachment" | "metadata";
+            };
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+                evidenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized private binary preview/download, or authorized metadata when requested */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Safe preview or attachment disposition */
+                    "Content-Disposition"?: string;
+                    /** @description Actual binary length */
+                    "Content-Length"?: string;
+                    /** @description nosniff */
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Evidence"];
+                    };
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            410: components["responses"]["EvidenceUnavailable"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAssignedRequests: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List currently assigned and eligible review cases */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AssignedRequestPage"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    openAssignedRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenWrite"];
+            };
+        };
+        responses: {
+            /** @description Open assigned request detail and begin review when applicable */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["OpenResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAssignedRequestReviewContext: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Use open for the current ETag without starting review. Review is available after opening. */
+                view?: "open" | "review";
+            };
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read authorized review and scoring context */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Strong current request version for If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["OpenContext"] | components["schemas"]["ReviewContext"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    actOnAssignedRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"] | components["schemas"]["ApproveRecognition"] | components["schemas"]["ApproveActivity"] | components["schemas"]["ApproveNonActivity"] | components["schemas"]["OrdinaryRejection"] | components["schemas"]["DuplicateRejection"] | components["schemas"]["AlreadyReflectedActivity"] | components["schemas"]["AlreadyReflectedNonActivity"];
+            };
+        };
+        responses: {
+            /** @description Request information, approve or reject the current assigned request */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAppealWindowOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get authorized faculty and semester options */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["WindowOptions"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getFacultyAppealWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facultyId: string;
+                semesterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get the scoped faculty and semester window */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Window"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    saveFacultyAppealWindow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path: {
+                facultyId: string;
+                semesterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WindowWrite"];
+            };
+        };
+        responses: {
+            /** @description Create or update the scoped window */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["WindowResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRequestAssignmentContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get scoped routing context without request contents */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["RoutingContext"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    assignRequestManually: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingWrite"];
+            };
+        };
+        responses: {
+            /** @description Assign or reassign to a currently eligible Manager */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
 }

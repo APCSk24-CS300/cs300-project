@@ -7,6 +7,8 @@ import type {
 	QueueNotificationInput
 } from '../types/Notification.ts';
 import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
+import type { RequestNoticeAccess } from './RequestNotificationAccess.ts';
+import { isManagedRequestNotice } from '../helper/notificationNotices.ts';
 import {
 	applyPatch,
 	defaultPreferences,
@@ -26,7 +28,12 @@ export class NotificationService {
 	private readonly emailClient?: EmailDeliveryClient;
 	private readonly preferences?: NotificationPreferenceStore;
 
-	constructor(store: NotificationStore, emailClient?: EmailDeliveryClient, preferences?: NotificationPreferenceStore) {
+	constructor(
+		store: NotificationStore,
+		emailClient?: EmailDeliveryClient,
+		preferences?: NotificationPreferenceStore,
+		private readonly requestAccess?: RequestNoticeAccess
+	) {
 		this.store = store;
 		this.emailClient = emailClient;
 		this.preferences = preferences;
@@ -85,15 +92,17 @@ export class NotificationService {
 	async retryEmail(recipientUserId: string, notificationId: string): Promise<NotificationDeliveryView | NotificationError> {
 		const item = await this.store.getOwned(recipientUserId, notificationId);
 		if (!item?.delivery) return { kind: 'not_found' };
+		const managed = isManagedRequestNotice(item.eventKey);
+		if (managed && (!this.canSendRequests() || !await this.requestGrant(notificationId,recipientUserId,'email'))) return { kind:'not_found' };
 		if (item.delivery.status === 'sent') return { kind: 'delivery_sent' };
 		if (item.delivery.status === 'exhausted' || item.delivery.attemptCount >= 3) return { kind: 'delivery_exhausted' };
-		const attempt = await this.store.claimOwnedEmailDelivery(recipientUserId, notificationId);
+		const attempt = await this.store.claimOwnedEmailDelivery(recipientUserId,notificationId,managed);
 		if (!attempt) return { kind: 'delivery_in_progress' };
-		return this.dispatch(attempt);
+		return await this.dispatch(attempt) ?? { kind:'not_found' };
 	}
 
 	async processPendingEmailDeliveries(limit = 100): Promise<number> {
-		const attempts = await this.store.claimPendingEmailDeliveries(limit);
+		const attempts = await this.store.claimPendingEmailDeliveries(limit,this.canSendRequests());
 		await Promise.all(attempts.map(attempt => this.dispatch(attempt)));
 		return attempts.length;
 	}
@@ -104,11 +113,28 @@ export class NotificationService {
 		return this.queueMany(reminders);
 	}
 
-	private async dispatch(attempt: import('../types/Notification.ts').ClaimedNotificationDelivery): Promise<NotificationDeliveryView> {
+	private canSendRequests() {
+		return !!(this.requestAccess && this.store.deferRequestEmailAttempt && this.emailClient &&
+			(this.emailClient.available?.() ?? true));
+	}
+
+	private async requestGrant(id: string, recipient: string, purpose: 'email'|'target') {
+		try { return await this.requestAccess?.(id,recipient,purpose) ?? null; }
+		catch { return null; }
+	}
+
+	private async dispatch(attempt: import('../types/Notification.ts').ClaimedNotificationDelivery): Promise<NotificationDeliveryView | null> {
+		const managed = isManagedRequestNotice(attempt.eventKey);
+		if (managed && (!this.canSendRequests() || !await this.requestGrant(attempt.notificationId,attempt.recipientUserId,'email'))) {
+			await this.store.deferRequestEmailAttempt?.(attempt.notificationId,attempt.claimToken);
+			return null;
+		}
 		const result = this.emailClient
-			? await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message })
+			? await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message,
+				...(managed && { idempotencyKey:'notification-email:'+attempt.notificationId }) })
 			: { sent: false, error: 'External Email Service is not configured' };
-		const delivery = await this.store.finishEmailAttempt(attempt.notificationId, attempt.claimToken, result);
+		const delivery = await this.store.finishEmailAttempt(attempt.notificationId,attempt.claimToken,
+			managed && !result.sent ? { sent:false,error:'External Email Service failed' } : result);
 		if (!delivery) throw new Error('Notification delivery claim expired before it could be completed');
 		return delivery;
 	}
@@ -116,6 +142,10 @@ export class NotificationService {
 	async resolveNotificationTarget(recipientUserId: string, role: 'student' | 'manager', notificationId: string): Promise<{ available: boolean; href: string | null } | NotificationError> {
 		const item = await this.store.getOwned(recipientUserId, notificationId);
 		if (!item) return { kind: 'not_found' };
+		if (isManagedRequestNotice(item.eventKey)) {
+			const target = await this.requestGrant(notificationId,recipientUserId,'target');
+			return { available:!!target,href:target?.href ?? null };
+		}
 		if (!item.targetType || !item.targetId) return { available: false, href: null };
 		if (!await this.store.resolveTarget(recipientUserId, item.targetType, item.targetId)) return { available: false, href: null };
 		if (['activity', 'announcement'].includes(item.targetType)) {

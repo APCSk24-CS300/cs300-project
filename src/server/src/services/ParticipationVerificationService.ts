@@ -11,7 +11,7 @@ import { confirmationReceipt, readConfirmationReplay, readParticipationListVersi
 import { savedParticipationEvidence } from '../repositories/ParticipationReviewRepository.ts';
 import { attendanceAccess, Function7Error } from './Function7Access.ts';
 import { readActivityPolicy, type ActivityPolicySource } from './Function7Policy.ts';
-import { findActivityBaseOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
+import { findActivityBaseOccurrenceConflicts, hasLegacyActivityRecognitionConflict } from './TrainingEvidenceOccurrence.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateSavedParticipation, participationEvidenceKey } from './ParticipationProposal.ts';
 
@@ -50,9 +50,11 @@ export async function readOfficialParticipationReview(db: PoolClient, activityId
 	const knownConflict = awards && (awards.conflicts.length > 0 || awards.claims.some(claim => claim.state === 'quarantined'));
 	const unknownVersion = awardIntegration && latest && !latest.snapshot.confirmation;
 	const canPlan = evaluation.hasProposal && completedAt && policy && storage && !knownConflict && !unknownVersion;
-	const occupied = canPlan && policy.mode === 'required_numeric_base' &&
-		await findActivityBaseOccurrenceConflicts(db, policy, participants.map(row => row.student.studentNumber),
-			latest?.snapshot.participants.map(row => row.student.studentNumber) ?? [], lockPolicy);
+	const students = participants.map(row => row.student.studentNumber);
+	const occupied = canPlan && (policy.mode === 'required_numeric_base'
+		? await findActivityBaseOccurrenceConflicts(db, policy, students,
+			latest?.snapshot.participants.map(row => row.student.studentNumber) ?? [], lockPolicy)
+		: policy.mode === 'legacy_numeric' && await hasLegacyActivityRecognitionConflict(db,activityId,students,lockPolicy));
 	const plan = canPlan && !occupied ? await planParticipationReconciliation(db, activityId, policy, participants, latest?.snapshot.participants ?? []) : null;
 	const issues = knownConflict || unknownVersion || (canPlan && !plan);
 	const blockers = [...evaluation.blockers,

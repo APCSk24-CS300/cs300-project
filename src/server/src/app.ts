@@ -6,6 +6,15 @@ import { AvatarRepository } from './repositories/AvatarRepository.ts';
 // libs
 import express from 'express';
 import bodyParser from 'body-parser';
+import { createRequestFilingRoute } from './routes/RequestFilingRoute.ts';
+import { createStudentRequestRoute } from './routes/StudentRequestRoute.ts';
+import { createRequestEvidenceRoute } from './routes/RequestEvidenceRoute.ts';
+import type { RecognitionFilingService } from './services/RecognitionFilingService.ts';
+import type { StudentRequestReadService } from './services/StudentRequestReadService.ts';
+import type { RequestEvidenceService } from './services/RequestEvidenceService.ts';
+import type { AppealFilingService } from './services/AppealFilingService.ts';
+import type { StudentRequestMutationService } from './services/StudentRequestMutationService.ts';
+import { createRequestStaffRoutes, type RequestStaff } from './routes/RequestStaffRoute.ts';
 import morgan from 'morgan';
 
 // modules
@@ -126,6 +135,7 @@ import { createAttendanceListRoute, createManagerAttendanceRoute } from './route
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
 import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
 import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
+import { readRequestScoringContext } from './services/RequestScoringContext.ts';
 import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
 import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
 import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
@@ -179,6 +189,7 @@ import type { NotificationStore, NotificationPreferenceStore } from './types/Not
 import { NotificationPreferenceRepository } from './repositories/NotificationPreferenceRepository.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
+import type { RequestNoticeAccess } from './services/RequestNotificationAccess.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
@@ -213,6 +224,10 @@ export interface AppOptions {
 	activityDiscoveryStore?: ActivityDiscoveryStore,
 	calendarStore?: CalendarStore,
 	notificationStore?: NotificationStore,
+	requestNoticeAccess?: RequestNoticeAccess,
+	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
+	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
+		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
 	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
@@ -234,8 +249,17 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(new OwnedTrainingPolicyScoreService(DbConnection.pool), adminAccess));
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
+		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
+	// These operations have no runtime providers in normal composition. The local harness injects them explicitly.
+	app.use('/api/v1/requests', createRequestFilingRoute(options.requests?.filing, adminAccess, options.requests?.appeals));
+	app.use('/api/v1/requests', createRequestEvidenceRoute(options.requests?.evidence, adminAccess, !options.requests?.mutations));
+	app.use('/api/v1/requests', createStudentRequestRoute(options.requests?.ownerReads, adminAccess, options.requests?.mutations));
+	const staffRequests = createRequestStaffRoutes(adminAccess, options.requests?.staff);
+	app.use('/api/v1/manager/appeals', staffRequests.review);
+	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
+	app.use('/api/v1/admin/request-assignments', staffRequests.routing);
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 
@@ -319,7 +343,8 @@ export function createApp(options: AppOptions = {}) {
 		new NotificationService(
 			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
 			new ExternalEmailClient(),
-			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool))
+			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
+			options.requestNoticeAccess
 		)
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));

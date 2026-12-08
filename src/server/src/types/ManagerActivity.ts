@@ -29,6 +29,22 @@ export interface Session extends SessionInput {
 	capacity: number | null
 }
 
+/** The section a manager chooses for an activity (spec 010); stored as `proposed`. */
+export interface TrainingSectionInput {
+	policyKey: string,
+	sectionKey: string,
+	reason: string
+}
+
+/** The stored section of an activity (Activity.training_* columns, migration 010). A relationship, never a point award. */
+export interface ActivityTrainingSection {
+	policyKey: string,
+	sectionKey: string,
+	title: string | null,
+	classification: 'proposed' | 'confirmed',
+	reason: string
+}
+
 export interface Eligibility {
 	enrollmentYears: number[],
 	facultyIds: string[]
@@ -52,7 +68,9 @@ export interface ActivityDraft {
 	waitlistEnabled?: boolean,
 	capacity?: number | null,
 	minAttendedSessions?: number | null,
-	sessions?: SessionInput[]
+	sessions?: SessionInput[],
+	/** The proposed training policy section (spec 010); null clears it. */
+	trainingSection?: TrainingSectionInput | null
 }
 
 export interface SemesterRef {
@@ -67,7 +85,7 @@ export interface RuleContext {
 /** The editable fields. Anything else in a request body is refused (the cancellation deadline in particular). */
 export const DRAFT_FIELDS: readonly string[] = [
 	'title', 'description', 'descriptionDoc', 'organizationId', 'categoryId', 'topic', 'semesterId', 'secondSemesterId', 'scoringSemesterId',
-	'eligibility', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'sessions'
+	'eligibility', 'registrationOpensAt', 'registrationClosesAt', 'waitlistEnabled', 'capacity', 'minAttendedSessions', 'sessions', 'trainingSection'
 ];
 
 export interface ActivitySummary {
@@ -122,6 +140,8 @@ export interface Activity {
 	version: number,
 	createdAt: string,
 	updatedAt: string,
+	/** Optional so stores written before spec 010 still type-check; the database store always sets it. */
+	trainingSection?: ActivityTrainingSection | null,
 	notifications?: NotificationOutcome | null
 }
 

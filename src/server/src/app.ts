@@ -56,6 +56,16 @@ import { RegistrationController } from './controllers/RegistrationController.ts'
 // routes
 import AuthRoute from './routes/AuthRoute.ts';
 import { createAIRoute } from './routes/AIRoute.ts';
+import { GeminiEmbeddingClient } from './clients/EmbeddingClient.ts';
+import type { EmbeddingClient } from './clients/EmbeddingClient.ts';
+import { AiKnowledgeRepository } from './repositories/AiKnowledgeRepository.ts';
+import type { KnowledgeStore } from './repositories/AiKnowledgeRepository.ts';
+import { Retriever, RetrieverPolicySearch } from './ai/retrieval/Retriever.ts';
+import { SectionSuggester } from './ai/suggest/SectionSuggester.ts';
+import { TrainingSectionRepository } from './repositories/TrainingSectionRepository.ts';
+import type { TrainingSectionStore } from './repositories/TrainingSectionRepository.ts';
+import { TrainingSectionController } from './controllers/TrainingSectionController.ts';
+import { createManagerTrainingSectionsRoute } from './routes/ManagerTrainingSectionsRoute.ts';
 import { createProfileRoute } from './routes/ProfileRoute.ts';
 import { createSessionV1Route } from './routes/SessionV1Route.ts';
 import { SessionController } from './controllers/SessionController.ts';
@@ -164,6 +174,9 @@ export interface AppOptions {
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	classifier?: InputClassifier,        // input check before the model; production calls the Gemini Decisions API
+	embeddingClient?: EmbeddingClient,   // RAG (spec 010): tests pass a fake; production uses @google/genai
+	knowledgeStore?: KnowledgeStore,     // RAG index; production reads and writes AiKnowledgeChunk as ai_gateway
+	trainingSectionStore?: TrainingSectionStore, // section list of the activity form; production reads PostgreSQL
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
@@ -201,11 +214,21 @@ export function createApp(options: AppOptions = {}) {
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
+	const aiSettings = new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool()));
+	const usageLogger = new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()));
+	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
+	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
+	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
+		apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.embeddingModel
+	});
+	const retriever = new Retriever(knowledgeStore, embeddings);
+	// Tests that pass a fake model get no policy tool unless they pass an embedding client too (as with the classifier).
+	const policySearch = !options.llmClient || options.embeddingClient ? new RetrieverPolicySearch(retriever) : undefined;
 	const gateway = new AIGateway({
 		llm,
-		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
-		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool())),
+		settings: aiSettings,
+		logger: usageLogger,
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
@@ -282,6 +305,11 @@ export function createApp(options: AppOptions = {}) {
 	const managerAttachmentController = new ManagerAttachmentController(activityAttachmentService);
 	const activityPublicController = new ActivityPublicController(new ActivityPublicService(activityPublicStore), activityAttachmentService);
 
+	const trainingSectionController = new TrainingSectionController(
+		options.trainingSectionStore ?? new TrainingSectionRepository(DbConnection.pool),
+		new SectionSuggester({ llm, retriever, store: knowledgeStore, settings: aiSettings, logger: usageLogger })
+	);
+
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
 		new SessionRepository(DbConnection.pool),
@@ -326,6 +354,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/faculties', createManagerFacultiesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/categories', createManagerCategoriesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/semesters', createManagerSemestersRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/training-sections', createManagerTrainingSectionsRoute(trainingSectionController, adminAccess));
 	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerExportRoute(managerExportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerReportsRoute(managerReportController, adminAccess));

@@ -8,6 +8,7 @@
     "dev": "tsx watch src/index.ts",
     "test": "node --test \"tests/**/*.test.ts\"",
     "start": "tsx src/index.ts",
+    "ai:index": "tsx scripts/indexKnowledge.ts",
     "generate-docs": "typedoc"
   },
   "keywords": [],
@@ -26,6 +27,7 @@
     "yaml": "2.9.1"
   },
   "dependencies": {
+    "@google/genai": "3.7.0",
     "@types/pg": "^8.23.1",
     "bcrypt": "^6.0.0",
     "body-parser": "^2.3.0",
@@ -38,6 +40,7 @@
     "morgan": "^1.12.1",
     "pdfkit": "0.21.0",
     "pg": "^8.23.1",
+    "pgvector": "0.3.1",
     "read-excel-file": "9.3.20",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15"

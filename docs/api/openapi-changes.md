@@ -359,3 +359,16 @@ Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` chan
 | Status | `accepted`, applied in 1.9.0 |
 
 `GET /manager/activities` gains two optional boolean query parameters: `manageable` (only rows whose `canManage` is true) and `createdByMe` (only activities the caller created). Both narrow the caller's scope and never widen it. Any value other than `true` or `false` is `400`. No response body changes.
+
+## Version 1.10.0: training policy sections and AI section suggestions (spec 010)
+
+| Field | Value |
+|---|---|
+| Version | 1.9.0 to 1.10.0 |
+| Status | `accepted`, applied in 1.10.0 |
+| Spec | `src/specs/010-rag-section-suggestions/` |
+
+1. `GET /manager/training-sections` (`activity.manage`): the 29 sections of the current training policy with a title and summary, for the section picker of the activity form.
+2. `POST /manager/training-sections/suggestions` (`activity.manage` and `ai.chat.manager_tools`): the AI's top 3 sections for a description that has not been saved yet, each with a reason, a cosine distance and a confidence band. Retrieval-augmented: the model may only choose among sections retrieved from the pgvector index. `429` (`RATE_LIMITED`, `AI_QUOTA_EXCEEDED`) and `503` (`AI_UNAVAILABLE`) carry `retryAfterSeconds` (schema `AiRetryErrorResponse`). Unlike `/ai/chat` (API-GAP-AI-01) these use the `{ success, data }` envelope.
+3. `ManagerActivity.trainingSection` (`ActivityTrainingSection`, nullable) and `trainingSection` in `ManagerActivityInput` and `ManagerActivityPatch` (`ActivityTrainingSectionInput`, nullable). A section chosen by a manager is stored as `proposed` in the existing `Activity.training_policy_key`, `training_section_key`, `section_classification` and `section_classification_reason` columns (migration 010). It never awards points.
+4. New `ErrorResponse.code` values: `RATE_LIMITED`, `AI_QUOTA_EXCEEDED`, `AI_UNAVAILABLE`.

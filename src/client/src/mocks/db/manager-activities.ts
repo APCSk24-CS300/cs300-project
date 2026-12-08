@@ -41,6 +41,8 @@ export interface MockActivity {
   wasPublished: boolean;
   /** The account that created it (`Activity.created_by_user_id`); absent for rows someone else made. */
   createdBy?: string;
+  /** The training policy section (spec 010); absent or null while unclassified. */
+  trainingSection?: { policyKey: string; sectionKey: string; classification: "proposed" | "confirmed"; reason: string } | null;
 }
 
 export interface MockRegistration {

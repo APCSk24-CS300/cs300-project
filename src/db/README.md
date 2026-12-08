@@ -67,6 +67,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
 | `008_permission_model.sql` | tables `RoleAllowedPermission` and `UserPermission`, permission `administrators.manage`, guards, copy of today's grants to every account (spec 008) |
 | `008_semester_quarter_labels.sql` | replaces all activities and their FK-dependent records with 14 adapted policy examples plus six new mock activities; stores start-date quarter codes in the existing lookup field |
+| `012_ai_policy_knowledge.sql` | table `TrainingPolicySectionText` (title, summary, keywords of the 29 policy sections), view `ai_training_section_v`, and `INSERT`/`UPDATE` on `AiKnowledgeChunk` for `ai_gateway` so the server can index the policy for the AI assistant (spec 010). Supabase copy: `supabase/migrations/20261207090000_ai_policy_knowledge.sql`. Re-running `ai_schema.sql` revokes these grants: run `psql -f migrations/012_ai_policy_knowledge.sql` again afterwards |
 
 Two files carry the number 008 (they were written on two branches). `migrate.sh` records each by its full name and applies them in
 name order, so both run. Do not rename either: a database that already recorded the old name would apply it again, and

@@ -28,6 +28,7 @@ const FIELD_LABEL: Record<string, string> = {
   minAttendedSessions: "Minimum sessions attended",
   eligibility: "Eligibility",
   sessions: "Sessions",
+  trainingSection: "Training policy section",
   status: "Status",
   confirmed: "Confirmed participants",
   displaced: "Participants moved",
@@ -58,6 +59,7 @@ export function historyValue(field: string, value: unknown): string {
   if (field === "registrationOpensAt" || field === "registrationClosesAt") return vnDateTime(String(value));
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (field === "sessions" && Array.isArray(value)) return value.length === 0 ? "—" : value.map(sessionText).join("; ");
+  if (field === "trainingSection" && isRow(value)) return `${String(value.sectionKey)} (${String(value.classification)}): ${String(value.reason)}`;
   if (field === "displaced" && Array.isArray(value)) return String(value.length);
   if (field === "eligibility" && isRow(value)) {
     const years = Array.isArray(value.enrollmentYears) && value.enrollmentYears.length > 0 ? value.enrollmentYears.join(", ") : "any";

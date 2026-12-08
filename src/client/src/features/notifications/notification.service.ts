@@ -1,13 +1,7 @@
-import { api, unwrap, unwrapServiceResponse, type ServiceResponseEnvelope } from '@/libs/api-client';
+import { api } from '@/libs/api-client';
 
+import { unwrapNotification, type Envelope } from './notification-envelope';
 import type { NotificationItem, NotificationPage, NotificationDelivery } from './types';
-
-type Envelope<T> = { success: boolean; data: T } | ServiceResponseEnvelope<T>;
-
-/** Live Express responses use payload.data; the documented contract and MSW use data. */
-function unwrapNotification<T>(envelope: Envelope<T>): T {
-	return 'payload' in envelope ? unwrapServiceResponse(envelope) : unwrap(envelope);
-}
 
 export interface NotificationTargetResolution { available: boolean; href: string | null }
 

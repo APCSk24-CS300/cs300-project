@@ -1,11 +1,12 @@
+import { msg } from "@/i18n/message";
 /** System Reports (UC-31): three areas, read-only. Confirmed, waitlisted and cancelled registrations are never summed. */
 
 export type ReportArea = "activities" | "registrations" | "training-scores";
 
 export const REPORT_AREA_LABEL: Record<ReportArea, string> = {
-  activities: "Activity organization",
-  registrations: "Registration trends",
-  "training-scores": "Training-score distribution",
+  activities: msg("adminReports.area.activities"),
+  registrations: msg("adminReports.area.registrations"),
+  "training-scores": msg("adminReports.area.trainingScores"),
 };
 
 /** Filters as the user enters them; empty string means "not set". Dates are YYYY-MM-DD. */
@@ -56,5 +57,5 @@ export function isEmptyReport(report: ReportData): boolean {
 
 /** A date range whose end is before its start is explained before any request is made (UC-31 A2). */
 export function filterError(f: ReportFilters): string | undefined {
-  return f.from && f.to && f.to < f.from ? "The end date must not be before the start date" : undefined;
+  return f.from && f.to && f.to < f.from ? msg("adminReports.view.rangeError") : undefined;
 }

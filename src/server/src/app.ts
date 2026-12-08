@@ -114,6 +114,20 @@ import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
 import type { ActivityPublicStore, ManagerActivityStore, ManagerLookupStore } from './types/ManagerActivity.ts';
+import { AttendanceService } from './services/AttendanceService.ts';
+import { ParticipationReviewService } from './services/ParticipationReviewService.ts';
+import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
+import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
+import { createTrainingEvidenceRoute } from './routes/TrainingEvidenceRoute.ts';
+import { TrainingEvidenceReviewService } from './services/TrainingEvidenceReview.ts';
+import { AttendanceListService } from './services/AttendanceListService.ts';
+import { AttendanceListController } from './controllers/AttendanceListController.ts';
+import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
+import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
+import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
+import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
+import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
+import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
 import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
 import { ManagerActivityService } from './services/ManagerActivityService.ts';
 import { ManagerActivityController } from './controllers/ManagerActivityController.ts';
@@ -161,7 +175,8 @@ import { CalendarExportService } from './services/CalendarExportService.ts';
 import { CalendarController } from './controllers/CalendarController.ts';
 import { createCalendarRoute } from './routes/CalendarRoute.ts';
 import { createRequireStudent } from './middleware/RequireStudent.ts';
-import type { NotificationStore } from './types/Notification.ts';
+import type { NotificationStore, NotificationPreferenceStore } from './types/Notification.ts';
+import { NotificationPreferenceRepository } from './repositories/NotificationPreferenceRepository.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
@@ -198,6 +213,7 @@ export interface AppOptions {
 	activityDiscoveryStore?: ActivityDiscoveryStore,
 	calendarStore?: CalendarStore,
 	notificationStore?: NotificationStore,
+	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -208,9 +224,20 @@ const PROMPT_WINDOW_MS = 60_000;
 /** Builds the Express app without starting it, so tests can start it on any port. */
 export function createApp(options: AppOptions = {}) {
 	const app = express();
+	if (!options.quiet) app.use(morgan('dev'));
+	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
+	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
+	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
+	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
+	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool), adminAccess));
+	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
+	app.use('/api/v1/manager', createAttendanceListRoute(
+		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
+	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(new OwnedTrainingPolicyScoreService(DbConnection.pool), adminAccess));
+	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
-	if (!options.quiet) app.use(morgan('dev'));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
@@ -255,7 +282,6 @@ export function createApp(options: AppOptions = {}) {
         new CalendarExportService()
     );
 
-	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
 	const accountPermissionController = new AccountPermissionController(
@@ -290,7 +316,11 @@ export function createApp(options: AppOptions = {}) {
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
 	const notificationController = new NotificationController(
-		new NotificationService(options.notificationStore ?? new NotificationRepository(DbConnection.pool), new ExternalEmailClient())
+		new NotificationService(
+			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
+			new ExternalEmailClient(),
+			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool))
+		)
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(

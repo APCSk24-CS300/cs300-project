@@ -1,11 +1,19 @@
 import type {
 	NotificationStore,
+	NotificationPreferenceStore,
 	NotificationPage,
 	NotificationView,
 	NotificationDeliveryView,
 	QueueNotificationInput
 } from '../types/Notification.ts';
 import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
+import {
+	applyPatch,
+	defaultPreferences,
+	preferenceTypeOf,
+	validatePatch,
+	type NotificationPreferences
+} from '../helper/notificationPreferences.ts';
 
 export type NotificationError =
 	| { kind: 'not_found' }
@@ -16,10 +24,49 @@ export type NotificationError =
 export class NotificationService {
 	private readonly store: NotificationStore;
 	private readonly emailClient?: EmailDeliveryClient;
+	private readonly preferences?: NotificationPreferenceStore;
 
-	constructor(store: NotificationStore, emailClient?: EmailDeliveryClient) {
+	constructor(store: NotificationStore, emailClient?: EmailDeliveryClient, preferences?: NotificationPreferenceStore) {
 		this.store = store;
 		this.emailClient = emailClient;
+		this.preferences = preferences;
+	}
+
+	async getPreferences(userId: string): Promise<NotificationPreferences> {
+		return this.preferences ? this.preferences.get(userId) : defaultPreferences();
+	}
+
+	async updatePreferences(userId: string, body: unknown): Promise<NotificationPreferences | { kind: 'invalid'; code: string; message: string }> {
+		const checked = validatePatch(body);
+		if (!checked.ok) return { kind: 'invalid', code: checked.code, message: checked.message };
+		if (!this.preferences) return { kind: 'invalid', code: 'INVALID_PREFERENCES', message: 'Preferences cannot be saved right now' };
+		const next = applyPatch(await this.preferences.get(userId), checked.patch);
+		await this.preferences.save(userId, next);
+		return next;
+	}
+
+	/**
+	 * Applies each recipient's preferences: no in-app notification when `inApp` is off (never for the locked
+	 * types), and no email delivery when `email` is off. Types the user cannot configure pass unchanged.
+	 * If preferences cannot be read, everything is delivered: a missed notice is worse than an extra one.
+	 */
+	private async applyPreferences(inputs: QueueNotificationInput[]): Promise<QueueNotificationInput[]> {
+		if (!this.preferences || inputs.length === 0) return inputs;
+		let saved: Map<string, NotificationPreferences>;
+		try {
+			saved = await this.preferences.getMany([...new Set(inputs.map(input => input.recipientUserId))]);
+		} catch (error) {
+			console.error(`[NOTIFICATION] ${new Date().toISOString()} kind=preferences_unavailable`, error);
+			return inputs;
+		}
+		const kept: QueueNotificationInput[] = [];
+		for (const input of inputs) {
+			const type = preferenceTypeOf(input.type);
+			const cells = type ? (saved.get(input.recipientUserId) ?? defaultPreferences()).matrix[type] : null;
+			if (cells && !cells.inApp) continue;
+			kept.push(cells && !cells.email ? { ...input, emailEnabled: false } : input);
+		}
+		return kept;
 	}
 
 	async list(recipientUserId: string, page: number, limit: number, unreadOnly: boolean): Promise<NotificationPage> {
@@ -81,13 +128,14 @@ export class NotificationService {
 	}
 
 	async queue(input: QueueNotificationInput): Promise<boolean> {
-		return this.store.queue(input);
+		const [kept] = await this.applyPreferences([input]);
+		return kept ? this.store.queue(kept) : false;
 	}
 
 	async queueMany(inputs: QueueNotificationInput[]): Promise<number> {
 		const unique = new Map<string, QueueNotificationInput>();
 		for (const input of inputs) unique.set(`${input.recipientUserId}\u0000${input.eventKey}`, input);
-		return this.store.queueMany([...unique.values()]);
+		return this.store.queueMany(await this.applyPreferences([...unique.values()]));
 	}
 
 	async resolveRecipients(input: {

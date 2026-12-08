@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/libs/cn";
 import { ALIGN_CLASS, IMAGE_ALIGN_CLASS, isHttpsUrl, isImageAlign, isTextAlign, isTextColor, TEXT_COLOR_CLASS, type RichDoc, type RichMark, type RichNode } from "@/libs/rich-document";
@@ -24,7 +25,9 @@ type ImageState = { id: string; status: "loading" } | { id: string; status: "rea
  * An inline image. The file is fetched with the bearer token and shown through a blob URL; the URL is revoked when the image unmounts or its id
  * changes (D-074). A missing, deleted or failing image is a visible placeholder, never a broken icon.
  */
-export function RichImage({ attachmentId, alt, align, loadImage, missingImageLabel = "Image removed" }: { attachmentId: string; alt?: string; align?: unknown; loadImage?: ImageLoader; missingImageLabel?: string }) {
+export function RichImage({ attachmentId, alt, align, loadImage, missingImageLabel: missing }: { attachmentId: string; alt?: string; align?: unknown; loadImage?: ImageLoader; missingImageLabel?: string }) {
+  const t = useTranslations("richText");
+  const missingImageLabel = missing ?? t("imageRemoved");
   const place = isImageAlign(align) ? align : "center";
   const [state, setState] = useState<ImageState>({ id: attachmentId, status: "loading" });
   useEffect(() => {
@@ -56,8 +59,8 @@ export function RichImage({ attachmentId, alt, align, loadImage, missingImageLab
     );
   }
   return (
-    <div role="img" aria-label={current.status === "loading" ? "Loading image" : missingImageLabel} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
-      {current.status === "loading" ? "Loading image…" : missingImageLabel}
+    <div role="img" aria-label={current.status === "loading" ? t("imageLoading") : missingImageLabel} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
+      {current.status === "loading" ? t("imageLoadingText") : missingImageLabel}
     </div>
   );
 }

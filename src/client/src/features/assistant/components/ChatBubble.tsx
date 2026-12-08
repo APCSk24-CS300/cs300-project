@@ -1,6 +1,6 @@
+import { useMessages } from "next-intl";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { cn } from "@/libs/cn";
 
 type ChatBubbleProps = {
@@ -16,10 +16,11 @@ type ChatBubbleProps = {
 
 /** One message. User messages sit on the right in the primary colour; the assistant's on the left. */
 export function ChatBubble({ role, children, blocked = false, notSent = false, footer }: ChatBubbleProps) {
+  const content = useMessages().assistant.content;
   const isUser = role === "user";
   return (
     <li className={cn("flex animate-fade-up flex-col gap-1", isUser ? "items-end" : "items-start")}>
-      <span className="sr-only">{isUser ? ASSISTANT_CONTENT.youLabel : ASSISTANT_CONTENT.assistantLabel}:</span>
+      <span className="sr-only">{isUser ? content.youLabel : content.assistantLabel}:</span>
       <div
         className={cn(
           "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[0.9375rem] leading-relaxed sm:max-w-[75%]",
@@ -29,8 +30,8 @@ export function ChatBubble({ role, children, blocked = false, notSent = false, f
       >
         {children}
       </div>
-      {blocked ? <Badge tone="warning" withDot>{ASSISTANT_CONTENT.blockedLabel}</Badge> : null}
-      {notSent ? <Badge tone="neutral" withDot>{ASSISTANT_CONTENT.notSentLabel}</Badge> : null}
+      {blocked ? <Badge tone="warning" withDot>{content.blockedLabel}</Badge> : null}
+      {notSent ? <Badge tone="neutral" withDot>{content.notSentLabel}</Badge> : null}
       {footer}
     </li>
   );

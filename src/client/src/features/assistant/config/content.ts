@@ -1,50 +1,10 @@
+import en from "@/messages/en.json";
 /** Text of the AI Student Assistant (UC-06), kept in one place so it can be translated later (UC-08). */
+/** The English copy; components read the localized catalogue with the same shape (specs/009-i18n). */
 export const ASSISTANT_CONTENT = {
-  title: "AI Student Assistant",
-  description: "Ask about student activities, training points, registrations and university procedures.",
-  newChatLabel: "New chat",
-  logLabel: "Conversation with the AI Student Assistant",
-  emptyTitle: "How can I help you today?",
-  emptyDescription: "Ask a question below, or start with one of these:",
-  suggestions: [
-    "How do I earn training points?",
-    "Which activities can I still register for?",
-    "How do I appeal my training score?",
-  ],
-  inputLabel: "Your question",
-  inputPlaceholder: "Ask about activities, training points or procedures…",
-  sendLabel: "Send",
-  sendingLabel: "Sending",
-  typingLabel: "The assistant is writing an answer",
-  youLabel: "You",
-  assistantLabel: "Assistant",
-  blockedLabel: "Outside what I can help with",
-  notSentLabel: "Not sent",
-  errorTitle: "Your question wasn't answered",
-  retryLabel: "Try again",
-  viewActivityLabel: "View",
-  openActivityLabel: "Open the activity",
-  /** The checklist under an answer: "pick" when the assistant only listed activities, "proposal" when it proposed some. */
-  pickTitle: "Activities you can register for",
-  pickHint: "Tick the ones you want, then register. Nothing is registered until you confirm.",
-  proposalTitle: "Confirm your registrations",
-  proposalHint: "Nothing is registered yet. Untick any you don't want, then confirm.",
-  fullLabel: "Full",
-  closedLabel: "Registration closed",
+  ...en.assistant.content,
+  suggestions: Object.values(en.assistant.content.suggestions),
   overlapLabel: (title: string) => `Overlaps with ${title}`,
   proposalConfirmLabel: (n: number) => (n === 1 ? "Register for 1 activity" : `Register for ${n} activities`),
-  proposalDismissLabel: "Not now",
-  proposalDismissed: "You didn't register for these.",
-  proposalRunning: "Registering…",
-  /** Sent as the student's message after they confirm, with the results attached. */
   proposalFollowUp: (n: number) => `I confirmed ${n === 1 ? "1 registration" : `${n} registrations`}.`,
-  outcomeLabels: {
-    confirmed: "Registered",
-    pending_approval: "Waiting for approval",
-    waitlisted: "On the waiting list",
-    failed: "Not registered",
-  },
-  /** Design 7.1: the line under the input box. */
-  privacyNotice: "Chats stay in this tab until you close it or start a new chat. They aren't saved on our servers, except messages flagged for misuse. Don't share personal information.",
-  accuracyNotice: "Answers may be incomplete. Confirm important details with the Student Affairs Office.",
-} as const;
+};

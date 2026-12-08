@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +25,8 @@ type BodyProps = {
 };
 
 function Body({ set, onClose, onApplied }: BodyProps) {
+  const t = useTranslations("adminUsers.applyDefault");
+  const tm = useMessage();
   const preview = useAsyncResource<DefaultApplicationPreview>(() => adminUsersService.previewDefaultApplication(set.roleId), [set.roleId]);
   const reason = useReason();
   const apply = useAccountMutation();
@@ -53,14 +57,14 @@ function Body({ set, onClose, onApplied }: BodyProps) {
 
   const close = (
     <Button variant="ghost" onClick={onClose} disabled={apply.pending}>
-      Cancel
+      {t("cancel")}
     </Button>
   );
 
   if (preview.status === "loading") {
     return (
       <div className="flex flex-col gap-4">
-        <LoadingState label="Loading affected accounts…" />
+        <LoadingState label={t("loading")} />
         <div className="flex justify-end">{close}</div>
       </div>
     );
@@ -69,11 +73,11 @@ function Body({ set, onClose, onApplied }: BodyProps) {
     return (
       <div className="flex flex-col gap-4">
         <Alert variant="error">
-          {isApiError(preview.error) && preview.error.status === 403 ? toUserMessage(preview.error, "manageAccount") : "The affected accounts could not be loaded."}
+          {isApiError(preview.error) && preview.error.status === 403 ? tm(toUserMessage(preview.error, "manageAccount")) : t("failed")}
         </Alert>
         <div className="flex justify-end gap-3">
           {close}
-          {isApiError(preview.error) && preview.error.status === 403 ? null : <Button onClick={preview.retry}>Retry</Button>}
+          {isApiError(preview.error) && preview.error.status === 403 ? null : <Button onClick={preview.retry}>{t("retry")}</Button>}
         </div>
       </div>
     );
@@ -81,36 +85,36 @@ function Body({ set, onClose, onApplied }: BodyProps) {
   if (accounts.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-[0.9375rem] text-text">No account would change.</p>
+        <p className="text-[0.9375rem] text-text">{t("none")}</p>
         <div className="flex justify-end">{close}</div>
       </div>
     );
   }
   return (
-    <form onSubmit={submit} noValidate aria-label="Apply default to existing accounts" className="flex flex-col gap-4">
-      {changed ? <Alert variant="warning">The list changed. Review it again before applying.</Alert> : null}
+    <form onSubmit={submit} noValidate aria-label={t("formLabel")} className="flex flex-col gap-4">
+      {changed ? <Alert variant="warning">{t("changed")}</Alert> : null}
       <p className="text-[0.9375rem] text-text">
-        {accounts.length} {accounts.length === 1 ? "account" : "accounts"} will change.
+        {t("willChange", { count: accounts.length })}
       </p>
-      <ul className="max-h-56 divide-y divide-divider overflow-y-auto rounded-xl border border-divider" tabIndex={0} aria-label="Accounts that will change">
+      <ul className="max-h-56 divide-y divide-divider overflow-y-auto rounded-xl border border-divider" tabIndex={0} aria-label={t("listLabel")}>
         {accounts.map((a) => (
           <li key={a.userId} className="px-4 py-2.5 text-sm">
             <p className="font-medium text-heading">
-              {a.fullName} <span className="font-normal text-text-muted">{a.email}{a.status === "inactive" ? " (disabled)" : ""}</span>
+              {a.fullName} <span className="font-normal text-text-muted">{a.email}{a.status === "inactive" ? ` ${t("disabled")}` : ""}</span>
             </p>
-            {a.added.length > 0 ? <p className="text-text-muted">Adds: {a.added.join(", ")}</p> : null}
-            {a.removed.length > 0 ? <p className="text-text-muted">Removes: {a.removed.join(", ")}</p> : null}
+            {a.added.length > 0 ? <p className="text-text-muted">{t("adds", { list: a.added.join(", ") })}</p> : null}
+            {a.removed.length > 0 ? <p className="text-text-muted">{t("removes", { list: a.removed.join(", ") })}</p> : null}
           </li>
         ))}
       </ul>
-      <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+      <FormField label={t("reason")} size="comfortable" required error={reason.error}>
         <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
       </FormField>
-      {apply.error && !conflict ? <Alert variant="error">{toUserMessage(apply.error, "manageAccount")}</Alert> : null}
+      {apply.error && !conflict ? <Alert variant="error">{tm(toUserMessage(apply.error, "manageAccount"))}</Alert> : null}
       <div className="flex justify-end gap-3">
         {close}
         <Button type="submit" isLoading={apply.pending}>
-          Apply to {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
+          {t("submit", { count: accounts.length })}
         </Button>
       </div>
     </form>
@@ -119,11 +123,13 @@ function Body({ set, onClose, onApplied }: BodyProps) {
 
 /** "Apply default to existing accounts": the affected accounts are shown first and exactly those change (FR-005). */
 export function ApplyDefaultDialog({ set, open, onClose, onApplied }: BodyProps & { open: boolean }) {
+  const tRoot = useTranslations();
+  const t = useTranslations("adminUsers.applyDefault");
   return (
     <Dialog
       open={open}
-      title={`Apply the ${ROLE_LABEL[set.role]} default`}
-      description="Each listed account gets the saved default of its role. Your own account is never included."
+      title={t("title", { role: tRoot(ROLE_LABEL[set.role]) })}
+      description={t("description")}
       onClose={onClose}
     >
       <Body set={set} onClose={onClose} onApplied={onApplied} />

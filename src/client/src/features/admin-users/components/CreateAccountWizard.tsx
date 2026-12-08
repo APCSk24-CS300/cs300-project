@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +48,7 @@ function newDigits(): Record<RoleCode, string> {
 
 /** UC-29 subset: form → review → confirm → result, with A2/A6/A9/A11 (data-model §3.2). */
 export function CreateAccountWizard() {
+  const t = useTranslations("adminUsers.wizard");
   const router = useRouter();
   const forbidden = useForbidden();
   const faculties = useFaculties();
@@ -59,6 +63,7 @@ export function CreateAccountWizard() {
   // The reviewed permission set, kept per role: choosing another role starts again from its default.
   const [selection, setSelection] = useState<{ role: RoleCode; ids: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const tm = useMessage();
   const [created, setCreated] = useState<CreatedAccount | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -123,7 +128,7 @@ export function CreateAccountWizard() {
         }
         setError(
           isApiError(err) && err.code === "DUPLICATE_VALUE"
-            ? "An account with this email or student number already exists."
+            ? msg("adminUsers.wizard.duplicate")
             : toUserMessage(err, "createAccount"),
         );
         setStep("form");
@@ -146,15 +151,15 @@ export function CreateAccountWizard() {
   };
 
   const steps: { id: Step; label: string }[] = [
-    { id: "form", label: "Details" },
-    { id: "review", label: "Review" },
-    { id: "result", label: "Result" },
+    { id: "form", label: t("details") },
+    { id: "review", label: t("review") },
+    { id: "result", label: t("result") },
   ];
   const activeIndex = steps.findIndex((s) => s.id === step);
 
   return (
-    <div className="max-w-4xl rounded-2xl border border-divider bg-surface p-6 shadow-xs sm:p-8">
-      <ol className="mb-6 flex items-center gap-2 border-b border-divider pb-5 text-sm font-semibold" aria-label="Steps">
+    <div className="rounded-2xl border border-divider bg-surface p-6 shadow-xs sm:p-8">
+      <ol className="mb-6 flex items-center gap-2 border-b border-divider pb-5 text-sm font-semibold" aria-label={t("steps")}>
         {steps.map((s, i) => {
           const isCurrent = step === s.id;
           const isCompleted = i < activeIndex;
@@ -191,7 +196,7 @@ export function CreateAccountWizard() {
         <>
           {error ? (
             <div ref={errorRef} tabIndex={-1} role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger-surface px-4 py-3 text-sm text-danger">
-              {error}
+              {tm(error)}
             </div>
           ) : null}
           <AccountForm form={form} faculties={faculties} onReview={review} onCancel={requestCancel} />
@@ -207,7 +212,7 @@ export function CreateAccountWizard() {
           onOverrideChange={setOverride}
           permissionIds={selection?.role === fields.role ? selection.ids : null}
           onPermissionIdsChange={(ids) => setSelection({ role: fields.role, ids })}
-          error={error}
+          error={tm(error)}
           errorRef={errorRef}
           submitting={pending}
           onBack={() => {
@@ -223,16 +228,17 @@ export function CreateAccountWizard() {
 
       <ConfirmDialog
         open={confirmDiscard}
-        title="Discard this account?"
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
+        title={t("discardQuestion")}
+        confirmLabel={t("discard")}
+        confirmVariant="danger"
+        cancelLabel={t("keep")}
         onConfirm={() => {
           setConfirmDiscard(false);
           leave();
         }}
         onCancel={() => setConfirmDiscard(false)}
       >
-        Nothing has been saved. The information you entered will be lost.
+        {t("discardBody")}
       </ConfirmDialog>
     </div>
   );

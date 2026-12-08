@@ -1,25 +1,27 @@
+import { useTranslations } from "next-intl";
 import type { SectionProps } from "./AppearanceSection";
 import { PlannedList } from "./PlannedItem";
 import { PreferenceChoice } from "./PreferenceChoice";
 import { SettingsSection } from "./SettingsSection";
 
 export function DateTimeSection({ preferences, onChange }: SectionProps) {
+  const t = useTranslations("settings");
   return (
-    <SettingsSection id="date-time" title="Date and time" description="Dates and times are shown in Vietnam time (UTC+7).">
+    <SettingsSection id="date-time" title={t("sections.dateTime")} description={t("dateTime.description")}>
       <PlannedList
         items={[
-          { name: "Date format", detail: "In use: dd/MM/yyyy." },
-          { name: "Time format", detail: "In use: 24-hour." },
+          { name: t("dateTime.dateFormat"), detail: t("dateTime.dateFormatDetail") },
+          { name: t("dateTime.timeFormat"), detail: t("dateTime.timeFormatDetail") },
         ]}
       />
       <PreferenceChoice
         name="weekStart"
-        legend="First day of week"
+        legend="settings.dateTime.weekStart"
         value={preferences.weekStart}
         onChange={onChange}
-        labels={{ monday: { label: "Monday" }, sunday: { label: "Sunday" } }}
+        labels={{ monday: { label: "settings.dateTime.monday" }, sunday: { label: "settings.dateTime.sunday" } }}
       />
-      <p className="-mt-3 text-sm text-text-muted">Kept for calendar views. No screen uses it yet.</p>
+      <p className="-mt-3 text-sm text-text-muted">{t("dateTime.weekStartNote")}</p>
     </SettingsSection>
   );
 }

@@ -52,14 +52,19 @@ describe("CreateAccountWizard (UC-29 subset)", () => {
     await review(user);
     const chat = await screen.findByRole("checkbox", { name: /ai\.chat\)/ });
     await waitFor(() => expect(chat).toBeChecked());
-    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+    expect(screen.getByRole("checkbox", { name: /participation\.read_own/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /score\.read_own/ })).toBeChecked();
     expect(screen.queryByRole("checkbox", { name: /ai\.usage\.read/ })).not.toBeInTheDocument();
     await user.click(chat);
     await user.click(confirmButton());
     expect(await screen.findByText("Account created")).toBeInTheDocument();
     const db = readDb();
     const created = db.users.find((u) => u.email === "an.nguyen@example.invalid")!;
-    expect([...ownCodes(db, created)].sort()).toEqual(["activity.discovery.read", "appeal.submit", "hub.services.read", "registration.create"]);
+    expect([...ownCodes(db, created)].sort()).toEqual([
+      "activity.discovery.read", "appeal.submit", "hub.services.read",
+      "participation.read_own", "registration.create", "score.read_own",
+    ]);
   });
 
   it("without the right to edit permissions the default is shown read-only and still saved", async () => {

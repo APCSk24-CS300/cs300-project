@@ -1,3 +1,4 @@
+import { tEnglish } from "../../../../tests/english";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { UNIVERSITY_LINKS_CONTENT, UniversityLinks } from "@/features/services/components/UniversityLinks";
@@ -16,9 +17,9 @@ function setup(as: string, initialManage = false) {
 describe("UniversityLinks", () => {
   it("is the only navigation item for the hub, for every role", () => {
     for (const items of Object.values(NAVIGATION)) {
-      expect(items.filter((i) => i.href === "/services").map((i) => i.label)).toEqual(["University Links"]);
+      expect(items.filter((i) => i.href === "/services").map((i) => tEnglish(i.label))).toEqual(["University Links"]);
     }
-    expect(NAVIGATION.administrator.some((i) => i.label === "Service Links" || i.href === "/admin/services")).toBe(false);
+    expect(NAVIGATION.administrator.some((i) => tEnglish(i.label) === "Service Links" || i.href === "/admin/services")).toBe(false);
   });
 
   it("students and managers see the links and no management control", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormField } from "@/components/ui/FormField";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -20,6 +22,8 @@ type Props = {
  * every match. Plain nested lists and buttons, so Tab, Enter and Space work without special keys.
  */
 export function OrganizationTree({ organizations, selectedId, onSelect }: Props) {
+  const tm = useMessage();
+  const t = useTranslations("adminOrganizations.tree");
   const [search, setSearch] = useState("");
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const searching = search.trim() !== "";
@@ -43,7 +47,7 @@ export function OrganizationTree({ organizations, selectedId, onSelect }: Props)
               <button
                 type="button"
                 aria-expanded={open}
-                aria-label={`Organizations under ${organization.name}`}
+                aria-label={t("under", { name: organization.name })}
                 onClick={() => toggle(organization.id)}
                 className="flex h-11 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:bg-surface-muted hover:text-heading"
               >
@@ -61,8 +65,8 @@ export function OrganizationTree({ organizations, selectedId, onSelect }: Props)
                 selected ? "border-primary bg-guide-gradient-to font-semibold text-heading" : "border-transparent text-text hover:bg-surface-muted",
               )}
             >
-              <span className="min-w-0 break-words">{organizationLabel(organization)}</span>
-              <Tag className="shrink-0">{organizationTypeLabel(organization.type)}</Tag>
+              <span className="min-w-0 break-words">{tm(organizationLabel(organization))}</span>
+              <Tag className="shrink-0">{tm(organizationTypeLabel(organization.type))}</Tag>
             </button>
           </div>
           {children.length > 0 && open ? <ul className="ml-4 border-l border-divider pl-1">{branch(children)}</ul> : null}
@@ -72,13 +76,13 @@ export function OrganizationTree({ organizations, selectedId, onSelect }: Props)
 
   return (
     <SurfaceCard className="flex flex-col gap-3 p-4">
-      <FormField label="Find an organization" size="comfortable" hideRequirementBadge>
-        <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Type a name" />
+      <FormField label={t("find")} size="comfortable" hideRequirementBadge>
+        <TextInput type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("placeholder")} />
       </FormField>
       {nodes.length === 0 ? (
-        <p role="status" className="py-2 text-sm text-text-muted">No organization matches this name.</p>
+        <p role="status" className="py-2 text-sm text-text-muted">{t("noMatch")}</p>
       ) : (
-        <nav aria-label="Organizations" className="max-h-80 overflow-y-auto overscroll-contain xl:max-h-[32rem]">
+        <nav aria-label={t("label")} className="max-h-80 overflow-y-auto overscroll-contain xl:max-h-[32rem]">
           <ul>{branch(nodes)}</ul>
         </nav>
       )}

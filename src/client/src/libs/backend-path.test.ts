@@ -4,7 +4,7 @@ import { isActivityIdSegment } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
   it("forwards the notification inbox and only supported notification operations", () => {
-    for (const path of ["notifications", "notifications/unread-count", "notifications/101/read", "notifications/101/target", "notifications/101/delivery/retry"]) {
+    for (const path of ["notifications", "notifications/unread-count", "notifications/preferences", "notifications/101/read", "notifications/101/target", "notifications/101/delivery/retry"]) {
       expect(isAllowedBackendPath(path), path).toBe(true);
     }
     for (const path of ["notifications/101", "notifications/101/delete", "notifications/101/read/extra", "notifications/abc/read", "notifications/../read", "notifications/%2F/read", "notifications/101/delivery", "notifications/101/delivery/retry/extra"]) {
@@ -27,11 +27,44 @@ describe("isAllowedBackendPath", () => {
       "manager/activities/ACT001/announcements", "manager/activities/ACT001/announcements/7/notifications/retry",
       "manager/organizations", "manager/faculties", "manager/categories", "manager/semesters", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
       "manager/imports/templates/activities",
+      "training-scores/me/policy-summary", "training-scores/me/policy-contributions",
+      "manager/training-score-evidence/options", "manager/training-score-evidence/records", "manager/training-score-evidence/previews",
+      "manager/training-score-evidence/previews/4f1c2a3b-0000-4000-8000-123456789abc/confirm",
       "manager/reports/activities", "manager/reports/registrations", "manager/reports/training-scores",
       "manager/reports/activities/export", "manager/reports/registrations/export", "manager/reports/training-scores/export",
       "activities/ACT001", "activities/SEED-ACT-COMPLETED",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(true);
+    }
+  });
+
+  it("allows only canonical attendance-preview, roster, and review shapes", () => {
+    const preview = "manager/attendance-previews/4f1c2a3b-0000-4000-8000-123456789abc";
+    expect(isAllowedBackendPath(preview)).toBe(true);
+    expect(isAllowedBackendPath(`${preview}/confirm`)).toBe(true);
+    expect(isAllowedBackendPath(`${preview}/export`)).toBe(false);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/sessions/1/attendance/previews")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/sessions/x/attendance")).toBe(false);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review/verify")).toBe(true);
+    expect(isAllowedBackendPath("manager/activities/F7-ACT/participation-review/admin")).toBe(false);
+    expect(isAllowedBackendPath("manager/non-activity-scores/criteria")).toBe(true);
+    expect(isAllowedBackendPath("participation/me/1")).toBe(true);
+    expect(isAllowedBackendPath("training-scores/me/criteria/1/contributions")).toBe(true);
+  });
+
+  it("allows the revised queue, session, draft, history, proposal and official version paths", () => {
+    const root = "manager/attendance-result";
+    const activity = root + "/activities/F7-ACT";
+    const draft = root + "/previews/4f1c2a3b-0000-4000-8000-123456789abc";
+    for (const path of [root + "/activities", activity, activity + "/history", activity + "/proposal", activity + "/versions",
+      activity + "/versions/1", activity + "/export", activity + "/sessions/1",
+      activity + "/sessions/1/previews", activity + "/sessions/1/delete-list", draft, draft + "/confirm"]) {
+      expect(isAllowedBackendPath(path), path).toBe(true);
+    }
+    for (const path of [activity + "/proposal/confirm", activity + "/versions/0", activity + "/versions/1/confirm", draft + "/history", activity + "/sessions/x",
+      activity + "/history/admin", activity + "/export/1", "manager/activities/F7-ACT/sessions/1/attendance/history"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
     }
   });
 

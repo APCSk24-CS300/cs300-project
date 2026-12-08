@@ -1,4 +1,6 @@
+import { useTranslations } from "next-intl";
 import { useId } from "react";
+import { useMessage } from "@/i18n/useMessage";
 import { cn } from "@/libs/cn";
 
 export interface RadioOption {
@@ -22,6 +24,8 @@ type RadioGroupProps = {
 
 /** Single-choice group (fieldset/legend). Used for the one-role rule (FR-031). */
 export function RadioGroup({ legend, name, options, value, onChange, required = false, requirementNote = true, error, className }: RadioGroupProps) {
+  const t = useTranslations("common");
+  const tm = useMessage();
   const id = useId();
   const errorId = error ? `${id}-error` : undefined;
 
@@ -33,7 +37,7 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
     >
       <legend className="mb-1.5 flex w-full items-baseline justify-between gap-3 text-[0.9375rem] font-semibold text-heading">
         <span>{legend}</span>
-        {requirementNote ? <span className="text-[0.8125rem] font-normal text-text-muted">{required ? "Required" : "Optional"}</span> : null}
+        {requirementNote ? <span className="text-[0.8125rem] font-normal text-text-muted">{required ? t("required") : t("optional")}</span> : null}
       </legend>
       <div className="grid gap-3 sm:grid-cols-3">
         {options.map((option) => {
@@ -67,7 +71,7 @@ export function RadioGroup({ legend, name, options, value, onChange, required = 
       </div>
       {error ? (
         <p id={errorId} className="text-sm text-danger">
-          {error}
+          {tm(error)}
         </p>
       ) : null}
     </fieldset>

@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useRef, useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -24,23 +27,28 @@ import {
 } from "@/features/admin-users/types/admin-imports";
 
 
+function RowStatus({ row }: { row: ImportRow }) {
+  const t = useTranslations("imports.wizard");
+  return (
+    <StatusBadge
+      status={row.status === "valid" ? "approved" : "pending"}
+      label={row.status === "valid" ? (row.action === "none" ? t("noChange") : t("valid")) : t("invalid")}
+    />
+  );
+}
+
 const COLUMNS: Column<ImportRow>[] = [
-  { key: "row", header: "Row", className: "w-20 text-right whitespace-nowrap tabular-nums text-text-muted", cell: (r) => r.rowNumber },
+  { key: "row", header: msg("imports.wizard.row"), className: "w-20 text-right whitespace-nowrap tabular-nums text-text-muted", cell: (r) => r.rowNumber },
   {
     key: "status",
-    header: "Result",
+    header: msg("imports.wizard.result"),
     className: "whitespace-nowrap",
-    cell: (r) => (
-      <StatusBadge
-        status={r.status === "valid" ? "approved" : "pending"}
-        label={r.status === "valid" ? (r.action === "none" ? "No change" : "Valid") : "Invalid"}
-      />
-    ),
+    cell: (r) => <RowStatus row={r} />,
   },
-  { key: "data", header: "Row data", cell: (r) => <span className="break-all text-text-muted">{[r.proposedValues.email, r.proposedValues.fullName, r.proposedValues.role, r.proposedValues.code, r.proposedValues.name].filter(Boolean).join(" · ")}</span> },
+  { key: "data", header: msg("imports.wizard.rowData"), cell: (r) => <span className="break-all text-text-muted">{[r.proposedValues.email, r.proposedValues.fullName, r.proposedValues.role, r.proposedValues.code, r.proposedValues.name].filter(Boolean).join(" · ")}</span> },
   {
     key: "reasons",
-    header: "Reasons",
+    header: msg("imports.wizard.reasons"),
     cell: (r) =>
       r.errors.length === 0 ? (
         "—"
@@ -63,9 +71,11 @@ type Step = { kind: "upload" } | { kind: "review"; session: ImportSession } | { 
  * the valid rows or cancel to change nothing. Created accounts' temporary passwords are shown once, in the result.
  */
 export function ImportWizard({ resources = ["users", "user-role"] }: { resources?: ImportResource[] }) {
+  const t = useTranslations("imports.wizard");
+  const tm = useMessage();
   const [step, setStep] = useState<Step>({ kind: "upload" });
   const [resource, setResource] = useState<ImportResource>(resources[0]);
-  const resourceOptions = resources.map((value) => ({ value, label: IMPORT_RESOURCE_LABEL[value] }));
+  const resourceOptions = resources.map((value) => ({ value, label: tm(IMPORT_RESOURCE_LABEL[value]) }));
   const [fileError, setFileError] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,7 +91,7 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
     setNotice(null);
     const file = fileInput.current?.files?.[0];
     if (!file) {
-      setFileError("Choose a CSV or XLSX file");
+      setFileError(msg("imports.wizard.chooseFile"));
       return;
     }
     setFileError(undefined);
@@ -103,23 +113,23 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
     const done = await mutation.run(() => adminImportsService.cancelImport(id).then(() => true));
     if (done) {
       setStep({ kind: "upload" });
-      setNotice("Import cancelled. Nothing was saved.");
+      setNotice(msg("imports.wizard.cancelled"));
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
-      {notice ? <Alert variant="info">{notice}</Alert> : null}
-      {failure ? <Alert variant="error">{failure}</Alert> : null}
+      {notice ? <Alert variant="info">{tm(notice)}</Alert> : null}
+      {failure ? <Alert variant="error">{tm(failure)}</Alert> : null}
 
       {step.kind === "upload" ? (
         <SurfaceCard className="p-6">
-          <form onSubmit={validate} noValidate aria-label="Upload a file" className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold text-heading">Upload a file</h2>
-            <FormField label="What to import" size="comfortable" required hint={IMPORT_RESOURCE_HELP[resource]}>
+          <form onSubmit={validate} noValidate aria-label={t("upload")} className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-heading">{t("upload")}</h2>
+            <FormField label={t("what")} size="comfortable" required hint={IMPORT_RESOURCE_HELP[resource]}>
               <Select options={resourceOptions} value={resource} onChange={(e) => setResource(e.target.value as ImportResource)} />
             </FormField>
-            <FormField label="File" size="comfortable" required error={fileError} hint="CSV or XLSX, with a header row. Nothing is saved until you confirm.">
+            <FormField label={t("file")} size="comfortable" required error={fileError} hint={t("fileHint")}>
               <input
                 ref={fileInput}
                 type="file"
@@ -129,7 +139,7 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
             </FormField>
             <div>
               <Button type="submit" isLoading={mutation.pending}>
-                Check file
+                {t("check")}
               </Button>
             </div>
           </form>
@@ -139,13 +149,13 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
       {step.kind === "review" ? <Review session={step.session} pending={mutation.pending} onConfirm={() => setConfirming(true)} onCancel={cancel} /> : null}
       <ConfirmDialog
         open={confirming}
-        title="Apply the valid rows?"
-        confirmLabel="Confirm import"
+        title={t("applyQuestion")}
+        confirmLabel={t("confirmImport")}
         onConfirm={confirm}
         onCancel={() => setConfirming(false)}
       >
         {step.kind === "review"
-          ? `${step.session.validRows} valid ${step.session.validRows === 1 ? "row" : "rows"} will be applied together. ${step.session.invalidRows} invalid ${step.session.invalidRows === 1 ? "row is" : "rows are"} skipped.`
+          ? t("applyBody", { valid: step.session.validRows, invalid: step.session.invalidRows })
           : null}
       </ConfirmDialog>
 
@@ -155,54 +165,56 @@ export function ImportWizard({ resources = ["users", "user-role"] }: { resources
 }
 
 function Review({ session, pending, onConfirm, onCancel }: { session: ImportSession; pending: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const t = useTranslations("imports.wizard");
   const applicable = session.rows.filter((r) => r.status === "valid" && r.action !== "none").length;
   return (
     <div className="flex flex-col gap-4">
       <SurfaceCard className="p-6">
-        <h2 className="text-lg font-semibold text-heading">Review: {session.fileName}</h2>
+        <h2 className="text-lg font-semibold text-heading">{t("reviewFile", { file: session.fileName })}</h2>
         <p className="mt-1 text-[0.9375rem] text-text-muted" role="status">
-          {session.totalRows} rows: {session.validRows} valid, {session.invalidRows} invalid. Invalid rows are excluded; nothing is saved yet.
+          {t("summary", { total: String(session.totalRows), valid: String(session.validRows), invalid: String(session.invalidRows) })}
         </p>
         {session.resource === "activity-categories" || session.resource === "score-criteria" || session.impact.affectedRecords > 0 ? (
           <p className="mt-1 text-[0.9375rem] text-text-muted" data-testid="import-impact">
-            Impact: {session.impact.affectedSemesters.length > 0 ? `semesters ${session.impact.affectedSemesters.join(", ")}; ` : ""}
-            {session.impact.affectedRecords} existing {session.impact.affectedRecords === 1 ? "record" : "records"} affected. History is never rewritten.
+            {session.impact.affectedSemesters.length > 0
+              ? t("impactSemesters", { semesters: session.impact.affectedSemesters.join(", "), records: session.impact.affectedRecords })
+              : t("impact", { records: session.impact.affectedRecords })}
           </p>
         ) : null}
       </SurfaceCard>
       <DataTable
-        caption="Import review"
+        caption={t("reviewCaption")}
         columns={COLUMNS}
         rows={session.rows}
         rowKey={(r) => String(r.rowNumber)}
-        empty={<p className="p-4 text-text-muted">The file has no rows.</p>}
+        empty={<p className="p-4 text-text-muted">{t("noRows")}</p>}
       />
       <div className="flex flex-wrap gap-3">
         <Button onClick={onConfirm} isLoading={pending} disabled={applicable === 0}>
-          Confirm {applicable} {applicable === 1 ? "row" : "rows"}
+          {t("confirmRows", { count: applicable })}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
-          Cancel import
+          {t("cancelImport")}
         </Button>
       </div>
-      {applicable === 0 ? <p className="text-sm text-text-muted">No row can be applied. Fix the file and check it again.</p> : null}
+      {applicable === 0 ? <p className="text-sm text-text-muted">{t("none")}</p> : null}
     </div>
   );
 }
 
 function Result({ session, onAnother }: { session: ImportSession; onAnother: () => void }) {
+  const t = useTranslations("imports.wizard");
   const result = session.result;
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="success" title="Import applied">
-        {result ? `${result.created} created, ${result.updated} updated, ${result.skipped} skipped.` : "The import was already applied."}
+      <Alert variant="success" title={t("applied")}>
+        {result ? t("counts", { created: String(result.created), updated: String(result.updated), skipped: String(result.skipped) }) : t("alreadyApplied")}
       </Alert>
       {result && result.credentials.length > 0 ? (
         <SurfaceCard className="p-6">
-          <h2 className="text-lg font-semibold text-heading">Temporary passwords</h2>
+          <h2 className="text-lg font-semibold text-heading">{t("passwords")}</h2>
           <p className="mt-1 text-sm text-text-muted">
-            Give each person their temporary password. They are shown only now and must be changed at first sign-in. If you lose them, issue a new one
-            from the account page.
+            {t("passwordsHelp")}
           </p>
           <ul className="mt-4 flex flex-col gap-4">
             {result.credentials.map((c) => (
@@ -213,11 +225,11 @@ function Result({ session, onAnother }: { session: ImportSession; onAnother: () 
           </ul>
         </SurfaceCard>
       ) : result && result.created > 0 ? (
-        <Alert variant="info">The temporary passwords were shown when the import was applied and are not shown again.</Alert>
+        <Alert variant="info">{t("passwordsGone")}</Alert>
       ) : null}
       <div>
         <Button variant="outline" onClick={onAnother}>
-          Import another file
+          {t("another")}
         </Button>
       </div>
     </div>

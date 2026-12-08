@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -27,8 +30,10 @@ type Problem = { kind: "error" | "warning"; text: string; reasons?: string[]; re
  * shown are the moves the server listed in `allowedTransitions`; a refused publish lists every reason and leaves the draft alone.
  */
 export function LifecycleControls({ activity, version, canManage, onChanged, onReload }: Props) {
+  const t = useTranslations("managerActivities.lifecycle");
   const [pending, setPending] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
+  const tm = useMessage();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const allowed = new Set<string>(activity.allowedTransitions);
@@ -44,8 +49,8 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       onChanged(next);
     } catch (error) {
       if (!isApiError(error)) setProblem({ kind: "error", text: toUserMessage(error, "load") });
-      else if (error.code === "NOT_PUBLISHABLE") setProblem({ kind: "error", text: "This draft cannot be published yet. It stays a draft.", reasons: error.details.map((d) => d.message) });
-      else if (error.code === "PRECONDITION_FAILED") setProblem({ kind: "warning", text: "Someone else changed this activity. Nothing was done.", reload: true });
+      else if (error.code === "NOT_PUBLISHABLE") setProblem({ kind: "error", text: msg("managerActivities.lifecycle.notPublishable"), reasons: error.details.map((d) => d.message) });
+      else if (error.code === "PRECONDITION_FAILED") setProblem({ kind: "warning", text: msg("managerActivities.lifecycle.conflict"), reload: true });
       else if (error.code === "INVALID_TRANSITION") setProblem({ kind: "error", text: error.message });
       else setProblem({ kind: "error", text: error.message || toUserMessage(error, "load") });
     } finally {
@@ -59,28 +64,28 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       <SurfaceCard className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
           <StatusBadge status={activity.status} />
-          <span className="text-sm text-text-muted">{STATUS_LABEL[activity.status]}</span>
+          <span className="text-sm text-text-muted">{tm(STATUS_LABEL[activity.status])}</span>
         </div>
         {canManage ? (
           <div className="flex flex-wrap items-center gap-2.5">
             {allowed.has("published") ? (
-              <Button type="button" size="sm" isLoading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", () => managerActivityService.publish(id, version), "Published. Eligible students can now see it.")}>
-                {pending === "publish" ? "Publishing…" : "Publish"}
+              <Button type="button" size="sm" isLoading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", () => managerActivityService.publish(id, version), msg("managerActivities.lifecycle.published"))}>
+                {pending === "publish" ? t("publishing") : t("publish")}
               </Button>
             ) : null}
             {allowed.has("ongoing") ? (
-              <Button type="button" size="sm" variant="outline" isLoading={pending === "ongoing"} disabled={pending !== null} onClick={() => void run("ongoing", () => managerActivityService.transition(id, "ongoing", version), "Marked as ongoing.")}>
-                {pending === "ongoing" ? "Saving…" : "Mark as ongoing"}
+              <Button type="button" size="sm" variant="outline" isLoading={pending === "ongoing"} disabled={pending !== null} onClick={() => void run("ongoing", () => managerActivityService.transition(id, "ongoing", version), msg("managerActivities.lifecycle.markedOngoing"))}>
+                {pending === "ongoing" ? t("saving") : t("markOngoing")}
               </Button>
             ) : null}
             {allowed.has("completed") ? (
-              <Button type="button" size="sm" variant="outline" isLoading={pending === "completed"} disabled={pending !== null} onClick={() => void run("completed", () => managerActivityService.transition(id, "completed", version), "Marked as completed.")}>
-                {pending === "completed" ? "Saving…" : "Mark as completed"}
+              <Button type="button" size="sm" variant="outline" isLoading={pending === "completed"} disabled={pending !== null} onClick={() => void run("completed", () => managerActivityService.transition(id, "completed", version), msg("managerActivities.lifecycle.markedCompleted"))}>
+                {pending === "completed" ? t("saving") : t("markCompleted")}
               </Button>
             ) : null}
             {allowed.has("cancelled") ? (
               <Button type="button" size="sm" variant="danger" isLoading={pending === "cancelled"} disabled={pending !== null} onClick={() => setConfirmCancel(true)}>
-                Cancel activity
+                {t("cancelActivity")}
               </Button>
             ) : null}
           </div>
@@ -88,15 +93,15 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       </SurfaceCard>
       {done ? (
         <p role="status" className="text-sm font-medium text-success">
-          {done}
+          {tm(done)}
         </p>
       ) : null}
       {problem ? (
         <Alert variant={problem.kind}>
-          <span>{problem.text} </span>
+          <span>{tm(problem.text)} </span>
           {problem.reload ? (
             <button type="button" className="font-semibold underline" onClick={onReload}>
-              Load the latest version
+              {t("loadLatest")}
             </button>
           ) : null}
           {problem.reasons ? (
@@ -110,16 +115,17 @@ export function LifecycleControls({ activity, version, canManage, onChanged, onR
       ) : null}
       <ConfirmDialog
         open={confirmCancel}
-        title="Cancel this activity?"
-        confirmLabel="Cancel activity"
-        cancelLabel="Keep activity"
+        title={t("question")}
+        confirmLabel={t("cancelActivity")}
+        confirmVariant="danger"
+        cancelLabel={t("keep")}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           setConfirmCancel(false);
-          void run("cancelled", () => managerActivityService.transition(id, "cancelled", version), "The activity was cancelled and its participants were told.");
+          void run("cancelled", () => managerActivityService.transition(id, "cancelled", version), msg("managerActivities.lifecycle.cancelled"));
         }}
       >
-        <p>Cancelling cannot be undone. People who registered or follow this activity are notified.</p>
+        <p>{t("warning")}</p>
       </ConfirmDialog>
     </div>
   );

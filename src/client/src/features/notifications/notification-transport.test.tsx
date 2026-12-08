@@ -35,7 +35,7 @@ describe.each(['backend', 'contract'] as const)('notification HTTP transport: %s
       pagination: { ...page.pagination, totalItems: 0 },
     }))));
     render(<NotificationPanel />);
-    expect(await screen.findByText('No notifications')).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
     expect(screen.queryByText('Notifications could not be loaded')).not.toBeInTheDocument();
   });
 

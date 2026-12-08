@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useRef, useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -19,13 +22,23 @@ import type { ManagerImportRow, ManagerImportSession } from "@/features/manager-
 
 type Step = { kind: "upload" } | { kind: "review"; session: ManagerImportSession } | { kind: "result"; session: ManagerImportSession };
 
+function RowStatus({ row }: { row: ManagerImportRow }) {
+  const t = useTranslations("managerActivities.import");
+  return <StatusBadge status={row.status === "valid" ? "approved" : "pending"} label={row.status === "valid" ? t("valid") : t("rejected")} />;
+}
+
+function RowTitle({ row }: { row: ManagerImportRow }) {
+  const t = useTranslations("managerActivities.import");
+  return <span className="break-words text-text-muted">{String(row.proposedValues?.title ?? "") || t("noTitle")}</span>;
+}
+
 const COLUMNS: Column<ManagerImportRow>[] = [
-  { key: "row", header: "Row", className: "w-20 text-right whitespace-nowrap tabular-nums text-text-muted", cell: (r) => r.rowNumber },
-  { key: "result", header: "Result", className: "whitespace-nowrap", cell: (r) => <StatusBadge status={r.status === "valid" ? "approved" : "pending"} label={r.status === "valid" ? "Valid" : "Rejected"} /> },
-  { key: "activity", header: "Activity", cell: (r) => <span className="break-words text-text-muted">{String(r.proposedValues?.title ?? "") || "(no title)"}</span> },
+  { key: "row", header: msg("managerActivities.import.row"), className: "w-20 text-right whitespace-nowrap tabular-nums text-text-muted", cell: (r) => r.rowNumber },
+  { key: "result", header: msg("managerActivities.import.result"), className: "whitespace-nowrap", cell: (r) => <RowStatus row={r} /> },
+  { key: "activity", header: msg("managerActivities.import.activity"), cell: (r) => <RowTitle row={r} /> },
   {
     key: "reasons",
-    header: "Reasons",
+    header: msg("managerActivities.import.reasons"),
     cell: (r) =>
       r.errors.length === 0 ? (
         "—"
@@ -46,9 +59,11 @@ const COLUMNS: Column<ManagerImportRow>[] = [
  * valid rows as drafts together, or cancel to create nothing. Imports never publish. A failed confirm keeps the review so it can be retried.
  */
 export function ActivityImportPage() {
+  const t = useTranslations("managerActivities.import");
   const [step, setStep] = useState<Step>({ kind: "upload" });
   const [pending, setPending] = useState<"upload" | "confirm" | "cancel" | "template" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const tm = useMessage();
   const [fileError, setFileError] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -74,7 +89,7 @@ export function ActivityImportPage() {
   async function upload(event: FormEvent) {
     event.preventDefault();
     const file = fileInput.current?.files?.[0];
-    setFileError(file ? undefined : "Choose a CSV or XLSX file");
+    setFileError(file ? undefined : msg("managerActivities.import.chooseFile"));
     if (!file) return;
     const session = await guard("upload", () => managerImportService.validate(file));
     if (session) setStep({ kind: "review", session });
@@ -92,7 +107,7 @@ export function ActivityImportPage() {
     const done = await guard("cancel", () => managerImportService.cancel(step.session.id).then(() => true));
     if (done) {
       setStep({ kind: "upload" });
-      setMessage("Import cancelled. Nothing was created.");
+      setMessage(msg("managerActivities.import.cancelled"));
     }
   }
 
@@ -103,15 +118,15 @@ export function ActivityImportPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {message ? <Alert variant={step.kind === "upload" && message.startsWith("Import cancelled") ? "info" : "error"}>{message}</Alert> : null}
+      {message ? <Alert variant={step.kind === "upload" && message === msg("managerActivities.import.cancelled") ? "info" : "error"}>{tm(message)}</Alert> : null}
 
       {step.kind === "upload" ? (
         <SurfaceCard className="p-6">
-          <form onSubmit={upload} noValidate aria-label="Upload an activity file" className="flex flex-col gap-4">
+          <form onSubmit={upload} noValidate aria-label={t("upload")} className="flex flex-col gap-4">
             <p className="text-[0.9375rem] leading-relaxed text-text-muted">
-              One row is one activity with one session. Every row is checked with the same rules as a new activity, and you review the result before anything is created. Imported activities are drafts.
+              {t("intro")}
             </p>
-            <FormField label="File (CSV or XLSX)" size="comfortable" required error={fileError} hint="Up to 2 MB and 5,000 rows. List values are separated by semicolons.">
+            <FormField label={t("file")} size="comfortable" required error={fileError} hint={t("fileHint")}>
               <TextInput
                 ref={fileInput}
                 type="file"
@@ -121,13 +136,13 @@ export function ActivityImportPage() {
             </FormField>
             <div className="flex flex-wrap gap-3 pt-1">
               <Button type="submit" isLoading={pending === "upload"} disabled={pending !== null}>
-                {pending === "upload" ? "Checking the file…" : "Check the file"}
+                {pending === "upload" ? t("checking") : t("check")}
               </Button>
               <Button type="button" variant="outline" isLoading={pending === "template"} disabled={pending !== null} onClick={() => void template()}>
-                {pending === "template" ? "Preparing…" : "Download the template"}
+                {pending === "template" ? t("preparing") : t("template")}
               </Button>
               <Button href="/manager/activities" variant="ghost">
-                Back to activities
+                {t("back")}
               </Button>
             </div>
           </form>
@@ -135,35 +150,35 @@ export function ActivityImportPage() {
       ) : null}
 
       {step.kind === "review" ? (
-        <section aria-label="Review" className="flex flex-col gap-4">
+        <section aria-label={t("review")} className="flex flex-col gap-4">
           <SurfaceCard className="p-5">
             <p role="status" className="text-[0.9375rem] font-medium text-heading">
-              {step.session.fileName}: {step.session.totalRows} rows, {step.session.validRows} valid, {step.session.invalidRows} rejected. Rejected rows are not created.
+              {t("summary", { file: step.session.fileName, total: String(step.session.totalRows), valid: String(step.session.validRows), invalid: String(step.session.invalidRows) })}
             </p>
           </SurfaceCard>
-          <DataTable caption="Rows of the file" columns={COLUMNS} rows={step.session.rows} rowKey={(r) => String(r.rowNumber)} empty={<p className="p-4 text-sm">The file has no rows.</p>} />
+          <DataTable caption={t("caption")} columns={COLUMNS} rows={step.session.rows} rowKey={(r) => String(r.rowNumber)} empty={<p className="p-4 text-sm">{t("noRows")}</p>} />
           <div className="flex flex-wrap gap-3">
             <Button type="button" isLoading={pending === "confirm"} disabled={pending !== null || step.session.validRows === 0} onClick={() => setConfirming(true)}>
-              {pending === "confirm" ? "Creating…" : `Create ${step.session.validRows} drafts`}
+              {pending === "confirm" ? t("creating") : t("createDrafts", { count: String(step.session.validRows) })}
             </Button>
             <Button type="button" variant="outline" isLoading={pending === "cancel"} disabled={pending !== null} onClick={() => void cancel()}>
-              Cancel import
+              {t("cancel")}
             </Button>
           </div>
-          <ConfirmDialog open={confirming} title="Create these activities?" confirmLabel="Create drafts" onCancel={() => setConfirming(false)} onConfirm={() => void confirm()}>
-            <p>{step.session.validRows} valid rows become drafts together; the {step.session.invalidRows} rejected rows are not created. You can edit and publish each draft afterwards.</p>
+          <ConfirmDialog open={confirming} title={t("question")} confirmLabel={t("confirm")} onCancel={() => setConfirming(false)} onConfirm={() => void confirm()}>
+            <p>{t("confirmBody", { valid: String(step.session.validRows), invalid: String(step.session.invalidRows) })}</p>
           </ConfirmDialog>
         </section>
       ) : null}
 
       {step.kind === "result" ? (
         <SurfaceCard className="flex flex-col gap-3 p-6">
-          <h2 className="text-lg font-semibold text-heading">Import finished</h2>
+          <h2 className="text-lg font-semibold text-heading">{t("finished")}</h2>
           <p role="status" className="text-sm">
-            {step.session.result?.created ?? 0} drafts were created and {step.session.result?.skipped ?? 0} rows were not.
+            {t("finishedBody", { created: String(step.session.result?.created ?? 0), skipped: String(step.session.result?.skipped ?? 0) })}
           </p>
           <div>
-            <Button href="/manager/activities">Go to Manage Activities</Button>
+            <Button href="/manager/activities">{t("go")}</Button>
           </div>
         </SurfaceCard>
       ) : null}

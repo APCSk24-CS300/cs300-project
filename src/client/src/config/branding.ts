@@ -1,10 +1,11 @@
-/** Who built the site and whose school it is, in one place (specs/008-user-settings, D-032). */
+import en from "@/messages/en.json";
+
+/** Who built the site and whose school it is, in one place (specs/008-user-settings, D-032). The words are in the message catalogues. */
 export const BRANDING = {
-  creditLine: "This website is developed by Group 1",
+  /** English wording, for code outside rendering; screens translate `shell.creditLine`. */
+  creditLine: en.shell.creditLine,
   aboutHref: "/about",
-  aboutLabel: "About Us",
   school: {
-    name: "University of Science, VNU-HCM",
-    logo: { src: "/images/hcmus-logo.svg", alt: "University of Science, VNU-HCM logo", width: 530, height: 436 },
+    logo: { src: "/images/hcmus-logo.svg", alt: en.shell.schoolLogoAlt, width: 530, height: 436 },
   },
 } as const;

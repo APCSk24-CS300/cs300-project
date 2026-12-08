@@ -1,10 +1,13 @@
 import { api, unwrapServiceResponse } from '@/libs/api-client';
-import type { DiscoveryEnvelope,DiscoveryCatalog,DiscoveryFilters,DiscoverySummary } from './types';
-export async function listActivities(filters:DiscoveryFilters,signal?:AbortSignal):Promise<DiscoverySummary[]> {
+import type { DiscoveryEnvelope,DiscoveryCatalog,DiscoveryFilters,DiscoveryPage } from './types';
+/** Activities fetched per request; the server returns one page at a time so the catalog is never loaded whole. */
+export const DISCOVERY_PAGE_SIZE=12;
+export async function listActivities(filters:DiscoveryFilters,signal?:AbortSignal,page=1):Promise<DiscoveryPage> {
  const query=new URLSearchParams();
  for(const [key,value] of Object.entries(filters)) if(value) query.set(key,value);
- const path=`/activities${query.size ? `?${query}` : ''}`;
- return unwrapServiceResponse(await api.get<DiscoveryEnvelope<DiscoveryCatalog>>(path,{signal})).items;
+ query.set('page',String(page));query.set('limit',String(DISCOVERY_PAGE_SIZE));
+ const data=unwrapServiceResponse(await api.get<DiscoveryEnvelope<DiscoveryCatalog>>(`/activities?${query}`,{signal}));
+ return {items:data.items,hasMore:Boolean(data.pagination?.hasMore)};
 }
 export async function setActivityFollow(activityId:string,followed:boolean):Promise<void> {
  const path=`/activities/${encodeURIComponent(activityId)}/follow`;

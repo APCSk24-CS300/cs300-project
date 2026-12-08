@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -18,6 +19,7 @@ import { getToken } from "@/libs/token-store";
  * there is no reason (e.g. no token at bootstrap).
  */
 export function RequireSession({ children }: { children: ReactNode }) {
+  const t = useTranslations("auth.session");
   const router = useRouter();
   const pathname = usePathname();
   const { status, user, bootstrapError, signOutReason, retryBootstrap, signOutLocally } = useAuth();
@@ -60,7 +62,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
     return (
       <main className="mx-auto max-w-xl p-6">
         <ErrorState
-          title="We couldn't restore your session"
+          title={t("restoreFailed")}
           description={toUserMessage(bootstrapError, "load")}
           onRetry={retryBootstrap}
         />
@@ -69,7 +71,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   }
 
   if (!user || access === null || access.type === "redirect") {
-    return <LoadingState variant="page" label="Checking your session…" />;
+    return <LoadingState variant="page" label={t("checking")} />;
   }
 
   return <>{children}</>;

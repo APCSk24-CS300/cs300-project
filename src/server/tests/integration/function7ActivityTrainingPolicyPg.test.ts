@@ -9,11 +9,13 @@ import { function7Http } from '../helpers/function7Http.ts';
 import { pdfSquashed } from '../helpers/pdfText.ts';
 import { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
 import { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
-import { readApprovedActivityBaseConfiguration } from '../../src/repositories/ActivityTrainingPolicyRepository.ts';
+import { readApprovedActivityBaseConfiguration, recordActivityBaseRuleLink } from '../../src/repositories/ActivityTrainingPolicyRepository.ts';
 import { claimActivityAward } from '../../src/repositories/ActivityAwardRepository.ts';
 import { withTransaction } from '../../src/repositories/AdminAudit.ts';
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
+import { lockTrainingPolicyOccurrences } from '../../src/services/TrainingEvidenceOccurrence.ts';
+import { policyOccurrenceKey } from '../../src/services/TrainingPolicyOccurrence.ts';
 import { policyKey, interpretationRevision, distinctEntitlementRevision } from '../../src/services/TrainingPolicyInterpretation.ts';
 
 const read = (path: string) => readFileSync(new URL('../../../'+path,import.meta.url),'utf8');
@@ -247,5 +249,73 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 		assert.equal(adjusted.summary.total,6);
 		assert.equal(adjusted.items[0].rawPoints,'5.00');
 		assert.equal(adjusted.items[0].adjustmentPoints,'1');
+
+		await t.test('024 admits only the matching approved Appeal and reads one independent base award', async () => {
+			const studentId = 'f7-s3';
+			await pool.query(`UPDATE "Registration" SET status='confirmed',confirmed_at=now() WHERE registration_id=3;
+				INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+					SELECT 'f7-s3',permission_id,'f7-manager' FROM "Permission" WHERE code='score.read_own' ON CONFLICT DO NOTHING;
+				INSERT INTO "TrainingAssessmentContext" (student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id)
+					VALUES ('f7-s3',1,'none',false,false,false,'fixture','f7-manager');`);
+			const write = (owner: string, options: { rejectBeforeLink?: boolean; afterLink?: () => void } = {}) => withTransaction(pool, async db => {
+				const activityId = 'F7-ACT';
+				await db.query('SELECT FROM "Activity" WHERE activity_id=$1 FOR UPDATE',[activityId]);
+				await lockTrainingPolicyOccurrences(db,[policyOccurrenceKey(studentId,activityId)]);
+				const config = await readApprovedActivityBaseConfiguration(db,{ activityId,scoringSemesterId:'1' },true);
+				assert(config?.mode === 'required_numeric_base');
+				const { rows:[appeal] } = await db.query(`INSERT INTO "Appeal" (submitted_by_user_id,activity_id,type,issue_type,description,status,
+					reviewed_by_user_id,response,reviewed_at) VALUES ($1,$2,'score_correction','missing_score','Fixture',
+					'approved','f7-manager','Approved',now()) RETURNING appeal_id::text AS id`,[owner,activityId]);
+				const claim = await claimActivityAward(db,{ studentId,activityId },config.legacy,
+					{ origin:'internal_appeal',appealId:appeal.id },async client => {
+						const { rows:[score] } = await client.query(`WITH p AS (
+							INSERT INTO "Participation" (registration_id,verified_by_user_id) VALUES (3,'f7-manager') RETURNING participation_id
+						) INSERT INTO "TrainingScore" (participation_id,policy_version_id,criterion_id,semester_id,
+							base_points,weighted_points,points_awarded,awarded_by_user_id)
+						SELECT participation_id,1,1,1,5,5,5,'f7-manager' FROM p RETURNING score_id::text AS id`);
+						return score.id;
+					});
+				assert(claim.kind === 'claimed');
+				if (options.rejectBeforeLink) {
+					await db.query(`UPDATE "Appeal" SET status='rejected' WHERE appeal_id=$1`,[appeal.id]);
+				}
+				await recordActivityBaseRuleLink(db,claim.scoreId,config);
+				options.afterLink?.();
+			});
+			const before = await state();
+			await assert.rejects(write(studentId),/compatible participation claim/);
+			const compatibility = read('db/migrations/024_function7_internal_appeal_rule_link.sql');
+			await pool.query(compatibility);
+			await pool.query(compatibility);
+			assert.deepEqual(await state(),before);
+			await assert.rejects(write('f7-s2'),/approved internal missing-score appeal/);
+			await assert.rejects(write(studentId,{ rejectBeforeLink:true }),/approved internal missing-score appeal/);
+			await assert.rejects(write(studentId,{ afterLink:() => { throw new Error('fixture failed after link'); } }),/fixture failed after link/);
+			assert.deepEqual(await state(),before);
+			assert.equal((await pool.query('SELECT FROM "Appeal"')).rowCount,0);
+			await write(studentId);
+			assert.notEqual((await draft(studentId)).items[0].disposition,'ready');
+			const result = await owned.read(studentId,'1');
+			assert.equal(result.summary.total,5);
+			assert.deepEqual(result.items.map(item => item.source),['approved_appeal']);
+			await pool.query(`UPDATE "Participation" SET invalidated_at=now() WHERE registration_id=3`);
+			assert.equal((await owned.read(studentId,'1')).summary.total,5);
+		});
+
+		await t.test('approved source reader shares the owned read snapshot', async () => {
+			const reader = new OwnedTrainingPolicyScoreService(pool,async (db,studentId,semesterId) => {
+				assert.deepEqual([studentId,semesterId],['f7-s1','1']);
+				const points = async () => (await db.query('SELECT points_awarded FROM "TrainingScore" WHERE score_id=$1',[scoreId])).rows[0].points_awarded;
+				assert.equal(await points(),'6.00');
+				await pool.query('UPDATE "TrainingScore" SET points_awarded=7 WHERE score_id=$1',[scoreId]);
+				assert.equal(await points(),'6.00');
+				return { effects:[],orientation:'not_applicable' };
+			});
+			try {
+				assert.equal((await reader.read('f7-s1','1')).summary.total,6);
+			} finally {
+				await pool.query('UPDATE "TrainingScore" SET points_awarded=6 WHERE score_id=$1',[scoreId]);
+			}
+		});
 	});
 }

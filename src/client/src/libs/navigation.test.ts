@@ -19,7 +19,7 @@ describe("navigation", () => {
   it("lists exactly the FR-024 items, with only built pages available", () => {
     expect(NAVIGATION.student.map((i) => i.label)).toEqual([
       "Dashboard", "Activities", "DRS Management", "My Registrations",
-      "Participation History", "Notifications", "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
+      "Participation History", "My Requests", "Notifications", "Calendar", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
     expect(NAVIGATION.manager.map((i) => i.label)).toEqual([
       "Dashboard", "Activity Management", "Registration Management",
@@ -27,7 +27,7 @@ describe("navigation", () => {
       "Attendance and Results", "Appeals", "Activity Reports", "University Links", "Profile", "Settings",
     ]);
     expect(NAVIGATION.administrator.map((i) => i.label)).toEqual([
-      "Dashboard", "User Management", "Organization Managers", "Activity Categories",
+      "Dashboard", "User Management", "Request Assignment", "Organization Managers", "Activity Categories",
       "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
@@ -36,9 +36,9 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
+        "/admin/dashboard", "/admin/users", "/admin/request-assignments", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports", "/manager/appeals",
         "/manager/dashboard", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
-        "/student/assistant", "/student/activities", "/student/registrations", "/student/participation-history",
+        "/student/assistant", "/student/activities", "/student/registrations", "/student/participation-history", "/student/requests",
         "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",
         "/profile", "/profile", "/profile",

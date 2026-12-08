@@ -75,7 +75,12 @@ export async function activityAwardIssues(db: PoolClient, scope: ActivityScope, 
 			JOIN "ActivityScoreAwardClaim" c USING (activity_id,score_id)
 			JOIN "Participation" p USING (participation_id) JOIN "Registration" r USING (registration_id)
 			WHERE m.activity_id=$1 AND m.semester_id=$2 AND c.student_id=$3 AND c.state='claimed'
-				AND c.origin='participation' AND r.user_id=$3 AND r.status='confirmed' AND p.invalidated_at IS NULL
+				AND r.user_id=$3 AND ((c.origin='participation' AND r.status='confirmed' AND p.invalidated_at IS NULL)
+					OR (c.origin='internal_appeal' AND EXISTS (
+						SELECT FROM "Appeal" ap WHERE ap.appeal_id=c.appeal_id AND ap.status='approved'
+							AND ap.activity_id=c.activity_id AND ap.submitted_by_user_id=c.student_id
+							AND ap.type='score_correction' AND ap.issue_type='missing_score'
+					)))
 				AND m.policy_key=$4 AND m.interpretation_revision=$5 AND t.base_points=c.fixed_points
 				AND t.weighted_points=t.base_points AND (t.policy_version_id,t.criterion_id,t.semester_id) =
 					(c.policy_version_id,c.criterion_id,c.semester_id)

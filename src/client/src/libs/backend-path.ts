@@ -93,6 +93,33 @@ const REGISTRATION_SHAPES = [
 ];
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
+const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
+
+export function isRequestApiPath(path: string) {
+  return /^(requests|manager\/(appeals|appeal-windows)|admin\/request-assignments)(\/|$)/.test(path);
+}
+
+export function requestForwardMethods(path: string): readonly string[] {
+  if (path === "requests") return ["GET", "POST"];
+  if (path === "requests/filing-options") return ["GET"];
+  if (path === "requests/evidence-uploads") return ["POST"];
+  if (path === "manager/appeals" || path === "manager/appeal-windows") return ["GET"];
+  if (/^manager\/appeal-windows\/[A-Za-z0-9_-]{1,64}\/[1-9][0-9]{0,9}$/.test(path)) return ["GET","PUT"];
+  const staff = /^(manager\/appeals|admin\/request-assignments)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (staff && REQUEST_ID.test(staff[2])) {
+    if (staff[1] === "admin/request-assignments") return staff[3] ? [] : ["GET","PUT"];
+    if (staff[3] === "review-context") return ["GET"];
+    if (staff[3] === "open" || staff[3] === "actions") return ["POST"];
+    return [];
+  }
+  const [area, requestId, resource, evidenceId, ...extra] = path.split("/");
+  if (area !== "requests" || !REQUEST_ID.test(requestId ?? "")) return [];
+  if (evidenceId === undefined && ["revisions","replies","withdrawal"].includes(resource ?? "")) return ["POST"];
+  return resource === undefined || (resource === "evidence" && REQUEST_EVIDENCE_ID.test(evidenceId ?? "") && !extra.length)
+    ? ["GET"] : [];
+}
+
 function matchesShape(segments: string[], shape: string[]): boolean {
   return segments.length === shape.length && shape.every((part, i) => (part === "*" ? ID_SEGMENT.test(segments[i]!) : segments[i] === part));
 }
@@ -102,6 +129,7 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments.some((s) => s === "" || s === "." || s === ".." || s.toLowerCase().includes("%2e%2e"))) {
     return false;
   }
+  if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
   if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;

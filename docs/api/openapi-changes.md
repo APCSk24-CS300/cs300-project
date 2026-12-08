@@ -4,7 +4,13 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.11.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.12.0). Published planned operations require implementation before callers enable them.
+
+## 1.12.0 - Function 10 Requests contract
+
+Adds 18 planned Requests operations for UC-25, UC-26, UC-27, UC-28 and UC-33. They cover Student filing, private multipart evidence staging and protected binary retrieval, owner lifecycle and exact retry, assigned Manager review, scoped faculty appeal windows and separately authorized Administrator routing. Existing decimal Appeal IDs and namespaced managed IDs use the same request paths. The existing bearer scheme, error envelope and shared 403, 404 and 409 responses are reused. The 160 existing operations retain their wire contracts.
+
+Unresolved authority and source dependencies return scoped errors or explicit unavailable context. Recognition, internal base-award Appeal approval, shared UC-22 changes and unified scoring reads remain gated on their owners and integrated evidence. This revision defines the wire contract. Server operations must be implemented before real client wiring.
 
 ## 1.11.0 - Function 7 policy scoring rebaseline
 

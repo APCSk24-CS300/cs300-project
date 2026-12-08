@@ -48,6 +48,15 @@ function conflict(message: string): never {
 	throw new Function7Error(409, 'EVIDENCE_CONFLICT', message);
 }
 
+function confirmationRowIds(command: ConfirmEvidenceReview) {
+	const rowIds = [...new Set(command.rowIds)].sort();
+	if (!command.confirmationKey.trim() || command.confirmationKey.length > 200 ||
+		!Number.isInteger(command.revision) || command.revision < 1 || !rowIds.length || rowIds.length !== command.rowIds.length) {
+		return invalid('A reviewed selection, revision and confirmation key are required');
+	}
+	return rowIds;
+}
+
 function identity(row: EvidenceReviewRow) {
 	return JSON.stringify([row.studentId, row.group, row.occurrenceRef ?? null]);
 }
@@ -122,13 +131,18 @@ export class TrainingEvidenceLifecycle {
 	/** Save eligible normalized rows from the internal review adapter. Parsing and repair are upstream. */
 	async createReview(actor: string, scope: EvidenceScope, rows: readonly EvidenceReviewRow[]) {
 		if (!rows.length || rows.length > 5000) return invalid('An evidence review requires between 1 and 5000 rows');
-		return withTransaction(this.pool, async db => {
-			const fence = await this.authorize(db, actor, scope, rows);
-			const policy = await this.policy(db, scope.semesterId);
-			const reviewed = groupRows(rows.map(row => prepare(policy, row, scope)));
-			const reviewId = await this.insertPreview(db, actor, scope, policy, fence, reviewed);
-			return { reviewId, revision: 1, rows: reviewed };
-		});
+		return withTransaction(this.pool, db => this.createReviewInTransaction(db, actor, scope, rows));
+	}
+
+	/** Stage the required review provenance on the same transaction as confirmation. */
+	async createReviewInTransaction(db: PoolClient, actor: string, scope: EvidenceScope, rows: readonly EvidenceReviewRow[]) {
+		if (!rows.length || rows.length > 5000) return invalid('An evidence review requires between 1 and 5000 rows');
+		const fence = await this.authorize(db, actor, scope, rows);
+		const policy = await this.policy(db, scope.semesterId);
+		await this.requireWriteTransaction(db);
+		const reviewed = groupRows(rows.map(row => prepare(policy, row, scope)));
+		const reviewId = await this.insertPreview(db, actor, scope, policy, fence, reviewed);
+		return { reviewId, revision: 1, rows: reviewed };
 	}
 
 	/** Stores repairable inputs and the eligible normalized selection in the same review row. */
@@ -184,61 +198,65 @@ export class TrainingEvidenceLifecycle {
 	}
 
 	async confirm(actor: string, command: ConfirmEvidenceReview): Promise<EvidenceReceipt> {
-		const rowIds = [...new Set(command.rowIds)].sort();
-		if (!command.confirmationKey.trim() || command.confirmationKey.length > 200 ||
-			!Number.isInteger(command.revision) || command.revision < 1 || !rowIds.length || rowIds.length !== command.rowIds.length) {
-			return invalid('A reviewed selection, revision and confirmation key are required');
-		}
+		const rowIds = confirmationRowIds(command);
+		return withTransaction(this.pool, db => this.confirmSelection(db, actor, command, rowIds));
+	}
+
+	/** Confirm a stored review on the caller's READ COMMITTED transaction. The caller owns rollback. */
+	async confirmInTransaction(db: PoolClient, actor: string, command: ConfirmEvidenceReview): Promise<EvidenceReceipt> {
+		return this.confirmSelection(db, actor, command, confirmationRowIds(command));
+	}
+
+	private async confirmSelection(db: PoolClient, actor: string, command: ConfirmEvidenceReview, rowIds: readonly string[]): Promise<EvidenceReceipt> {
 		const fingerprint = createHash('sha256').update(JSON.stringify(
 			[command.reviewId, command.revision, rowIds, command.acknowledgeChanges === true])).digest('hex');
-		return withTransaction(this.pool, async db => {
-			await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-				[JSON.stringify(['training-evidence-receipt', actor, command.confirmationKey])]);
-			const review = await lockTrainingEvidenceReview(db, actor, command.reviewId);
-			if (!review) return missing();
-			const requested = new Set(rowIds);
-			const selected = review.rows.filter(item => requested.has(item.row.rowId));
-			if (selected.length !== rowIds.length) return invalid('The selection includes an unknown review row');
-			const fence = await this.authorize(db, actor, review.scope, review.scope.kind === 'activity' ? [] : selected.map(item => item.row));
-			const { rows: [replay] } = await db.query<{ fingerprint: string; receipt: EvidenceReceipt }>(`
-				SELECT request_fingerprint AS fingerprint, receipt FROM "TrainingEvidenceReview"
-				WHERE actor_user_id = $1 AND confirmation_key = $2
-			`, [actor, command.confirmationKey]);
-			if (replay) {
-				if (replay.fingerprint !== fingerprint) return conflict('The confirmation key belongs to another request');
-				return replay.receipt;
-			}
-			if (review.revision !== command.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
-			if (review.receipt || review.expired || review.cancelled || fence !== review.fence) {
-				return conflict('Re-review the evidence against its current revision and authority');
-			}
-			if (selected.some(item => item.row.operation !== 'confirm') && command.acknowledgeChanges !== true) {
-				return invalid('Acknowledge the reviewed corrections or revocations');
-			}
-			if (!this.dependencies.insertRuleEvidence) {
-				throw new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'The approved evidence write boundary is unavailable');
-			}
-			const policy = await this.policy(db, review.scope.semesterId);
-			if (policy.policyKey !== review.policyKey || policy.revision !== review.interpretationRevision) {
-				return conflict('The historical policy differs from the reviewed binding');
-			}
-			const receipt: EvidenceReceipt = { reviewId: review.reviewId, rows: [] };
-			const prepared = selected.map(item => prepare(policy, item.row, review.scope))
-				.sort((a, b) => identity(a.row) < identity(b.row) ? -1 : identity(a.row) > identity(b.row) ? 1 : 0);
-			if ((await findEvidenceOccurrenceConflicts(db, policy, review.scope, prepared.map(item => item.row), true)).size) {
-				return conflict('An occurrence conflicts with existing or selected evidence. Re-review the entitlement');
-			}
-			if (review.scope.kind === 'activity') {
-				const issues = await this.dependencies.validateActivity?.(db,review.scope,prepared.map(item => item.row));
-				if (!issues || issues.size) return conflict(issues?.values().next().value ?? 'Activity eligibility is unavailable');
-			}
-			for (const item of prepared) {
-				receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
-			}
-			await db.query(`UPDATE "TrainingEvidenceReview" SET confirmation_key=$2, request_fingerprint=$3, receipt=$4
-				WHERE review_id=$1`, [review.reviewId, command.confirmationKey, fingerprint, JSON.stringify(receipt)]);
-			return receipt;
-		});
+		await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+			[JSON.stringify(['training-evidence-receipt', actor, command.confirmationKey])]);
+		const review = await lockTrainingEvidenceReview(db, actor, command.reviewId);
+		if (!review) return missing();
+		await this.requireWriteTransaction(db);
+		const requested = new Set(rowIds);
+		const selected = review.rows.filter(item => requested.has(item.row.rowId));
+		if (selected.length !== rowIds.length) return invalid('The selection includes an unknown review row');
+		const fence = await this.authorize(db, actor, review.scope, review.scope.kind === 'activity' ? [] : selected.map(item => item.row));
+		const { rows: [replay] } = await db.query<{ fingerprint: string; receipt: EvidenceReceipt }>(`
+			SELECT request_fingerprint AS fingerprint, receipt FROM "TrainingEvidenceReview"
+			WHERE actor_user_id = $1 AND confirmation_key = $2
+		`, [actor, command.confirmationKey]);
+		if (replay) {
+			if (replay.fingerprint !== fingerprint) return conflict('The confirmation key belongs to another request');
+			return replay.receipt;
+		}
+		if (review.revision !== command.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
+		if (review.receipt || review.expired || review.cancelled || fence !== review.fence) {
+			return conflict('Re-review the evidence against its current revision and authority');
+		}
+		if (selected.some(item => item.row.operation !== 'confirm') && command.acknowledgeChanges !== true) {
+			return invalid('Acknowledge the reviewed corrections or revocations');
+		}
+		if (!this.dependencies.insertRuleEvidence) {
+			throw new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'The approved evidence write boundary is unavailable');
+		}
+		const policy = await this.policy(db, review.scope.semesterId);
+		if (policy.policyKey !== review.policyKey || policy.revision !== review.interpretationRevision) {
+			return conflict('The historical policy differs from the reviewed binding');
+		}
+		const receipt: EvidenceReceipt = { reviewId: review.reviewId, rows: [] };
+		const prepared = selected.map(item => prepare(policy, item.row, review.scope))
+			.sort((a, b) => identity(a.row) < identity(b.row) ? -1 : identity(a.row) > identity(b.row) ? 1 : 0);
+		if ((await findEvidenceOccurrenceConflicts(db, policy, review.scope, prepared.map(item => item.row), true)).size) {
+			return conflict('An occurrence conflicts with existing or selected evidence. Re-review the entitlement');
+		}
+		if (review.scope.kind === 'activity') {
+			const issues = await this.dependencies.validateActivity?.(db,review.scope,prepared.map(item => item.row));
+			if (!issues || issues.size) return conflict(issues?.values().next().value ?? 'Activity eligibility is unavailable');
+		}
+		for (const item of prepared) {
+			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
+		}
+		await db.query(`UPDATE "TrainingEvidenceReview" SET confirmation_key=$2, request_fingerprint=$3, receipt=$4
+			WHERE review_id=$1`, [review.reviewId, command.confirmationKey, fingerprint, JSON.stringify(receipt)]);
+		return receipt;
 	}
 
 	private async authorize(db: PoolClient, actor: string, scope: EvidenceScope, rows: readonly EvidenceReviewRow[]) {
@@ -266,6 +284,14 @@ export class TrainingEvidenceLifecycle {
 			throw new Function7Error(503, 'SCORING_CONFIGURATION_REQUIRED', 'The approved historical policy is unavailable');
 		}
 		return result.policy;
+	}
+
+	private async requireWriteTransaction(db: PoolClient) {
+		// The preceding row lock retains its XID only inside an open transaction.
+		const { rows: [transaction] } = await db.query<{ ready: boolean }>(`
+			SELECT pg_current_xact_id_if_assigned() IS NOT NULL
+				AND current_setting('transaction_isolation') = 'read committed' AS ready`);
+		if (!transaction.ready) throw new Error('Evidence confirmation requires an active READ COMMITTED transaction');
 	}
 
 	private async apply(db: PoolClient, actor: string, scope: EvidenceScope, policy: PolicyInterpretation, reviewId: string,

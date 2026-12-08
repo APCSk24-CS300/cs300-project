@@ -26,13 +26,25 @@ export interface ApprovedPolicyEffect {
 
 export interface ApprovedPolicySources {
 	effects: readonly ApprovedPolicyEffect[];
+	/** Attribution of a native UC-22 revision. The current record remains its only scoring input. */
+	evidenceProvenance?: readonly { recordId: string; revision: number }[];
+	heldNative?: {
+		scoreIds: readonly string[];
+		evidence: readonly { recordId: string; revision: number }[];
+	};
+	findings?: readonly { status: 'unavailable' | 'integrity_exception'; reason: string }[];
 	/** Supplied only when the owner can establish applicability or a required assessment. */
 	orientation?: Orientation;
 	requiredGroups?: readonly string[];
 }
 
 /** H and Function 10 supply approved mappings/effects on the same owned read transaction. */
-export type ApprovedPolicySourceReader = (db: PoolClient, studentId: string, semesterId: string) => Promise<ApprovedPolicySources>;
+export type ApprovedPolicySourceReader = (db: PoolClient, studentId: string, semesterId: string, snapshot: {
+	binding: OwnedTrainingPolicySnapshot['binding'];
+	evidence: readonly CurrentTrainingEvidence[];
+	awards: readonly LegacyAward[];
+	mappedActivityAwards: readonly ApprovedPolicyEffect[];
+}) => Promise<ApprovedPolicySources>;
 
 export interface LegacyAward {
 	id: string;
@@ -138,7 +150,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 	} else unavailable.push('award_reader_unavailable');
 	const mapped = binding.kind === 'resolved' && can('ActivityTrainingPolicy','TrainingScoreRuleLink','ActivityScoreAwardClaim')
 		? await readMappedActivityAwards(db,studentId,semesterId,binding.policy,awards) : [];
-	const owner = approvedReader ? await approvedReader(db,studentId,semesterId) : { effects:[] };
+	const owner = approvedReader ? await approvedReader(db,studentId,semesterId,{ binding,evidence,awards,mappedActivityAwards:mapped }) : { effects:[] };
 	const { rows: [context] } = can('TrainingAssessmentContext') ? await db.query<ClassificationContext>(`
 		SELECT discipline,disability,suspended,expelled FROM "TrainingAssessmentContext"
 		WHERE student_user_id=$1 AND semester_id=$2 AND isfinite(verified_at)
@@ -155,16 +167,20 @@ async function readMappedActivityAwards(db: PoolClient, studentId: string, semes
 	if (!awards.length) return [];
 	const { rows } = await db.query<{
 		scoreId: string; activityId: string; semesterId: string; policyKey: string; revision: string;
-		ruleKey: string; approvalRef: string; evidenceId: string | null;
+		ruleKey: string; approvalRef: string; evidenceId: string | null; origin: 'participation' | 'internal_appeal';
 	}>(`
 		SELECT m.score_id::text AS "scoreId",m.activity_id AS "activityId",m.semester_id::text AS "semesterId",
 			m.policy_key AS "policyKey",m.interpretation_revision AS revision,m.rule_key AS "ruleKey",
-			b.approval_ref AS "approvalRef",m.evidence_id::text AS "evidenceId"
+			b.approval_ref AS "approvalRef",m.evidence_id::text AS "evidenceId",c.origin
 		FROM "TrainingScoreRuleLink" m JOIN "ActivityTrainingPolicy" b USING (activity_id,semester_id,policy_key,interpretation_revision)
 		JOIN "ActivityScoreAwardClaim" c USING (activity_id,score_id)
 		JOIN "TrainingScore" t USING (score_id)
 		WHERE m.score_id=ANY($1::bigint[]) AND c.student_id=$2 AND m.semester_id=$3
-			AND c.state='claimed' AND c.origin='participation'
+			AND c.state='claimed' AND (c.origin='participation' OR (c.origin='internal_appeal' AND EXISTS (
+				SELECT FROM "Appeal" ap WHERE ap.appeal_id=c.appeal_id AND ap.status='approved'
+					AND ap.activity_id=c.activity_id AND ap.submitted_by_user_id=c.student_id
+					AND ap.type='score_correction' AND ap.issue_type='missing_score'
+			)))
 			AND b.published_at <= t.awarded_at AND c.approval_ref=b.approval_ref AND b.base_rule_key=m.rule_key
 			AND (t.policy_version_id,t.criterion_id,t.semester_id) = (b.policy_version_id,b.criterion_id,b.semester_id)
 			AND (c.policy_version_id,c.criterion_id,c.semester_id) = (t.policy_version_id,t.criterion_id,t.semester_id)
@@ -181,7 +197,8 @@ async function readMappedActivityAwards(db: PoolClient, studentId: string, semes
 			sourceId:'activity-base:' + row.scoreId,
 			entitlementRef:activityPolicyEntitlementRef(studentId,row.activityId,rule.group),
 			legacyScoreId:row.scoreId, linkedEvidenceId:row.evidenceId ?? undefined,
-			approvalRef:row.approvalRef, policyKey:row.policyKey, interpretationRevision:row.revision, kind:'base_award',
+			approvalRef:row.approvalRef, policyKey:row.policyKey, interpretationRevision:row.revision,
+			kind:row.origin === 'internal_appeal' ? 'approved_appeal' : 'base_award',
 			rawPoints:award.rawPoints, effectivePoints:award.awardedPoints, adjustments:award.adjustments,
 			input:{ id:row.scoreId,studentId,semesterId:row.semesterId,state:'confirmed',provenance:'verified',
 				eligibility:'verified',occurrenceRef:row.activityId,entry:{ kind:'rule',ruleKey:row.ruleKey } },

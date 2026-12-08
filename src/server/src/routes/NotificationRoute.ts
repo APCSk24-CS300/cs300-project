@@ -32,6 +32,7 @@ export function createNotificationRoute(controller: NotificationController, iden
 	router.all('/:notificationId/read',
 		ValidatorMiddleware.validateMethod([HTTPMethod.PATCH]), ...inboxGuard, controller.markRead);
 	router.all('/:notificationId/target',
+		(_req,res,next) => { res.set('Cache-Control','private, no-store'); next(); },
 		ValidatorMiddleware.validateMethod([HTTPMethod.GET]), ...inboxGuard, controller.target);
 	router.all('/:notificationId/delivery/retry',
 		ValidatorMiddleware.validateMethod([HTTPMethod.POST]), ...inboxGuard, controller.retry);

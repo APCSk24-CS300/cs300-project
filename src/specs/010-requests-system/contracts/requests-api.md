@@ -1,10 +1,10 @@
-# Proposed Requests HTTP API
+# Requests HTTP API
 
-**Status** Feature-local proposal for OpenAPI-first implementation. Paths are relative to `/api/v1`. The [OpenAPI proposal](requests.openapi.json) defines the proposed shapes and intentionally uses a feature draft version. Reconcile paths, shared schemas and codes with the canonical version and Function 7 before implementation.
+All 18 operations are published as planned in canonical OpenAPI v1.12.0. Paths are relative to `/api/v1`. Use the canonical contract for implementation and treat the feature-local JSON as the original proposal. API and Function 7 owner agreement and the applicable live activation gates remain open. [Canonical contract](../../../../docs/api/openapi.yaml) · [Change history](../../../../docs/api/openapi-changes.md) · [Original proposal](requests.openapi.json)
 
 ## Existing operations and reuse
 
-`GET /auth/me`, `GET /registrations/me` and `GET /activities/{activityId}` can supply session or supplemental owned/catalog display under their existing permissions. Use server-side owner sources for authoritative request context. F10 canonical `/semesters` and `/activity-categories` are present in the document but lack normal real mounts at this revision. Function 7 provides its own real semester read. Reuse semester, category, Registration, Activity and policy repositories through the purpose-scoped options below, or existing operations where they are genuinely wired and authorized. `GET /manager/semesters` and `GET /manager/faculties` serve `activity.manage` workflows and confer no appeal-window scope. Canonical v1.9.0 contains no Requests lifecycle, private evidence, staff reassignment or window operations. [Canonical contract](../../../../docs/api/openapi.yaml) · [Change history](../../../../docs/api/openapi-changes.md) · [Baseline](../research.md)
+`GET /auth/me`, `GET /registrations/me` and `GET /activities/{activityId}` can supply session or supplemental owned/catalog display under their existing permissions. Use server-side owner sources for authoritative request context. Canonical `/semesters` and `/activity-categories` lack normal real mounts at the integrated baseline. Function 7 provides its own real semester read. Reuse verified semester, category, Registration, Activity and policy sources through the purpose-scoped options below, or existing operations where they are genuinely wired and authorized. `GET /manager/semesters` and `GET /manager/faculties` serve `activity.manage` workflows and confer no appeal-window scope. [Authority preflight](../pr-notes.md#t003--authority-preflight)
 
 ## Operations
 

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.11.0
+  version: 1.12.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -12,7 +12,7 @@ info:
 
     - Base path is versioned: `/api/v1`. Breaking changes require a new major path version.
 
-    - Every response uses the `{ success, data | message }` envelope. Errors use `ErrorResponse`, whose `code` is the stable machine-readable value FE logic may branch on; `message` is for display only.
+    - JSON responses use the `{ success, data | message }` envelope. Errors use `ErrorResponse`, whose `code` is the stable machine-readable value FE logic may branch on; `message` is for display only.
 
     - Property and query names are camelCase.
 
@@ -25,11 +25,15 @@ info:
     - Function 7 attendance, participation and planned policy scoring operations are defined here. Existing criterion paths retain their published semantics. Planned operations require applicable owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
 
 
+    - Requests defines planned Student filing and tracking, assigned Manager review, Student Affairs window configuration, and separately authorized Administrator routing. All 18 operations require server implementation before client wiring. Live activation requires verified authority and data providers. Requests errors use the shared ErrorResponse and emit success false with a nonempty stable code, a nonempty safe message and optional field errors. Conceal a foreign or no-longer-visible request or file with NOT_FOUND. Reusing an idempotency key for a different operation returns 409 IDEMPOTENCY_CONFLICT. For exact retries recheck live authority, then recover the committed result before stale or consumed-stage checks. Refresh after 412 PRECONDITION_FAILED. Missing required preconditions return 428 PRECONDITION_REQUIRED. Known window restrictions return 409 APPEAL_WINDOW_CLOSED or APPEAL_WINDOW_NOT_CONFIGURED. Authorized unavailable evidence or expired staging returns 410 EVIDENCE_UNAVAILABLE. Upload failures distinguish 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE and invalid file content. An unavailable source and a verified empty result remain distinct. Scoring dependencies that cannot be verified block the affected operation or effect with SCORING_CONFIGURATION_REQUIRED, a safe DATA_INTEGRITY_VIOLATION, or SERVICE_UNAVAILABLE as appropriate.
+
     - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).'
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
 tags:
+- name: Requests
+  description: Planned Function 10 contracts for UC-25, UC-26, UC-27, UC-28 and UC-33.
 - name: Participation and Training Scores
   description: Planned Function 7 wire contracts.
 - name: Attendance & Result
@@ -82,6 +86,1325 @@ tags:
 security:
 - bearerAuth: []
 paths:
+  /requests/filing-options:
+    get:
+      operationId: getRequestFilingOptions
+      summary: Get scoped filing options and confirmation context
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestType"
+        - name: semesterId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]*$
+        - name: activityId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: categoryCode
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: policySubjectRef
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+          description: Opaque selection from the scoped historical policy subjects.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Get scoped filing options and confirmation context
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/FilingOptions"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student with effective filing authority. Return only owned choices and scoped options. Separate a verified empty result from unavailable term, category, faculty, window or historical scoring context. UC-26 requires a first official result and a numeric ordinary base-award subject. UC-33 requires an authorized historical subject provider.
+      x-implementation-status: planned
+  /requests/evidence-uploads:
+    post:
+      operationId: stageRequestEvidence
+      summary: Stage a private evidence file
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                file:
+                  type: string
+                  format: binary
+                draftKey:
+                  type: string
+                  minLength: 1
+                requestId:
+                  $ref: "#/components/schemas/RequestId"
+                operation:
+                  type: string
+                  enum:
+                    - create
+                    - edit
+                    - reply
+                promptId:
+                  type: string
+                  pattern: ^[1-9][0-9]*$
+              required:
+                - file
+                - operation
+      responses:
+        "201":
+          description: Stage a private evidence file
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/StageResult"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/EvidenceUnavailable"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "413":
+          $ref: "#/components/responses/FileTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student with effective filing authority. Validate one private PDF, JPEG or PNG of 1 to 10,485,760 bytes. Bind the opaque handle to the caller and the intended draft, revision or reply. Return safe metadata without a public URL. Expired or unavailable authorized staging returns 410.
+      x-implementation-status: planned
+  /requests:
+    get:
+      operationId: listMyRequests
+      summary: List owned requests
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/RequestType"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/RequestStatus"
+      responses:
+        "200":
+          description: List owned requests
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/RequestPage"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student owner with effective read authority. List owned legacy and managed requests with explicit availability and a stable newest-first order.
+      x-implementation-status: planned
+    post:
+      operationId: createRequest
+      summary: Confirm a new student request
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/RecognitionSubmit"
+                - $ref: "#/components/schemas/ActivityAppealSubmit"
+                - $ref: "#/components/schemas/NonActivityAppealSubmit"
+      responses:
+        "201":
+          description: Confirm a new student request
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+            Location:
+              description: Relative receipt location
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/EvidenceUnavailable"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student with effective filing authority. Recheck the context token and consume the private stages only on commit. Return 201 and Location. Known-empty routing commits Pending Assignment. Unavailable routing returns 503 before any write. An otherwise eligible UC-26 filing may follow a published ineligible result. Approval still requires official eligibility and valid Participation.
+      x-implementation-status: planned
+  /requests/{requestId}:
+    get:
+      operationId: getMyRequest
+      summary: Read an owned request and authorized history
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+      responses:
+        "200":
+          description: Read an owned request and authorized history
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/Detail"
+                required:
+                  - success
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student owner with effective read authority. Include authorized status, version, history, prompts and evidence metadata. Legacy detail is a read-only projection and may carry indeterminate managed fields.
+      x-implementation-status: planned
+  /requests/{requestId}/revisions:
+    post:
+      operationId: reviseRequest
+      summary: Save an ordinary revision
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevisionWrite"
+      responses:
+        "200":
+          description: Save an ordinary revision
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/EvidenceUnavailable"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student owner with effective edit authority. Keep the immutable subject and owner. Save an append-only revision using the current request version and applicable appeal window and context.
+      x-implementation-status: planned
+  /requests/{requestId}/replies:
+    post:
+      operationId: replyToRequestPrompt
+      summary: Reply to an outstanding prompt on the same request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyWrite"
+      responses:
+        "200":
+          description: Reply to an outstanding prompt on the same request
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/EvidenceUnavailable"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student owner with effective reply authority. Reply to the outstanding prompt on the same request, including while unassigned or after the filing period closes. Check the current version and preserve prior revisions.
+      x-implementation-status: planned
+  /requests/{requestId}/withdrawal:
+    post:
+      operationId: withdrawRequest
+      summary: Confirm owner withdrawal
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalWrite"
+      responses:
+        "200":
+          description: Confirm owner withdrawal
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student owner with effective withdrawal authority. Closing the filing window leaves withdrawal available for unresolved requests. Require explicit confirmation and the current version.
+      x-implementation-status: planned
+  /requests/{requestId}/evidence/{evidenceId}:
+    get:
+      operationId: getRequestEvidence
+      summary: Read authorized request evidence
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: evidenceId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]*$
+        - name: disposition
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - inline
+              - attachment
+              - metadata
+      responses:
+        "200":
+          description: Authorized private binary preview/download, or authorized metadata when requested
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+            Content-Disposition:
+              description: Safe preview or attachment disposition
+              schema:
+                type: string
+            Content-Length:
+              description: Actual binary length
+              schema:
+                type: string
+            X-Content-Type-Options:
+              description: nosniff
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/Evidence"
+                required:
+                  - success
+                  - data
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/EvidenceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+      x-implementation-status: planned
+  /manager/appeals:
+    get:
+      operationId: listAssignedRequests
+      summary: List currently assigned and eligible review cases
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: List currently assigned and eligible review cases
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/AssignedRequestPage"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Manager with effective review permission and live eligible assignment to each returned case. Include the scoped student reference and current strong request ETag.
+      x-implementation-status: planned
+  /manager/appeals/{requestId}/open:
+    post:
+      operationId: openAssignedRequest
+      summary: Open assigned request detail and begin review when applicable
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenWrite"
+      responses:
+        "200":
+          description: Open assigned request detail and begin review when applicable
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/OpenResult"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      description: Manager with effective review permission and a live eligible assignment. Obtain If-Match from the queue or review-context?view=open. Authorized exact retries yield a live detail, refresh-required summary, or closed summary. A lost assignment or permission yields a scoped error.
+      tags:
+        - Requests
+      x-implementation-status: planned
+  /manager/appeals/{requestId}/review-context:
+    get:
+      operationId: getAssignedRequestReviewContext
+      summary: Get a read-only opening precondition or authorized review context
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum:
+              - open
+              - review
+            default: review
+          description: Use open for the current ETag without starting review. Review is available after opening.
+      responses:
+        "200":
+          description: Read authorized review and scoring context
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+              description: Strong current request version for If-Match
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/OpenContext"
+                      - $ref: "#/components/schemas/ReviewContext"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Manager with effective review permission and a live eligible assignment. View open returns only the authorized version and ETag. View review requires an open case and returns scoped context. An essential inaccessible comparator produces only a generic blocker. Withhold a decision token when its prerequisites cannot be verified.
+      x-implementation-status: planned
+  /manager/appeals/{requestId}/actions:
+    post:
+      operationId: actOnAssignedRequest
+      summary: Request information, approve or reject the current assigned request
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/Ask"
+                - $ref: "#/components/schemas/ApproveRecognition"
+                - $ref: "#/components/schemas/ApproveActivity"
+                - $ref: "#/components/schemas/ApproveNonActivity"
+                - $ref: "#/components/schemas/OrdinaryRejection"
+                - $ref: "#/components/schemas/DuplicateRejection"
+                - $ref: "#/components/schemas/AlreadyReflectedActivity"
+                - $ref: "#/components/schemas/AlreadyReflectedNonActivity"
+      responses:
+        "200":
+          description: Request information, approve or reject the current assigned request
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Manager with effective review permission and a live eligible assignment. Approval and Already reflected require the current decision token and verified source context. UC-25 requires approved Recognition lineage and historical policy mapping. UC-26 requires official eligibility, valid Participation and a compatible base-claim and Appeal effect. UC-33 requires historical faculty authority and a caller-owned UC-22 writer. Use 409 for known conflicts or unmet prerequisites, 412 for stale sources or revisions, and 503 for unavailable authority or sources. Unsupported scoring effects leave the request unchanged.
+      x-implementation-status: planned
+  /manager/appeal-windows:
+    get:
+      operationId: getAppealWindowOptions
+      summary: Get authorized faculty and semester options
+      parameters: []
+      responses:
+        "200":
+          description: Get authorized faculty and semester options
+          headers:
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/WindowOptions"
+                required:
+                  - success
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student Affairs Office Manager with effective window-configuring authority for each returned faculty. Return an empty set only when scope is known. Unavailable authority or term data returns 503.
+      x-implementation-status: planned
+  /manager/appeal-windows/{facultyId}/{semesterId}:
+    get:
+      operationId: getFacultyAppealWindow
+      summary: Get the scoped faculty and semester window
+      parameters:
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: semesterId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]*$
+      responses:
+        "200":
+          description: Get the scoped faculty and semester window
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/Window"
+                required:
+                  - success
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Version 0 represents a verified unconfigured window.
+      x-implementation-status: planned
+    put:
+      operationId: saveFacultyAppealWindow
+      summary: Create or update the scoped window
+      parameters:
+        - name: facultyId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: semesterId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]*$
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WindowWrite"
+      responses:
+        "200":
+          description: Create or update the scoped window
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/WindowResult"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
+      x-implementation-status: planned
+  /admin/request-assignments/{requestId}:
+    get:
+      operationId: getRequestAssignmentContext
+      summary: Get scoped routing context without request contents
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+      responses:
+        "200":
+          description: Get scoped routing context without request contents
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/RoutingContext"
+                required:
+                  - success
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Administrator with separate effective routing authority and scope for this case. Disclose only minimal routing metadata and eligible candidates.
+      x-implementation-status: planned
+    put:
+      operationId: assignRequestManually
+      summary: Assign or reassign to a currently eligible Manager
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Unique key for this semantic operation and exact authorized retries
+          schema:
+            type: string
+            minLength: 1
+        - name: If-Match
+          in: header
+          required: true
+          description: Current strong request version advertised by this API
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutingWrite"
+      responses:
+        "200":
+          description: Assign or reassign to a currently eligible Manager
+          headers:
+            ETag:
+              description: Current authorized resource version
+              schema:
+                type: string
+            Cache-Control:
+              description: Private, no-store
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/MutationReceipt"
+                required:
+                  - success
+                  - data
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+        - Requests
+      description: Administrator with separate effective routing authority and scope for this case. Require the current version and a reason. Recheck target eligibility, preserve the request and prompt history, and audit the change.
+      x-implementation-status: planned
   /manager/activities/{activityId}/participation-review/verify:
     parameters:
       - name: activityId
@@ -7338,6 +8661,1856 @@ components:
         type: string
       description: Registration identifier.
   schemas:
+    RequestType:
+      type: string
+      enum:
+        - external_recognition
+        - activity_score_appeal
+        - non_activity_score_appeal
+    RequestStatus:
+      type: string
+      enum:
+        - pending_assignment
+        - pending_review
+        - under_review
+        - additional_information_required
+        - approved
+        - rejected
+        - withdrawn
+    Ref:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+      required:
+        - id
+        - label
+    Window:
+      type: object
+      additionalProperties: false
+      properties:
+        facultyId:
+          type: string
+          minLength: 1
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        version:
+          type: integer
+          minimum: 0
+        opensAt:
+          type: string
+          format: date-time
+          nullable: true
+        closesAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - facultyId
+        - semesterId
+        - version
+        - opensAt
+        - closesAt
+    WindowWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        opensAt:
+          type: string
+          format: date-time
+          pattern: \+07:00$
+        closesAt:
+          type: string
+          format: date-time
+          pattern: \+07:00$
+      required:
+        - expectedVersion
+        - opensAt
+        - closesAt
+    WindowOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        faculties:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+        semesters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+      required:
+        - faculties
+        - semesters
+    File:
+      type: object
+      additionalProperties: false
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+      required:
+        - fileName
+        - mimeType
+        - sizeBytes
+    Evidence:
+      type: object
+      additionalProperties: false
+      properties:
+        evidenceId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        file:
+          $ref: "#/components/schemas/File"
+        availability:
+          type: string
+          enum:
+            - available
+            - unavailable
+            - removed
+      required:
+        - evidenceId
+        - file
+        - availability
+    EvidenceSelection:
+      type: object
+      additionalProperties: false
+      properties:
+        keepEvidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          uniqueItems: true
+        uploadHandles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+      required:
+        - keepEvidenceIds
+        - uploadHandles
+    UploadStage:
+      type: object
+      additionalProperties: false
+      properties:
+        handle:
+          type: string
+          minLength: 1
+        file:
+          $ref: "#/components/schemas/File"
+        uploadState:
+          type: string
+          enum:
+            - staged
+            - consumed
+            - expired
+      required:
+        - handle
+        - file
+        - uploadState
+    Candidate:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        type:
+          $ref: "#/components/schemas/RequestType"
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        submittedAt:
+          type: string
+          format: date-time
+        subjectLabel:
+          type: string
+          minLength: 1
+        matchBasis:
+          type: string
+          enum:
+            - category
+            - activity_base_award_semester
+            - policy_subject_semester
+            - external_award_review
+        hasAuthorizedDetail:
+          type: boolean
+      required:
+        - requestId
+        - type
+        - status
+        - submittedAt
+        - matchBasis
+        - hasAuthorizedDetail
+    ActivityOption:
+      type: object
+      additionalProperties: false
+      properties:
+        activity:
+          $ref: "#/components/schemas/Ref"
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        baseRule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        eligibilityCode:
+          type: string
+          minLength: 1
+        officialResult:
+          type: string
+          enum:
+            - not_published
+            - eligible
+            - ineligible
+            - missing_participation
+            - integrity_conflict
+            - unavailable
+        awardState:
+          type: string
+          enum:
+            - missing
+            - present
+            - integrity_conflict
+            - unavailable
+            - not_applicable
+      required:
+        - activity
+        - semesterId
+        - eligibilityCode
+        - officialResult
+        - awardState
+    FilingOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          $ref: "#/components/schemas/RequestType"
+        semesters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+        ruleChoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoricalRuleOption"
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityOption"
+        selectedRecord:
+          $ref: "#/components/schemas/EffectiveRecordContext"
+        window:
+          $ref: "#/components/schemas/Window"
+        potentialMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidate"
+        contextToken:
+          type: string
+          minLength: 1
+        availability:
+          type: string
+          enum:
+            - ready
+            - empty
+            - closed
+            - unconfigured
+            - unavailable
+        blockerCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        nextCursor:
+          type: string
+          minLength: 1
+          nullable: true
+        policySubjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/PolicySubjectOption"
+      required:
+        - type
+        - availability
+        - blockerCodes
+        - nextCursor
+    RecognitionSubmit:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - external_recognition
+        draftKey:
+          type: string
+          minLength: 1
+        contextToken:
+          type: string
+          minLength: 1
+        uploadHandles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+          uniqueItems: true
+        subject:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        categoryCode:
+          type: string
+          minLength: 1
+        proposedRule:
+          $ref: "#/components/schemas/NullablePolicyRuleRef"
+      required:
+        - type
+        - draftKey
+        - contextToken
+        - uploadHandles
+        - subject
+        - description
+        - categoryCode
+    ActivityAppealSubmit:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - activity_score_appeal
+        draftKey:
+          type: string
+          minLength: 1
+        contextToken:
+          type: string
+          minLength: 1
+        uploadHandles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+          uniqueItems: true
+        activityId:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        relatedReference:
+          type: string
+          minLength: 1
+      required:
+        - type
+        - draftKey
+        - contextToken
+        - uploadHandles
+        - activityId
+        - description
+    NonActivityAppealSubmit:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - non_activity_score_appeal
+        draftKey:
+          type: string
+          minLength: 1
+        contextToken:
+          type: string
+          minLength: 1
+        uploadHandles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          minItems: 1
+          uniqueItems: true
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        policySubjectRef:
+          type: string
+          minLength: 1
+        claim:
+          type: string
+          enum:
+            - missing
+            - incorrect
+            - revoke
+        description:
+          type: string
+          minLength: 1
+        disputedResultRef:
+          type: string
+          minLength: 1
+      required:
+        - type
+        - draftKey
+        - contextToken
+        - uploadHandles
+        - semesterId
+        - policySubjectRef
+        - claim
+        - description
+    RevisionWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        description:
+          type: string
+          minLength: 1
+        evidence:
+          $ref: "#/components/schemas/EvidenceSelection"
+        proposedRule:
+          $ref: "#/components/schemas/NullablePolicyRuleRef"
+        contextToken:
+          type: string
+          minLength: 1
+      required:
+        - description
+        - evidence
+    ReplyWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        promptId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        reply:
+          type: string
+          minLength: 1
+        evidence:
+          $ref: "#/components/schemas/EvidenceSelection"
+        description:
+          type: string
+          minLength: 1
+        proposedRule:
+          $ref: "#/components/schemas/NullablePolicyRuleRef"
+      required:
+        - promptId
+        - reply
+        - evidence
+    WithdrawalWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        confirmed:
+          type: boolean
+          enum:
+            - true
+      required:
+        - confirmed
+    RequestCard:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        type:
+          type: string
+          enum:
+            - external_recognition
+            - activity_score_appeal
+            - non_activity_score_appeal
+            - null
+          nullable: true
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        version:
+          type: integer
+          minimum: 0
+        submittedAt:
+          type: string
+          format: date-time
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        activityId:
+          type: string
+          minLength: 1
+          nullable: true
+        legacyCriterionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: Historical legacy display reference only.
+        subjectLabel:
+          type: string
+          minLength: 1
+        subjectState:
+          type: string
+          enum:
+            - known
+            - unavailable
+            - legacy
+        legacyType:
+          type: string
+          enum:
+            - recognition
+            - participation_correction
+            - score_correction
+      required:
+        - requestId
+        - type
+        - status
+        - version
+        - submittedAt
+        - semesterId
+        - activityId
+        - legacyCriterionId
+        - subjectLabel
+        - subjectState
+    Revision:
+      type: object
+      additionalProperties: false
+      properties:
+        revisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        number:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum:
+            - initial
+            - ordinary
+            - reply
+        description:
+          type: string
+          minLength: 1
+        recordedAt:
+          type: string
+          format: date-time
+        proposedRule:
+          $ref: "#/components/schemas/NullablePolicyRuleRef"
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/Evidence"
+      required:
+        - revisionId
+        - number
+        - kind
+        - description
+        - recordedAt
+        - proposedRule
+        - evidence
+    Prompt:
+      type: object
+      additionalProperties: false
+      properties:
+        promptId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        note:
+          type: string
+          minLength: 1
+        askedAt:
+          type: string
+          format: date-time
+        reply:
+          type: string
+          minLength: 1
+          nullable: true
+        replyRevisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        state:
+          type: string
+          enum:
+            - outstanding
+            - answered
+            - closed_unanswered
+        repliedAt:
+          type: string
+          format: date-time
+        askedByLabel:
+          type: string
+          minLength: 1
+      required:
+        - promptId
+        - note
+        - askedAt
+        - reply
+        - replyRevisionId
+        - state
+    Decision:
+      type: object
+      additionalProperties: false
+      properties:
+        decisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        revisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        outcome:
+          type: string
+          enum:
+            - approved
+            - rejected
+        disposition:
+          type: string
+          enum:
+            - approved
+            - ordinary_rejection
+            - duplicate
+            - already_reflected
+        reason:
+          type: string
+          minLength: 1
+          nullable: true
+        note:
+          type: string
+          minLength: 1
+          nullable: true
+        relatedResultRef:
+          type: string
+          minLength: 1
+          nullable: true
+        decidedAt:
+          type: string
+          format: date-time
+      required:
+        - decisionId
+        - revisionId
+        - outcome
+        - disposition
+        - reason
+        - note
+        - relatedResultRef
+        - decidedAt
+    Detail:
+      type: object
+      additionalProperties: false
+      properties:
+        request:
+          $ref: "#/components/schemas/RequestCard"
+        description:
+          type: string
+          minLength: 1
+        revisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Revision"
+        prompts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Prompt"
+        decision:
+          $ref: "#/components/schemas/Decision"
+        legacyResponse:
+          type: string
+          minLength: 1
+        editContextToken:
+          type: string
+          minLength: 1
+        blockerCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - edit
+              - reply
+              - withdraw
+              - review
+              - ask
+              - approve
+              - reject
+        subjectDetails:
+          oneOf:
+            - $ref: "#/components/schemas/LegacySubject"
+            - $ref: "#/components/schemas/RecognitionSubject"
+            - $ref: "#/components/schemas/ActivityAppealSubject"
+            - $ref: "#/components/schemas/NonActivityAppealSubject"
+      required:
+        - request
+        - description
+        - revisions
+        - prompts
+        - blockerCodes
+        - actions
+        - subjectDetails
+    RequestPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestCard"
+        nextCursor:
+          type: string
+          minLength: 1
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ReviewContext:
+      type: object
+      additionalProperties: false
+      properties:
+        requestVersion:
+          type: integer
+          minimum: 0
+        reviewRevisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        decisionToken:
+          type: string
+          minLength: 1
+        blockerCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        potentialMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidate"
+        relatedSourceState:
+          type: string
+          enum:
+            - not_applicable
+            - missing
+            - recorded
+            - incompatible
+            - unavailable
+            - integrity_conflict
+            - unknown
+            - revoked
+        relatedResultRef:
+          type: string
+          minLength: 1
+        effectiveRecord:
+          $ref: "#/components/schemas/EffectiveRecordContext"
+        nextCursor:
+          type: string
+          minLength: 1
+          nullable: true
+        policyChoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoricalRuleOption"
+        officialResultVersion:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        officialParticipationState:
+          type: string
+          enum:
+            - not_published
+            - eligible
+            - ineligible
+            - missing_participation
+            - integrity_conflict
+            - unavailable
+        view:
+          type: string
+          enum:
+            - review
+        duplicateReview:
+          $ref: "#/components/schemas/DuplicateReviewContext"
+      required:
+        - requestVersion
+        - reviewRevisionId
+        - blockerCodes
+        - potentialMatches
+        - relatedSourceState
+        - nextCursor
+        - view
+        - duplicateReview
+    Ask:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - request_information
+        note:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - note
+    ApproveRecognition:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - approve
+        type:
+          type: string
+          enum:
+            - external_recognition
+        decisionToken:
+          type: string
+          minLength: 1
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        verificationBasis:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        ruleSelectionBasis:
+          type: string
+          minLength: 1
+        note:
+          type: string
+          minLength: 1
+        occurrenceVerification:
+          $ref: "#/components/schemas/VerifiedOccurrence"
+        entitlementBasis:
+          type: string
+          minLength: 1
+        requestedPoints:
+          type: integer
+          description: Manager-entered only when the historical rule allows explicit points. Function 7 validates the allowed value.
+      required:
+        - action
+        - type
+        - decisionToken
+        - rule
+        - verificationBasis
+        - evidenceIds
+        - ruleSelectionBasis
+        - entitlementBasis
+        - occurrenceVerification
+      description: Resolves one verified entitlement. The server rechecks policy prerequisites, exclusive outcomes and cross-source identity.
+    ApproveActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - approve
+        type:
+          type: string
+          enum:
+            - activity_score_appeal
+        decisionToken:
+          type: string
+          minLength: 1
+        verificationBasis:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        note:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - type
+        - decisionToken
+        - verificationBasis
+        - evidenceIds
+    ApproveNonActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - approve
+        type:
+          type: string
+          enum:
+            - non_activity_score_appeal
+        decisionToken:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        note:
+          type: string
+          minLength: 1
+        recordChange:
+          $ref: "#/components/schemas/UC22RecordChange"
+        verificationBasis:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - type
+        - decisionToken
+        - evidenceIds
+        - recordChange
+        - verificationBasis
+    RequestResult:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        version:
+          type: integer
+          minimum: 0
+        revisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        recordedAt:
+          type: string
+          format: date-time
+        promptId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        decisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      required:
+        - requestId
+        - status
+        - version
+        - recordedAt
+    MutationReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        replayed:
+          type: boolean
+        original:
+          $ref: "#/components/schemas/RequestResult"
+        current:
+          $ref: "#/components/schemas/RequestResult"
+      required:
+        - replayed
+        - original
+        - current
+    OpenWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        open:
+          type: boolean
+          enum:
+            - true
+      required:
+        - open
+    OpenResult:
+      oneOf:
+        - $ref: "#/components/schemas/OpenedDetail"
+        - $ref: "#/components/schemas/OpeningRefreshRequired"
+        - $ref: "#/components/schemas/OpeningClosed"
+    RoutingContext:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        version:
+          type: integer
+          minimum: 0
+        assignedManagerId:
+          type: string
+          minLength: 1
+          nullable: true
+        eligibleManagers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+      required:
+        - requestId
+        - status
+        - version
+        - assignedManagerId
+        - eligibleManagers
+    RoutingWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        managerId:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - managerId
+        - reason
+    WindowResult:
+      type: object
+      additionalProperties: false
+      properties:
+        replayed:
+          type: boolean
+        original:
+          $ref: "#/components/schemas/Window"
+        current:
+          $ref: "#/components/schemas/Window"
+      required:
+        - replayed
+        - original
+        - current
+    StageResult:
+      type: object
+      additionalProperties: false
+      properties:
+        replayed:
+          type: boolean
+        original:
+          $ref: "#/components/schemas/UploadStage"
+        currentState:
+          type: string
+          enum:
+            - staged
+            - consumed
+            - expired
+      required:
+        - replayed
+        - original
+        - currentState
+    LegacySubject:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          type: string
+          enum:
+            - legacy
+        legacyType:
+          type: string
+          enum:
+            - recognition
+            - participation_correction
+            - score_correction
+      required:
+        - source
+        - legacyType
+    RecognitionSubject:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - external_recognition
+        subject:
+          type: string
+          minLength: 1
+        categoryCode:
+          type: string
+          minLength: 1
+      required:
+        - type
+        - subject
+        - categoryCode
+    ActivityAppealSubject:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - activity_score_appeal
+        activity:
+          $ref: "#/components/schemas/Ref"
+        registrationId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        baseRule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+      required:
+        - type
+        - activity
+        - registrationId
+    NonActivityAppealSubject:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - non_activity_score_appeal
+        policySubject:
+          $ref: "#/components/schemas/PolicySubjectOption"
+        claim:
+          type: string
+          enum:
+            - missing
+            - incorrect
+            - revoke
+      required:
+        - type
+        - policySubject
+        - claim
+    OrdinaryRejection:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - reject
+        disposition:
+          type: string
+          enum:
+            - ordinary_rejection
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - disposition
+        - reason
+    DuplicateRejection:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - reject
+        disposition:
+          type: string
+          enum:
+            - duplicate
+        reason:
+          type: string
+          minLength: 1
+        verificationBasis:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        relatedResultRef:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - disposition
+        - reason
+        - verificationBasis
+        - evidenceIds
+    AssignedRequestCard:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        type:
+          type: string
+          enum:
+            - external_recognition
+            - activity_score_appeal
+            - non_activity_score_appeal
+            - null
+          nullable: true
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        version:
+          type: integer
+          minimum: 0
+        submittedAt:
+          type: string
+          format: date-time
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        activityId:
+          type: string
+          minLength: 1
+          nullable: true
+        legacyCriterionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+          description: Historical legacy display reference only.
+        subjectLabel:
+          type: string
+          minLength: 1
+        subjectState:
+          type: string
+          enum:
+            - known
+            - unavailable
+            - legacy
+        legacyType:
+          type: string
+          enum:
+            - recognition
+            - participation_correction
+            - score_correction
+        student:
+          $ref: "#/components/schemas/Ref"
+        requestEtag:
+          type: string
+          minLength: 1
+          description: Strong ETag for this request. Use verbatim as If-Match.
+      required:
+        - requestId
+        - type
+        - status
+        - version
+        - submittedAt
+        - semesterId
+        - activityId
+        - legacyCriterionId
+        - subjectLabel
+        - subjectState
+        - student
+        - requestEtag
+    AssignedRequestPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssignedRequestCard"
+        nextCursor:
+          type: string
+          minLength: 1
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ManagerAssignmentEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        manager:
+          $ref: "#/components/schemas/Ref"
+        assignedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+        basis:
+          type: string
+          enum:
+            - activity
+            - current_faculty
+        scope:
+          $ref: "#/components/schemas/Ref"
+        origin:
+          type: string
+          enum:
+            - system
+            - administrator
+        assignedBy:
+          $ref: "#/components/schemas/Ref"
+        endedReason:
+          type: string
+          minLength: 1
+      required:
+        - manager
+        - assignedAt
+        - endedAt
+        - basis
+        - scope
+        - origin
+    ManagerPrompt:
+      type: object
+      additionalProperties: false
+      properties:
+        promptId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        note:
+          type: string
+          minLength: 1
+        askedAt:
+          type: string
+          format: date-time
+        reply:
+          type: string
+          minLength: 1
+          nullable: true
+        replyRevisionId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        state:
+          type: string
+          enum:
+            - outstanding
+            - answered
+            - closed_unanswered
+        askedBy:
+          $ref: "#/components/schemas/Ref"
+        repliedBy:
+          $ref: "#/components/schemas/Ref"
+        repliedAt:
+          type: string
+          format: date-time
+      required:
+        - promptId
+        - note
+        - askedAt
+        - reply
+        - replyRevisionId
+        - state
+        - askedBy
+    ManagerDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        request:
+          $ref: "#/components/schemas/AssignedRequestCard"
+        description:
+          type: string
+          minLength: 1
+        revisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Revision"
+        prompts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManagerPrompt"
+        decision:
+          $ref: "#/components/schemas/Decision"
+        legacyResponse:
+          type: string
+          minLength: 1
+        blockerCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - edit
+              - reply
+              - withdraw
+              - review
+              - ask
+              - approve
+              - reject
+        subjectDetails:
+          oneOf:
+            - $ref: "#/components/schemas/LegacySubject"
+            - $ref: "#/components/schemas/RecognitionSubject"
+            - $ref: "#/components/schemas/ActivityAppealSubject"
+            - $ref: "#/components/schemas/NonActivityAppealSubject"
+        assignmentHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManagerAssignmentEntry"
+      required:
+        - request
+        - description
+        - revisions
+        - prompts
+        - blockerCodes
+        - actions
+        - subjectDetails
+        - assignmentHistory
+    OpenSnapshot:
+      type: object
+      additionalProperties: false
+      properties:
+        requestId:
+          $ref: "#/components/schemas/RequestId"
+        status:
+          $ref: "#/components/schemas/RequestStatus"
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - requestId
+        - status
+        - version
+    OpenReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        replayed:
+          type: boolean
+        original:
+          $ref: "#/components/schemas/OpenSnapshot"
+        current:
+          $ref: "#/components/schemas/OpenSnapshot"
+      required:
+        - replayed
+        - original
+        - current
+    OpenedDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - detail
+        receipt:
+          $ref: "#/components/schemas/OpenReceipt"
+        detail:
+          $ref: "#/components/schemas/ManagerDetail"
+      required:
+        - kind
+        - receipt
+        - detail
+    OpeningRefreshRequired:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - refresh_required
+        receipt:
+          $ref: "#/components/schemas/OpenReceipt"
+      required:
+        - kind
+        - receipt
+    OpeningClosed:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - closed
+        receipt:
+          $ref: "#/components/schemas/OpenReceipt"
+      required:
+        - kind
+        - receipt
+    OpenContext:
+      type: object
+      additionalProperties: false
+      properties:
+        view:
+          type: string
+          enum:
+            - open
+        requestVersion:
+          type: integer
+          minimum: 0
+      required:
+        - view
+        - requestVersion
+    PriorAwardSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        resultRef:
+          type: string
+          minLength: 1
+        subjectLabel:
+          type: string
+          minLength: 1
+        semester:
+          $ref: "#/components/schemas/Ref"
+        policyRule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        sourceKind:
+          type: string
+          enum:
+            - recognition
+            - participation
+            - uc22_record
+            - policy_evidence
+        recordedAt:
+          type: string
+          format: date-time
+        entitlementLabel:
+          type: string
+          minLength: 1
+      required:
+        - resultRef
+        - subjectLabel
+        - semester
+        - sourceKind
+    DuplicateReviewContext:
+      type: object
+      additionalProperties: false
+      properties:
+        priorResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriorAwardSummary"
+        comparators:
+          type: string
+          enum:
+            - available
+            - essential_unavailable
+      required:
+        - priorResults
+        - comparators
+    VerifiedOccurrence:
+      type: object
+      additionalProperties: false
+      properties:
+        occurredAt:
+          type: string
+          format: date-time
+          description: Required for legacy Recognition. Use only a supported actual instant.
+        verificationBasis:
+          type: string
+          minLength: 1
+        sourceReference:
+          type: string
+          minLength: 1
+          description: Optional corroborating source reference.
+      required:
+        - verificationBasis
+    AlreadyReflectedActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - reject
+        disposition:
+          type: string
+          enum:
+            - already_reflected
+        reason:
+          type: string
+          minLength: 1
+        decisionToken:
+          type: string
+          minLength: 1
+        verificationBasis:
+          type: string
+          minLength: 1
+        relatedResultRef:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        type:
+          type: string
+          enum:
+            - activity_score_appeal
+      required:
+        - action
+        - disposition
+        - reason
+        - decisionToken
+        - verificationBasis
+        - relatedResultRef
+        - evidenceIds
+        - type
+    AlreadyReflectedNonActivity:
+      type: object
+      additionalProperties: false
+      properties:
+        action:
+          type: string
+          enum:
+            - reject
+        disposition:
+          type: string
+          enum:
+            - already_reflected
+        reason:
+          type: string
+          minLength: 1
+        decisionToken:
+          type: string
+          minLength: 1
+        relatedResultRef:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+          minItems: 1
+          uniqueItems: true
+        type:
+          type: string
+          enum:
+            - non_activity_score_appeal
+        recordChange:
+          $ref: "#/components/schemas/UC22RecordChange"
+        verificationBasis:
+          type: string
+          minLength: 1
+      required:
+        - action
+        - disposition
+        - reason
+        - decisionToken
+        - relatedResultRef
+        - evidenceIds
+        - type
+        - recordChange
+        - verificationBasis
+    RequestId:
+      type: string
+      pattern: ^(?:m-)?[1-9][0-9]*$
+      description: Existing Appeal decimal identifier or namespaced managed request identifier.
+    PolicyRuleRef:
+      type: object
+      additionalProperties: false
+      properties:
+        policyKey:
+          type: string
+          minLength: 1
+        ruleKey:
+          type: string
+          minLength: 1
+      required:
+        - policyKey
+        - ruleKey
+      description: Proposed Requests projection of an owner-approved historical policy rule identity.
+    NullablePolicyRuleRef:
+      type: object
+      additionalProperties: false
+      properties:
+        policyKey:
+          type: string
+          minLength: 1
+        ruleKey:
+          type: string
+          minLength: 1
+      required:
+        - policyKey
+        - ruleKey
+      description: Proposed Requests projection of an owner-approved historical policy rule identity.
+      nullable: true
+    HistoricalRuleOption:
+      type: object
+      additionalProperties: false
+      properties:
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        semesterId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        label:
+          type: string
+          minLength: 1
+      required:
+        - rule
+        - semesterId
+        - label
+    PolicySubjectOption:
+      type: object
+      additionalProperties: false
+      properties:
+        subjectRef:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+            - occurrence
+            - semester_assessment
+            - outcome
+            - status
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+      required:
+        - subjectRef
+        - label
+        - kind
+      description: Owner-authorized logical subject. Outcome or status identity can span changing rule values.
+    EffectiveRecordContext:
+      oneOf:
+        - $ref: "#/components/schemas/RecordedEffectiveResult"
+        - $ref: "#/components/schemas/RevokedEffectiveResult"
+        - $ref: "#/components/schemas/UnresolvedEffectiveResult"
+    RecordedEffectiveResult:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum:
+            - recorded
+        ref:
+          type: string
+          minLength: 1
+        revision:
+          type: string
+          minLength: 1
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        effectivePoints:
+          type: string
+          pattern: ^-?[0-9]+(?:\.[0-9]+)?$
+        statusValueRef:
+          type: string
+          minLength: 1
+      required:
+        - state
+        - ref
+        - revision
+      description: Authorized result and current revision. Numeric zero is explicit. Legacy exact point values may be fractional.
+    RevokedEffectiveResult:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum:
+            - revoked
+        ref:
+          type: string
+          minLength: 1
+        revision:
+          type: string
+          minLength: 1
+      required:
+        - state
+        - ref
+        - revision
+    UnresolvedEffectiveResult:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum:
+            - missing
+            - unknown
+            - unavailable
+            - integrity_conflict
+      required:
+        - state
+    UC22RecordChange:
+      oneOf:
+        - $ref: "#/components/schemas/UC22RecordEntry"
+        - $ref: "#/components/schemas/UC22RecordRevocation"
+      description: Intent for the immutable logical subject of the request. The decision token binds the reviewed identity and effective revision. Shared owner interfaces and applicability remain gated.
+    UC22RecordEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        operation:
+          type: string
+          enum:
+            - record_missing
+            - correct
+        value:
+          oneOf:
+            - $ref: "#/components/schemas/UC22RuleValue"
+            - $ref: "#/components/schemas/UC22StatusValue"
+        occurrenceBasis:
+          type: string
+          minLength: 1
+          description: Required when resolving a distinct occurrence. Shared identity is validated by the server.
+      required:
+        - operation
+        - value
+    UC22RecordRevocation:
+      type: object
+      additionalProperties: false
+      properties:
+        operation:
+          type: string
+          enum:
+            - revoke
+      required:
+        - operation
+    UC22RuleValue:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - rule
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        requestedPoints:
+          type: integer
+          description: Only for owner-supported discrete or reviewed-value rules. Function 7 validates exact allowed values or range.
+      required:
+        - kind
+        - rule
+    UC22StatusValue:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - status
+        statusValueRef:
+          type: string
+          minLength: 1
+      required:
+        - kind
+        - statusValueRef
     F7PolicyEvidenceScope:
       oneOf:
         -
@@ -12913,6 +16086,66 @@ components:
           items: { $ref: "#/components/schemas/UC21OperationEvent" }
         pagination: { $ref: "#/components/schemas/Pagination" }
   responses:
+    InvalidRequest:
+      description: Invalid request or field validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthenticated:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Required operation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ServiceUnavailable:
+      description: Authoritative source or service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    EvidenceUnavailable:
+      description: Authorized evidence unavailable or staging handle expired
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    StalePrecondition:
+      description: Stale precondition or context
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    FileTooLarge:
+      description: File too large
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    UnsupportedMediaType:
+      description: Unsupported multipart or request media type
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InvalidSemantics:
+      description: Semantic validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    MissingPrecondition:
+      description: Required mutation precondition missing
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     Function7Error400:
       description: VALIDATION_FAILED or UNSUPPORTED_FILE.
       content:

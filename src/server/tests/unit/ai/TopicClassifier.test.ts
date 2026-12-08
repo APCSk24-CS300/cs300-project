@@ -87,3 +87,11 @@ test('an HTTP error names the provider\'s error code, not its message', async ()
 		new DecisionClassifier({ apiKey: 'k', model: 'm', fetchFn: stub(400, { error: { code: 'safety', message: 'Request blocked: hi' } }) }).classify('hi', ctx),
 		(err: Error) => err instanceof ClassifierError && err.message === 'Decisions API returned HTTP 400 [safety]');
 });
+
+test('with a relay, posts to <relay>/decisions with the relay secret (#151)', async () => {
+	const seen: { url?: string, init?: RequestInit } = {};
+	await new DecisionClassifier({ apiKey: 'k', model: 'm', baseUrl: 'https://web.example/api/gemini', relaySecret: 'relay-s',
+		fetchFn: stub(200, answer('activities', { activities: 0.9 }), seen) }).classify('hi', { roles: ['student'] });
+	assert.equal(seen.url, 'https://web.example/api/gemini/decisions');
+	assert.equal((seen.init!.headers as Record<string, string>)['x-relay-secret'], 'relay-s');
+});

@@ -32,6 +32,10 @@ const config: any = {
 		apiKey: process.env.GEMINI_API_KEY,
 		backupApiKey: process.env.GEMINI_BACKUP_API_KEY || undefined,   // used when the main key is rate limited
 		model: process.env.GEMINI_MODEL || process.env.GEMINI_BACKUP_MODEL,
+		// Optional relay for hosts whose region Google refuses (HTTP 400 FAILED_PRECONDITION, #151), e.g.
+		// https://<web-app>/api/gemini. Both must be set to use it; GEMINI_RELAY_SECRET must match the web app's.
+		baseUrl: process.env.GEMINI_RELAY_SECRET ? process.env.GEMINI_BASE_URL || undefined : undefined,
+		relaySecret: process.env.GEMINI_BASE_URL ? process.env.GEMINI_RELAY_SECRET || undefined : undefined,
 		timeoutMs: 20000
 	},
 	// db: {

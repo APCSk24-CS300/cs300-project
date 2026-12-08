@@ -8,21 +8,33 @@ export interface GeminiOptions {
 	backupApiKey?: string,      // used when the main key returns HTTP 429 (rate limit or quota)
 	model: string,
 	timeoutMs: number,
+	baseUrl?: string,           // Gemini REST base (default Google's v1beta); a relay when the host's region is refused (#151)
+	relaySecret?: string,       // sent as x-relay-secret, so only this backend can use the relay
 	fetchFn?: typeof fetch      // replaced by a stub in tests
 }
 
-const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+export const GEMINI_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const MAX_OUTPUT_TOKENS = 1024;
 const MAIN_KEY_COOLDOWN_MS = 60_000;
 
+/** Request headers for a Gemini call: the key, and the relay secret when calls go through a relay. */
+export function geminiHeaders(key: string, relaySecret?: string): Record<string, string> {
+	return { 'Content-Type': 'application/json', 'x-goog-api-key': key, ...(relaySecret ? { 'x-relay-secret': relaySecret } : {}) };
+}
+
+/** The Gemini REST base without a trailing slash. */
+export function geminiBaseUrl(baseUrl?: string): string {
+	return (baseUrl?.trim() || GEMINI_DEFAULT_BASE_URL).replace(/\/+$/, '');
+}
+
 // One generateContent request with a timeout. Network errors become LLMError; HTTP errors are left to the caller.
-async function send(doFetch: typeof fetch, url: string, body: unknown, key: string, timeoutMs: number): Promise<Response> {
+async function send(doFetch: typeof fetch, url: string, body: unknown, key: string, timeoutMs: number, relaySecret?: string): Promise<Response> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
 	try {
 		return await doFetch(url, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+			headers: geminiHeaders(key, relaySecret),
 			body: JSON.stringify(body),
 			signal: controller.signal
 		});
@@ -82,10 +94,10 @@ export class GeminiClient implements LLMClient {
 		const backup = this.options.backupApiKey;
 		const keys = !backup ? [apiKey]
 			: Date.now() < this.mainLimitedUntil ? [backup, apiKey] : [apiKey, backup];
-		const url = `${BASE_URL}/${encodeURIComponent(model)}:generateContent`;
+		const url = `${geminiBaseUrl(this.options.baseUrl)}/models/${encodeURIComponent(model)}:generateContent`;
 		let res!: Response;
 		for (const [i, key] of keys.entries()) {
-			res = await send(doFetch, url, body, key, timeoutMs);
+			res = await send(doFetch, url, body, key, timeoutMs, this.options.relaySecret);
 			if (res.status !== 429) break;
 			if (key === apiKey) this.mainLimitedUntil = Date.now() + MAIN_KEY_COOLDOWN_MS;
 			if (i < keys.length - 1) console.error(`[AI] ${new Date().toISOString()} kind=quota detail=HTTP 429, trying the other API key`);

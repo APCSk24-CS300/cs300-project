@@ -188,3 +188,21 @@ test('a refused call with a body that is not JSON still reports the status', asy
 	const c = client(async () => new Response('<html>nope</html>', { status: 400 }));
 	assert.equal((await kindOf(c.generate(turns, 'S'))).message, 'Gemini returned HTTP 400 (check key and model name)');
 });
+
+test('with a relay base URL and secret, calls the relay and sends the secret (#151)', async () => {
+	let url = '', init: any;
+	const c = new GeminiClient({ apiKey: KEY, model: 'test-model', timeoutMs: 1000, baseUrl: 'https://web.example/api/gemini/', relaySecret: 'relay-s',
+		fetchFn: async (u, i) => { url = String(u); init = i; return jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'ok' }] } }] }); } });
+	assert.equal((await c.generate(turns, 'S')).text, 'ok');
+	assert.equal(url, 'https://web.example/api/gemini/models/test-model:generateContent');
+	assert.equal(init.headers['x-relay-secret'], 'relay-s');
+	assert.equal(init.headers['x-goog-api-key'], KEY);
+});
+
+test('without a relay, calls Google directly and sends no relay secret', async () => {
+	let url = '', init: any;
+	const c = client(async (u, i) => { url = String(u); init = i; return jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'ok' }] } }] }); });
+	await c.generate(turns, 'S');
+	assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');
+	assert.equal(init.headers['x-relay-secret'], undefined);
+});

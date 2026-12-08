@@ -1,5 +1,6 @@
 import type { AIRole } from '../../types/AIIdentity.ts';
 import { providerErrorCodes } from '../../clients/providerError.ts';
+import { geminiBaseUrl, geminiHeaders } from '../../clients/GeminiClient.ts';
 
 /**
  * Input classifier (design 4.2, specs/003 FR-003), run before the main model.
@@ -69,10 +70,11 @@ export interface DecisionClassifierOptions {
 	backupApiKey?: string,       // tried once if the main key returns HTTP 429
 	model: string,
 	timeoutMs?: number,
+	baseUrl?: string,            // Gemini REST base, as GeminiOptions.baseUrl
+	relaySecret?: string,        // as GeminiOptions.relaySecret
 	fetchFn?: typeof fetch       // replaced by a stub in tests
 }
 
-const URL = 'https://generativelanguage.googleapis.com/v1beta/decisions';
 const MAX_PREVIOUS_REPLY = 300;
 
 /**
@@ -135,9 +137,9 @@ export class DecisionClassifier implements InputClassifier {
 		try {
 			for (const key of [apiKey, this.options.backupApiKey]) {
 				if (!key) continue;
-				res = await doFetch(URL, {
+				res = await doFetch(`${geminiBaseUrl(this.options.baseUrl)}/decisions`, {
 					method: 'POST',
-					headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+					headers: geminiHeaders(key, this.options.relaySecret),
 					body: JSON.stringify(body),
 					signal: controller.signal
 				});

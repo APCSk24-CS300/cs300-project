@@ -249,7 +249,8 @@ export function createApp(options: AppOptions = {}) {
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
-				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
+				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel,
+					baseUrl: config.gemini.baseUrl, relaySecret: config.gemini.relaySecret })
 				: undefined)
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.

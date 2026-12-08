@@ -2288,7 +2288,8 @@
     "proposal": {
       "confirm": "{count, plural, one {Register for # activity} other {Register for # activities}}",
       "followUp": "{count, plural, one {I confirmed # registration.} other {I confirmed # registrations.}}",
-      "starts": "Starts {date}"
+      "starts": "Starts {date}",
+      "overlap": "Overlaps with {title}"
     }
   },
   "pages": {

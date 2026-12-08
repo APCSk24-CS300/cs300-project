@@ -2288,7 +2288,8 @@
     "proposal": {
       "confirm": "Đăng ký {count} hoạt động",
       "followUp": "Tôi đã xác nhận {count} đăng ký.",
-      "starts": "Bắt đầu {date}"
+      "starts": "Bắt đầu {date}",
+      "overlap": "Trùng lịch với {title}"
     }
   },
   "pages": {

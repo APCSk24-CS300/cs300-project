@@ -4,6 +4,7 @@ import en from "@/messages/en.json";
 export const ASSISTANT_CONTENT = {
   ...en.assistant.content,
   suggestions: Object.values(en.assistant.content.suggestions),
+  overlapLabel: (title: string) => `Overlaps with ${title}`,
   proposalConfirmLabel: (n: number) => (n === 1 ? "Register for 1 activity" : `Register for ${n} activities`),
   proposalFollowUp: (n: number) => `I confirmed ${n === 1 ? "1 registration" : `${n} registrations`}.`,
 };

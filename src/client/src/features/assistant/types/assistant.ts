@@ -28,6 +28,8 @@ export interface AssistantActivity {
   registrationClosesAt: Date | null;
   startsAt: Date | null;
   location: string | null;
+  /** Every session, so the checklist can stop the student ticking two activities that overlap. */
+  sessions: { startsAt: Date; endsAt: Date }[];
 }
 
 /** The assistant's answer to one question. */

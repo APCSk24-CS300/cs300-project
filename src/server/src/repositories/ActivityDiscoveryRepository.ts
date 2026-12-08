@@ -69,7 +69,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 	private readonly pool: Pool;
 	constructor(pool: Pool) { this.pool = pool; }
 
-	async list(userId: string, filters: DiscoveryFilters, activityId?: string): Promise<ActivityDiscoverySummary[]> {
+	async list(userId: string, filters: DiscoveryFilters, activityId?: string, paging?: { offset: number; limit: number }): Promise<ActivityDiscoverySummary[]> {
         if (filters.facultyId) { const check=await this.pool.query('SELECT 1 FROM "Faculty" WHERE faculty_id=$1',[filters.facultyId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('facultyId','Unknown faculty'); }
         if (filters.scoreCriterionId) { const check=await this.pool.query('SELECT 1 FROM "ScoreCriterion" WHERE criterion_id=$1::bigint',[filters.scoreCriterionId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('scoreCriterionId','Unknown score criterion'); }
         const values: unknown[] = [userId];
@@ -87,7 +87,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.topic) add(filters.topic, n => `a.topic=$${n}`);
         if (filters.scoreCriterionId) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id WHERE sc.activity_id=a.activity_id AND pv.criterion_id::text=$${n})`);
         const having = filters.registrationStatus ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = $${values.push(filters.registrationStatus)}` : '';
-        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title)`;
+        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);
     }

@@ -1,6 +1,10 @@
+import { getTranslations } from "next-intl/server";
 import { SettingsPage } from "@/features/settings/components/SettingsPage";
 
-export const metadata = { title: "Settings | myHCMUS" };
+export async function generateMetadata() {
+  const t = await getTranslations("settings");
+  return { title: t("metaTitle") };
+}
 
 export default function Settings() {
   return <SettingsPage />;

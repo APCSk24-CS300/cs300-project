@@ -35,7 +35,10 @@ describe("account permissions", () => {
     const res = await call("GET", "/admin/users/user-001/permissions");
     expect(res.status).toBe(200);
     expect(res.etag).toBe('"1"');
-    expect(res.body.data.allowed).toHaveLength(5);
+    expect(res.body.data.allowed.map((permission: { code: string }) => permission.code)).toEqual([
+      "activity.discovery.read", "ai.chat", "appeal.submit", "hub.services.read",
+      "participation.read_own", "registration.create", "score.read_own",
+    ]);
     expect(res.body.data.readOnlyReason).toBeNull();
     expect((await call("GET", "/admin/users/user-003/permissions")).body.data.readOnlyReason).toBe("self");
     expect((await call("GET", "/admin/users/nobody/permissions")).status).toBe(404);

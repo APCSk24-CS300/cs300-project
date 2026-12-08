@@ -1,11 +1,7 @@
 build
 src/.agents
 src/.claude
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 src/.agents/*
 src/.claude/*
 src/.specify/*
@@ -32,3 +28,4 @@ docs/pa
 # Personal Claude/Codex QA setup (local only)
 qa/
 scripts/
+.github/

@@ -8,7 +8,8 @@ export const TEXT_COLORS = ["gray", "red", "orange", "amber", "green", "teal", "
 export type TextColor = (typeof TEXT_COLORS)[number];
 export const isTextColor = (v: unknown): v is TextColor => (TEXT_COLORS as readonly unknown[]).includes(v);
 
-export const TEXT_COLOR_LABEL: Record<TextColor, string> = { gray: "Gray", red: "Red", orange: "Orange", amber: "Amber", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple" };
+/** Message keys of the palette names (specs/009-i18n). */
+export const TEXT_COLOR_LABEL = { gray: "richText.colors.gray", red: "richText.colors.red", orange: "richText.colors.orange", amber: "richText.colors.amber", green: "richText.colors.green", teal: "richText.colors.teal", blue: "richText.colors.blue", purple: "richText.colors.purple" } as const satisfies Record<TextColor, string>;
 /** The class of each colour, written out so the styles are generated. The values are the `--color-rich-*` tokens of globals.css. */
 export const TEXT_COLOR_CLASS: Record<TextColor, string> = {
   gray: "text-rich-gray", red: "text-rich-red", orange: "text-rich-orange", amber: "text-rich-amber",
@@ -19,7 +20,7 @@ export const TEXT_COLOR_CLASS: Record<TextColor, string> = {
 export const TEXT_ALIGNS = ["left", "center", "right", "justify"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 export const isTextAlign = (v: unknown): v is TextAlign => (TEXT_ALIGNS as readonly unknown[]).includes(v);
-export const TEXT_ALIGN_LABEL: Record<TextAlign, string> = { left: "Left", center: "Center", right: "Right", justify: "Justify" };
+export const TEXT_ALIGN_LABEL = { left: "richText.align.left", center: "richText.align.center", right: "richText.align.right", justify: "richText.align.justify" } as const satisfies Record<TextAlign, string>;
 /** A document value is only ever turned into one of these classes, never into a style string. */
 export const ALIGN_CLASS: Record<TextAlign, string> = { left: "text-left", center: "text-center", right: "text-right", justify: "text-justify" };
 

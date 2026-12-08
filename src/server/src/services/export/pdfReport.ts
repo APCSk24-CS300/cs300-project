@@ -21,7 +21,10 @@ export interface PdfReportInput {
 	columns: PdfColumn[],
 	rows: string[][],
 	total?: string[],
-	generatedAt: Date
+	generatedAt?: Date,
+	emptyMessage?: string,
+	pageLabel?: (page: number, total: number) => string,
+	textFeatures?: Record<string, boolean>
 }
 
 const fileOf = (u: URL) => decodeURIComponent(u.pathname.replace(/^\/([A-Za-z]:)/, '$1'));
@@ -51,24 +54,27 @@ export function renderPdf(input: PdfReportInput, options: { compress?: boolean }
 			const bottom = () => doc.page.height - doc.page.margins.bottom - 16;
 			const total = input.columns.reduce((s, c) => s + c.weight, 0);
 			const widths = input.columns.map(c => (c.weight / total) * width);
+			// PDFKit forwards feature maps to Fontkit. Its types only declare feature arrays.
+			const features = input.textFeatures as PDFKit.Mixins.TextOptions['features'];
 
-			doc.font('bold').fontSize(16).text(input.title, left, doc.y, { width });
+			doc.font('bold').fontSize(16).text(input.title, left, doc.y, { width, features });
 			doc.moveDown(0.4).font('regular').fontSize(10);
-			for (const line of input.filters) doc.text(line, { width });
-			doc.text(`Generated: ${vietnamTime(input.generatedAt)}`, { width });
+			for (const line of input.filters) doc.text(line, { width, features });
+			if (input.generatedAt) doc.text(`Generated: ${vietnamTime(input.generatedAt)}`, { width });
 			doc.moveDown(0.8);
 
 			const drawRow = (cells: string[], bold: boolean) => {
 				doc.font(bold ? 'bold' : 'regular').fontSize(9);
-				const height = Math.max(...cells.map((cell, i) => doc.heightOfString(cell, { width: widths[i]! - 8 }))) + 8;
+				const height = Math.max(...cells.map((cell, i) => doc.heightOfString(cell, { width: widths[i]! - 8, features }))) + 8;
 				if (doc.y + height > bottom()) {
 					doc.addPage();
 					drawHeader();
+					doc.font(bold ? 'bold' : 'regular').fontSize(9);
 				}
 				const top = doc.y;
 				let x = left;
 				cells.forEach((cell, i) => {
-					doc.text(cell, x + 4, top + 4, { width: widths[i]! - 8, align: input.columns[i]!.align ?? 'left' });
+					doc.text(cell, x + 4, top + 4, { width: widths[i]! - 8, align: input.columns[i]!.align ?? 'left', features });
 					x += widths[i]!;
 				});
 				doc.moveTo(left, top + height).lineTo(left + width, top + height).strokeColor('#cccccc').lineWidth(0.5).stroke();
@@ -77,7 +83,10 @@ export function renderPdf(input: PdfReportInput, options: { compress?: boolean }
 			const drawHeader = () => drawRow(input.columns.map(c => c.header), true);
 
 			drawHeader();
-			if (input.rows.length === 0) drawRow(['No data for this period', ...input.columns.slice(1).map(() => '')], false);
+			if (input.rows.length === 0) {
+				if (input.emptyMessage) doc.moveDown(0.5).font('regular').text(input.emptyMessage, left + 4, doc.y, { width: width - 8, features });
+				else drawRow(['No data for this period', ...input.columns.slice(1).map(() => '')], false);
+			}
 			for (const row of input.rows) drawRow(row, false);
 			if (input.total) drawRow(input.total, true);
 
@@ -86,7 +95,8 @@ export function renderPdf(input: PdfReportInput, options: { compress?: boolean }
 				doc.switchToPage(range.start + i);
 				// the footer sits inside the bottom margin; without this pdfkit would start a new page for it
 				doc.page.margins.bottom = 0;
-				doc.font('regular').fontSize(8).text(`Page ${i + 1} of ${range.count}`, left, doc.page.height - 30, { width, align: 'center', lineBreak: false });
+				const label = input.pageLabel?.(i + 1, range.count) ?? `Page ${i + 1} of ${range.count}`;
+				doc.font('regular').fontSize(8).text(label, left, doc.page.height - 30, { width, align: 'center', lineBreak: false });
 			}
 			doc.end();
 		} catch (err) {

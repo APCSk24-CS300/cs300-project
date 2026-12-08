@@ -1,4 +1,6 @@
+import { withDefaults, type NotificationPreferences } from '../../src/helper/notificationPreferences.ts';
 import type {
+	NotificationPreferenceStore,
 	NotificationStore,
 	NotificationView,
 	NotificationPage,
@@ -121,7 +123,7 @@ export class NotificationFakeStore implements NotificationStore {
 			message: input.message,
 			createdAt: new Date().toISOString(),
 			readAt: null,
-			delivery: {
+			delivery: input.emailEnabled === false ? null : {
 				deliveryId: String(this.items.length + 1),
 				notificationId: String(this.items.length + 1),
 				channel: 'email',
@@ -139,5 +141,23 @@ export class NotificationFakeStore implements NotificationStore {
 		let created = 0;
 		for (const input of inputs) if (await this.queue(input)) created++;
 		return created;
+	}
+}
+
+export class NotificationPreferenceFakeStore implements NotificationPreferenceStore {
+	readonly saved = new Map<string, NotificationPreferences>();
+	failReads = false;
+
+	async get(userId: string) {
+		return this.saved.get(userId) ?? withDefaults(null);
+	}
+
+	async getMany(userIds: string[]) {
+		if (this.failReads) throw new Error('relation "NotificationPreference" does not exist');
+		return new Map(userIds.flatMap(id => (this.saved.has(id) ? [[id, this.saved.get(id)!] as const] : [])));
+	}
+
+	async save(userId: string, preferences: NotificationPreferences) {
+		this.saved.set(userId, structuredClone(preferences));
 	}
 }

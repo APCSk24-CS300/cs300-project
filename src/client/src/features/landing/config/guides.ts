@@ -1,3 +1,5 @@
+import en from "@/messages/en.json";
+import type { Messages } from "@/i18n/messages";
 export type GuideEntry = {
   id: string;
   title: string;
@@ -6,39 +8,11 @@ export type GuideEntry = {
   available: boolean;
 };
 
-export const HELP_CONTENT = {
-  eyebrow: "Help / Guide",
-  title: "Find quick guides and answers to common questions.",
-  unavailableLabel: "Coming soon",
-};
+const GUIDE_IDS = ["getting-started", "activities", "training-score", "faq"] as const;
 
-export const GUIDES: GuideEntry[] = [
-  {
-    id: "getting-started",
-    title: "GETTING STARTED",
-    subtitle: "Learn the basics",
-    href: null,
-    available: false,
-  },
-  {
-    id: "activities",
-    title: "ACTIVITIES",
-    subtitle: "How to register?",
-    href: null,
-    available: false,
-  },
-  {
-    id: "training-score",
-    title: "TRAINING SCORE",
-    subtitle: "Track your DRS",
-    href: null,
-    available: false,
-  },
-  {
-    id: "faq",
-    title: "FAQ",
-    subtitle: "Common questions",
-    href: null,
-    available: false,
-  },
-];
+export function buildGuides({ help }: Messages["landing"]): GuideEntry[] {
+  return GUIDE_IDS.map((id) => ({ id, ...help.guides[id], href: null, available: false }));
+}
+
+export const HELP_CONTENT = en.landing.help;
+export const GUIDES: GuideEntry[] = buildGuides(en.landing);

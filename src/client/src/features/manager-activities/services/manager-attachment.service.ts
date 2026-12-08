@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/message";
 import { api, unwrap } from "@/libs/api-client";
 import type { ActivityAttachment } from "@/features/manager-activities/types/manager-activities";
 import type { ImageLoader } from "@/components/ui/RichTextView";
@@ -24,10 +25,10 @@ const one = (activityId: string, attachmentId: string) => `${base(activityId)}/$
 
 /** What is wrong with a file before it is sent, or null. The type check here is by declared type; the server decides from the file content. */
 export function checkFile(file: File, inline: boolean): string | null {
-  if (file.size === 0) return "The file is empty.";
-  if (file.size > MAX_FILE_BYTES) return "The file is over 10 MB.";
+  if (file.size === 0) return msg("managerActivities.files.empty");
+  if (file.size > MAX_FILE_BYTES) return msg("managerActivities.files.tooLarge");
   const allowed: readonly string[] = inline ? IMAGE_TYPES : ACCEPTED_TYPES;
-  if (!allowed.includes(file.type)) return inline ? "Use a PNG, JPEG or WEBP image." : "Use a PDF, PNG, JPEG or WEBP file.";
+  if (!allowed.includes(file.type)) return inline ? msg("managerActivities.files.imageTypes") : msg("managerActivities.files.fileTypes");
   return null;
 }
 

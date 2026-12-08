@@ -1,0 +1,2475 @@
+{
+  "common": {
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "back": "Back",
+    "loading": "Loading…",
+    "comingSoon": "Coming soon",
+    "required": "Required",
+    "optional": "Optional",
+    "invalidDate": "Invalid date"
+  },
+  "language": {
+    "label": "Language",
+    "switcherLabel": "Choose language",
+    "description": "The language of the interface in this browser. Names and content entered by people are shown as written.",
+    "changed": "Language set to {name}."
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "How myHCMUS looks and behaves in this browser. Changes apply at once.",
+    "metaTitle": "Settings | myHCMUS",
+    "storageWarning": "This browser is not letting myHCMUS save settings. Your choices apply now but will not be remembered.",
+    "sectionsLabel": "Settings sections",
+    "valueSet": "{setting} set to {value}.",
+    "sections": {
+      "appearance": "Appearance",
+      "dateTime": "Date and time",
+      "language": "Language",
+      "notifications": "Notifications",
+      "security": "Security",
+      "restore": "Restore defaults",
+      "planned": "Planned"
+    },
+    "theme": {
+      "legend": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "blossom": "Blossom",
+      "blossomHint": "Soft pastel pink.",
+      "mint": "Mint",
+      "mintHint": "Soft pastel green.",
+      "system": "System",
+      "systemHint": "Follows your device."
+    },
+    "textSize": {
+      "legend": "Text size",
+      "small": "Small",
+      "default": "Default",
+      "large": "Large"
+    },
+    "motion": {
+      "label": "Reduce motion",
+      "hint": "When off, follows your device setting.",
+      "on": "Reduce motion turned on.",
+      "off": "Reduce motion turned off."
+    },
+    "density": {
+      "legend": "Density",
+      "comfortable": "Comfortable",
+      "compact": "Compact",
+      "compactHint": "Tighter rows in tables."
+    },
+    "dateTime": {
+      "description": "Dates and times are shown in Vietnam time (UTC+7).",
+      "dateFormat": "Date format",
+      "dateFormatDetail": "In use: dd/MM/yyyy.",
+      "timeFormat": "Time format",
+      "timeFormatDetail": "In use: 24-hour.",
+      "weekStart": "First day of week",
+      "monday": "Monday",
+      "sunday": "Sunday",
+      "weekStartNote": "Kept for calendar views. No screen uses it yet."
+    },
+    "security": {
+      "description": "The account you are signed in with on this browser.",
+      "account": "Account",
+      "email": "Email",
+      "role": "Role",
+      "changePassword": "Change password"
+    },
+    "restore": {
+      "description": "Puts every setting on this page back to how it started.",
+      "button": "Restore defaults",
+      "dialogTitle": "Restore default settings?",
+      "confirm": "Restore",
+      "body": "Theme, text size, motion, density and first day of week return to their defaults in this browser. You stay signed in.",
+      "done": "Default settings restored."
+    },
+    "planned": {
+      "description": "These are not available yet.",
+      "unavailable": ", unavailable",
+      "activityPreferences": "Activity preferences",
+      "activityPreferencesDetail": "Categories and faculties you are interested in, and calendar export.",
+      "assistantHistory": "AI Assistant history",
+      "assistantHistoryDetail": "Controls for your past conversations.",
+      "sessions": "Active sessions",
+      "sessionsDetail": "See where you are signed in and sign out everywhere."
+    }
+  },
+  "shell": {
+    "skipToMain": "Skip to main content",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "closeNav": "Close navigation",
+    "openNav": "Open navigation",
+    "mainNav": "Main",
+    "navigation": "Navigation",
+    "portal": "{role} Portal",
+    "demoData": "Demo data",
+    "unreadCount": "{count} unread notifications",
+    "checkingSignIn": "Checking sign-in status",
+    "logIn": "Log In",
+    "primaryNav": "Primary",
+    "openNavMenu": "Open navigation menu",
+    "siteNav": "Site navigation",
+    "closeNavMenu": "Close navigation menu",
+    "contactHeading": "Contact myHCMUS",
+    "unavailable": "(unavailable)",
+    "accountMenu": "Account menu",
+    "account": "Account",
+    "myProfile": "My profile",
+    "settings": "Settings",
+    "logOut": "Log out",
+    "loggingOut": "Logging out…",
+    "home": "myHCMUS home",
+    "creditLine": "This website is developed by Group 1",
+    "aboutLink": "About Us",
+    "schoolName": "University of Science, VNU-HCM",
+    "schoolLogoAlt": "University of Science, VNU-HCM logo",
+    "forbiddenTitle": "You don't have permission to view this page",
+    "forbiddenDescription": "This page belongs to another role. Your account can only open its own pages. Return to your dashboard to continue.",
+    "forbiddenAction": "Go to my dashboard",
+    "startingDemo": "Starting demo data…"
+  },
+  "ui": {
+    "somethingWrong": "Something went wrong",
+    "copy": "Copy",
+    "copied": "Copied",
+    "pressCtrlC": "Press Ctrl+C to copy",
+    "pagination": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {totalPages}",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "notShown": "{what} could not be shown. Your text is kept.",
+    "theEditor": "The editor",
+    "unsavedTitle": "Unsaved changes",
+    "unsavedBody": "You have changes that are not saved. If you leave now they will be lost.",
+    "unsavedLeave": "Cancel changes and leave",
+    "unsavedStay": "Continue editing",
+    "pageLoading": "Page loading",
+    "loadingEditor": "Loading the editor",
+    "skeleton": {
+      "page": "Loading page",
+      "dashboard": "Loading dashboard",
+      "services": "Loading university services",
+      "list": "Loading list",
+      "profile": "Loading your profile",
+      "form": "Loading form",
+      "details": "Loading details",
+      "cards": "Loading cards",
+      "reports": "Loading reports",
+      "assistant": "Loading the assistant"
+    }
+  },
+  "status": {
+    "draft": "Draft",
+    "published": "Published",
+    "open": "Open",
+    "upcoming": "Upcoming",
+    "closed": "Closed",
+    "ongoing": "Ongoing",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "attended": "Attended",
+    "absent": "Absent",
+    "waitlisted": "Waitlisted",
+    "submitted": "Submitted",
+    "under_review": "Under review",
+    "resolved": "Resolved",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "richText": {
+    "pasteNotice": "Some pasted formatting is not allowed here and was removed. Your text was kept.",
+    "httpsError": "Use a full address that starts with https://",
+    "insertLink": "Insert link",
+    "linkAddress": "Link address (https only)",
+    "remove": "Remove",
+    "apply": "Apply",
+    "placeholder": "Type your description here...",
+    "loading": "Loading {label}",
+    "formatting": "{label} formatting",
+    "textStyle": "Text style: {style}",
+    "textStyleHint": "Text style: {style} (headings: Ctrl/Cmd+Alt+1, 2, 3; paragraph: Ctrl/Cmd+Alt+0)",
+    "paragraph": "Paragraph",
+    "heading": "Heading {level}",
+    "bold": "Bold",
+    "italic": "Italic",
+    "moreFormatting": "More formatting",
+    "underline": "Underline",
+    "strikethrough": "Strikethrough",
+    "textColor": "Text color: {color}",
+    "default": "Default",
+    "defaultColor": "Default color",
+    "lists": "Lists",
+    "bulleted": "Bulleted list",
+    "numbered": "Numbered list",
+    "alignment": "Alignment: {name}",
+    "alignmentHint": "Alignment: {name} (Ctrl/Cmd+Shift+L, E, R, J)",
+    "noAlignment": "Alignment does not apply to lists",
+    "mixed": "Mixed",
+    "alignAction": "{align, select, left {Align left} center {Align center} right {Align right} other {Justify}}",
+    "insertImage": "Insert image",
+    "insertImageHint": "Insert image (PNG, JPEG or WEBP)",
+    "imageCount": "{count} of {max} images",
+    "insertMore": "Insert more",
+    "rule": "Horizontal rule",
+    "lineBreak": "Line break",
+    "imageFailed": "The image could not be added.",
+    "image": "Image {id}",
+    "imageWithAlt": "Image {id}: {alt}",
+    "imageRemoved": "Image removed",
+    "imageLoading": "Loading image",
+    "imageLoadingText": "Loading image…",
+    "source": "HTML source (read only)",
+    "copySource": "Copy source",
+    "sourceCopied": "Copied.",
+    "sourceCopyFailed": "Copy did not work. Select the text and copy it.",
+    "sourceHint": "Read only. Edit in the Write tab.",
+    "colors": {
+      "gray": "Gray",
+      "red": "Red",
+      "orange": "Orange",
+      "amber": "Amber",
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "purple": "Purple"
+    },
+    "align": {
+      "left": "Left",
+      "center": "Center",
+      "right": "Right",
+      "justify": "Justify"
+    }
+  },
+  "roles": {
+    "student": "Student",
+    "manager": "Manager",
+    "administrator": "Administrator"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Activity and account updates",
+    "markAllAsRead": "Mark all as read",
+    "markAllRead": "Mark all read",
+    "preferences": "Notification preferences",
+    "filters": "Filter notifications",
+    "unreadOnly": "Unread only",
+    "unread": "Unread",
+    "loading": "Loading notifications",
+    "loadFailedTitle": "Notifications could not be loaded",
+    "loadMore": "Load more",
+    "loadMoreFailed": "More notifications could not be loaded. Please try again.",
+    "noneInCategory": "No notifications in this category yet.",
+    "bell": {
+      "label": "Notifications, {count} unread"
+    },
+    "tab": {
+      "all": "All",
+      "unread": "Unread",
+      "unreadCount": "Unread ({count})",
+      "registrations": "Registrations",
+      "reminders": "Reminders",
+      "announcements": "Announcements"
+    },
+    "group": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "age": {
+      "now": "Now",
+      "minutes": "{n}m",
+      "hours": "{n}h",
+      "days": "{n}d"
+    },
+    "kind": {
+      "confirmed": "Registration confirmed",
+      "cancelled": "Cancelled",
+      "reminder": "Reminder",
+      "update": "Update",
+      "system": "Announcement"
+    },
+    "headline": {
+      "confirmed": "Registration confirmed",
+      "cancelled": "Registration cancelled",
+      "reminder": "Activity starting soon",
+      "update": "Activity update",
+      "system": "Announcement"
+    },
+    "dropdown": {
+      "newCount": "{count} new",
+      "viewAll": "View all notifications",
+      "loadFailed": "Notifications could not be loaded."
+    },
+    "select": {
+      "title": "Select a notification",
+      "description": "Open a notification to view its status and related context."
+    },
+    "empty": {
+      "title": "You're all caught up",
+      "description": "New activity and account updates will appear here. Follow an activity to get reminders before it starts.",
+      "unreadTitle": "No unread notifications",
+      "unreadDescription": "You have read everything. New activity and account updates will appear here.",
+      "browse": "Browse activities"
+    },
+    "detail": {
+      "reason": "Reason",
+      "relatedActivity": "Related activity",
+      "viewActivity": "View activity",
+      "myRegistrations": "My Registrations",
+      "checking": "Checking related context…",
+      "unavailable": "Related context is no longer available.",
+      "checkFailed": "Related context could not be checked.",
+      "retry": "Retry",
+      "retryEmail": "Retry email delivery",
+      "markRead": "Mark as read"
+    },
+    "toast": {
+      "view": "View",
+      "details": "Details",
+      "open": "Open",
+      "dismiss": "Dismiss notification"
+    }
+  },
+  "notificationSettings": {
+    "title": "Notifications",
+    "description": "Choose which notifications you get, and where.",
+    "matrixCaption": "Notification types by channel",
+    "typeColumn": "Notification",
+    "channels": {
+      "inApp": "In-app",
+      "email": "Email",
+      "push": "Push"
+    },
+    "cellLabel": "{type}, {channel}",
+    "lockedHelp": "Important notifications are always shown in the app.",
+    "pushHelp": "Push notifications are not available yet. Your choices are saved for when they are.",
+    "types": {
+      "registration_result": {
+        "label": "Registration results",
+        "description": "Confirmed, cancelled or rejected registrations"
+      },
+      "activity_reminder": {
+        "label": "Activity reminders",
+        "description": "Reminders before activities you registered for"
+      },
+      "activity_change": {
+        "label": "Schedule or location changes",
+        "description": "Changes to activities you registered for or follow"
+      },
+      "activity_availability": {
+        "label": "Availability of followed activities",
+        "description": "Few places left or registration opened"
+      },
+      "activity_new": {
+        "label": "New activities in your interests",
+        "description": "Only for categories you picked"
+      },
+      "announcement": {
+        "label": "Announcements from the university",
+        "description": "News from the university and your organizers"
+      }
+    },
+    "markReadOnOpen": "Mark as read when I open a notification",
+    "markReadOnOpenHelp": "Turn this off to keep a notification unread until you mark it yourself.",
+    "reset": "Reset to defaults",
+    "resetTitle": "Reset notification settings?",
+    "resetBody": "Every notification choice goes back to its default. This cannot be undone.",
+    "resetConfirm": "Reset to defaults",
+    "loading": "Loading notification settings",
+    "loadFailed": "Your notification settings could not be loaded.",
+    "retry": "Retry",
+    "saved": "Saved",
+    "saveFailed": "Could not save. Your change was undone."
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "activities": "Activities",
+    "drs": "DRS Management",
+    "myRegistrations": "My Registrations",
+    "participationHistory": "Participation History",
+    "myTrainingScores": "My Training Scores",
+    "nonActivityTrainingScores": "Non-Activity Training Scores",
+    "notifications": "Notifications",
+    "calendar": "Calendar",
+    "assistant": "AI Student Assistant",
+    "universityLinks": "University Links",
+    "profile": "Profile",
+    "settings": "Settings",
+    "activityDiscovery": "Activity Discovery",
+    "activityManagement": "Activity Management",
+    "registrationManagement": "Registration Management",
+    "attendance": "Attendance and Results",
+    "myRequests": "My Requests",
+    "requestAssignment": "Request Assignment",
+    "appeals": "Appeals",
+    "activityReports": "Activity Reports",
+    "userManagement": "User Management",
+    "organizationManagers": "Organization Managers",
+    "activityCategories": "Activity Categories",
+    "configuration": "System Configuration",
+    "reports": "Reports and Analytics",
+    "auditLogs": "Audit Logs"
+  },
+  "errors": {
+    "unavailable": "The service is unavailable. Please try again.",
+    "duplicateService": "A service with this name already exists.",
+    "staleLink": "This link was changed by someone else. Reload to see the latest version, then try again.",
+    "missingLink": "This link no longer exists. Reload to see the current list.",
+    "duplicatePhone": "This phone number is already used by another account.",
+    "phoneSaveFailed": "Your phone number could not be saved. Please try again.",
+    "avatarUnsupported": "Choose a JPG or PNG image up to 10 MB. Your saved picture is unchanged.",
+    "avatarRaceSave": "Your picture changed while saving. Your saved picture is unchanged. Please retry.",
+    "avatarSaveFailed": "Picture could not be saved. Your saved picture is unchanged. Please retry.",
+    "avatarRaceRemove": "Your picture changed while removing. Please retry.",
+    "avatarRemoveFailed": "Picture could not be removed. Please retry.",
+    "aiRateSeconds": "You're sending messages too quickly. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "aiRate": "You're sending messages too quickly. Please wait a moment and try again.",
+    "aiForbidden": "Your account can't use the AI Student Assistant.",
+    "aiInvalid": "This message couldn't be sent. Keep it under 2,000 characters and try again.",
+    "aiUnavailable": "The assistant is temporarily unavailable. Please try again later.",
+    "invalidCredentials": "Email or password is incorrect.",
+    "accountDisabled": "This account is disabled. Contact the administrator.",
+    "roleMissing": "This account cannot be signed in. Contact the administrator.",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "forbidden": "You don't have permission to do this.",
+    "notFound": "The requested item could not be found.",
+    "currentPassword": "Current password is incorrect.",
+    "duplicate": "This value is already in use.",
+    "rolePolicy": "This role assignment is not allowed. Student number and faculty can only be set for student accounts.",
+    "passwordChangeRequired": "Set a new password before continuing.",
+    "preconditionFailed": "This item was changed by someone else. Reload and review it again.",
+    "versionImmutable": "That rule version is already used by awards and cannot be changed.",
+    "unsupportedFile": "This file cannot be used. Upload a valid CSV or XLSX file with the expected columns.",
+    "importExpired": "This import expired or the data changed since it was checked. Upload the file again.",
+    "selfProtection": "You cannot disable or demote your own account.",
+    "lastAdministrator": "This is the only active administrator, so it cannot be disabled or demoted.",
+    "permissionNotAllowed": "This role cannot hold one of the selected permissions.",
+    "administratorsManage": "Only an administrator who can manage administrators may do this.",
+    "lastPermissionHolder": "No active administrator would keep one of the protected permissions, so this change is refused.",
+    "categoryInUse": "This category is used by activities, so it cannot be removed.",
+    "lockedAt": "Too many failed attempts. Try again after {time}.",
+    "locked": "Too many failed attempts. Try again later.",
+    "oneRole": "Each account has exactly one role. Use separate accounts for different roles.",
+    "fieldsNeedAttention": "Some fields need your attention.",
+    "changeNotAllowed": "This change is not allowed.",
+    "signedOut": "You have been signed out."
+  },
+  "validation": {
+    "currentPasswordRequired": "Current password is required",
+    "confirmRequired": "Confirm the new password",
+    "differentTemporary": "Choose a password different from the temporary one",
+    "differentCurrent": "Choose a password different from your current one",
+    "mismatch": "Passwords do not match",
+    "passwordShort": "Use at least {count} characters",
+    "passwordHint": "At least {count} characters.",
+    "emailRequired": "Email is required",
+    "emailInvalid": "Enter a valid email address",
+    "passwordRequired": "Password is required",
+    "fullNameRequired": "Full name is required",
+    "maxChars": "Use at most {count} characters",
+    "oneRole": "Each account has exactly one role",
+    "studentNumberRequired": "Student number is required",
+    "facultyRequired": "Choose a faculty",
+    "phone": "Enter 0 followed by 9 digits, or +84 followed by 9 digits.",
+    "nameRequired": "Enter a name",
+    "urlRequired": "Enter the service address",
+    "urlInvalid": "Use a full http:// or https:// address",
+    "orderWhole": "Order must be a whole number",
+    "orderRange": "Order must be between 0 and {max}",
+    "avatarType": "Choose a JPG or PNG image.",
+    "avatarSize": "Choose an image up to 10 MB.",
+    "enterTitle": "Enter a title",
+    "chooseOrganization": "Choose the organization",
+    "enrollmentYears": "Use four-digit years such as 2024, separated by commas",
+    "wholeNumber": "Enter a whole number",
+    "wholeNumberOrUnlimited": "Enter a whole number, or choose unlimited"
+  },
+  "landing": {
+    "skipToContent": "Skip to content",
+    "hero": {
+      "headline": "Discover. Participate. Grown.",
+      "subtitle": "A platform for the extracurricular activities and student training scores.",
+      "primaryCta": "Get Started",
+      "secondaryCta": "Explore the activities",
+      "imageAlt": "HCMUS campus building and courtyard"
+    },
+    "highlights": {
+      "eyebrow": "PLATFORM HIGHLIGHTS",
+      "title": "Built to make campus life easier",
+      "description": "Bring activities, participation, training scores, and essential campus services together in one place, making student life easier to manage and stay connected.",
+      "items": {
+        "discover": {
+          "title": "Discover & Join Activities",
+          "description": "Discover extracurricular activities, register for opportunities, and manage your participation with ease.",
+          "imageAlt": "Students collaborating during a campus activity"
+        },
+        "journey": {
+          "title": "Track Your Student Journey",
+          "description": "Keep track of your activities, attendance, training scores, and academic schedule in one place.",
+          "imageAlt": "Students studying together on campus"
+        },
+        "campus": {
+          "title": "Stay Connected with Campus",
+          "description": "Stay informed with timely notifications, university services, and personalized activity recommendations.",
+          "imageAlt": "HCMUS campus facilities and green courtyard"
+        }
+      }
+    },
+    "help": {
+      "eyebrow": "Help / Guide",
+      "title": "Find quick guides and answers to common questions.",
+      "unavailableLabel": "Coming soon",
+      "guides": {
+        "getting-started": {
+          "title": "GETTING STARTED",
+          "subtitle": "Learn the basics"
+        },
+        "activities": {
+          "title": "ACTIVITIES",
+          "subtitle": "How to register?"
+        },
+        "training-score": {
+          "title": "TRAINING SCORE",
+          "subtitle": "Track your DRS"
+        },
+        "faq": {
+          "title": "FAQ",
+          "subtitle": "Common questions"
+        }
+      }
+    },
+    "services": {
+      "eyebrow": "HCMUS SERVICES",
+      "title": "Quick access to essential university services",
+      "loginMoreLabel": "Log in for more",
+      "seeAllLabel": "See all services",
+      "errorLabel": "University services couldn't be loaded.",
+      "retryLabel": "Try again",
+      "emptyLabel": "No university services are available yet."
+    },
+    "nav": {
+      "home": "Home",
+      "about": "About Us",
+      "activities": "Activities",
+      "services": "Services",
+      "help": "Help"
+    },
+    "footer": {
+      "brandDescription": "A platform for extracurricular activities and student training scores at HCMUS.",
+      "contactHeading": "Contact",
+      "address": "227 Nguyen Van Cu, Ward 4, District 5, Ho Chi Minh City",
+      "quickLinksHeading": "Quick links",
+      "copyrightLabel": "myHCMUS. All rights reserved."
+    },
+    "seo": {
+      "title": "myHCMUS — Extracurricular activities & training scores",
+      "description": "Discover extracurricular activities, manage participation, and track student training scores at HCMUS.",
+      "imageAlt": "HCMUS campus"
+    }
+  },
+  "activities": {
+    "section": {
+      "eyebrow": "ACTIVITY DISCOVERY",
+      "title": "Featured & Upcoming Activities",
+      "loadingAnnouncement": "Loading activities.",
+      "successAnnouncement": "Activities loaded.",
+      "emptyAnnouncement": "No activities are available right now.",
+      "errorAnnouncement": "Activities could not be loaded.",
+      "empty": {
+        "title": "No activities available right now",
+        "description": "New activities will appear here as soon as they are announced. Please check back soon."
+      },
+      "error": {
+        "title": "We couldn't load activities",
+        "description": "Please check your connection and try again.",
+        "retryLabel": "Try again"
+      }
+    },
+    "registrationStatus": {
+      "open": "Registration Open",
+      "upcoming": "Registration Upcoming",
+      "closed": "Registration Closed"
+    },
+    "view": "View",
+    "coverAlt": "{title} cover image",
+    "detail": {
+      "semesters": "Semesters",
+      "scoringSemester": "Training score counted in",
+      "registrationPeriod": "Registration period",
+      "cancellationDeadline": "Cancellation deadline",
+      "capacity": "Capacity",
+      "sessions": "Sessions",
+      "noSessions": "No sessions yet.",
+      "eligibility": "Who can take part",
+      "enrollmentYears": "Enrollment years",
+      "faculties": "Faculties",
+      "waitingList": "Waiting list",
+      "description": "Description",
+      "noDescription": "No description yet.",
+      "files": "Files",
+      "filesUnsaved": "Attachments: not saved yet. Files can be added once the draft is saved.",
+      "noFiles": "No files."
+    }
+  },
+  "auth": {
+    "layout": {
+      "brandPanel": "About myHCMUS",
+      "logoAlt": "myHCMUS Logo",
+      "tagline": "Managing activities and training scores at HCMUS.",
+      "backHome": "Back to home",
+      "discover": "Discover campus activities",
+      "score": "Track training scores (DRS)",
+      "register": "Manage registrations"
+    },
+    "changePassword": {
+      "formLabel": "Change password",
+      "notice": "For your security, set a new password before continuing.",
+      "currentLabel": "Current password",
+      "temporaryLabel": "Current (temporary) password",
+      "newLabel": "New password",
+      "confirmLabel": "Confirm new password",
+      "done": "Password changed successfully.",
+      "logOut": "Log out",
+      "submitFirst": "Set a new password",
+      "currentIncorrect": "Current password is incorrect"
+    },
+    "login": {
+      "emailLabel": "Email address",
+      "emailPlaceholder": "Enter your email...",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password...",
+      "pending": "Logging in...",
+      "submit": "Log In"
+    },
+    "notice": {
+      "unconfirmed": "You have been signed out on this device, but we could not confirm it with the server."
+    },
+    "session": {
+      "restoreFailed": "We couldn't restore your session",
+      "checking": "Checking your session…"
+    }
+  },
+  "about": {
+    "title": "About myHCMUS",
+    "lead": "A web platform for extracurricular activities and training scores at the University of Science, VNU-HCM.",
+    "purpose": {
+      "heading": "What it is for",
+      "text": "myHCMUS brings activities, registrations and university links together, so students can find what to join and staff spend less time on paperwork.",
+      "audiences": {
+        "student": {
+          "title": "Students",
+          "text": "Discover activities, register for them and follow their own participation."
+        },
+        "manager": {
+          "title": "Managers",
+          "text": "Publish activities, handle registrations, record results and read reports."
+        },
+        "administrator": {
+          "title": "Administrators",
+          "text": "Manage accounts, permissions, configuration and the audit trail."
+        }
+      }
+    },
+    "features": {
+      "heading": "Key features",
+      "items": {
+        "activities": {
+          "title": "Activities",
+          "text": "Browse and manage extracurricular activities, with announcements and attachments."
+        },
+        "registration": {
+          "title": "Registration",
+          "text": "Students register online and managers review the requests."
+        },
+        "scores": {
+          "title": "Training scores",
+          "text": "Criteria and reporting exist for staff; the student training score screen is planned."
+        },
+        "services": {
+          "title": "University services",
+          "text": "One page of links to the university's online services."
+        },
+        "assistant": {
+          "title": "AI Student Assistant",
+          "text": "Ask about activities and get suggestions."
+        },
+        "administration": {
+          "title": "Administration",
+          "text": "Accounts, roles, organization managers, settings, reports and audit logs."
+        }
+      }
+    },
+    "team": {
+      "heading": "The team",
+      "text": "Group 1, course CS300 Introduction to Software Engineering, University of Science, VNU-HCM.",
+      "roles": {
+        "projectManager": "Project Manager",
+        "databaseDeveloper": "Database Developer",
+        "uiUxManager": "UI/UX Manager",
+        "tester": "Tester",
+        "backendDeveloper": "Backend Developer",
+        "uiUxDesigner": "UI/UX Designer"
+      }
+    },
+    "build": {
+      "heading": "How we build it",
+      "items": {
+        "client": {
+          "text": "The web interface."
+        },
+        "server": {
+          "text": "The server and its programming interface."
+        },
+        "database": {
+          "text": "The database."
+        },
+        "speckit": {
+          "title": "Spec Kit workflow",
+          "text": "Each feature is specified, planned and broken into tasks before it is built."
+        },
+        "contract": {
+          "title": "Contract-first API",
+          "text": "The interface contract changes first, then the server, then the client."
+        }
+      }
+    }
+  },
+  "dashboard": {
+    "account": {
+      "email": "Email",
+      "role": "Role",
+      "studentNumber": "Student number",
+      "faculty": "Faculty",
+      "title": "Account details",
+      "university": "VNU-HCM University of Science"
+    },
+    "home": {
+      "manageUsers": "Manage users",
+      "createAccount": "Create account",
+      "subtitleStudent": "Activities, registrations, and training-score progress",
+      "subtitleManager": "Activity operations, registrations, and pending verifications",
+      "subtitleAdmin": "Campus-wide activity and training-score metrics",
+      "title": "Dashboard",
+      "overview": "Overview",
+      "viewRegistrations": "View my registrations",
+      "welcome": "Welcome, {name}"
+    },
+    "shortcuts": {
+      "title": "Shortcuts",
+      "subtitle": "Role workspace & campus modules",
+      "upcoming": "Upcoming Platform Modules"
+    },
+    "unavailable": {
+      "details": "View details",
+      "notYet": "Not yet available"
+    },
+    "insights": {
+      "title": "Directory & Account Insights",
+      "failed": "Live account metrics could not be loaded right now.",
+      "retry": "Retry",
+      "totalAccounts": "Total Accounts",
+      "totalHint": "Registered campus accounts",
+      "students": "Students",
+      "studentsHint": "Undergraduate & student accounts",
+      "managers": "Activity Managers",
+      "managersHint": "Clubs, departments & organizers",
+      "faculties": "Faculties",
+      "facultiesHint": "Academic units configured",
+      "snapshot": "Live snapshot of campus accounts and academic units",
+      "openDirectory": "Open User Directory",
+      "recentTitle": "Recently Created Accounts",
+      "recentSubtitle": "Latest accounts added to myHCMUS",
+      "viewAll": "View all",
+      "noAccounts": "No accounts created yet.",
+      "unassigned": "Unassigned",
+      "distributionTitle": "User Distribution by Role",
+      "distributionSubtitle": "Proportion of assigned roles across active directory",
+      "distributionBar": "User role distribution bar",
+      "managersShort": "Managers",
+      "administratorsShort": "Administrators",
+      "footnote": "Role permissions and one-role-per-account rules are enforced on account creation.",
+      "studentCount": "Students: {count}",
+      "managerCount": "Managers: {count}",
+      "adminCount": "Administrators: {count}"
+    },
+    "sections": {
+      "student": {
+        "upcoming": {
+          "title": "Upcoming activities",
+          "description": "Confirmed sessions on your schedule"
+        },
+        "registrations": {
+          "title": "Registration status",
+          "description": "Pending, waitlisted, and confirmed sign-ups"
+        },
+        "score": {
+          "title": "Training score",
+          "description": "Current semester score and criterion progress"
+        },
+        "requests": {
+          "title": "My requests",
+          "description": "Activity recognition and score appeal updates"
+        }
+      },
+      "manager": {
+        "activities": {
+          "title": "My activities",
+          "description": "Draft, published, and ongoing events"
+        },
+        "registrations": {
+          "title": "Registrations",
+          "description": "Participant sign-ups and waiting lists"
+        },
+        "upcoming": {
+          "title": "Upcoming activities",
+          "description": "Next scheduled sessions under your scope"
+        },
+        "verifications": {
+          "title": "Pending verifications",
+          "description": "Attendance and appeal reviews awaiting action"
+        }
+      },
+      "administrator": {
+        "activity": {
+          "title": "System activity",
+          "description": "Recent platform events and organization trends"
+        },
+        "registrations": {
+          "title": "Registrations",
+          "description": "Campus-wide activity enrollment summary"
+        },
+        "participation": {
+          "title": "Verified participation",
+          "description": "Confirmed attendance across faculties"
+        },
+        "scores": {
+          "title": "Training scores",
+          "description": "Semester training-score distribution"
+        }
+      }
+    }
+  },
+  "services": {
+    "hub": {
+      "title": "University Links",
+      "description": "Quick links to HCMUS systems. They open in a new tab; myHCMUS does not share your data with them.",
+      "accessLabel": "Access",
+      "externalLinkLabel": "opens in a new tab",
+      "emptyTitle": "No university services yet",
+      "emptyDescription": "Administrators have not added any service links. Please check back later.",
+      "errorTitle": "Couldn't load university services",
+      "errorDescription": "Check your connection and try again.",
+      "retryLabel": "Try again",
+      "seeAllLabel": "See all services",
+      "backToDashboard": "Back to dashboard"
+    },
+    "links": {
+      "manage": "Manage links",
+      "back": "Back to links",
+      "manageDescription": "Add, edit, deactivate and reactivate the links that every user sees here."
+    },
+    "admin": {
+      "title": "Service Links",
+      "description": "Links shown in University Links. Deactivated links are hidden from users but kept here.",
+      "add": "Add service",
+      "reload": "Reload",
+      "emptyTitle": "No service links yet",
+      "emptyDescription": "Add the first university service so users can reach it from the hub.",
+      "loadError": "Couldn't load service links",
+      "saved": "Saved “{name}”.",
+      "restored": "“{name}” is back in the hub.",
+      "hidden": "“{name}” is now hidden from the hub.",
+      "editName": "Edit {name}",
+      "deactivateName": "Deactivate {name}",
+      "reactivateName": "Reactivate {name}",
+      "deactivateQuestion": "Deactivate {name}?",
+      "order": "Order",
+      "service": "Service",
+      "newTab": "(opens in a new tab)",
+      "status": "Status",
+      "actions": "Actions",
+      "edit": "Edit",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "save": "Save changes",
+      "confirmBody": "It disappears from University Links for every user. The link is kept here and can be reactivated."
+    },
+    "form": {
+      "name": "Name",
+      "address": "Address (URL)",
+      "description": "Description",
+      "order": "Order",
+      "orderHint": "Lower comes first. Leave empty to add it last.",
+      "showInHub": "Show in the hub",
+      "cancel": "Cancel"
+    },
+    "grid": {
+      "label": "University services",
+      "loading": "Loading university services"
+    }
+  },
+  "profile": {
+    "page": {
+      "title": "My profile",
+      "description": "Your saved contact details, picture and password.",
+      "loading": "Loading your profile",
+      "failedStatus": "Your profile could not be loaded",
+      "loaded": "Your profile is loaded",
+      "errorTitle": "Profile could not be loaded",
+      "errorDescription": "Your saved profile information is unavailable right now. Please try again.",
+      "retry": "Retry",
+      "picture": "Profile picture",
+      "account": "Account details",
+      "accountDescription": "Managed by the university. Contact the administrator if something is wrong.",
+      "readOnly": "Read only",
+      "fullName": "Full name",
+      "email": "Email",
+      "role": "Role",
+      "studentNumber": "Student number",
+      "faculty": "Faculty",
+      "contact": "Contact information",
+      "changePassword": "Change password",
+      "passwordDescription": "Enter your current password first.",
+      "notProvided": "Not provided",
+      "noAcademic": "No academic information available"
+    },
+    "avatar": {
+      "choose": "Choose profile picture",
+      "formats": "JPG or PNG, up to 10 MB.",
+      "saving": "Saving…",
+      "save": "Save picture",
+      "remove": "Remove picture",
+      "updating": "Updating your picture",
+      "removeTitle": "Remove your profile picture?",
+      "confirmRemove": "Confirm removal",
+      "removeBody": "The default picture (your initials) is shown instead. You can choose a new picture at any time.",
+      "updated": "Profile picture updated.",
+      "removed": "Profile picture removed.",
+      "alt": "{name}'s profile picture",
+      "none": "No profile picture",
+      "loadFailed": "Picture could not be loaded.",
+      "retry": "Retry picture",
+      "previewAlt": "New profile picture preview",
+      "manage": "Manage profile picture"
+    },
+    "phone": {
+      "label": "Phone number",
+      "notProvided": "Not provided",
+      "editLabel": "Edit phone number",
+      "edit": "Edit",
+      "updated": "Phone number updated successfully.",
+      "hint": "0 followed by 9 digits, or +84 followed by 9 digits. Leave empty to remove it.",
+      "save": "Save",
+      "cancel": "Cancel"
+    }
+  },
+  "lookups": {
+    "semesterCurrent": "{name} (current)",
+    "organizationInactive": "{name} (inactive)",
+    "select": "Select…",
+    "semester": "Semester",
+    "organization": "Organization",
+    "tryAgain": "Try again",
+    "semesters": {
+      "forbidden": "You do not have permission to load the semesters.",
+      "failed": "The semesters could not be loaded. {reason}",
+      "loading": "Loading semesters…",
+      "empty": "No semesters available"
+    },
+    "organizations": {
+      "forbidden": "You do not have permission to load the organizations.",
+      "failed": "The organizations could not be loaded. {reason}",
+      "loading": "Loading organizations…",
+      "empty": "No organizations available"
+    }
+  },
+  "adminOrganizations": {
+    "type": {
+      "office": "Office",
+      "club": "Club",
+      "department": "Department",
+      "faculty": "Faculty"
+    },
+    "scope": {
+      "club": "Club (this organization only)",
+      "faculty": "Faculty (this organization and everything below it)",
+      "office": "Office (every organization)"
+    },
+    "scopeShort": {
+      "club": "club",
+      "faculty": "faculty",
+      "office": "office",
+      "none": "none"
+    },
+    "assign": {
+      "chooseManager": "Search for a manager and choose one",
+      "describe": "Describe the responsibility",
+      "startDate": "Choose the start date",
+      "description": "The manager can act on this organization from their next request.",
+      "formLabel": "Assign a manager",
+      "find": "Find a manager",
+      "searchPlaceholder": "Name or email",
+      "searching": "Searching…",
+      "search": "Search",
+      "noMatch": "No manager account matches.",
+      "manager": "Manager",
+      "choose": "Choose",
+      "searchFirst": "Search first",
+      "responsibility": "Responsibility",
+      "startsOn": "Starts on",
+      "scopeLevel": "Scope level",
+      "assigning": "Assigning…",
+      "submit": "Assign manager",
+      "title": "Assign a manager to {name}",
+      "cancel": "Cancel"
+    },
+    "end": {
+      "giveReason": "Give the reason",
+      "description": "The person keeps the account but loses this organization's scope from their next request. The membership stays as history.",
+      "formLabel": "End membership",
+      "reason": "Reason",
+      "ending": "Ending…",
+      "title": "End the membership of {name}",
+      "cancel": "Cancel"
+    },
+    "view": {
+      "loading": "Loading organizations",
+      "loadFailed": "The organizations could not be loaded",
+      "none": "No organizations",
+      "noneDescription": "There are no organizations to assign managers to.",
+      "manager": "Manager",
+      "responsibility": "Responsibility",
+      "scopeLevel": "Scope level",
+      "from": "From",
+      "status": "Status",
+      "active": "Active",
+      "actions": "Actions",
+      "end": "End",
+      "label": "Organization managers",
+      "caption": "Managers of the organization",
+      "managersFailed": "The managers could not be loaded",
+      "noManagers": "No managers yet",
+      "noManagersDescription": "Assign a manager to give them this organization's scope.",
+      "ended": "Ended {date}",
+      "endName": "End the membership of {name}",
+      "showEnded": "Show ended memberships",
+      "parent": "Parent organization:",
+      "top": "none (top of the tree)",
+      "assign": "Assign a manager",
+      "assigned": "Manager assigned. They have this scope from their next request.",
+      "endedNotice": "Membership ended. The person loses this scope from their next request."
+    },
+    "tree": {
+      "find": "Find an organization",
+      "placeholder": "Type a name",
+      "noMatch": "No organization matches this name.",
+      "label": "Organizations",
+      "under": "Organizations under {name}"
+    }
+  },
+  "adminAudit": {
+    "change": {
+      "more": "More…",
+      "nothing": "Nothing recorded.",
+      "title": "Change details",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "on": "On",
+      "reason": "Reason",
+      "before": "Before",
+      "after": "After",
+      "close": "Close",
+      "moreAbout": "More… about {action} on {type} {id}",
+      "values": "{title} values"
+    },
+    "log": {
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "on": "On",
+      "reason": "Reason",
+      "beforeAfter": "Before and after",
+      "rangeError": "The end date must not be before the start date",
+      "filters": "Audit filters",
+      "action": "Action",
+      "actionHint": "For example user.role.update",
+      "entityType": "Entity type",
+      "entityHint": "User or Role",
+      "from": "From",
+      "to": "To",
+      "caption": "Audit trail",
+      "loadFailed": "The audit trail could not be loaded",
+      "noMatch": "No entries match",
+      "noneYet": "No changes recorded yet",
+      "tryOther": "Try other filters.",
+      "appearHere": "Changes to accounts, roles and configuration appear here.",
+      "apply": "Apply filters",
+      "clear": "Clear filters"
+    }
+  },
+  "adminConfig": {
+    "policyStatus": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "active": "Active",
+      "superseded": "Superseded"
+    },
+    "categories": {
+      "name": "Name",
+      "description": "Description",
+      "status": "Status",
+      "activities": "Activities",
+      "actions": "Actions",
+      "edit": "Edit",
+      "deactivate": "Deactivate",
+      "title": "Activity categories",
+      "loadFailed": "The categories could not be loaded",
+      "none": "No categories",
+      "noneDescription": "Add the first activity category below.",
+      "addTitle": "Add a category",
+      "editTitle": "Edit category",
+      "editDescription": "Change the name or description. Existing activities keep their category.",
+      "question": "Deactivate this category?",
+      "showInactive": "Show inactive",
+      "add": "Add category",
+      "save": "Save category",
+      "cancel": "Cancel",
+      "added": "Category \"{name}\" added.",
+      "saved": "Category \"{name}\" saved.",
+      "deactivated": "Category \"{name}\" deactivated. Existing activities keep their category.",
+      "deactivateName": "Deactivate {name}",
+      "removeBody": "\"{name}\" is hidden from new activities. Categories are never deleted, and a category that activities use cannot be deactivated."
+    },
+    "view": {
+      "importTitle": "Import from a file"
+    },
+    "criteria": {
+      "impactTitle": "Impact of activating this rule",
+      "previewImpact": "Preview impact",
+      "activate": "Activate",
+      "active": "Active",
+      "inactive": "Inactive",
+      "edit": "Edit",
+      "deactivate": "Deactivate",
+      "editDescription": "Change the name or description. Its scoring rule versions and the awards already made are not changed.",
+      "name": "Name",
+      "description": "Description",
+      "semester": "Semester",
+      "effectiveFrom": "Effective from",
+      "range": "Range",
+      "status": "Status",
+      "actions": "Actions",
+      "effectiveFromVn": "Effective from (Vietnam time)",
+      "minPoints": "Minimum points",
+      "maxPoints": "Maximum points",
+      "weight": "Weight",
+      "cap": "Semester cap",
+      "activateTitle": "Activate this rule version?",
+      "deactivateTitle": "Deactivate this criterion?",
+      "loading": "Loading criteria…",
+      "loadFailed": "The criteria could not be loaded",
+      "none": "No criteria",
+      "noneDescription": "Add the first training-score criterion below.",
+      "addTitle": "Add a criterion",
+      "code": "Code",
+      "rangeValue": "{min}–{max} points, weight {weight}, cap {cap}",
+      "used": "used by awards, never changes",
+      "scheduledNote": "Takes effect on this date. The current rules stay active until then.",
+      "previewLabel": "Preview impact of the {semester} rule",
+      "activateLabel": "Activate the {semester} rule",
+      "affected": "Semesters affected: {semesters}.",
+      "noSemesters": "none",
+      "replaces": "It replaces the current rule ({min}–{max} points) from {date}.",
+      "noCurrent": "There is no current rule for that semester.",
+      "awardsKept": "Awards already made ({count}) keep the rule they were made under; nothing is recalculated.",
+      "usingCriterion": "Activities in the semester that use this criterion: {count}.",
+      "future": "Effective semester {semester} from {date}; the current rules stay active until then.",
+      "draftSaved": "Rule version saved as a draft. Preview its impact, then activate it.",
+      "criterionSaved": "Criterion \"{name}\" saved.",
+      "scheduledNotice": "Rule activated. It takes effect on its date; the current rules stay active until then.",
+      "activated": "Rule activated.",
+      "awards": "{count} awards recorded",
+      "editName": "Edit {name}",
+      "deactivateName": "Deactivate {name}",
+      "cancel": "Cancel",
+      "save": "Save criterion",
+      "noRule": "No scoring rule yet. Add one for a semester.",
+      "versionsCaption": "Scoring rule versions of {name}",
+      "addRuleLabel": "Add a rule version to {name}",
+      "saveDraft": "Save as draft",
+      "addRule": "Add a rule version",
+      "activateBody": "Semester {semester}, effective {date}. Earlier rules and awards already made are not changed.",
+      "deactivateBody": "\"{name}\" can no longer be used for new awards. Its history is kept.",
+      "sectionTitle": "Training-score criteria",
+      "showInactive": "Show inactive",
+      "add": "Add criterion"
+    }
+  },
+  "adminReports": {
+    "area": {
+      "activities": "Activity organization",
+      "registrations": "Registration trends",
+      "trainingScores": "Training-score distribution"
+    },
+    "view": {
+      "rangeError": "The end date must not be before the start date",
+      "bandNote": "Each student's score is the sum of the points awarded to them. Students with no awarded score are in the 0-49 band.",
+      "separateNote": "Confirmed, waitlisted and cancelled registrations are counted separately and are not added together.",
+      "apply": "Apply filters",
+      "clear": "Clear filters",
+      "name": "Name",
+      "activities": "Activities",
+      "share": "Share",
+      "published": "Published",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "confirmedRegistrations": "Confirmed registrations",
+      "verified": "Verified participations",
+      "byStatus": "By status",
+      "byCategory": "By category",
+      "byOrganization": "By organization",
+      "confirmed": "Confirmed",
+      "waitlisted": "Waitlisted",
+      "perWeek": "Registrations per week",
+      "weekStarting": "Week starting",
+      "volume": "Volume",
+      "students": "Students",
+      "averageScore": "Average score",
+      "perBand": "Students per score band",
+      "scoreBand": "Score band",
+      "area": "Report area",
+      "filters": "Report filters",
+      "allSemesters": "All semesters",
+      "from": "From",
+      "to": "To",
+      "allOrganizations": "All organizations",
+      "loading": "Loading the report…",
+      "loadFailed": "The report could not be loaded",
+      "noData": "No data for these filters",
+      "noDataDescription": "No records match the selected semester, dates and organization. Change the filters to see other figures."
+    },
+    "statusCode": {
+      "draft": "draft",
+      "published": "published",
+      "ongoing": "ongoing",
+      "completed": "completed",
+      "cancelled": "cancelled"
+    }
+  },
+  "adminUsers": {
+    "list": {
+      "showing": "{total, plural, one {Showing {shown} of # account} other {Showing {shown} of # accounts}}",
+      "fullName": "Full name",
+      "email": "Email",
+      "role": "Role",
+      "status": "Status",
+      "created": "Created",
+      "caption": "User accounts",
+      "loadFailed": "The accounts could not be loaded",
+      "noMatch": "No accounts match",
+      "none": "No accounts yet",
+      "tryOther": "Try another search or role.",
+      "clear": "Clear filters"
+    },
+    "filters": {
+      "search": "Search",
+      "searchHint": "Name, email or student number",
+      "searchPlaceholder": "Search accounts…",
+      "role": "Role",
+      "allRoles": "All roles",
+      "reset": "Reset"
+    },
+    "roleDescription": {
+      "student": "Discover activities & track scores",
+      "manager": "Manage activities & attendance",
+      "administrator": "Manage users & system settings"
+    },
+    "form": {
+      "email": "Email",
+      "fullName": "Full name",
+      "role": "Role",
+      "phone": "Phone number",
+      "studentNumber": "Student number",
+      "chooseFaculty": "Choose a faculty",
+      "faculty": "Faculty",
+      "loadingFaculties": "Loading faculties…",
+      "facultiesFailed": "The faculty list could not be loaded.",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "review": "Review"
+    },
+    "review": {
+      "email": "Email",
+      "fullName": "Full name",
+      "role": "Role",
+      "phone": "Phone number",
+      "studentNumber": "Student number",
+      "faculty": "Faculty",
+      "intro": "Review the new account details below. Nothing is saved until you confirm.",
+      "temporaryPassword": "Temporary password",
+      "mustChange": "The user must set a new password at first sign-in.",
+      "passwordHint": "At least 8 characters.",
+      "useGenerated": "Use generated password",
+      "change": "Change",
+      "cancel": "Cancel",
+      "back": "Back",
+      "retry": "Retry",
+      "confirm": "Confirm"
+    },
+    "result": {
+      "title": "Account created",
+      "canSignIn": "{name} ({email}) can sign in now as {role}.",
+      "temporaryPassword": "Temporary password",
+      "once": "This password is shown only once. Share it with the user; they must set a new password at first sign-in.",
+      "another": "Create another",
+      "back": "Back to User Management"
+    },
+    "change": {
+      "reason": "Enter the reason for this change",
+      "conflictTitle": "Changed by someone else",
+      "conflictBody": "Another administrator changed this.",
+      "loadLatest": "Load the latest values",
+      "conflictAfter": "and review them before trying again.",
+      "noPermissions": "This role allows no permissions."
+    },
+    "roleSet": {
+      "label": "Permissions for {role}",
+      "loading": "Loading permissions…",
+      "intro": "Starts from the default of the role. Only permissions this role can hold are listed.",
+      "needsRight": "Changing it needs the right to edit permissions.",
+      "reset": "Reset to the role default",
+      "notConfigured": "This role is not configured.",
+      "failed": "The permissions could not be loaded.",
+      "retry": "Retry"
+    },
+    "applyDefault": {
+      "cancel": "Cancel",
+      "loading": "Loading affected accounts…",
+      "failed": "The affected accounts could not be loaded.",
+      "retry": "Retry",
+      "none": "No account would change.",
+      "formLabel": "Apply default to existing accounts",
+      "changed": "The list changed. Review it again before applying.",
+      "willChange": "{count, plural, one {# account will change.} other {# accounts will change.}}",
+      "listLabel": "Accounts that will change",
+      "disabled": "(disabled)",
+      "adds": "Adds: {list}",
+      "removes": "Removes: {list}",
+      "reason": "Reason for the change",
+      "submit": "{count, plural, one {Apply to # account} other {Apply to # accounts}}",
+      "title": "Apply the {role} default",
+      "description": "Each listed account gets the saved default of its role. Your own account is never included."
+    },
+    "permissions": {
+      "self": "You cannot change your own permissions. Ask another administrator.",
+      "adminsRequired": "Only an administrator who can manage administrators may change this account.",
+      "rolesRequired": "You can view these permissions, but changing them needs the right to edit permissions.",
+      "saved": "Permissions saved. They apply on this account's next request.",
+      "formLabel": "Account permissions",
+      "none": "This account has no permissions.",
+      "ofName": "Permissions of {name}",
+      "adds": "Adds: {list}.",
+      "removes": "Removes: {list}.",
+      "reason": "Reason for the change",
+      "review": "Review permissions",
+      "question": "Change this account's permissions?",
+      "save": "Save permissions",
+      "confirmAdds": "Adds {list}.",
+      "confirmRemoves": "Removes {list}.",
+      "onlyAffected": "Only {name} is affected, from their next request.",
+      "title": "Permissions",
+      "loading": "Loading permissions…",
+      "forbidden": "You don't have permission to view these permissions.",
+      "failed": "The permissions of this account could not be loaded. {reason}",
+      "retry": "Retry"
+    },
+    "roleDefaults": {
+      "allowed": "Allowed for this role (fixed, changed only by a database migration):",
+      "none": "none",
+      "ofRole": "Permissions of {role}",
+      "defaultsOf": "Default permissions of {role}",
+      "adds": "Adds: {list}.",
+      "removes": "Removes: {list}.",
+      "reason": "Reason for the change",
+      "review": "Review permission change",
+      "apply": "Apply default to existing accounts",
+      "question": "Change the permissions of {role}?",
+      "save": "Save permissions",
+      "confirmAdds": "Adds {list}.",
+      "confirmRemoves": "Removes {list}.",
+      "onlyNew": "Only accounts created afterwards receive the new default. Existing accounts keep their permissions.",
+      "applied": "{count, plural, one {The {role} default was applied to # account.} other {The {role} default was applied to # accounts.}}",
+      "loading": "Loading permissions…",
+      "failed": "The permissions could not be loaded",
+      "noRoles": "No roles are configured.",
+      "title": "Role defaults",
+      "intro": "The default is copied to new accounts. To change one existing account, open it from the list above.",
+      "saved": "Permissions of {role} saved. New accounts receive them; existing accounts are unchanged."
+    },
+    "details": {
+      "enterName": "Enter the full name",
+      "editTitle": "Edit details",
+      "fullName": "Full name",
+      "phone": "Phone number",
+      "reason": "Reason for the change",
+      "save": "Save details",
+      "saved": "Details saved.",
+      "roleChanged": "Role changed to {role}. It applies on their next request.",
+      "changeRole": "Change role",
+      "oneRole": "An account has exactly one role. Use a separate account for each role.",
+      "role": "Role",
+      "reviewRole": "Review role change",
+      "roleQuestion": "Change this account's role?",
+      "noRole": "no role",
+      "roleBody": "{name} will change from {from} to {to} with {count} selected permissions. This replaces their permissions on their next request.",
+      "reissueTitle": "Issue a new temporary password",
+      "reissueHelp": "Use this when the password was lost. The account must change it at its next sign-in. It is shown only once.",
+      "issued": "New temporary password issued. It is not shown again.",
+      "temporaryPassword": "Temporary password",
+      "reviewIssue": "Review: issue password",
+      "enableFirst": "Enable the account first.",
+      "issueQuestion": "Issue a new temporary password?",
+      "issueConfirm": "Issue password",
+      "issueBody": "The current password of {name} stops working.",
+      "disabled": "Account disabled. Their next request is refused.",
+      "enabled": "Account enabled.",
+      "disableTitle": "Disable account",
+      "enableTitle": "Enable account",
+      "disableHelp": "A disabled account cannot sign in and its next request is refused. Nothing is deleted.",
+      "enableHelp": "The account can sign in again.",
+      "reviewDisable": "Review: disable account",
+      "reviewEnable": "Review: enable account",
+      "disableQuestion": "Disable this account?",
+      "enableQuestion": "Enable this account?",
+      "disable": "Disable",
+      "enable": "Enable",
+      "notFound": "This account does not exist",
+      "loadFailed": "The account could not be loaded",
+      "email": "Email",
+      "noValidRole": "No valid role",
+      "studentNumber": "Student number",
+      "faculty": "Faculty",
+      "created": "Created"
+    },
+    "wizard": {
+      "duplicate": "An account with this email or student number already exists.",
+      "details": "Details",
+      "review": "Review",
+      "result": "Result",
+      "steps": "Steps",
+      "discardQuestion": "Discard this account?",
+      "discard": "Discard",
+      "keep": "Keep editing",
+      "discardBody": "Nothing has been saved. The information you entered will be lost."
+    }
+  },
+  "imports": {
+    "resource": {
+      "users": "Create accounts",
+      "userRole": "Change roles",
+      "categories": "Activity categories",
+      "criteria": "Training-score criteria"
+    },
+    "help": {
+      "users": "Columns: email, fullName, role (required); studentNumber and facultyId (required for students); phoneNumber.",
+      "userRole": "Columns: email, role. Each account has exactly one role, so list it once.",
+      "categories": "Columns: name (required); description; isActive. An existing name updates that category.",
+      "criteria": "Columns: code, name (required); description; and, to add a rule version, all of semesterId, activationAt, weight, minPoints, maxPoints, semesterCap. Rule versions are created as drafts."
+    },
+    "wizard": {
+      "row": "Row",
+      "result": "Result",
+      "noChange": "No change",
+      "valid": "Valid",
+      "invalid": "Invalid",
+      "rowData": "Row data",
+      "reasons": "Reasons",
+      "chooseFile": "Choose a CSV or XLSX file",
+      "cancelled": "Import cancelled. Nothing was saved.",
+      "upload": "Upload a file",
+      "what": "What to import",
+      "file": "File",
+      "fileHint": "CSV or XLSX, with a header row. Nothing is saved until you confirm.",
+      "check": "Check file",
+      "applyQuestion": "Apply the valid rows?",
+      "confirmImport": "Confirm import",
+      "applyBody": "{valid, plural, one {# valid row} other {# valid rows}} will be applied together. {invalid, plural, one {# invalid row is} other {# invalid rows are}} skipped.",
+      "reviewFile": "Review: {file}",
+      "summary": "{total} rows: {valid} valid, {invalid} invalid. Invalid rows are excluded; nothing is saved yet.",
+      "impactSemesters": "Impact: semesters {semesters}; {records, plural, one {# existing record} other {# existing records}} affected. History is never rewritten.",
+      "impact": "Impact: {records, plural, one {# existing record} other {# existing records}} affected. History is never rewritten.",
+      "reviewCaption": "Import review",
+      "noRows": "The file has no rows.",
+      "confirmRows": "{count, plural, one {Confirm # row} other {Confirm # rows}}",
+      "cancelImport": "Cancel import",
+      "none": "No row can be applied. Fix the file and check it again.",
+      "applied": "Import applied",
+      "counts": "{created} created, {updated} updated, {skipped} skipped.",
+      "alreadyApplied": "The import was already applied.",
+      "passwords": "Temporary passwords",
+      "passwordsHelp": "Give each person their temporary password. They are shown only now and must be changed at first sign-in. If you lose them, issue a new one from the account page.",
+      "passwordsGone": "The temporary passwords were shown when the import was applied and are not shown again.",
+      "another": "Import another file"
+    }
+  },
+  "managerActivities": {
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "ongoing": "Ongoing",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "topic": {
+      "a": "Topic A",
+      "b": "Topic B",
+      "neither": "Neither"
+    },
+    "access": {
+      "online": "Online",
+      "offline": "Offline",
+      "hybrid": "Hybrid"
+    },
+    "format": {
+      "unlimitedSeats": "{count} / unlimited",
+      "organization": "{name} ({type})",
+      "club": "club",
+      "faculty": "faculty",
+      "department": "department",
+      "office": "office"
+    },
+    "detail": {
+      "loading": "Loading the activity",
+      "notFound": "Activity not found",
+      "notFoundDescription": "It may not exist, or it belongs to another organization.",
+      "loadFailed": "The activity could not be loaded",
+      "sections": "Activity sections",
+      "details": "Details",
+      "files": "Files",
+      "announcements": "Announcements",
+      "history": "History",
+      "savedNoNotices": "Saved. The change is stored, but the notices to participants could not be created.",
+      "savedNotices": "Saved. {count} notices were queued.",
+      "saved": "Saved."
+    },
+    "list": {
+      "activity": "Activity",
+      "organization": "Organization",
+      "status": "Status",
+      "firstSession": "First session",
+      "seats": "Confirmed / capacity",
+      "access": "Your access",
+      "manage": "You manage this",
+      "viewOnly": "View only",
+      "label": "Activities",
+      "filter": "Filter activities",
+      "searchTitle": "Search by title",
+      "searchPlaceholder": "Search activities…",
+      "allStatuses": "All statuses",
+      "search": "Search",
+      "showOnly": "Show only",
+      "onlyManage": "Only activities I can manage",
+      "onlyMine": "Only activities I created",
+      "loadFailed": "The activities could not be loaded",
+      "noMatch": "No activities match",
+      "none": "No activities yet",
+      "changeFilters": "Change the filters to see more.",
+      "createFirst": "Create the first activity for your organization.",
+      "create": "Create activity"
+    },
+    "lifecycle": {
+      "notPublishable": "This draft cannot be published yet. It stays a draft.",
+      "conflict": "Someone else changed this activity. Nothing was done.",
+      "published": "Published. Eligible students can now see it.",
+      "publishing": "Publishing…",
+      "publish": "Publish",
+      "markedOngoing": "Marked as ongoing.",
+      "saving": "Saving…",
+      "markOngoing": "Mark as ongoing",
+      "markedCompleted": "Marked as completed.",
+      "markCompleted": "Mark as completed",
+      "cancelActivity": "Cancel activity",
+      "loadLatest": "Load the latest version",
+      "question": "Cancel this activity?",
+      "keep": "Keep activity",
+      "cancelled": "The activity was cancelled and its participants were told.",
+      "warning": "Cancelling cannot be undone. People who registered or follow this activity are notified."
+    },
+    "scope": {
+      "failed": "Your scope could not be loaded. {reason}",
+      "retry": "Retry"
+    },
+    "history": {
+      "loading": "Loading the history",
+      "notFound": "Activity not found",
+      "notFoundDescription": "It may not exist, or it belongs to another organization.",
+      "loadFailed": "The history could not be loaded",
+      "none": "No changes recorded",
+      "noneDescription": "Changes to this activity will appear here.",
+      "listLabel": "Changes, newest first",
+      "unknownPerson": "Unknown person",
+      "unknownOrganization": "Organization not recorded",
+      "before": "Before:",
+      "after": "After:",
+      "range": "{from} to {to}",
+      "yes": "Yes",
+      "no": "No",
+      "any": "any",
+      "eligibility": "Enrollment years: {years}; faculties: {faculties}",
+      "editedBy": "Edited by {name}",
+      "studentAffairs": "the Student Affairs Office",
+      "parentFaculty": "a parent faculty"
+    },
+    "action": {
+      "create": "Draft created",
+      "importCreate": "Draft imported",
+      "update": "Activity edited",
+      "publish": "Activity published",
+      "transition": "Status changed",
+      "capacityReduced": "Capacity reduced",
+      "fileAdded": "File added",
+      "fileRemoved": "File removed",
+      "announcement": "Announcement posted"
+    },
+    "field": {
+      "title": "Title",
+      "description": "Description",
+      "categoryId": "Category",
+      "topic": "Topic",
+      "semesterId": "Semester",
+      "secondSemesterId": "Second semester",
+      "scoringSemesterId": "Scoring semester",
+      "registrationOpensAt": "Registration opens",
+      "registrationClosesAt": "Registration closes",
+      "waitlistEnabled": "Waiting list",
+      "capacity": "Capacity",
+      "minAttendedSessions": "Minimum sessions attended",
+      "eligibility": "Eligibility",
+      "sessions": "Sessions",
+      "status": "Status",
+      "confirmed": "Confirmed participants",
+      "displaced": "Participants moved",
+      "fileName": "File",
+      "mimeType": "File type",
+      "sizeBytes": "Size in bytes",
+      "isInline": "Image inside the text"
+    },
+    "announcements": {
+      "enterTitle": "Enter a title",
+      "enterMessage": "Enter the message",
+      "publishedOnPage": "Published. It is on the activity page.",
+      "notNotified": "The notices to participants could not be created yet.",
+      "notified": "Published. {count} people were notified.",
+      "stillFailed": "The notices still could not be created. Try again in a moment.",
+      "created": "Notices created for {count} people.",
+      "label": "Announcements",
+      "new": "New announcement",
+      "title": "Title",
+      "message": "Message",
+      "publishing": "Publishing…",
+      "publish": "Publish announcement",
+      "notAllowed": "Announcements can be published by the managers of a published or ongoing activity.",
+      "retryNotices": "Retry the notices",
+      "loading": "Loading announcements",
+      "loadFailed": "The announcements could not be loaded",
+      "none": "No announcements yet",
+      "noneDescription": "Published announcements appear here and on the activity page."
+    },
+    "files": {
+      "added": "{name} was added.",
+      "deleted": "{name} was deleted.",
+      "download": "Download",
+      "downloadName": "Download {name}",
+      "delete": "Delete",
+      "deleteName": "Delete {name}",
+      "label": "Files",
+      "addTitle": "Add a file",
+      "addHelp": "PDF, PNG, JPEG or WEBP, up to 10 MB each. {used} of {max} files used. Eligible students can download these files once the activity is published.",
+      "working": "Working…",
+      "choose": "Choose a file",
+      "atCap": "This activity has {max} files. Delete one to add another.",
+      "notAllowed": "Files can be changed by the managers of a draft, published or ongoing activity.",
+      "loading": "Loading files",
+      "loadFailed": "The files could not be loaded",
+      "none": "No files yet",
+      "noneDescription": "Files you add appear here and on the activity page for eligible students.",
+      "listLabel": "Files of the activity",
+      "inlineTitle": "Images in the text ({used} of {max})",
+      "inlineHelp": "An image that the published description or an announcement shows cannot be deleted until it is removed from the text.",
+      "inlineLabel": "Images in the text",
+      "question": "Delete this file?",
+      "deleteBody": "{name} will no longer be available to managers or students.",
+      "empty": "The file is empty.",
+      "tooLarge": "The file is over 10 MB.",
+      "imageTypes": "Use a PNG, JPEG or WEBP image.",
+      "fileTypes": "Use a PDF, PNG, JPEG or WEBP file.",
+      "saveFirst": "Save the draft first, then add images."
+    },
+    "description": {
+      "nothingToPreview": "Nothing to preview yet. Type a description in the Write tab.",
+      "nothingToShow": "Nothing to show yet. Type a description in the Write tab.",
+      "imageNotSaved": "Image not saved yet",
+      "imageMissing": "Image not available",
+      "label": "Description",
+      "write": "Write",
+      "previewDescription": "Preview description",
+      "previewPage": "Preview page",
+      "source": "Source",
+      "views": "Description views",
+      "empty": "No description.",
+      "thePreview": "The preview",
+      "theSource": "The source"
+    },
+    "preview": {
+      "untitled": "Untitled activity",
+      "noCategory": "No category yet",
+      "noOrganization": "No organization yet",
+      "notSet": "Not set",
+      "and": "{first} and {second}",
+      "range": "{from} to {to}",
+      "afterSession": "Set after a session is added",
+      "unlimited": "Unlimited",
+      "places": "{count} places",
+      "session": "Session {number}: {mode}",
+      "noLocation": "Location not set",
+      "noLink": "Link not set",
+      "everyYear": "Every enrollment year",
+      "everyFaculty": "Every faculty",
+      "waitingList": "A waiting list opens when the activity is full",
+      "noWaitingList": "No waiting list"
+    },
+    "import": {
+      "row": "Row",
+      "result": "Result",
+      "valid": "Valid",
+      "rejected": "Rejected",
+      "activity": "Activity",
+      "noTitle": "(no title)",
+      "reasons": "Reasons",
+      "chooseFile": "Choose a CSV or XLSX file",
+      "cancelled": "Import cancelled. Nothing was created.",
+      "upload": "Upload an activity file",
+      "intro": "One row is one activity with one session. Every row is checked with the same rules as a new activity, and you review the result before anything is created. Imported activities are drafts.",
+      "file": "File (CSV or XLSX)",
+      "fileHint": "Up to 2 MB and 5,000 rows. List values are separated by semicolons.",
+      "checking": "Checking the file…",
+      "check": "Check the file",
+      "preparing": "Preparing…",
+      "template": "Download the template",
+      "back": "Back to activities",
+      "review": "Review",
+      "summary": "{file}: {total} rows, {valid} valid, {invalid} rejected. Rejected rows are not created.",
+      "caption": "Rows of the file",
+      "noRows": "The file has no rows.",
+      "creating": "Creating…",
+      "createDrafts": "Create {count} drafts",
+      "cancel": "Cancel import",
+      "question": "Create these activities?",
+      "confirm": "Create drafts",
+      "confirmBody": "{valid} valid rows become drafts together; the {invalid} rejected rows are not created. You can edit and publish each draft afterwards.",
+      "finished": "Import finished",
+      "finishedBody": "{created} drafts were created and {skipped} rows were not.",
+      "go": "Go to Manage Activities"
+    },
+    "form": {
+      "needTitle": "Add a title and choose the organization first. The first image saves the activity as a draft.",
+      "conflict": "Someone else changed this activity while you were editing. Your changes were not saved.",
+      "attention": "Some fields need attention. Your changes are kept; correct the marked fields and save again.",
+      "notAllowed": "You can view this activity but you are not allowed to change it.",
+      "loading": "Loading the form",
+      "loadFailed": "The form could not be loaded",
+      "noOrganizationTitle": "No organization",
+      "noOrganization": "You are not a member of any organization, so you cannot create activities. Ask an administrator to add you to your unit.",
+      "editLabel": "Edit activity",
+      "createLabel": "Create activity",
+      "changedTitle": "Changed by someone else",
+      "loadLatest": "Load the latest version",
+      "readOnly": "This activity is shown read-only: you cannot change it.",
+      "autoDraft": "A draft was saved so the image could be uploaded. It stays under Manage Activities even if you leave now; choose Save draft to store the rest.",
+      "basics": "Basics",
+      "title": "Title",
+      "descriptionHint": "Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP.",
+      "firstImage": "The first image saves the activity as a draft.",
+      "organization": "Organization",
+      "choose": "Choose",
+      "category": "Category",
+      "topic": "Specialized topic",
+      "semesters": "Semesters and scoring",
+      "semestersHelp": "An activity may span one or two consecutive semesters; training scores are awarded in one of them.",
+      "semester": "Semester",
+      "secondSemester": "Second semester",
+      "secondHint": "Optional, the next one.",
+      "none": "None",
+      "scoringSemester": "Scoring semester",
+      "who": "Who can take part",
+      "year": "Enrollment year",
+      "yearHint": "Years such as 2024, separated by commas. Empty means every year.",
+      "faculties": "Faculties",
+      "everyFaculty": "None selected means every faculty.",
+      "registration": "Registration and capacity",
+      "opens": "Registration opens (Vietnam time)",
+      "closes": "Registration closes (Vietnam time)",
+      "deadline": "Cancellation deadline:",
+      "deadlinePending": "calculated after you add a session",
+      "deadlineRule": "It is set by the system 72 hours before the first session and cannot be edited.",
+      "capacity": "Capacity",
+      "ignored": "Ignored while unlimited is selected.",
+      "positive": "A positive whole number.",
+      "unlimited": "Unlimited capacity",
+      "waitlist": "Enable a waiting list",
+      "waitlistOne": "(only available with one session)",
+      "sessions": "Sessions",
+      "addSession": "Add a session",
+      "noSessions": "No sessions yet. Add a session to set when and where the activity takes place.",
+      "session": "Session {number}",
+      "starts": "Starts (Vietnam time)",
+      "ends": "Ends (Vietnam time)",
+      "access": "Access",
+      "sessionCapacity": "Session capacity",
+      "optional": "Optional.",
+      "location": "Location",
+      "locationHint": "Needed for offline and hybrid sessions.",
+      "link": "Access link",
+      "linkHint": "Needed for online and hybrid sessions.",
+      "removeSessionName": "Remove session {number}",
+      "removeSession": "Remove session",
+      "minimum": "Minimum attended sessions",
+      "minimumHint": "Between 1 and the number of sessions; needed for the training score.",
+      "saving": "Saving…",
+      "saveChanges": "Save changes",
+      "saveDraft": "Save draft",
+      "cancel": "Cancel",
+      "reduceQuestion": "Reduce the capacity?",
+      "reduce": "Reduce capacity",
+      "reduceBody": "{confirmed} people are confirmed and the new capacity is lower. The {excess} most recently registered will be moved off the confirmed list and told. This cannot be undone here."
+    }
+  },
+  "managerReports": {
+    "area": {
+      "activities": "Activities",
+      "registrations": "Registrations and participation",
+      "trainingScores": "Training-score distribution"
+    },
+    "view": {
+      "enterFirst": "Enter the first day",
+      "enterLast": "Enter the last day",
+      "order": "The last day must not be before the first day",
+      "tooLong": "Choose a period of at most {days} days",
+      "noActivities": "No activities in this period",
+      "noActivitiesDescription": "Nothing was scheduled in this department or activity between these days.",
+      "activity": "Activity",
+      "status": "Status",
+      "activities": "Activities",
+      "sessions": "Sessions",
+      "inPeriod": "Activities in the period",
+      "noRegistrations": "There are no registrations to count between these days.",
+      "confirmed": "Confirmed",
+      "waitlisted": "Waitlisted",
+      "cancelled": "Cancelled",
+      "attended": "Attended",
+      "absent": "Absent",
+      "verified": "Verified",
+      "confirmedShare": "Confirmed share",
+      "pending": "Pending approval",
+      "rejected": "Rejected",
+      "verifiedParticipation": "Verified participation",
+      "separate": "Confirmed, waitlisted and cancelled registrations are counted separately and never added together.",
+      "byActivity": "Registrations by activity",
+      "noStudents": "No students in this period",
+      "noStudentsDescription": "No student has a confirmed registration in these activities between these days.",
+      "band": "Score band",
+      "students": "Students",
+      "share": "Share",
+      "awards": "Verified awards",
+      "onlyVerified": "Only verified awards count; students without one are in the first band.",
+      "distribution": "Training-score distribution",
+      "loading": "Loading the report",
+      "failed": "The report could not be produced",
+      "loadingFilters": "Loading the filters",
+      "filtersFailed": "The filters could not be loaded",
+      "noDepartment": "No department",
+      "noDepartmentDescription": "You are not a member of any organization, so there are no reports to show.",
+      "chooseDepartment": "Choose the department",
+      "chooseActivity": "Choose the activity",
+      "filters": "Report filters",
+      "scope": "Scope",
+      "myDepartment": "My department",
+      "oneActivity": "One activity",
+      "department": "Department",
+      "choose": "Choose",
+      "from": "From",
+      "to": "To",
+      "show": "Show report",
+      "start": "Choose a scope and a period",
+      "startDescription": "Pick the department or one activity and the days to count, then show the report.",
+      "report": "Report",
+      "areas": "Report areas"
+    },
+    "export": {
+      "downloaded": "{name} was downloaded.",
+      "failed": "The report could not be produced. No file was created.",
+      "label": "Export this report",
+      "preparingCsv": "Preparing CSV…",
+      "csv": "Download CSV",
+      "preparingPdf": "Preparing PDF…",
+      "pdf": "Download PDF",
+      "retry": "Try again"
+    }
+  },
+  "registrations": {
+    "content": {
+      "openActivities": {
+        "title": "Activities",
+        "description": "Activities open for registration. Open one to see its sessions and register.",
+        "emptyTitle": "No activities are open for registration",
+        "emptyDescription": "New activities appear here when their registration opens. Check back later.",
+        "errorTitle": "We couldn't load activities",
+        "errorDescription": "Please check your connection and try again.",
+        "listLabel": "Activities open for registration"
+      },
+      "detail": {
+        "backLabel": "All activities",
+        "notFoundTitle": "This activity is not available",
+        "notFoundDescription": "It may have been removed or is not open to students.",
+        "errorTitle": "We couldn't load this activity",
+        "errorDescription": "Please try again."
+      },
+      "myRegistrations": {
+        "title": "My Registrations",
+        "description": "Your activity registrations and waiting-list places.",
+        "emptyTitle": "You have no registrations yet",
+        "emptyDescription": "Browse the activities that are open for registration and sign up.",
+        "emptyAction": "Browse activities",
+        "errorTitle": "We couldn't load your registrations",
+        "errorDescription": "Please try again.",
+        "listLabel": "Your registrations"
+      },
+      "manager": {
+        "title": "Registration Management",
+        "description": "Registrations of the activities you manage.",
+        "noActivitiesTitle": "You are not assigned to any activity",
+        "noActivitiesDescription": "Registrations appear here once an administrator assigns you to an activity.",
+        "emptyTitle": "No registrations match",
+        "emptyDescription": "Try other filters, or wait for students to register.",
+        "errorTitle": "We couldn't load registrations",
+        "errorDescription": "Please try again.",
+        "tableCaption": "Registrations of the selected activity"
+      },
+      "retry": "Try again"
+    },
+    "status": {
+      "confirmed": "Confirmed",
+      "waitlisted": "Waitlisted",
+      "cancelled": "Cancelled",
+      "pending_approval": "Pending approval",
+      "rejected": "Rejected"
+    },
+    "state": {
+      "open": "Open",
+      "upcoming": "Opens soon",
+      "full": "Full",
+      "closed": "Closed"
+    },
+    "badge": {
+      "position": "· position {position}"
+    },
+    "format": {
+      "toBeAnnounced": "Schedule to be announced"
+    },
+    "open": {
+      "unlimited": "Unlimited places",
+      "left": "{available} of {capacity} places left",
+      "fullWaiting": "Full · {count} on the waiting list",
+      "full": "Full",
+      "when": "When",
+      "sessions": "· {count} sessions",
+      "where": "Where",
+      "places": "Places",
+      "opens": "Opens",
+      "closes": "Closes",
+      "view": "View and register",
+      "viewFor": "for {title}",
+      "loading": "Loading activities…"
+    },
+    "mine": {
+      "canCancel": "You can cancel until {date}.",
+      "periodEnded": "The cancellation period ended on {date}.",
+      "autoConfirm": "You will be confirmed automatically when a place opens.",
+      "waiting": "Waiting for the activity manager's decision.",
+      "registered": "Registered {date}",
+      "attempt": "· attempt {number}",
+      "view": "View activity",
+      "cancel": "Cancel registration",
+      "forTitle": "for {title}",
+      "leave": "Leave waiting list",
+      "ofTitle": "of {title}",
+      "cancelled": "Your registration for \"{title}\" was cancelled.",
+      "left": "You left the waiting list of \"{title}\".",
+      "loading": "Loading your registrations…",
+      "leaveQuestion": "Leave the waiting list?",
+      "cancelQuestion": "Cancel this registration?",
+      "keep": "Keep it",
+      "leaveBody": "You will lose your place on the waiting list of \"{title}\".",
+      "cancelBody": "Your place in \"{title}\" will be released and may go to the next student on the waiting list."
+    },
+    "panel": {
+      "yours": "Your registration:",
+      "joinWaitlist": "Join waitlist",
+      "register": "Register",
+      "opensOn": "Registration opens on {date}.",
+      "closed": "Registration for this activity is closed.",
+      "ineligibleTitle": "You can't register for this activity",
+      "openTo": "It is open to: {faculties}.",
+      "requirements": "You do not meet its participation requirements.",
+      "fullTitle": "This activity is full",
+      "fullBody": "You can join the waiting list. When a place opens, the first eligible student on the list is confirmed automatically.",
+      "alreadyWaiting": "{count} already waiting.",
+      "full": "This activity is full.",
+      "choose": "Choose your sessions",
+      "minimum": "· at least {count} for training-score credit",
+      "sessionFull": "· full",
+      "placesLeft": "· {count} places left",
+      "belowMinimum": "You selected {selected} of the {required} sessions needed for training-score credit. You can still register.",
+      "chooseOne": "Choose at least one session to register.",
+      "heading": "Registration",
+      "conflict": "Schedule conflict",
+      "anyway": "Register anyway",
+      "dont": "Don't register",
+      "joinQuestion": "Join the waiting list?",
+      "confirmTitle": "Confirm registration",
+      "join": "Join waiting list",
+      "joinBody": "You will be added to the waiting list of \"{title}\".",
+      "registerBody": "You are registering for \"{title}\". You can cancel until {date}.",
+      "registerSessionsBody": "{count, plural, one {You are registering for \"{title}\" (# session). You can cancel until {date}.} other {You are registering for \"{title}\" (# sessions). You can cancel until {date}.}}"
+    },
+    "manager": {
+      "enterReason": "Enter a reason for the cancellation",
+      "removed": "{name}'s registration was removed from the waiting list. The student has been notified.",
+      "cancelledNotice": "{name}'s registration was cancelled. The student has been notified.",
+      "promoted": "{count} student(s) on the waiting list were confirmed.",
+      "removeTitle": "Remove from the waiting list",
+      "cancelTitle": "Cancel registration",
+      "dialogDescription": "{name} ({id}). The student is notified and the change is recorded in the audit log.",
+      "reason": "Reason",
+      "upTo": "Up to {max} characters.",
+      "back": "Back",
+      "remove": "Remove",
+      "cancel": "Cancel",
+      "removeName": "{name} from the waiting list",
+      "cancelName": "registration of {name}",
+      "loading": "Loading your activities…",
+      "student": "Student",
+      "faculty": "Faculty",
+      "year": "Year",
+      "status": "Status",
+      "registered": "Registered",
+      "sessions": "Sessions",
+      "actions": "Actions",
+      "activity": "Activity",
+      "confirmed": "Confirmed",
+      "unlimited": "{count} · unlimited",
+      "waitingList": "Waiting list",
+      "off": "Off",
+      "cancelled": "Cancelled",
+      "starts": "Starts",
+      "filter": "Filter registrations",
+      "allStatuses": "All statuses",
+      "allFaculties": "All faculties",
+      "enrollmentYear": "Enrollment year",
+      "allYears": "All years",
+      "search": "Search",
+      "searchPlaceholder": "Name, email or student ID"
+    },
+    "detail": {
+      "opens": "Registration opens",
+      "cancelBefore": "Cancel before",
+      "whoCanJoin": "Who can join",
+      "allFaculties": "All faculties",
+      "waitingList": "Waiting list",
+      "waitingAvailable": "Available to eligible students",
+      "waitingEnabled": "Enabled when full",
+      "notAvailable": "Not available",
+      "semesters": "Semesters",
+      "semester": "Semester",
+      "scoringSemester": "Scoring semester",
+      "topic": "Topic",
+      "years": "Eligible enrollment years",
+      "allYears": "All years",
+      "score": "Score",
+      "scoreCredit": "Score credit",
+      "attendAtLeast": "Attend at least {count} sessions",
+      "followed": "Activity followed.",
+      "unfollowed": "Removed from followed activities.",
+      "sessionExpired": "Your session has expired. Please sign in again.",
+      "cannotFollow": "This activity can no longer be followed.",
+      "followFailed": "Could not update your followed activities. Please try again.",
+      "activity": "Activity",
+      "loading": "Loading activity…",
+      "unavailable": "Activity information is unavailable.",
+      "unavailableDescription": "This activity may have been removed or is not yet published.",
+      "resultTitle": "Registration {status}",
+      "waitlistNumber": "You are number {number} on the waiting list.",
+      "registeredBody": "You are registered. You can see it in My Registrations.",
+      "manage": "Manage in My Registrations",
+      "dateTime": "Date and Time",
+      "location": "Location",
+      "locationTba": "Location to be announced",
+      "closes": "Registration Closes",
+      "places": "Places",
+      "waitingCount": "· {count} waiting",
+      "placesTaken": "Places taken",
+      "about": "About This Activity",
+      "moreSoon": "More information will be announced soon.",
+      "showLess": "Show less",
+      "showMore": "... Show more",
+      "extra": "Extra Information",
+      "session": "Session",
+      "sessionsCount": "Sessions ({count})",
+      "noSchedule": "The schedule has not been announced yet.",
+      "online": "Online",
+      "full": "(full)",
+      "join": "Join online session",
+      "announcements": "Announcements",
+      "noAnnouncements": "No announcements yet.",
+      "following": "Following",
+      "follow": "Follow activity",
+      "followClosed": "Follow closed"
+    },
+    "accessMode": {
+      "online": "online",
+      "offline": "offline",
+      "hybrid": "hybrid"
+    }
+  },
+  "discovery": {
+    "countMore": "{count}+ activities",
+    "loadMore": "Load more activities",
+    "loadMoreFailed": "More activities could not be loaded. Try again.",
+    "editActivity": "Edit",
+    "toBeAnnounced": "To be announced",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "loadFailed": "Activities could not be loaded.",
+    "unfollowed": "Removed from followed activities.",
+    "followed": "Activity followed.",
+    "cannotFollow": "This activity can no longer be followed.",
+    "followFailed": "Could not update your followed activities.",
+    "optionsFailed": "Could not load registration options.",
+    "result": "Registration {status} for {title}.",
+    "registerFailed": "Could not register for this activity. Please try again.",
+    "filters": "Activity filters",
+    "search": "Search title or organizer",
+    "apply": "Apply filters",
+    "clear": "Clear",
+    "more": "More filters",
+    "facultyId": "Faculty ID",
+    "sessionDate": "Session date",
+    "location": "Location",
+    "topic": "Topic",
+    "allTopics": "All topics",
+    "neither": "Neither",
+    "criterion": "Score criterion",
+    "allCriteria": "All criteria",
+    "registrationStatus": "Registration status",
+    "allStatuses": "All statuses",
+    "hideClosed": "Hide closed registrations",
+    "view": "Activity view",
+    "grid": "Grid view",
+    "list": "List view",
+    "active": "Active filters: {list}",
+    "count": "{count} activities",
+    "conflict": "Schedule conflict",
+    "anyway": "Register anyway",
+    "dont": "Don't register",
+    "noMatch": "No activities match",
+    "allClosed": "All matching activities have closed registration. Uncheck Hide closed registrations to see them.",
+    "tryOther": "Try other filters or clear them.",
+    "clearFilters": "Clear filters",
+    "activities": "Activities",
+    "schedule": "Schedule",
+    "places": "Places",
+    "unlimited": "Unlimited",
+    "placesValue": "{confirmed}/{capacity} · {available} available",
+    "waitlisted": "Waitlisted",
+    "pendingApproval": "Pending approval",
+    "registered": "Registered",
+    "joinWaitlist": "Join Waitlist",
+    "register": "Register",
+    "following": "Following",
+    "follow": "Follow activity",
+    "viewMore": "View more",
+    "about": "about {title}",
+    "joinQuestion": "Join waiting list?",
+    "confirmTitle": "Confirm registration",
+    "join": "Join waiting list",
+    "keep": "Keep browsing",
+    "chooseSessions": "Choose sessions",
+    "badge": {
+      "confirmed": "Confirmed",
+      "waitlisted": "Waitlisted",
+      "pending_approval": "Pending Approval",
+      "cancelled": "Cancelled",
+      "rejected": "Rejected",
+      "open": "Open",
+      "upcoming": "Upcoming",
+      "full": "Full",
+      "closed": "Closed",
+      "ongoing": "Ongoing",
+      "completed": "Completed"
+    },
+    "outcome": {
+      "confirmed": "confirmed",
+      "waitlisted": "waitlisted",
+      "pending_approval": "pending approval",
+      "cancelled": "cancelled",
+      "rejected": "rejected"
+    },
+    "filterKey": {
+      "q": "q",
+      "facultyId": "facultyId",
+      "date": "date",
+      "location": "location",
+      "topic": "topic",
+      "scoreCriterionId": "scoreCriterionId",
+      "registrationStatus": "registrationStatus"
+    }
+  },
+  "assistant": {
+    "content": {
+      "title": "AI Student Assistant",
+      "description": "Ask about student activities, training points, registrations and university procedures.",
+      "newChatLabel": "New chat",
+      "logLabel": "Conversation with the AI Student Assistant",
+      "emptyTitle": "How can I help you today?",
+      "emptyDescription": "Ask a question below, or start with one of these:",
+      "inputLabel": "Your question",
+      "inputPlaceholder": "Ask about activities, training points or procedures…",
+      "sendLabel": "Send",
+      "sendingLabel": "Sending",
+      "typingLabel": "The assistant is writing an answer",
+      "youLabel": "You",
+      "assistantLabel": "Assistant",
+      "blockedLabel": "Outside what I can help with",
+      "notSentLabel": "Not sent",
+      "errorTitle": "Your question wasn't answered",
+      "retryLabel": "Try again",
+      "viewActivityLabel": "View",
+      "openActivityLabel": "Open the activity",
+      "pickTitle": "Activities you can register for",
+      "pickHint": "Tick the ones you want, then register. Nothing is registered until you confirm.",
+      "proposalTitle": "Confirm your registrations",
+      "proposalHint": "Nothing is registered yet. Untick any you don't want, then confirm.",
+      "fullLabel": "Full",
+      "closedLabel": "Registration closed",
+      "proposalDismissLabel": "Not now",
+      "proposalDismissed": "You didn't register for these.",
+      "proposalRunning": "Registering…",
+      "privacyNotice": "Chats stay in this tab until you close it or start a new chat. They aren't saved on our servers, except messages flagged for misuse. Don't share personal information.",
+      "accuracyNotice": "Answers may be incomplete. Confirm important details with the Student Affairs Office.",
+      "suggestions": {
+        "earn": "How do I earn training points?",
+        "register": "Which activities can I still register for?",
+        "appeal": "How do I appeal my training score?"
+      },
+      "outcomeLabels": {
+        "confirmed": "Registered",
+        "pending_approval": "Waiting for approval",
+        "waitlisted": "On the waiting list",
+        "failed": "Not registered"
+      }
+    },
+    "proposal": {
+      "confirm": "{count, plural, one {Register for # activity} other {Register for # activities}}",
+      "followUp": "{count, plural, one {I confirmed # registration.} other {I confirmed # registrations.}}",
+      "starts": "Starts {date}",
+      "overlap": "Overlaps with {title}"
+    }
+  },
+  "pages": {
+    "auditLogs": {
+      "title": "Audit Logs",
+      "description": "Changes to accounts, roles and configuration, newest first."
+    },
+    "configuration": {
+      "title": "System Configuration",
+      "description": "Training-score criteria, their ranges and effective semesters, and activity categories."
+    },
+    "organizations": {
+      "title": "Organization Managers",
+      "description": "Assign managers to clubs, faculties and the Student Affairs Office, and end their memberships."
+    },
+    "reports": {
+      "title": "Reports and Analytics",
+      "description": "Activity organization, registration trends and the distribution of training scores."
+    },
+    "users": {
+      "title": "User Management",
+      "description": "Accounts and their roles.",
+      "import": "Import from file",
+      "create": "Create account",
+      "back": "Back to User Management"
+    },
+    "importUsers": {
+      "title": "Import accounts",
+      "description": "Create accounts or change roles from a CSV or XLSX file. Review every row before anything is saved."
+    },
+    "newUser": {
+      "title": "Create account",
+      "description": "Create one user account with exactly one role."
+    },
+    "account": {
+      "title": "Account",
+      "description": "Details, role and status of one account."
+    },
+    "changePassword": {
+      "title": "Set a new password"
+    },
+    "managerActivityDiscovery": {
+      "title": "Activity Discovery",
+      "description": "Browse the activities students can see. Open one from its menu to edit it in Activity Management.",
+      "metaTitle": "Activity Discovery | myHCMUS",
+      "tabsLabel": "Activity sections"
+    },
+    "manageActivities": {
+      "title": "Manage Activities",
+      "description": "The activities of your organizations: create drafts, publish them and follow them through to completion.",
+      "import": "Import from file",
+      "create": "Create activity",
+      "back": "Back to Manage Activities"
+    },
+    "importActivities": {
+      "title": "Import activities",
+      "description": "Create several draft activities from a CSV or XLSX file."
+    },
+    "newActivity": {
+      "title": "Create activity",
+      "description": "Save a draft now; publish it when it is complete."
+    },
+    "activity": {
+      "title": "Activity",
+      "description": "Details, sessions and status.",
+      "metaTitle": "Activity | myHCMUS"
+    },
+    "managerReports": {
+      "title": "Activity Reports",
+      "description": "Registrations, attendance, verified participation and training-score distribution for your activities and department."
+    },
+    "activities": {
+      "title": "Activities",
+      "description": "Find activities and follow those that interest you.",
+      "metaTitle": "Activities | myHCMUS"
+    },
+    "about": {
+      "metaTitle": "About Us | myHCMUS"
+    },
+    "login": {
+      "title": "Log in",
+      "subtitle": "Use your HCMUS account to continue."
+    }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "subtitle": "Your registered and followed activities in one place",
+    "pageTitle": "Calendar | myHCMUS",
+    "subscribe": "Subscribe (.ics)",
+    "subscribeIcon": "Download calendar file (.ics)",
+    "downloaded": "Calendar file downloaded.",
+    "nothingToExport": "There are no upcoming registered or followed activities to export.",
+    "toolbar": {
+      "label": "Calendar controls",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "today": "Today",
+      "views": "Calendar view",
+      "month": "Month",
+      "week": "Week",
+      "agenda": "Agenda",
+      "chooseDate": "Choose a date",
+      "pickerTitle": "Go to a date",
+      "pickerLabel": "Date",
+      "pickerGo": "Go"
+    },
+    "filters": {
+      "label": "Show",
+      "group": "Show on the calendar"
+    },
+    "status": {
+      "registered": "Registered",
+      "following": "Following",
+      "open": "Open for registration",
+      "past": "Past"
+    },
+    "grid": {
+      "label": "{month}",
+      "dayLabel": "{date}, {count, plural, =0 {no activities} one {# activity} other {# activities}}",
+      "more": "+{count} more",
+      "moreShort": "+{count}",
+      "today": "today"
+    },
+    "event": {
+      "label": "{time}, {title}, {status}",
+      "open": "Open {title}",
+      "waitlisted": "On the waiting list",
+      "spanLabel": "{title}, {from} to {to}, {status}",
+      "session": "Session {index} of {count}",
+      "allDay": "All day",
+      "continuesBefore": "Continues from the previous week",
+      "continuesAfter": "Continues into the next week"
+    },
+    "details": {
+      "label": "Activity details",
+      "when": "When",
+      "where": "Where",
+      "category": "Category",
+      "status": "Status",
+      "places": "Places left",
+      "placesValue": "{count, plural, one {# place} other {# places}}",
+      "view": "View",
+      "register": "Register",
+      "addToCalendar": "Add to calendar",
+      "close": "Close"
+    },
+    "day": {
+      "count": "{count, plural, one {# activity} other {# activities}}",
+      "empty": "No activities on this day",
+      "emptyHint": "Nothing is scheduled for you here.",
+      "browse": "Browse activities",
+      "title": "{date}"
+    },
+    "agenda": {
+      "empty": "No activities this month",
+      "emptyHint": "Activities you register for or follow appear here."
+    },
+    "weekStrip": {
+      "label": "Week of {date}",
+      "day": "{date}, {count, plural, =0 {no activities} one {# activity} other {# activities}}"
+    },
+    "upNext": {
+      "title": "Up next",
+      "viewRegistrations": "View my registrations",
+      "empty": "Nothing coming up yet.",
+      "emptyHint": "Register for or follow an activity and it shows here.",
+      "now": "Happening now",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "inDays": "{count, plural, one {In # day} other {In # days}}"
+    },
+    "loading": "Loading calendar",
+    "error": {
+      "title": "Calendar unavailable",
+      "description": "The calendar could not be loaded. Please try again.",
+      "retry": "Try again"
+    }
+  }
+}

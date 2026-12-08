@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +22,9 @@ type RoleSetReviewProps = {
 
 /** The permissions an account is about to receive with a role: pre-filled with the default, editable (FR-008, FR-009). */
 export function RoleSetReview({ role, selected, onChange, disabled }: RoleSetReviewProps) {
+  const tm = useMessage();
+  const tRoot = useTranslations();
+  const t = useTranslations("adminUsers.roleSet");
   const set = useRoleSet(role);
   const { user } = useAuth();
   // Only hides the controls: the server refuses a changed set without this right (constitution C-IV).
@@ -31,18 +36,18 @@ export function RoleSetReview({ role, selected, onChange, disabled }: RoleSetRev
   }, [defaults, selected, onChange]);
 
   return (
-    <section aria-label={`Permissions for ${ROLE_LABEL[role]}`} className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-5">
-      <h3 className="text-base font-semibold text-heading">Permissions for {ROLE_LABEL[role]}</h3>
+    <section aria-label={t("label", { role: tRoot(ROLE_LABEL[role]) })} className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-5">
+      <h3 className="text-base font-semibold text-heading">{t("label", { role: tRoot(ROLE_LABEL[role]) })}</h3>
       {set.status === "loading" ? (
-        <LoadingState label="Loading permissions…" />
+        <LoadingState label={t("loading")} />
       ) : set.status === "success" && set.data ? (
         <>
           <p className="text-sm text-text-muted">
-            Starts from the default of the role. Only permissions this role can hold are listed.
-            {mayEdit ? "" : " Changing it needs the right to edit permissions."}
+            {t("intro")}
+            {mayEdit ? "" : ` ${t("needsRight")}`}
           </p>
           <PermissionChecklist
-            legend={`Permissions for ${ROLE_LABEL[role]}`}
+            legend={t("label", { role: tRoot(ROLE_LABEL[role]) })}
             allowed={set.data.allowed}
             selected={selected ?? []}
             onChange={onChange}
@@ -50,17 +55,17 @@ export function RoleSetReview({ role, selected, onChange, disabled }: RoleSetRev
           />
           <div>
             <Button variant="ghost" size="sm" className="border border-divider" disabled={disabled || !mayEdit} onClick={() => onChange(set.data!.permissions.map((p) => p.id))}>
-              Reset to the role default
+              {t("reset")}
             </Button>
           </div>
         </>
       ) : set.status === "success" ? (
-        <p className="text-[0.9375rem] text-text-muted">This role is not configured.</p>
+        <p className="text-[0.9375rem] text-text-muted">{t("notConfigured")}</p>
       ) : (
         <Alert variant="error">
-          <span>{set.status === "forbidden" ? toUserMessage(set.error, "load") : "The permissions could not be loaded."} </span>
+          <span>{set.status === "forbidden" ? tm(toUserMessage(set.error, "load")) : t("failed")} </span>
           <button type="button" className="font-semibold underline" onClick={set.retry}>
-            Retry
+            {t("retry")}
           </button>
         </Alert>
       )}

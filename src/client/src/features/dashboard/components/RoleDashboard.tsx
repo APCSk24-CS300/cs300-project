@@ -1,6 +1,8 @@
+import { useMessages } from "next-intl";
+import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { NAVIGATION } from "@/libs/navigation";
+import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
 import type { DashboardUser } from "@/features/dashboard/types";
 import { AccountDetailsCard } from "@/features/dashboard/components/AccountDetailsCard";
@@ -24,31 +26,33 @@ const OVERVIEW_ACTIONS: Record<string, { destination: string; label: string }> =
 
 /** Role-based university dashboard (UC-32, FR-025): tailored header, live insights, overview, shortcuts. */
 export function RoleDashboard({ user }: { user: DashboardUser }) {
-  const shortcuts = NAVIGATION[user.role].filter((item) => item.id !== "dashboard" && item.id !== "settings");
+  const t = useTranslations("dashboard.home");
+  const shortcuts = flattenNav(NAVIGATION[user.role]).filter((item) => item.id !== "dashboard" && item.id !== "settings");
   const sections = DASHBOARD_SECTIONS[user.role];
+  const words = useMessages().dashboard.sections[user.role] as Record<string, { title: string; description: string }>;
 
   const actions =
     user.role === "administrator" ? (
       <>
         <Button variant="outline" size="sm" href="/admin/users">
-          Manage users
+          {t("manageUsers")}
         </Button>
         <Button size="sm" href="/admin/users/new">
-          Create account
+          {t("createAccount")}
         </Button>
       </>
     ) : undefined;
 
   const overviewSubtitle =
     user.role === "student"
-      ? "Activities, registrations, and training-score progress"
+      ? t("subtitleStudent")
       : user.role === "manager"
-        ? "Activity operations, registrations, and pending verifications"
-        : "Campus-wide activity and training-score metrics";
+        ? t("subtitleManager")
+        : t("subtitleAdmin");
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Dashboard" description={`Welcome, ${user.fullName}`} actions={actions} />
+      <PageHeader title={t("title")} description={t("welcome", { name: user.fullName })} actions={actions} />
       <AccountDetailsCard user={user} />
 
       {user.role === "administrator" ? <AdminInsightsSection /> : null}

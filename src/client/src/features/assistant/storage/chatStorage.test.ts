@@ -4,7 +4,7 @@ import type { ChatMessage } from "@/features/assistant/types/assistant";
 
 const activity = {
   id: "A1", title: "Green Summer", category: "Volunteering", organization: "Union", seatsLeft: 3,
-  registrationClosesAt: new Date("2026-12-10T10:00:00Z"), startsAt: null, location: null,
+  registrationClosesAt: new Date("2026-12-10T10:00:00Z"), startsAt: null, location: null, sessions: [],
 };
 const messages: ChatMessage[] = [
   { id: "m0", role: "user", text: "Register me for Green Summer" },

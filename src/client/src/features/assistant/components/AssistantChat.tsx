@@ -1,5 +1,8 @@
 "use client";
 
+import { useMessages } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { useEffect, useRef } from "react";
 import { NavItemIcon } from "@/components/icons/NavIcons";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,7 +16,6 @@ import { RegistrationProposal } from "@/features/assistant/components/Registrati
 import type { ChatMessage, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
-import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { useAssistantChat } from "@/features/assistant/hooks/useAssistantChat";
 import type { AssistantService } from "@/features/assistant/services/assistant.service";
 import { useAuth } from "@/hooks/useAuth";
@@ -58,6 +60,9 @@ function AnswerChecklist({
 }
 
 export function AssistantChat({ service }: AssistantChatProps) {
+  const t = useTranslations("assistant.proposal");
+  const content = useMessages().assistant.content;
+  const tm = useMessage();
   const { user } = useAuth();
   const chat = useAssistantChat(service, user?.id ?? null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -73,12 +78,12 @@ export function AssistantChat({ service }: AssistantChatProps) {
   return (
     <>
       <PageHeader
-        title={ASSISTANT_CONTENT.title}
-        description={ASSISTANT_CONTENT.description}
+        title={content.title}
+        description={content.description}
         actions={
           hasConversation ? (
             <Button variant="white" size="sm" onClick={chat.reset}>
-              {ASSISTANT_CONTENT.newChatLabel}
+              {content.newChatLabel}
             </Button>
           ) : null
         }
@@ -87,19 +92,19 @@ export function AssistantChat({ service }: AssistantChatProps) {
         {/* role="log": new answers are announced without moving focus away from the question box. */}
         <div
           role="log"
-          aria-label={ASSISTANT_CONTENT.logLabel}
+          aria-label={content.logLabel}
           tabIndex={0}
           className="h-[min(60vh,560px)] overflow-y-auto rounded-xl pr-1"
         >
           {chat.status === "empty" ? (
             <EmptyState
               icon={<NavItemIcon id="assistant" className="size-10" />}
-              title={ASSISTANT_CONTENT.emptyTitle}
-              description={ASSISTANT_CONTENT.emptyDescription}
+              title={content.emptyTitle}
+              description={content.emptyDescription}
               className="h-full"
               action={
                 <ul className="flex flex-wrap justify-center gap-2">
-                  {ASSISTANT_CONTENT.suggestions.map((question) => (
+                  {Object.values(content.suggestions).map((question) => (
                     <li key={question}>
                       <Button variant="white" size="sm" onClick={() => chat.send(question)}>
                         {question}
@@ -123,7 +128,7 @@ export function AssistantChat({ service }: AssistantChatProps) {
                         disabled={busy}
                         onDone={(outcomes) => {
                           chat.recordChecklist(message.id, { outcomes });
-                          chat.send(ASSISTANT_CONTENT.proposalFollowUp(outcomes.length), outcomes);
+                          chat.send(t("followUp", { count: outcomes.length }), outcomes);
                         }}
                         onDismiss={() => chat.recordChecklist(message.id, { dismissed: true })}
                       />
@@ -145,11 +150,11 @@ export function AssistantChat({ service }: AssistantChatProps) {
         </div>
 
         {chat.status === "error" ? (
-          <Alert variant="error" title={ASSISTANT_CONTENT.errorTitle}>
+          <Alert variant="error" title={content.errorTitle}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p>{toUserMessage(chat.error, "aiChat")}</p>
+              <p>{tm(toUserMessage(chat.error, "aiChat"))}</p>
               <Button size="sm" onClick={chat.retry}>
-                {ASSISTANT_CONTENT.retryLabel}
+                {content.retryLabel}
               </Button>
             </div>
           </Alert>
@@ -158,8 +163,8 @@ export function AssistantChat({ service }: AssistantChatProps) {
         <ChatComposer onSend={chat.send} busy={busy} />
 
         <div className="flex flex-col gap-1 text-xs text-text-muted">
-          <p>{ASSISTANT_CONTENT.privacyNotice}</p>
-          <p>{ASSISTANT_CONTENT.accuracyNotice}</p>
+          <p>{content.privacyNotice}</p>
+          <p>{content.accuracyNotice}</p>
         </div>
       </SurfaceCard>
     </>

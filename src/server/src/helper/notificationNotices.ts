@@ -17,3 +17,7 @@ export type NotificationNoticeType = typeof NOTICE_TYPES[keyof typeof NOTICE_TYP
 export function notificationEventKey(source: string, targetId: string, recipientUserId: string): string {
 	return `${source}:${targetId}:${recipientUserId}`;
 }
+// Requests publishes this namespace with the managed head's durable change version.
+export const managedRequestNoticePattern = '^request:[1-9][0-9]*:[1-9][0-9]*:';
+const managedRequestNotice = new RegExp(managedRequestNoticePattern);
+export const isManagedRequestNotice = (eventKey?: string | null) => !!eventKey && managedRequestNotice.test(eventKey);

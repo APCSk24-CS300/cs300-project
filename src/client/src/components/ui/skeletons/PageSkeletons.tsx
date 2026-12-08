@@ -1,13 +1,17 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/libs/cn";
 
 /** Route-level placeholders used by `loading.tsx`. Each follows the layout of its page to avoid layout shift. */
-function PageFrame({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+type SkeletonName = "page" | "dashboard" | "services" | "list" | "profile" | "form" | "details" | "cards" | "reports" | "assistant";
+
+function PageFrame({ name, children, className }: { name: SkeletonName; children: ReactNode; className?: string }) {
+  const t = useTranslations("ui.skeleton");
   return (
     <div role="status" aria-busy="true" className={cn("flex flex-col gap-6", className)}>
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{t(name)}</span>
       <ProgressSignal />
       {children}
     </div>
@@ -34,7 +38,7 @@ function Card({ className, children }: { className?: string; children: ReactNode
 
 export function GenericPageSkeleton() {
   return (
-    <PageFrame label="Loading page">
+    <PageFrame name="page">
       <HeaderBlock />
       <Card className="flex flex-col gap-4 p-6">
         <Skeleton className="h-5 w-1/3" />
@@ -48,7 +52,7 @@ export function GenericPageSkeleton() {
 
 export function DashboardSkeleton({ insights = false }: { insights?: boolean }) {
   return (
-    <PageFrame label="Loading dashboard">
+    <PageFrame name="dashboard">
       <HeaderBlock actions={insights} />
       <Card className="flex flex-wrap items-center gap-4 px-5 py-3.5">
         <Skeleton className="size-11 rounded-full" />
@@ -94,7 +98,7 @@ export function DashboardSkeleton({ insights = false }: { insights?: boolean }) 
 
 export function ServicesPageSkeleton() {
   return (
-    <PageFrame label="Loading university services">
+    <PageFrame name="services">
       <HeaderBlock />
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
@@ -107,7 +111,7 @@ export function ServicesPageSkeleton() {
 
 export function TablePageSkeleton({ filters = false }: { filters?: boolean }) {
   return (
-    <PageFrame label="Loading list">
+    <PageFrame name="list">
       <HeaderBlock actions />
       {filters ? (
         <div className="grid gap-4 sm:grid-cols-3">
@@ -132,7 +136,7 @@ export function TablePageSkeleton({ filters = false }: { filters?: boolean }) {
 
 export function ProfilePageSkeleton() {
   return (
-    <PageFrame label="Loading your profile">
+    <PageFrame name="profile">
       <HeaderBlock />
       <div className="flex items-center gap-5 rounded-card bg-surface p-6 shadow-card sm:p-8">
         <Skeleton className="size-20 rounded-full" />
@@ -152,7 +156,7 @@ export function ProfilePageSkeleton() {
 
 export function FormPageSkeleton({ fields = 3 }: { fields?: number }) {
   return (
-    <PageFrame label="Loading form">
+    <PageFrame name="form">
       <HeaderBlock />
       <div className="flex max-w-2xl flex-col gap-5 rounded-card bg-surface p-6 shadow-card sm:p-8">
         {Array.from({ length: fields }, (_, i) => (
@@ -169,7 +173,7 @@ export function FormPageSkeleton({ fields = 3 }: { fields?: number }) {
 
 export function DetailPageSkeleton() {
   return (
-    <PageFrame label="Loading details">
+    <PageFrame name="details">
       <HeaderBlock />
       <div className="flex gap-3 border-b border-divider pb-3">
         {[0, 1, 2].map((i) => (
@@ -196,7 +200,7 @@ export function DetailPageSkeleton() {
 
 export function CardGridPageSkeleton({ filters = false }: { filters?: boolean }) {
   return (
-    <PageFrame label="Loading cards">
+    <PageFrame name="cards">
       <HeaderBlock />
       {filters ? <Skeleton className="h-28 rounded-card" /> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -210,7 +214,7 @@ export function CardGridPageSkeleton({ filters = false }: { filters?: boolean })
 
 export function ReportsPageSkeleton() {
   return (
-    <PageFrame label="Loading reports">
+    <PageFrame name="reports">
       <HeaderBlock />
       <Card className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
@@ -229,7 +233,7 @@ export function ReportsPageSkeleton() {
 
 export function ChatPageSkeleton() {
   return (
-    <PageFrame label="Loading the assistant">
+    <PageFrame name="assistant">
       <HeaderBlock />
       <Card className="flex flex-col gap-4 p-4 sm:p-6">
         <Skeleton className="h-16 w-3/5 rounded-2xl" />

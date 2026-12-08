@@ -1,7 +1,7 @@
+import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { SERVICE_CARD_CLASSES } from "@/features/services/components/card-styles";
-import { HUB_CONTENT } from "@/features/services/config/content";
 import { cn } from "@/libs/cn";
 
 /** What a card needs. A card without `href` is a picture only (guest preview). */
@@ -23,6 +23,7 @@ type ServiceCardProps = {
 
 /** One university service. Unlocked cards with an href open the service in a new tab. */
 export function ServiceCard({ service, locked = false, showDescription = false }: ServiceCardProps) {
+  const t = useTranslations("services.hub");
   const content = (
     <>
       <span className="flex size-12 shrink-0 items-center justify-center self-start overflow-hidden rounded-xl bg-guide-gradient-to">
@@ -44,7 +45,7 @@ export function ServiceCard({ service, locked = false, showDescription = false }
           </span>
         ) : null}
         <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-medium text-primary">
-          {HUB_CONTENT.accessLabel}
+          {t("accessLabel")}
           <ArrowRightIcon aria-hidden="true" className="size-3.5" />
         </span>
       </span>
@@ -68,7 +69,7 @@ export function ServiceCard({ service, locked = false, showDescription = false }
       href={service.href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${service.name} (${HUB_CONTENT.externalLinkLabel})`}
+      aria-label={`${service.name} (${t("externalLinkLabel")})`}
       className={cn(
         SERVICE_CARD_CLASSES,
         "lift hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",

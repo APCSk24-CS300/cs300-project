@@ -1,14 +1,8 @@
-const HEADLINE = "Discover. Participate. Grown.";
+import en from "@/messages/en.json";
+import type { Messages } from "@/i18n/messages";
+export function buildHero({ hero }: Messages["landing"]) {
+  const { imageAlt, ...text } = hero;
+  return { ...text, activitiesHref: "#activities", image: { src: "/images/landing/hero.png", alt: imageAlt } };
+}
 
-export const HERO_CONTENT = {
-  headline: HEADLINE,
-  subtitle:
-    "A platform for the extracurricular activities and student training scores.",
-  primaryCta: "Get Started",
-  secondaryCta: "Explore the activities",
-  activitiesHref: "#activities",
-  image: {
-    src: "/images/landing/hero.png",
-    alt: "HCMUS campus building and courtyard",
-  },
-};
+export const HERO_CONTENT = buildHero(en.landing);

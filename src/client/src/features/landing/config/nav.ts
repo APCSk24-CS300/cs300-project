@@ -1,9 +1,11 @@
+import en from "@/messages/en.json";
+import type { Messages } from "@/i18n/messages";
 import type { NavigationLink } from "@/types/navigation";
 
-export const LANDING_NAV_LINKS: NavigationLink[] = [
-  { id: "home", label: "Home", href: "#home" },
-  { id: "about", label: "About Us", href: "#about" },
-  { id: "activities", label: "Activities", href: "#activities" },
-  { id: "services", label: "Services", href: "#services" },
-  { id: "help", label: "Help", href: "#help" },
-];
+const SECTION_LINKS = ["home", "about", "activities", "services", "help"] as const;
+
+export function buildNavLinks({ nav }: Messages["landing"]): NavigationLink[] {
+  return SECTION_LINKS.map((id) => ({ id, label: nav[id], href: `#${id}` }));
+}
+
+export const LANDING_NAV_LINKS: NavigationLink[] = buildNavLinks(en.landing);

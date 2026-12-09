@@ -5,6 +5,7 @@ import type {
 	RegistrationTx, SelectedSessionView, SessionRecord, StudentRecord
 } from '../types/Registration.ts';
 import { ACTIVE_STATUSES, DuplicateRegistrationError } from '../types/Registration.ts';
+import { overlaps } from '../helper/scheduleOverlap.ts';
 
 /** BR-REG-19: default cancellation deadline, 72 hours before the activity starts. */
 export const DEFAULT_CANCELLATION_HOURS = 72;
@@ -58,10 +59,6 @@ export type ManagerCancelOutcome =
 
 function iso(date: Date | null): string | null {
 	return date ? date.toISOString() : null;
-}
-
-function overlaps(a: { startsAt: Date, endsAt: Date }, b: { startsAt: Date, endsAt: Date }): boolean {
-	return a.startsAt < b.endsAt && b.startsAt < a.endsAt;
 }
 
 function selectedSession(s: SessionRecord): SelectedSessionView {

@@ -1,0 +1,158 @@
+import type { PoolClient } from 'pg';
+import { hasActivityPolicyAccess, readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
+import { hasConsistentAdjustments } from '../repositories/ParticipationRepository.ts';
+import { readParticipationListVersion, type VersionSnapshot } from '../repositories/ParticipationListVersionRepository.ts';
+import { readActivityTrainingEvidence, type EvidenceReviewRow, type EvidenceScope } from '../repositories/TrainingEvidenceRepository.ts';
+import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { attendanceAccess, Function7Error, missing } from './Function7Access.ts';
+import { activityPolicyEntitlementRef, isActivityBaseReplacement } from './TrainingPolicyOccurrence.ts';
+import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
+import type { Rule } from './TrainingPolicyInterpretation.ts';
+
+type ActivityScope = Extract<EvidenceScope,{ kind:'activity' }>;
+type Query = Pick<PoolClient,'query'>;
+export type OfficialAwardEvidence = Pick<VersionSnapshot,'participants'|'sessions'>;
+
+/** Required-session rules use the complete committed activity schedule. A draft cannot establish eligibility. */
+export function activityAwardEligible(rule: Rule, studentId: string, official: OfficialAwardEvidence) {
+	if (!rule.requiresSessions) return true;
+	const participant = official.participants.find(row => row.student.studentNumber === studentId);
+	return !!participant && official.sessions.length > 0 &&
+		official.sessions.every(session => participant.attendedSessionIds.includes(session.sessionId));
+}
+
+export function activityAwardRule(rule: Rule) {
+	return rule.scope === 'occurrence' && !rule.override && (rule.points === null ? rule.maxPoints !== undefined : rule.points >= 0);
+}
+
+export async function readActivityAwardScope(db: PoolClient, actor: string, activityId: string, lock: boolean) {
+	const head = await attendanceAccess(db,actor,activityId,lock,'score.submit');
+	if (head.officeOverride) return missing();
+	if (head.status !== 'completed') throw new Function7Error(409,'INVALID_STATE','The activity must be completed');
+	if (!await hasActivityPolicyAccess(db,['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview','TrainingPolicyEvidence','ParticipationListVersion',
+		'ActivityScoreAwardClaim','TrainingScore','Participation','Registration','ScoreChange','ScoreAdjustment','Appeal'])) {
+		throw new Function7Error(503,'EVIDENCE_SCOPE_UNAVAILABLE','Additional Awards storage is unavailable');
+	}
+	const { rows:[activity] } = await db.query<{ scoringSemesterId:string|null }>(
+		'SELECT scoring_semester_id::text AS "scoringSemesterId" FROM "Activity" WHERE activity_id=$1',[activityId]);
+	const config = await readApprovedActivityBaseConfiguration(db,{ activityId,...activity },lock);
+	if (!config) throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','The approved activity configuration is unavailable');
+	const official = await readParticipationListVersion(db,activityId);
+	if (!official) throw new Function7Error(409,'INVALID_STATE','Confirm the official participation list first');
+	if (official.scoringSemesterId !== config.semesterId) {
+		throw new Function7Error(409,'EVIDENCE_CONFLICT','The official participation semester differs from the approved binding');
+	}
+	return { scope:{ kind:'activity',activityId,semesterId:config.semesterId } satisfies ActivityScope, config, official };
+}
+
+export async function authorizeActivityAwards(db: PoolClient, actor: string, scope: ActivityScope) {
+	const resolved = await readActivityAwardScope(db,actor,scope.activityId,true);
+	if (resolved.scope.semesterId !== scope.semesterId) throw new Function7Error(409,'EVIDENCE_CONFLICT','The activity semester changed');
+	return JSON.stringify(resolved.config.binding);
+}
+
+/** Recheck selected rows after Activity and the shared occurrence locks are held. */
+export async function activityAwardIssues(db: PoolClient, scope: ActivityScope, rows: readonly EvidenceReviewRow[]) {
+	const issues = new Map<string,string>();
+	const historical = await readHistoricalTrainingPolicy(db,scope.semesterId);
+	const official = await readParticipationListVersion(db,scope.activityId);
+	if (historical.kind !== 'resolved' || !official || official.scoringSemesterId !== scope.semesterId) {
+		throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Activity award policy or official result is unavailable');
+	}
+	const policy = historical.policy;
+	const { rows:[binding] } = await db.query<{ ruleKey:string|null }>(
+		'SELECT base_rule_key AS "ruleKey" FROM "ActivityTrainingPolicy" WHERE activity_id=$1',[scope.activityId]);
+	const records = await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId,undefined,true);
+	for (const studentId of new Set(rows.map(row => row.studentId))) {
+		const work = rows.filter(row => row.studentId === studentId);
+		const exists = await db.query('SELECT FROM "Student" WHERE user_id=$1',[studentId]);
+		const current = records.filter(row => row.studentId === studentId && row.entry && row.status === 'confirmed');
+		const changed = new Set(work.map(row => row.group));
+		const { rows: baseCandidates } = await db.query<{ id:string; ruleKey:string; evidenceId:string|null; rawPoints:string; adjusted:boolean }>(`
+			SELECT t.score_id::text AS id,m.rule_key AS "ruleKey",m.evidence_id::text AS "evidenceId",
+				t.base_points::text AS "rawPoints",EXISTS (SELECT FROM "ScoreChange" WHERE score_id=t.score_id) AS adjusted
+			FROM "TrainingScoreRuleLink" m JOIN "TrainingScore" t USING (score_id)
+			JOIN "ActivityScoreAwardClaim" c USING (activity_id,score_id)
+			JOIN "Participation" p USING (participation_id) JOIN "Registration" r USING (registration_id)
+			WHERE m.activity_id=$1 AND m.semester_id=$2 AND c.student_id=$3 AND c.state='claimed'
+				AND r.user_id=$3 AND ((c.origin='participation' AND r.status='confirmed' AND p.invalidated_at IS NULL)
+					OR (c.origin='internal_appeal' AND EXISTS (
+						SELECT FROM "Appeal" ap WHERE ap.appeal_id=c.appeal_id AND ap.status='approved'
+							AND ap.activity_id=c.activity_id AND ap.submitted_by_user_id=c.student_id
+							AND ap.type='score_correction' AND ap.issue_type='missing_score'
+					)))
+				AND m.policy_key=$4 AND m.interpretation_revision=$5 AND t.base_points=c.fixed_points
+				AND t.weighted_points=t.base_points AND (t.policy_version_id,t.criterion_id,t.semester_id) =
+					(c.policy_version_id,c.criterion_id,c.semester_id)
+				AND (t.points_awarded=t.base_points OR EXISTS (SELECT FROM "ScoreChange" WHERE score_id=t.score_id))
+		`,[scope.activityId,scope.semesterId,studentId,policy.policyKey,policy.revision]);
+		const bases: typeof baseCandidates = [];
+		for (const base of baseCandidates) {
+			if (!base.adjusted || await hasConsistentAdjustments(db,base.id,scope.activityId,studentId,base.rawPoints)) bases.push(base);
+		}
+		const aliases = new Set(bases.flatMap(base => base.evidenceId ? [base.evidenceId] : []));
+		const inputs: EffectivePolicyInput[] = [];
+		const add = (id:string, entry:NonNullable<typeof current[number]['entry']>, rule:Rule, base = false) => {
+			const eligible = activityAwardEligible(rule,studentId,official.snapshot);
+			const replaced = base ? undefined : bases.find(item => isActivityBaseReplacement(policy,item.ruleKey,rule.key));
+			inputs.push({ id,studentId,semesterId:scope.semesterId,entry,state:'confirmed',provenance:'verified',
+				eligibility:eligible ? 'verified' : 'ineligible',
+				requiredSessionsMet:eligible,occurrenceRef:scope.activityId,
+				entitlementRef:activityPolicyEntitlementRef(studentId,scope.activityId,rule.group),
+				...(replaced && { replacesId:'base:'+replaced.id }) });
+		};
+		for (const base of bases) {
+			const rule = policy.rules.get(base.ruleKey);
+			if (rule) add('base:'+base.id,{ kind:'rule',ruleKey:rule.key },rule,true);
+		}
+		for (const record of current) {
+			const rule = policy.rules.get(record.ruleKey ?? '');
+			if (rule && record.entry && !aliases.has(record.evidenceId ?? '') && !changed.has(record.group)) add(record.recordId,record.entry,rule);
+		}
+		for (const row of work) {
+			if (row.operation === 'revoke') continue;
+			const validated = validateTrainingPolicyEntry(policy,row.entry);
+			if (!exists.rowCount || !row.reason?.trim() || validated.kind !== 'accepted' || !validated.rule ||
+				!activityAwardRule(validated.rule) || validated.rule.key === binding?.ruleKey || !activityAwardEligible(validated.rule,studentId,official.snapshot)) {
+				issues.set(row.rowId,'Check the student, Manager attestation, base-rule reservation and any required official sessions');
+				continue;
+			}
+			add(row.rowId,row.entry,validated.rule);
+		}
+		const result = evaluateTrainingPolicy({ policy,studentId,semesterId:scope.semesterId,contributions:inputs,orientation:'not_applicable' });
+		const proposed = new Set(work.filter(row => row.operation !== 'revoke').map(row => row.rowId));
+		for (const finding of result.issues) {
+			if (finding.reason === 'missing_prerequisite') {
+				if (finding.id && proposed.has(finding.id)) issues.set(finding.id,'The award prerequisite is not effective');
+				else {
+					const dependent = current.find(record => record.recordId === finding.id);
+					const prerequisite = policy.rules.get(dependent?.ruleKey ?? '')?.requires;
+					for (const row of work.filter(row => row.operation !== 'confirm' &&
+						current.some(record => record.group === row.group && record.ruleKey === prerequisite))) {
+						issues.set(row.rowId,'Review dependent awards together with their prerequisite');
+					}
+				}
+			}
+		}
+		for (const row of work) if (proposed.has(row.rowId) && result.excludedIds.includes(row.rowId) &&
+			!issues.has(row.rowId)) {
+			issues.set(row.rowId,'The published policy excludes this award');
+		}
+	}
+	return issues;
+}
+
+export async function readOfficialAwardEvidence(db: Query, activityIds: readonly string[]) {
+	const { rows } = await db.query<{ activityId:string; semesterId:string; policyKey:string; revision:string; snapshot:OfficialAwardEvidence }>(`
+		WITH latest AS (
+			SELECT DISTINCT ON (activity_id) activity_id,scoring_semester_id,snapshot
+			FROM "ParticipationListVersion" WHERE activity_id=ANY($1::text[]) ORDER BY activity_id,version DESC
+		)
+		SELECT v.activity_id AS "activityId",v.scoring_semester_id::text AS "semesterId",v.snapshot,
+			b.policy_key AS "policyKey",b.interpretation_revision AS revision
+		FROM latest v JOIN "ActivityTrainingPolicy" b USING (activity_id) JOIN "Activity" a USING (activity_id)
+		WHERE v.scoring_semester_id=b.semester_id AND b.semester_id=a.scoring_semester_id
+			AND b.published_at <= statement_timestamp()
+	`, [activityIds]);
+	return new Map(rows.map(row => [row.activityId,row]));
+}

@@ -34,7 +34,7 @@ test('search_activities uses the user and faculty from the identity and defaults
 	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { query: 'green' } });
 	assert.equal(out.allowed, true);
 	assert.equal(out.rowCount, 1);
-	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 5 });
+	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 15 });
 	assert.equal((out.result as any).count, 1);
 });
 
@@ -80,7 +80,26 @@ test('search_activities: the model gets Vietnam time, the cards get ISO times an
 	assert.equal(row.schedule[0].ends_at, '2026-12-06 11:00 (Vietnam time)');
 	assert.deepEqual(out.activities, [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community',
 		organization: 'Volunteer Network', seats_left: 100, registration_closes_at: '2026-12-05T01:00:00.000Z',
-		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall' }]);
+		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall',
+		sessions: [{ starts_at: '2026-12-06T01:00:00.000Z', ends_at: '2026-12-06T04:00:00.000Z' }] }]);
+});
+
+test('search_activities leaves out activities that overlap a booked session, with the registration rule', async () => {
+	const data = new FakeToolDataStore();
+	const at = (id: string, from: string, to: string) => ({ activity_id: id, title: id, category: 'C', organization: 'O',
+		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 5,
+		schedule: [{ starts_at: from, ends_at: to, location: null }] });
+	data.activities = [
+		at('OVERLAP', '2026-12-12T02:30:00Z', '2026-12-12T03:30:00Z'),   // 09:30-10:30 VN, booked 09:00-10:00
+		at('TOUCH', '2026-12-12T03:00:00Z', '2026-12-12T04:00:00Z'),     // starts when the booked one ends: fine
+		at('FREE', '2026-12-13T02:00:00Z', '2026-12-13T03:00:00Z'),
+		at('NO_SCHEDULE', '', '')
+	];
+	data.booked = [{ activity_id: 'B1', starts_at: new Date('2026-12-12T02:00:00Z'), ends_at: new Date('2026-12-12T03:00:00Z') }];
+	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { limit: 2 } });
+	assert.deepEqual(data.bookedQueries, ['S1']);
+	assert.deepEqual((out.result as any).rows.map((r: any) => r.activity_id), ['TOUCH', 'FREE']);
+	assert.equal(data.searches[0].limit, 6, 'asks for extra rows so dropping clashes still fills the limit');
 });
 
 test('get_my_registrations: dates in Vietnam time and no activity cards', async () => {

@@ -1,9 +1,10 @@
+import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
 import { Container } from "@/components/ui/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { GuideCard } from "@/features/landing/components/GuideCard";
-import { GUIDES, HELP_CONTENT } from "@/features/landing/config/guides";
 
 export function HelpSection() {
+  const { help, guides } = useLandingContent();
   return (
     <section
       id="help"
@@ -22,11 +23,11 @@ export function HelpSection() {
       <Container className="reveal relative z-10">
         <SectionHeader
           id="help-heading"
-          eyebrow={HELP_CONTENT.eyebrow}
-          title={HELP_CONTENT.title}
+          eyebrow={help.eyebrow}
+          title={help.title}
         />
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:gap-x-14">
-          {GUIDES.map((guide) => (
+          {guides.map((guide) => (
             <GuideCard key={guide.id} guide={guide} />
           ))}
         </div>

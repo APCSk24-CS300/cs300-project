@@ -1,9 +1,9 @@
+import { useTranslations } from "next-intl";
 import { Container } from "@/components/ui/Container";
 import { CopyrightYear } from "@/components/layout/CopyrightYear";
 import { CreditLine } from "@/components/layout/CreditLine";
 import { Logo } from "@/components/layout/Logo";
 import { SchoolLogo } from "@/components/layout/SchoolLogo";
-import { BRANDING } from "@/config/branding";
 import type { FooterContent } from "@/types/site";
 
 type SiteFooterProps = {
@@ -11,6 +11,7 @@ type SiteFooterProps = {
 };
 
 export function SiteFooter({ content }: SiteFooterProps) {
+  const t = useTranslations("shell");
   return (
     <footer
       id="contact"
@@ -18,7 +19,7 @@ export function SiteFooter({ content }: SiteFooterProps) {
       className="scroll-mt-[calc(var(--header-height)+2rem)] bg-primary-dark text-on-primary"
     >
       <h2 id="footer-heading" className="sr-only">
-        Contact myHCMUS
+        {t("contactHeading")}
       </h2>
       <Container className="grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
@@ -28,7 +29,7 @@ export function SiteFooter({ content }: SiteFooterProps) {
           </p>
           <div className="mt-5 flex items-center gap-3">
             <SchoolLogo />
-            <span className="text-sm text-on-primary/85">{BRANDING.school.name}</span>
+            <span className="text-sm text-on-primary/85">{t("schoolName")}</span>
           </div>
         </div>
 

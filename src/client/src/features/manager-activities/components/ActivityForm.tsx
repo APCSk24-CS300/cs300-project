@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useTranslations, useLocale } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
@@ -59,8 +62,11 @@ function fieldOf(path: string): string {
  * capacity below the confirmed count asks for confirmation before it is applied.
  */
 export function ActivityForm({ activity, readOnly = false, onSaved, onReload, files }: Props) {
+  const locale = useLocale();
+  const t = useTranslations("managerActivities.form");
   const lookups = useActivityLookups();
   const [banner, setBanner] = useState<Banner>(null);
+  const tm = useMessage();
   const [ask, setAsk] = useState<{ confirmedCount: number; excessCount: number; values: ActivityFormValues } | null>(null);
   const [pending, setPending] = useState(false);
   const editing = Boolean(activity);
@@ -71,7 +77,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   const draftValues = useRef<(() => { title: string; organizationId: string }) | null>(null);
   const createDraft = useCallback(async () => {
     const { title, organizationId } = draftValues.current!();
-    if (!title || !organizationId) throw new Error("Add a title and choose the organization first. The first image saves the activity as a draft.");
+    if (!title || !organizationId) throw new Error(msg("managerActivities.form.needTitle"));
     setDrafting(true);
     try {
       const saved = await managerActivityService.create({ title, organizationId } as Parameters<typeof managerActivityService.create>[0]);
@@ -119,12 +125,12 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
       } else if (error.code === "CAPACITY_CONFIRMATION_REQUIRED") {
         setAsk({ confirmedCount: Number(error.body.confirmedCount ?? 0), excessCount: Number(error.body.excessCount ?? 0), values });
       } else if (error.code === "PRECONDITION_FAILED") {
-        setBanner({ kind: "warning", text: "Someone else changed this activity while you were editing. Your changes were not saved.", reload: true });
+        setBanner({ kind: "warning", text: msg("managerActivities.form.conflict"), reload: true });
       } else if (error.code === "VALIDATION_FAILED" && error.details.length > 0) {
         for (const d of error.details) setError(fieldOf(d.field) as never, { type: "server", message: d.message });
-        setBanner({ kind: "error", text: "Some fields need attention. Your changes are kept; correct the marked fields and save again." });
+        setBanner({ kind: "error", text: msg("managerActivities.form.attention") });
       } else if (error.status === 403) {
-        setBanner({ kind: "error", text: "You can view this activity but you are not allowed to change it." });
+        setBanner({ kind: "error", text: msg("managerActivities.form.notAllowed") });
       } else {
         setBanner({ kind: "error", text: error.message || toUserMessage(error, "load") });
       }
@@ -134,42 +140,42 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   }
 
   if (lookups.status === "forbidden") return <ForbiddenView dashboardHref="/manager/dashboard" />;
-  if (lookups.status === "loading") return <LoadingState label="Loading the form" />;
+  if (lookups.status === "loading") return <LoadingState label={t("loading")} />;
   if (lookups.status === "error" || !lookups.data) {
-    return <ErrorState className="min-h-0" title="The form could not be loaded" description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
+    return <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
   }
   const { organizations, faculties, categories, semesters } = lookups.data;
   const err = (name: string) => (errors as Record<string, { message?: string } | undefined>)[name]?.message;
   const sessionErr = (i: number, name: string) => (errors.sessions?.[i] as Record<string, { message?: string }> | undefined)?.[name]?.message;
 
   if (!editing && organizations.length === 0) {
-    return <Alert variant="warning" title="No organization">You are not a member of any organization, so you cannot create activities. Ask an administrator to add you to your unit.</Alert>;
+    return <Alert variant="warning" title={t("noOrganizationTitle")}>{t("noOrganization")}</Alert>;
   }
 
   return (
-    <form onSubmit={handleSubmit((v) => save(v))} noValidate aria-label={editing ? "Edit activity" : "Create activity"} className="flex flex-col gap-6">
+    <form onSubmit={handleSubmit((v) => save(v))} noValidate aria-label={editing ? t("editLabel") : t("createLabel")} className="flex flex-col gap-6">
       {banner ? (
-        <Alert variant={banner.kind} title={banner.kind === "warning" ? "Changed by someone else" : undefined}>
-          <span>{banner.text} </span>
+        <Alert variant={banner.kind} title={banner.kind === "warning" ? t("changedTitle") : undefined}>
+          <span>{tm(banner.text)} </span>
           {banner.reload && onReload ? (
             <button type="button" className="font-semibold underline" onClick={onReload}>
-              Load the latest version
+              {t("loadLatest")}
             </button>
           ) : null}
         </Alert>
       ) : null}
       <UnsavedChangesDialog open={guard.open} onStay={guard.stay} onLeave={guard.leave} />
-      {readOnly ? <Alert variant="info">This activity is shown read-only: you cannot change it.</Alert> : null}
+      {readOnly ? <Alert variant="info">{t("readOnly")}</Alert> : null}
 
       {autoDraft ? (
-        <Alert variant="info">A draft was saved so the image could be uploaded. It stays under Manage Activities even if you leave now; choose Save draft to store the rest.</Alert>
+        <Alert variant="info">{t("autoDraft")}</Alert>
       ) : null}
 
       <div className="flex flex-col gap-6">
         <SurfaceCard className="flex flex-col gap-4 p-6">
-          <h2 className="text-lg font-semibold text-heading">Basics</h2>
+          <h2 className="text-lg font-semibold text-heading">{t("basics")}</h2>
           <fieldset disabled={readOnly || pending}>
-            <FormField label="Title" size="comfortable" required error={err("title")}>
+            <FormField label={t("title")} size="comfortable" required error={err("title")}>
               <TextInput {...register("title")} maxLength={200} />
             </FormField>
           </fieldset>
@@ -178,7 +184,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             lookups={lookups.data}
             readOnly={readOnly}
             disabled={pending}
-            hint={`Required before the activity is published. Images: up to 20, PNG, JPEG or WEBP.${current ? "" : " The first image saves the activity as a draft."}`}
+            hint={current ? t("descriptionHint") : `${t("descriptionHint")} ${t("firstImage")}`}
             error={err("descriptionDoc")}
             loadImage={images.loadImage}
             onUploadImage={images.onUploadImage}
@@ -188,14 +194,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
           />
           <fieldset disabled={readOnly || pending}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Organization" size="comfortable" required error={err("organizationId")}>
-              <Select {...register("organizationId")} disabled={Boolean(current) || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: organizationOptionLabel(o) }))} placeholder="Choose" />
+            <FormField label={t("organization")} size="comfortable" required error={err("organizationId")}>
+              <Select {...register("organizationId")} disabled={Boolean(current) || readOnly} options={organizations.map((o) => ({ value: o.organizationId, label: tm(organizationOptionLabel(o)) }))} placeholder={t("choose")} />
             </FormField>
-            <FormField label="Category" size="comfortable" error={err("categoryId")}>
-              <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder="Choose" />
+            <FormField label={t("category")} size="comfortable" error={err("categoryId")}>
+              <Select {...register("categoryId")} options={categories.map((c) => ({ value: c.categoryId, label: c.name }))} placeholder={t("choose")} />
             </FormField>
-            <FormField label="Specialized topic" size="comfortable" error={err("topic")} className="sm:col-start-1">
-              <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: TOPIC_LABEL[v] }))} />
+            <FormField label={t("topic")} size="comfortable" error={err("topic")} className="sm:col-start-1">
+              <Select {...register("topic")} options={(Object.keys(TOPIC_LABEL) as ActivityTopic[]).map((v) => ({ value: v, label: tm(TOPIC_LABEL[v]) }))} />
             </FormField>
             <TrainingSectionField
               control={control}
@@ -212,29 +218,29 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
         <fieldset disabled={readOnly || pending} className="flex flex-col gap-6">
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
-          <h2 className="text-lg font-semibold text-heading">Semesters and scoring</h2>
-          <p className="text-sm text-text-muted">An activity may span one or two consecutive semesters; training scores are awarded in one of them.</p>
+          <h2 className="text-lg font-semibold text-heading">{t("semesters")}</h2>
+          <p className="text-sm text-text-muted">{t("semestersHelp")}</p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <FormField label="Semester" size="comfortable" error={err("semesterId")}>
-              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
+            <FormField label={t("semester")} size="comfortable" error={err("semesterId")}>
+              <Select {...register("semesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder={t("choose")} />
             </FormField>
-            <FormField label="Second semester" size="comfortable" hint="Optional, the next one." error={err("secondSemesterId")}>
-              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="None" />
+            <FormField label={t("secondSemester")} size="comfortable" hint={t("secondHint")} error={err("secondSemesterId")}>
+              <Select {...register("secondSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder={t("none")} />
             </FormField>
-            <FormField label="Scoring semester" size="comfortable" error={err("scoringSemesterId")}>
-              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder="Choose" />
+            <FormField label={t("scoringSemester")} size="comfortable" error={err("scoringSemesterId")}>
+              <Select {...register("scoringSemesterId")} options={semesters.map((s) => ({ value: s.semesterId, label: formatQuarterName(s.name) }))} placeholder={t("choose")} />
             </FormField>
           </div>
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
-          <h2 className="text-lg font-semibold text-heading">Who can take part</h2>
-          <FormField label="Enrollment year" size="comfortable" hint="Years such as 2024, separated by commas. Empty means every year." error={err("enrollmentYears")}>
+          <h2 className="text-lg font-semibold text-heading">{t("who")}</h2>
+          <FormField label={t("year")} size="comfortable" hint={t("yearHint")} error={err("enrollmentYears")}>
             <TextInput {...register("enrollmentYears")} inputMode="numeric" placeholder="2024, 2025" />
           </FormField>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-[0.9375rem] font-semibold text-heading">Faculties</legend>
-            <p className="text-sm text-text-muted">None selected means every faculty.</p>
+            <legend className="text-[0.9375rem] font-semibold text-heading">{t("faculties")}</legend>
+            <p className="text-sm text-text-muted">{t("everyFaculty")}</p>
             <div className="flex flex-wrap gap-4">
               {faculties.map((f) => (
                 <label key={f.facultyId} className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
@@ -243,69 +249,69 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                 </label>
               ))}
             </div>
-            {err("facultyIds") ? <p className="text-sm text-danger">{err("facultyIds")}</p> : null}
+            {err("facultyIds") ? <p className="text-sm text-danger">{tm(err("facultyIds"))}</p> : null}
           </fieldset>
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
-          <h2 className="text-lg font-semibold text-heading">Registration and capacity</h2>
+          <h2 className="text-lg font-semibold text-heading">{t("registration")}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Registration opens (Vietnam time)" size="comfortable" error={err("registrationOpensAt")}>
+            <FormField label={t("opens")} size="comfortable" error={err("registrationOpensAt")}>
               <TextInput type="datetime-local" {...register("registrationOpensAt")} />
             </FormField>
-            <FormField label="Registration closes (Vietnam time)" size="comfortable" error={err("registrationClosesAt")}>
+            <FormField label={t("closes")} size="comfortable" error={err("registrationClosesAt")}>
               <TextInput type="datetime-local" {...register("registrationClosesAt")} />
             </FormField>
           </div>
           <p className="text-sm text-text-muted">
-            Cancellation deadline:{" "}
-            <strong className="text-heading">{activity ? vnDateTime(activity.activity.cancellationDeadline) : "calculated after you add a session"}</strong>. It is set by the system 72 hours before the first session and cannot be edited.
+            {t("deadline")}{" "}
+            <strong className="text-heading">{activity ? vnDateTime(activity.activity.cancellationDeadline, locale) : t("deadlinePending")}</strong>. {t("deadlineRule")}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Capacity" size="comfortable" hint={unlimited ? "Ignored while unlimited is selected." : "A positive whole number."} error={err("capacity")}>
+            <FormField label={t("capacity")} size="comfortable" hint={unlimited ? t("ignored") : t("positive")} error={err("capacity")}>
               <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
             </FormField>
             <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[0.9375rem] text-text">
               <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
-              Unlimited capacity
+              {t("unlimited")}
             </label>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
             <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
-            Enable a waiting list {sessionCount > 1 ? "(only available with one session)" : ""}
+            {t("waitlist")} {sessionCount > 1 ? t("waitlistOne") : ""}
           </label>
-          {err("waitlistEnabled") ? <p className="text-sm text-danger">{err("waitlistEnabled")}</p> : null}
+          {err("waitlistEnabled") ? <p className="text-sm text-danger">{tm(err("waitlistEnabled"))}</p> : null}
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-heading">Sessions</h2>
+            <h2 className="text-lg font-semibold text-heading">{t("sessions")}</h2>
             <Button type="button" variant="outline" size="sm" onClick={() => sessions.append({ ...EMPTY_SESSION })}>
-              Add a session
+              {t("addSession")}
             </Button>
           </div>
-          {err("sessions") ? <p className="text-sm text-danger">{err("sessions")}</p> : null}
-          {sessions.fields.length === 0 ? <p className="text-sm text-text-muted">No sessions yet. Add a session to set when and where the activity takes place.</p> : null}
+          {err("sessions") ? <p className="text-sm text-danger">{tm(err("sessions"))}</p> : null}
+          {sessions.fields.length === 0 ? <p className="text-sm text-text-muted">{t("noSessions")}</p> : null}
           {sessions.fields.map((field, i) => (
             <fieldset key={field.id} className="flex flex-col gap-3 rounded-xl border border-divider bg-surface-muted/30 p-4">
-              <legend className="px-1 text-sm font-semibold text-heading">Session {i + 1}</legend>
+              <legend className="px-1 text-sm font-semibold text-heading">{t("session", { number: String(i + 1) })}</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label="Starts (Vietnam time)" size="comfortable" error={sessionErr(i, "startsAt")}>
+                <FormField label={t("starts")} size="comfortable" error={sessionErr(i, "startsAt")}>
                   <TextInput type="datetime-local" {...register(`sessions.${i}.startsAt` as const)} />
                 </FormField>
-                <FormField label="Ends (Vietnam time)" size="comfortable" error={sessionErr(i, "endsAt")}>
+                <FormField label={t("ends")} size="comfortable" error={sessionErr(i, "endsAt")}>
                   <TextInput type="datetime-local" {...register(`sessions.${i}.endsAt` as const)} />
                 </FormField>
-                <FormField label="Access" size="comfortable" error={sessionErr(i, "accessMode")}>
-                  <Select {...register(`sessions.${i}.accessMode` as const)} options={(Object.keys(ACCESS_LABEL) as AccessMode[]).map((v) => ({ value: v, label: ACCESS_LABEL[v] }))} />
+                <FormField label={t("access")} size="comfortable" error={sessionErr(i, "accessMode")}>
+                  <Select {...register(`sessions.${i}.accessMode` as const)} options={(Object.keys(ACCESS_LABEL) as AccessMode[]).map((v) => ({ value: v, label: tm(ACCESS_LABEL[v]) }))} />
                 </FormField>
-                <FormField label="Session capacity" size="comfortable" hint="Optional." error={sessionErr(i, "capacity")}>
+                <FormField label={t("sessionCapacity")} size="comfortable" hint={t("optional")} error={sessionErr(i, "capacity")}>
                   <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
                 </FormField>
-                <FormField label="Location" size="comfortable" hint="Needed for offline and hybrid sessions." error={sessionErr(i, "location")}>
+                <FormField label={t("location")} size="comfortable" hint={t("locationHint")} error={sessionErr(i, "location")}>
                   <TextInput {...register(`sessions.${i}.location` as const)} />
                 </FormField>
-                <FormField label="Access link" size="comfortable" hint="Needed for online and hybrid sessions." error={sessionErr(i, "accessLink")}>
+                <FormField label={t("link")} size="comfortable" hint={t("linkHint")} error={sessionErr(i, "accessLink")}>
                   <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
                 </FormField>
               </div>
@@ -316,14 +322,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                   size="sm"
                   className="border-danger/30 text-danger hover:border-danger/50 hover:bg-danger-surface"
                   onClick={() => sessions.remove(i)}
-                  aria-label={`Remove session ${i + 1}`}
+                  aria-label={t("removeSessionName", { number: String(i + 1) })}
                 >
-                  Remove session
+                  {t("removeSession")}
                 </Button>
               </div>
             </fieldset>
           ))}
-          <FormField label="Minimum attended sessions" size="comfortable" hint="Between 1 and the number of sessions; needed for the training score." error={err("minAttendedSessions")}>
+          <FormField label={t("minimum")} size="comfortable" hint={t("minimumHint")} error={err("minAttendedSessions")}>
             <TextInput {...register("minAttendedSessions")} inputMode="numeric" className="max-w-40" />
           </FormField>
         </SurfaceCard>
@@ -333,24 +339,24 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
       {readOnly ? null : (
         <div className="flex flex-wrap gap-3 border-t border-divider pt-4">
           <Button type="submit" isLoading={pending} disabled={pending || drafting}>
-            {pending ? "Saving…" : editing ? "Save changes" : "Save draft"}
+            {pending ? t("saving") : editing ? t("saveChanges") : t("saveDraft")}
           </Button>
           <Button href="/manager/activities" variant="outline">
-            Cancel
+            {t("cancel")}
           </Button>
         </div>
       )}
 
       <ConfirmDialog
         open={ask !== null}
-        title="Reduce the capacity?"
-        confirmLabel="Reduce capacity"
+        title={t("reduceQuestion")}
+        confirmLabel={t("reduce")}
         onConfirm={() => ask && void save(ask.values, true)}
         onCancel={() => setAsk(null)}
       >
         {ask ? (
           <p>
-            {ask.confirmedCount} people are confirmed and the new capacity is lower. The {ask.excessCount} most recently registered will be moved off the confirmed list and told. This cannot be undone here.
+            {t("reduceBody", { confirmed: String(ask.confirmedCount), excess: String(ask.excessCount) })}
           </p>
         ) : null}
       </ConfirmDialog>

@@ -96,6 +96,8 @@ export type OperationName =
   | "listServices"
   | "manageServiceLinks"
   | "getProfile"
+  | "getCalendar"
+  | "exportCalendar"
   | "updateProfile"
   | "uploadAvatar"
   | "removeAvatar"

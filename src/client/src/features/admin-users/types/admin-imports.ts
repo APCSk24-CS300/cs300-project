@@ -1,20 +1,20 @@
+import { msg } from "@/i18n/message";
 /** Two-step CSV/XLSX import (UC-29, spec FR-009..FR-014): domain types of the screens. */
 
 export type ImportResource = "users" | "user-role" | "activity-categories" | "score-criteria";
 
 export const IMPORT_RESOURCE_LABEL: Record<ImportResource, string> = {
-  users: "Create accounts",
-  "user-role": "Change roles",
-  "activity-categories": "Activity categories",
-  "score-criteria": "Training-score criteria",
+  users: msg("imports.resource.users"),
+  "user-role": msg("imports.resource.userRole"),
+  "activity-categories": msg("imports.resource.categories"),
+  "score-criteria": msg("imports.resource.criteria"),
 };
 
 export const IMPORT_RESOURCE_HELP: Record<ImportResource, string> = {
-  users: "Columns: email, fullName, role (required); studentNumber and facultyId (required for students); phoneNumber.",
-  "user-role": "Columns: email, role. Each account has exactly one role, so list it once.",
-  "activity-categories": "Columns: name (required); description; isActive. An existing name updates that category.",
-  "score-criteria":
-    "Columns: code, name (required); description; and, to add a rule version, all of semesterId, activationAt, weight, minPoints, maxPoints, semesterCap. Rule versions are created as drafts.",
+  users: msg("imports.help.users"),
+  "user-role": msg("imports.help.userRole"),
+  "activity-categories": msg("imports.help.categories"),
+  "score-criteria": msg("imports.help.criteria"),
 };
 
 export interface ImportRowError {

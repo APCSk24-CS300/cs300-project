@@ -1,5 +1,6 @@
 import type { MockDb } from "@/mocks/db/types";
 import type { RichDoc } from "@/libs/rich-document";
+import type { VerificationDemo } from "@/mocks/db/function7-verification";
 
 /** Activity Management data of the mock (specs/007-activity-management): the manager's activities, registrations, memberships and notices. */
 
@@ -140,6 +141,7 @@ export function expectedScopeLevel(type: string): ScopeLevel {
 export interface MockManager {
   activities: MockActivity[];
   registrations: MockRegistration[];
+  verificationDemo?: VerificationDemo;
   /**
    * Memberships with their scope level (OrganizationMember, D-055). A membership without a level, or one that has ended, grants no scope.
    * The administrator's assign and end operations (UC-29) write here, so the manager's scope follows on the next request.

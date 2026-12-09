@@ -1,14 +1,23 @@
+import type { MessageKey } from "@/i18n/message";
 import { getRoleForPath, isRoleCode, type RoleCode } from "@/libs/roles";
 
 export type NavItemStatus = "available" | "coming-soon";
 
 export interface NavItem {
   id: string;
-  label: string;
+  /** Message key of the label (specs/009-i18n). */
+  label: MessageKey;
   href: string;
   status: NavItemStatus;
   /** Use case the destination traces to. */
   ucId: string;
+  /** Sub-items of a group; the group itself is not a destination. */
+  children?: NavItem[];
+}
+
+/** The destinations of a list: a group's sub-items stand in for the group. */
+export function flattenNav(items: NavItem[]): NavItem[] {
+  return items.flatMap((item) => (item.children ? flattenNav(item.children) : [item]));
 }
 
 /**
@@ -21,38 +30,53 @@ export interface NavItem {
  */
 export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   student: [
-    { id: "dashboard", label: "Dashboard", href: "/student/dashboard", status: "available", ucId: "UC-32" },
-    { id: "activities", label: "Activities", href: "/student/activities", status: "available", ucId: "UC-04" },
-    { id: "drs", label: "DRS Management", href: "/student/drs", status: "coming-soon", ucId: "UC-24" },
-    { id: "registrations", label: "My Registrations", href: "/student/registrations", status: "available", ucId: "UC-12" },
-    { id: "calendar", label: "Calendar", href: "/student/calendar", status: "coming-soon", ucId: "UC-15" },
-    { id: "assistant", label: "AI Student Assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
-    { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
-    { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
-    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
+    { id: "dashboard", label: "nav.dashboard", href: "/student/dashboard", status: "available", ucId: "UC-32" },
+    { id: "activities", label: "nav.activities", href: "/student/activities", status: "available", ucId: "UC-04" },
+    { id: "drs", label: "nav.drs", href: "/student/drs", status: "coming-soon", ucId: "UC-24" },
+    { id: "registrations", label: "nav.myRegistrations", href: "/student/registrations", status: "available", ucId: "UC-12" },
+    { id: "participation-history", label: "nav.participationHistory", href: "/student/participation-history", status: "available", ucId: "UC-23" },
+    { id: "requests", label: "nav.myRequests", href: "/student/requests", status: "available", ucId: "UC-27" },
+    { id: "notifications", label: "nav.notifications", href: "/notifications", status: "available", ucId: "UC-17" },
+    { id: "calendar", label: "nav.calendar", href: "/student/calendar", status: "available", ucId: "UC-15" },
+    { id: "assistant", label: "nav.assistant", href: "/student/assistant", status: "available", ucId: "UC-06" },
+    { id: "services", label: "nav.universityLinks", href: "/services", status: "available", ucId: "UC-07" },
+    { id: "profile", label: "nav.profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "nav.settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   manager: [
-    { id: "dashboard", label: "Dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
-    { id: "activities", label: "Activity Management", href: "/manager/activities", status: "available", ucId: "UC-18" },
-    { id: "registrations", label: "Registration Management", href: "/manager/registrations", status: "available", ucId: "UC-14" },
-    { id: "attendance", label: "Attendance and Results", href: "/manager/attendance", status: "coming-soon", ucId: "UC-21" },
-    { id: "appeals", label: "Appeals", href: "/manager/appeals", status: "coming-soon", ucId: "UC-28" },
-    { id: "reports", label: "Activity Reports", href: "/manager/reports", status: "available", ucId: "UC-20" },
-    { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
-    { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
-    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
+    { id: "dashboard", label: "nav.dashboard", href: "/manager/dashboard", status: "available", ucId: "UC-32" },
+    {
+      id: "activities",
+      label: "nav.activities",
+      href: "/manager/activities",
+      status: "available",
+      ucId: "UC-18",
+      children: [
+        { id: "activity-discovery", label: "nav.activityDiscovery", href: "/manager/activity-discovery", status: "available", ucId: "UC-04" },
+        { id: "activity-management", label: "nav.activityManagement", href: "/manager/activities", status: "available", ucId: "UC-18" },
+        { id: "activity-reports", label: "nav.activityReports", href: "/manager/reports", status: "available", ucId: "UC-20" },
+      ],
+    },
+    { id: "registrations", label: "nav.registrationManagement", href: "/manager/registrations", status: "available", ucId: "UC-14" },
+    { id: "notifications", label: "nav.notifications", href: "/notifications", status: "available", ucId: "UC-17" },
+    { id: "attendance", label: "nav.attendance", href: "/manager/attendance-result", status: "available", ucId: "UC-21" },
+    { id: "appeals", label: "nav.appeals", href: "/manager/appeals", status: "available", ucId: "UC-28" },
+    { id: "services", label: "nav.universityLinks", href: "/services", status: "available", ucId: "UC-07" },
+    { id: "profile", label: "nav.profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "nav.settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
   administrator: [
-    { id: "dashboard", label: "Dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
-    { id: "users", label: "User Management", href: "/admin/users", status: "available", ucId: "UC-29" },
-    { id: "organizations", label: "Organization Managers", href: "/admin/organizations", status: "available", ucId: "UC-29" },
-    { id: "categories", label: "Activity Categories", href: "/admin/categories", status: "coming-soon", ucId: "UC-30" },
-    { id: "configuration", label: "System Configuration", href: "/admin/configuration", status: "available", ucId: "UC-30" },
-    { id: "reports", label: "Reports and Analytics", href: "/admin/reports", status: "available", ucId: "UC-31" },
-    { id: "audit", label: "Audit Logs", href: "/admin/audit-logs", status: "available", ucId: "UC-29" },
-    { id: "services", label: "University Links", href: "/services", status: "available", ucId: "UC-07" },
-    { id: "profile", label: "Profile", href: "/profile", status: "available", ucId: "UC-03" },
-    { id: "settings", label: "Settings", href: "/settings", status: "available", ucId: "UC-03" },
+    { id: "dashboard", label: "nav.dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
+    { id: "users", label: "nav.userManagement", href: "/admin/users", status: "available", ucId: "UC-29" },
+    { id: "request-assignment", label: "nav.requestAssignment", href: "/admin/request-assignments", status: "available", ucId: "UC-33" },
+    { id: "organizations", label: "nav.organizationManagers", href: "/admin/organizations", status: "available", ucId: "UC-29" },
+    { id: "categories", label: "nav.activityCategories", href: "/admin/categories", status: "coming-soon", ucId: "UC-30" },
+    { id: "configuration", label: "nav.configuration", href: "/admin/configuration", status: "available", ucId: "UC-30" },
+    { id: "reports", label: "nav.reports", href: "/admin/reports", status: "available", ucId: "UC-31" },
+    { id: "audit", label: "nav.auditLogs", href: "/admin/audit-logs", status: "available", ucId: "UC-29" },
+    { id: "services", label: "nav.universityLinks", href: "/services", status: "available", ucId: "UC-07" },
+    { id: "profile", label: "nav.profile", href: "/profile", status: "available", ucId: "UC-03" },
+    { id: "settings", label: "nav.settings", href: "/settings", status: "available", ucId: "UC-03" },
   ],
 };
 
@@ -61,6 +85,21 @@ export function getDashboardPath(role?: RoleCode | null): string {
     return "/login";
   }
   return NAVIGATION[role].find((item) => item.id === "dashboard")?.href ?? "/login";
+}
+
+export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
+  const items = NAVIGATION[role];
+  if (mockMode && role === "student" && permissions.includes("score.read_own")) {
+    return items.map(item => item.ucId === "UC-24" ? {
+      ...item, label: "nav.myTrainingScores", href: "/student/training-scores", status: "available",
+    } : item);
+  }
+  if (role !== "manager" || !permissions.includes("score.submit")) return items;
+  const insertAt = items.findIndex(item => item.ucId === "UC-21") + 1;
+  return [...items.slice(0, insertAt), {
+    id: "non-activity-training-scores", label: "nav.nonActivityTrainingScores",
+    href: "/manager/non-activity-training-scores", status: "available", ucId: "UC-22",
+  }, ...items.slice(insertAt)];
 }
 
 export function isSafeRedirectPath(value: unknown): value is string {

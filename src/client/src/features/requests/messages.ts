@@ -1,0 +1,56 @@
+import type { RequestStatus } from "./requests-api";
+
+export const requestMessages = {
+  vi: {
+    title: "Đề nghị công nhận hoạt động", requests: "Yêu cầu của tôi", new: "Tạo yêu cầu",
+    introduction: "Mô tả một nội dung cần công nhận từ hoạt động bên ngoài trường. Bạn có thể gửi đề nghị quanh năm.",
+    subject: "Tên hoạt động bên ngoài", category: "Danh mục", selectCategory: "Chọn danh mục",
+    description: "Nội dung đề nghị công nhận", descriptionHint: "Nêu một nội dung cần công nhận và vai trò của bạn trong hoạt động.",
+    rule: "Quy định đề xuất (không bắt buộc)", noRule: "Không đề xuất quy định", term: "Học kỳ ghi nhận",
+    file: "Minh chứng", fileHint: "Đính kèm ít nhất một tệp PDF, JPG hoặc PNG. Tối đa 10 MB mỗi tệp.",
+    remove: "Bỏ tệp", review: "Kiểm tra đề nghị", confirm: "Xác nhận gửi", back: "Quay lại chỉnh sửa",
+    cancel: "Hủy bản nháp", editing: "Đang tải dữ liệu yêu cầu…", uploading: "Đang tải minh chứng…", submitting: "Đang gửi…",
+    saved: "Đã lưu đề nghị", receipt: "Xem đề nghị đã lưu", newAnother: "Tạo đề nghị khác",
+    matches: "Đề nghị có thể liên quan", matchHint: "Các đề nghị cùng danh mục có thể được đối chiếu khi xét duyệt. Bạn vẫn có thể gửi đề nghị này.",
+    required: "Vui lòng điền mục này.", invalid: "Kiểm tra nội dung đã nhập.", noFile: "Chọn ít nhất một tệp minh chứng.",
+    invalidFile: "Chọn tệp PDF, JPG hoặc PNG hợp lệ, không quá 10 MB.", staleFile: "Minh chứng đã hết hạn. Hãy tải lại tệp.",
+    unavailable: "Chưa có dữ liệu cần thiết. Hãy thử lại.", noCategories: "Chưa có danh mục công nhận khả dụng.",
+    error: "Không thể hoàn tất thao tác.", denied: "Bạn không có quyền truy cập yêu cầu này.",
+    contextChanged: "Thông tin học kỳ hoặc danh mục đã thay đổi. Hãy kiểm tra và xác nhận lại.",
+    uncertain: "Chưa xác nhận được kết quả. Hãy gửi lại cùng đề nghị để nhận kết quả đã lưu.",
+    retry: "Thử lại", empty: "Bạn chưa có yêu cầu nào.", date: "Ngày gửi", status: "Trạng thái",
+    details: "Chi tiết đề nghị", history: "Lịch sử nội dung", download: "Tải xuống", preview: "Xem trước",
+    unavailableFile: "Tệp hiện không khả dụng.", legacy: "Hồ sơ cũ", legacyLimited: "Hồ sơ này chỉ có thông tin lịch sử.",
+    more: "Xem thêm", previous: "Trang trước", submittedFiles: "Tệp đã đính kèm", language: "Ngôn ngữ",
+  },
+  en: {
+    title: "Request activity recognition", requests: "My requests", new: "New request",
+    introduction: "Describe one entitlement from an activity outside the university. You can file a recognition request at any time of year.",
+    subject: "External activity title", category: "Category", selectCategory: "Choose a category",
+    description: "What should be recognized?", descriptionHint: "Describe one entitlement and your role in the activity.",
+    rule: "Suggested rule (optional)", noRule: "No rule suggestion", term: "Submission semester",
+    file: "Evidence", fileHint: "Attach at least one PDF, JPG or PNG file. Each file can be up to 10 MB.",
+    remove: "Remove file", review: "Review request", confirm: "Confirm submission", back: "Back to edit",
+    cancel: "Discard draft", editing: "Loading request information…", uploading: "Uploading evidence…", submitting: "Submitting…",
+    saved: "Request saved", receipt: "View saved request", newAnother: "Start another request",
+    matches: "Potentially related requests", matchHint: "Requests in the same category may be compared during review. You can still file this request.",
+    required: "Fill in this field.", invalid: "Check the information you entered.", noFile: "Choose at least one evidence file.",
+    invalidFile: "Choose a valid PDF, JPG or PNG file up to 10 MB.", staleFile: "The staged evidence expired. Upload it again.",
+    unavailable: "Required information is unavailable. Try again.", noCategories: "No recognition categories are available.",
+    error: "The operation could not be completed.", denied: "You do not have access to this request.",
+    contextChanged: "The semester or category information changed. Review it and confirm again.",
+    uncertain: "The result could not be confirmed. Retry the same submission to recover the saved result.",
+    retry: "Try again", empty: "You have no requests yet.", date: "Submitted", status: "Status",
+    details: "Request details", history: "Revision history", download: "Download", preview: "Preview",
+    unavailableFile: "This file is unavailable.", legacy: "Legacy record", legacyLimited: "This record contains historical information only.",
+    more: "More requests", previous: "Previous page", submittedFiles: "Attached files", language: "Language",
+  },
+} as const;
+
+export type RequestsLocale = keyof typeof requestMessages;
+export const requestStatus: Record<RequestsLocale, Record<RequestStatus, string>> = {
+  vi: { pending_assignment: "Chờ phân công", pending_review: "Chờ xem xét", under_review: "Đang xem xét",
+    additional_information_required: "Cần bổ sung thông tin", approved: "Đã chấp thuận", rejected: "Đã từ chối", withdrawn: "Đã rút" },
+  en: { pending_assignment: "Pending assignment", pending_review: "Pending review", under_review: "Under review",
+    additional_information_required: "Additional information required", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn" },
+};

@@ -1,11 +1,9 @@
+import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
+import type { GuideEntry } from "@/features/landing/config/guides";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { Badge } from "@/components/ui/Badge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import {
-  HELP_CONTENT,
-  type GuideEntry,
-} from "@/features/landing/config/guides";
 import { cn } from "@/libs/cn";
 
 type GuideCardProps = {
@@ -13,6 +11,7 @@ type GuideCardProps = {
 };
 
 export function GuideCard({ guide }: GuideCardProps) {
+  const { help } = useLandingContent();
   const content = (
     <>
       <div className="min-w-0">
@@ -20,7 +19,7 @@ export function GuideCard({ guide }: GuideCardProps) {
         <p className="mt-1 text-sm text-text-muted">{guide.subtitle}</p>
         {!guide.available ? (
           <Badge tone="neutral" className="mt-2 text-[0.6875rem]">
-            {HELP_CONTENT.unavailableLabel}
+            {help.unavailableLabel}
           </Badge>
         ) : null}
       </div>

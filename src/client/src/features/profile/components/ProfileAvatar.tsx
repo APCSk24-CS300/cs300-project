@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useTranslations } from "next-intl";
 import { api } from "@/libs/api-client";
 import { cn } from "@/libs/cn";
 
@@ -41,6 +42,7 @@ type ProfileAvatarProps = {
  * and when the file cannot be read.
  */
 export function ProfileAvatar({ avatarUrl, name, size = "md", showRetry = false, className }: ProfileAvatarProps) {
+  const t = useTranslations("profile.avatar");
   const fileName = avatarFileName(avatarUrl);
   const resource = useAsyncResource(
     () => api.blob(`/profile/avatar/files/${encodeURIComponent(fileName ?? "")}`),
@@ -67,7 +69,7 @@ export function ProfileAvatar({ avatarUrl, name, size = "md", showRetry = false,
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={objectUrl}
-        alt={`${name}'s profile picture`}
+        alt={t("alt", { name })}
         onError={() => setFailedLoad(objectUrl)}
         className={cn(box, "border border-divider object-cover")}
       />
@@ -78,7 +80,7 @@ export function ProfileAvatar({ avatarUrl, name, size = "md", showRetry = false,
     <span className="inline-flex flex-col items-center gap-2">
       <span
         role="img"
-        aria-label="No profile picture"
+        aria-label={t("none")}
         aria-busy={fileName !== null && resource.status === "loading" ? true : undefined}
         className={cn(box, "bg-primary/10 font-bold text-primary")}
       >
@@ -86,7 +88,7 @@ export function ProfileAvatar({ avatarUrl, name, size = "md", showRetry = false,
       </span>
       {failed && showRetry ? (
         <span role="alert" className="flex flex-col items-center gap-1 text-center text-sm text-text-muted">
-          Picture could not be loaded.
+          {t("loadFailed")}
           <button
             type="button"
             onClick={() => {
@@ -95,7 +97,7 @@ export function ProfileAvatar({ avatarUrl, name, size = "md", showRetry = false,
             }}
             className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring"
           >
-            Retry picture
+            {t("retry")}
           </button>
         </span>
       ) : null}

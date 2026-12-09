@@ -1,5 +1,8 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Alert } from "@/components/ui/Alert";
@@ -24,7 +27,6 @@ import { adminUsersService } from "@/features/admin-users/services/admin-users.s
 import type { AccountDetails } from "@/features/admin-users/types/admin-users";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
-const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_LABEL[code] }));
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -44,11 +46,12 @@ interface SectionProps {
 }
 
 function EditDetailsSection({ account, onSaved, onConflict }: SectionProps) {
+  const t = useTranslations("adminUsers.details");
   const [fullName, setFullName] = useState(account.fullName);
   const [phone, setPhone] = useState(account.phoneNumber ?? "");
   const reason = useReason();
   const change = useChange(onConflict);
-  const nameError = !fullName.trim() ? "Enter the full name" : undefined;
+  const nameError = !fullName.trim() ? t("enterName") : undefined;
   const unchanged = fullName.trim() === account.fullName && phone.trim() === (account.phoneNumber ?? "");
 
   async function submit(event: FormEvent) {
@@ -60,27 +63,27 @@ function EditDetailsSection({ account, onSaved, onConflict }: SectionProps) {
     );
     if (saved) {
       reason.reset();
-      onSaved(saved, "Details saved.");
+      onSaved(saved, msg("adminUsers.details.saved"));
     }
   }
 
   return (
     <SurfaceCard className="p-6">
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label="Edit details">
-        <h2 className="text-lg font-semibold text-heading">Edit details</h2>
-        <FormField label="Full name" size="comfortable" required error={nameError}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={t("editTitle")}>
+        <h2 className="text-lg font-semibold text-heading">{t("editTitle")}</h2>
+        <FormField label={t("fullName")} size="comfortable" required error={nameError}>
           <TextInput value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </FormField>
-        <FormField label="Phone number" size="comfortable">
+        <FormField label={t("phone")} size="comfortable">
           <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
         </FormField>
-        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+        <FormField label={t("reason")} size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div>
           <Button type="submit" isLoading={change.pending} disabled={unchanged}>
-            Save details
+            {t("save")}
           </Button>
         </div>
       </form>
@@ -89,6 +92,8 @@ function EditDetailsSection({ account, onSaved, onConflict }: SectionProps) {
 }
 
 function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
+  const t = useTranslations("adminUsers.details");
+  const tRoot = useTranslations();
   const [role, setRole] = useState<RoleCode | "">(account.role ?? "");
   // The reviewed set of the new role; choosing another role starts again from its default.
   const [selection, setSelection] = useState<{ role: RoleCode; ids: string[] } | null>(null);
@@ -111,17 +116,17 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
     const saved = await change.run(() => adminUsersService.changeRole(account.id, role, reason.reason, account.version, permissionIds));
     if (saved) {
       reason.reset();
-      onSaved(saved, `Role changed to ${ROLE_LABEL[saved.role ?? role]}. It applies on their next request.`);
+      onSaved(saved, msg("adminUsers.details.roleChanged", { role: msg(ROLE_LABEL[saved.role ?? role]) }));
     }
   }
 
   return (
     <SurfaceCard className="p-6">
-      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label="Change role">
-        <h2 className="text-lg font-semibold text-heading">Change role</h2>
-        <p className="text-sm text-text-muted">An account has exactly one role. Use a separate account for each role.</p>
-        <FormField label="Role" size="comfortable" required>
-          <Select options={ROLE_OPTIONS} value={role} onChange={(e) => setRole(e.target.value as RoleCode)} />
+      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label={t("changeRole")}>
+        <h2 className="text-lg font-semibold text-heading">{t("changeRole")}</h2>
+        <p className="text-sm text-text-muted">{t("oneRole")}</p>
+        <FormField label={t("role")} size="comfortable" required>
+          <Select options={ROLE_CODES.map((code) => ({ value: code, label: tRoot(ROLE_LABEL[code]) }))} value={role} onChange={(e) => setRole(e.target.value as RoleCode)} />
         </FormField>
         {!unchanged ? (
           <RoleSetReview
@@ -132,19 +137,18 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
             disabled={change.pending}
           />
         ) : null}
-        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+        <FormField label={t("reason")} size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div>
           <Button type="submit" isLoading={change.pending} disabled={unchanged || permissionIds === null}>
-            Review role change
+            {t("reviewRole")}
           </Button>
         </div>
       </form>
-      <ConfirmDialog open={confirming} title="Change this account's role?" confirmLabel="Change role" onConfirm={confirm} onCancel={() => setConfirming(false)}>
-        {account.fullName} will change from {account.role ? ROLE_LABEL[account.role] : "no role"} to {role ? ROLE_LABEL[role] : ""} with
-        {" "}{permissionIds?.length ?? 0} selected permissions. This replaces their permissions on their next request.
+      <ConfirmDialog open={confirming} title={t("roleQuestion")} confirmLabel={t("changeRole")} onConfirm={confirm} onCancel={() => setConfirming(false)}>
+        {t("roleBody", { name: account.fullName, from: account.role ? tRoot(ROLE_LABEL[account.role]) : t("noRole"), to: role ? tRoot(ROLE_LABEL[role]) : "", count: String(permissionIds?.length ?? 0) })}
       </ConfirmDialog>
     </SurfaceCard>
   );
@@ -152,6 +156,7 @@ function ChangeRoleSection({ account, onSaved, onConflict }: SectionProps) {
 
 /** Recovery after a lost import confirmation: a new temporary password, shown once. */
 function ReissueSection({ account, onConflict }: Pick<SectionProps, "account" | "onConflict">) {
+  const t = useTranslations("adminUsers.details");
   const [confirming, setConfirming] = useState(false);
   const [issued, setIssued] = useState<string | null>(null);
   const reason = useReason();
@@ -175,36 +180,37 @@ function ReissueSection({ account, onConflict }: Pick<SectionProps, "account" | 
 
   return (
     <SurfaceCard className="p-6">
-      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label="Issue a new temporary password">
-        <h2 className="text-lg font-semibold text-heading">Issue a new temporary password</h2>
+      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label={t("reissueTitle")}>
+        <h2 className="text-lg font-semibold text-heading">{t("reissueTitle")}</h2>
         <p className="text-sm text-text-muted">
-          Use this when the password was lost. The account must change it at its next sign-in. It is shown only once.
+          {t("reissueHelp")}
         </p>
-        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+        <FormField label={t("reason")} size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         {issued ? (
           <div className="flex flex-col gap-2">
-            <Alert variant="success">New temporary password issued. It is not shown again.</Alert>
-            <CopyField label="Temporary password" value={issued} />
+            <Alert variant="success">{t("issued")}</Alert>
+            <CopyField label={t("temporaryPassword")} value={issued} />
           </div>
         ) : null}
         <div>
           <Button type="submit" variant="outline" isLoading={change.pending} disabled={account.status !== "active"}>
-            Review: issue password
+            {t("reviewIssue")}
           </Button>
-          {account.status !== "active" ? <p className="mt-2 text-sm text-text-muted">Enable the account first.</p> : null}
+          {account.status !== "active" ? <p className="mt-2 text-sm text-text-muted">{t("enableFirst")}</p> : null}
         </div>
       </form>
-      <ConfirmDialog open={confirming} title="Issue a new temporary password?" confirmLabel="Issue password" onConfirm={confirm} onCancel={() => setConfirming(false)}>
-        The current password of {account.fullName} stops working.
+      <ConfirmDialog open={confirming} title={t("issueQuestion")} confirmLabel={t("issueConfirm")} onConfirm={confirm} onCancel={() => setConfirming(false)}>
+        {t("issueBody", { name: account.fullName })}
       </ConfirmDialog>
     </SurfaceCard>
   );
 }
 
 function StatusSection({ account, onSaved, onConflict }: SectionProps) {
+  const t = useTranslations("adminUsers.details");
   const [confirming, setConfirming] = useState(false);
   const reason = useReason();
   const change = useChange(onConflict);
@@ -223,31 +229,32 @@ function StatusSection({ account, onSaved, onConflict }: SectionProps) {
     const saved = await change.run(() => adminUsersService.changeStatus(account.id, next, reason.reason, account.version));
     if (saved) {
       reason.reset();
-      onSaved(saved, disabling ? "Account disabled. Their next request is refused." : "Account enabled.");
+      onSaved(saved, disabling ? msg("adminUsers.details.disabled") : msg("adminUsers.details.enabled"));
     }
   }
 
   return (
     <SurfaceCard className="p-6">
-      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label={disabling ? "Disable account" : "Enable account"}>
-        <h2 className="text-lg font-semibold text-heading">{disabling ? "Disable account" : "Enable account"}</h2>
+      <form onSubmit={review} noValidate className="flex flex-col gap-4" aria-label={disabling ? t("disableTitle") : t("enableTitle")}>
+        <h2 className="text-lg font-semibold text-heading">{disabling ? t("disableTitle") : t("enableTitle")}</h2>
         <p className="text-sm text-text-muted">
-          {disabling ? "A disabled account cannot sign in and its next request is refused. Nothing is deleted." : "The account can sign in again."}
+          {disabling ? t("disableHelp") : t("enableHelp")}
         </p>
-        <FormField label="Reason for the change" size="comfortable" required error={reason.error}>
+        <FormField label={t("reason")} size="comfortable" required error={reason.error}>
           <TextInput value={reason.reason} onChange={(e) => reason.setReason(e.target.value)} onBlur={() => reason.setTouched(true)} />
         </FormField>
         <ChangeErrors change={change} />
         <div>
           <Button type="submit" variant={disabling ? "danger" : "primary"} isLoading={change.pending}>
-            {disabling ? "Review: disable account" : "Review: enable account"}
+            {disabling ? t("reviewDisable") : t("reviewEnable")}
           </Button>
         </div>
       </form>
       <ConfirmDialog
         open={confirming}
-        title={disabling ? "Disable this account?" : "Enable this account?"}
-        confirmLabel={disabling ? "Disable" : "Enable"}
+        title={disabling ? t("disableQuestion") : t("enableQuestion")}
+        confirmLabel={disabling ? t("disable") : t("enable")}
+        confirmVariant={disabling ? "danger" : "primary"}
         onConfirm={confirm}
         onCancel={() => setConfirming(false)}
       >
@@ -259,6 +266,9 @@ function StatusSection({ account, onSaved, onConflict }: SectionProps) {
 
 /** UC-29 steps 2-8 for one account: details, edit, change role, enable or disable. */
 export function AccountDetailsView({ userId }: { userId: string }) {
+  const tm = useMessage();
+  const t = useTranslations("adminUsers.details");
+  const tRoot = useTranslations();
   const resource = useAccount(userId);
   const [saved, setSaved] = useState<{ account: AccountDetails; message: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -269,7 +279,7 @@ export function AccountDetailsView({ userId }: { userId: string }) {
     const notFound = isApiError(resource.error) && resource.error.code === "NOT_FOUND";
     return (
       <ErrorState
-        title={notFound ? "This account does not exist" : "The account could not be loaded"}
+        title={notFound ? t("notFound") : t("loadFailed")}
         description={toUserMessage(resource.error, "load")}
         onRetry={notFound ? undefined : resource.retry}
       />
@@ -292,19 +302,19 @@ export function AccountDetailsView({ userId }: { userId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {saved || notice ? <Alert variant="success">{saved?.message ?? notice}</Alert> : null}
+      {saved || notice ? <Alert variant="success">{tm(saved?.message ?? notice)}</Alert> : null}
       <SurfaceCard className="p-6">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold text-heading">{account.fullName}</h2>
           <StatusBadge status={account.status} />
         </div>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Detail label="Email">{account.email}</Detail>
-          <Detail label="Role">{account.role ? ROLE_LABEL[account.role] : "No valid role"}</Detail>
-          <Detail label="Student number">{account.studentNumber ?? "—"}</Detail>
-          <Detail label="Faculty">{account.faculty?.name ?? "—"}</Detail>
-          <Detail label="Phone number">{account.phoneNumber ?? "—"}</Detail>
-          <Detail label="Created">{dateFormat.format(account.createdAt)}</Detail>
+          <Detail label={t("email")}>{account.email}</Detail>
+          <Detail label={t("role")}>{account.role ? tRoot(ROLE_LABEL[account.role]) : t("noValidRole")}</Detail>
+          <Detail label={t("studentNumber")}>{account.studentNumber ?? "—"}</Detail>
+          <Detail label={t("faculty")}>{account.faculty?.name ?? "—"}</Detail>
+          <Detail label={t("phone")}>{account.phoneNumber ?? "—"}</Detail>
+          <Detail label={t("created")}>{dateFormat.format(account.createdAt)}</Detail>
         </dl>
       </SurfaceCard>
       <AccountPermissionsSection

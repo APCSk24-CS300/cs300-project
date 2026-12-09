@@ -1,50 +1,39 @@
+import en from "@/messages/en.json";
+import type { Messages } from "@/i18n/messages";
+
 /**
- * Text of the About page. Team names and roles come from docs/management/team-contract.md;
- * student numbers and phone numbers in that file are deliberately not published.
+ * Structure of the About page; the words are in the `about` catalogue. Team names and roles come from
+ * docs/management/team-contract.md; student numbers and phone numbers in that file are deliberately not published.
  */
-export const ABOUT_CONTENT = {
-  title: "About myHCMUS",
-  lead: "A web platform for extracurricular activities and training scores at the University of Science, VNU-HCM.",
-  purpose: {
-    heading: "What it is for",
-    text: "myHCMUS brings activities, registrations and university links together, so students can find what to join and staff spend less time on paperwork.",
-    audiences: [
-      { id: "student", title: "Students", text: "Discover activities, register for them and follow their own participation." },
-      { id: "manager", title: "Managers", text: "Publish activities, handle registrations, record results and read reports." },
-      { id: "administrator", title: "Administrators", text: "Manage accounts, permissions, configuration and the audit trail." },
-    ],
-  },
-  features: {
-    heading: "Key features",
-    items: [
-      { id: "activities", title: "Activities", text: "Browse and manage extracurricular activities, with announcements and attachments." },
-      { id: "registration", title: "Registration", text: "Students register online and managers review the requests." },
-      { id: "scores", title: "Training scores", text: "Criteria and reporting exist for staff; the student training score screen is planned." },
-      { id: "services", title: "University services", text: "One page of links to the university's online services." },
-      { id: "assistant", title: "AI Student Assistant", text: "Ask about activities and get suggestions." },
-      { id: "administration", title: "Administration", text: "Accounts, roles, organization managers, settings, reports and audit logs." },
-    ],
-  },
-  team: {
-    heading: "The team",
-    text: "Group 1, course CS300 Introduction to Software Engineering, University of Science, VNU-HCM.",
-    members: [
-      { name: "Trần Tôn Minh Kỳ", role: "Project Manager" },
-      { name: "Quách Thiên Lạc", role: "Database Developer" },
-      { name: "Nguyễn Khang Thịnh", role: "UI/UX Manager" },
-      { name: "Phạm Vân Trang", role: "Tester" },
-      { name: "Phan Minh Khôi", role: "Backend Developer" },
-      { name: "Nguyễn Văn Tĩnh", role: "UI/UX Designer" },
-    ],
-  },
-  build: {
-    heading: "How we build it",
-    items: [
-      { id: "client", title: "Next.js", text: "The web interface." },
-      { id: "server", title: "Express", text: "The server and its programming interface." },
-      { id: "database", title: "PostgreSQL", text: "The database." },
-      { id: "speckit", title: "Spec Kit workflow", text: "Each feature is specified, planned and broken into tasks before it is built." },
-      { id: "contract", title: "Contract-first API", text: "The interface contract changes first, then the server, then the client." },
-    ],
-  },
-} as const;
+const AUDIENCES = ["student", "manager", "administrator"] as const;
+const FEATURES = ["activities", "registration", "scores", "services", "assistant", "administration"] as const;
+const MEMBERS = [
+  { name: "Trần Tôn Minh Kỳ", role: "projectManager" },
+  { name: "Quách Thiên Lạc", role: "databaseDeveloper" },
+  { name: "Nguyễn Khang Thịnh", role: "uiUxManager" },
+  { name: "Phạm Vân Trang", role: "tester" },
+  { name: "Phan Minh Khôi", role: "backendDeveloper" },
+  { name: "Nguyễn Văn Tĩnh", role: "uiUxDesigner" },
+] as const;
+const PRODUCTS = { client: "Next.js", server: "Express", database: "PostgreSQL" } as const;
+const BUILD = ["client", "server", "database", "speckit", "contract"] as const;
+
+export function buildAboutContent(about: Messages["about"]) {
+  const { purpose, features, team, build } = about;
+  return {
+    title: about.title,
+    lead: about.lead,
+    purpose: { heading: purpose.heading, text: purpose.text, audiences: AUDIENCES.map((id) => ({ id, ...purpose.audiences[id] })) },
+    features: { heading: features.heading, items: FEATURES.map((id) => ({ id, ...features.items[id] })) },
+    team: { heading: team.heading, text: team.text, members: MEMBERS.map(({ name, role }) => ({ name, role: team.roles[role] })) },
+    build: {
+      heading: build.heading,
+      items: BUILD.map((id) =>
+        id === "speckit" || id === "contract" ? { id, ...build.items[id] } : { id, title: PRODUCTS[id], ...build.items[id] },
+      ),
+    },
+  };
+}
+
+/** English wording, for tests and other code outside rendering. */
+export const ABOUT_CONTENT = buildAboutContent(en.about);

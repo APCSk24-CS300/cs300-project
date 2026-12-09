@@ -18,10 +18,12 @@
  * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
+ * - calendar | calendar/export                           UC-15 / UC-16 (008)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
  * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 010)
+ * - notifications[/unread-count|/preferences] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([
   "auth/login",
@@ -43,9 +45,20 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "notifications",
+  "notifications/unread-count",
+  "notifications/preferences",
+  "calendar",
+  "calendar/export",
   "manager/organizations",
   "manager/faculties",
   "manager/categories",
+  "manager/attendance-result/activities",
+  "training-scores/me/policy-summary",
+  "training-scores/me/policy-contributions",
+  "manager/training-score-evidence/options",
+  "manager/training-score-evidence/records",
+  "manager/training-score-evidence/previews",
   "manager/semesters",
   "manager/training-sections",
   "manager/training-sections/suggestions",
@@ -84,6 +97,33 @@ const REGISTRATION_SHAPES = [
 ];
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
+const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
+
+export function isRequestApiPath(path: string) {
+  return /^(requests|manager\/(appeals|appeal-windows)|admin\/request-assignments)(\/|$)/.test(path);
+}
+
+export function requestForwardMethods(path: string): readonly string[] {
+  if (path === "requests") return ["GET", "POST"];
+  if (path === "requests/filing-options") return ["GET"];
+  if (path === "requests/evidence-uploads") return ["POST"];
+  if (path === "manager/appeals" || path === "manager/appeal-windows") return ["GET"];
+  if (/^manager\/appeal-windows\/[A-Za-z0-9_-]{1,64}\/[1-9][0-9]{0,9}$/.test(path)) return ["GET","PUT"];
+  const staff = /^(manager\/appeals|admin\/request-assignments)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (staff && REQUEST_ID.test(staff[2])) {
+    if (staff[1] === "admin/request-assignments") return staff[3] ? [] : ["GET","PUT"];
+    if (staff[3] === "review-context") return ["GET"];
+    if (staff[3] === "open" || staff[3] === "actions") return ["POST"];
+    return [];
+  }
+  const [area, requestId, resource, evidenceId, ...extra] = path.split("/");
+  if (area !== "requests" || !REQUEST_ID.test(requestId ?? "")) return [];
+  if (evidenceId === undefined && ["revisions","replies","withdrawal"].includes(resource ?? "")) return ["POST"];
+  return resource === undefined || (resource === "evidence" && REQUEST_EVIDENCE_ID.test(evidenceId ?? "") && !extra.length)
+    ? ["GET"] : [];
+}
+
 function matchesShape(segments: string[], shape: string[]): boolean {
   return segments.length === shape.length && shape.every((part, i) => (part === "*" ? ID_SEGMENT.test(segments[i]!) : segments[i] === part));
 }
@@ -93,7 +133,38 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments.some((s) => s === "" || s === "." || s === ".." || s.toLowerCase().includes("%2e%2e"))) {
     return false;
   }
+  if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(segments[3] ?? "")) return false;
+    if (segments.length === 4 || (segments.length === 5 && ["history", "proposal", "versions", "export"].includes(segments[4]!))) return true;
+    if (segments[4] === "versions") return segments.length === 6 && /^[1-9][0-9]{0,9}$/.test(segments[5] ?? "");
+    return segments[4] === "sessions" && /^[1-9][0-9]{0,18}$/.test(segments[5] ?? "") &&
+      (segments.length === 6 || (segments.length === 7 && ["previews", "delete-list"].includes(segments[6]!)));
+  }
+  if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
+  if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {
+    return isActivityIdSegment(segments[2]!) && (segments.length === 4 ||
+      (segments.length === 5 && segments[4] === "verify") ||
+      (segments.length === 6 && segments[4] === "verifications" && ID_SEGMENT.test(segments[5]!)));
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-export") {
+    return segments.length === 4 && isActivityIdSegment(segments[2]!);
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "sessions" && segments[5] === "attendance") {
+    return isActivityIdSegment(segments[2]!) && /^[1-9][0-9]{0,18}$/.test(segments[4]!) &&
+      (segments.length === 6 || (segments.length === 7 && segments[6] === "previews"));
+  }
+  if (segments[0] === "notifications" && NUMERIC_ID.test(segments[1] ?? "")) {
+    return (segments.length === 3 && ["read", "target"].includes(segments[2]!))
+      || (segments.length === 4 && segments[2] === "delivery" && segments[3] === "retry");
+  }
   if (segments.length === 2 && segments[0] === "activities") return isActivityIdSegment(segments[1]!);
   if (segments.length === 4 && segments[0] === "activities" && segments[2] === "attachments") return isActivityIdSegment(segments[1]!) && NUMERIC_ID.test(segments[3]!);
   if ((segments.length === 4 || segments.length === 5) && segments[0] === "admin" && segments[1] === "organizations" && segments[3] === "members") {

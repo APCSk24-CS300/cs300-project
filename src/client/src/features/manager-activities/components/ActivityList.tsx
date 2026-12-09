@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { useTranslations, useLocale } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,8 +24,12 @@ import { STATUS_LABEL, type ActivityStatus, type ManagerActivitySummary } from "
 
 const STATUS_OPTIONS = (Object.keys(STATUS_LABEL) as ActivityStatus[]).map((value) => ({ value, label: STATUS_LABEL[value] }));
 
+
 /** Manage Activities (UC-18 steps 1 and 7): the activities of the manager's organizations, with loading, empty, error and forbidden states. */
 export function ActivityList() {
+  const locale = useLocale();
+  const t = useTranslations("managerActivities.list");
+  const tm = useMessage();
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<ActivityStatus | "">("");
@@ -38,18 +44,18 @@ export function ActivityList() {
   const columns: Column<ManagerActivitySummary>[] = [
     {
       key: "title",
-      header: "Activity",
+      header: t("activity"),
       cell: (a) => (
         <Link href={`/manager/activities/${encodeURIComponent(a.activityId)}`} className="font-semibold text-primary hover:underline">
           {a.title}
         </Link>
       ),
     },
-    { key: "organization", header: "Organization", cell: (a) => a.organizationName },
-    { key: "status", header: "Status", className: "whitespace-nowrap", cell: (a) => <StatusBadge status={a.status} /> },
-    { key: "starts", header: "First session", className: "whitespace-nowrap tabular-nums text-text-muted", cell: (a) => vnDateTime(a.startsAt) },
-    { key: "seats", header: "Confirmed / capacity", className: "text-right whitespace-nowrap tabular-nums", cell: (a) => seats(a.confirmedCount, a.capacity) },
-    { key: "access", header: "Your access", className: "whitespace-nowrap text-text-muted", cell: (a) => (a.canManage ? "You manage this" : "View only") },
+    { key: "organization", header: t("organization"), cell: (a) => a.organizationName },
+    { key: "status", header: t("status"), className: "whitespace-nowrap", cell: (a) => <StatusBadge status={a.status} /> },
+    { key: "starts", header: t("firstSession"), className: "whitespace-nowrap tabular-nums text-text-muted", cell: (a) => vnDateTime(a.startsAt, locale) },
+    { key: "seats", header: t("seats"), className: "text-right whitespace-nowrap tabular-nums", cell: (a) => tm(seats(a.confirmedCount, a.capacity)) },
+    { key: "access", header: t("access"), className: "whitespace-nowrap text-text-muted", cell: (a) => (a.canManage ? t("manage") : t("viewOnly")) },
   ];
 
   const filtered = status !== "" || search !== "" || manageable || createdByMe;
@@ -70,14 +76,14 @@ export function ActivityList() {
   const data = list.data;
 
   return (
-    <section aria-label="Activities" className="flex flex-col gap-4">
+    <section aria-label={t("label")} className="flex flex-col gap-4">
       <ScopeSummary />
       <FilterBar className="sm:items-end">
         {/* One column: the tick boxes get their own line, so they never squeeze the search and status fields. */}
         <div className="flex w-full flex-col gap-3">
           <form
             role="search"
-            aria-label="Filter activities"
+            aria-label={t("filter")}
             className="flex w-full flex-col gap-4 sm:flex-row sm:items-end"
             onSubmit={(e) => {
               e.preventDefault();
@@ -86,34 +92,34 @@ export function ActivityList() {
             }}
           >
             <div className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr]">
-              <FormField label="Search by title" size="comfortable" hideRequirementBadge>
-                <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search activities…" maxLength={100} />
+              <FormField label={t("searchTitle")} size="comfortable" hideRequirementBadge>
+                <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t("searchPlaceholder")} maxLength={100} />
               </FormField>
-              <FormField label="Status" size="comfortable" hideRequirementBadge>
+              <FormField label={t("status")} size="comfortable" hideRequirementBadge>
                 <Select
                   value={status}
                   onChange={(e) => {
                     setPage(1);
                     setStatus(e.target.value as ActivityStatus | "");
                   }}
-                  options={STATUS_OPTIONS}
-                  placeholder="All statuses"
+                  options={STATUS_OPTIONS.map((o) => ({ ...o, label: tm(o.label) }))}
+                  placeholder={t("allStatuses")}
                 />
               </FormField>
             </div>
             <Button type="submit" variant="outline" size="sm" className="shrink-0 self-start sm:self-end">
-              Search
+              {t("search")}
             </Button>
           </form>
           <fieldset className="flex w-full flex-wrap gap-x-6">
-            <legend className="sr-only">Show only</legend>
-            {tickBox("Only activities I can manage", manageable, setManageable)}
-            {tickBox("Only activities I created", createdByMe, setCreatedByMe)}
+            <legend className="sr-only">{t("showOnly")}</legend>
+            {tickBox(t("onlyManage"), manageable, setManageable)}
+            {tickBox(t("onlyMine"), createdByMe, setCreatedByMe)}
           </fieldset>
         </div>
       </FilterBar>
       <DataTable
-        caption="Activities"
+        caption={t("label")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(a) => a.activityId}
@@ -121,15 +127,15 @@ export function ActivityList() {
         loading={list.status === "loading"}
         error={
           list.status === "error" ? (
-            <ErrorState className="min-h-0 border-0" title="The activities could not be loaded" description={toUserMessage(list.error, "load")} onRetry={list.retry} />
+            <ErrorState className="min-h-0 border-0" title={t("loadFailed")} description={toUserMessage(list.error, "load")} onRetry={list.retry} />
           ) : undefined
         }
         empty={
           <EmptyState
             className="min-h-0 border-0"
-            title={filtered ? "No activities match" : "No activities yet"}
-            description={filtered ? "Change the filters to see more." : "Create the first activity for your organization."}
-            action={filtered ? undefined : <Button href="/manager/activities/new">Create activity</Button>}
+            title={filtered ? t("noMatch") : t("none")}
+            description={filtered ? t("changeFilters") : t("createFirst")}
+            action={filtered ? undefined : <Button href="/manager/activities/new">{t("create")}</Button>}
           />
         }
       />

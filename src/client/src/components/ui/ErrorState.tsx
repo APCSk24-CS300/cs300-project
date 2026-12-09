@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { cn } from "@/libs/cn";
 import { Button } from "@/components/ui/Button";
 
@@ -10,12 +12,14 @@ type ErrorStateProps = {
 };
 
 export function ErrorState({
-  title = "Something went wrong",
+  title,
   description,
   onRetry,
-  retryLabel = "Try again",
+  retryLabel,
   className,
 }: ErrorStateProps) {
+  const t = useTranslations();
+  const tm = useMessage();
   return (
     <div
       className={cn(
@@ -29,15 +33,15 @@ export function ErrorState({
       >
         !
       </span>
-      <p className="text-lg font-semibold text-text">{title}</p>
+      <p className="text-lg font-semibold text-text">{tm(title) ?? t("ui.somethingWrong")}</p>
       {description ? (
         <p className="mt-2 max-w-md text-sm leading-6 text-text-muted">
-          {description}
+          {tm(description)}
         </p>
       ) : null}
       {onRetry ? (
         <Button className="mt-6" onClick={onRetry}>
-          {retryLabel}
+          {retryLabel ?? t("common.retry")}
         </Button>
       ) : null}
     </div>

@@ -4,7 +4,52 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.3.0). Proposals in this file are **not** proof that an operation exists. Do not call a proposed operation from production code until it is accepted and present in the tracked contract.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.12.0). Published planned operations require implementation before callers enable them.
+
+## 1.12.0 - Function 10 Requests contract
+
+Adds 18 planned Requests operations for UC-25, UC-26, UC-27, UC-28 and UC-33. They cover Student filing, private multipart evidence staging and protected binary retrieval, owner lifecycle and exact retry, assigned Manager review, scoped faculty appeal windows and separately authorized Administrator routing. Existing decimal Appeal IDs and namespaced managed IDs use the same request paths. The existing bearer scheme, error envelope and shared 403, 404 and 409 responses are reused. The 162 operations on the shared baseline retain their wire contracts.
+
+Unresolved authority and source dependencies return scoped errors or explicit unavailable context. Recognition, internal base-award Appeal approval, shared UC-22 changes and unified scoring reads remain gated on their owners and integrated evidence. This revision defines the wire contract. Server operations must be implemented before real client wiring.
+
+## 1.11.0 - Function 7 policy scoring rebaseline
+
+Adds planned policy evidence options, records and reviewed manual/CSV/XLSX operations for UC-22 and UC-21 Additional Awards, plus owned semester summary and contribution drill-down for UC-24. Existing `criterionId` operations, attendance, official participation, PDF and history retain their wire contracts. Owner and managed activation gates remain open.
+
+## 1.10.0 - Function 7 and dev contract integration
+
+Combines upstream 1.9.0 with the revised UC-21 Attendance & Result API and existing UC-22/23/24 contracts. Preserves conditional proposal and confirmation requests, the latest-only PDF response, account permission operations, calendar, AI and notification operations. Owner-gated official writes and planned score workflows retain their release gates.
+
+## 1.8.1 - UC-21 Increment B1
+
+Clarifies revised `COMPLETION_UNAVAILABLE` and preserves legacy `COMPLETION_ANCHOR_UNAVAILABLE`. Defines whole-activity proposal ETags and 428/412/409 ordering before future implementation. Manual attendance drafts accept repeated identifiers for review and deduplication. B1 enables attendance list operations and retires deprecated attendance writers with scoped contract errors. Official participation confirmation remains planned.
+
+## 1.8.0 - UC-21 Attendance and Result Management
+
+Publishes the planned `/manager/attendance-result` namespace for the Completed queue, session list drafts, participation proposals and immutable official versions, history and latest-version PDF. CSV and XLSX use a student-number-only template. The 1.7 attendance and review operations remain documented with their existing schemas and are deprecated. Coordinate legacy writer shutdown when enabling the revised writers, remove the old application calls and keep any temporary legacy reads owner-scoped. UC-22/23/24 wire shapes stay compatible. No route enablement or migration is part of Phase A.
+
+## 1.7.0 - Function 7 Increment 1
+
+Added UC-21 roster, revisioned manual and CSV/XLSX previews, confirmation receipts, and read-only eligibility review. The additive contract includes scoped access, unavailable evidence, scoring blockers, explicit row selection and 409/412/428 review preconditions. UC-21 verification and PDF, UC-22 non-activity scoring, and UC-23/24 student reads have typed planned contracts. The Recognition and Appeal boundary remains with Requests.
+
+## 1.7.0 - Function 7 Increment 2
+
+Activated the published UC-23 history list, owned detail, and student semester reference operations. Request and response schemas retain their 1.7.0 shapes.
+
+## API-GAP-UC17 — Notification inbox and delivery management
+
+| Field | Value |
+|---|---|
+| Feature | Notification Management |
+| Use case | UC-17 |
+| Status | accepted — applied in OpenAPI 1.7.0 |
+| Operations | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/{notificationId}/read`, `POST /notifications/{notificationId}/delivery/retry` |
+| Authorization | Every operation is owner-scoped to the bearer subject; Student and Manager inboxes exclude other recipients |
+| Delivery semantics | Email is best-effort. Notification creation and in-app visibility remain independent of external email retries |
+
+### Convergence Addendum — Authorized target resolution and delivery audit
+
+OpenAPI 1.8.0 adds `GET /notifications/{notificationId}/target` for owner-only safe target resolution and `NotificationDelivery.lastAttemptAt` for delivery auditability. Notification routes authorize active Students and Activity Managers from the server-side role store; Administrators are excluded. Unavailable targets return `available: false` and `href: null` without target details.
 
 ## API-GAP-001 — Read active activity categories for interests
 
@@ -284,6 +329,29 @@ Added during implementation: **ACT-06b** `GET /manager/categories` and `GET /man
 - **Text alignment (refinement of 2026-12-02, D-096; still 1.6.0 because it is not pushed)**: `RichNode.attrs` gains `textAlign` (`left`, `center`, `right`, `justify`) for `paragraph` and `heading` outside lists. Stored documents stay valid.
 - **Image alignment (refinement of 2026-12-02, D-097; still 1.6.0 because it is not pushed)**: an `image` node may carry `attrs.textAlign` of `left`, `center` or `right`. Stored documents stay valid.
 
+## Version 1.7.0 — student Calendar Management (UC-15/UC-16)
+
+| | |
+|---|---|
+| Feature | Calendar Management (`src/specs/008-calendar-management`) |
+| Version | 1.6.0 to 1.7.0 |
+| Status | `accepted`, applied in 1.7.0 |
+
+- Adds Student-only `GET /calendar` and `GET /calendar/export`. Both derive ownership from the authenticated subject; neither accepts a student identifier.
+- `GET /calendar` returns `{ success, data: CalendarView }`, with `timezone` and `CalendarEntry[]`. Entries cover Confirmed and Waitlisted registrations plus currently followed activities with available schedules; cancelled and unavailable entries are excluded. Conflict flags apply only to overlapping Confirmed entries.
+- `GET /calendar/export` returns `text/calendar; charset=utf-8` with attachment filename `myHCMUS-calendar.ics`, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. It exports only Confirmed sessions/windows, serializes `DTSTART`/`DTEND` as UTC instants ending in `Z`, and returns a valid empty calendar when there are no eligible events.
+- Both operations document 401, 403 and 503 responses. Export generation failures return JSON `ErrorResponse`, never partial file bytes.
+
+## Version 1.8.0 — Calendar owner query rejection
+
+| | |
+|---|---|
+| Feature | Calendar Management (`src/specs/008-calendar-management`) |
+| Version | 1.7.0 to 1.8.0 |
+| Status | `accepted`, applied in 1.8.0 |
+
+- Both `GET /calendar` and `GET /calendar/export` reject supplied `studentId` or `userId` query parameters with `400 VALIDATION_FAILED`. Ownership remains derived solely from the authenticated identity.
+
 ## API-GAP-AI-01 — AI Student Assistant implementation notes
 
 | Field | Value |
@@ -360,12 +428,30 @@ Breaking for clients that relied on `PUT /admin/roles/{roleId}/permissions` chan
 
 `GET /manager/activities` gains two optional boolean query parameters: `manageable` (only rows whose `canManage` is true) and `createdByMe` (only activities the caller created). Both narrow the caller's scope and never widen it. Any value other than `true` or `false` is `400`. No response body changes.
 
-## Version 1.10.0: training policy sections and AI section suggestions (spec 010)
+## Version 1.10.0: paged Activity Discovery
 
 | Field | Value |
 |---|---|
 | Version | 1.9.0 to 1.10.0 |
 | Status | `accepted`, applied in 1.10.0 |
+
+`GET /activities` gains optional `page` (default 1) and `limit` (default 12, at most 50) and returns `data.pagination { page, limit, hasMore }`. The server reads `limit + 1` rows to set `hasMore`, so no COUNT query runs. A non-integer or out-of-range value is `400`. A request with neither parameter now returns the first 12 activities, not all of them, so a client that needs more must ask for the next page.
+
+## Version 1.11.0: notification preferences
+
+| Field | Value |
+|---|---|
+| Version | 1.10.0 to 1.11.0 |
+| Status | `accepted`, applied in 1.11.0 |
+
+New `GET` and `PATCH /notifications/preferences` (student and manager). The object is `{ matrix, markReadOnOpen }`; `matrix` has one `{ inApp, email, push }` entry per notification type (`registration_result`, `activity_reminder`, `activity_change`, `activity_availability`, `activity_new`, `announcement`). A user with no saved row gets the defaults. `PATCH` is partial; a locked cell (`inApp` of `registration_result`, `activity_change`, `announcement`) set to false is `400 LOCKED_PREFERENCE`. The server skips creating a notification whose `inApp` is false and skips queueing the email delivery whose `email` is false. `push` is stored only. Types with no row here (requests, participation verification) are always delivered. New table `NotificationPreference` in migration `010`.
+
+## Version 1.12.0: training policy sections and AI section suggestions (spec 010)
+
+| Field | Value |
+|---|---|
+| Version | 1.11.0 to 1.12.0 |
+| Status | `accepted`, applied in 1.12.0 |
 | Spec | `src/specs/010-rag-section-suggestions/` |
 
 1. `GET /manager/training-sections` (`activity.manage`): the 29 sections of the current training policy with a title and summary, for the section picker of the activity form.

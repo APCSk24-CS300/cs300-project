@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon } from "@/components/icons/NavIcons";
 import { LinkPending } from "@/components/ui/progress/LinkPending";
@@ -12,7 +13,8 @@ type PageHeaderProps = {
 };
 
 /** The one page-title pattern used by every protected screen. */
-export function PageHeader({ title, description, actions, backHref, backLabel = "Back" }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, backHref, backLabel }: PageHeaderProps) {
+  const t = useTranslations("common");
   return (
     <div className="mb-6 flex flex-col gap-3">
       {backHref ? (
@@ -22,7 +24,7 @@ export function PageHeader({ title, description, actions, backHref, backLabel = 
             className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-primary"
           >
             <ArrowLeftIcon className="size-4" />
-            <span>{backLabel}</span>
+            <span>{backLabel ?? t("back")}</span>
             <LinkPending />
           </Link>
         </div>
@@ -35,13 +37,6 @@ export function PageHeader({ title, description, actions, backHref, backLabel = 
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
       </div>
-      {description ? (
-        <div className="-mt-1.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[15px] leading-relaxed text-text-muted">{description}</p>
-          {/* Negative margin: a tall button stays centred on the line without pushing the description down. */}
-          {actions ? <div className="flex flex-wrap items-center gap-3 sm:-my-2">{actions}</div> : null}
-        </div>
-      ) : null}
     </div>
   );
 }

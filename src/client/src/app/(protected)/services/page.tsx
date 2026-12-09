@@ -1,7 +1,10 @@
-import { HUB_CONTENT } from "@/features/services";
+import { getTranslations } from "next-intl/server";
 import { UniversityLinks } from "@/features/services/components/UniversityLinks";
 
-export const metadata = { title: `${HUB_CONTENT.title} | myHCMUS` };
+export async function generateMetadata() {
+  const t = await getTranslations("services.hub");
+  return { title: `${t("title")} | myHCMUS` };
+}
 
 type Props = { searchParams: Promise<{ manage?: string | string[] }> };
 

@@ -3,11 +3,24 @@ import { createApp } from './app.ts';
 import config from './config/config.ts';
 import { closeAiPool } from './connections/aiDb.ts';
 import { runPolicyIndex } from './ai/knowledge/runIndex.ts';
+import DbConnection from './connections/db.ts';
+import { ExternalEmailClient } from './clients/EmailClient.ts';
+import { NotificationRepository } from './repositories/NotificationRepository.ts';
+import { NotificationService } from './services/NotificationService.ts';
+import { startNotificationDeliveryWorker } from './jobs/notificationDeliveryWorker.ts';
+import { NotificationPreferenceRepository } from './repositories/NotificationPreferenceRepository.ts';
+import { startNotificationReminderJob } from './jobs/notificationReminders.ts';
 
 // this will be added when i make the database
 // import DbConnection from './connections/DbConnection.ts';
 
 const app = createApp();
+const stopNotificationDeliveryWorker = startNotificationDeliveryWorker(
+	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(), new NotificationPreferenceRepository(DbConnection.pool))
+);
+const stopNotificationReminderJob = startNotificationReminderJob(
+	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(), new NotificationPreferenceRepository(DbConnection.pool))
+);
 
 
 // port magic
@@ -20,6 +33,8 @@ const server = app.listen(config.server.port, () => {
 
 // graceful shutdown
 async function shutdown() {
+	stopNotificationDeliveryWorker();
+	stopNotificationReminderJob();
 	server.close(async (err) => {
 		if (err) {
 			console.log(`Graceful shutdown failed. The server is fucked`);

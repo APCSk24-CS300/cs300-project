@@ -196,6 +196,10 @@ class PgRegistrationTx implements RegistrationTx {
 			[this.activityId, input.userId, input.status, input.at]);
 		const id = rows[0]!.id;
 		await this.linkSessions(id, input.sessionIds);
+		if (input.status === 'confirmed') {
+			await this.notify(input.userId, 'registration_confirmed',
+				'Your activity registration is confirmed.');
+		}
 		return (await this.registration(id))!;
 	}
 
@@ -230,8 +234,16 @@ class PgRegistrationTx implements RegistrationTx {
 
 	async notify(userId: string, type: string, message: string): Promise<void> {
 		const { rows } = await this.client.query<{ notification_id: string }>(
-			`INSERT INTO "Notification" (recipient_user_id, activity_id, type, message)
-			 VALUES ($1, $2, $3, $4) RETURNING notification_id::text`, [userId, this.activityId, type, message]);
+			`INSERT INTO "Notification"
+			 (recipient_user_id, activity_id, event_key, target_type, target_id, type, message)
+			 VALUES ($1, $2, $3, $4, $2, $5, $6)
+			 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+			 RETURNING notification_id::text`,
+			[userId, this.activityId, `${type}:${this.activityId}:${userId}`,
+				type === 'waitlist_promoted' || type === 'registration.promoted' ? 'waiting_list'
+				: type.includes('registration') ? 'registration' : 'activity',
+				type, message]);
+		if (!rows[0]) return;
 		await this.client.query(
 			`INSERT INTO "NotificationDelivery" (notification_id, channel) VALUES ($1::bigint, 'email')`, [rows[0]!.notification_id]);
 	}
@@ -274,9 +286,13 @@ export class RegistrationRepository implements RegistrationStore {
 		return loadActivities(this.pool, 'WHERE a.status = ANY($1::text[])', [statuses]);
 	}
 
+	/** An active OFFICE membership (D-055) manages every activity, like the office rule of Activity Management. */
+	private static readonly OFFICE = `EXISTS (SELECT 1 FROM "OrganizationMember" om WHERE om.user_id = $1 AND om.scope_level = 'office'
+		AND om.starts_at <= CURRENT_TIMESTAMP AND (om.ends_at IS NULL OR om.ends_at > CURRENT_TIMESTAMP))`;
+
 	listManagedActivities(managerId: string): Promise<ActivityRecord[]> {
 		return loadActivities(this.pool,
-			'WHERE EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1)', [managerId]);
+			`WHERE (EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $1) OR ${RegistrationRepository.OFFICE})`, [managerId]);
 	}
 
 	async findActivity(activityId: string): Promise<ActivityRecord | null> {
@@ -289,7 +305,7 @@ export class RegistrationRepository implements RegistrationStore {
 
 	async isManager(managerId: string, activityId: string): Promise<boolean> {
 		const { rows } = await this.pool.query(
-			'SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2', [managerId, activityId]);
+			`SELECT 1 WHERE EXISTS (SELECT 1 FROM "ActivityManage" WHERE user_id = $1 AND activity_id = $2) OR ${RegistrationRepository.OFFICE}`, [managerId, activityId]);
 		return rows.length > 0;
 	}
 

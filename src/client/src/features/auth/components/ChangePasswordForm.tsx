@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +20,7 @@ import {
   type ChangePasswordValues,
   type ChangePasswordVariant,
 } from "@/features/auth/schema/change-password.schema";
-import { PASSWORD_HINT } from "@/libs/validation/password";
+import { PASSWORD_MIN_LENGTH } from "@/libs/validation/password";
 
 type ChangePasswordFormProps = {
   /**
@@ -37,9 +40,12 @@ const EMPTY: ChangePasswordValues = { currentPassword: "", newPassword: "", conf
  * password is kept so it can be corrected.
  */
 export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: ChangePasswordFormProps) {
+  const t = useTranslations("auth.changePassword");
+  const tValidation = useTranslations("validation");
   const router = useRouter();
   const { changePassword, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const tm = useMessage();
   const [done, setDone] = useState(false);
   const alertRef = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
@@ -68,7 +74,7 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
       router.replace(redirectTo && isPathAllowedForRole(redirectTo, user.role) ? redirectTo : getDashboardPath(user.role));
     } catch (err) {
       if (isApiError(err) && err.code === "CURRENT_PASSWORD_INCORRECT") {
-        form.setError("currentPassword", { message: "Current password is incorrect" });
+        form.setError("currentPassword", { message: msg("auth.changePassword.currentIncorrect") });
       } else if (isApiError(err) && err.fieldErrors.newPassword) {
         form.setError("newPassword", { message: err.fieldErrors.newPassword });
       }
@@ -80,7 +86,7 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
   const body = (
       <form
         noValidate
-        aria-label={profile ? "Change password" : undefined}
+        aria-label={profile ? t("formLabel") : undefined}
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           // Double-submit guard (FR-048).
@@ -104,29 +110,29 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
               </svg>
             }
           >
-            For your security, set a new password before continuing.
+            {t("notice")}
           </Alert>
         )}
         <FormField
-          label={profile ? "Current password" : "Current (temporary) password"}
+          label={profile ? t("currentLabel") : t("temporaryLabel")}
           size="auth"
           required
           error={errors.currentPassword?.message}
         >
           <PasswordInput variant="auth" autoComplete="current-password" {...form.register("currentPassword")} />
         </FormField>
-        <FormField label="New password" size="auth" required hint={PASSWORD_HINT} error={errors.newPassword?.message}>
+        <FormField label={t("newLabel")} size="auth" required hint={tValidation("passwordHint", { count: PASSWORD_MIN_LENGTH })} error={errors.newPassword?.message}>
           <PasswordInput variant="auth" autoComplete="new-password" {...form.register("newPassword")} />
         </FormField>
-        <FormField label="Confirm new password" size="auth" required error={errors.confirmPassword?.message}>
+        <FormField label={t("confirmLabel")} size="auth" required error={errors.confirmPassword?.message}>
           <PasswordInput variant="auth" autoComplete="new-password" {...form.register("confirmPassword")} />
         </FormField>
         {error ? (
           <Alert ref={alertRef} variant="error">
-            {error}
+            {tm(error)}
           </Alert>
         ) : null}
-        {done ? <Alert variant="success">Password changed successfully.</Alert> : null}
+        {done ? <Alert variant="success">{t("done")}</Alert> : null}
         <div
           className={
             profile
@@ -136,11 +142,11 @@ export function ChangePasswordForm({ variant = "first-sign-in", redirectTo }: Ch
         >
           {profile ? null : (
             <Button variant="ghost" onClick={() => void logout()} disabled={isSubmitting} className="w-full sm:w-auto">
-              Log out
+              {t("logOut")}
             </Button>
           )}
           <Button type="submit" isLoading={isSubmitting} className={profile ? undefined : "w-full rounded-xl sm:w-auto"}>
-            {profile ? "Change password" : "Set a new password"}
+            {profile ? t("formLabel") : t("submitFirst")}
           </Button>
         </div>
       </form>

@@ -152,17 +152,21 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 	 * recursion joins on the pair (organization, root), so a cycle in the parent links stops instead of looping.
 	 */
 	async scopeFor(userId: string): Promise<ManagerScope> {
-		const { rows: members } = await this.pool.query<{ organization_id: string, scope_level: string }>(
+		return ManagerActivityRepository.readScope(this.pool, userId);
+	}
+
+	static async readScope(db: Queryable, userId: string): Promise<ManagerScope> {
+		const { rows: members } = await db.query<{ organization_id: string, scope_level: string }>(
 			`SELECT organization_id::text AS organization_id, scope_level FROM "OrganizationMember"
 			 WHERE user_id = $1 AND scope_level IS NOT NULL AND starts_at <= CURRENT_TIMESTAMP AND (ends_at IS NULL OR ends_at > CURRENT_TIMESTAMP)`, [userId]);
 		if (members.length === 0) return { organizationIds: [], office: false };
 		if (members.some(m => m.scope_level === 'office')) {
-			const all = await this.pool.query<{ id: string }>('SELECT organization_id::text AS id FROM "Organization" ORDER BY organization_id');
+			const all = await db.query<{ id: string }>('SELECT organization_id::text AS id FROM "Organization" ORDER BY organization_id');
 			return { organizationIds: all.rows.map(r => r.id), office: true };
 		}
 		const roots = members.map(m => Number(m.organization_id));
 		const wide = members.filter(m => m.scope_level === 'faculty').map(m => Number(m.organization_id));
-		const { rows } = await this.pool.query<{ id: string }>(
+		const { rows } = await db.query<{ id: string }>(
 			`WITH RECURSIVE tree(organization_id, root) AS (
 				SELECT o.organization_id, o.organization_id FROM "Organization" o WHERE o.organization_id = ANY($1::bigint[])
 				UNION
@@ -408,12 +412,16 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!before) return { kind: 'not_found' };
 			if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
 			if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
-			await client.query('UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1', [activityId, to]);
+			const transition = await client.query<{ transitioned_at: string }>(
+				`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
+				 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
+				[activityId, to]);
 			const after = (await this.load(client, activityId, actorUserId))!;
 			const origin = await originForActivity(client, actorUserId, activityId);
 			await writeAudit(client, {
 				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin }
+				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,
+					...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
 			});
 			return { kind: 'ok', activity: after, previous: before.status };
 		});
@@ -431,9 +439,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (people.length === 0) return 0;
 		await withTransaction(this.pool, async client => {
 			const created = await client.query<{ notification_id: string }>(
-				`INSERT INTO "Notification" (recipient_user_id, activity_id, announcement_id, type, message)
-				 SELECT u, $2, $3, $4, $5 FROM unnest($1::text[]) AS u
-				 ON CONFLICT DO NOTHING RETURNING notification_id::text AS notification_id`,
+				`INSERT INTO "Notification"
+				 (recipient_user_id, activity_id, announcement_id, event_key, target_type, target_id, type, message)
+				 SELECT u, $2, $3,
+				        $4 || ':' || $2 || COALESCE(':' || ($3::bigint)::text, '') || ':' || u,
+				        CASE WHEN $4='activity_announcement' THEN 'announcement' ELSE 'activity' END,
+				        $2, $4, $5
+				 FROM unnest($1::text[]) AS u
+				 ON CONFLICT (recipient_user_id, event_key) WHERE event_key IS NOT NULL DO NOTHING
+				 RETURNING notification_id::text AS notification_id`,
 				[people, input.activityId, input.announcementId ? Number(input.announcementId) : null, input.type, input.message]);
 			if (created.rows.length > 0) {
 				await client.query(

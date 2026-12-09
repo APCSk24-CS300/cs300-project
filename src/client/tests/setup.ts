@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { resetMockDb } from "@/mocks/db/store";
 import { TOKEN_STORAGE_KEY } from "@/libs/token-store";
+import { LOCALE_COOKIE } from "@/i18n/config";
 import { SESSION_HINT_COOKIE } from "@/libs/session-hint";
 import {
   getMockPathname,
@@ -74,11 +75,23 @@ beforeEach(() => {
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   window.sessionStorage.clear();
   document.cookie = `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0`;
+  document.cookie = `${LOCALE_COOKIE}=; Path=/; Max-Age=0`;
   resetMockNavigation();
 });
 
 afterEach(() => {
   cleanup();
+});
+
+// Every render gets the interface texts, in English unless a test sets the cookie (specs/009-i18n).
+vi.mock("@testing-library/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@testing-library/react")>();
+  const { withIntl } = await import("./intl");
+  return {
+    ...actual,
+    render: (...[ui, options]: Parameters<typeof actual.render>) => actual.render(ui, withIntl(options)),
+    renderHook: (...[callback, options]: Parameters<typeof actual.renderHook>) => actual.renderHook(callback, withIntl(options)),
+  };
 });
 
 vi.mock("next/navigation", () => ({

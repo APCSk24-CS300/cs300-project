@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/message";
 import { z } from "zod";
 import { isBlankDoc, type RichDoc } from "@/libs/rich-document";
 import type { ManagerActivity, ManagerActivityInput, ManagerActivityPatch } from "@/features/manager-activities/types/manager-activities";
@@ -133,16 +134,16 @@ export function toCreateInput(v: ActivityFormValues): ManagerActivityInput {
  */
 export const activityFormSchema = z
   .object({
-    title: z.string().trim().min(1, "Enter a title"),
-    organizationId: z.string().min(1, "Choose the organization"),
-    enrollmentYears: z.string().refine((s) => s.split(",").map((y) => y.trim()).filter(Boolean).every((y) => /^\d{4}$/.test(y)), "Use four-digit years such as 2024, separated by commas"),
+    title: z.string().trim().min(1, msg("validation.enterTitle")),
+    organizationId: z.string().min(1, msg("validation.chooseOrganization")),
+    enrollmentYears: z.string().refine((s) => s.split(",").map((y) => y.trim()).filter(Boolean).every((y) => /^\d{4}$/.test(y)), msg("validation.enrollmentYears")),
     capacity: z.string(),
     unlimited: z.boolean(),
-    minAttendedSessions: z.string().refine((s) => s.trim() === "" || /^\d+$/.test(s.trim()), "Enter a whole number"),
+    minAttendedSessions: z.string().refine((s) => s.trim() === "" || /^\d+$/.test(s.trim()), msg("validation.wholeNumber")),
   })
   .passthrough()
   .superRefine((v, ctx) => {
-    if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: "Enter a whole number, or choose unlimited" });
+    if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: msg("validation.wholeNumberOrUnlimited") });
     const section = v as unknown as Pick<ActivityFormValues, "trainingSectionKey" | "trainingSectionReason">;
     if (section.trainingSectionKey) {
       const reason = (section.trainingSectionReason ?? "").trim();

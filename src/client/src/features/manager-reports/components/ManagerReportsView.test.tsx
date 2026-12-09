@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ManagerReportsView, periodErrors } from "@/features/manager-reports/components/ManagerReportsView";
+import { english } from "../../../../tests/english";
 import { setToken } from "@/libs/token-store";
 import { ensureManager } from "@/mocks/db/manager-activities";
 import { setMockFailures, updateDb } from "@/mocks/db/store";
@@ -20,11 +21,14 @@ async function showDepartment(from = "2026-12-01", to = "2026-12-31") {
 
 afterEach(() => vi.restoreAllMocks());
 
+/** The English text of each message reference periodErrors returns. */
+const said = (errors: ReturnType<typeof periodErrors>) => Object.fromEntries(Object.entries(errors).map(([field, text]) => [field, english(text)]));
+
 describe("periodErrors", () => {
   it("needs both days, in order, within 366 days", () => {
-    expect(periodErrors("", "")).toEqual({ from: "Enter the first day", to: "Enter the last day" });
-    expect(periodErrors("2026-12-31", "2026-12-01").to).toBe("The last day must not be before the first day");
-    expect(periodErrors("2025-01-01", "2026-12-31").to).toBe("Choose a period of at most 366 days");
+    expect(said(periodErrors("", ""))).toEqual({ from: "Enter the first day", to: "Enter the last day" });
+    expect(said(periodErrors("2026-12-31", "2026-12-01")).to).toBe("The last day must not be before the first day");
+    expect(said(periodErrors("2025-01-01", "2026-12-31")).to).toBe("Choose a period of at most 366 days");
     expect(periodErrors("2026-01-01", "2027-01-02")).toEqual({});
   });
 });

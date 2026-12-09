@@ -1,15 +1,18 @@
+import { useTranslations } from "next-intl";
 import { ROLE_LABEL } from "@/libs/roles";
 import type { DashboardUser } from "@/features/dashboard/types";
 
 /** Compact identity & academic context strip so the dashboard prioritizes role workflows. */
 export function AccountDetailsCard({ user }: { user: DashboardUser }) {
+  const t = useTranslations("dashboard.account");
+  const tRoot = useTranslations();
   const rows: [string, string][] = [
-    ["Email", user.email],
-    ["Role", ROLE_LABEL[user.role]],
+    [t("email"), user.email],
+    [t("role"), tRoot(ROLE_LABEL[user.role])],
   ];
   if (user.role === "student") {
-    rows.push(["Student number", user.studentNumber ?? "—"]);
-    rows.push(["Faculty", user.faculty?.name ?? "—"]);
+    rows.push([t("studentNumber"), user.studentNumber ?? "—"]);
+    rows.push([t("faculty"), user.faculty?.name ?? "—"]);
   }
 
   const initials = user.fullName
@@ -33,9 +36,9 @@ export function AccountDetailsCard({ user }: { user: DashboardUser }) {
         </span>
         <div>
           <h2 id="account-details-heading" className="text-base font-semibold text-heading">
-            Account details
+            {t("title")}
           </h2>
-          <p className="text-[0.8125rem] text-text-muted">VNU-HCM University of Science</p>
+          <p className="text-[0.8125rem] text-text-muted">{t("university")}</p>
         </div>
       </div>
 

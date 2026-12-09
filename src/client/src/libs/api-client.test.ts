@@ -108,6 +108,21 @@ describe("api client", () => {
     await expect(api.get("/x")).rejects.toMatchObject({ code: "NETWORK_ERROR", status: 0 });
   });
 
+  it("preserves abort errors from fetch across browser and Node realms", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+    await expect(api.get("/x", { signal: new AbortController().signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
+  it("preserves cancellation when the fetch implementation rejects with a network error", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+
+    await expect(api.get("/x", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("calls the session handlers for 401, ACCOUNT_DISABLED and PASSWORD_CHANGE_REQUIRED", async () => {
     const onUnauthorized = vi.fn();
     const onDisabled = vi.fn();

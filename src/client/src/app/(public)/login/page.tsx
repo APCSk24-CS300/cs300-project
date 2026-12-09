@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { AuthLayout } from "@/features/auth/components/AuthLayout";
 import LoginForm from "@/features/auth/components/LoginForm";
 import { LogoutNotice } from "@/features/auth/components/LogoutNotice";
@@ -13,11 +14,12 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
+  const t = await getTranslations("pages.login");
   const redirectTo = first(params.redirectTo);
   const reason = first(params.reason);
 
   return (
-    <AuthLayout title="Log in" subtitle="Use your HCMUS account to continue.">
+    <AuthLayout title={t("title")} subtitle={t("subtitle")}>
       <div className="mb-5 empty:hidden">
         <LogoutNotice reason={reason} />
       </div>

@@ -1,0 +1,319 @@
+import type { Pool } from 'pg';
+import { withTransaction } from '../repositories/AdminAudit.ts';
+import {
+	readOwnedTrainingPolicySnapshot, type ApprovedPolicyEffect, type ApprovedPolicySourceReader,
+	type LegacyAward, type OwnedTrainingPolicySnapshot, type PolicyContributionSource,
+} from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
+import { function7StudentIdentity, missing } from './Function7Access.ts';
+import { fingerprint } from './Function7PreviewService.ts';
+import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
+import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
+import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
+
+type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null; activityBase?: boolean };
+type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
+type Amounts = { raw: string; effective: string | null };
+
+function scaled(value: string | null) {
+	const match = value === null ? null : /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+	return match ? BigInt(match[1] + match[2] + (match[3] ?? '').padEnd(2, '0')) : null;
+}
+function decimal(cents: bigint) {
+	if (cents % 100n === 0n) return String(cents / 100n);
+	const digits = (cents < 0n ? -cents : cents).toString().padStart(3,'0');
+	return (cents < 0n ? '-' : '') + digits.slice(0,-2) + '.' + digits.slice(-2);
+}
+function integer(value: string) {
+	const cents = scaled(value);
+	return cents !== null && cents % 100n === 0n ? String(cents / 100n) : value;
+}
+const unique = <T>(values: readonly T[]) => [...new Set(values)];
+const nonblank = (value: string) => Boolean(value.trim());
+
+function approvedAmount(effect: ApprovedPolicyEffect, award?: LegacyAward) {
+	const raw = scaled(effect.rawPoints), effective = scaled(effect.effectivePoints);
+	const ids = effect.adjustments.map(item => item.id);
+	if (raw === null || effective === null || ids.some(id => !nonblank(id)) || new Set(ids).size !== ids.length) return;
+	let delta = 0n;
+	for (const adjustment of effect.adjustments) {
+		const points = scaled(adjustment.delta);
+		if (points === null) return;
+		delta += points;
+	}
+	if (raw + delta !== effective) return;
+	if (award) {
+		if (scaled(award.rawPoints) !== raw || scaled(award.awardedPoints) !== effective ||
+			award.adjustments.length !== ids.length || award.changeCount !== ids.length) return;
+		let current = raw;
+		for (const item of award.adjustments) {
+			const expected = effect.adjustments.find(value => value.id === item.id);
+			const change = scaled(item.delta);
+			if (!expected || change === null || scaled(expected.delta) !== change ||
+				scaled(item.old) !== current || scaled(item.next) !== current + change) return;
+			current += change;
+		}
+		if (current !== effective) return;
+	}
+	return { raw, adjustment: ids.length ? decimal(delta) : null };
+}
+
+function conflictIds(entries: readonly { id: string; key: string | null; semesterId: string }[], semesterId: string) {
+	const byKey = new Map<string, { ids: Set<string>; relevant: boolean }>();
+	for (const entry of entries) {
+		if (!entry.key) continue;
+		const group = byKey.get(entry.key) ?? { ids: new Set(), relevant: false };
+		group.ids.add(entry.id);
+		group.relevant ||= entry.semesterId === semesterId;
+		byKey.set(entry.key, group);
+	}
+	return new Set([...byKey.values()].flatMap(group => group.relevant && group.ids.size > 1 ? [...group.ids] : []));
+}
+
+export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: string, snapshot: OwnedTrainingPolicySnapshot) {
+	const policy = snapshot.binding.kind === 'resolved' ? snapshot.binding.policy : undefined;
+	const findings: Finding[] = [...(snapshot.approved.findings ?? []),
+		...snapshot.unavailable.map(reason => ({ status:'unavailable' as const,reason }))];
+	const add = (status: Finding['status'], reason: string) => findings.push({ status,reason });
+	const normalized: Normalized[] = [];
+	const legacy = new Map(snapshot.awards.map(award => [award.id,award]));
+	const evidence = new Map(snapshot.evidence.filter(item => item.evidenceId).map(item => [item.evidenceId!,item]));
+	const legacyDuplicates = conflictIds(snapshot.awards.flatMap(award => {
+		const key = award.activityId ? 'activity:' + award.activityId : award.recognitionId ? 'recognition:' + award.recognitionId : null;
+		return [{ id:award.id,key,semesterId:award.semesterId },{ id:award.id,key,semesterId:award.targetSemesterId ?? award.semesterId }];
+	}),semesterId);
+	const external = snapshot.approved.effects;
+	const externalRelevant = (effect: ApprovedPolicyEffect) => effect.input.semesterId === semesterId ||
+		!!effect.linkedEvidenceId && evidence.get(effect.linkedEvidenceId)?.semesterId === semesterId ||
+		!!effect.legacyScoreId && [legacy.get(effect.legacyScoreId)?.semesterId,legacy.get(effect.legacyScoreId)?.targetSemesterId].includes(semesterId);
+	const externalDuplicates = conflictIds(external.flatMap((effect,index) =>
+		[effect.sourceId && 'source:' + effect.sourceId, effect.entitlementRef && 'entitlement:' + effect.entitlementRef,
+			effect.legacyScoreId && 'score:' + effect.legacyScoreId, effect.linkedEvidenceId && 'evidence:' + effect.linkedEvidenceId,
+			...effect.adjustments.map(adjustment => adjustment.id && 'adjustment:' + adjustment.id)]
+			.filter((key): key is string => !!key)
+			.map(key => ({ id:String(index),key,semesterId:externalRelevant(effect) ? semesterId : effect.input.semesterId }))),semesterId);
+	const occurrences = new Map<string, typeof snapshot.evidence[number][]>();
+	for (const row of snapshot.evidence) {
+		const ref = row.occurrenceRef ?? row.activityId;
+		if (!ref || row.status !== 'confirmed' || !row.ruleKey) continue;
+		const key = policyOccurrenceKey(row.studentId, ref);
+		const claims = occurrences.get(key) ?? [];
+		claims.push(row);
+		occurrences.set(key, claims);
+	}
+	const localDuplicates = new Set([...occurrences.values()].flatMap(claims =>
+		claims.some(row => row.semesterId === semesterId) && spansScoringSemesters(claims) ? claims.map(row => row.recordId) : []));
+	const crossTermRecognitionRefs = new Set(external.flatMap(effect => {
+		const ref = effect.input.occurrenceRef;
+		if (!ref || effect.kind !== 'approved_recognition') return [];
+		const otherClaims = [
+			...(occurrences.get(policyOccurrenceKey(studentId,ref)) ?? []),
+			...snapshot.awards.filter(award => award.activityId === ref && !award.recognitionId &&
+				(award.participationActive || award.claimOrigin === 'internal_appeal')),
+			...external.filter(other => other !== effect && other.input.occurrenceRef === ref).map(other => other.input),
+		];
+		return otherClaims.some(other => other.semesterId !== effect.input.semesterId &&
+			(other.semesterId === semesterId || effect.input.semesterId === semesterId)) ? [ref] : [];
+	}));
+	if (legacyDuplicates.size || externalDuplicates.size || localDuplicates.size || crossTermRecognitionRefs.size) {
+		add('integrity_exception','conflicting_entitlement');
+	}
+	const linked = new Set<string>();
+	const claimed = new Set<string>();
+	const heldScores = new Set(snapshot.approved.heldNative?.scoreIds);
+	for (const [index,effect] of external.entries()) {
+		if (!externalRelevant(effect)) continue;
+		const award = effect.legacyScoreId ? legacy.get(effect.legacyScoreId) : undefined;
+		if (award) claimed.add(award.id);
+		if (externalDuplicates.has(String(index)) || award && (legacyDuplicates.has(award.id) || heldScores.has(award.id)) ||
+			effect.input.occurrenceRef && crossTermRecognitionRefs.has(effect.input.occurrenceRef)) continue;
+		if (!nonblank(effect.sourceId) || !nonblank(effect.entitlementRef) || !nonblank(effect.approvalRef) ||
+			effect.input.studentId !== studentId || effect.input.semesterId !== semesterId ||
+			effect.input.provenance !== 'verified' || effect.input.state !== 'confirmed' ||
+			(!!effect.legacyScoreId && !award) || (!award && effect.kind === 'base_award')) {
+			add('integrity_exception','invalid_source'); continue;
+		}
+		if (award && (award.semesterId !== semesterId || award.targetSemesterId !== semesterId || award.claimState === 'quarantined' ||
+			(award.claimState === 'claimed' && award.claimScoreId !== award.id) ||
+			(award.recognitionId ? effect.kind !== 'approved_recognition' || !!award.activityId
+				: effect.kind === 'approved_recognition' || ((effect.kind === 'approved_appeal') !== (award.claimOrigin === 'internal_appeal'))))) {
+			add('integrity_exception','invalid_award_source'); continue;
+		}
+		const inactiveBase = award && effect.kind === 'base_award' && !award.participationActive;
+		if (inactiveBase && !effect.linkedEvidenceId) continue;
+		if (!policy || effect.policyKey !== policy.policyKey || effect.interpretationRevision !== policy.revision) {
+			add('unavailable','policy_mapping_unavailable'); continue;
+		}
+		const accepted = validateTrainingPolicyEntry(policy,effect.input.entry);
+		const amount = approvedAmount(effect,award);
+		if (!amount || accepted.kind !== 'accepted' || accepted.points === null || BigInt(accepted.points) * 100n !== amount.raw) {
+			add('integrity_exception','effective_amount_requires_review'); continue;
+		}
+		if (effect.linkedEvidenceId) {
+			const alias = evidence.get(effect.linkedEvidenceId);
+			if (!alias || alias.studentId !== studentId || alias.semesterId !== semesterId || alias.status !== 'confirmed' ||
+				localDuplicates.has(alias.recordId) || alias.policyKey !== effect.policyKey || alias.interpretationRevision !== effect.interpretationRevision ||
+				alias.ruleKey !== accepted.rule?.key || (alias.occurrenceRef ?? alias.activityId) !== (effect.input.occurrenceRef ?? null) ||
+				scaled(alias.points === null ? null : String(alias.points)) !== amount.raw || !validLink(alias,snapshot)) {
+				add('integrity_exception','invalid_evidence_link'); continue;
+			}
+			linked.add(effect.linkedEvidenceId);
+		}
+		if (inactiveBase) continue;
+		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,
+			activityBase:effect.kind === 'base_award' || effect.kind === 'approved_appeal' && !!award?.activityId, input:{
+			...effect.input,id:'approved:'+effect.sourceId, entitlementRef:effect.entitlementRef,
+			effectivePoints:integer(effect.effectivePoints),
+		} });
+	}
+	for (const award of snapshot.awards) {
+		if (claimed.has(award.id) || heldScores.has(award.id) || legacyDuplicates.has(award.id) ||
+			![award.semesterId,award.targetSemesterId].includes(semesterId)) continue;
+		if (award.claimState === 'quarantined' || award.targetSemesterId !== award.semesterId ||
+			award.recognitionId && award.activityId) {
+			add('integrity_exception','invalid_award_source');
+		} else if (award.changeCount || award.adjustments.length) {
+			add('integrity_exception','effective_amount_requires_review');
+		} else if (award.participationActive || award.recognitionId || award.claimOrigin !== 'participation') {
+			add('unavailable','policy_mapping_unavailable');
+		}
+	}
+	const recognitionRefs = new Set(normalized.flatMap(row => row.kind === 'approved_recognition' && row.input.occurrenceRef ? [row.input.occurrenceRef] : []));
+	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row.revision]));
+	const heldEvidence = new Set(snapshot.approved.heldNative?.evidence.map(row => `${row.recordId}:${row.revision}`));
+	for (const row of snapshot.evidence) {
+		const occurrenceRef = row.occurrenceRef ?? row.activityId ?? undefined;
+		if (row.semesterId !== semesterId || localDuplicates.has(row.recordId) || row.evidenceId && linked.has(row.evidenceId) ||
+			occurrenceRef && crossTermRecognitionRefs.has(occurrenceRef) || heldEvidence.has(`${row.recordId}:${row.revision}`)) continue;
+		if (!policy || row.policyKey !== policy.policyKey || row.interpretationRevision !== policy.revision) {
+			add('unavailable','policy_mapping_unavailable'); continue;
+		}
+		if (!row.entry || !validLink(row,snapshot)) { add('integrity_exception','invalid_evidence_link'); continue; }
+		const accepted = validateTrainingPolicyEntry(policy,row.entry);
+		if (accepted.kind !== 'accepted' || accepted.group !== row.group || (accepted.rule?.key ?? null) !== row.ruleKey ||
+			accepted.points !== row.points || (accepted.rule?.scope === 'occurrence' && !row.occurrenceRef && !row.activityId)) {
+			add('integrity_exception','invalid_evidence_link'); continue;
+		}
+		const official = row.activityId ? snapshot.activityVersions?.get(row.activityId) : undefined;
+		if (row.activityId && (!official || official.semesterId !== row.semesterId ||
+			official.policyKey !== row.policyKey || official.revision !== row.interpretationRevision)) {
+			add('unavailable','activity_award_official_evidence_unavailable'); continue;
+		}
+		if (row.activityId && (!accepted.rule || !activityAwardRule(accepted.rule) ||
+			row.occurrenceRef !== null && row.occurrenceRef !== row.activityId)) {
+			add('integrity_exception','invalid_activity_award_identity'); continue;
+		}
+		const eligible = !official || activityAwardEligible(accepted.rule!,row.studentId,official.snapshot);
+		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || recognitionRefs.has(occurrenceRef))
+			? policyOccurrenceEntitlementRef(row.studentId,occurrenceRef,accepted.rule.group) : undefined;
+		const base = eligible && row.activityId && accepted.rule ? normalized.find(item =>
+			item.activityBase && item.input.occurrenceRef === row.activityId &&
+			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
+			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
+		normalized.push({ kind:row.activityId ? 'additional_award' : requestEvidence.get(row.recordId) === row.revision ? 'approved_appeal' : 'non_activity',
+			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
+				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
+				occurrenceRef,entitlementRef,
+				...(row.activityId && { requiredSessionsMet:eligible }),
+				...(base && { replacesId:base.input.id }),
+			} });
+	}
+
+	const result = evaluateTrainingPolicy({ policy,studentId,semesterId,contributions:normalized.map(row=>row.input),
+		orientation:snapshot.approved.orientation ?? (normalized.length ? 'unknown' : 'not_applicable'),
+		classification:snapshot.context,requiredGroups:snapshot.approved.requiredGroups });
+	const status = findings.some(issue=>issue.status === 'integrity_exception') || result.status === 'integrity_exception' ? 'integrity_exception'
+		: findings.length || result.status === 'unavailable' ? 'unavailable'
+			: result.classification.status === 'not_assessed' ? 'not_assessed' : result.status;
+	const reasonCodes = unique([...findings.map(finding=>finding.reason),...result.issues.filter(issue=>!issue.id).map(issue=>issue.reason)]);
+	const excluded = new Set(result.excludedIds);
+	const rowFindings = new Map<string,string[]>();
+	for (const finding of result.issues) if (finding.id) {
+		const reasons = rowFindings.get(finding.id) ?? [];
+		reasons.push(finding.reason);
+		rowFindings.set(finding.id,reasons);
+		if (!reasonCodes.includes(finding.reason)) reasonCodes.push(finding.reason);
+	}
+	const items = normalized.flatMap(row=>{
+		if (!policy) return [];
+		const validated = validateTrainingPolicyEntry(policy,row.input.entry);
+		if (validated.kind !== 'accepted') return [];
+		const rule = validated.rule;
+		const sectionKey = rule?.section ?? policy.assessments.get(validated.group)?.section;
+		if (!sectionKey) return [];
+		const effect = result.contributionEffects.get(row.input.id);
+		const reasons = rowFindings.get(row.input.id) ?? [];
+		const state = reasons.length ? 'requires_review'
+			: excluded.has(row.input.id) || rule && !effect ? 'excluded'
+				: row.input.state === 'unknown' ? 'unknown' : scaled(row.raw) === 0n ? 'confirmed_zero' : 'included';
+		return [{ contributionId:fingerprint([row.input.id]), category:Number(sectionKey[0]), sectionKey,
+			ruleKey:rule?.key ?? null, groupKey:validated.group, state, source:row.kind, sourceLabel:rule?.key ?? validated.group,
+			rawPoints:row.raw, effectivePoints:effect?.points ?? (state === 'confirmed_zero' || state === 'excluded' ? '0' : null),
+			adjustmentPoints:row.adjustment, reasonCodes:unique([...reasons,...(effect?.reason ? [effect.reason] : [])]) }];
+	}).sort((a,b)=>a.category-b.category || a.sectionKey.localeCompare(b.sectionKey) || a.contributionId.localeCompare(b.contributionId));
+	const totals = status === 'available' ? result.total : null;
+	const summary = {
+		semesterId,policyKey:policy?.policyKey ?? null,interpretationRevision:policy?.revision ?? null,status,total:totals,
+		semesterCapExcess:totals === null ? null : result.semesterCapExcess,
+		classificationStatus:result.classification.status === 'not_assessed' ? 'not_assessed'
+			: status === 'integrity_exception' || status === 'unavailable' ? 'unavailable' : result.classification.status,
+		classification:totals !== null && result.classification.status === 'classified' ? result.classification.grade : null,
+		reasonCodes, categories:policy ? result.categories.map((category,index)=>{
+			const sections = new Map<string,{ ruleKey:string;rawPoints:string;effectivePoints:string|null;reasonCodes:string[] }[]>();
+			for (const [ruleKey,amount] of result.breakdown) {
+				const rule=policy.rules.get(ruleKey)!;
+				if (rule.category !== index+1) continue;
+				const entries = sections.get(rule.section) ?? [];
+				entries.push({ ruleKey,rawPoints:amount.raw,effectivePoints:category.overridden ? '0' : amount.effective,
+					reasonCodes:unique([...(amount.raw !== amount.effective ? ['rule_limit',
+						...(rule.maxOccurrences === undefined ? [] : ['rule_occurrence_limit:'+rule.maxOccurrences]),
+						...(rule.maxPoints === undefined ? [] : ['rule_points_limit:'+rule.maxPoints]),
+					] : []),
+						...(category.overridden ? ['orientation_override'] : [])]) });
+				sections.set(rule.section,entries);
+			}
+			for (const item of items) if (item.category === index+1 && !sections.has(item.sectionKey)) sections.set(item.sectionKey,[]);
+			const sum = (values: readonly (string|null)[]) => values.some(value=>value === null) ? null
+				: String(values.reduce<bigint>((total,value)=>total+BigInt(value!),0n));
+			const hasRows = items.some(item=>item.category === index+1 && item.rawPoints !== null);
+			return { category:index+1,maximum:category.maximum,rawPoints:hasRows ? category.raw : null,
+				effectivePoints:hasRows || category.overridden ? String(category.effective) : null,
+				reasonCodes:category.overridden ? ['orientation_override'] : BigInt(category.raw)>BigInt(category.maximum) ? ['category_limit']
+					: BigInt(category.raw)<0n ? ['category_floor'] : [],
+				sections:[...sections].sort(([a],[b])=>a.localeCompare(b)).map(([sectionKey,rules])=>{
+					const groupItems=items.filter(item=>item.sectionKey===sectionKey);
+					const empty: Amounts|null = groupItems.some(item=>item.state==='confirmed_zero') ? { raw:'0',effective:'0' } : null;
+					return { sectionKey,rawPoints:rules.length ? sum(rules.map(rule=>rule.rawPoints)) : empty?.raw ?? null,
+						effectivePoints:rules.length ? sum(rules.map(rule=>rule.effectivePoints)) : empty?.effective ?? null,
+						reasonCodes:unique(groupItems.flatMap(item=>item.reasonCodes)),
+						rules:rules.sort((a,b)=>a.ruleKey.localeCompare(b.ruleKey)) };
+				}) };
+		}) : [],
+	};
+	return { summary,items,policy };
+}
+
+function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot: OwnedTrainingPolicySnapshot) {
+	if (!row.ruleKey) return row.evidenceId === null;
+	const link = row.evidenceId ? snapshot.links.get(row.evidenceId) : undefined;
+	return Boolean(link && link.studentId === row.studentId && link.semesterId === row.semesterId &&
+		link.activityId === row.activityId && link.policyKey === row.policyKey && link.ruleKey === row.ruleKey &&
+		row.points !== null && scaled(link.points) === BigInt(row.points)*100n &&
+		link.occurrenceKey === 'function7:'+row.recordId+':'+row.revision &&
+		link.ref.startsWith('function7-review:'+link.reviewId+':rows:') && link.status === 'verified' && link.actor === link.eventActor &&
+		(!row.activityId || link.attestation?.trim()));
+}
+
+export class OwnedTrainingPolicyScoreService {
+	constructor(private readonly pool: Pick<Pool,'connect'>, private readonly sources?: ApprovedPolicySourceReader) {}
+
+	async read(actor: string, semesterId: string) {
+		return withTransaction(this.pool,async db=>{
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
+			const exists = await db.query('SELECT semester_id FROM "Semester" WHERE semester_id=$1',[semesterId]);
+			if (!exists.rowCount) return missing();
+			const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
+			return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+		});
+	}
+}

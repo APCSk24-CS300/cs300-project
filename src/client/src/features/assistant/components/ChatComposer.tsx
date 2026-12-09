@@ -1,9 +1,9 @@
 "use client";
 
+import { useMessages } from "next-intl";
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { inputClasses } from "@/components/ui/TextInput";
-import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
 import { cn } from "@/libs/cn";
 
@@ -15,6 +15,7 @@ type ChatComposerProps = {
 
 /** The question box. Enter sends, Shift + Enter adds a line; IME composition (Vietnamese input) is never cut off. */
 export function ChatComposer({ onSend, busy }: ChatComposerProps) {
+  const content = useMessages().assistant.content;
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !busy && text.trim().length > 0;
@@ -51,18 +52,18 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
       <div className="flex-1">
         <textarea
           ref={textareaRef}
-          aria-label={ASSISTANT_CONTENT.inputLabel}
+          aria-label={content.inputLabel}
           rows={1}
           value={text}
           maxLength={CHAT_LIMITS.maxMessageLength}
-          placeholder={ASSISTANT_CONTENT.inputPlaceholder}
+          placeholder={content.inputPlaceholder}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
           className={cn(inputClasses, "block max-h-40 resize-none py-2.5 leading-6")}
         />
       </div>
       <Button type="submit" size="lg" disabled={!canSend} isLoading={busy}>
-        {busy ? ASSISTANT_CONTENT.sendingLabel : ASSISTANT_CONTENT.sendLabel}
+        {busy ? content.sendingLabel : content.sendLabel}
       </Button>
     </form>
   );

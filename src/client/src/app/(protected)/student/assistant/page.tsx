@@ -1,6 +1,10 @@
-import { ASSISTANT_CONTENT, AssistantChat } from "@/features/assistant";
+import { getTranslations } from "next-intl/server";
+import { AssistantChat } from "@/features/assistant";
 
-export const metadata = { title: `${ASSISTANT_CONTENT.title} | myHCMUS` };
+export async function generateMetadata() {
+  const t = await getTranslations("assistant.content");
+  return { title: `${t("title")} | myHCMUS` };
+}
 
 /** UC-06 AI Student Assistant (student area); rendered inside the protected AppShell. */
 export default function StudentAssistantPage() {

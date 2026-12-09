@@ -2,11 +2,12 @@
 export const ROLE_CODES = ["student", "manager", "administrator"] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 
-export const ROLE_LABEL: Record<RoleCode, string> = {
-  student: "Student",
-  manager: "Manager",
-  administrator: "Administrator",
-};
+/** Message keys of the role names (specs/009-i18n); codes are unchanged. */
+export const ROLE_LABEL = {
+  student: "roles.student",
+  manager: "roles.manager",
+  administrator: "roles.administrator",
+} as const satisfies Record<RoleCode, string>;
 
 /** URL area of each role. URLs are not role codes (`/admin` belongs to `administrator`). */
 export const ROLE_ROUTE_PREFIX: Record<RoleCode, string> = {

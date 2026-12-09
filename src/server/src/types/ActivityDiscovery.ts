@@ -20,7 +20,7 @@ export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
  announcements:{id:string;title:string;body:string;publishedAt:string}[];
 }
 export interface ActivityDiscoveryStore {
- list(userId:string,filters:DiscoveryFilters):Promise<ActivityDiscoverySummary[]>;
+ list(userId:string,filters:DiscoveryFilters,activityId?:string,paging?:{offset:number;limit:number}):Promise<ActivityDiscoverySummary[]>;
  get(userId:string,activityId:string):Promise<ActivityDiscoveryDetail|null>;
  listFollowed(userId:string):Promise<ActivityDiscoverySummary[]>;
  setFollow(userId:string,activityId:string,followed:boolean):Promise<boolean>;

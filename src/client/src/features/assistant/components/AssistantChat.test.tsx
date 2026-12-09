@@ -32,7 +32,11 @@ describe("AssistantChat", () => {
       expect(screen.getByRole("button", { name: question })).toBeInTheDocument();
     }
     expect(screen.getByText(ASSISTANT_CONTENT.privacyNotice)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel })).toBeDisabled();
+    const send = screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel });
+    expect(send).toBeDisabled();
+    // Messenger-style icon button: a paper airplane, no visible text.
+    expect(send).toHaveTextContent("");
+    expect(send.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("button", { name: ASSISTANT_CONTENT.newChatLabel })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
@@ -44,7 +48,13 @@ describe("AssistantChat", () => {
 
     await userEvent.type(input(), "Which clubs can I join?{Enter}");
     expect(within(log()).getByText("Which clubs can I join?")).toBeInTheDocument();
-    expect(within(log()).getByRole("status")).toHaveTextContent(ASSISTANT_CONTENT.typingLabel);
+    const typing = within(log()).getByRole("status");
+    expect(typing).toHaveTextContent(ASSISTANT_CONTENT.typingLabel);
+    // Three bouncing dots, staggered so they jump one after another.
+    const dots = typing.querySelectorAll<HTMLElement>("span[aria-hidden='true']");
+    expect(dots).toHaveLength(3);
+    dots.forEach((dot) => expect(dot).toHaveClass("animate-typing-bounce"));
+    expect([...dots].map((dot) => dot.style.animationDelay)).toEqual(["0ms", "150ms", "300ms"]);
     expect(input()).toHaveValue("");
     // One question at a time.
     expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendingLabel })).toBeDisabled();

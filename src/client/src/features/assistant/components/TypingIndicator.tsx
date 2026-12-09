@@ -1,15 +1,24 @@
 import { useMessages } from "next-intl";
-import { Skeleton } from "@/components/ui/Skeleton";
 
-/** Loading state of an answer: a placeholder bubble the size of a short reply, so the layout stays put. */
+/** Loading state of an answer: Messenger-style "typing" bubble with three dots that jump one after another. */
 export function TypingIndicator() {
   const content = useMessages().assistant.content;
   return (
-    <li className="flex items-start">
-      <div role="status" aria-busy="true" className="flex w-56 flex-col gap-2 rounded-2xl rounded-bl-md bg-surface-muted px-4 py-3">
+    <li className="flex animate-fade-up items-start">
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex h-10 items-center gap-1 rounded-2xl rounded-bl-md bg-surface-muted px-4"
+      >
         <span className="sr-only">{content.typingLabel}</span>
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
+        {[0, 1, 2].map((dot) => (
+          <span
+            key={dot}
+            aria-hidden="true"
+            className="size-2 animate-typing-bounce rounded-full bg-text-muted motion-reduce:animate-none"
+            style={{ animationDelay: `${dot * 150}ms` }}
+          />
+        ))}
       </div>
     </li>
   );

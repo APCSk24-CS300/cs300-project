@@ -2,7 +2,7 @@
 
 import { useMessages } from "next-intl";
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { AirplaneTiltIcon } from "@phosphor-icons/react";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { inputClasses } from "@/components/ui/TextInput";
 import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
 import { cn } from "@/libs/cn";
@@ -75,7 +75,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
           "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:active:scale-100",
         )}
       >
-        <AirplaneTiltIcon aria-hidden="true" weight="fill" className="size-6" />
+        <PaperPlaneTiltIcon aria-hidden="true" weight="fill" className="size-6" />
       </button>
     </form>
   );

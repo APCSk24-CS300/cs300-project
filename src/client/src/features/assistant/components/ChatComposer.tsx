@@ -2,7 +2,7 @@
 
 import { useMessages } from "next-intl";
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui/Button";
+import { AirplaneTiltIcon } from "@phosphor-icons/react";
 import { inputClasses } from "@/components/ui/TextInput";
 import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
 import { cn } from "@/libs/cn";
@@ -20,7 +20,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !busy && text.trim().length > 0;
 
-  // One line tall, the same height as the Send button; grows with the text up to the CSS max height, then scrolls.
+  // One line tall, the same height as the send button; grows with the text up to the CSS max height, then scrolls.
   useLayoutEffect(() => {
     const box = textareaRef.current;
     if (!box) return;
@@ -47,7 +47,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <form onSubmit={handleSubmit} className="flex items-end gap-2">
       {/* No visible label: the placeholder says what to type; screen readers get the label through aria-label. */}
       <div className="flex-1">
         <textarea
@@ -62,9 +62,21 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
           className={cn(inputClasses, "block max-h-40 resize-none py-2.5 leading-6")}
         />
       </div>
-      <Button type="submit" size="lg" disabled={!canSend} isLoading={busy}>
-        {busy ? content.sendingLabel : content.sendLabel}
-      </Button>
+      {/* Messenger-style send: a filled paper airplane. The icon has no text, so the name comes from aria-label. */}
+      <button
+        type="submit"
+        disabled={!canSend}
+        aria-label={busy ? content.sendingLabel : content.sendLabel}
+        title={content.sendLabel}
+        className={cn(
+          "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-primary",
+          "transition-[color,background-color,scale,opacity] hover:bg-hover-tint active:scale-90",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+          "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:active:scale-100",
+        )}
+      >
+        <AirplaneTiltIcon aria-hidden="true" weight="fill" className="size-6" />
+      </button>
     </form>
   );
 }

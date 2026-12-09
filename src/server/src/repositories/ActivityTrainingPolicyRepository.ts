@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { readActivityPolicy, type PublishedActivityPolicy } from '../services/Function7Policy.ts';
-import { validateTrainingPolicyEntry } from '../services/TrainingPolicyEvaluator.ts';
+import { fixedActivityBaseRule } from './LegacyScoringConfiguration.ts';
 import type { PolicyInterpretation, Rule } from '../services/TrainingPolicyInterpretation.ts';
 import { readHistoricalTrainingPolicy } from './TrainingPolicyRepository.ts';
 
@@ -60,22 +60,21 @@ export async function readApprovedActivityBaseConfiguration(db: PoolClient, acti
 
 	if (!binding.baseRuleKey || !binding.criterionId || !binding.policyVersionId ||
 		!await hasActivityPolicyAccess(db, ['ActivityScore', 'ScoringPolicyVersion', 'TrainingEvidenceState', 'TrainingEvidenceEvent'])) return null;
-	const entry = validateTrainingPolicyEntry(historical.policy, { kind:'rule', ruleKey:binding.baseRuleKey });
-	if (entry.kind !== 'accepted' || !entry.rule || entry.rule.scope !== 'occurrence' || entry.rule.points === null ||
-		entry.rule.points < 0 || entry.rule.requiresSessions || entry.rule.requires || entry.rule.override) return null;
+	const rule = fixedActivityBaseRule(historical.policy, binding.baseRuleKey);
+	if (!rule) return null;
 	const { rows: [settings] } = await db.query<{ fixedPoints: string; criterionMax: string }>(`
 		SELECT a.base_points::text AS "fixedPoints", v.max_points::text AS "criterionMax"
 		FROM "ActivityScore" a JOIN "ScoringPolicyVersion" v USING (policy_version_id)
 		WHERE a.activity_id=$1 AND v.policy_version_id=$2 AND a.base_points=$3::numeric
 			AND a.base_points BETWEEN v.min_points AND v.max_points AND v.weight=1
 		${lock ? 'FOR SHARE OF a' : ''}
-	`, [binding.activityId, binding.policyVersionId, entry.rule.points]);
+	`, [binding.activityId, binding.policyVersionId, rule.points]);
 	if (!settings) return null;
 	const legacy = { ...settings, activityId:binding.activityId, semesterId, approvalRef:binding.approvalRef,
 		criterionId:binding.criterionId, policyVersionId:binding.policyVersionId };
 	const { resolution } = await readActivityPolicy(db, activity, async () => [legacy], lock);
 	return resolution.kind === 'resolved' ? {
-		binding, semesterId, mode:binding.mode, legacy:resolution.policy, rule:entry.rule, interpretation:historical.policy,
+		binding, semesterId, mode:binding.mode, legacy:resolution.policy, rule, interpretation:historical.policy,
 	} satisfies ActivityBaseConfiguration : null;
 }
 

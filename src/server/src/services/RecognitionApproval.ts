@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { RequestError } from '../middleware/RequireRequestAccess.ts';
+import { hasCompatibleLegacyAward } from '../repositories/LegacyScoringConfiguration.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
@@ -128,13 +129,8 @@ export class RecognitionApproval {
 			throw new RequestError(409,'ENTITLEMENT_CONFLICT','The verified scoring entitlement conflicts with an existing result or prerequisite');
 		}
 		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
-		const legacy = await db.query(`SELECT FROM "ScoringPolicyVersion" v JOIN "Semester" s USING (semester_id)
-			WHERE (v.policy_version_id,v.criterion_id,v.semester_id)=($1,$2,$3)
-				AND v.weight=1 AND $4::numeric BETWEEN v.min_points AND v.max_points AND v.activated_at IS NOT NULL
-				AND v.activated_at <= (s.starts_at::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-				AND v.activation_at <= (s.starts_at::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
-			FOR SHARE OF v,s`,[choice.policyVersionId,choice.criterionId,semesterId,entry.points]);
-		if (!legacy.rowCount) throw blocked();
+		if (!await hasCompatibleLegacyAward(db, { policyVersionId: choice.policyVersionId,
+			criterionId: choice.criterionId, semesterId, points: entry.points })) throw blocked();
 		const { rows:[effect] } = await db.query<{ appealId:string; recognitionId:string; scoreId:string }>(`
 			WITH approval AS (
 				INSERT INTO "Appeal" (submitted_by_user_id,type,description,status,assigned_to_user_id,reviewed_by_user_id,response,submitted_at,reviewed_at)

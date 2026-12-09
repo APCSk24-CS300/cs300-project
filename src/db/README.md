@@ -175,6 +175,31 @@ UC-25 keeps current-faculty routing, the first-submission term and Recognition
 approval checks. Request assignment and reassignment use the controlled automatic
 worker. Bare startup keeps the dependent providers and scoring writers gated.
 
+## DB-03 semester and training policy
+
+The local numbered ledger remains at 36. The shared resolver uses inclusive
+Vietnam civil dates from `Semester` and distinguishes a unique match, no match,
+overlap and unavailable data. Administrative lookups mark a current term only
+for a unique match. A valid academic term can have no approved training policy.
+For faculty authority, use the certified fact for the resolved semester.
+
+The [controlled publisher](../server/src/services/SemesterPolicyPublisher.ts)
+requires a separate publication connection, explicit operators with live
+Administrator roles, and a trusted approval verifier for the exact proposal.
+The database records actual publication time and the existing binding remains
+immutable. The publisher and its audit entry commit together. The ordinary
+configuration APIs and UI continue to manage `ScoreCriterion` and
+`ScoringPolicyVersion` drafts and activation. That operation supplies a numeric
+version and confers no semester-policy publication authority.
+
+For DB-04, select the Activity's designated semester and its published
+interpretation, then validate the exact criterion/version/semester tuple and a
+compatible fixed occurrence rule. The base must match the rule, fit the version's
+bounds and use unit weight. Both activation timestamps must be effective by
+semester start. Continue using the existing evidence and interpretation paths for
+reviewed points, measurements, outcomes, overrides and deferred context. Keep
+historical amounts, provenance and score origins intact.
+
 ## Administrator login
 
 **Email: `admin@example.com`**  

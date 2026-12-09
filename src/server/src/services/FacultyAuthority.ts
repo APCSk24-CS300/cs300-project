@@ -6,6 +6,7 @@ import { fenceFacultyAuthority, readActivityCandidates, readCertifiedFaculties, 
 import type { FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import type { RequestRoutingProvider } from './RequestAssignmentService.ts';
 import type { WindowAuthority } from './FacultyAppealWindowService.ts';
+import { currentSemesterCandidates, resolveCurrentSemester, semesterSourceUnavailable, type SemesterReference } from '../repositories/SemesterRepository.ts';
 
 type Permission = 'score.submit' | 'appeal.review' | 'appeal.window.manage';
 type FacultyFact = { kind: 'verified'; facultyId: string; revision?: number } |
@@ -39,6 +40,24 @@ export class FacultyAuthority {
 		const [fact] = await readCertifiedFaculties(db, semester, [student]);
 		if (!fact) return { kind: 'unsupported_history' };
 		return fact.faculty_id ? { kind: 'verified', facultyId: fact.faculty_id, revision: fact.revision } : { kind: 'no_membership' };
+	}
+
+	async currentSemesterFaculty(db: PoolClient, student: string) {
+		if (!await fenceFacultyAuthority(db)) return { kind: 'unavailable' as const };
+		try {
+			const { rows } = await db.query<SemesterReference & { faculty_id: string | null; revision: number | null }>(`
+				SELECT term.*, f.faculty_id, f.revision FROM (${currentSemesterCandidates}) term
+				LEFT JOIN LATERAL public.certified_faculty_for(ARRAY[$1]::text[], term.id::integer) f ON true`, [student]);
+			const term = resolveCurrentSemester(rows.map(({ id, code }) => ({ id, code })));
+			if (term.kind !== 'resolved') return term;
+			const [row] = rows;
+			const faculty: FacultyFact = row.revision === null ? { kind: 'unsupported_history' } : row.faculty_id
+				? { kind: 'verified', facultyId: row.faculty_id, revision: row.revision } : { kind: 'no_membership' };
+			return { ...term, faculty };
+		} catch (error) {
+			if (semesterSourceUnavailable(error)) return { kind: 'unavailable' as const };
+			throw error;
+		}
 	}
 
 	private async manager(db: PoolClient, manager: string, permission: Permission) {

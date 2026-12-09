@@ -4,6 +4,9 @@ import { RequestError, readRequestActor, requireRequestActor, requestUnavailable
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { parseRequestId, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
 import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowService.ts';
+import { semesterName } from '../repositories/AdminLookupRepository.ts';
+import { readCurrentTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
 
 type Ref = { id: string; label: string };
 type Rule = { policyKey: string; ruleKey: string };
@@ -19,6 +22,22 @@ export type RecognitionAuthority = {
 	verifySubject(db: PoolClient, actor: string, input: { subject: string; description: string; category: string }):
 		Promise<'eligible' | 'internal' | 'invalid' | 'unavailable'>;
 };
+
+/** Controlled composition supplies the approved external category catalogue for the exact term policy. */
+export function recognitionReferencesFromCurrentPolicy(catalogue: (db: PoolClient, actor: string,
+	semesterId: string, policy: PolicyInterpretation) => Promise<Omit<RecognitionReferences, 'semester'> | null>): RecognitionAuthority['references'] {
+	return async (db, actor) => {
+		const { term, policy } = await readCurrentTrainingPolicy(db);
+		if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
+		const { id, code } = term.semester;
+		const result = await catalogue(db, actor, id, policy.policy);
+		if (!result?.revision.trim() || result.rules.some(option =>
+			option.rule.policyKey !== policy.binding.policyKey || !policy.policy.rules.has(option.rule.ruleKey) ||
+			!result.categories.some(category => category.id === option.categoryCode))) return null;
+		return { ...result, semester: { id, label: semesterName(code) },
+			revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, result.revision]) };
+	};
+}
 export type RecognitionSubmit = {
 	type: 'external_recognition'; draftKey: string; contextToken: string; uploadHandles: string[];
 	subject: string; description: string; categoryCode: string; proposedRule?: Rule | null;

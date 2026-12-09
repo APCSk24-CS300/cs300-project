@@ -2,6 +2,8 @@
 
 8 December 2026 · Assessment and branch preparation
 
+9 December 2026 · DB-03 starts from DB-02B commit `0f2f062` and the verified 36-entry local ledger. The 34-entry counts in the original assessment describe the pre-DB-02B baseline. DB-02B added 026 and 027.
+
 ## 1. Decision and verified baseline
 
 **Reuse the existing local PostgreSQL database. Start with DB-01, a local startup and restricted-access reconciliation increment.** The merged dev commit contains the same 34 numbered migration files as the verified local integration checkpoint, including all three Function 10 migrations and the newer AI booked-session migration. The applied ledger has the same 34 basenames. There is no identified numbered migration to apply for this move. Function 7 and Function 10 code is now shared source. Provider, authoritative data, runtime and acceptance gates remain open.
@@ -73,7 +75,7 @@ There is no current reason for a second scoring ledger or replacement Activity, 
 
 ## 5. Selective local infrastructure reuse
 
-The new worktree `D:/Software/cs300-project-db-integration` is on `fix/f7-f10-database-integration` at C. The branch was created directly from C. No foundation merge or cherry-pick was performed. Its sole new artifact for this increment is this assessment.
+The worktree `D:/Software/cs300-project-db-integration` and branch `fix/f7-f10-database-integration` were created directly from C. The assessment preceded the DB-01 and DB-02B commits.
 
 | B-only material | Planned reuse in DB-01 |
 | --- | --- |
@@ -112,6 +114,23 @@ Use a transaction fence for faculty, organizational and academic changes, includ
 Local verification on 9 December 2026 initialized a fresh 36-entry chain, applied exactly two migrations on the populated isolated volume, and replayed with zero migrations applied. The preserved development database now has the same 36 basenames. Its cluster identity, pre-existing ledger timestamps, students, activities, request/score records and audit history matched before and after the upgrade. Both authority tables are empty there and no account was granted the new window permission.
 
 The next dependencies remain DB-03 approved term and historical policy, DB-04 authoritative Activity eligibility, DB-05 assessment facts and producer, DB-06 scoped F7 readers and eventual verifier, DB-07 authorized Requests composition and evidence custody, DB-08 protected completeness/shared effects and S08 consumers, and DB-09 hosted packaging. Institutional source and publisher approval remain necessary before enabling live faculty routing or scoring.
+
+### 6.2 DB-03 · Historical policy and legacy numeric configuration
+
+The verified existing volume has one matching academic semester (`20261`), one reference policy with 29 sections and 74 rules, two legacy criteria and two activated legacy versions. It has zero published semester bindings, ActivityScore rows or Activity policy bindings. The inspection was read-only. DB-03 adds no migration and publishes no authority to this volume.
+
+- **Academic term.** Use finite dates from Semester, with both civil boundaries inclusive in `Asia/Ho_Chi_Minh`. Zero matches and overlapping matches are distinct from an unavailable source. Academic dates establish the academic term independently from approval. The shared term/policy query reads the candidate and exact published binding in one snapshot. DB-02 resolves current-term faculty from the certified student/semester fact in the same query and transaction. Unknown membership stays unsupported.
+- **Policy publication.** TrainingPolicy, TrainingPolicySection and TrainingPolicyRule hold original reference metadata. TrainingPolicyInterpretation loads an exact supported revision against that metadata. SemesterTrainingPolicy pins one policy/revision and approval/publication provenance to the specific term. The controlled publisher uses explicit operators, live Administrator role, a separate write connection and an approval-source verifier. The database supplies publication time, the Semester row serializes publication and the existing trigger and primary key enforce chronology and immutability. AuditLog is part of the same transaction.
+- **Legacy compatibility.** ScoreCriterion and ScoringPolicyVersion provide numeric versions, while ActivityScore stores the base for an Activity/version. An ordinary fixed Activity base needs a compatible nonnegative fixed occurrence rule and an explicitly selected tuple with unit weight, both activation timestamps at or before local term start, and base points equal to the interpreted rule and in the tuple's range. DB-04 will bind and publish eligible Activities. Measurement, reviewed amount, outcome, prerequisite, override and context rules keep their existing interpretation and evidence paths. Recognition uses a separately verified applicable rule/occurrence, exact numeric tuple and entitlement lineage. Numeric configuration does not change existing fractional history, adjustments, the score origin XOR or the rule/entitlement links.
+- **Requests.** The controlled UC-25 reference adapter combines the current academic term and its policy, then consumes an approved external category catalogue. First filing pins that term and an exact replay keeps it. UC-26 keeps the designated Activity term. UC-33 keeps the certified disputed-term faculty and term for its window, routing and scoring. All three retain their existing scoring activation gates.
+
+| Decision requiring owner evidence | Options and recommendation |
+| --- | --- |
+| What proves a prospective policy was approved, and who may publish it? | Verify the actual institutional decision for the exact term, metadata identity and executable revision. Configure named publication operators and a verified decision source only after approval. Ordinary numeric-policy administrators keep their existing legacy configuration authority. |
+| How should already-started terms with missing bindings be handled? | Leave unsupported terms unavailable by default. If archival evidence can prove a real timely publication, ask the policy owner for an independently approved provenance-preserving import design. Otherwise leave the term unavailable or adopt a separately approved historical exception in a later increment. Setting an earlier timestamp to create a new historical approval violates the existing chronology contract. |
+| How are Activity criteria and external Recognition categories mapped? | The evaluator can identify predictable fixed-base rules and admissible points, but cannot choose an institutional criterion or external category. Have the Activity and policy owners approve a reusable tuple for each supported Activity configuration in DB-04. Have the Recognition owner certify the category catalogue and compatible numeric choices for supported entitlements. Leave broader duplicate and legacy adjustment disposition in DB-08. |
+
+DB-04 can implement controlled Activity configuration and eligibility against these contracts. Live publication or scoring still requires institutional approval and the later runtime gates.
 
 ## 7. Evidence limitations
 

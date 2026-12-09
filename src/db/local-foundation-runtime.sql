@@ -97,3 +97,5 @@ GRANT USAGE ON SEQUENCE registration_queue_seq TO app_runtime;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ai_gateway;
 GRANT USAGE ON SEQUENCE "AiFlag_flag_id_seq", "AiKnowledgeChunk_chunk_id_seq", "AiToolCall_tool_call_id_seq" TO ai_gateway;
 COMMIT;
+
+\i /myhcmus-db/local-faculty-authority-access.sql

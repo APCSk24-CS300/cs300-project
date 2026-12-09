@@ -37,7 +37,6 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	let managers: string[] | null = ['f7-manager'];
 	let official: 'ineligible'|'unavailable'|'not_applicable'|'function7' = 'ineligible';
 	let windowManagers = ['f7-manager'];
-	let administratorEnabled = true;
 	let scoringAuthority = true;
 	if (options.lifecycle) {
 		await pool.query(`UPDATE "Activity" SET status='completed',scoring_semester_id=1 WHERE activity_id='F7-ACT';
@@ -47,6 +46,9 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 			INSERT INTO "User"(user_id,email,password_hash,full_name) VALUES('fixture-admin','fixture-admin@example.invalid','test-hash','Request Administrator');
 			INSERT INTO "UserRole"(user_id,role_id,granted_by_user_id) VALUES('fixture-admin',43,'fixture-admin');
 			INSERT INTO "Administrator"(user_id) VALUES('fixture-admin')`);
+		if (options.nonActivityApproval) await pool.query(`INSERT INTO "FacultyAppealWindow"
+			(faculty_id,scoring_semester_id,opens_at,closes_at,updated_by_user_id)
+			VALUES ('HIST',1,now()-interval '1 day',now()+interval '1 day','f7-manager')`);
 	}
 	const evidence = new RequestEvidenceService(pool, 600);
 	const faculty = async (db: PoolClient, actor: string) =>
@@ -54,8 +56,8 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	const assignment = new RequestAssignmentService(pool, async (db,head) => {
 		if (!managers) return null;
 		if (head.activityId) return { scope:{ kind:'activity',id:head.activityId },managerIds:managers };
-		const id = await faculty(db,head.ownerId);
-		return id ? { scope:{ kind:'faculty',id },managerIds:managers.filter(() => id === 'F7') } : null;
+		const id = head.kind === 'non_activity_score_appeal' && options.nonActivityApproval ? 'HIST' : await faculty(db,head.ownerId);
+		return id ? { scope:{ kind:'faculty',id },managerIds:managers.filter(() => id === 'F7' || id === 'HIST') } : null;
 	}, { pollSeconds: 30, maxBackoffSeconds: 300 });
 	const filing = new RecognitionFilingService(pool, {
 		references: async () => refs,
@@ -67,6 +69,7 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	}, randomUUID(), (db, head) => assignment.routeInitial(db, head));
 	const windows = new FacultyAppealWindowService(pool, {
 		currentFaculty:faculty,
+		semesterFaculty:async (db, actor) => options.nonActivityApproval ? 'HIST' : faculty(db, actor),
 		options:async (_db,manager) => ({
 			faculties:windowManagers.includes(manager) ? [{ id:'F7',label:'Faculty of the local fixture' }] : [],
 			semesters:[defaultReferences.semester],
@@ -92,7 +95,7 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 		]),
 	};
 	const reviewScope: RequestScopeProvider = async (_db,actor,scope) => managers === null ? 'unavailable' :
-		managers.includes(actor) && (scope.kind === 'activity' ? scope.id === 'F7-ACT' : scope.id === 'F7') ? 'allowed' : 'denied';
+		managers.includes(actor) && (scope.kind === 'activity' ? scope.id === 'F7-ACT' : (scope.id === 'F7' || scope.id === 'HIST')) ? 'allowed' : 'denied';
 	const appeals = new AppealFilingService(pool,windows,authority,randomUUID(),(db,head) => assignment.routeInitial(db,head));
 	const edit = new RequestEditContext(windows,randomUUID());
 	const reads = new StudentRequestReadService(pool,evidence,options.lifecycle ? {
@@ -120,8 +123,7 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	const app = createApp({ quiet: true, adminAccessStore: new AdminAccessRepository(pool),
 		ownedTrainingPolicyPool: options.ownedTrainingPolicy ? pool : undefined,
 		requests: options.configured === false ? undefined : { filing, evidence, ownerReads:reads, ...(options.lifecycle ? {
-			appeals,mutations,staff:{ windows,review,decisions,routing:{ assignments:assignment,
-				authorize:async (_db,actor) => administratorEnabled && actor === 'fixture-admin' ? 'allowed' : 'denied' } },
+			appeals,mutations,staff:{ windows,review,decisions },
 		} : {}) } });
 	const server = app.listen(options.port ?? 0, '127.0.0.1');
 	await once(server, 'listening');
@@ -154,7 +156,6 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 		setOfficial: (value: typeof official) => { official = value; },
 		setScoringAuthority: (available: boolean) => { scoringAuthority = available; },
 		setWindowManagers: (value: string[]) => { windowManagers = value; },
-		setAdministrator: (enabled: boolean) => { administratorEnabled = enabled; },
 		retryAssignments: () => assignment.retryDue(20),
 		close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }) };
 }

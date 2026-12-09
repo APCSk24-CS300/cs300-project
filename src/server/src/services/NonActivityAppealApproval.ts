@@ -88,7 +88,7 @@ export class NonActivityAppealApproval {
 		if (!filed) return;
 		const semesterId = String(head.semesterId);
 		const subject = await this.authority.subject(db,{ actor:assignment.managerId,studentId:head.ownerId,semesterId,subjectRef:filed.subjectRef });
-		if (!subject?.group.trim() || !subject.facultyId.trim() || !subject.revision.trim() ||
+		if (!subject?.group.trim() || subject.facultyId !== assignment.scope.id || !subject.revision.trim() ||
 			subject.occurrenceRef !== undefined && (!subject.occurrenceRef.trim() ||
 				subject.occurrenceRef.trim() !== subject.occurrenceRef || subject.occurrenceRef.length > 200)) return;
 		const scope = { kind:'faculty' as const,facultyId:subject.facultyId,semesterId };

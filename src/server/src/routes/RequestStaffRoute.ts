@@ -4,13 +4,11 @@ import type { AdminAccess } from '../middleware/RequireAdminAccess.ts';
 import { requestUnavailable } from '../middleware/RequireRequestAccess.ts';
 import type { FacultyAppealWindowService } from '../services/FacultyAppealWindowService.ts';
 import type { RequestReviewService, RequestDecisionService } from '../services/RequestReviewService.ts';
-import type { RequestAssignmentService, AdministratorGrant } from '../services/RequestAssignmentService.ts';
-import { requestBody, requestKey, requestText, requestVersion } from '../services/RequestInputs.ts';
+import { requestKey, requestVersion } from '../services/RequestInputs.ts';
 import { noRequestCache, requestResponseError } from './RequestFilingRoute.ts';
 
 export type RequestStaff = {
 	review?: RequestReviewService; decisions?: RequestDecisionService; windows?: FacultyAppealWindowService;
-	routing?: { assignments:RequestAssignmentService; authorize:AdministratorGrant };
 };
 
 type Params = { requestId:string; facultyId:string; semesterId:string };
@@ -24,7 +22,6 @@ const protect = (run: (req: Request<Params>, res: Response) => Promise<unknown>)
 export function createRequestStaffRoutes(access: AdminAccess, staff?: RequestStaff) {
 	const review = Router();
 	const windows = Router();
-	const routing = Router();
 	const manager = access.permission('appeal.review');
 	const signedIn = access.authenticated;
 	const body = (method: string) => [access.json([method]),
@@ -58,21 +55,5 @@ export function createRequestStaffRoutes(access: AdminAccess, staff?: RequestSta
 	windows.put<Params>('/:facultyId/:semesterId',noRequestCache,...signedIn,...body('PUT'),protect(async (req,res) =>
 		ok(res,await (staff?.windows ?? requestUnavailable()).save(actor(res),req.params.facultyId,req.params.semesterId,requestKey(req),req.body))));
 
-	routing.get<Params>('/:requestId',noRequestCache,...signedIn,protect(async (req,res) => {
-		const services = staff?.routing ?? requestUnavailable();
-		const result = await services.assignments.context(actor(res),req.params.requestId,services.authorize);
-		withEtag(res,result.version);
-		ok(res,result);
-	}));
-	routing.put<Params>('/:requestId',noRequestCache,...signedIn,...body('PUT'),protect(async (req,res) => {
-		const services = staff?.routing ?? requestUnavailable();
-		const { managerId,reason } = requestBody(req.body,['managerId','reason']);
-		const result = await services.assignments.manuallyAssign(actor(res),req.params.requestId,requestKey(req),
-			{ managerId:requestText(managerId,256),reason:requestText(reason),expectedVersion:requestVersion(req) },services.authorize);
-		const { managerId: _manager, ...original } = result.original;
-		withEtag(res,result.current.version);
-		ok(res,{ replayed:result.replayed,original:{...original,status:original.status ?? result.current.status,
-			recordedAt:original.recordedAt ?? result.current.recordedAt},current:result.current });
-	}));
-	return { review, windows, routing };
+	return { review, windows };
 }

@@ -15,7 +15,6 @@ const detailPath = (id: string) => `${path}/${encodeURIComponent(id)}`;
 const headers = (key: string) => ({ "Idempotency-Key": key });
 const mutation = (key: string, version: number) => ({ headers:{ ...headers(key), "If-Match":`"${version}"` } });
 const staffReview = (id: string) => `/manager/appeals/${encodeURIComponent(id)}`;
-const assignment = (id: string) => `/admin/request-assignments/${encodeURIComponent(id)}`;
 const windowPath = (faculty: string, semester: string) => `/manager/appeal-windows/${encodeURIComponent(faculty)}/${encodeURIComponent(semester)}`;
 const get = async <T>(url: string) => (await api.get<Success<T>>(url)).data;
 
@@ -70,9 +69,5 @@ export const requestsApi = {
   window(faculty: string, term: string) { return get<Schemas["Window"]>(windowPath(faculty,term)); },
   async saveWindow(faculty: string,term:string,body:Schemas["WindowWrite"],key:string) {
     return (await api.put<Success<Schemas["WindowResult"]>>(windowPath(faculty,term),body,{headers:headers(key)})).data;
-  },
-  routing(id: string) { return get<Schemas["RoutingContext"]>(assignment(id)); },
-  async assign(id:string,body:Schemas["RoutingWrite"],key:string,version:number) {
-    return (await api.put<Success<RequestReceipt>>(assignment(id),body,mutation(key,version))).data;
   },
 };

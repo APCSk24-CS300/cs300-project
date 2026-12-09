@@ -175,7 +175,7 @@ export class AppealFilingService {
 			if (!matches) options.blockerCodes = [`RECORD_${found.record.state.toUpperCase()}`];
 			subject = { kind, policySubject:id, claim:'missing' };
 		}
-		const window = await this.windows.student(db, actor, term, lock);
+		const window = await this.windows.student(db, actor, term, kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current', lock);
 		options.window = window.window;
 		if (matches) {
 			options.availability = window.state;

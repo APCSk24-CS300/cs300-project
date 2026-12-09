@@ -1,18 +1,36 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, RequestError, requestUnavailable, requireRequestActor, requireRequestRouting,
-	type RequestScope, type ScopedGrant } from '../middleware/RequireRequestAccess.ts';
-import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
+import { readRequestActor, requestUnavailable, type RequestScope } from '../middleware/RequireRequestAccess.ts';
+import { withTransaction } from '../repositories/AdminAudit.ts';
 import { addRequestAssignment, closeRequestAssignment, dueRequestRouting, leastLoadedRequestManager,
 	lockRequestWorkloads, scheduleRequestRouting } from '../repositories/RequestAssignmentRepository.ts';
-import { advanceRequest, currentRequestAssignment, lockRequestReplay, outstandingRequestPrompt, publicRequestId,
-	readManagedRequest, requestFingerprint, requestIsTerminal, saveRequestReplay, writeRequestNotice,
+import { advanceRequest, currentRequestAssignment, outstandingRequestPrompt,
+	readManagedRequest, requestIsTerminal, writeRequestNotice,
 	type ManagedRequest } from '../repositories/RequestWorkflowRepository.ts';
 
-export type RoutingSnapshot = { scope: RequestScope; managerIds: readonly string[] };
+export type RoutingSnapshot = { scope: RequestScope; managerIds: readonly string[] } |
+	{ scope: null; reason: 'no_membership' | 'unsupported_history' };
 /** The owner adapter must hold the current scope and eligible account facts through commit. */
 export type RequestRoutingProvider = (db: PoolClient, head: ManagedRequest) => Promise<RoutingSnapshot | null>;
-export type AdministratorGrant = (db: PoolClient, actor: string, head: ManagedRequest, scope: RequestScope) => Promise<ScopedGrant>;
-type AssignmentReceipt = { requestId: string; version: number; managerId: string; status?: ManagedRequest['status']; recordedAt?: string };
+
+function assignmentCause(head: ManagedRequest, cause: string) {
+	return head.kind === 'non_activity_score_appeal' ? 'semester_faculty:' + cause : cause;
+}
+
+/** Start with the authorized Requests composition. The next batch starts after the current one completes. */
+export function startRequestAssignmentWorker(service: RequestAssignmentService, intervalMs: number, limit: number,
+	reportError: (error: unknown) => void) {
+	if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 2147483647 ||
+		!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid routing worker configuration');
+	let stopped = false;
+	let timer: ReturnType<typeof setTimeout>;
+	const tick = async () => {
+		try { await service.retryDue(limit); }
+		catch (error) { reportError(error); }
+		finally { if (!stopped) timer = setTimeout(() => void tick(), intervalMs); }
+	};
+	void tick();
+	return () => { stopped = true; clearTimeout(timer); };
+}
 
 export class RequestAssignmentService {
 	private readonly pool: Pick<Pool, 'connect'>;
@@ -33,7 +51,9 @@ export class RequestAssignmentService {
 
 	private async snapshot(db: PoolClient, head: ManagedRequest) {
 		const result = await this.resolve(db, head);
-		if (!result || (head.activityId === null ? result.scope.kind !== 'faculty'
+		if (!result) return null;
+		if (!result.scope) return result;
+		if ((head.activityId === null ? result.scope.kind !== 'faculty'
 			: result.scope.kind !== 'activity' || result.scope.id !== head.activityId)) return null;
 		const managerIds: string[] = [];
 		for (const id of [...new Set(result.managerIds)].sort()) {
@@ -46,76 +66,19 @@ export class RequestAssignmentService {
 
 	async routeInitial(db: PoolClient, head: ManagedRequest) {
 		const snapshot = await this.snapshot(db, head) ?? requestUnavailable();
+		if (!snapshot.scope) {
+			await scheduleRequestRouting(db, head.id, this.options.pollSeconds);
+			return head;
+		}
 		await lockRequestWorkloads(db, snapshot.managerIds);
+		await this.revalidate(db, head, snapshot);
 		const manager = await leastLoadedRequestManager(db, snapshot.managerIds);
 		await scheduleRequestRouting(db, head.id, this.options.pollSeconds);
 		if (!manager) return head;
-		await addRequestAssignment(db, head.id, manager, snapshot.scope, { cause: 'initial_filing' });
+		await addRequestAssignment(db, head.id, manager, snapshot.scope, assignmentCause(head, 'initial_filing'));
 		const assigned = await advanceRequest(db, head, 'pending_review');
 		await writeRequestNotice(db, assigned, `${head.id}:${assigned.version}`, 'assigned', manager);
 		return assigned;
-	}
-
-	async manuallyAssign(actorId: string, requestId: string, key: string,
-		input: { expectedVersion: number; managerId: string; reason: string }, authorize: AdministratorGrant) {
-		const reason = input.reason.trim();
-		if (!reason) throw new RequestError(422, 'VALIDATION_FAILED', 'Provide an assignment reason');
-		return withTransaction(this.pool, async db => {
-			const actor = await readRequestActor(db, actorId);
-			requireRequestActor(actor, 'administrator');
-			const observed = await readManagedRequest(db, requestId) ?? requestNotFound();
-			const routing = await this.snapshot(db, observed) ?? requestUnavailable();
-			requireRequestRouting(actor, await authorize(db, actorId, observed, routing.scope));
-			const head = await readManagedRequest(db, requestId, true) ?? requestNotFound();
-			const replay = { actorId, operation: 'manually_assign', target: `request:${head.id}`, key,
-				fingerprint: requestFingerprint({ ...input, reason }) };
-			const existing = await lockRequestReplay<AssignmentReceipt>(db, replay);
-			if (existing) return { replayed: true, original: existing, version: head.version,
-				current: { requestId:publicRequestId(head),version:head.version,status:head.status,
-					recordedAt:existing.recordedAt ?? head.submittedAt.toISOString() } };
-			if (input.expectedVersion !== head.version || observed.version !== head.version) {
-				throw new RequestError(412, 'PRECONDITION_FAILED', 'Reload the current request');
-			}
-			if (head.appealId !== null || requestIsTerminal(head.status)) {
-				throw new RequestError(409, 'INVALID_STATE', 'The request cannot be reassigned');
-			}
-			if (!routing.managerIds.includes(input.managerId)) return requestNotFound();
-			const current = await currentRequestAssignment(db, head.id);
-			let changed = head;
-			if (current?.managerId !== input.managerId || current.scope.kind !== routing.scope.kind || current.scope.id !== routing.scope.id) {
-				await lockRequestWorkloads(db, current ? [current.managerId, input.managerId] : [input.managerId]);
-				if (current) await closeRequestAssignment(db, current.id, 'manual_reassignment');
-				await addRequestAssignment(db, head.id, input.managerId, routing.scope, { administratorId: actorId });
-				const prompt = await outstandingRequestPrompt(db, head.id);
-				changed = await advanceRequest(db, head, prompt ? 'additional_information_required' : 'pending_review');
-				await scheduleRequestRouting(db, head.id, this.options.pollSeconds);
-				await writeAudit(db, { actorUserId: actorId, entityType: 'ManagedRequest', entityId: head.id,
-					action: 'request.manually_assign', reason, before: { assignee: current?.managerId ?? null },
-					after: { assignee: input.managerId, version: changed.version } });
-				await writeRequestNotice(db, changed, `${head.id}:${changed.version}`, 'assigned', input.managerId);
-			}
-			const original = { requestId: publicRequestId(head), version: changed.version, managerId: input.managerId,
-				status:changed.status,recordedAt:new Date().toISOString() };
-			await saveRequestReplay(db, replay, original, changed);
-			const { managerId: _manager, ...snapshot } = original;
-			return { replayed: false, original, version: changed.version, current:snapshot };
-		});
-	}
-
-	async context(actorId: string, requestId: string, authorize: AdministratorGrant) {
-		return withTransaction(this.pool, async db => {
-			const user = await readRequestActor(db,actorId);
-			requireRequestActor(user,'administrator');
-			const head = await readManagedRequest(db,requestId,true) ?? requestNotFound();
-			const routing = await this.snapshot(db,head) ?? requestUnavailable();
-			requireRequestRouting(user,await authorize(db,actorId,head,routing.scope));
-			const assigned = await currentRequestAssignment(db,head.id);
-			const { rows } = await db.query<{ id:string; label:string }>(
-				`SELECT user_id AS id,full_name AS label FROM "User" WHERE user_id=ANY($1::text[]) ORDER BY full_name,user_id`,
-				[requestIsTerminal(head.status) ? [] : routing.managerIds]);
-			return { requestId:publicRequestId(head),status:head.status,version:head.version,assignedManagerId:assigned?.managerId ?? null,
-				eligibleManagers:rows };
-		});
 	}
 
 	/** Call from a controlled runner. Each item gets its own transaction and rechecks its due time. */
@@ -148,18 +111,35 @@ export class RequestAssignmentService {
 	private async reconcile(db: PoolClient, head: ManagedRequest, snapshot: RoutingSnapshot) {
 		const current = await currentRequestAssignment(db, head.id);
 		await scheduleRequestRouting(db, head.id, this.options.pollSeconds);
+		if (!snapshot.scope) {
+			if (current) {
+				await lockRequestWorkloads(db, [current.managerId]);
+				await closeRequestAssignment(db, current.id, 'scope_lost');
+				await advanceRequest(db, head, 'pending_assignment');
+			}
+			return;
+		}
 		if (current && current.scope.kind === snapshot.scope.kind && current.scope.id === snapshot.scope.id &&
 			snapshot.managerIds.includes(current.managerId)) return;
 		await lockRequestWorkloads(db, current ? [current.managerId, ...snapshot.managerIds] : snapshot.managerIds);
+		await this.revalidate(db, head, snapshot);
 		if (current) await closeRequestAssignment(db, current.id, 'scope_lost');
 		const manager = await leastLoadedRequestManager(db, snapshot.managerIds);
 		if (!manager) {
 			if (current) await advanceRequest(db, head, 'pending_assignment');
 			return;
 		}
-		await addRequestAssignment(db, head.id, manager, snapshot.scope, { cause: current ? 'scope_lost' : 'retry' });
+		await addRequestAssignment(db, head.id, manager, snapshot.scope, assignmentCause(head, current ? 'scope_lost' : 'retry'));
 		const prompt = await outstandingRequestPrompt(db, head.id);
 		const assigned = await advanceRequest(db, head, prompt ? 'additional_information_required' : 'pending_review');
 		await writeRequestNotice(db, assigned, `${head.id}:${assigned.version}`, 'assigned', manager);
+	}
+
+	private async revalidate(db: PoolClient, head: ManagedRequest, prior: Extract<RoutingSnapshot, { scope: RequestScope }>) {
+		const now = await this.snapshot(db, head);
+		if (!now?.scope || now.scope.kind !== prior.scope.kind || now.scope.id !== prior.scope.id ||
+			now.managerIds.length !== prior.managerIds.length || now.managerIds.some((id, index) => id !== prior.managerIds[index])) {
+			requestUnavailable();
+		}
 	}
 }

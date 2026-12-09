@@ -33,7 +33,7 @@ describe("navigation", () => {
       ["Activity Reports", "/manager/reports"],
     ]);
     expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
-      "Dashboard", "User Management", "Request Assignment", "Organization Managers", "Activity Categories",
+      "Dashboard", "User Management", "Organization Managers", "Activity Categories",
       "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
@@ -42,7 +42,7 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/admin/request-assignments", "/manager/appeals", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
+        "/admin/dashboard", "/admin/users", "/manager/appeals", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
         "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/participation-history", "/student/registrations", "/student/requests",
         "/notifications", "/notifications", "/student/calendar",

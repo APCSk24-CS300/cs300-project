@@ -9,6 +9,7 @@ type Window = RequestSchemas['Window'];
 type WindowOptions = RequestSchemas['WindowOptions'];
 export type WindowAuthority = {
 	currentFaculty(db: PoolClient, student: string): Promise<string | null>;
+	semesterFaculty(db: PoolClient, student: string, semester: string): Promise<string | null>;
 	options(db: PoolClient, manager: string): Promise<WindowOptions | null>;
 	manage(db: PoolClient, manager: string, faculty: string, semester: string): Promise<ScopedGrant>;
 };
@@ -24,8 +25,14 @@ export class FacultyAppealWindowService {
 			opensAt: row?.opens_at.toISOString() ?? null, closesAt: row?.closes_at.toISOString() ?? null };
 	}
 
-	async student(db: PoolClient, actor: string, semesterId: string, lock = false) {
-		const faculty = await this.authority.currentFaculty(db, actor) ?? requestUnavailable();
+	async student(db: PoolClient, actor: string, semesterId: string, scope: 'current' | 'scoring_semester', lock = false) {
+		const faculty = (scope === 'current' ? await this.authority.currentFaculty(db, actor)
+			: await this.authority.semesterFaculty(db, actor, semesterId)) ?? requestUnavailable();
+		if (lock) {
+			const { rows: [fence] } = await db.query<{ held: boolean }>(
+				'SELECT pg_try_advisory_xact_lock_shared(hashtextextended($1, 102026)) AS held', [JSON.stringify([faculty, semesterId])]);
+			if (!fence.held) requestUnavailable();
+		}
 		const window = await this.read(db, faculty, semesterId, lock);
 		const { rows: [current] } = await db.query<{ open: boolean }>(
 			`SELECT opens_at <= tick.now AND tick.now < closes_at AS open FROM "FacultyAppealWindow"

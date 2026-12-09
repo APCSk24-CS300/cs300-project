@@ -126,9 +126,10 @@ test('window, queue, opening, prompt, pending reply, routing and duplicate rejec
 		await http.json(student+'/replies',200,reply);
 		assert.equal((await http.json(student+'/replies',200,reply)).data.replayed,true);
 		http.setManagers([other]);
-		const routing=await http.json(route,200,{},admin);
-		assert.equal(routing.data.assignedManagerId,null);
-		await http.json(route,200,write({managerId:other,reason:'Local reassignment'},{method:'PUT',etag:routing.response.headers.get('etag')!}),admin);
+		assert.equal((await http.request(route,{},admin)).status,404);
+		assert.equal((await http.request(route,write({managerId:other,reason:'Removed operation'},{method:'PUT'}),admin)).status,404);
+		await pool.query('UPDATE "ManagedRequest" SET next_routing_at=now()');
+		await http.retryAssignments();
 		await http.json(student+'/evidence/'+evidenceId+'?disposition=metadata',404,{},manager);
 		const newContext=await http.json(review+'/review-context?view=open',200,{},other);
 		const reviewTwo=await http.json(review+'/open',200,write({open:true},{etag:newContext.response.headers.get('etag')!}),other);
@@ -192,7 +193,7 @@ test('normal server composition fails closed on appeal options, staff writes and
 		await http.json(policyOptions('occurrence'),503);
 		await http.json('/manager/appeals/m-1/actions',503,write({action:'approve'},{etag:'"1"'}),'f7-manager');
 	await http.json('/manager/appeal-windows',503,{},'f7-manager');
-		await http.json('/admin/request-assignments/m-1',503,{},'fixture-admin');
+		assert.equal((await http.request('/admin/request-assignments/m-1',{},'fixture-admin')).status,404);
 	});
 
 test('faculty window is unconfigured until initial save, rejects a future filing, and rechecks its close at submit',

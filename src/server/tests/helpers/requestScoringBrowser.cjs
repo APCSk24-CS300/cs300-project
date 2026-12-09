@@ -133,7 +133,6 @@ async function run() {
 	try {
 		const student = await signIn('f7-s1');
 		const manager = await signIn('f7-manager');
-		const admin = await signIn('fixture-admin');
 		const file = async (type, query, fields, description) => {
 			const { data: options } = await student.api('/requests/filing-options?type=' + type + query);
 			const draftKey = randomUUID();
@@ -232,9 +231,6 @@ async function run() {
 		await manager.show('Controlled external research');
 		await manager.navigate('/manager/appeals/windows?lang=en');
 		await manager.show('Faculty of the local fixture');
-		await admin.navigate('/admin/request-assignments/' + base.id + '?lang=en');
-		await admin.api('/admin/request-assignments/' + base.id);
-		await manager.api('/admin/request-assignments/' + base.id, 403);
 		for (const selected of [recognition, base, missing]) await manager.api(ownerPath(selected.id), 403);
 
 		await decision(recognition, { rule: { policyKey, ruleKey: research }, entitlementBasis: 'One verified research entitlement',

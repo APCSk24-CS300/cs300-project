@@ -15,7 +15,8 @@ export class RequestEditContext {
 
 	async describe(db: PoolClient, head: ManagedRequest) {
 		if (head.kind === 'external_recognition') return { canEdit: true };
-		const current = await this.windows.student(db, head.ownerId, String(head.semesterId));
+		const current = await this.windows.student(db, head.ownerId, String(head.semesterId),
+			head.kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current');
 		if (current.state !== 'ready') return { canEdit: false, blocker: current.state === 'closed' ?
 			'APPEAL_WINDOW_CLOSED' : 'APPEAL_WINDOW_NOT_CONFIGURED' };
 		return { canEdit: true, editContextToken: jwt.sign({ fence:this.fence(head,current.window) }, this.key,
@@ -26,7 +27,8 @@ export class RequestEditContext {
 		// Changing the historical rule suggestion requires an owner-provided historical catalogue.
 		if (input.proposedRule) requestUnavailable();
 		if (head.kind === 'external_recognition') return;
-		const current = await this.windows.student(db, head.ownerId, String(head.semesterId), true);
+		const current = await this.windows.student(db, head.ownerId, String(head.semesterId),
+			head.kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current', true);
 		this.windows.requireOpen(current.state);
 		if (token) {
 			try {

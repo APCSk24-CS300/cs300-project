@@ -121,7 +121,6 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
       ["POST","requests/m-1/replies",POST],
       ["POST","manager/appeals/m-1/actions",POST],
       ["PUT","manager/appeal-windows/F7/1",PUT],
-      ["PUT","admin/request-assignments/m-1",PUT],
     ] as const) {
       const headers = { "If-Match":'"1"', "Idempotency-Key":"exact-command", Authorization:"Bearer active-user" };
       const response = await forward(request(path,{method,headers,body:"{}"}),ctx(...path.split("/")));
@@ -451,4 +450,17 @@ describe("/api/backend forwarder: profile, multipart and binary (plan 006 step 7
     expect(fetchMock.mock.calls[0]![0]).toBe(`http://backend:8080/api/v1/${route.join("/")}?language=vi`);
     expect(new Headers(fetchMock.mock.calls[0]![1].headers).get("Authorization")).toBe("Bearer m");
   });
+});
+
+it("rejects both removed manual request assignment methods before forwarding", async () => {
+  const target = "admin/request-assignments/m-1";
+  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  try {
+    for (const handler of [GET, PUT]) {
+      const req = new NextRequest("http://localhost/api/backend/" + target, { method: handler === GET ? "GET" : "PUT" });
+      const res = await handler(req, { params: Promise.resolve({ path: target.split("/") }) });
+      expect(res.status).toBe(404);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally { fetchSpy.mockRestore(); }
 });

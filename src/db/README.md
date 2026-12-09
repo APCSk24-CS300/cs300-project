@@ -70,7 +70,7 @@ container, and volume together.
 
 ### Restricted access checks
 
-DB-01 reuses the existing grants without local corrections. The 34-entry ledger uses
+DB-01 reused the existing grants without local corrections. Its original 34-entry ledger uses
 basenames and has no SQL checksums. The numbered Git tree is identical at `c287b33`
 and `1be657a`. Migration and policy publication remain separate from `app_runtime`.
 Existing authority checks use statement-trigger-protected lock columns. The runtime
@@ -143,6 +143,37 @@ Keep the gates in place until the replacement has the following properties:
 | DB-09 | Reconcile and approve hosted packaging and grants separately. |
 
 # Development seed data
+
+## DB-02B faculty authority
+
+The numbered chain adds `026_manager_faculty.sql` and
+`027_student_semester_faculty.sql`. A current mapping can be revoked and regranted
+with an incremented revision. The local publisher stores each transition and
+academic correction in `AuditLog`. A certified row with a null faculty means
+known absence. An absent student/semester row means unsupported history.
+
+For a fresh isolated volume the bootstrap applies the two migrations and then
+[installs the local authority read boundary](local-faculty-authority-access.sql).
+For a verified DB-01 database, apply only the two unapplied numbered migrations
+under the migration owner, then apply that access file. The local launcher verifies
+all 36 basenames. The restricted runtime can execute parameter-scoped projections.
+The function owner has RLS-governed column reads and cannot log in. Neither the
+runtime nor the AI role can change authority facts or read their provenance.
+
+The controlled [FacultyAuthority service](../server/src/services/FacultyAuthority.ts)
+requires the explicitly verified Student Affairs `Organization.organization_id`.
+The separate [publisher](../server/src/services/FacultyAuthorityPublisher.ts) takes
+an authorized publication connection and distinct operator sets for Manager
+assignments and academic facts. Each command checks the actor's live Administrator
+role, an explicit operator grant, a source reference, a reason and the expected
+revision. Qualification of university issuers and the institutional source is a
+release dependency. The migrations grant nobody `appeal.window.manage` by default.
+
+UC-33 uses the certified disputed-semester faculty for the window, reviewer and
+scoring checks. UC-26 keeps current-faculty window selection and Activity authority.
+UC-25 keeps current-faculty routing, the first-submission term and Recognition
+approval checks. Request assignment and reassignment use the controlled automatic
+worker. Bare startup keeps the dependent providers and scoring writers gated.
 
 ## Administrator login
 

@@ -128,6 +128,7 @@ import { ParticipationReviewService } from './services/ParticipationReviewServic
 import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
 import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
 import { createTrainingEvidenceRoute } from './routes/TrainingEvidenceRoute.ts';
+import type { FacultyAuthority } from './services/FacultyAuthority.ts';
 import { TrainingEvidenceReviewService } from './services/TrainingEvidenceReview.ts';
 import { AttendanceListService } from './services/AttendanceListService.ts';
 import { AttendanceListController } from './controllers/AttendanceListController.ts';
@@ -226,6 +227,7 @@ export interface AppOptions {
 	notificationStore?: NotificationStore,
 	requestNoticeAccess?: RequestNoticeAccess,
 	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
+	trainingEvidenceAuthority?: Pick<FacultyAuthority, 'scoreEvidence' | 'listScoringFaculties'>,
 	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
 		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
 	notificationPreferenceStore?: NotificationPreferenceStore,
@@ -244,7 +246,10 @@ export function createApp(options: AppOptions = {}) {
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
 	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
 	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
-	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool), adminAccess));
+	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool, {
+		faculty: options.trainingEvidenceAuthority?.scoreEvidence,
+		listFacultyIds: options.trainingEvidenceAuthority?.listScoringFaculties,
+	}), adminAccess));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
@@ -259,7 +264,6 @@ export function createApp(options: AppOptions = {}) {
 	const staffRequests = createRequestStaffRoutes(adminAccess, options.requests?.staff);
 	app.use('/api/v1/manager/appeals', staffRequests.review);
 	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
-	app.use('/api/v1/admin/request-assignments', staffRequests.routing);
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 

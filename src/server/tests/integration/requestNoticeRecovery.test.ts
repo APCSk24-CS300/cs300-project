@@ -137,14 +137,9 @@ test('managed notices retain one intent and share safe delivery, recovery and re
 	const reply = await notice('reply');
 	const edit = await notice('edit');
 	assert.deepEqual([reply.recipient,edit.recipient],[manager,manager]);
-	await pool.query(`INSERT INTO "Role"(role_id,code,name) VALUES (43,'administrator','Administrator');
-		INSERT INTO "User"(user_id,email,password_hash,full_name) VALUES ('f1-admin','f1-admin@example.invalid','test','Controlled administrator');
-		INSERT INTO "UserRole"(user_id,role_id,granted_by_user_id) VALUES ('f1-admin',43,'f1-admin');
-		INSERT INTO "Administrator"(user_id) VALUES ('f1-admin')`);
 	setRouting({ scope:{kind:'faculty',id:'F7'},managerIds:['f7-other'] });
-	const assigned = await assignments.manuallyAssign('f1-admin',requestId,'reassign',{
-		reason:'Fixture reassign',managerId:'f7-other',expectedVersion:edited.current.version,
-	},async () => 'allowed');
+	await pool.query('UPDATE "ManagedRequest" SET next_routing_at=now()');
+	await assignments.retryDue(10);
 	const { rows:[newAssignment] } = await pool.query<{ id:string }>(`SELECT notification_id::text AS id
 		FROM "RequestNoticeCorrelation" WHERE notice_kind='assigned' AND recipient_user_id='f7-other'`);
 	assert.deepEqual(await restart.resolveNotificationTarget(manager,'manager',reply.id),{ available:false,href:null });
@@ -156,7 +151,7 @@ test('managed notices retain one intent and share safe delivery, recovery and re
 	await restart.processPendingEmailDeliveries();
 	assert.equal(sent.length,beforeReassignment+1);
 	assert.equal(sent.at(-1)?.recipientUserId,'f7-other');
-	await workflow.act(student,requestId,'withdraw',assigned.current.version,{ kind:'withdraw' });
+	await workflow.act(student,requestId,'withdraw',edited.current.version + 1,{ kind:'withdraw' });
 	const withdrawal = await notice('withdraw');
 	assert.equal(withdrawal.recipient,'f7-other');
 	assert.deepEqual(await restart.resolveNotificationTarget('f7-other','manager',withdrawal.id),{ available:false,href:null });

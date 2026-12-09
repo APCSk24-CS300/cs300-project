@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireAssignedReview, requireRequestActor, requireRequestOwner,
-	requireScopedGrant, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+	requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { closeRequestAssignment, lockRequestWorkloads } from '../repositories/RequestAssignmentRepository.ts';
 import { advanceRequest, currentRequestAssignment, insertManagedRequest, lockRequestReplay, outstandingRequestPrompt,
@@ -30,7 +30,7 @@ type Recorded = ReturnType<typeof receipt> & { assignmentId?: string; recordedAt
 type Authority = {
 	authorizeFiling(db: PoolClient, ownerId: string, input: RequestFiling): Promise<void | RequestSubject>;
 	authorizeEdit(db: PoolClient, head: ManagedRequest, input: RevisionInput, contextToken?: string): Promise<void>;
-	reviewScope: RequestScopeProvider;
+	reviewScope: RequestReviewScopeProvider;
 	prepareReview(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<object>;
 	authorizeDuplicate?(db: PoolClient, actor: string, head: ManagedRequest, reference: string): Promise<boolean>;
 	activityAppealApproval?: ActivityAppealApproval;
@@ -149,7 +149,7 @@ export class RequestWorkflowService {
 			if (isManager) {
 				if (!reviewAssignment || reviewAssignment.managerId !== actorId) return requestNotFound();
 				requireAssignedReview(actor, actorId, reviewAssignment.managerId,
-					await this.authority.reviewScope(db, actorId, reviewAssignment.scope));
+					await this.authority.reviewScope(db, actorId, reviewAssignment.scope, head));
 			} else requireRequestOwner(actor, actorId, head.ownerId);
 
 			const replay = { actorId, operation: action.kind, target: `request:${head.id}`, key,
@@ -183,6 +183,7 @@ export class RequestWorkflowService {
 					decision = await activityScoring.decide(db,head,assignment,action);
 				} else throw blocked();
 				await lockRequestWorkloads(db,[assignment.managerId]);
+				requireScopedGrant(await this.authority.reviewScope(db, actorId, assignment.scope, head));
 				await closeRequestAssignment(db,assignment.id,'decision');
 				await db.query(`UPDATE "RequestInformationPrompt" SET closure='decision',closed_at=clock_timestamp()
 					WHERE request_id=$1 AND closed_at IS NULL`,[head.id]);
@@ -209,7 +210,7 @@ export class RequestWorkflowService {
 				return { replayed: false, original, current: original, kind: 'detail' as const, detail };
 			}
 
-			const existing = isManager ? assignment : await this.recheckOwnerAssignment(db, assignment);
+			const existing = isManager ? assignment : await this.recheckOwnerAssignment(db, head, assignment);
 			const changed = await this.changeRequest(db, actorId, head, existing, action);
 			await auditRequest(db, actorId, action.kind, changed, head);
 			const noticeTo = isManager ? head.ownerId : existing?.managerId;
@@ -235,14 +236,13 @@ export class RequestWorkflowService {
 			? { kind: 'faculty', id: row.facultyId } : { kind: 'activity', id: row.activityId } };
 	}
 
-	private async recheckOwnerAssignment(db: PoolClient, assignment: RequestAssignment | null) {
+	private async recheckOwnerAssignment(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment | null) {
 		if (!assignment) return null;
 		const actor = await readRequestActor(db, assignment.managerId);
 		let eligible = false;
 		if (actor?.active && !actor.mustChangePassword && actor.roles.length === 1 && actor.roles[0] === 'manager' &&
 			actor.permissions.includes('appeal.review')) {
-			const grant = await this.authority.reviewScope(db, assignment.managerId, assignment.scope);
-			if (grant === 'unavailable') requireScopedGrant(grant);
+			const grant = await this.authority.reviewScope(db, assignment.managerId, assignment.scope, head);
 			eligible = grant === 'allowed';
 		}
 		if (eligible) return assignment;

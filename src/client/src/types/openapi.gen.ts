@@ -2854,30 +2854,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/request-assignments/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get scoped routing context without request contents
-         * @description Administrator with separate effective routing authority and scope for this case. Disclose only minimal routing metadata and eligible candidates.
-         */
-        get: operations["getRequestAssignmentContext"];
-        /**
-         * Assign or reassign to a currently eligible Manager
-         * @description Administrator with separate effective routing authority and scope for this case. Require the current version and a reason. Recheck target eligibility, preserve the request and prompt history, and audit the change.
-         */
-        put: operations["assignRequestManually"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5580,17 +5556,6 @@ export interface components {
             open: true;
         };
         OpenResult: components["schemas"]["OpenedDetail"] | components["schemas"]["OpeningRefreshRequired"] | components["schemas"]["OpeningClosed"];
-        RoutingContext: {
-            requestId: components["schemas"]["RequestId"];
-            status: components["schemas"]["RequestStatus"];
-            version: number;
-            assignedManagerId: string | null;
-            eligibleManagers: components["schemas"]["Ref"][];
-        };
-        RoutingWrite: {
-            managerId: string;
-            reason: string;
-        };
         WindowResult: {
             replayed: boolean;
             original: components["schemas"]["Window"];
@@ -5677,7 +5642,7 @@ export interface components {
             /** Format: date-time */
             endedAt: string | null;
             /** @enum {string} */
-            basis: "activity" | "current_faculty";
+            basis: "activity" | "current_faculty" | "semester_faculty";
             scope: components["schemas"]["Ref"];
             /** @enum {string} */
             origin: "system" | "administrator";
@@ -13064,91 +13029,6 @@ export interface operations {
                         /** @enum {boolean} */
                         success: true;
                         data: components["schemas"]["WindowResult"];
-                    };
-                };
-            };
-            400: components["responses"]["InvalidRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["StalePrecondition"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["InvalidSemantics"];
-            428: components["responses"]["MissingPrecondition"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["ServiceUnavailable"];
-        };
-    };
-    getRequestAssignmentContext: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: components["schemas"]["RequestId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Get scoped routing context without request contents */
-            200: {
-                headers: {
-                    /** @description Current authorized resource version */
-                    ETag?: string;
-                    /** @description Private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                        data: components["schemas"]["RoutingContext"];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["ServiceUnavailable"];
-        };
-    };
-    assignRequestManually: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique key for this semantic operation and exact authorized retries */
-                "Idempotency-Key": string;
-                /** @description Current strong request version advertised by this API */
-                "If-Match": string;
-            };
-            path: {
-                requestId: components["schemas"]["RequestId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoutingWrite"];
-            };
-        };
-        responses: {
-            /** @description Assign or reassign to a currently eligible Manager */
-            200: {
-                headers: {
-                    /** @description Current authorized resource version */
-                    ETag?: string;
-                    /** @description Private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                        data: components["schemas"]["MutationReceipt"];
                     };
                 };
             };

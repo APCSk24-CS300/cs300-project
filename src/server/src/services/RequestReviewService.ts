@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, requireRequestActor, requireScopedGrant, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, requestNotFound, requireRequestActor, requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { withFacultyReviewSnapshot } from '../repositories/FacultyAuthorityRepository.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { currentRequestAssignment, parseRequestId, readManagedRequest, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { managedRequestColumns, requestCard, StudentRequestReadService } from './StudentRequestReadService.ts';
@@ -56,7 +57,7 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 }
 
 export class RequestReviewService {
-	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly scope: RequestScopeProvider,
+	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly scope: RequestReviewScopeProvider,
 		private readonly reads: StudentRequestReadService, private readonly activityApproval?: ActivityAppealApproval,
 		private readonly nonActivityApproval?: NonActivityAppealApproval, private readonly recognition?: RecognitionApproval) {}
 
@@ -64,7 +65,7 @@ export class RequestReviewService {
 		const head = await readManagedRequest(db,id,true) ?? requestNotFound();
 		const assignment = await currentRequestAssignment(db,head.id) ?? requestNotFound();
 		if (assignment.managerId !== actor) return requestNotFound();
-		requireScopedGrant(await this.scope(db,actor,assignment.scope));
+		requireScopedGrant(await this.scope(db,actor,assignment.scope,head));
 		return { head,assignment };
 	}
 
@@ -101,10 +102,9 @@ export class RequestReviewService {
 
 	async context(actor: string, id: string, view: unknown) {
 		if (view !== undefined && view !== 'open' && view !== 'review') return invalidRequest('Invalid review view');
-		return withTransaction(this.pool, async db => {
-			if ((this.activityApproval || this.nonActivityApproval || this.recognition) && view !== 'open') {
-				await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-			}
+		const transaction = (this.activityApproval || this.nonActivityApproval || this.recognition) && view !== 'open'
+			? withFacultyReviewSnapshot : withTransaction;
+		return transaction(this.pool, async db => {
 			requireRequestActor(await readRequestActor(db,actor),'manager','appeal.review');
 			const { head,assignment } = await this.assigned(db,actor,id);
 			const opening: RequestSchemas['OpenContext'] = { view:'open',requestVersion:head.version };
@@ -144,9 +144,9 @@ export class RequestReviewService {
 	async detail(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<RequestSchemas['ManagerDetail']> {
 		const base = await this.reads.managedDetail(db,head);
 		const { rows } = await db.query<{ manager:string; label:string; start:Date; end:Date|null;
-			activity:string|null; faculty:string|null; origin:string; actor:string|null; actorLabel:string|null; reason:string|null }>(
+			activity:string|null; faculty:string|null; semesterFaculty:boolean|null; origin:string; actor:string|null; actorLabel:string|null; reason:string|null }>(
 			`SELECT a.manager_id AS manager,u.full_name AS label,a.started_at AS start,a.ended_at AS end,
-			 a.activity_id AS activity,a.faculty_id AS faculty,a.origin,a.actor_id AS actor,b.full_name AS "actorLabel",a.end_reason AS reason
+			 a.activity_id AS activity,a.faculty_id AS faculty,a.system_cause LIKE 'semester_faculty:%' AS "semesterFaculty",a.origin,a.actor_id AS actor,b.full_name AS "actorLabel",a.end_reason AS reason
 			 FROM "ManagedRequestAssignment" a JOIN "User" u ON u.user_id=a.manager_id
 			 LEFT JOIN "User" b ON b.user_id=a.actor_id WHERE a.request_id=$1 ORDER BY a.assignment_id`,[head.id]);
 		const scoring = head.kind === 'activity_score_appeal' && this.activityApproval
@@ -165,7 +165,7 @@ export class RequestReviewService {
 			actions,
 			assignmentHistory:rows.map(row => ({
 				manager:{id:row.manager,label:row.label},assignedAt:row.start.toISOString(),endedAt:row.end?.toISOString() ?? null,
-				basis:row.activity ? 'activity' : 'current_faculty',scope:{id:row.activity ?? row.faculty!,label:row.activity ?? row.faculty!},
+				basis:row.activity ? 'activity' : row.semesterFaculty ? 'semester_faculty' : 'current_faculty',scope:{id:row.activity ?? row.faculty!,label:row.activity ?? row.faculty!},
 				origin:row.origin === 'manual' ? 'administrator' : 'system',
 				...(row.actor && row.actorLabel ? { assignedBy:{id:row.actor,label:row.actorLabel} } : {}),
 				...(row.reason ? { endedReason:row.reason } : {}),

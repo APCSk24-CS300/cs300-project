@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireRequestActor, requireRequestOwner, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireRequestActor, requireRequestOwner, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { parseRequestId, readManagedRequest, requestIsTerminal, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
 import type { RequestEvidenceService } from './RequestEvidenceService.ts';
@@ -62,10 +62,10 @@ export class StudentRequestReadService {
 	private readonly edit?: RequestEditContext;
 	private readonly subjectOption?: (db: PoolClient, actor: string, semester: string, ref: string) =>
 		Promise<RequestSchemas['PolicySubjectOption'] | undefined>;
-	private readonly reviewScope?: RequestScopeProvider;
+	private readonly reviewScope?: RequestReviewScopeProvider;
 
 	constructor(pool: Pick<Pool, 'connect'>, evidence: RequestEvidenceService, options?: {
-		edit?: RequestEditContext; subjectOption?: StudentRequestReadService['subjectOption']; reviewScope?: RequestScopeProvider;
+		edit?: RequestEditContext; subjectOption?: StudentRequestReadService['subjectOption']; reviewScope?: RequestReviewScopeProvider;
 	}) {
 		this.pool = pool;
 		this.evidence = evidence;
@@ -219,8 +219,8 @@ export class StudentRequestReadService {
 			return true;
 		});
 		if (managed) return this.evidence.readManaged(actor, { requestId, evidenceId, bytes },
-			(db, _head, assignment, _association, historical) => !historical && assignment && this.reviewScope
-				? this.reviewScope(db,actor,assignment.scope) : Promise.resolve('denied'));
+			(db, head, assignment, _association, historical) => !historical && assignment && this.reviewScope
+				? this.reviewScope(db,actor,assignment.scope,head) : Promise.resolve('denied'));
 		const legacy = await this.evidence.readLegacyOwner(actor, requestId, evidenceId, bytes);
 		return { fileName: unavailableEvidenceName, mimeType: legacy.mimeType, sizeBytes: legacy.sizeBytes, available: false, payload: null };
 	}

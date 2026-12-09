@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { EFFECTIVE_CODES } from '../repositories/effectivePermissions.ts';
+import type { ManagedRequest } from '../repositories/RequestWorkflowRepository.ts';
 
 export class RequestError extends Error {
 	readonly status: number;
@@ -23,6 +24,10 @@ export type RequestScope = { kind: 'activity' | 'faculty'; id: string };
 export type ScopedGrant = 'allowed' | 'denied' | 'unavailable';
 export type RequestScopeProvider = (
 	db: PoolClient, actor: string, scope: RequestScope
+) => Promise<ScopedGrant>;
+export type RequestReviewScopeProvider = (
+	db: PoolClient, actor: string, scope: RequestScope,
+	head: Pick<ManagedRequest, 'kind' | 'ownerId' | 'semesterId' | 'activityId'>
 ) => Promise<ScopedGrant>;
 
 export function requestNotFound(): never {
@@ -83,11 +88,6 @@ export function requireAssignedReview(actor: RequestActor | null, actorId: strin
 	requireRequestActor(actor, 'manager', 'appeal.review');
 	if (actorId !== managerId) requestNotFound();
 	requireScopedGrant(scope);
-}
-
-export function requireRequestRouting(actor: RequestActor | null, grant: ScopedGrant | undefined) {
-	requireRequestActor(actor, 'administrator');
-	requireScopedGrant(grant);
 }
 
 /** An evidence grant is supplied for the exact request, revision and evidence association by its owner. */

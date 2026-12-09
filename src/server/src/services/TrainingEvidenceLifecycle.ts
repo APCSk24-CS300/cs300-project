@@ -7,7 +7,7 @@ import {
 } from '../repositories/TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { Function7Error, missing } from './Function7Access.ts';
-import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
+import { authorizeTrainingEvidenceFaculty, matchesFacultyFence, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
 import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
@@ -228,7 +228,8 @@ export class TrainingEvidenceLifecycle {
 			return replay.receipt;
 		}
 		if (review.revision !== command.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
-		if (review.receipt || review.expired || review.cancelled || fence !== review.fence) {
+		const authorityMatches = review.scope.kind === 'faculty' ? matchesFacultyFence(review.fence, fence) : fence === review.fence;
+		if (review.receipt || review.expired || review.cancelled || !authorityMatches) {
 			return conflict('Re-review the evidence against its current revision and authority');
 		}
 		if (selected.some(item => item.row.operation !== 'confirm') && command.acknowledgeChanges !== true) {
@@ -250,6 +251,8 @@ export class TrainingEvidenceLifecycle {
 		if (review.scope.kind === 'activity') {
 			const issues = await this.dependencies.validateActivity?.(db,review.scope,prepared.map(item => item.row));
 			if (!issues || issues.size) return conflict(issues?.values().next().value ?? 'Activity eligibility is unavailable');
+		} else if (fence !== await this.authorize(db, actor, review.scope, prepared.map(item => item.row))) {
+			return conflict('Re-review the evidence against its current faculty authority');
 		}
 		for (const item of prepared) {
 			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));

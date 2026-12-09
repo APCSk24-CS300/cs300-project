@@ -15,8 +15,7 @@ export const workflowCopy = {
     ask:"Yêu cầu bổ sung", reject:"Từ chối", duplicate:"Từ chối do trùng lặp", reason:"Lý do",
     basis:"Căn cứ xác minh", scoringBlocked:"Chưa thể phê duyệt điểm vì chưa xác minh được nguồn và quyền ghi điểm.",
     windows:"Cấu hình thời gian khiếu nại", faculty:"Khoa", opens:"Mở lúc (giờ Việt Nam)", closes:"Đóng lúc (giờ Việt Nam)",
-    saveWindow:"Lưu khung thời gian", routing:"Phân công yêu cầu", requestId:"Mã yêu cầu", search:"Tìm yêu cầu",
-    manager:"Người xét duyệt", assign:"Phân công", noManagers:"Không có người xét duyệt đủ điều kiện",
+    saveWindow:"Lưu khung thời gian",
     select:"Vui lòng chọn", reviewNotes:"Lịch sử xét duyệt", noClaim:"Không có khiếu nại phù hợp với trạng thái bản ghi.",
   },
   en: {
@@ -35,8 +34,7 @@ export const workflowCopy = {
     ask:"Request information", reject:"Reject", duplicate:"Reject as duplicate", reason:"Reason",
     basis:"Verification basis", scoringBlocked:"Scoring approval is unavailable until lawful scoring sources and write access are verified.",
     windows:"Faculty appeal windows", faculty:"Faculty", opens:"Opens (Vietnam time)", closes:"Closes (Vietnam time)",
-    saveWindow:"Save appeal window", routing:"Request assignment", requestId:"Request ID", search:"Find request",
-    manager:"Reviewer", assign:"Assign reviewer", noManagers:"There are no eligible reviewers",
+    saveWindow:"Save appeal window",
     select:"Choose an option", reviewNotes:"Review history", noClaim:"This record state has no available claim.",
   },
 } as const;

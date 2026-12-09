@@ -4,6 +4,7 @@ import { overlaps } from '../../helper/scheduleOverlap.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
 import type { ActivityCard } from '../../types/ChatResult.ts';
 import { toIso, toVietnamTime } from './vietnamTime.ts';
+import type { PolicySearch } from '../retrieval/Retriever.ts';
 
 /** What happened when the server ran one tool call; becomes one AiToolCall row. */
 export interface ToolOutcome {
@@ -41,7 +42,8 @@ interface ToolDef {
 	declaration: ToolDeclaration,
 	roles: AIIdentity['roles'][number][],
 	keys: string[],
-	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore): Promise<unknown[]>,
+	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore, policy?: PolicySearch): Promise<unknown[]>,
+	needsPolicy?: boolean,                    // offered only when a policy search is configured
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
 	cards?(rows: unknown[]): ActivityCard[]
 }
@@ -260,6 +262,32 @@ const TOOLS: ToolDef[] = [
 			return data.myRegistrations(identity.userId, status, optLimit(args, 20, 10));   // user id from the token only
 		},
 		forModel: row => registrationForModel(row as RegistrationRow)
+	},
+	{
+		declaration: {
+			name: 'search_policy',
+			description: 'Search the official HCMUS training score policy (Điểm rèn luyện, Decision 1028/QĐ-KHTN) for the sections that '
+				+ 'answer a question, e.g. how many points blood donation or a seminar gives, or which section an activity type counts under. '
+				+ 'Returns the closest sections with their rules and point values. Only state points that appear in the result, and name '
+				+ 'the section key. If it returns nothing, say the information may be incomplete.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					query: { type: 'STRING', description: 'The policy question in a few words, in any language, e.g. "hiến máu" or "attend a seminar"' },
+					limit: { type: 'INTEGER', description: 'How many sections, 1 to 6 (default 4)' }
+				},
+				required: ['query']
+			}
+		},
+		roles: ['student', 'manager'],
+		keys: ['query', 'limit'],
+		needsPolicy: true,
+		async run(_identity, args, _data, policy) {
+			const query = optText(args, 'query');
+			if (!query) throw new ArgumentError('query must be a non-empty text');
+			return policy!.searchPolicy(query, optLimit(args, 6, 4));
+		},
+		forModel: row => row
 	}
 ];
 
@@ -276,15 +304,22 @@ const ALL_TOOLS: AnyTool[] = [...TOOLS, ...SESSION_TOOLS] as AnyTool[];
 export class ToolRegistry {
 	private readonly data: ToolDataStore;
 	private readonly now: () => number;
+	private readonly policy?: PolicySearch;
 
-	constructor(data: ToolDataStore, now: () => number = Date.now) {
+	/** `policy` adds the search_policy tool (specs/010); without it the tool is neither offered nor run. */
+	constructor(data: ToolDataStore, now: () => number = Date.now, policy?: PolicySearch) {
 		this.data = data;
 		this.now = now;
+		this.policy = policy;
+	}
+
+	private available(t: AnyTool): boolean {
+		return !(t as ToolDef).needsPolicy || this.policy !== undefined;
 	}
 
 	/** Declarations offered to the model for this user. Administrators and unknown roles get none. */
 	forIdentity(identity: AIIdentity): ToolDeclaration[] {
-		return ALL_TOOLS.filter(t => t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
+		return ALL_TOOLS.filter(t => this.available(t) && t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
 	}
 
 	/**
@@ -299,7 +334,7 @@ export class ToolRegistry {
 			   ...(activities ? { activities } : {}) });
 
 		const tool = ALL_TOOLS.find(t => t.declaration.name === call.name);
-		if (!tool || !tool.roles.some(r => identity.roles.includes(r))) {
+		if (!tool || !this.available(tool) || !tool.roles.some(r => identity.roles.includes(r))) {
 			return done(false, { error: `Tool ${call.name} is not available.` }, null);
 		}
 		const unknown = Object.keys(args).filter(k => !tool.keys.includes(k));
@@ -308,7 +343,7 @@ export class ToolRegistry {
 		}
 		try {
 			if (tool.act) return done(true, tool.act(args, session), null);
-			const rows = await tool.run(identity, args, this.data);
+			const rows = await tool.run(identity, args, this.data, this.policy);
 			const cards = tool.cards?.(rows);
 			for (const card of cards ?? []) session.found.set(card.activity_id, card);
 			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, cards);

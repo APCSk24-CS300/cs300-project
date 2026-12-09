@@ -3,7 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import { canTransition, allowedTransitions } from '../helper/activityRules.ts';
 import type {
 	Activity, ActivityDraft, ActivityStatus, ActivitySummary, Announcement, AnnouncementInput, CreateOutcome, Displaced, FieldError, HistoryEntry, ListQuery,
-	ManagerActivityStore, ManagerScope, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome
+	ManagerActivityStore, ManagerScope, NoticeInput, SemesterRef, Session, SessionInput, TransitionOutcome, UpdateInput, UpdateOutcome,
+	ActivityTrainingSection, TrainingSectionInput
 } from '../types/ManagerActivity.ts';
 import { withTransaction, writeAudit } from './AdminAudit.ts';
 import { originForActivity } from './ChangeOriginQuery.ts';
@@ -22,7 +23,9 @@ interface ActivityRow {
 	category_id: string | null, topic: 'a' | 'b' | 'neither', semester_id: string | null, second_semester_id: string | null, scoring_semester_id: string | null,
 	registration_opens_at: Date | null, registration_closes_at: Date | null, cancellation_deadline: Date | null, waitlist_enabled: boolean,
 	capacity: number | null, min_attended_sessions: number | null, version: number, created_at: Date, updated_at: Date,
-	confirmed_count: string, can_manage: boolean
+	confirmed_count: string, can_manage: boolean,
+	training_policy_key: string | null, training_section_key: string | null, section_classification: 'unclassified' | 'proposed' | 'confirmed',
+	section_classification_reason: string | null, training_section_title: string | null
 }
 interface SessionRow {
 	schedule_id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: 'online' | 'offline' | 'hybrid',
@@ -34,6 +37,9 @@ const ACTIVITY_SELECT = `
 	       a.category_id::text AS category_id, a.topic, a.semester_id::text AS semester_id, a.second_semester_id::text AS second_semester_id,
 	       a.scoring_semester_id::text AS scoring_semester_id, a.registration_opens_at, a.registration_closes_at, a.cancellation_deadline,
 	       a.waitlist_enabled, a.capacity, a.min_attended_sessions, a.version, a.created_at, a.updated_at,
+	       a.training_policy_key, a.training_section_key, a.section_classification, a.section_classification_reason,
+	       (SELECT t.title FROM "TrainingPolicySectionText" t
+	        WHERE t.policy_key = a.training_policy_key AND t.section_key = a.training_section_key) AS training_section_title,
 	       (SELECT COUNT(*) FROM "Registration" r WHERE r.activity_id = a.activity_id AND r.status = 'confirmed') AS confirmed_count,
 	       EXISTS (SELECT 1 FROM "ActivityManage" m WHERE m.activity_id = a.activity_id AND m.user_id = $2) AS can_manage
 	FROM "Activity" a JOIN "Organization" o ON o.organization_id = a.organization_id`;
@@ -61,8 +67,29 @@ function comparable(a: Activity): Record<string, unknown> {
 		scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
 		waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
 		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort() },
-		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, accessLink: s.accessLink, capacity: s.capacity }))
+		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, accessLink: s.accessLink, capacity: s.capacity })),
+		trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, classification: a.trainingSection.classification, reason: a.trainingSection.reason } : null
 	};
+}
+
+/** The stored section columns as the API shape (spec 010); null when unclassified. */
+function toTrainingSection(r: ActivityRow): ActivityTrainingSection | null {
+	if (!r.training_policy_key || !r.training_section_key || r.section_classification === 'unclassified') return null;
+	return { policyKey: r.training_policy_key, sectionKey: r.training_section_key, title: r.training_section_title,
+		classification: r.section_classification, reason: r.section_classification_reason ?? '' };
+}
+
+/**
+ * The four Activity.training_* values for a write (the table check needs them together). `undefined` keeps the stored values;
+ * null clears them; the same section again keeps its classification (a confirmed section stays confirmed), a new one is `proposed`.
+ */
+function sectionColumns(next: TrainingSectionInput | null | undefined, before: ActivityTrainingSection | null | undefined): [string | null, string | null, string, string | null] {
+	if (next === undefined) {
+		return before ? [before.policyKey, before.sectionKey, before.classification, before.reason] : [null, null, 'unclassified', null];
+	}
+	if (next === null) return [null, null, 'unclassified', null];
+	const same = before && before.policyKey === next.policyKey && before.sectionKey === next.sectionKey;
+	return [next.policyKey, next.sectionKey, same ? before!.classification : 'proposed', next.reason.trim()];
 }
 
 /** Only the fields that differ, before and after (never a token or a personal value: an activity holds none). */
@@ -103,6 +130,12 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!v) continue;
 			const ok = isNumericId(v) && (await this.pool.query('SELECT 1 FROM "Semester" WHERE semester_id = $1', [Number(v)])).rowCount === 1;
 			if (!ok) bad(field, 'This semester does not exist');
+		}
+		const section = draft.trainingSection;
+		if (section && typeof section === 'object' && typeof section.policyKey === 'string' && typeof section.sectionKey === 'string') {
+			const ok = (await this.pool.query('SELECT 1 FROM "TrainingPolicySection" WHERE policy_key = $1 AND section_key = $2',
+				[section.policyKey, section.sectionKey])).rowCount === 1;
+			if (!ok) bad('trainingSection.sectionKey', 'This training policy section does not exist');
 		}
 		const faculties = draft.eligibility?.facultyIds ?? [];
 		if (faculties.length > 0) {
@@ -226,7 +259,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			registrationOpensAt: iso(r.registration_opens_at), registrationClosesAt: iso(r.registration_closes_at), cancellationDeadline: iso(r.cancellation_deadline),
 			waitlistEnabled: r.waitlist_enabled, capacity: r.capacity, minAttendedSessions: r.min_attended_sessions, sessions: sessions.rows.map(toSession),
 			confirmedCount: Number(r.confirmed_count), canManage: r.can_manage, allowedTransitions: allowedTransitions(r.status), version: r.version,
-			createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString()
+			createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), trainingSection: toTrainingSection(r)
 		};
 	}
 
@@ -279,13 +312,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const id = `ACT-${randomUUID().slice(0, 8).toUpperCase()}`;
 		await client.query(
 			`INSERT INTO "Activity" (activity_id, organization_id, title, description, category_id, semester_id, second_semester_id, scoring_semester_id, topic, capacity,
-			                         registration_opens_at, registration_closes_at, status, waitlist_enabled, min_attended_sessions, cancellation_deadline, created_by_user_id, description_doc)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'draft', $13, $14, $15, $16, $17::jsonb)`,
+			                         registration_opens_at, registration_closes_at, status, waitlist_enabled, min_attended_sessions, cancellation_deadline, created_by_user_id, description_doc,
+			                         training_policy_key, training_section_key, section_classification, section_classification_reason)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'draft', $13, $14, $15, $16, $17::jsonb, $18, $19, $20, $21)`,
 			[id, Number(draft.organizationId), draft.title?.trim(), draft.description?.trim() || null, idOf(draft.categoryId), idOf(draft.semesterId), idOf(draft.secondSemesterId),
 				idOf(draft.scoringSemesterId), draft.topic ?? 'neither', draft.capacity ?? null, draft.registrationOpensAt ?? null, draft.registrationClosesAt ?? null,
 				draft.waitlistEnabled === true, draft.minAttendedSessions ?? null, deadline, actorUserId,
 				// the import and plain-text callers send no document: one paragraph per line (D-046)
-				jsonOrNull(draft.descriptionDoc !== undefined ? draft.descriptionDoc : draft.description?.trim() ? textToDoc(draft.description.trim()) : null)]);
+				jsonOrNull(draft.descriptionDoc !== undefined ? draft.descriptionDoc : draft.description?.trim() ? textToDoc(draft.description.trim()) : null),
+				...sectionColumns(draft.trainingSection ?? null, null)]);
 		await this.writeSessions(client, id, draft.sessions ?? []);
 		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? []);
 		await client.query('INSERT INTO "ActivityManage" (activity_id, user_id) VALUES ($1, $2)', [id, actorUserId]);
@@ -313,7 +348,8 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			await client.query(
 				`UPDATE "Activity" SET title = $2, description = $3, category_id = $4, semester_id = $5, second_semester_id = $6, scoring_semester_id = $7, topic = $8,
 				        capacity = $9, registration_opens_at = $10, registration_closes_at = $11, waitlist_enabled = $12, min_attended_sessions = $13,
-				        cancellation_deadline = $14, description_doc = $15::jsonb, version = version + 1, updated_at = CURRENT_TIMESTAMP
+				        cancellation_deadline = $14, description_doc = $15::jsonb, training_policy_key = $16, training_section_key = $17,
+				        section_classification = $18, section_classification_reason = $19, version = version + 1, updated_at = CURRENT_TIMESTAMP
 				 WHERE activity_id = $1`,
 				[activityId, (next.title ?? before.title).trim(), next.description === undefined ? before.description : next.description?.trim() || null,
 					idOf(next.categoryId === undefined ? before.categoryId : next.categoryId), idOf(next.semesterId === undefined ? before.semesterId : next.semesterId),
@@ -322,7 +358,8 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 					next.registrationOpensAt === undefined ? before.registrationOpensAt : next.registrationOpensAt,
 					next.registrationClosesAt === undefined ? before.registrationClosesAt : next.registrationClosesAt, waitlist,
 					next.minAttendedSessions === undefined ? before.minAttendedSessions : next.minAttendedSessions, input.deadline,
-					jsonOrNull(next.descriptionDoc !== undefined ? next.descriptionDoc : next.description !== undefined ? (next.description?.trim() ? textToDoc(next.description.trim()) : null) : before.descriptionDoc)]);
+					jsonOrNull(next.descriptionDoc !== undefined ? next.descriptionDoc : next.description !== undefined ? (next.description?.trim() ? textToDoc(next.description.trim()) : null) : before.descriptionDoc),
+					...sectionColumns(next.trainingSection, before.trainingSection)]);
 			if (next.sessions !== undefined) {
 				const result = await this.writeSessions(client, activityId, next.sessions);
 				if (result === 'in_use') throw new SessionInUse();

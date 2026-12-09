@@ -1656,6 +1656,7 @@
       "minAttendedSessions": "Minimum sessions attended",
       "eligibility": "Eligibility",
       "sessions": "Sessions",
+      "trainingSection": "Training policy section",
       "status": "Status",
       "confirmed": "Confirmed participants",
       "displaced": "Participants moved",

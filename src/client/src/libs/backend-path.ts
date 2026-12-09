@@ -22,6 +22,7 @@
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
+ * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 010)
  * - notifications[/unread-count|/preferences] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([
@@ -59,6 +60,8 @@ const EXACT = new Set([
   "manager/training-score-evidence/records",
   "manager/training-score-evidence/previews",
   "manager/semesters",
+  "manager/training-sections",
+  "manager/training-sections/suggestions",
   "manager/reports/activities",
   "manager/reports/registrations",
   "manager/reports/training-scores",
@@ -183,12 +186,15 @@ export function isAllowedBackendPath(path: string): boolean {
  */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 
+/** Paths that call Gemini: the assistant and the section suggestions (an embedding plus one generation, spec 010). */
+const AI_PATHS = new Set(["ai/chat", "manager/training-sections/suggestions"]);
+
 /**
- * How long the forwarder waits for the backend. The AI assistant gets longer: the BE allows its Gemini
+ * How long the forwarder waits for the backend. The AI paths get longer: the BE allows its Gemini
  * call 20 s (ai-chatbot-design §7.5 layer A), so a 10 s cut would turn slow answers into 502s.
  */
 export function forwardTimeoutMs(path: string): number {
-  return path === "ai/chat" ? 25_000 : 10_000;
+  return AI_PATHS.has(path) ? 25_000 : 10_000;
 }
 
 /** Sign-in and session paths: the dev fallback token is never attached to them. */

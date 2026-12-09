@@ -68,14 +68,15 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `008_calendar_participation_windows.sql` | stores confirmed registration-owned calendar intervals (UC-15/16) |
 | `008_function7_legacy_permission_ceiling.sql` | prepares the approved Student ceiling before 008 copies legacy E2 role defaults on upgrade |
 | `008_notification_management.sql` | adds notification event and target metadata (UC-17) |
-| `008_permission_model.sql` | installs role ceilings, account sets, guards and the initial copy of role defaults (UC-29) |
-| `008_semester_quarter_labels.sql` | replaces seed activities and related records with the demo catalogue and stores start-date quarter codes |
+| `008_permission_model.sql` | installs role ceilings, account sets, guards and the initial copy of role defaults, including `administrators.manage` (UC-29) |
+| `008_semester_quarter_labels.sql` | replaces seed activities and FK-dependent records with 14 adapted policy examples and six mock activities; stores start-date quarter codes |
 | `009_account_function7_access.sql` | registers Student-owned read codes, defaults and first-time account grants before legacy 009 |
 | `009_ai_registration_activity_id.sql` | appends the activity identifier to the AI registration view |
 | `009_function7_previews.sql` | extends the import resource discriminator and provisions Student-owned read defaults |
 | `009_notification_attempt_timestamp.sql` | records delivery attempts and retry lease metadata |
 | `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
 | `011_function7_verification.sql` | adds nullable participation invalidation metadata |
+| `012_ai_policy_knowledge.sql` | table `TrainingPolicySectionText` (title, summary, keywords of the 29 policy sections), view `ai_training_section_v`, and `INSERT`/`UPDATE` on `AiKnowledgeChunk` for `ai_gateway` so the server can index the policy for the AI assistant (spec 010). Supabase copy: `supabase/migrations/20261207090000_ai_policy_knowledge.sql`. Re-running `ai_schema.sql` revokes these grants: run `psql -f migrations/012_ai_policy_knowledge.sql` again afterwards |
 | `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
 | `013_function7_participation_versions.sql` | adds immutable activity-scoped Participation List versions with confirmation audit references, predecessor ordering and reproducible evidence snapshots. Applies after 012 and starts with empty version storage |
 | `014_function7_activity_award_claims.sql` | adds immutable student/activity award claims and quarantines established duplicate Participation-backed awards without changing score or participation rows. Applies after 013. Shared writer activation and runtime grants require coordinated Requests rollout |

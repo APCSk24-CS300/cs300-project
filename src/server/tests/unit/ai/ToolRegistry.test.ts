@@ -158,3 +158,23 @@ test('a fresh session knows no activities, so ids from history or messages are r
 	const out = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A1'] } });
 	assert.equal(out.allowed, false);
 });
+
+test('search_policy is offered to students and managers only when a policy search is configured, and runs with the query', async () => {
+	const asked: { query: string, limit: number }[] = [];
+	const policy = { async searchPolicy(query: string, limit: number) {
+		asked.push({ query, limit });
+		return [{ policy_key: 'hcmus-1028-2020-v1', section_key: '4.1', trust: 'official' as const, distance: 0.1, content: 'Voluntary blood donation (+5)' }];
+	} };
+	assert.ok(!names(new ToolRegistry(new FakeToolDataStore()), student).includes('search_policy'));
+	const r = new ToolRegistry(new FakeToolDataStore(), Date.now, policy);
+	assert.ok(names(r, student).includes('search_policy'));
+	assert.ok(names(r, manager).includes('search_policy'));
+	assert.deepEqual(names(r, admin), []);
+	const out = await r.run(student, { name: 'search_policy', args: { query: 'hiến máu' } });
+	assert.equal(out.allowed, true);
+	assert.equal(out.rowCount, 1);
+	assert.deepEqual(asked, [{ query: 'hiến máu', limit: 4 }]);
+	assert.equal((await r.run(student, { name: 'search_policy', args: {} })).allowed, false);
+	assert.equal((await r.run(student, { name: 'search_policy', args: { query: 'x', limit: 7 } })).allowed, false);
+	assert.equal((await new ToolRegistry(new FakeToolDataStore()).run(student, { name: 'search_policy', args: { query: 'x' } })).allowed, false);
+});

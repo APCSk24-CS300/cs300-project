@@ -25,7 +25,7 @@ describe("isAllowedBackendPath", () => {
       "admin/reports/registrations", "admin/reports/training-scores",
       "manager/activities", "manager/activities/ACT001", "manager/activities/ACT001/publish", "manager/activities/ACT001/transitions",
       "manager/activities/ACT001/announcements", "manager/activities/ACT001/announcements/7/notifications/retry",
-      "manager/organizations", "manager/faculties", "manager/categories", "manager/semesters", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
+      "manager/organizations", "manager/faculties", "manager/categories", "manager/semesters", "manager/training-sections", "manager/training-sections/suggestions", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
       "manager/imports/templates/activities",
       "training-scores/me/policy-summary", "training-scores/me/policy-contributions",
       "manager/training-score-evidence/options", "manager/training-score-evidence/records", "manager/training-score-evidence/previews",
@@ -114,7 +114,7 @@ describe("isAllowedBackendPath", () => {
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
       "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
-      "manager/organizations/1", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities/me/followed/extra", "activities/ACT001/extra", "activities/a b",
+      "manager/organizations/1", "manager/training-sections/3.3", "manager/training-sections/suggestions/x", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities/me/followed/extra", "activities/ACT001/extra", "activities/a b",
     ]) {
       expect(isAllowedBackendPath(p), p).toBe(false);
     }
@@ -155,6 +155,8 @@ describe("isAllowedBackendPath", () => {
 
   it("waits longer for the AI assistant than for other calls", () => {
     expect(forwardTimeoutMs("ai/chat")).toBeGreaterThan(20_000);
+    expect(forwardTimeoutMs("manager/training-sections/suggestions")).toBeGreaterThan(20_000);
+    expect(forwardTimeoutMs("manager/training-sections")).toBe(10_000);
     expect(forwardTimeoutMs("hub/services")).toBe(10_000);
   });
 });

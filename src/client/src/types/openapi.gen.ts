@@ -1636,6 +1636,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/training-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the training policy sections for the activity form
+         * @description UC-18 step 2 (scoring criteria). Requires `activity.manage`. The 29 sections of the current training policy (`TrainingPolicySection` with the titles of `TrainingPolicySectionText`), in section order. A section is a proposed policy relationship of an activity, not a point award (docs/assets/training-score-policy.md section 12). Added in 1.10.0 (spec 010).
+         */
+        get: operations["listManagerTrainingSections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-sections/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI for the 3 sections that best match an activity description
+         * @description UC-18 step 2 with the AI assistant (spec 010, ai-chatbot-design 6.2 `suggest_score_criterion`). Requires both `activity.manage` and `ai.chat.manager_tools`. The server embeds the description, finds the closest policy sections in the knowledge index (pgvector, cosine distance, at most 6 candidates) and asks the model to pick at most 3 of those candidates with a short reason. The model can only choose among retrieved sections; anything else is dropped. When the model cannot be reached the retrieval ranking is returned with `grounded: false` and rule-based reasons. Nothing is saved: the manager picks a section, which is stored as `proposed` with the activity. At most 5 requests per minute per user. Check order: method, token, active account, permissions, content type, rate limit, validation, kill switch (`ai.enabled`).
+         */
+        post: operations["suggestManagerTrainingSections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/{activityId}": {
         parameters: {
             query?: never;
@@ -3445,7 +3485,7 @@ export interface components {
             /** @example Operation completed successfully */
             message: string;
         };
-        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
+        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE, RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_UNAVAILABLE. */
         ErrorResponse: {
             /** @example false */
             success: boolean;
@@ -4280,7 +4320,86 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The proposed training policy section (spec 010); null when none was chosen. */
+            trainingSection?: components["schemas"]["ActivityTrainingSection"] | null;
             notifications?: components["schemas"]["NotificationOutcome"] | null;
+        };
+        /** @description The training policy section proposed for an activity (spec 010). A relationship, not a point award; `classification` is `proposed` when a manager chose it and `confirmed` after a Student Affairs review. */
+        ActivityTrainingSection: {
+            /** @example hcmus-1028-2020-v1 */
+            policyKey: string;
+            /** @example 1.3.4 */
+            sectionKey: string;
+            /** @example Research meetings, seminars and specialist sessions */
+            title?: string | null;
+            /** @enum {string} */
+            classification: "proposed" | "confirmed";
+            reason: string;
+        };
+        /** @description The section a manager chooses, from the list or from an AI suggestion. Saved as `proposed`. Send `null` to clear it. */
+        ActivityTrainingSectionInput: {
+            policyKey: string;
+            sectionKey: string;
+            /** @description Why the activity fits the section; the AI reason may be kept or edited. */
+            reason: string;
+        };
+        TrainingSection: {
+            policyKey: string;
+            /** @example 3.3 */
+            sectionKey: string;
+            category: number;
+            /** @example Political, social, cultural and sports education activities */
+            title: string;
+            summary: string;
+        };
+        TrainingSectionListResponse: {
+            success: boolean;
+            data: {
+                /** @description The current policy version; null when no policy is loaded. */
+                policyKey: string | null;
+                items: components["schemas"]["TrainingSection"][];
+            };
+        };
+        TrainingSectionSuggestionRequest: {
+            /** @description The activity title, if typed; it helps the match. */
+            title?: string;
+            /** @description The plain text of the activity description as typed so far (not saved). */
+            description: string;
+        };
+        TrainingSectionSuggestion: {
+            policyKey: string;
+            sectionKey: string;
+            category: number;
+            title: string;
+            /** @description Why the description fits the section. Written by the model from the retrieved policy text, or by the server when `grounded` is false. */
+            reason: string;
+            /** @description Cosine distance between the description and the section text (0 is identical, 2 opposite). */
+            distance: number;
+            /**
+             * @description `high` for distance <= 0.25, `medium` up to the 0.35 threshold of the design, `low` above it (a weak match, shown with a warning).
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+        };
+        TrainingSectionSuggestionResponse: {
+            success: boolean;
+            data: {
+                requestId: string;
+                /**
+                 * @description `ok` when at least one suggestion is within the 0.35 distance threshold; `no_match` when none is (the closest sections are still listed, all `low`); `index_not_ready` when the policy has not been indexed yet (the server indexes it at start-up), with no suggestions.
+                 * @enum {string}
+                 */
+                status: "ok" | "no_match" | "index_not_ready";
+                /** @description true when the model chose and explained the sections; false for the retrieval-only fallback. */
+                grounded: boolean;
+                suggestions: components["schemas"]["TrainingSectionSuggestion"][];
+                /** @example Suggestions only. Check the section against the policy before you save; Student Affairs confirms it. */
+                notice?: string;
+            };
+        };
+        AiRetryErrorResponse: components["schemas"]["ErrorResponse"] & {
+            /** @description Seconds to wait before trying again, when known. */
+            retryAfterSeconds?: number;
         };
         /** @description Create a draft. Only `title` and `organizationId` are required to save a draft; everything else is checked when the draft is published. There is no field for the cancellation deadline. */
         ManagerActivityInput: {
@@ -4303,6 +4422,7 @@ export interface components {
             waitlistEnabled?: boolean;
             capacity?: number | null;
             minAttendedSessions?: number | null;
+            trainingSection?: components["schemas"]["ActivityTrainingSectionInput"] | null;
             sessions?: components["schemas"]["ActivitySessionInput"][];
         };
         /** @description Partial update. `organizationId` cannot be changed. Send `confirmCapacityReduction: true` to confirm a capacity below the confirmed count. */
@@ -4325,6 +4445,7 @@ export interface components {
             waitlistEnabled?: boolean;
             capacity?: number | null;
             minAttendedSessions?: number | null;
+            trainingSection?: components["schemas"]["ActivityTrainingSectionInput"] | null;
             sessions?: components["schemas"]["ActivitySessionInput"][];
             confirmCapacityReduction?: boolean;
         };
@@ -10256,6 +10377,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerTrainingSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sections retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSectionListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    suggestManagerTrainingSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingSectionSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Suggestions (possibly none, see `status`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSectionSuggestionResponse"];
+                };
+            };
+            /** @description Validation failed (`description` missing, shorter than 20 or longer than 5000 characters; `title` longer than 200). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `RATE_LIMITED` after 5 requests in a minute, or `AI_QUOTA_EXCEEDED` when the Gemini free-tier quota is used up. `retryAfterSeconds` and the `Retry-After` header say when to try again. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next request may succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRetryErrorResponse"];
+                };
+            };
+            /** @description `AI_UNAVAILABLE`: the assistant is switched off (`ai.enabled`), not configured, or the AI service failed. The rest of the form keeps working; the manager can still choose a section from the list. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRetryErrorResponse"];
+                };
+            };
         };
     };
     getStudentActivity: {

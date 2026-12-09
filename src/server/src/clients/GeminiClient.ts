@@ -1,6 +1,6 @@
 import { LLMError } from './LLMClient.ts';
 import { providerErrorCodes } from './providerError.ts';
-import type { LLMClient, LLMResult, LLMUsage, ToolCall, ToolContext } from './LLMClient.ts';
+import type { GenerateOptions, LLMClient, LLMResult, LLMUsage, ToolCall, ToolContext } from './LLMClient.ts';
 import type { ConversationTurn } from '../types/PromptRequest.ts';
 
 export interface GeminiOptions {
@@ -50,7 +50,7 @@ export class GeminiClient implements LLMClient {
 		this.options = options;
 	}
 
-	async generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext): Promise<LLMResult> {
+	async generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext, options?: GenerateOptions): Promise<LLMResult> {
 		const { apiKey, model, timeoutMs } = this.options;
 		if (!apiKey) {
 			throw new LLMError('not_configured', 'GEMINI_API_KEY is not set');
@@ -73,7 +73,7 @@ export class GeminiClient implements LLMClient {
 		const body: Record<string, unknown> = {
 			systemInstruction: { parts: [{ text: systemInstruction }] },
 			contents,
-			generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS }
+			generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, ...(options?.json ? { responseMimeType: 'application/json' } : {}) }
 		};
 		if (tools && tools.declarations.length > 0) {
 			body.tools = [{ functionDeclarations: tools.declarations }];

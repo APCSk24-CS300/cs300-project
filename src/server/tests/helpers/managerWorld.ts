@@ -51,6 +51,11 @@ const FACULTIES: ManagerFaculty[] = [
 export const WHO = { m1: 'M1', m2: 'M2', m3: 'M3', m4: 'M4', mc: 'MC', mf: 'MF', mo: 'MO', student: 'S1', otherStudent: 'S2', admin: 'ADMIN' } as const;
 
 const iso = (s: string) => new Date(s).toISOString();
+/** A few sections of the training policy (spec 010) for the section field. */
+export const POLICY_KEY = 'hcmus-1028-2020-v1';
+export const SECTION_TITLES: Record<string, string> = {
+	'1.3.4': 'Research meetings, seminars and specialist sessions', '3.3': 'Political, social, cultural and sports education activities', '4.1': 'Voluntary blood donation'
+};
 
 export interface WorldAttachment extends StoredAttachment { deleted: boolean }
 
@@ -176,6 +181,8 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 			const v = draft[f];
 			if (v && !SEMESTERS.some(s => s.id === v)) out.push({ field: f, code: 'INVALID_VALUE', message: 'This semester does not exist' });
 		}
+		const t = draft.trainingSection;
+		if (t && (t.policyKey !== POLICY_KEY || !SECTION_TITLES[t.sectionKey])) out.push({ field: 'trainingSection.sectionKey', code: 'INVALID_VALUE', message: 'This training policy section does not exist' });
 		(draft.eligibility?.facultyIds ?? []).forEach((f, i) => { if (!FACULTIES.some(x => x.facultyId === f)) out.push({ field: `eligibility.facultyIds[${i}]`, code: 'INVALID_VALUE', message: 'This faculty does not exist' }); });
 		return out;
 	}
@@ -223,7 +230,8 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 			eligibility: { enrollmentYears: [...(draft.eligibility?.enrollmentYears ?? [])], facultyIds: [...(draft.eligibility?.facultyIds ?? [])] },
 			registrationOpensAt: draft.registrationOpensAt ? iso(draft.registrationOpensAt) : null, registrationClosesAt: draft.registrationClosesAt ? iso(draft.registrationClosesAt) : null,
 			cancellationDeadline: deadline, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
-			sessions: [], version: 1, createdAt: this.tick(), updatedAt: this.tick(), wasPublished: false
+			sessions: [], version: 1, createdAt: this.tick(), updatedAt: this.tick(), wasPublished: false,
+			trainingSection: draft.trainingSection ? { ...draft.trainingSection, reason: draft.trainingSection.reason.trim(), title: SECTION_TITLES[draft.trainingSection.sectionKey] ?? null, classification: 'proposed' } : null
 		};
 		this.applySessions(rec, draft.sessions ?? []);
 		rec.createdBy = actorUserId;
@@ -254,6 +262,11 @@ export class ManagerWorld implements ManagerActivityStore, ManagerLookupStore, A
 		else if (next.description !== undefined) rec.descriptionDoc = rec.description ? textToDoc(rec.description) : null;
 		if (next.categoryId !== undefined) rec.categoryId = next.categoryId;
 		if (next.topic !== undefined) rec.topic = next.topic;
+		if (next.trainingSection !== undefined) {
+			const t = next.trainingSection;
+			const same = t && rec.trainingSection && rec.trainingSection.sectionKey === t.sectionKey && rec.trainingSection.policyKey === t.policyKey;
+			rec.trainingSection = t ? { ...t, reason: t.reason.trim(), title: SECTION_TITLES[t.sectionKey] ?? null, classification: same ? rec.trainingSection!.classification : 'proposed' } : null;
+		}
 		if (next.semesterId !== undefined) rec.semesterId = next.semesterId;
 		if (next.secondSemesterId !== undefined) rec.secondSemesterId = next.secondSemesterId;
 		if (next.scoringSemesterId !== undefined) rec.scoringSemesterId = next.scoringSemesterId;

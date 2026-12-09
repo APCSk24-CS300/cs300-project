@@ -54,7 +54,7 @@ describe("AssistantChat", () => {
     const dots = typing.querySelectorAll<HTMLElement>("span[aria-hidden='true']");
     expect(dots).toHaveLength(3);
     dots.forEach((dot) => expect(dot).toHaveClass("animate-typing-bounce"));
-    expect([...dots].map((dot) => dot.style.animationDelay)).toEqual(["0ms", "160ms", "320ms"]);
+    expect([...dots].map((dot) => dot.style.animationDelay)).toEqual(["0ms", "150ms", "300ms"]);
     expect(input()).toHaveValue("");
     // One question at a time.
     expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendingLabel })).toBeDisabled();

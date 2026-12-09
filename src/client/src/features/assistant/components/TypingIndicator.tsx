@@ -8,7 +8,7 @@ export function TypingIndicator() {
       <div
         role="status"
         aria-busy="true"
-        className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-surface-muted px-4 py-3.5"
+        className="flex h-10 items-center gap-1 rounded-2xl rounded-bl-md bg-surface-muted px-4"
       >
         <span className="sr-only">{content.typingLabel}</span>
         {[0, 1, 2].map((dot) => (
@@ -16,7 +16,7 @@ export function TypingIndicator() {
             key={dot}
             aria-hidden="true"
             className="size-2 animate-typing-bounce rounded-full bg-text-muted motion-reduce:animate-none"
-            style={{ animationDelay: `${dot * 160}ms` }}
+            style={{ animationDelay: `${dot * 150}ms` }}
           />
         ))}
       </div>

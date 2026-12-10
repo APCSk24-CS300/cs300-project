@@ -340,6 +340,8 @@ This document specifies **all 32 use cases** in the use case model document, ord
 
 #### UC-21 - Attendance and Result Management
 
+**R25 upstream dependency.** A Manager-initiated registration cancellation is permitted strictly before the Activity start. Registration Management owns rejection at or after start. Participation verification withholds affected cases when saved records cannot establish the cutoff.
+
 | **Use case: Attendance and Result Management** |
 | :--- |
 | **Use-case name and ID**<br>Attendance and Result Management (UC-21) |

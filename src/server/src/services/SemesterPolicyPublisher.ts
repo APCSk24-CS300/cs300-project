@@ -20,11 +20,11 @@ const text = (value: string) => !!value.trim() && value === value.trim();
 
 /** Compose with a separate publishing connection and the authorized approval source. */
 export class SemesterPolicyPublisher {
-	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly operators: ReadonlySet<string>,
+	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly operators: ReadonlySet<string> | null,
 		private readonly verifyApproval: VerifyApproval) {}
 
 	async publish(input: Publication) {
-		if (!this.operators.has(input.actor)) throw new RequestError(403, 'FORBIDDEN', 'Policy publication authority is required');
+		if (this.operators && !this.operators.has(input.actor)) throw new RequestError(403, 'FORBIDDEN', 'Policy publication authority is required');
 		if (!semesterId(input.semesterId) || ![input.publicationRef, input.reason].every(text)) {
 			throw new RequestError(422, 'VALIDATION_FAILED', 'Supply the semester, publication reference and reason');
 		}

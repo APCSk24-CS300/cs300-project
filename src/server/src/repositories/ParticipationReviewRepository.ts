@@ -85,7 +85,7 @@ export async function savedParticipationEvidence(db: PoolClient, activityId: str
 		SELECT jsonb_build_object(
 			'activity', jsonb_build_object('activityId', a.activity_id, 'title', a.title, 'categoryId', a.category_id,
 				'organizationId', a.organization_id::text, 'organizationName', o.name, 'minimum', a.min_attended_sessions,
-				'registrationMinimum', a.min_sessions_required, 'attendanceRule', a.attendance_rule,
+			'registrationMinimum', to_jsonb(a)->'min_sessions_required', 'attendanceRule', a.attendance_rule,
 				'scoringSemesterId', a.scoring_semester_id::text, 'semesterId', a.semester_id, 'secondSemesterId', a.second_semester_id),
 			'completion', ARRAY(SELECT jsonb_build_object('auditId', audit_id::text, 'completedAt', ${reliableCompletion})
 				FROM "AuditLog" WHERE entity_id = a.activity_id AND ${completedTransition} ORDER BY audit_id),

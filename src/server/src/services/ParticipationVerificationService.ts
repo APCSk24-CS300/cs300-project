@@ -20,18 +20,23 @@ type ConfirmationPolicySource = ActivityPolicySource | 'approved_binding';
 
 async function confirmationStorage(db: PoolClient) {
 	const { rows: [storage] } = await db.query<{ available: boolean }>(`SELECT
-		to_regclass('"ParticipationConfirmationReplay"') IS NOT NULL AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationConfirmationReplay"'),'SELECT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationConfirmationReplay"'),'INSERT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationListVersion"'),'INSERT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"Participation"'),'INSERT'),false) AND
 		to_regclass('"ActivityScoreAwardClaim"') IS NOT NULL AND to_regclass('"ActivityAwardCandidate"') IS NOT NULL AS available`);
 	return storage.available;
 }
 
 export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ConfirmationPolicySource,
-	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource) {
+	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource, unscoredOnly = false) {
 	let evidence = await savedParticipationEvidence(db, activityId);
-	const base = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db, evidence.activity, lockPolicy) : null;
+	const configured = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db,evidence.activity,
+		lockPolicy && !unscoredOnly) : null;
+	const base = unscoredOnly && configured?.mode === 'required_numeric_base' ? null : configured;
 	const ownerPolicy = typeof policySource === 'function' && await readActivityPolicy(db, evidence.activity, policySource, lockPolicy);
 	const storage = awardIntegration && await confirmationStorage(db);
-	if (lockPolicy && storage) await lockParticipationCredits(db, activityId);
+	if (lockPolicy && storage && (!unscoredOnly || base)) await lockParticipationCredits(db, activityId);
 	if (lockPolicy) evidence = await savedParticipationEvidence(db, activityId);
 	const storageKey = participationEvidenceKey(evidence);
 	const eligibility = eligibilitySource ? await readActivityEligibility(db, evidence, eligibilitySource) : null;
@@ -84,7 +89,7 @@ const staleReview = () => new Function7Error(412, 'PRECONDITION_FAILED', 'Review
 /** Construct only with authoritative owner dependencies. The normal app does not supply this writer. */
 export class ParticipationVerificationService {
 	constructor(private readonly pool: Pool, readonly policySource: ConfirmationPolicySource,
-		readonly eligibilitySource?: ActivityEligibilitySource) {}
+		readonly eligibilitySource?: ActivityEligibilitySource, readonly unscoredOnly = false) {}
 
 	confirm(actor: string, activityId: string, ifMatch: string | undefined, confirmed: true) {
 		return withTransaction(this.pool, async db => {
@@ -103,7 +108,8 @@ export class ParticipationVerificationService {
 				return confirmationReceipt(original, replay.unchanged);
 			}
 			if (head.status !== 'completed') throw staleReview();
-			const review = await readOfficialParticipationReview(db, activityId, this.policySource, true, true, this.eligibilitySource);
+			const review = await readOfficialParticipationReview(db, activityId, this.policySource, true, true,
+				this.eligibilitySource,this.unscoredOnly);
 			if (review.revision !== token) throw staleReview();
 			if (review.blockers.length || !review.policy || !review.plan || !review.completedAt || review.evidence.activity.minimum === null) {
 				return unmetPrerequisite(review.blockers);

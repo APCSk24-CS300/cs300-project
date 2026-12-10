@@ -1,4 +1,27 @@
 {
+  "trainingAuthority": {
+    "title": "Training authority",
+    "operation": "Operation",
+    "assignment": "Manage a faculty assignment",
+    "roster": "Certify the current semester roster",
+    "enroll": "Add a newly enrolled student",
+    "correct": "Correct a certified faculty",
+    "publish": "Publish the semester policy",
+    "assignmentAction": "Assignment action",
+    "grant": "Grant or regrant",
+    "revoke": "Revoke",
+    "manager": "Manager ID",
+    "semester": "Semester ID",
+    "faculty": "Faculty ID",
+    "student": "Student ID",
+    "reference": "Reference",
+    "reason": "Reason",
+    "absence": "Certify that the student had no faculty",
+    "submit": "Save and audit",
+    "saving": "Saving…",
+    "saved": "The change was saved.",
+    "failed": "The change could not be saved."
+  },
   "common": {
     "retry": "Try again",
     "cancel": "Cancel",

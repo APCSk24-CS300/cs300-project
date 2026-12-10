@@ -10,6 +10,18 @@ export type ActivityEligibilitySource = (db: PoolClient, evidence: Readonly<Regi
 	requiredSessions?: Readonly<Record<string, readonly string[]>>;
 } | null>;
 
+/** Until R25 is verified upstream, require direct timing and session evidence for every case. */
+export const normalActivityEligibility: ActivityEligibilitySource = async (db, evidence) => {
+	if (evidence.sessions.some(session => session.mandatory === undefined)) return null;
+	const { rows:[check] } = await db.query<{ valid:boolean }>(`
+		SELECT NOT EXISTS (
+			SELECT FROM "Registration" r WHERE r.activity_id=$1 AND r.status='cancelled'
+			AND (r.decided_at IS NULL OR NOT isfinite(r.decided_at) OR
+				r.decided_at >= (SELECT min(starts_at) FROM "ActivitySchedule" WHERE activity_id=$1))
+		) AS valid`,[evidence.activity.activityId]);
+	return check.valid ? { revision:'configured-sessions-and-recorded-cancellations-v1',cancellationCutoffVerified:true } : null;
+};
+
 export async function readActivityEligibility(db: PoolClient, evidence: ProposalEvidence, source: ActivityEligibilitySource) {
 	const evaluated = evaluateSavedParticipation(evidence);
 	const completedAt = evidence.completion.length === 1 ? evidence.completion[0].completedAt : null;
@@ -18,7 +30,7 @@ export async function readActivityEligibility(db: PoolClient, evidence: Proposal
 		WITH cutoff AS (SELECT min(starts_at) AS starts, max(ends_at) AS ends FROM "ActivitySchedule" WHERE activity_id=$2)
 		SELECT ($1::timestamptz BETWEEN cutoff.ends AND statement_timestamp()) AND NOT EXISTS (
 			SELECT 1 FROM "Registration" r WHERE r.activity_id=$2 AND r.status='cancelled'
-				AND r.decided_by_user_id IS NOT NULL AND (NOT isfinite(r.decided_at) OR r.decided_at>=cutoff.starts)
+				AND r.decided_by_user_id IS NOT NULL AND (r.decided_at IS NULL OR NOT isfinite(r.decided_at) OR r.decided_at>=cutoff.starts)
 		) AS valid FROM cutoff`, [completedAt, evidence.activity.activityId]);
 	if (!clock.valid || evidence.registrations.some(row => Date.parse(row.confirmedAt!) > Date.parse(completedAt))) return null;
 	const { activity, completion, sessions, registrations } = evidence;

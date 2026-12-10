@@ -6750,6 +6750,96 @@ paths:
         "409": { $ref: "#/components/responses/Function7Error409" }
         "500": { $ref: "#/components/responses/Function7Error500" }
         "503": { $ref: "#/components/responses/Function7Error503" }
+  /admin/training-authority/manager-faculties/{manager}/{faculty}:
+    parameters:
+      - { name: manager, in: path, required: true, schema: { type: string } }
+      - { name: faculty, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Read an Administrator's faculty assignment target
+      responses:
+        "200": { description: Assignment state and revision, with revision zero for a new assignment }
+    put:
+      summary: Grant, revoke or regrant a Manager faculty assignment
+      description: "Requires an active Administrator. Grants and regrants require an eligible Student Affairs Manager."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, expectedRevision, reason]
+              properties:
+                action: { type: string, enum: [grant, revoke] }
+                expectedRevision: { type: integer, minimum: 0 }
+                reason: { type: string }
+      responses:
+        "200": { description: Audited assignment }
+        "412": { description: Assignment revision changed }
+  /admin/training-authority/semesters/{semester}/roster:
+    parameters:
+      - { name: semester, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Certify the current semester roster or add a newly enrolled student
+      description: "An Administrator deliberately initializes the uniquely current semester once. Supply a student ID for a subsequent addition. Previously certified rows are preserved."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                student: { type: string }
+                reason: { type: string }
+      responses:
+        "200": { description: Semester and number of newly certified students }
+        "409": { description: Ineligible semester or certification already exists }
+  /admin/training-authority/semesters/{semester}/roster/{student}:
+    parameters:
+      - { name: semester, in: path, required: true, schema: { type: string } }
+      - { name: student, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Read a certified faculty and revision
+      responses:
+        "200": { description: Faculty and revision, with revision zero when the record is missing }
+    put:
+      summary: Correct a certified semester faculty with an audit trail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [faculty, expectedRevision, source, reason]
+              properties:
+                faculty: { type: string, nullable: true }
+                expectedRevision: { type: integer, minimum: 1 }
+                source: { type: string }
+                reason: { type: string }
+      responses:
+        "200": { description: Audited faculty correction }
+        "404": { description: No certified fact exists }
+        "412": { description: Certified fact revision changed }
+  /admin/training-authority/semesters/{semester}/policy:
+    parameters:
+      - { name: semester, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Publish the applicable semester policy
+      description: "An Administrator publishes the latest applicable verified approval with the actual database time. Existing bindings remain immutable."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publicationRef, reason]
+              properties:
+                publicationRef: { type: string }
+                reason: { type: string }
+      responses:
+        "200": { description: Audited policy binding }
+        "409": { description: Ineligible semester, unresolved approval or existing binding }
+        "503": { description: No verified approval source is available }
   /manager/training-score-evidence/assessment-context:
     post:
       tags: ["Participation and Training Scores"]
@@ -7853,6 +7943,11 @@ paths:
               - inline
               - attachment
               - metadata
+        - name: revision
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+          description: Exact submitted revision. When omitted, the owner can use the latest association for the file and the current reviewer uses the request head.
       responses:
         "200":
           description: Authorized private binary preview/download, or authorized metadata when requested
@@ -7916,7 +8011,7 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
       tags:
         - Requests
-      description: Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+      description: The student owner and currently authorized reviewer can access the applicable submitted revision. Former assignment and Administrator status alone confer no access. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary or scoped metadata. Foreign evidence returns 404, authorized unavailable bytes return 410, and an unavailable authority check returns 503.
       x-implementation-status: planned
   /manager/appeals:
     get:

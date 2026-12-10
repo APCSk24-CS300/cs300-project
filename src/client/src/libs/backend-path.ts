@@ -58,6 +58,7 @@ const EXACT = new Set([
   "manager/training-score-evidence/options",
   "manager/training-score-evidence/records",
   "manager/training-score-evidence/previews",
+  "manager/training-score-evidence/assessment-context",
   "manager/semesters",
   "manager/reports/activities",
   "manager/reports/registrations",
@@ -131,6 +132,7 @@ export function isAllowedBackendPath(path: string): boolean {
   }
   if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (/^admin\/training-authority\/(?:manager-faculties\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}|semesters\/[1-9][0-9]{0,9}\/(?:policy|roster(?:\/[A-Za-z0-9_-]{1,128})?))$/.test(path)) return true;
   if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {

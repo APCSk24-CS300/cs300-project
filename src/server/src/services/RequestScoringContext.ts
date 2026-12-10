@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import type { ApprovedPolicySourceReader, ApprovedPolicySources } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
+import { readOwnedScoreProof, type ApprovedPolicySourceReader, type ApprovedPolicySources } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
 import { hasConsistentAdjustments } from '../repositories/ParticipationRepository.ts';
 import type { ManagedRequest } from '../repositories/RequestWorkflowRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
@@ -47,6 +47,8 @@ export const readRequestScoringContext: ApprovedPolicySourceReader = async (db,s
 			to_regclass('"ManagedRequestDecision"') IS NOT NULL AS decision`);
 	if (!storage.head && !storage.decision) return { effects:[] };
 	if (!await mayRead(db,['ManagedRequest','ManagedRequestDecision','ManagedRequestAssignment','AuditLog'])) {
+		const proof = await readOwnedScoreProof(db,studentId);
+		if (proof?.approved_request_exists === false) return { effects:[] };
 		return { effects:[],findings:unavailable };
 	}
 	const { rows: decisions } = await db.query<DecisionRow>(`

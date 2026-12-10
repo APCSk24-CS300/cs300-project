@@ -40,7 +40,7 @@ export async function hasActivityPolicyAccess(db: Pick<PoolClient, 'query'>, nam
 export async function readApprovedActivityBaseConfiguration(db: PoolClient, activity: Activity, lock = false) {
 	const semesterId = activity.scoringSemesterId;
 	if (!semesterId || !await hasActivityPolicyAccess(db, [
-		'ActivityTrainingPolicy', 'TrainingScoreRuleLink', 'SemesterTrainingPolicy',
+		'ActivityTrainingPolicy', 'SemesterTrainingPolicy',
 		'TrainingPolicy', 'TrainingPolicySection', 'TrainingPolicyRule',
 	])) return null;
 	const { rows: [binding] } = await db.query<Binding>(`

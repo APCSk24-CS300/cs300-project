@@ -86,9 +86,9 @@ export function getDashboardPath(role?: RoleCode | null): string {
   return NAVIGATION[role].find((item) => item.id === "dashboard")?.href ?? "/login";
 }
 
-export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
+export function navigationForRole(role: RoleCode, _mockMode: boolean, permissions: string[]): NavItem[] {
   const items = NAVIGATION[role];
-  if (mockMode && role === "student" && permissions.includes("score.read_own")) {
+  if (role === "student" && permissions.includes("score.read_own")) {
     return items.map(item => item.ucId === "UC-24" ? {
       ...item, label: "nav.myTrainingScores", href: "/student/training-scores", status: "available",
     } : item);

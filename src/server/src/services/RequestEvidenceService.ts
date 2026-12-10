@@ -75,7 +75,7 @@ export class RequestEvidenceService {
 	private readonly pool: Pick<Pool, 'connect'>;
 	private readonly stageLeaseSeconds: number;
 
-	constructor(pool: Pick<Pool, 'connect'>, stageLeaseSeconds: number) {
+	constructor(pool: Pick<Pool, 'connect'>, stageLeaseSeconds = 24 * 60 * 60, private readonly scopedPayload = false) {
 		if (!Number.isSafeInteger(stageLeaseSeconds) || stageLeaseSeconds <= 0 || stageLeaseSeconds > 2147483647) {
 			throw new Error('A finite technical staging lease is required');
 		}
@@ -89,6 +89,7 @@ export class RequestEvidenceService {
 		return withTransaction(this.pool, async db => {
 			const actor = await readRequestActor(db, actorId);
 			requireRequestActor(actor, 'student', 'appeal.submit');
+			await db.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[actorId]);
 			let head: ManagedRequest | undefined;
 			if (target.operation !== 'create') {
 				head = await readManagedRequest(db, target.requestId, true) ?? requestNotFound();
@@ -165,14 +166,15 @@ export class RequestEvidenceService {
 				terminalOrHistorical: historical, scope: grant, historicalGrant: historical ? grant : undefined });
 			const { rows: [file] } = await db.query<FileMetadata & { available: boolean; payload: Buffer | null }>(
 				`SELECT m.file_name AS "fileName",m.mime_type AS "mimeType",m.size_bytes AS "sizeBytes",
-				 p.evidence_id IS NOT NULL AS available, CASE WHEN $4 THEN p.payload END AS payload
+				 p.evidence_id IS NOT NULL AS available,
+				 CASE WHEN $4 THEN ${this.scopedPayload ? 'public.phase_c_request_payload($5,$1,$2,$3)' : 'p.payload'} END AS payload
 				 FROM "ManagedRequestRevisionEvidence" e JOIN "ManagedRequestEvidence" m USING (request_id, evidence_id)
 				 LEFT JOIN "ManagedRequestEvidencePayload" p USING (evidence_id)
 				 WHERE e.request_id=$1 AND e.revision=$2 AND e.evidence_id=$3`,
-				[head.id, revision, identity.id, input.bytes]
+				[head.id, revision, identity.id, input.bytes, ...(this.scopedPayload ? [actorId] : [])]
 			);
 			if (!file) return requestNotFound();
-			if (input.bytes && !file.available) throw new RequestError(410, 'EVIDENCE_UNAVAILABLE', 'The evidence is unavailable');
+			if (input.bytes && (!file.available || !file.payload)) throw new RequestError(410, 'EVIDENCE_UNAVAILABLE', 'The evidence is unavailable');
 			return file;
 		});
 	}
@@ -207,6 +209,7 @@ export async function promoteRequestEvidence(db: PoolClient, head: ManagedReques
 		keep.some(id => parseRequestId(id)?.namespace !== 'appeal') || (target.operation === 'create' && keep.length > 0)) {
 		throw new RequestError(422, 'VALIDATION_FAILED', 'Select valid, distinct evidence for the revision');
 	}
+	await db.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[head.ownerId]);
 	if (keep.length) {
 		const retained = await db.query(`INSERT INTO "ManagedRequestRevisionEvidence"(request_id,revision,evidence_id)
 			SELECT request_id,$3,evidence_id FROM "ManagedRequestRevisionEvidence"

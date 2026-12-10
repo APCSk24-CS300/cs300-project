@@ -90,6 +90,15 @@ export interface OwnedTrainingPolicySnapshot {
 	unavailable: string[];
 }
 
+export async function readOwnedScoreProof(db: PoolClient, studentId: string) {
+	const { rows:[capability] } = await db.query<{ available:boolean }>(`
+		SELECT coalesce(has_function_privilege(to_regprocedure('public.phase_c_owned_score_proof(text)'), 'EXECUTE'),false) AS available`);
+	if (!capability.available) return null;
+	const { rows:[proof] } = await db.query<{ evidence_count:string; approved_request_exists:boolean }>(
+		'SELECT * FROM public.phase_c_owned_score_proof($1)',[studentId]);
+	return proof ?? null;
+}
+
 /** No actor or semester filtering is accepted for legacy/evidence candidates until cross-term integrity is checked. */
 export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId: string, semesterId: string,
 	approvedReader?: ApprovedPolicySourceReader): Promise<OwnedTrainingPolicySnapshot> {
@@ -97,8 +106,9 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		'TrainingPolicyEvidence','TrainingAssessmentContext','TrainingEvidenceState','TrainingEvidenceEvent',
 		'TrainingScore','Participation','Registration','Activity','ActivityScoreAwardClaim','Recognition','Appeal',
 		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink','ParticipationListVersion'];
-	const { rows: grants } = await db.query<{ name: string; readable: boolean }>(`
-		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable
+	const { rows: grants } = await db.query<{ name: string; readable: boolean; protected: boolean }>(`
+		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable,
+			coalesce(row_security_active(to_regclass(format('%I',name))),false) AS protected
 		FROM unnest($1::text[]) AS name`, [names]);
 	const access = new Set(grants.filter(row => row.readable).map(row => row.name));
 	const can = (...relations: string[]) => relations.every(relation => access.has(relation));
@@ -112,6 +122,13 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 			SELECT DISTINCT semester_id::text AS id FROM "TrainingEvidenceState" WHERE student_user_id=$1
 		`, [studentId]);
 		for (const term of terms) evidence.push(...await readEffectiveTrainingEvidence(db,studentId,term.id));
+		if (grants.some(relation => relation.protected && ['TrainingEvidenceState','TrainingEvidenceEvent'].includes(relation.name))) {
+			const proof = await readOwnedScoreProof(db,studentId);
+			if (!proof || BigInt(proof.evidence_count) !== BigInt(evidence.length)) {
+				evidence.length = 0;
+				unavailable.push('evidence_reader_incomplete');
+			}
+		}
 		const { rows } = await db.query<LinkedEvidence>(`
 			SELECT payload.evidence_id::text AS id,student_user_id AS "studentId",semester_id::text AS "semesterId",
 				activity_id AS "activityId",payload.policy_key AS "policyKey",payload.rule_key AS "ruleKey",reviewed_points::text AS points,

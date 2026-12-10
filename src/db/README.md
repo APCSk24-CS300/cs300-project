@@ -225,6 +225,29 @@ Manager's reviewed entry supplies internal provenance. Context corrections need
 the current verification stamp. Numeric rule evidence, event audit and receipts
 share the caller's transaction, including in UC-33.
 
+## Phase C local configuration
+
+Use `app_runtime` for the normal API. Migration 029 installs the scoped access
+for nonnumeric UC-21 confirmation, manual semester assessments, owned score
+completeness checks, appeal windows and temporary-evidence cleanup.
+
+Set `STUDENT_AFFAIRS_OFFICE_ID` to the verified active organization ID. The API
+checks the organization type, live Manager permission and faculty assignments.
+Configure the optional local database accounts as follows.
+
+| Setting | Purpose |
+| --- | --- |
+| `PHASE_C_PUBLISHER_PASSWORD` | Password for the restricted `phase_c_publisher` login. Enables the training authority controls in System Configuration. |
+| `PHASE_C_APPROVED_POLICIES` | Verified approval set as a JSON array. Each entry includes `policyKey`, `interpretationRevision`, `approvalRef`, `approvedBy`, `approvedAt` and `applicableFromSemesterId`. An exact designation uses `designatedSemesterId`. |
+| `PHASE_C_REQUESTS_PASSWORD` | Password for the restricted `phase_c_requests` login. Enables normal filing, tracking, review and the routing worker. |
+| `PHASE_C_RECOGNITION_RULES` | Optional approved mapping from Internal Activity category IDs to lists of applicable policy rule keys, as a JSON object. Filing can omit a rule suggestion. |
+
+The roles start with `NOLOGIN`. Provision their passwords through the local
+database owner and enable login only for the roles in use. Keep passwords in
+the local server environment. The listed configuration does not create policy
+approvals, faculty facts or Requests. Owned totals report unavailable protected
+effects when the Phase D source checks cannot establish completeness.
+
 ## Administrator login
 
 **Email: `admin@example.com`**  

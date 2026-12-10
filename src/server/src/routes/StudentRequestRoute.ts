@@ -23,9 +23,13 @@ export function createStudentRequestRoute(service: StudentRequestReadService | u
 			if (disposition !== 'inline' && disposition !== 'attachment' && disposition !== 'metadata') {
 				throw new RequestError(400, 'VALIDATION_FAILED', 'Select a valid evidence disposition');
 			}
+			const rawRevision = req.query.revision;
+			const revision = rawRevision === undefined ? undefined : Number(rawRevision);
+			if (rawRevision !== undefined && (typeof rawRevision !== 'string' || !/^[1-9]\d{0,9}$/.test(rawRevision) ||
+				revision! > 2147483647)) throw new RequestError(400, 'VALIDATION_FAILED', 'Select a valid evidence revision');
 			const { requestId, evidenceId } = req.params;
 			const file = await (service ?? requestUnavailable()).file(String(res.locals.user.sub), requestId, evidenceId,
-				disposition !== 'metadata');
+				disposition !== 'metadata',revision);
 			const { fileName, mimeType, sizeBytes } = file;
 			if (disposition === 'metadata') return ok(res, { evidenceId, file: { fileName, mimeType, sizeBytes },
 				availability: file.available ? 'available' : 'unavailable' });

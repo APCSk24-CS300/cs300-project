@@ -79,11 +79,11 @@ describe("navigation", () => {
     expect(isPathAllowedForRole(path, "administrator")).toBe(false);
   });
 
-  it("reuses the UC-24 slot for an authorized student in mock mode", () => {
+  it("reuses the UC-24 slot for an authorized student in both modes", () => {
     const path = "/student/training-scores";
     const items = navigationForRole("student", true, ["score.read_own"]).filter(item => item.ucId === "UC-24");
     expect(items).toEqual([{ id: "drs", label: "nav.myTrainingScores", href: path, status: "available", ucId: "UC-24" }]);
-    expect(navigationForRole("student", false, ["score.read_own"])).toBe(NAVIGATION.student);
+    expect(navigationForRole("student", false, ["score.read_own"]).filter(item => item.ucId === "UC-24")).toEqual(items);
     expect(navigationForRole("student", true, ["participation.read_own"])).toBe(NAVIGATION.student);
     for (const role of ["manager", "administrator"] as const) {
       expect(navigationForRole(role, true, ["score.read_own"]).some(item => item.ucId === "UC-24")).toBe(false);

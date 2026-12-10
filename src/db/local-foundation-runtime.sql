@@ -99,3 +99,10 @@ GRANT USAGE ON SEQUENCE "AiFlag_flag_id_seq", "AiKnowledgeChunk_chunk_id_seq", "
 COMMIT;
 
 \i /myhcmus-db/local-faculty-authority-access.sql
+DO $phase_c$
+BEGIN
+  IF to_regprocedure('public.phase_c_apply_local_runtime()') IS NOT NULL THEN
+    PERFORM public.phase_c_apply_local_runtime();
+  END IF;
+END
+$phase_c$;

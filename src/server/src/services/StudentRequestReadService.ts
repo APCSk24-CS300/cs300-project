@@ -207,7 +207,7 @@ export class StudentRequestReadService {
 			...(response ? { legacyResponse: response } : {}), subjectDetails: { source: 'legacy', legacyType: row.legacyType } };
 	}
 
-	async file(actor: string, requestId: string, evidenceId: string, bytes: boolean) {
+	async file(actor: string, requestId: string, evidenceId: string, bytes: boolean, revision?: number) {
 		const identity = parseRequestId(requestId);
 		if (!identity) return requestNotFound();
 		const managed = identity.namespace === 'managed' || await withTransaction(this.pool, async db => {
@@ -218,9 +218,10 @@ export class StudentRequestReadService {
 			requireRequestOwner(user, actor, head.ownerId);
 			return true;
 		});
-		if (managed) return this.evidence.readManaged(actor, { requestId, evidenceId, bytes },
+		if (managed) return this.evidence.readManaged(actor, { requestId, evidenceId, bytes, revision },
 			(db, head, assignment, _association, historical) => !historical && assignment && this.reviewScope
 				? this.reviewScope(db,actor,assignment.scope,head) : Promise.resolve('denied'));
+		if (revision !== undefined) return requestNotFound();
 		const legacy = await this.evidence.readLegacyOwner(actor, requestId, evidenceId, bytes);
 		return { fileName: unavailableEvidenceName, mimeType: legacy.mimeType, sizeBytes: legacy.sizeBytes, available: false, payload: null };
 	}

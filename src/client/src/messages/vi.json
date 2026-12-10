@@ -1,4 +1,27 @@
 {
+  "trainingAuthority": {
+    "title": "Thẩm quyền quản lý điểm rèn luyện",
+    "operation": "Thao tác",
+    "assignment": "Quản lý phân công theo khoa",
+    "roster": "Xác nhận danh sách sinh viên học kỳ hiện tại",
+    "enroll": "Thêm sinh viên mới nhập học",
+    "correct": "Điều chỉnh thông tin khoa đã xác nhận",
+    "publish": "Công bố quy định điểm rèn luyện của học kỳ",
+    "assignmentAction": "Thao tác phân công",
+    "grant": "Cấp hoặc cấp lại",
+    "revoke": "Thu hồi",
+    "manager": "Mã cán bộ quản lý",
+    "semester": "Mã học kỳ",
+    "faculty": "Mã khoa",
+    "student": "Mã sinh viên",
+    "reference": "Thông tin tham chiếu",
+    "reason": "Lý do",
+    "absence": "Xác nhận sinh viên không thuộc khoa nào",
+    "submit": "Lưu và ghi nhật ký",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu thay đổi.",
+    "failed": "Không thể lưu thay đổi."
+  },
   "common": {
     "retry": "Thử lại",
     "cancel": "Hủy",

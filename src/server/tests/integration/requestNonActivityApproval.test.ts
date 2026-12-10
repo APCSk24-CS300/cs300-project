@@ -1,3 +1,4 @@
+import { reviewedEvidencePublication } from '../../src/services/TrainingAssessmentPublisher.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
@@ -49,17 +50,12 @@ async function fixture(t: TestContext) {
 	const faculty = controlledTrainingEvidenceFaculty(({ actor,facultyId }) =>
 		historyAvailable ? { assigned:actor === manager && facultyId === scope.facultyId,currentSemesterId:'2',
 			revision:'controlled-historical-membership',historicalFaculty:new Map([[student,scope.facultyId]]) } : null);
-	const insertRuleEvidence: NonActivityAppealAuthority['insertRuleEvidence'] = async (db,input) => {
-		const { rows:[row] } = await db.query<{ id:string }>(`INSERT INTO "TrainingPolicyEvidence"
-			(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,reviewed_points,status,verified_by_user_id,verified_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,'verified',$8,now()) RETURNING evidence_id::text AS id`,
-		[input.studentId,input.scope.semesterId,input.policyKey,input.ruleKey,input.occurrenceKey,input.submissionRef,input.points,input.actor]);
-		return row.id;
-	};
+	// The UC-22 and UC-33 fixtures share the same owner-authorized materialization.
+	const publication = reviewedEvidencePublication(async () => 'controlled-uc33-publication');
 	const http = await requestRecognitionHttp(pool,{
 		lifecycle:true,
 		nonActivityApproval:{
-			faculty,insertRuleEvidence,
+			faculty,...publication,
 			subject:async (_db,input) => {
 				if (input.actor !== manager || input.studentId !== student || input.semesterId !== '1' ||
 					!Object.hasOwn(subjects,input.subjectRef)) return null;
@@ -84,7 +80,7 @@ async function fixture(t: TestContext) {
 		},
 	});
 	t.after(http.close);
-	const scoring = new TrainingEvidenceReviewService(pool,{ faculty,insertRuleEvidence });
+	const scoring = new TrainingEvidenceReviewService(pool,{ faculty,...publication });
 	const uc22 = await function7Http(pool,undefined,undefined,undefined,scoring);
 	t.after(uc22.close);
 	const manual = (input: object) => uc22.call('POST',root+'/previews',201,{

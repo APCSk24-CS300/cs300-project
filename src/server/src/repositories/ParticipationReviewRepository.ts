@@ -2,6 +2,7 @@ import type { ActivityBaseConfiguration } from './ActivityTrainingPolicyReposito
 import type { PoolClient } from 'pg';
 import { readActivityAwardEvidence } from './ActivityAwardRepository.ts';
 import type { readActivityPolicy } from '../services/Function7Policy.ts';
+import type { readActivityEligibility } from '../services/ActivityEligibilityEvidence.ts';
 
 export const completedTransition = `entity_type = 'Activity' AND action = 'activity.transition'
 	AND before_values->>'status' = 'ongoing' AND after_values->>'status' = 'completed'`;
@@ -36,6 +37,7 @@ export async function participationEvidence(db: PoolClient, activityId: string) 
 type Student = { registrationId: string; studentNumber: string; studentName: string };
 
 export interface ProposalEvidence {
+	ownerEligibility?: NonNullable<Awaited<ReturnType<typeof readActivityEligibility>>>;
 	activity: { activityId: string; minimum: number | null; scoringSemesterId: string | null };
 	completion: { auditId: string; completedAt: string | null }[];
 	sessions: {

@@ -10,6 +10,7 @@ import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEv
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
 import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
 import { withTransaction } from '../../src/repositories/AdminAudit.ts';
+import { reviewedEvidencePublication, TrainingAssessmentPublisher } from '../../src/services/TrainingAssessmentPublisher.ts';
 import { readEffectiveTrainingEvidence, readTrainingEvidenceIdentity,
 	type EvidenceReviewRow, type EvidenceScope } from '../../src/repositories/TrainingEvidenceRepository.ts';
 
@@ -118,16 +119,45 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 	const faculty = controlledTrainingEvidenceFaculty(() => ({
 		assigned, currentSemesterId: '1', historicalFaculty, revision,
 	}));
-	const service = new TrainingEvidenceLifecycle(pool, { faculty, insertRuleEvidence });
+	let certifiedPublication = true;
+	const service = new TrainingEvidenceLifecycle(pool, { faculty, ...reviewedEvidencePublication(async () =>
+		certifiedPublication ? 'isolated-approved-source' : null) });
 	const read = (semesterId = '1') => readEffectiveTrainingEvidence(pool, studentId, semesterId);
 	const review = (rows: EvidenceReviewRow[], selection: EvidenceScope = scope, actor = owner) =>
 		service.createReview(actor, selection, rows);
-	const command = (draft: Awaited<ReturnType<typeof review>>, key = draft.reviewId) => ({
+	const command = (draft: Awaited<ReturnType<typeof review>>, key: string = draft.reviewId) => ({
 		reviewId: draft.reviewId, revision: draft.revision, confirmationKey: key, rowIds: draft.rows.map(item => item.row.rowId),
 		acknowledgeChanges: true,
 	});
 	const confirm = (draft: Awaited<ReturnType<typeof review>>) => service.confirm(owner, command(draft));
 	const count = async (table: string) => Number((await pool.query('SELECT count(*) FROM "' + table + '"')).rows[0].count);
+
+	await t.test('academic context and reviewed status require certified historical authority and audit changes', async () => {
+		let facts: { discipline:'none'|'warning'; disability:boolean; suspended:boolean; expelled:boolean } | null = null;
+		const publisher = new TrainingAssessmentPublisher(pool,new Set([owner]),faculty,async () => facts);
+		const input = { actor:owner, studentId, semesterId:'2', facultyId:'B', sourceRef:'academic-fixture',
+			reason:'Certified status',expectedVerifiedAt:null };
+		await assert.rejects(publisher.publish(input),{status:503});
+		assert.equal(await count('TrainingAssessmentContext'),0);
+		facts = { discipline:'none', disability:false, suspended:false, expelled:false };
+		await assert.rejects(publisher.publish({ ...input,facultyId:'A' }),{status:403});
+		await assert.rejects(publisher.publish({ ...input,actor:'peer' }),{status:403});
+		const results = await Promise.allSettled([publisher.publish(input),publisher.publish(input)]);
+		const result = results.find(item => item.status === 'fulfilled');
+		assert.ok(result);
+		assert.equal(results.find(item => item.status === 'rejected')?.reason.status,412);
+		assert.equal(result.value.discipline,'none');
+		facts = { ...facts,discipline:'warning' };
+		const corrected = await publisher.publish({ ...input,expectedVerifiedAt:result.value.verifiedAt });
+		assert.equal(corrected.discipline,'warning');
+		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog" WHERE entity_type='TrainingAssessmentContext'`)).rows[0].n,2);
+		const draft = await review([gpa(0)],historical);
+		certifiedPublication = false;
+		try {
+			await assert.rejects(confirm(draft),{status:503});
+			assert.equal((await read('2')).length,0);
+		} finally { certifiedPublication = true; }
+	});
 
 	await t.test('local numbered/pending parity, preserved bindings, and RLS without runtime grants', async () => {
 		assert.equal(migration, pending);
@@ -149,6 +179,8 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.equal(draft.rows.length,2);
 		await confirm(draft);
 		assert.deepEqual((await read()).map(row => row.points),[5,5]);
+		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog"
+			WHERE after_values->>'publicationRef'='isolated-approved-source'`)).rows[0].n,2);
 		const conflicting = { ...donation('other','D1',[2]), operation:'revoke', expectedRevision:1, reason:'disputed' } as const;
 		await assert.rejects(review([donation('D1'),conflicting]), /conflicting rows/);
 		assert.equal(await count('TrainingEvidenceEvent'),2);
@@ -206,16 +238,19 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 			await publicWrite;
 		}
 		const zero = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.ok(zero);
 		assert.deepEqual([zero.status,zero.points,zero.revision],['confirmed',0,1]);
 		await withTransaction(pool,async db => {
 			const correction = await review([gpa(5,1)],selection);
 			await service.confirmInTransaction(db,owner,command(correction));
 			const current = await readTrainingEvidenceIdentity(db,selection,row,true);
+			assert.ok(current);
 			assert.deepEqual([current.recordId,current.status,current.points,current.revision],[zero.recordId,'confirmed',5,2]);
 		});
 		const revokeDraft = await review([revoke(row,2)],selection);
 		await withTransaction(pool,db => service.confirmInTransaction(db,owner,command(revokeDraft)));
 		const revoked = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.ok(revoked);
 		assert.deepEqual([revoked.recordId,revoked.status,revoked.points,revoked.revision],[zero.recordId,'revoked',null,3]);
 	});
 
@@ -236,7 +271,7 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		await confirm(await review([revoke(violation)]));
 		assert.deepEqual((await read()).map(row => row.points).sort(),[10,5]);
 		const revoked = await readTrainingEvidenceIdentity(pool,scope,donation('D1'));
-		assert.equal(revoked.status,'revoked');
+		assert.equal(revoked?.status,'revoked');
 		await pool.query(`INSERT INTO "TrainingPolicyEvidence"
 			(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,status)
 			VALUES ('student',1,$1,'4.1.blood','pending-source','fixture','pending'),

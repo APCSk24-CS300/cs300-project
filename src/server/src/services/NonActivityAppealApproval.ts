@@ -33,6 +33,7 @@ export type NonActivityAppealAuthority = {
 	subject(db: PoolClient, input: SubjectRequest): Promise<Subject | null>;
 	faculty: FacultyEvidenceProvider;
 	insertRuleEvidence: NonNullable<EvidenceDependencies['insertRuleEvidence']>;
+	authorizePublication?: EvidenceDependencies['authorizePublication'];
 };
 type FacultyScope = Extract<EvidenceScope, { kind: 'faculty' }>;
 type FiledSubject = { subjectRef: string; claim: 'missing' | 'incorrect' | 'revoke'; disputedRef: string | null };

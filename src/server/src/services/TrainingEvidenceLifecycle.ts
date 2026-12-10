@@ -27,6 +27,9 @@ export interface EvidenceDependencies {
 	faculty?: FacultyEvidenceProvider;
 	/** Owner boundary. There is no default writer or runtime grant. */
 	insertRuleEvidence?: (db: PoolClient, input: RuleEvidenceWrite) => Promise<string>;
+	/** Certify the reviewed fact (including status, correction or revocation) before materialization. */
+	authorizePublication?: (db: PoolClient, input: { actor: string; scope: EvidenceScope; reviewId: string;
+		policy: PolicyInterpretation; item: ReviewedEvidenceRow }) => Promise<string>;
 	/** Activity ownership and binding are revalidated within the transaction. */
 	authorizeActivity?: (db: PoolClient, actor: string, scope: Extract<EvidenceScope, { kind: 'activity' }>,
 		rows: readonly EvidenceReviewRow[]) => Promise<string>;
@@ -255,7 +258,9 @@ export class TrainingEvidenceLifecycle {
 			return conflict('Re-review the evidence against its current faculty authority');
 		}
 		for (const item of prepared) {
-			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
+			const publicationRef = await this.dependencies.authorizePublication?.(db, {
+				actor, scope: review.scope, reviewId: review.reviewId, policy, item });
+			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item, publicationRef));
 		}
 		await db.query(`UPDATE "TrainingEvidenceReview" SET confirmation_key=$2, request_fingerprint=$3, receipt=$4
 			WHERE review_id=$1`, [review.reviewId, command.confirmationKey, fingerprint, JSON.stringify(receipt)]);
@@ -298,7 +303,7 @@ export class TrainingEvidenceLifecycle {
 	}
 
 	private async apply(db: PoolClient, actor: string, scope: EvidenceScope, policy: PolicyInterpretation, reviewId: string,
-		item: ReviewedEvidenceRow): Promise<EvidenceReceipt['rows'][number]> {
+		item: ReviewedEvidenceRow, publicationRef?: string): Promise<EvidenceReceipt['rows'][number]> {
 		const { row, ruleKey, points, status } = item;
 		const activityId = scope.kind === 'activity' ? scope.activityId : null;
 		let current: CurrentTrainingEvidence | undefined;
@@ -344,7 +349,8 @@ export class TrainingEvidenceLifecycle {
 		const auditId = await writeAudit(db, { actorUserId: actor, entityType: 'TrainingEvidenceState', entityId: recordId,
 			action: 'training.evidence.' + row.operation, reason: reason ?? undefined, before: current,
 			after: { revision, scope, policyKey: policy.policyKey, interpretationRevision: policy.revision, status, entry, points,
-				evidenceId, studentId: row.studentId, group: row.group, occurrenceRef: row.occurrenceRef } }, true);
+				evidenceId, studentId: row.studentId, group: row.group, occurrenceRef: row.occurrenceRef,
+				...(publicationRef && { publicationRef }) } }, true);
 		await db.query(`INSERT INTO "TrainingEvidenceEvent"
 			(record_id, revision, previous_revision, policy_key, rule_key, evidence_id, effect_status, entry,
 			 points, operation, reason, actor_user_id, review_id, input_rows, audit_id)

@@ -85,7 +85,17 @@ The worktree `D:/Software/cs300-project-db-integration` and branch `fix/f7-f10-d
 | Ignored environment and verification | Generate or provision ignored settings using existing authorized configuration, with the five DB fields pinned to localhost and a restricted role. Configure AI pool locally and set frontend real mode, BFF target and disabled development token. Add a read-only ledger/blob/catalog gate and standard startup smoke instructions. Preserve existing credentials in their local settings. |
 | Evidence reuse | Reuse the B report's successful restart/replay, health, login and gated routes. Re-run targeted ordinary reads against C only in implementation. No demo providers or hosted paths enter this branch. |
 
-## 6. Ordered implementation increments
+## 6. Implementation phases
+
+| Phase | Work and release boundary |
+| --- | --- |
+| **A · Database and Authority Foundation** | DB-01–03 locally completed. The branch uses the preserved 36-migration database, shared faculty authority and semester policy contracts. |
+| **B · Scoring Data and Configuration** | DB-04–05. Controlled Activity binding, registration evidence checks, certified assessment context and reviewed evidence publication. Institutional sources remain approval gates. |
+| **C · Normal Application Integration** | DB-06–07. Compose the approved F7 readers and writers, and eligible Requests filing, review and protected evidence. |
+| **D · Combined Scoring and Consumer Acceptance** | DB-08. Resolve protected-reader completeness, shared scoring effects and Reports, AI and Dashboard consumer acceptance. |
+| **E · Hosted Deployment** | DB-09, deferred. Reconcile the hosted ledger, approvals and restricted rollout separately. |
+
+The original DB identifiers, register references and acceptance requirements below apply within these phases.
 
 | Increment and owner | Target objects, reuse and required work | Dependencies, affected cases and targeted acceptance |
 | --- | --- | --- |
@@ -131,6 +141,24 @@ The verified existing volume has one matching academic semester (`20261`), one r
 | How are Activity criteria and external Recognition categories mapped? | The evaluator can identify predictable fixed-base rules and admissible points, but cannot choose an institutional criterion or external category. Have the Activity and policy owners approve a reusable tuple for each supported Activity configuration in DB-04. Have the Recognition owner certify the category catalogue and compatible numeric choices for supported entitlements. Leave broader duplicate and legacy adjustment disposition in DB-08. |
 
 DB-04 can implement controlled Activity configuration and eligibility against these contracts. Live publication or scoring still requires institutional approval and the later runtime gates.
+
+### 6.3 Phase B · Scoring data and configuration
+
+DB-04 adds a controlled, audited Activity publisher. It locks the Activity before checking live Manager permission and explicit assignment. The operator list and approval verifier are supplied by the authorized composition. It checks the exact designated semester and published interpretation, protects already published bindings and prior award history, and supports numeric base, participation-only and deferred modes. For numeric mode the explicitly approved rule supplies the base, while the selected legacy version supplies the bounds and tuple. An incompatible pre-existing ActivityScore fails closed. The binding, linked numeric configuration and AuditLog entry commit together.
+
+The controlled eligibility adapter consumes the existing completion audit and saved participation evidence. It checks scheduled completion, confirmed registration identities and direct session associations, saved attendance, and recorded Manager cancellations against the earliest session start. A source must certify cutoff completeness and the required set for each Confirmed registration, including an explicit empty set. A missing saved list or required association is unavailable. A saved empty list can prove non-attendance. The source revision and required-session result are stored in the official review evidence when the controlled verifier is supplied. The ordinary attendance threshold and existing Additional Awards semantics continue to apply. UC-26 still uses the first and latest official results and separates filing from eligibility to approve a missing numeric award.
+
+DB-05 adds a controlled context publisher and reviewed-evidence hooks on the existing lifecycle. The context publisher requires certified semester/faculty, active scoring authority, an authorized operator and an academic source. An explicit `none` discipline and verified false flags are facts. An absent context remains unknown. Corrections require the current verification stamp and preserve old and new facts in AuditLog. The reviewed-evidence hooks certify the exact review row, record the source reference in the event's audit, and materialize numeric rule evidence in the same transaction as the state, event and receipt. UC-33 can use the same hooks. Confirmed zero, unknown, outcomes and revocations remain distinct, and the existing occurrence keys, evaluator and caps apply.
+
+| Owner input still required | Gate and recommended next action |
+| --- | --- |
+| Activity and policy owners must certify the accountable Activity publisher and each exact mode/rule/legacy tuple. | Withhold the binding until approved. Keep the named publisher and approval source separate from ordinary runtime. |
+| Registration and Activity owners must certify the complete required/optional session set and cancellation provenance. The current Manager cancellation path uses last session end. | Use the supported whole-schedule Additional Awards contract where certified. Mixed or flexible obligations and legacy records without sufficient cutoff provenance remain unavailable. Align the Manager cancellation producer with the Activity-start rule before live verification. |
+| Academic Data and Student Affairs must approve eligible issuers, official source references, coverage and authorized reviewed outcomes. | Use interpreted GPA and improvement point bands, a certified orientation outcome, and the discipline, disability, suspension and expulsion facts needed by classification. Use sanctioned reviewed points or outcomes where the evaluator permits them. Withhold unsupported raw measurement or eligibility conversions until the owner certifies the mapping. |
+
+All 29 focused tests passed using disposable PostgreSQL and the existing verification unit suite. Coverage included all three Activity modes, the exact cancellation boundary, attendance completeness, historical authority, reviewed evidence, concurrent publication, rollback, restricted-role denial, and UC-26 and UC-33 compatibility. The changed services and integration fixtures passed a targeted strict TypeScript check. The persistent `myHCMUS` database at `127.0.0.1:15432` retained 36 matching migration entries and the restricted `app_runtime` role.
+
+Phase B adds no schema, runtime grants or persistent development fixtures. Phase C must compose the scoped readers and authorized verifier/evidence writers, normal Requests providers, exact-revision payload custody and notifications under the approved sources. Shared RLS completeness, paired scoring and consumer acceptance remain in Phase D.
 
 ## 7. Evidence limitations
 

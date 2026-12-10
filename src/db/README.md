@@ -200,6 +200,29 @@ semester start. Continue using the existing evidence and interpretation paths fo
 reviewed points, measurements, outcomes, overrides and deferred context. Keep
 historical amounts, provenance and score origins intact.
 
+## Phase B controlled publication
+
+[Activity policy publication](../server/src/services/ActivityPolicyPublisher.ts)
+requires a separate authorized connection, an explicit operator and Activity
+assignment, and verification of the exact approved binding. A numeric base uses
+the existing ActivityScore tuple and refuses an incompatible amount.
+
+[Activity eligibility](../server/src/services/ActivityEligibilityEvidence.ts)
+uses the completion transition, Confirmed registrations and their session links,
+and saved Attendance Lists. The owner source must certify the cutoff and return
+the complete required-session set for each registration. Unsaved lists and
+incomplete associations withhold verification. A saved empty list can support a
+negative attendance result.
+
+[Assessment and reviewed evidence publication](../server/src/services/TrainingAssessmentPublisher.ts)
+uses certified semester faculty and the existing evidence lifecycle. Assessment
+corrections require the current verification timestamp and retain before/after
+audit history. Reviewed facts use source references and approved interpreted
+points or outcomes. The existing lifecycle stores reviewed zero independently of
+unknown, and records correction or revocation as a new event. Each publication
+uses existing tables and commits with its audit. The evidence hooks use the
+caller's existing transaction, including in UC-33.
+
 ## Administrator login
 
 **Email: `admin@example.com`**  

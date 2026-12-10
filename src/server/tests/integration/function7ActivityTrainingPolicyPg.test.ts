@@ -8,6 +8,9 @@ import { seedConfirmationFixture } from '../helpers/function7C2bFixture.ts';
 import { function7Http } from '../helpers/function7Http.ts';
 import { pdfSquashed } from '../helpers/pdfText.ts';
 import { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
+import { ActivityPolicyPublisher } from '../../src/services/ActivityPolicyPublisher.ts';
+import { readActivityEligibility, type ActivityEligibilitySource } from '../../src/services/ActivityEligibilityEvidence.ts';
+import { savedParticipationEvidence } from '../../src/repositories/ParticipationReviewRepository.ts';
 import { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import { readApprovedActivityBaseConfiguration, recordActivityBaseRuleLink } from '../../src/repositories/ActivityTrainingPolicyRepository.ts';
 import { claimActivityAward } from '../../src/repositories/ActivityAwardRepository.ts';
@@ -48,6 +51,8 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 		db = await disposableFunction7Database(root.href,true,true,true);
 		const { pool } = db;
 		await seedConfirmationFixture(pool);
+		await pool.query(`UPDATE "Registration" SET registered_at=now()-interval '10 days',confirmed_at=now()-interval '9 days'
+			WHERE activity_id='F7-ACT' AND status='confirmed'`);
 		for (const name of ['019_function7_training_policy','020_function7_semester_training_policy','021_function7_training_evidence']) {
 			await pool.query(read('db/migrations/'+name+'.sql'));
 		}
@@ -69,8 +74,19 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 		const hosted = read('supabase/pending/20261207094000_db_'+migration+'.sql');
 		assert.equal(hosted,sql);
 		await pool.query(numeric ? sql : hosted);
+		await pool.query(`INSERT INTO "Permission" (permission_id,code,description)
+			SELECT max(permission_id)+1,'activity.manage','Fixture Activity management' FROM "Permission" ON CONFLICT (code) DO NOTHING;
+			INSERT INTO "RoleAllowedPermission" (role_id,permission_code)
+			SELECT role_id,'activity.manage' FROM "Role" WHERE code='manager' ON CONFLICT DO NOTHING;
+			INSERT INTO "UserPermission" (user_id,permission_id)
+			SELECT 'f7-manager',permission_id FROM "Permission" WHERE code='activity.manage' ON CONFLICT DO NOTHING`);
 
-		http = await function7Http(pool,undefined,undefined,new ParticipationVerificationService(pool,'approved_binding'));
+		let eligibilityRevision = 'certified fixture';
+		const source: ActivityEligibilitySource = async (_db,evidence) => ({
+			revision:eligibilityRevision, cancellationCutoffVerified:true,
+			requiredSessions:Object.fromEntries(evidence.registrations.map(row => [row.registrationId,row.sessionIds])),
+		});
+		http = await function7Http(pool,undefined,undefined,new ParticipationVerificationService(pool,'approved_binding',source));
 		const call = http.call;
 		const save = async (session: number, ids: string[], operation: 'create'|'replace') => {
 			const path = '/manager/attendance-result/activities/F7-ACT/sessions/'+session+'/previews';
@@ -81,8 +97,28 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 		};
 		const confirm = (etag: string | undefined, status = 200) => call('POST',versions,status,{ etag,data:{confirmed:true} });
 		const review = () => call('GET',proposal,200);
+		const eligibility = (authority: ActivityEligibilitySource) => withTransaction(pool,async db =>
+			readActivityEligibility(db,await savedParticipationEvidence(db,'F7-ACT'),authority));
 		await save(1,['1'],'create');
+		assert.equal(await eligibility(source),null);
 		await save(2,[],'create');
+		const known = await eligibility(source);
+		assert.ok(known?.required.some(row => !row.met));
+		assert.equal(await eligibility(async () => null),null);
+		if (numeric) {
+			const cutoff = await pool.connect();
+			try {
+				await cutoff.query('BEGIN');
+				await cutoff.query(`INSERT INTO "Registration" (activity_id,user_id,attempt_number,status,registered_at,decided_at,decided_by_user_id)
+					SELECT 'F7-ACT','f7-s1',2,'cancelled',min(starts_at)-interval '1 day',
+						min(starts_at)-interval '1 microsecond','f7-manager'
+					FROM "ActivitySchedule" WHERE activity_id='F7-ACT'`);
+				assert.ok(await readActivityEligibility(cutoff,await savedParticipationEvidence(cutoff,'F7-ACT'),source));
+				await cutoff.query(`UPDATE "Registration" SET decided_at=decided_at+interval '1 microsecond'
+					WHERE activity_id='F7-ACT' AND user_id='f7-s1' AND attempt_number=2`);
+				assert.equal(await readActivityEligibility(cutoff,await savedParticipationEvidence(cutoff,'F7-ACT'),source),null);
+			} finally { await cutoff.query('ROLLBACK'); cutoff.release(); }
+		}
 		const pending = await review();
 		assert.equal(pending.body.data.scoringMode,undefined);
 		assert.equal(pending.body.data.canConfirm,false);
@@ -92,7 +128,22 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 			('F7-ACT',1,$1,$2,$3,$4,$5,$5,'f7-manager','fixture-activity','fixture-publication','2026-06-01','2026-07-01')`,
 		[policyKey,revision,mode,numeric ? rule : null,numeric ? '1' : null]);
 		await assert.rejects(bind(distinctEntitlementRevision),/designated published semester policy/);
-		await bind(interpretationRevision);
+		const input = { actor, activityId:'F7-ACT', semesterId:'1', policyKey, interpretationRevision,
+			approvalRef:'fixture-activity', publicationRef:'fixture-publication', reason:'Isolated approved Activity',
+			...(mode === 'required_numeric_base' ? { mode, ruleKey:rule, criterionId:'1', policyVersionId:'1' } : { mode }) };
+		const approve = async () => ({ approvedBy:actor,approvedAt:new Date().toISOString() });
+		await assert.rejects(new ActivityPolicyPublisher(pool,new Set(),approve).publish(input), { status:403 });
+		await assert.rejects(new ActivityPolicyPublisher(pool,new Set([actor]),async () => null).publish(input), { status:503 });
+		const publisher = new ActivityPolicyPublisher(pool,new Set([actor]),approve);
+		if (numeric) {
+			await pool.query(`UPDATE "ActivityScore" SET base_points=6 WHERE activity_id='F7-ACT'`);
+			await assert.rejects(publisher.publish(input), { code:'EVIDENCE_CONFLICT' });
+			await pool.query(`UPDATE "ActivityScore" SET base_points=5 WHERE activity_id='F7-ACT'`);
+		}
+		const publications = await Promise.allSettled([publisher.publish(input),publisher.publish(input)]);
+		assert.equal(publications.filter(item => item.status === 'fulfilled').length,1);
+		const rejected = publications.find(item => item.status === 'rejected');
+		assert.equal(rejected?.reason.code,'INVALID_STATE');
 		if (numeric) {
 			await pool.query(`UPDATE "ActivityScore" SET base_points=6 WHERE activity_id='F7-ACT'`);
 			const incompatible = await review();
@@ -125,6 +176,9 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 		const initial = await review();
 		assert.equal(initial.body.data.canConfirm,true);
 		assert.equal(initial.body.data.scoringMode,mode);
+		eligibilityRevision = 'new certification';
+		await confirm(initial.etag,412);
+		eligibilityRevision = 'certified fixture';
 		await call('GET',proposal,404,{ actor:'f7-other' });
 		const state = async () => (await pool.query(`SELECT
 			ARRAY(SELECT to_jsonb(p) FROM "Participation" p ORDER BY participation_id) AS participation,
@@ -140,7 +194,7 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 				$$BEGIN RAISE EXCEPTION 'forced mapping failure'; END$$;
 				CREATE TRIGGER reject_base_link_fixture BEFORE INSERT ON "TrainingScoreRuleLink"
 					FOR EACH ROW EXECUTE FUNCTION reject_base_link_fixture();`);
-			await assert.rejects(new ParticipationVerificationService(pool,'approved_binding').confirm(actor,'F7-ACT',initial.etag,true),/forced mapping failure/);
+			await assert.rejects(new ParticipationVerificationService(pool,'approved_binding',source).confirm(actor,'F7-ACT',initial.etag,true),/forced mapping failure/);
 			assert.deepEqual(await state(),before);
 			await pool.query('DROP TRIGGER reject_base_link_fixture ON "TrainingScoreRuleLink"');
 		}

@@ -41,9 +41,6 @@ export function CalendarToolbar({ views, view, title, step, pickable, selected, 
         <button type="button" aria-label={labels.previous} onClick={onPrevious} className={iconButton}>
           <ChevronDownIcon className="size-5 rotate-90" />
         </button>
-        <button type="button" aria-label={labels.next} onClick={onNext} className={iconButton}>
-          <ChevronDownIcon className="size-5 -rotate-90" />
-        </button>
         {pickable ? (
           <button
             type="button"
@@ -53,14 +50,17 @@ export function CalendarToolbar({ views, view, title, step, pickable, selected, 
               setDraft(selected);
               setPicking(true);
             }}
-            className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-[family-name:var(--font-heading,inherit)] text-lg font-bold text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            className="inline-flex min-h-11 min-w-36 items-center justify-center gap-1 rounded-xl px-2 text-center font-[family-name:var(--font-heading,inherit)] text-lg font-bold text-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           >
             <span aria-live="polite">{title}</span>
             <ChevronDownIcon className="size-4" />
           </button>
         ) : (
-          <h2 aria-live="polite" className="px-2 text-xl font-bold text-heading">{title}</h2>
+          <h2 aria-live="polite" className="min-w-40 px-2 text-center text-xl font-bold text-heading">{title}</h2>
         )}
+        <button type="button" aria-label={labels.next} onClick={onNext} className={iconButton}>
+          <ChevronDownIcon className="size-5 -rotate-90" />
+        </button>
         <Button variant="outline" size="sm" onClick={onToday}>{t("toolbar.today")}</Button>
       </div>
 

@@ -51,7 +51,7 @@ export function NotificationToast({ toast, onDismiss }: { toast: ToastData; onDi
 				<Link
 					href={`/notifications?id=${encodeURIComponent(toast.item.notificationId)}`}
 					onClick={() => onDismiss(toast.id)}
-					className="mt-2 inline-flex min-h-9 items-center rounded-button bg-primary px-3.5 text-[0.8125rem] font-semibold text-on-primary hover:bg-primary-dark"
+					className="mt-2 inline-flex min-h-9 items-center rounded-pill bg-primary px-3.5 text-[0.8125rem] font-semibold text-on-primary hover:bg-primary-dark"
 				>
 					{t(`toast.${ACTION_KEY[kind]}`)}
 				</Link>

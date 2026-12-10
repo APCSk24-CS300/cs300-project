@@ -8,7 +8,6 @@ import { Alert } from '@/components/ui/Alert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FormField } from '@/components/ui/FormField';
-import { Select } from '@/components/ui/Select';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ProgressSignal } from '@/components/ui/progress/ProgressSignal';
@@ -34,6 +33,26 @@ const OUTCOMES=['confirmed','waitlisted','pending_approval','cancelled','rejecte
 const known=<T extends string>(list:readonly T[],value:string):value is T=>(list as readonly string[]).includes(value);
 /** The label of a status code; an unknown code is shown as stored. */
 const badgeText=(code:string)=>known(BADGES,code)?msg(`discovery.badge.${code}`):properCase(code.replaceAll('_',' '));
+function CheckboxFilterGroup({label,options,selected,onToggle,emptyText,error}:{label:string;options:{value:string;label:string}[];selected:string[];onToggle:(value:string)=>void;emptyText?:string;error?:string}) {
+ return (
+  <fieldset className="flex flex-col gap-2 rounded-xl border border-divider bg-surface-muted/40 p-3">
+   <legend className="px-1 text-xs font-semibold text-heading">{label}</legend>
+   {options.length===0 ? (
+    <p className="text-xs text-text-muted">{emptyText}</p>
+   ) : (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+     {options.map(option=>(
+      <label key={option.value} className="inline-flex cursor-pointer items-center gap-2 text-sm text-text">
+       <input type="checkbox" className="size-4 accent-primary" checked={selected.includes(option.value)} onChange={()=>onToggle(option.value)} />
+       <span>{option.label}</span>
+      </label>
+     ))}
+    </div>
+   )}
+   {error?<p role="alert" className="text-xs text-danger">{error}</p>:null}
+  </fieldset>
+ );
+}
 export function ActivityDiscoveryView(){
  const t=useTranslations('discovery');
  const locale=useLocale();
@@ -55,6 +74,11 @@ export function ActivityDiscoveryView(){
  },[active,revision]);
  async function loadMore(){setLoadingMore(true);try{const data=await listActivities(active,undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
  const change=(key:keyof DiscoveryFilters,value:string)=>setDraft(current=>({...current,[key]:value||undefined}));
+ const toggle=(key:'topic'|'scoreCriterionId'|'registrationStatus',value:string)=>setDraft(current=>{
+  const list=(current[key] as string[]|undefined)??[];
+  const next=list.includes(value)?list.filter(item=>item!==value):[...list,value];
+  return {...current,[key]:next.length>0?next:undefined};
+ });
  const submit=(event:FormEvent)=>{event.preventDefault();setStatus('loading');setActive({...draft});};
  const reset=()=>{setDraft({});setActive({...filtersEmpty});setFieldErrors({});setStatus('loading');setRevision(n=>n+1);};
  async function follow(item:DiscoverySummary){try{await setActivityFollow(item.id,!item.isFollowed);setItems(current=>current.map(row=>row.id===item.id?{...row,isFollowed:!row.isFollowed}:row));setMessage(item.isFollowed?msg("discovery.unfollowed"):msg("discovery.followed"));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):isApiError(error)&&error.status===409?msg("discovery.cannotFollow"):msg("discovery.followFailed"));}}
@@ -75,16 +99,16 @@ export function ActivityDiscoveryView(){
  <FormField label={t('facultyId')} hideRequirementBadge error={fieldErrors.facultyId}><input className={input} value={draft.facultyId??''} onChange={e=>change('facultyId',e.target.value)} /></FormField>
  <FormField label={t('sessionDate')} hideRequirementBadge error={fieldErrors.date}><input type="date" className={input} value={draft.date??''} onChange={e=>change('date',e.target.value)} /></FormField>
  <FormField label={t('location')} hideRequirementBadge><input className={input} value={draft.location??''} onChange={e=>change('location',e.target.value)} /></FormField>
- <FormField label={t('topic')} hideRequirementBadge><Select value={draft.topic??''} onChange={e=>change('topic',e.target.value)} placeholder={t('allTopics')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} /></FormField>
- <FormField label={t('criterion')} hideRequirementBadge error={fieldErrors.scoreCriterionId}><Select value={draft.scoreCriterionId??''} onChange={e=>change('scoreCriterionId',e.target.value)} placeholder={t('allCriteria')} options={criteria} /></FormField>
- <FormField label={t('registrationStatus')} hideRequirementBadge><Select value={draft.registrationStatus??''} onChange={e=>change('registrationStatus',e.target.value)} placeholder={t('allStatuses')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} /></FormField>
+ <CheckboxFilterGroup label={t('topic')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} selected={draft.topic??[]} onToggle={value=>toggle('topic',value)} />
+ <CheckboxFilterGroup label={t('criterion')} options={criteria} selected={draft.scoreCriterionId??[]} onToggle={value=>toggle('scoreCriterionId',value)} emptyText={t('allCriteria')} error={fieldErrors.scoreCriterionId} />
+ <CheckboxFilterGroup label={t('registrationStatus')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} selected={draft.registrationStatus??[]} onToggle={value=>toggle('registrationStatus',value)} />
  </div></details>
  </form>
  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
   <label className="inline-flex cursor-pointer items-center gap-3 text-sm font-medium leading-6 text-heading"><input type="checkbox" className="size-4 accent-primary" checked={hideClosed} onChange={event=>setHideClosed(event.target.checked)} />{t('hideClosed')}</label>
   <div role="group" aria-label={t('view')} className="flex items-center gap-2"><Button size="sm" variant={view==='grid'?'activitySelected':'activity'} aria-pressed={view==='grid'} onClick={()=>setView('grid')}>{t('grid')}</Button><Button size="sm" variant={view==='list'?'activitySelected':'activity'} aria-pressed={view==='list'} onClick={()=>setView('list')}>{t('list')}</Button></div>
  </div>
- {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${value}`).join(" · ")})}</p>}
+ {Object.entries(active).filter(([,value])=>Array.isArray(value)?value.length>0:Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Array.isArray(value)?value.length>0:Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${Array.isArray(value)?value.join(', '):value}`).join(" · ")})}</p>}
  <p aria-live="polite" role="status" className="text-sm text-text-muted">{tm(message)||t(hasMore?'countMore':'count',{count:String(visibleItems.length)})}</p>
  {conflict&&<Alert variant="warning" title={t('conflict')}><p>{tm(conflict.problem.message)}</p>{conflict.problem.details.length>0&&<ul className="mt-2 list-disc pl-5">{conflict.problem.details.map((detail,index)=><li key={`${index}-${detail}`}>{detail}</li>)}</ul>}<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="activity" isLoading={busyId===conflict.item.id} onClick={()=>void submitRegistration(conflict,true)}>{t('anyway')}</Button><Button size="sm" variant="activity" onClick={()=>setConflict(null)}>{t('dont')}</Button></div></Alert>}
  {status==='loading'&&<div aria-busy="true" className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-64 rounded-card" />)}</div>}

@@ -1,7 +1,13 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { ManagerCategory, ManagerFaculty, ManagerLookupStore, ManagerOrganization, ManagerSemester } from '../types/ManagerActivity.ts';
 import { AdminLookupRepository } from './AdminLookupRepository.ts';
 import { ManagerActivityRepository } from './ManagerActivityRepository.ts';
+
+export async function activeActivityCategories(db: Pick<PoolClient, 'query'>) {
+	const { rows } = await db.query<{ id: string; name: string }>(
+		'SELECT category_id::text AS id, name FROM "ActivityCategory" WHERE is_active = TRUE ORDER BY name, category_id');
+	return rows;
+}
 
 /** Read-only lookups for the manager forms (UC-18, UC-20): the caller's own organizations, and the faculties for eligibility. */
 export class ManagerLookupRepository implements ManagerLookupStore {
@@ -29,7 +35,7 @@ export class ManagerLookupRepository implements ManagerLookupStore {
 	}
 
 	async categories(): Promise<ManagerCategory[]> {
-		const { rows } = await this.pool.query<{ id: string, name: string }>('SELECT category_id::text AS id, name FROM "ActivityCategory" WHERE is_active = TRUE ORDER BY name, category_id');
+		const rows = await activeActivityCategories(this.pool);
 		return rows.map(r => ({ categoryId: r.id, name: r.name }));
 	}
 

@@ -13,9 +13,11 @@ import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePoli
 import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import type { PolicyInterpretation, Rule } from './TrainingPolicyInterpretation.ts';
 import { parseUpload } from './import/parsers.ts';
+import type { TrainingAssessmentPublisher } from './TrainingAssessmentPublisher.ts';
 
 type Scope = EvidenceScope;
 export type Value = { kind: 'rule'; ruleKey: string; points?: number } | { kind: 'points'; points: number }
+	| { kind: 'measurement'; measurement: number }
 	| { kind: 'status'; status: 'completed' | 'mandatory_not_completed' | 'unknown' } | { kind: 'unknown' };
 export interface Input {
 	studentNumber: string;
@@ -43,11 +45,12 @@ interface ReviewItem {
 interface Draft { inputs: DraftInput[]; items: ReviewItem[] }
 export interface EvidenceReviewOptions extends EvidenceDependencies {
 	listFacultyIds?: (db: PoolClient, actor: string) => Promise<readonly string[] | null>;
+	assessment?: TrainingAssessmentPublisher;
 }
 
 export const evidenceUploadLimits = { maxBytes: 2 * 1024 * 1024, maxRows: 5000, maxColumns: 20, maxExpandedBytes: 16 * 1024 * 1024 };
 export const evidenceHeaders = ['studentNumber', 'groupKey', 'occurrenceRef', 'action', 'recordId', 'expectedRevision',
-	'kind', 'ruleKey', 'points', 'status', 'reason'] as const;
+	'kind', 'ruleKey', 'points', 'measurement', 'status', 'reason'] as const;
 const forbidden = (message: string) => new Function7Error(400, 'VALIDATION_FAILED', message);
 const isText = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 500;
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -58,30 +61,40 @@ export async function parseEvidenceUpload(name: string, bytes: Buffer) {
 	if (parsed.kind !== 'ok') throw new Function7Error(parsed.limit === 'bytes' ? 413 : parsed.limit === 'rows' ? 422 : 400,
 		parsed.limit === 'bytes' ? 'FILE_TOO_LARGE' : parsed.limit === 'rows' ? 'VALIDATION_FAILED' : 'UNSUPPORTED_FILE', parsed.message);
 	const allowed = new Set<string>(evidenceHeaders.map(key => key.toLowerCase()));
-	if (!['studentnumber', 'groupkey', 'action'].every(key => parsed.headers.includes(key)) ||
+	if (!parsed.headers.includes('studentnumber') ||
 		new Set(parsed.headers).size !== parsed.headers.length || !parsed.headers.every(header => allowed.has(header))) {
 		throw forbidden('Use the evidence template headers');
 	}
 	const integer = (cell?: string) => cell && /^-?\d+$/.test(cell) ? Number(cell) : cell || undefined;
-	return parsed.records.map(row => ({
-		studentNumber: row.studentnumber, groupKey: row.groupkey, action: row.action,
-		occurrenceRef: row.occurrenceref || undefined, recordId: row.recordid || undefined,
-		expectedRevision: integer(row.expectedrevision), reason: row.reason || undefined,
-		value: row.kind ? { kind: row.kind, ...(row.rulekey && { ruleKey: row.rulekey }),
-			...(row.points && { points: integer(row.points) }), ...(row.status && { status: row.status }) }
-			: row.rulekey || row.points || row.status ? {} : undefined,
-	}));
+	return parsed.records.map(row => {
+		const kind = row.kind || (row.rulekey ? 'rule' : row.points ? 'points' :
+			row.measurement ? 'measurement' : row.status ? 'status' : undefined);
+		return {
+			studentNumber: row.studentnumber, groupKey: row.groupkey || undefined, action: row.action || undefined,
+			occurrenceRef: row.occurrenceref || undefined, recordId: row.recordid || undefined,
+			expectedRevision: integer(row.expectedrevision), reason: row.reason || undefined,
+			value: kind ? { kind, ...(row.rulekey && { ruleKey: row.rulekey }),
+				...(row.points && { points: integer(row.points) }),
+				...(row.measurement && { measurement: /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(row.measurement) ? Number(row.measurement) : row.measurement }),
+				...(row.status && { status: row.status }) } : undefined,
+		};
+	});
 }
 
-function normalize(raw: unknown): Input | null {
+function normalize(raw: unknown, policy: PolicyInterpretation): Input | null {
 	const value = object(raw);
-	if (!value || !isText(value.studentNumber) || !isText(value.groupKey) ||
+	if (!value || !isText(value.studentNumber) ||
 		Object.keys(value).some(key => !['studentNumber','groupKey','action','occurrenceRef','recordId','expectedRevision','reason','value'].includes(key))) return null;
-	const { action } = value;
+	const action = value.action === undefined ? 'record' : value.action;
 	if (action !== 'record' && action !== 'correct' && action !== 'revoke') return null;
+	const entry = object(value.value);
+	const inferred = entry?.kind === 'rule' && isText(entry.ruleKey) ? policy.rules.get(entry.ruleKey.trim())?.group :
+		entry?.kind === 'status' ? 'orientation' : undefined;
+	const group = value.groupKey === undefined && action === 'record' ? inferred : value.groupKey;
+	if (!isText(group)) return null;
 	const occurrenceRef = value.occurrenceRef;
 	if (occurrenceRef !== undefined && (!isText(occurrenceRef) || occurrenceRef.trim().length > 200)) return null;
-	const result: Input = { studentNumber: value.studentNumber.trim(), groupKey: value.groupKey.trim(), action,
+	const result: Input = { studentNumber: value.studentNumber.trim(), groupKey: group.trim(), action,
 		...(typeof occurrenceRef === 'string' && { occurrenceRef: occurrenceRef.trim() }) };
 	if (action === 'record' && (value.recordId !== undefined || value.expectedRevision !== undefined)) return null;
 	if (action !== 'record') {
@@ -94,7 +107,6 @@ function normalize(raw: unknown): Input | null {
 		if (!isText(value.reason)) return null;
 		result.reason = value.reason.trim();
 	}
-	const entry = object(value.value);
 	if (!entry) return null;
 	const integer = (points: unknown): points is number => Number.isSafeInteger(points);
 	const shape = (...fields: string[]) => Object.keys(entry).every(key => key === 'kind' || fields.includes(key));
@@ -106,6 +118,10 @@ function normalize(raw: unknown): Input | null {
 	case 'points':
 		if (!shape('points') || !integer(entry.points)) return null;
 		result.value = { kind:'points', points:entry.points };
+		break;
+	case 'measurement':
+		if (!shape('measurement') || typeof entry.measurement !== 'number' || !Number.isFinite(entry.measurement)) return null;
+		result.value = { kind:'measurement', measurement:entry.measurement };
 		break;
 	case 'status':
 		if (!shape('status') || entry.status !== 'completed' && entry.status !== 'mandatory_not_completed' && entry.status !== 'unknown') return null;
@@ -123,9 +139,11 @@ function normalize(raw: unknown): Input | null {
 const scopeFields = (scope: Scope) => scope.kind === 'activity' ? { kind:'additional_award' as const,activityId:scope.activityId }
 	: { kind:'non_activity' as const,facultyId:scope.facultyId,semesterId:scope.semesterId };
 const wireValue = (entry: PolicyEntry): Value => entry.kind === 'orientation' ? { kind:'status', status:entry.status }
-	: entry.kind === 'rule' ? { kind:'rule',ruleKey:entry.ruleKey,...(entry.points !== undefined && { points:entry.points }) } : entry.kind === 'points' ? { kind:'points', points:entry.points } : { kind:'unknown' };
+	: entry.kind === 'rule' ? { kind:'rule',ruleKey:entry.ruleKey,...(entry.points !== undefined && { points:entry.points }) }
+	: entry.kind === 'points' ? { kind:'points', points:entry.points }
+	: entry.kind === 'measurement' ? { kind:'measurement', measurement:entry.measurement } : { kind:'unknown' };
 const policyEntry = (value: Value, group: string): PolicyEntry => value.kind === 'status' ? { kind:'orientation',status:value.status }
-	: value.kind === 'points' || value.kind === 'unknown' ? { ...value, group } : value;
+	: value.kind === 'rule' ? value : { ...value, group };
 const stringPoints = (points: number | null) => points === null ? null : String(points);
 export const evidenceRecord = (row: CurrentTrainingEvidence) => ({
 	recordId:row.recordId, revision:row.revision, studentNumber:row.studentId, groupKey:row.group, occurrenceRef:row.occurrenceRef,
@@ -138,7 +156,7 @@ const issueItem = (row: ReviewItem, disposition: 'conflict'|'invalid', code: str
 
 async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy: PolicyInterpretation, inputs: DraftInput[],
 	provider: EvidenceReviewOptions['faculty']) {
-	const normalized = inputs.map(item => ({ item, input:normalize(item.raw) }));
+	const normalized = inputs.map(item => ({ item, input:normalize(item.raw,policy) }));
 	const studentIds = [...new Set(normalized.flatMap(({ item,input }) => input && !item.excluded ? [input.studentNumber] : []))].sort();
 	const faculty = scope.kind === 'faculty' ? await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds },provider) : undefined;
 	const fence = faculty?.fence ?? (scope.kind === 'activity' ? await authorizeActivityAwards(db,actor,scope) : '');
@@ -182,7 +200,8 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 					: (result.rule?.scope === 'occurrence') !== !!input.occurrenceRef)) {
 				issueItem(item,'invalid','INVALID_POLICY_VALUE','Select a permitted value and occurrence identity'); continue;
 			}
-			const resolved: PolicyEntry = result.rule ? { kind:'rule',ruleKey:result.rule.key,points:result.points! } : entry;
+			const resolved: PolicyEntry = result.rule && entry.kind !== 'measurement'
+				? { kind:'rule',ruleKey:result.rule.key,points:result.points! } : entry;
 			item.proposedValue=wireValue(resolved);
 			item.proposedPoints=stringPoints(result.points);
 			const same = previous?.entry && JSON.stringify(wireValue(previous.entry)) === JSON.stringify(item.proposedValue);
@@ -341,6 +360,11 @@ export class TrainingEvidenceReviewService {
 			build:(db,_scope,policy)=>prepareDraft(db,actor,scope,policy,raw.map((value,index)=>({
 				rowId:String(index+1),inputRows:[index+1],raw:value,
 			})),this.options.faculty) }));
+	}
+
+	publishAssessment(input: Parameters<TrainingAssessmentPublisher['publish']>[0]) {
+		if (!this.options.assessment) throw new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'The assessment writer is unavailable');
+		return this.options.assessment.publish(input);
 	}
 
 	async get(actor:string,reviewId:string) {

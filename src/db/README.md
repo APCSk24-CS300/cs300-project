@@ -203,25 +203,27 @@ historical amounts, provenance and score origins intact.
 ## Phase B controlled publication
 
 [Activity policy publication](../server/src/services/ActivityPolicyPublisher.ts)
-requires a separate authorized connection, an explicit operator and Activity
-assignment, and verification of the exact approved binding. A numeric base uses
-the existing ActivityScore tuple and refuses an incompatible amount.
+uses a separately composed connection and checks the organizer's live Activity
+permission and assignment. The selected rule and its ActivityScore tuple must
+match the approved semester policy.
 
 [Activity eligibility](../server/src/services/ActivityEligibilityEvidence.ts)
-uses the completion transition, Confirmed registrations and their session links,
-and saved Attendance Lists. The owner source must certify the cutoff and return
-the complete required-session set for each registration. Unsaved lists and
-incomplete associations withhold verification. A saved empty list can support a
-negative attendance result.
+uses actual completion, Confirmed registrations, session links and saved attendance.
+Optional attendance counts toward the minimum. Every mandatory session must be
+attended. Migration 028 stores the session flag and preserves unknown legacy
+obligations. The controlled verifier still needs cutoff provenance and any
+unresolved required sessions. A saved empty list can prove non-attendance.
 
-[Assessment and reviewed evidence publication](../server/src/services/TrainingAssessmentPublisher.ts)
-uses certified semester faculty and the existing evidence lifecycle. Assessment
-corrections require the current verification timestamp and retain before/after
-audit history. Reviewed facts use source references and approved interpreted
-points or outcomes. The existing lifecycle stores reviewed zero independently of
-unknown, and records correction or revocation as a new event. Each publication
-uses existing tables and commits with its audit. The evidence hooks use the
-caller's existing transaction, including in UC-33.
+[Semester policy publication](../server/src/services/SemesterPolicyPublisher.ts)
+uses the complete institutional approval set and excludes inapplicable semester
+designations. Migration 028 allows an audited initial binding for a uniquely
+current semester using database time. Existing bindings stay immutable.
+
+[Manual assessment and reviewed evidence](../server/src/services/TrainingAssessmentPublisher.ts)
+uses certified semester faculty and the existing UC-22 lifecycle. The authorized
+Manager's reviewed entry supplies internal provenance. Context corrections need
+the current verification stamp. Numeric rule evidence, event audit and receipts
+share the caller's transaction, including in UC-33.
 
 ## Administrator login
 

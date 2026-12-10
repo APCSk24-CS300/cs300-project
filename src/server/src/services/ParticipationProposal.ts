@@ -38,10 +38,13 @@ export function evaluateSavedParticipation(evidence: ProposalEvidence) {
 		...(!attendanceValid ? ['DATA_INTEGRITY_VIOLATION'] as const : []),
 	];
 	const hasProposal = blockers.length === 0;
+	const mandatory = sessions.filter(session => session.mandatory).map(session => session.sessionId);
+	const required = new Map(evidence.ownerEligibility?.required.map(row => [row.registrationId, row.sessionIds]));
 	const evaluated = hasProposal ? registrations.map(({ registrationId, studentNumber, studentName }) => {
 		const attendedSessionIds = attended.get(registrationId) ?? [];
 		return { student: { registrationId, studentNumber, studentName }, attendedSessionIds, attendedCount: attendedSessionIds.length,
-			eligible: threshold !== null && attendedSessionIds.length >= threshold };
+			eligible: threshold !== null && attendedSessionIds.length >= threshold &&
+				(required.get(registrationId) ?? mandatory).every(id => attendedSessionIds.includes(id)) };
 	}) : [];
 	return { hasProposal, blockers, evaluated };
 }

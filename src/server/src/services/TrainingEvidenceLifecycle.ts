@@ -19,6 +19,7 @@ export interface RuleEvidenceWrite {
 	policyKey: string;
 	ruleKey: string;
 	points: number;
+	measurement?: number;
 	occurrenceKey: string;
 	submissionRef: string;
 }
@@ -87,7 +88,8 @@ function prepare(policy: PolicyInterpretation, row: EvidenceReviewRow, scope: Ev
 		return invalid('Activity evidence requires an activity occurrence rule');
 	}
 	const status = row.entry.kind === 'unknown' || entry.orientation === 'unknown' ? 'unknown' : 'confirmed';
-	const normalized = entry.rule ? { kind: 'rule' as const, ruleKey: entry.rule.key, points: entry.points! } : row.entry;
+	const normalized = entry.rule && row.entry.kind !== 'measurement'
+		? { kind: 'rule' as const, ruleKey: entry.rule.key, points: entry.points! } : row.entry;
 	return { row: { ...row, entry: normalized, inputRows }, ruleKey: entry.rule?.key ?? null, points: entry.points, status };
 }
 
@@ -323,7 +325,8 @@ export class TrainingEvidenceLifecycle {
 			const previousEntry = current.entry;
 			const same = current.status === status && current.ruleKey === ruleKey && current.points === points &&
 				previousEntry?.kind === entry?.kind &&
-				(previousEntry?.kind !== 'orientation' || entry?.kind === 'orientation' && previousEntry.status === entry.status);
+				(previousEntry?.kind !== 'orientation' || entry?.kind === 'orientation' && previousEntry.status === entry.status) &&
+				(previousEntry?.kind !== 'measurement' || entry?.kind === 'measurement' && previousEntry.measurement === entry.measurement);
 			if ((row.operation === 'confirm' && !same) ||
 				(row.expectedRevision > 0 && current.revision !== row.expectedRevision)) {
 				return conflict('Evidence differs from the reviewed revision or stable identity');
@@ -334,15 +337,16 @@ export class TrainingEvidenceLifecycle {
 		const revision = (previousRevision ?? 0) + 1;
 		let evidenceId: string | null = null;
 		if (ruleKey !== null && points !== null) {
+			const measurement = entry?.kind === 'measurement' ? entry.measurement : undefined;
 			const occurrenceKey = 'function7:' + recordId + ':' + revision;
 			const submissionRef = 'function7-review:' + reviewId + ':rows:' + row.inputRows.join(',');
 			evidenceId = await this.dependencies.insertRuleEvidence!(db, { actor, studentId: row.studentId, scope,
-				policyKey: policy.policyKey, ruleKey, points, occurrenceKey, submissionRef });
+				policyKey: policy.policyKey, ruleKey, points, measurement, occurrenceKey, submissionRef });
 			const linked = await db.query(`SELECT evidence_id FROM "TrainingPolicyEvidence"
 				WHERE evidence_id=$1 AND student_user_id=$2 AND semester_id=$3 AND activity_id IS NOT DISTINCT FROM $4::text
 				  AND policy_key=$5 AND rule_key=$6 AND occurrence_key=$7 AND evidence_ref=$8 AND reviewed_points=$9
-				  AND status='verified' AND verified_by_user_id=$10 FOR SHARE`,
-			[evidenceId, row.studentId, scope.semesterId, activityId, policy.policyKey, ruleKey, occurrenceKey, submissionRef, points, actor]);
+				  AND status='verified' AND verified_by_user_id=$10 AND measurement IS NOT DISTINCT FROM $11::numeric FOR SHARE`,
+			[evidenceId, row.studentId, scope.semesterId, activityId, policy.policyKey, ruleKey, occurrenceKey, submissionRef, points, actor, measurement ?? null]);
 			if (!linked.rowCount) return conflict('The evidence writer returned a payload that does not match this revision');
 		}
 		const reason = row.reason?.trim() ?? null;

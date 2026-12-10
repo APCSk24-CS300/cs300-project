@@ -47,6 +47,7 @@ function sessionErrors(sessions: SessionInput[]): FieldError[] {
 			if ((s.accessMode === 'offline' || s.accessMode === 'hybrid') && blank(s.location)) out.push(err(`${at}.location`, 'RULE_VIOLATION', 'An offline or hybrid session needs a location'));
 		}
 		if (s.capacity !== undefined && s.capacity !== null && (!Number.isInteger(s.capacity) || s.capacity <= 0)) out.push(err(`${at}.capacity`, 'INVALID_VALUE', 'A session capacity must be a positive whole number'));
+		if (s.mandatory !== undefined && typeof s.mandatory !== 'boolean') out.push(err(`${at}.mandatory`, 'INVALID_VALUE', 'Specify whether the session is mandatory'));
 	});
 	return out;
 }

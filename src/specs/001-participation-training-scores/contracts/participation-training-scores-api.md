@@ -23,6 +23,7 @@ One accountable Activity Manager owns each activity's review/notice obligations.
 | GET /manager/non-activity-scores/semesters | facultyId, optional academicYear | 200 { items: SemesterRef[] } after faculty authorization | UC-22, FR-009, FR-018 |
 | GET /manager/training-score-evidence/options | Scope kind plus facultyId/semesterId or activityId | Historical bound groups, rules and input constraints | F2/H, FR-006/009–013/022 |
 | GET /manager/training-score-evidence/records | Same scope, optional studentNumber and paging | Effective records and revisions for correction/revocation | F2/H, FR-009/011–013 |
+| POST /manager/training-score-evidence/assessment-context | Non-activity scope, studentNumber, reviewed classification facts, reason and expectedVerifiedAt | Published assessment with verification stamp and internal audit reference | UC-22, FR-009/018 |
 | POST /manager/training-score-evidence/previews | Scoped manual JSON or typed multipart CSV/XLSX | 201 with preview, ETag and Location | F2/H, FR-010–013/019 |
 | GET /manager/training-score-evidence/previews/{previewId} | Creator and scope | 200 with current preview and ETag | F2/H, FR-012 |
 | PATCH or DELETE /manager/training-score-evidence/previews/{previewId} | If-Match and edits/exclusions for PATCH | 200 revised preview with ETag, or 204 cancelled | F2/H, FR-012/013/019 |

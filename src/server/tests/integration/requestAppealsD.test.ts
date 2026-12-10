@@ -57,6 +57,7 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 	assert.equal((await http.json(policyOptions('outcome'),200)).data.selectedRecord.state,'revoked');
 	assert.equal((await http.json(policyOptions('status'),200)).data.availability,'unavailable');
 	await http.json(policyOptions('assessment'),404,{},'f7-s2');
+	const filedIds = new Set<string>();
 	for (const [subject,claim] of [['occurrence','missing'],['assessment','incorrect'],['assessment','revoke']]) {
 		const context=(await http.json(policyOptions(subject),200)).data;
 		const draftKey='draft-'+claim;
@@ -65,10 +66,12 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 		await http.json('/requests',412,write({...input,semesterId:'2'}));
 		await http.json('/requests',404,write({...input,disputedResultRef:'foreign-result'}));
 		const filed=(await http.json('/requests',201,write(input))).data;
+		filedIds.add(filed.original.requestId);
 		const detail=(await http.json('/requests/'+filed.original.requestId,200)).data;
 		assert.equal(detail.subjectDetails.claim,claim);
 		assert.equal(detail.request.activityId,null);
 	}
+	assert.equal(filedIds.size,3);
 	assert.equal((await pool.query('SELECT count(*) FROM "Appeal"')).rows[0].count,'0');
 	assert.equal((await pool.query('SELECT count(*) FROM "TrainingScore"')).rows[0].count,'0');
 });

@@ -26,7 +26,7 @@ interface ActivityRow {
 }
 interface SessionRow {
 	schedule_id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: 'online' | 'offline' | 'hybrid',
-	access_link: string | null, capacity: number | null
+	access_link: string | null, capacity: number | null, is_mandatory: boolean | null
 }
 
 const ACTIVITY_SELECT = `
@@ -47,7 +47,8 @@ const isNumericId = (v: unknown): v is string => typeof v === 'string' && /^[0-9
 function toSession(r: SessionRow): Session {
 	return {
 		sessionId: r.schedule_id, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), accessMode: r.access_mode,
-		location: r.location, accessLink: r.access_link, capacity: r.capacity
+		location: r.location, accessLink: r.access_link, capacity: r.capacity,
+		...(r.is_mandatory !== null && { mandatory: r.is_mandatory })
 	};
 }
 
@@ -61,7 +62,8 @@ function comparable(a: Activity): Record<string, unknown> {
 		scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
 		waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
 		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort() },
-		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, accessLink: s.accessLink, capacity: s.capacity }))
+		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location,
+			accessLink: s.accessLink, capacity: s.capacity, mandatory: s.mandatory }))
 	};
 }
 
@@ -211,7 +213,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		if (!r) return null;
 		const [sessions, years, faculties, attachments] = await Promise.all([
 			db.query<SessionRow>(
-				`SELECT schedule_id::text AS schedule_id, starts_at, ends_at, location, access_mode, access_link, capacity
+				`SELECT schedule_id::text AS schedule_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory
 				 FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]),
 			db.query<{ y: number }>('SELECT enrollment_year AS y FROM "ActivityEligibleYear" WHERE activity_id = $1 ORDER BY enrollment_year', [activityId]),
 			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId]),
@@ -242,13 +244,15 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (s.sessionId && have.has(s.sessionId)) {
 				keep.add(s.sessionId);
 				await client.query(
-					`UPDATE "ActivitySchedule" SET starts_at = $3, ends_at = $4, location = $5, access_mode = $6, access_link = $7, capacity = $8
+					`UPDATE "ActivitySchedule" SET starts_at = $3, ends_at = $4, location = $5, access_mode = $6, access_link = $7, capacity = $8,
+					  is_mandatory = COALESCE($9, is_mandatory)
 					 WHERE activity_id = $1 AND schedule_id = $2`,
-					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null]);
+					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? null]);
 			} else {
 				await client.query(
-					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null]);
+					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory)
+					 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? false]);
 			}
 		}
 		for (const id of have) {

@@ -2,7 +2,6 @@ import type { ActivityBaseConfiguration } from './ActivityTrainingPolicyReposito
 import type { PoolClient } from 'pg';
 import { readActivityAwardEvidence } from './ActivityAwardRepository.ts';
 import type { readActivityPolicy } from '../services/Function7Policy.ts';
-import type { readActivityEligibility } from '../services/ActivityEligibilityEvidence.ts';
 
 export const completedTransition = `entity_type = 'Activity' AND action = 'activity.transition'
 	AND before_values->>'status' = 'ongoing' AND after_values->>'status' = 'completed'`;
@@ -17,10 +16,15 @@ export async function participationEvidence(db: PoolClient, activityId: string) 
 		`SELECT occurred_at FROM "AuditLog" WHERE entity_id = $1 AND ${completedTransition} ORDER BY audit_id LIMIT 2`, [activityId]);
 	const { rows } = await db.query<{
 		registrationId: string; studentNumber: string; studentName: string;
-		attended: number; associated: number; verified: boolean;
+		attended: number; associated: number; verified: boolean; mandatoryMet: boolean;
 	}>(`SELECT r.registration_id::text AS "registrationId", r.user_id AS "studentNumber", u.full_name AS "studentName",
 		count(DISTINCT rs.schedule_id)::int AS associated,
 		count(DISTINCT rs.schedule_id) FILTER (WHERE a.status = 'attended')::int AS attended,
+		NOT EXISTS (SELECT 1 FROM "ActivitySchedule" mandatory WHERE mandatory.activity_id=$1
+			AND (to_jsonb(mandatory)->>'is_mandatory')::boolean AND NOT EXISTS (
+				SELECT 1 FROM "RegistrationSession" assigned JOIN "Attendance" attended USING (activity_id, registration_id, schedule_id)
+				WHERE assigned.registration_id=r.registration_id AND assigned.schedule_id=mandatory.schedule_id
+					AND attended.status='attended')) AS "mandatoryMet",
 		(p.participation_id IS NOT NULL AND p.invalidated_at IS NULL) AS verified
 		FROM "Registration" r JOIN "User" u ON u.user_id = r.user_id
 		LEFT JOIN "RegistrationSession" rs USING (activity_id, registration_id)
@@ -37,11 +41,12 @@ export async function participationEvidence(db: PoolClient, activityId: string) 
 type Student = { registrationId: string; studentNumber: string; studentName: string };
 
 export interface ProposalEvidence {
-	ownerEligibility?: NonNullable<Awaited<ReturnType<typeof readActivityEligibility>>>;
+	ownerEligibility?: { revision: string; required: { registrationId: string; sessionIds: string[]; met: boolean }[] };
 	activity: { activityId: string; minimum: number | null; scoringSemesterId: string | null };
 	completion: { auditId: string; completedAt: string | null }[];
 	sessions: {
 		sessionId: string; valid: boolean; saved: boolean; revision: string | null;
+		mandatory?: boolean;
 		members: { registrationId: string; studentNumber: string }[];
 	}[];
 	registrations: (Student & { studentIdentity: boolean; confirmedAt: string | null; sessionIds: string[] })[];
@@ -90,6 +95,7 @@ export async function savedParticipationEvidence(db: PoolClient, activityId: str
 					'saved', COALESCE(l.is_saved, false), 'revision', l.revision::text,
 					'members', ARRAY(SELECT jsonb_build_object('registrationId', m.registration_id::text, 'studentNumber', m.student_id)
 						FROM "AttendanceListMember" m WHERE m.activity_id = $1 AND m.schedule_id = s.schedule_id ORDER BY m.registration_id))
+					|| jsonb_strip_nulls(jsonb_build_object('mandatory', to_jsonb(s)->'is_mandatory'))
 				FROM "ActivitySchedule" s LEFT JOIN "AttendanceList" l USING (activity_id, schedule_id)
 				WHERE s.activity_id = $1 ORDER BY s.schedule_id),
 			'registrations', ARRAY(SELECT jsonb_build_object('registrationId', r.registration_id::text, 'studentNumber', r.user_id,

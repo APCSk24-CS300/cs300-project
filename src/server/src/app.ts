@@ -130,6 +130,7 @@ import { ParticipationReviewController } from './controllers/ParticipationReview
 import { createTrainingEvidenceRoute } from './routes/TrainingEvidenceRoute.ts';
 import type { FacultyAuthority } from './services/FacultyAuthority.ts';
 import { TrainingEvidenceReviewService } from './services/TrainingEvidenceReview.ts';
+import { reviewedEvidencePublication, TrainingAssessmentPublisher } from './services/TrainingAssessmentPublisher.ts';
 import { AttendanceListService } from './services/AttendanceListService.ts';
 import { AttendanceListController } from './controllers/AttendanceListController.ts';
 import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
@@ -228,6 +229,8 @@ export interface AppOptions {
 	requestNoticeAccess?: RequestNoticeAccess,
 	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
 	trainingEvidenceAuthority?: Pick<FacultyAuthority, 'scoreEvidence' | 'listScoringFaculties'>,
+	/** Explicit controlled UC-22 connection. Absent in normal startup. */
+	manualTrainingEvidencePool?: ConstructorParameters<typeof TrainingEvidenceReviewService>[0],
 	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
 		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
 	notificationPreferenceStore?: NotificationPreferenceStore,
@@ -246,9 +249,13 @@ export function createApp(options: AppOptions = {}) {
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
 	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
 	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
-	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool, {
-		faculty: options.trainingEvidenceAuthority?.scoreEvidence,
+	const scoringFaculty = options.trainingEvidenceAuthority?.scoreEvidence;
+	const manualPool = options.manualTrainingEvidencePool;
+	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(manualPool ?? DbConnection.pool, {
+		faculty: scoringFaculty,
 		listFacultyIds: options.trainingEvidenceAuthority?.listScoringFaculties,
+		...(manualPool && scoringFaculty && { ...reviewedEvidencePublication(),
+			assessment: new TrainingAssessmentPublisher(manualPool, scoringFaculty) }),
 	}), adminAccess));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
 	app.use('/api/v1/manager', createAttendanceListRoute(

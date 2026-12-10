@@ -58,6 +58,19 @@ export function createTrainingEvidenceRoute(service:TrainingEvidenceReviewServic
 		ok(res,await service.records(actor,await queryScope(service,actor,req),page,limit,
 			req.query.studentNumber === undefined ? undefined : text(req.query.studentNumber)));
 	}));
+	router.all(base+'/assessment-context',access.method(['POST']),...guard,access.json(['POST']),parse,
+		function7Handler(async (req,res,actor)=>{
+			const body=fields(req.body,['scope','studentNumber','facts','reason','expectedVerifiedAt']);
+			const selected=await scope(service,actor,body.scope);
+			if (selected.kind !== 'faculty') return invalid('Choose a non-activity scope');
+			const { discipline, disability, suspended, expelled }=fields(body.facts,['discipline','disability','suspended','expelled']);
+			if ((discipline !== 'none' && discipline !== 'reprimand' && discipline !== 'warning') ||
+				typeof disability !== 'boolean' || typeof suspended !== 'boolean' || typeof expelled !== 'boolean') return invalid();
+			ok(res,await service.publishAssessment({ actor, facultyId:selected.facultyId, semesterId:selected.semesterId,
+				studentId:text(body.studentNumber), reason:text(body.reason),
+				expectedVerifiedAt:body.expectedVerifiedAt === null ? null : text(body.expectedVerifiedAt),
+				facts:{ discipline, disability, suspended, expelled } }));
+		}),badFunction7Json);
 	router.all(base+'/previews',access.method(['POST']),...guard,parse,function7Handler(async (req,res,actor)=>{
 		let selection:Awaited<ReturnType<typeof scope>>;
 		let rows:unknown[];

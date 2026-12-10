@@ -87,7 +87,10 @@ async function fixture(t: TestContext) {
 		data:{ scope:{ ...scope,kind:'non_activity' },rows:[{ studentNumber:student,action:'record',...input }] },
 	});
 	const csvSurvey = (points: number) => {
-		const csv = evidenceHeaders.join(',') + '\n' + [student,survey,'','record','','','rule',survey,points,'',''].join(',') + '\n';
+		const fields: Partial<Record<(typeof evidenceHeaders)[number], string | number>> = {
+			studentNumber:student,groupKey:survey,action:'record',kind:'rule',ruleKey:survey,points,
+		};
+		const csv = evidenceHeaders.join(',') + '\n' + evidenceHeaders.map(field => fields[field] ?? '').join(',') + '\n';
 		const data = new FormData();
 		data.set('kind','non_activity');
 		data.set('facultyId',scope.facultyId);

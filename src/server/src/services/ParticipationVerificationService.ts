@@ -52,7 +52,8 @@ export async function readOfficialParticipationReview(db: PoolClient, activityId
 	const awards = evidence.awards.sharedEvidence;
 	const knownConflict = awards && (awards.conflicts.length > 0 || awards.claims.some(claim => claim.state === 'quarantined'));
 	const unknownVersion = awardIntegration && latest && !latest.snapshot.confirmation;
-	const eligibilityMissing = Boolean(eligibilitySource && !eligibility);
+	const eligibilityRequired = eligibilitySource || (base && evidence.sessions.some(session => session.mandatory !== undefined));
+	const eligibilityMissing = Boolean(eligibilityRequired && !eligibility);
 	const canPlan = evaluation.hasProposal && !eligibilityMissing && completedAt && policy && storage && !knownConflict && !unknownVersion;
 	const students = participants.map(row => row.student.studentNumber);
 	const occupied = canPlan && (policy.mode === 'required_numeric_base'

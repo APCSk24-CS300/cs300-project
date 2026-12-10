@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { fenceFacultyAuthority } from '../repositories/FacultyAuthorityRepository.ts';
 import { fixedActivityBaseRule, hasCompatibleLegacyAward } from '../repositories/LegacyScoringConfiguration.ts';
@@ -7,20 +7,17 @@ import { attendanceAccess, Function7Error } from './Function7Access.ts';
 
 type Publication = {
 	actor: string; activityId: string; semesterId: string; policyKey: string; interpretationRevision: string;
-	approvalRef: string; publicationRef: string; reason: string;
+	publicationRef: string; reason: string;
 } & ({ mode: 'participation_only' | 'outcome_deferred' } |
 	{ mode: 'required_numeric_base'; ruleKey: string; policyVersionId: string; criterionId: string });
 
-/** The verifier certifies the exact proposal on the publishing transaction. */
+/** The assigned organizer selects configuration using the separate publishing connection. */
 export class ActivityPolicyPublisher {
-	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly operators: ReadonlySet<string>,
-		private readonly verifyApproval: (db: PoolClient, input: Readonly<Publication>) =>
-			Promise<{ approvedBy: string; approvedAt: string } | null>) {}
+	constructor(private readonly pool: Pick<Pool, 'connect'>) {}
 
 	async publish(input: Publication) {
-		if (!this.operators.has(input.actor)) throw new Function7Error(403, 'FORBIDDEN', 'Activity publication authority is required');
-		if (![input.approvalRef, input.publicationRef, input.reason].every(value => value.trim())) {
-			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply approval and publication references and a reason');
+		if (![input.publicationRef, input.reason].every(value => value.trim())) {
+			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply a publication reference and a reason');
 		}
 		return withTransaction(this.pool, async db => {
 			// Match the Activity-first lock order used by registration and participation writers.
@@ -28,8 +25,8 @@ export class ActivityPolicyPublisher {
 			if (!await fenceFacultyAuthority(db)) throw new Function7Error(409, 'EVIDENCE_CONFLICT', 'Activity authority is changing');
 			const head = await attendanceAccess(db, input.actor, input.activityId, true, 'activity.manage');
 			if (head.officeOverride) throw new Function7Error(403, 'FORBIDDEN', 'Explicit Activity assignment is required');
-			const { rows: [activity] } = await db.query<{ semester: string | null; published: boolean }>(`
-				SELECT a.scoring_semester_id::text AS semester,
+			const { rows: [activity] } = await db.query<{ semester: string | null; categoryId: string | null; published: boolean }>(`
+				SELECT a.scoring_semester_id::text AS semester, a.category_id::text AS "categoryId",
 					(EXISTS (SELECT FROM "ParticipationListVersion" WHERE activity_id=$1)
 					OR EXISTS (SELECT FROM "ActivityScoreAwardClaim" WHERE activity_id=$1)
 					OR EXISTS (SELECT FROM "ActivityAwardCandidate" WHERE activity_id=$1)
@@ -38,16 +35,12 @@ export class ActivityPolicyPublisher {
 			if (activity.published || activity.semester !== input.semesterId) {
 				throw new Function7Error(409, 'INVALID_STATE', 'The Activity already has published history or a different designated semester');
 			}
+			if (!activity.categoryId) throw new Function7Error(422, 'VALIDATION_FAILED', 'Select an Activity category before configuring scoring');
 			await db.query('SELECT 1 FROM "Semester" WHERE semester_id=$1 FOR SHARE', [input.semesterId]);
 			const policy = await readHistoricalTrainingPolicy(db, input.semesterId);
 			if (policy.kind !== 'resolved' || policy.binding.policyKey !== input.policyKey ||
 				policy.binding.interpretationRevision !== input.interpretationRevision) {
 				throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The designated semester policy is unavailable or changed');
-			}
-			const approval = await this.verifyApproval(db, input);
-			if (!approval?.approvedBy.trim() || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(approval.approvedAt) ||
-				!Number.isFinite(Date.parse(approval.approvedAt))) {
-				throw new Function7Error(503, 'SCORING_CONFIGURATION_REQUIRED', 'Verified Activity approval is unavailable');
 			}
 			let numeric = [null, null, null] as [string | null, string | null, string | null];
 			if (input.mode === 'required_numeric_base') {
@@ -66,12 +59,11 @@ export class ActivityPolicyPublisher {
 			const { rows: [binding] } = await db.query(`WITH clock AS MATERIALIZED (SELECT clock_timestamp() AS now)
 				INSERT INTO "ActivityTrainingPolicy" (activity_id,semester_id,policy_key,interpretation_revision,mode,
 					base_rule_key,criterion_id,policy_version_id,approved_by_user_id,approval_ref,publication_ref,approved_at,published_at)
-				SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now FROM clock WHERE $12::timestamptz<=now
+				SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now,now FROM clock
 				RETURNING *`, [input.activityId, input.semesterId, input.policyKey, input.interpretationRevision, input.mode,
-				...numeric, approval.approvedBy, input.approvalRef, input.publicationRef, approval.approvedAt]);
-			if (!binding) throw new Function7Error(409, 'INVALID_STATE', 'Activity approval cannot be in the future');
+					...numeric, input.actor, `organizer-selection:${input.publicationRef}`, input.publicationRef]);
 			await writeAudit(db, { actorUserId: input.actor, entityType: 'ActivityTrainingPolicy', entityId: input.activityId,
-				action: 'training.activity.publish', reason: input.reason, after: binding });
+				action: 'training.activity.publish', reason: input.reason, after: { ...binding, categoryId: activity.categoryId } });
 			return binding;
 		});
 	}

@@ -8,19 +8,18 @@ import type { ClassificationContext } from './TrainingPolicyEvaluator.ts';
 import type { EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
 
 type Assessment = { actor: string; studentId: string; semesterId: string; facultyId: string;
-	sourceRef: string; reason: string; expectedVerifiedAt: string | null };
-type AssessmentSource = (db: PoolClient, input: Readonly<Assessment>) => Promise<ClassificationContext | null>;
+	facts: ClassificationContext; reason: string; expectedVerifiedAt: string | null };
 const unavailable = () => new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'Verified publication authority is unavailable');
 
-/** Uses a separately authorized academic publication connection and certified historical faculty. */
+/** Publishes the Manager's reviewed classification facts within certified historical faculty scope. */
 export class TrainingAssessmentPublisher {
-	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly operators: ReadonlySet<string>,
-		private readonly faculty: FacultyEvidenceProvider, private readonly source: AssessmentSource) {}
+	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly faculty: FacultyEvidenceProvider) {}
 
 	async publish(input: Assessment) {
-		if (!this.operators.has(input.actor)) throw new Function7Error(403, 'FORBIDDEN', 'Academic publication authority is required');
-		if (!input.sourceRef.trim() || !input.reason.trim()) {
-			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply an academic source and a publication reason');
+		const fact = input.facts;
+		if (!input.reason.trim() || !fact || !['none', 'reprimand', 'warning'].includes(fact.discipline) ||
+			![fact.disability, fact.suspended, fact.expelled].every(value => typeof value === 'boolean')) {
+			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply the reviewed assessment facts and a reason');
 		}
 		return withTransaction(this.pool, async db => {
 			await lockTrainingPolicyOccurrences(db, [JSON.stringify(['assessment-context', input.studentId, input.semesterId])]);
@@ -36,19 +35,16 @@ export class TrainingAssessmentPublisher {
 			if ((before?.verifiedAt ?? null) !== input.expectedVerifiedAt) {
 				throw new Function7Error(412, 'PRECONDITION_FAILED', 'Reload the current assessment context');
 			}
-			const fact = await this.source(db, input);
-			if (!fact || !['none', 'reprimand', 'warning'].includes(fact.discipline) ||
-				![fact.disability, fact.suspended, fact.expelled].every(value => typeof value === 'boolean')) throw unavailable();
 			const { rows: [after] } = await db.query(`INSERT INTO "TrainingAssessmentContext"
 				(student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id,verified_at)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp())
+				VALUES ($1,$2,$3,$4,$5,$6,'manual-context:'||gen_random_uuid()::text,$7,clock_timestamp())
 				ON CONFLICT (student_user_id,semester_id) DO UPDATE SET discipline=excluded.discipline,
 					disability=excluded.disability,suspended=excluded.suspended,expelled=excluded.expelled,
 					evidence_ref=excluded.evidence_ref,verified_by_user_id=excluded.verified_by_user_id,
 					verified_at=greatest(excluded.verified_at,"TrainingAssessmentContext".verified_at+interval '1 microsecond')
 				RETURNING discipline,disability,suspended,expelled,evidence_ref AS "sourceRef",
 					verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"`,
-				[input.studentId, input.semesterId, fact.discipline, fact.disability, fact.suspended, fact.expelled, input.sourceRef, input.actor]);
+				[input.studentId, input.semesterId, fact.discipline, fact.disability, fact.suspended, fact.expelled, input.actor]);
 			await writeAudit(db, { actorUserId: input.actor, entityType: 'TrainingAssessmentContext',
 				entityId: JSON.stringify([input.studentId, input.semesterId]), action: before ? 'training.context.correct' : 'training.context.publish',
 				reason: input.reason, before, after: { ...after, facultyId: input.facultyId, interpretationRevision: policy.binding.interpretationRevision } });
@@ -61,11 +57,12 @@ type ReviewedEvidenceSource = (db: PoolClient, input: Parameters<NonNullable<Evi
 	Promise<string | null>;
 
 /** Compose both hooks with the lifecycle; all source checks and writes use its existing transaction. */
-export function reviewedEvidencePublication(source: ReviewedEvidenceSource):
+export function reviewedEvidencePublication(source?: ReviewedEvidenceSource):
 	Required<Pick<EvidenceDependencies, 'authorizePublication' | 'insertRuleEvidence'>> {
 	return {
 		authorizePublication: async (db, input) => {
-			const ref = await source(db, input);
+			const ref = source ? await source(db, input) : input.scope.kind === 'faculty'
+				? `manual-review:${input.reviewId}:rows:${input.item.row.inputRows.join(',')}` : null;
 			if (!ref?.trim()) throw unavailable();
 			return ref;
 		},
@@ -77,8 +74,8 @@ export function reviewedEvidencePublication(source: ReviewedEvidenceSource):
 			const facultyId = input.scope.kind === 'faculty' ? input.scope.facultyId : null;
 			const { rows: [evidence] } = await db.query<{ id: string }>(`
 				INSERT INTO "TrainingPolicyEvidence" (student_user_id,semester_id,policy_key,rule_key,activity_id,
-					occurrence_key,evidence_ref,reviewed_points,status,verified_by_user_id,verified_at)
-				SELECT $1,$2,$3,$4,$5,$6,$7,$8,'verified',$9,clock_timestamp()
+					occurrence_key,evidence_ref,reviewed_points,status,verified_by_user_id,verified_at,measurement)
+				SELECT $1,$2,$3,$4,$5,$6,$7,$8,'verified',$9,clock_timestamp(),$14
 				FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceReview" r ON r.review_id=$10
 				WHERE s.record_id=$11 AND s.student_user_id=$1 AND s.semester_id=$2 AND s.policy_key=$3
 					AND s.activity_id IS NOT DISTINCT FROM $5::text AND r.activity_id IS NOT DISTINCT FROM $5::text
@@ -92,6 +89,7 @@ export function reviewedEvidencePublication(source: ReviewedEvidenceSource):
 						WHERE item->'row'->>'studentId'=$1 AND item->'row'->>'group'=s.group_key
 							AND item->'row'->>'occurrenceRef' IS NOT DISTINCT FROM s.occurrence_ref
 							AND item->>'ruleKey'=$4 AND (item->>'points')::numeric=$8
+							AND (item->'row'->'entry'->>'measurement')::numeric IS NOT DISTINCT FROM $14::numeric
 							AND 'function7-review:'||r.review_id::text||':rows:'||(
 								SELECT string_agg(row_number,',' ORDER BY ordinal) FROM
 								jsonb_array_elements_text(item->'row'->'inputRows') WITH ORDINALITY AS refs(row_number, ordinal)
@@ -99,7 +97,7 @@ export function reviewedEvidencePublication(source: ReviewedEvidenceSource):
 					)
 					AND NOT EXISTS (SELECT FROM "TrainingEvidenceEvent" e WHERE e.record_id=s.record_id AND e.revision=$13)
 				RETURNING evidence_id::text AS id`, [input.studentId, input.scope.semesterId, input.policyKey, input.ruleKey,
-				activityId, input.occurrenceKey, input.submissionRef, input.points, input.actor, review[1], occurrence[1], facultyId, occurrence[2]]);
+				activityId, input.occurrenceKey, input.submissionRef, input.points, input.actor, review[1], occurrence[1], facultyId, occurrence[2], input.measurement ?? null]);
 			if (!evidence) throw unavailable();
 			return evidence.id;
 		},

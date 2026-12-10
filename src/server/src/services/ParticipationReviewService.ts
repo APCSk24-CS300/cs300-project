@@ -26,7 +26,7 @@ export function evaluateEligibility(
 	const lifecycle = deadline ? unverifiedOutcome(deadline, now) : null;
 	const threshold = attendedThreshold(minimum, sessionCount);
 	const unsupported = rows.filter(row => !row.associated || threshold === null).length;
-	const eligible = threshold === null ? [] : rows.filter(row => row.associated > 0 && row.attended >= threshold);
+	const eligible = threshold === null ? [] : rows.filter(row => row.associated > 0 && row.attended >= threshold && row.mandatoryMet);
 	const candidates = eligible.filter(row => !row.verified).map(row => ({
 		registrationId: row.registrationId, studentNumber: row.studentNumber, studentName: row.studentName,
 		eligibleAttendedCount: row.attended, minimumAttendedCount: threshold!,

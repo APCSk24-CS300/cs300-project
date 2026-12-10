@@ -2,12 +2,12 @@ import type { PoolClient } from 'pg';
 import type { ProposalEvidence } from '../repositories/ParticipationReviewRepository.ts';
 import { evaluateSavedParticipation } from './ParticipationProposal.ts';
 
-/** The owner certifies a complete required set per Confirmed registration and the actual cutoff. */
+/** The source certifies the cutoff and supplies unresolved legacy session obligations. */
 type RegistrationEvidence = Pick<ProposalEvidence, 'activity' | 'completion' | 'sessions' | 'registrations'>;
 export type ActivityEligibilitySource = (db: PoolClient, evidence: Readonly<RegistrationEvidence>) => Promise<{
 	revision: string;
 	cancellationCutoffVerified: boolean;
-	requiredSessions: Readonly<Record<string, readonly string[]>>;
+	requiredSessions?: Readonly<Record<string, readonly string[]>>;
 } | null>;
 
 export async function readActivityEligibility(db: PoolClient, evidence: ProposalEvidence, source: ActivityEligibilitySource) {
@@ -23,13 +23,18 @@ export async function readActivityEligibility(db: PoolClient, evidence: Proposal
 	if (!clock.valid || evidence.registrations.some(row => Date.parse(row.confirmedAt!) > Date.parse(completedAt))) return null;
 	const { activity, completion, sessions, registrations } = evidence;
 	const proof = await source(db, { activity, completion, sessions, registrations });
-	if (!proof?.revision.trim() || !proof.cancellationCutoffVerified ||
-		Object.keys(proof.requiredSessions).length !== evidence.registrations.length) return null;
+	if (!proof?.revision.trim() || !proof.cancellationCutoffVerified) return null;
+	const mandatory = sessions.filter(session => session.mandatory).map(session => session.sessionId);
+	const unresolved = new Set(sessions.filter(session => session.mandatory === undefined).map(session => session.sessionId));
+	const legacy = proof.requiredSessions;
+	if (unresolved.size && (!legacy || Object.keys(legacy).length !== registrations.length)) return null;
 	const required = [];
 	for (const [index, registration] of evidence.registrations.entries()) {
-		if (!Object.hasOwn(proof.requiredSessions, registration.registrationId)) return null;
-		const ids = proof.requiredSessions[registration.registrationId];
-		if (new Set(ids).size !== ids.length || ids.some(id => !registration.sessionIds.includes(id))) return null;
+		if (unresolved.size && !Object.hasOwn(legacy!, registration.registrationId)) return null;
+		const legacyIds = unresolved.size ? legacy![registration.registrationId] : [];
+		if (new Set(legacyIds).size !== legacyIds.length ||
+			legacyIds.some(id => !unresolved.has(id) || !registration.sessionIds.includes(id))) return null;
+		const ids = [...mandatory, ...legacyIds];
 		const attendance = new Set(evaluated.evaluated[index].attendedSessionIds);
 		required.push({ registrationId: registration.registrationId, sessionIds: [...ids].sort(),
 			met: ids.every(id => attendance.has(id)) });

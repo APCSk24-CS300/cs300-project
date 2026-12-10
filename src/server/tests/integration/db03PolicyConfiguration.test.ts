@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { test } from 'node:test';
 import { Pool } from 'pg';
 import { AdminLookupRepository } from '../../src/repositories/AdminLookupRepository.ts';
+import { ManagerLookupRepository } from '../../src/repositories/ManagerLookupRepository.ts';
 import { withTransaction } from '../../src/repositories/AdminAudit.ts';
 import { fixedActivityBaseRule, hasCompatibleLegacyAward } from '../../src/repositories/LegacyScoringConfiguration.ts';
 import { readCurrentSemester } from '../../src/repositories/SemesterRepository.ts';
@@ -25,15 +26,25 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 		($1,'12095','2095-01-01','2095-06-01'),($2,'22095','2095-07-01','2095-12-01'),
 		($3,'12096','2096-01-01','2096-06-01')`, [first, second, unsupported]);
 	const actor = 'SEED-ADMIN';
-	const publication = { actor, semesterId: String(first), policyKey, interpretationRevision,
-		approvalRef: 'disposable-test-approval', publicationRef: 'disposable-test-publication', reason: 'Fixture only' };
+	const publication = { actor, semesterId: String(first), publicationRef: 'disposable-test-publication', reason: 'Fixture only' };
 	const operators = new Set([actor]);
-	const approval = async () => ({ approvedBy: actor, approvedAt: new Date().toISOString() });
+	const baseline = { policyKey, interpretationRevision, approvedBy:actor, approvedAt:'2025-01-01T00:00:00Z',
+		approvalRef:'approved-v2', applicableFromSemesterId:'20261' };
+	const v3 = { ...baseline, interpretationRevision:distinctEntitlementRevision, approvedAt:'2025-02-01T00:00:00Z',
+		approvalRef:'approved-v3', designatedSemesterId:String(second) };
+	const approval = async () => [v3,baseline,{ ...baseline,approvalRef:'earlier',approvedAt:'2024-12-01T00:00:00Z' }];
 	const publish = new SemesterPolicyPublisher(pool, operators, approval);
 	await assert.rejects(new SemesterPolicyPublisher(pool, new Set(), approval).publish(publication), { status: 403 });
 	await assert.rejects(new SemesterPolicyPublisher(pool, operators, async () => null).publish(publication), { status: 503 });
-	await assert.rejects(publish.publish({ ...publication, interpretationRevision: 'unknown' }), { status: 422 });
-	await assert.rejects(publish.publish({ ...publication, semesterId: '20261' }), { status: 409 });
+	await assert.rejects(new SemesterPolicyPublisher(pool,operators,async () => [{ ...baseline,interpretationRevision:'unknown' }])
+		.publish(publication), { status:422 });
+	await assert.rejects(new SemesterPolicyPublisher(pool,operators,async () => [baseline,{ ...baseline,approvalRef:'tie' }])
+		.publish(publication), { status:409 });
+	const current = await publish.publish({ ...publication, semesterId:'20261' });
+	assert.equal(current.initializedCurrent,true);
+	assert.equal(current.approvalRef,'approved-v2');
+	assert.ok(Math.abs(Date.now()-Date.parse(current.publishedAt)) < 60_000);
+	await assert.rejects(publish.publish({ ...publication,semesterId:'20261' }),{ code:'CONFLICT' });
 	const outcomes = await Promise.allSettled([publish.publish(publication), publish.publish(publication)]);
 	assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1);
 	const rejected = outcomes.find(outcome => outcome.status === 'rejected');
@@ -41,7 +52,9 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 	await withTransaction(pool, async db => {
 		await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
 		assert.equal((await readHistoricalTrainingPolicy(db, String(second))).kind, 'unavailable');
-		await publish.publish({ ...publication, semesterId: String(second), interpretationRevision: distinctEntitlementRevision });
+		const future = await publish.publish({ ...publication, semesterId: String(second) });
+		assert.equal(future.approvalRef,'approved-v3');
+		assert.equal(future.initializedCurrent,false);
 		assert.equal((await readHistoricalTrainingPolicy(db, String(second))).kind, 'unavailable');
 	});
 	assert.equal((await pool.query(`SELECT count(*)::integer AS n FROM "AuditLog"
@@ -60,7 +73,7 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 			const scoped = await new FacultyAuthority('1').currentSemesterFaculty(db, 'SEED-STUDENT-1');
 			assert.deepEqual(scoped, { ...term, faculty: { kind: 'unsupported_history' } });
 		}
-		assert.equal((await readCurrentTrainingPolicy(db)).policy?.kind, 'unavailable');
+		assert.equal((await readCurrentTrainingPolicy(db)).policy?.kind, 'resolved');
 		for (const [semester, revision] of [[first, interpretationRevision], [second, distinctEntitlementRevision]] as const) {
 			const result = await readHistoricalTrainingPolicy(db, String(semester));
 			assert.equal(result.kind, 'resolved');
@@ -98,9 +111,13 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 		const references = recognitionReferencesFromCurrentPolicy(async (_db, _actor, semester, policy) => {
 			assert.equal(semester, String(unsupported));
 			assert.equal(policy.revision, interpretationRevision);
-			return { revision: 'fixture', categories: [{ id: 'fixture', label: 'Fixture' }], rules: [] };
+			return { revision: 'fixture', rules: [] };
 		});
-		assert.equal((await references(scope, 'SEED-STUDENT-1'))?.semester.id, String(unsupported));
+		const shared = await references(scope, 'SEED-STUDENT-1');
+		assert.equal(shared?.semester.id, String(unsupported));
+		const catalogue = await new ManagerLookupRepository(pool).categories();
+		assert.ok(catalogue.length);
+		assert.deepEqual(shared?.categories,catalogue.map(row => ({ id:row.categoryId,label:row.name })));
 		assert.deepEqual(await new FacultyAuthority('1').currentSemesterFaculty(scope, 'SEED-STUDENT-1'),
 			{ kind: 'resolved', semester: { id: String(unsupported), code: '12096' },
 				faculty: { kind: 'verified', facultyId: 'SEED-FAC-MCS', revision: 1 } });

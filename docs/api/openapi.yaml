@@ -6750,12 +6750,50 @@ paths:
         "409": { $ref: "#/components/responses/Function7Error409" }
         "500": { $ref: "#/components/responses/Function7Error500" }
         "503": { $ref: "#/components/responses/Function7Error503" }
+  /manager/training-score-evidence/assessment-context:
+    post:
+      tags: ["Participation and Training Scores"]
+      operationId: "publishTrainingAssessmentContext"
+      summary: "Publish reviewed classification facts"
+      description: "UC-22. Requires live score.submit and certified scope for the student's scoring semester. Send null expectedVerifiedAt for initialization or the current stamp for a correction. The authorized Manager, database time and internal audit supply the provenance."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, studentNumber, facts, reason, expectedVerifiedAt]
+              properties:
+                scope:
+                  type: object
+                  required: [kind, facultyId, semesterId]
+                  properties:
+                    kind: { type: string, enum: [non_activity] }
+                    facultyId: { type: string }
+                    semesterId: { type: string }
+                studentNumber: { type: string }
+                facts:
+                  type: object
+                  required: [discipline, disability, suspended, expelled]
+                  properties:
+                    discipline: { type: string, enum: [none, reprimand, warning] }
+                    disability: { type: boolean }
+                    suspended: { type: boolean }
+                    expelled: { type: boolean }
+                reason: { type: string }
+                expectedVerifiedAt: { type: string, nullable: true }
+      responses:
+        "200":
+          description: "Audited facts with a new verifiedAt stamp."
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
   /manager/training-score-evidence/previews:
     post:
       tags: ["Participation and Training Scores"]
       operationId: "createTrainingScoreEvidencePreview"
       summary: "Create a policy evidence preview"
-      description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview."
+      description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. Preview makes no score writes."
       x-implementation-status: "planned"
       security:
         -
@@ -8649,6 +8687,16 @@ components:
               type: "integer"
         -
           type: "object"
+          required: ["kind","measurement"]
+          properties:
+            kind:
+              type: "string"
+              enum: ["measurement"]
+            measurement:
+              type: "number"
+              description: "Policy-supported semester measurement, such as GPA or signed GPA improvement."
+        -
+          type: "object"
           required: ["kind","status"]
           properties:
             kind:
@@ -8668,20 +8716,21 @@ components:
     F7PolicyEvidenceInput:
       type: "object"
       description: "Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it."
-      required: ["studentNumber","groupKey","action"]
+      required: ["studentNumber"]
       properties:
         studentNumber:
           type: "string"
           minLength: 1
         groupKey:
           type: "string"
-          description: "Policy-defined logical group key returned by the options operation."
+          description: "Policy-defined group. New rule entries derive it from the rule key, and new orientation status entries derive it automatically."
         occurrenceRef:
           type: "string"
           minLength: 1
         action:
           type: "string"
           enum: ["record","correct","revoke"]
+          default: record
         recordId:
           type: "string"
           minLength: 1
@@ -11674,6 +11723,9 @@ components:
       - endsAt
       - accessMode
       properties:
+        mandatory:
+          type: boolean
+          description: "Present when the participation requirement was recorded."
         sessionId:
           type: string
         startsAt:
@@ -11699,12 +11751,15 @@ components:
           nullable: true
     ActivitySessionInput:
       type: object
-      description: Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive.
+      description: Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. Mandatory sessions must be attended for participation eligibility. Optional attendance counts toward the minimum.
       required:
       - startsAt
       - endsAt
       - accessMode
       properties:
+        mandatory:
+          type: boolean
+          description: Defaults to false for new sessions. Omitting it when updating an existing session preserves its recorded requirement.
         startsAt:
           type: string
           format: date-time
@@ -14563,6 +14618,7 @@ components:
         categoryCode:
           type: string
           minLength: 1
+          description: "Active ActivityCategory ID from the Internal Activity catalogue at first submission."
         proposedRule:
           $ref: "#/components/schemas/NullablePolicyRuleRef"
       required:

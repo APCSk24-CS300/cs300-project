@@ -15,7 +15,8 @@ export type RecognitionCommand = Omit<RequestSchemas['ApproveRecognition'],'acti
 };
 type Authorization = {
 	occurrenceRef:string; occurredAt:string; revision:string;
-	legacyCategory:'volunteering'|'academic'|'other';
+	/** Compatibility projection only; the filed category is the shared ActivityCategory ID. */
+	legacyCategory?:'volunteering'|'academic'|'other';
 	choices:readonly { ruleKey:string; criterionId:string; policyVersionId:string; requiredSessionsMet?:boolean }[];
 };
 type FiledRecognition = {
@@ -60,8 +61,7 @@ export class RecognitionApproval {
 			WHERE h.request_id=$1`,[head.id]);
 		if (!filed) return;
 		const source = await this.authority(db,{ head,assignment,filed });
-		if (!source || !normalizedRef(source.occurrenceRef,200) || !actualInstant(source.occurredAt) || !source.revision.trim() ||
-			!['academic','volunteering','other'].includes(source.legacyCategory)) return;
+		if (!source || !normalizedRef(source.occurrenceRef,200) || !actualInstant(source.occurredAt) || !source.revision.trim()) return;
 		return { filed,source,key:policyOccurrenceKey(head.ownerId,source.occurrenceRef) };
 	}
 
@@ -148,7 +148,7 @@ export class RecognitionApproval {
 			)
 			SELECT appeal_id::text AS "appealId",recognition_id::text AS "recognitionId",score_id::text AS "scoreId"
 			FROM scored JOIN recognized USING(recognition_id)`,
-		[head.ownerId,filed.description,assignment.managerId,head.submittedAt,filed.subject,occurrence,source.legacyCategory,
+		[head.ownerId,filed.description,assignment.managerId,head.submittedAt,filed.subject,occurrence,source.legacyCategory ?? 'other',
 			semesterId,choice.criterionId,choice.policyVersionId,entry.points]);
 		await db.query(`INSERT INTO "RecognitionEntitlement"
 			(score_id,student_id,occurrence_ref,entitlement_ref,policy_key,interpretation_revision,rule_key)

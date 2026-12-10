@@ -5,6 +5,7 @@ import { withTransaction } from '../repositories/AdminAudit.ts';
 import { parseRequestId, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
 import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowService.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
+import { activeActivityCategories } from '../repositories/ManagerLookupRepository.ts';
 import { readCurrentTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
 
@@ -23,19 +24,20 @@ export type RecognitionAuthority = {
 		Promise<'eligible' | 'internal' | 'invalid' | 'unavailable'>;
 };
 
-/** Controlled composition supplies the approved external category catalogue for the exact term policy. */
-export function recognitionReferencesFromCurrentPolicy(catalogue: (db: PoolClient, actor: string,
-	semesterId: string, policy: PolicyInterpretation) => Promise<Omit<RecognitionReferences, 'semester'> | null>): RecognitionAuthority['references'] {
+/** Category identity comes from Activities; composition supplies only the exact policy's rule mapping. */
+export function recognitionReferencesFromCurrentPolicy(ruleMapping: (db: PoolClient, actor: string,
+	semesterId: string, policy: PolicyInterpretation) => Promise<Pick<RecognitionReferences, 'rules' | 'revision'> | null>): RecognitionAuthority['references'] {
 	return async (db, actor) => {
 		const { term, policy } = await readCurrentTrainingPolicy(db);
 		if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
 		const { id, code } = term.semester;
-		const result = await catalogue(db, actor, id, policy.policy);
+		const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
+		const result = await ruleMapping(db, actor, id, policy.policy);
 		if (!result?.revision.trim() || result.rules.some(option =>
 			option.rule.policyKey !== policy.binding.policyKey || !policy.policy.rules.has(option.rule.ruleKey) ||
-			!result.categories.some(category => category.id === option.categoryCode))) return null;
-		return { ...result, semester: { id, label: semesterName(code) },
-			revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, result.revision]) };
+			!categories.some(category => category.id === option.categoryCode))) return null;
+		return { ...result, categories, semester: { id, label: semesterName(code) },
+			revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, categories, result.revision]) };
 	};
 }
 export type RecognitionSubmit = {

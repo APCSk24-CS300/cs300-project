@@ -11,6 +11,7 @@ export interface ApprovedSemesterPolicy {
 	publicationRef: string;
 	approvedAt: string;
 	publishedAt: string;
+	initializedCurrent?: true;
 }
 
 interface HistoricalPolicySnapshot {
@@ -40,7 +41,8 @@ const termPolicyProjection = `
 			'semesterId', b.semester_id::text, 'policyKey', b.policy_key,
 			'interpretationRevision', b.interpretation_revision, 'approvedBy', b.approved_by_user_id,
 			'approvalRef', b.approval_ref, 'publicationRef', b.publication_ref,
-			'approvedAt', b.approved_at, 'publishedAt', b.published_at) END AS binding,
+			'approvedAt', b.approved_at, 'publishedAt', b.published_at)
+			|| CASE WHEN (to_jsonb(b)->>'initialized_current')::boolean THEN '{"initializedCurrent":true}'::jsonb ELSE '{}'::jsonb END END AS binding,
 		CASE WHEN p.policy_key IS NOT NULL THEN ${metadataProjection} END AS metadata
 	FROM "Semester" s LEFT JOIN "SemesterTrainingPolicy" b USING (semester_id)
 	LEFT JOIN "TrainingPolicy" p USING (policy_key)`;
@@ -74,7 +76,8 @@ export function resolveHistoricalTrainingPolicy(semesterId: string, snapshot: Hi
 	const [approval, publication, effective] =
 		[binding.approvedAt, binding.publishedAt, snapshot.effectiveAt ?? ''].map(value => Date.parse(value));
 	if (![binding.approvedBy, binding.approvalRef, binding.publicationRef].every(value => value.trim()) ||
-		![approval, publication, effective].every(Number.isFinite) || approval > publication || publication >= effective) {
+		![approval, publication, effective].every(Number.isFinite) || approval > publication ||
+		(!binding.initializedCurrent && publication >= effective)) {
 		return { kind: 'unavailable', reason: 'unapproved' };
 	}
 	const policy = snapshot.metadata && load(binding.policyKey, binding.interpretationRevision, snapshot.metadata);

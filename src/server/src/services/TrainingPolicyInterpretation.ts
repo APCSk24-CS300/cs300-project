@@ -24,6 +24,7 @@ export interface Rule {
 	excludesSection?: string;
 	applicability: string;
 	requiresSessions: boolean;
+	measurement?: { minimum: number; maximumExclusive: number; strictMinimum: boolean };
 	override?: 'orientation';
 }
 
@@ -100,6 +101,10 @@ export function loadTrainingPolicy(key: string, revision: string, metadata: Poli
 			...(typeof value.excludesSection === 'string' && { excludesSection: value.excludesSection }),
 			applicability: String(value.description),
 			requiresSessions: sectionKey === '3.1' && group.group === '3.1.contestant',
+			...(typeof value.measurement === 'string' && typeof value.minimum === 'number' &&
+				typeof value.maximumExclusive === 'number' && { measurement: {
+					minimum: value.minimum, maximumExclusive: value.maximumExclusive, strictMinimum: value.strictMinimum === true,
+				} }),
 			...(ruleKey === '2.5.absence' && { override: 'orientation' }),
 		};
 		rules.set(ruleKey, rule);

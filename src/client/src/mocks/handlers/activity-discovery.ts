@@ -41,7 +41,7 @@ export const activityDiscoveryHandlers=[
    id:a.id,title:a.title,category:a.category,organization:a.organization,
    startsAt:a.sessions[0]?.startsAt??null,endsAt:a.sessions.at(-1)?.endsAt??null,location:a.sessions[0]?.location??null,sessionCount:a.sessions.length,
    capacity:a.capacity,confirmedCount:db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length,
-   availableSeats:Math.max(0,a.capacity-db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length),waitlistEnabled:a.waitlistEnabled,
+   availableSeats:a.capacity===null?null:Math.max(0,a.capacity-db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length),waitlistEnabled:a.waitlistEnabled,
    waitlistCount:db.registrations.filter(r=>r.activityId===a.id&&r.status==='waitlisted').length,
    registrationOpensAt:a.registrationOpensAt,registrationClosesAt:a.registrationClosesAt,registrationState:Date.parse(a.registrationClosesAt)<=Date.now()?'closed':'open',
    myRegistration:null,isFollowed:true,semester:{id:1,name:'Current semester'},semesters:[{id:1,name:'Current semester'}],topic:'neither',score:null

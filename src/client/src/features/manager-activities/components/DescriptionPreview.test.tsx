@@ -100,10 +100,11 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     await user.click(tab("Preview page"));
     const text = panel().textContent!;
     const deadline = vnDateTime("2026-11-07T01:00:00.000Z");
+    // The same layout as the student page: hero, key facts, About, Extra information (open in the preview), sessions, files.
     const expected = [
-      "Draft workshop", "No category yet", "(faculty)", "Semesters", "Training score counted in", "Registration period", vnDateTime("2026-10-01T01:00:00.000Z"),
-      "Cancellation deadline", deadline, "Capacity", "Unlimited", "Sessions", "Session 1: Hybrid", "Hall I", "https://meet.example.com/x",
-      "Enrollment years", "2024, 2025", "Faculties", "Waiting list", "No waiting list", "Description", "Bring a <laptop>", "Files", "rules.pdf",
+      "No category yet", "Draft workshop", "(faculty)", "Description", "Bring a <laptop>", "Semesters", "Training score counted in", "Registration period",
+      vnDateTime("2026-10-01T01:00:00.000Z"), "Cancellation deadline", deadline, "Capacity", "Unlimited", "Enrollment years", "2024, 2025", "Faculties",
+      "Waiting list", "No waiting list", "Sessions", "Session 1: Hybrid", "Hall I", "https://meet.example.com/x", "Files", "rules.pdf",
     ];
     let at = 0;
     for (const piece of expected) {

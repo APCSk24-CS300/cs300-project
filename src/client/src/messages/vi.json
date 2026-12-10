@@ -161,7 +161,8 @@
       "details": "Đang tải thông tin chi tiết",
       "cards": "Đang tải thẻ",
       "reports": "Đang tải báo cáo",
-      "assistant": "Đang tải trợ lý"
+      "assistant": "Đang tải trợ lý",
+      "activity": "Đang tải hoạt động"
     }
   },
   "status": {
@@ -2531,6 +2532,105 @@
       "title": "Không thể hiển thị lịch",
       "description": "Không thể tải lịch. Vui lòng thử lại.",
       "retry": "Thử lại"
+    }
+  },
+  "activityDetail": {
+    "appBarTitle": "Hoạt động",
+    "back": "Quay lại danh sách hoạt động",
+    "editActivity": "Chỉnh sửa hoạt động",
+    "status": {
+      "open": "Đang mở đăng ký",
+      "few": "Chỉ còn {count} chỗ",
+      "registered": "Đã đăng ký",
+      "waitlisted": "Trong danh sách chờ",
+      "waitlistedAt": "Danh sách chờ · #{position}",
+      "pending_approval": "Chờ duyệt",
+      "full": "Đã đủ chỗ",
+      "closed": "Đã đóng đăng ký",
+      "past": "Đã kết thúc",
+      "cancelled": "Đã hủy",
+      "upcoming": "Mở đăng ký {date}"
+    },
+    "closesIn": {
+      "today": "Đóng đăng ký hôm nay",
+      "tomorrow": "Đóng đăng ký ngày mai",
+      "inDays": "Đóng đăng ký sau {days} ngày"
+    },
+    "follow": {
+      "follow": "Theo dõi",
+      "following": "Đang theo dõi",
+      "closed": "Đã đóng theo dõi"
+    },
+    "facts": {
+      "dateTime": "Ngày và giờ",
+      "location": "Địa điểm",
+      "closes": "Hạn đăng ký",
+      "dateTba": "Ngày sẽ được thông báo",
+      "locationTba": "Địa điểm sẽ được thông báo",
+      "online": "Trực tuyến",
+      "sessions": "{count} buổi",
+      "openInMaps": "Mở trong Bản đồ",
+      "closed": "Đã đóng",
+      "minutes": "{minutes} phút",
+      "hours": "{hours} giờ",
+      "hoursMinutes": "{hours} giờ {minutes} phút"
+    },
+    "about": {
+      "heading": "Giới thiệu hoạt động",
+      "showMore": "Xem toàn bộ mô tả",
+      "showLess": "Thu gọn mô tả"
+    },
+    "extra": "Thông tin thêm",
+    "sessions": {
+      "title": "Buổi {number} · {time}",
+      "places": "{confirmed}/{capacity} chỗ",
+      "full": "Đã đủ chỗ",
+      "addToCalendar": "Thêm vào lịch",
+      "addToCalendarLabel": "Thêm buổi {number} vào lịch của bạn",
+      "selectLabel": "Buổi {number}, {when}",
+      "choose": "Chọn các buổi bạn sẽ tham gia.",
+      "chooseMin": "Chọn các buổi bạn sẽ tham gia. Tham gia ít nhất {count} buổi để được tính điểm rèn luyện.",
+      "chooseOne": "Hãy chọn ít nhất một buổi để đăng ký."
+    },
+    "card": {
+      "heading": "Đăng ký",
+      "available": "chỗ còn trống",
+      "noLimit": "Không giới hạn chỗ",
+      "legend": "{registered} đã đăng ký · {waiting} đang chờ",
+      "legendNoWait": "{registered} đã đăng ký",
+      "capacity": "Sức chứa {count}",
+      "few": "Chỉ còn {left}/{capacity} chỗ",
+      "closes": "Đóng đăng ký {date}, {time} · {relative}",
+      "left": "chỗ còn lại",
+      "barLabel": "Thao tác đăng ký"
+    },
+    "cta": {
+      "register": "Đăng ký ngay",
+      "waitlist": "Vào danh sách chờ",
+      "full": "Đã đủ chỗ",
+      "upcoming": "Mở đăng ký {date}",
+      "closed": "Đã đóng đăng ký",
+      "ended": "Hoạt động đã kết thúc",
+      "ineligible": "Không đủ điều kiện",
+      "mine": "Xem đăng ký của tôi",
+      "busy": "Đang đăng ký…"
+    },
+    "ineligible": {
+      "title": "Bạn không thể đăng ký hoạt động này",
+      "openTo": "Hoạt động dành cho: {faculties}.",
+      "years": "Khóa: {years}.",
+      "requirements": "Bạn chưa đáp ứng điều kiện tham gia."
+    },
+    "outcome": {
+      "confirmed": "Đăng ký thành công.",
+      "waitlisted": "Bạn đứng thứ {number} trong danh sách chờ.",
+      "waitlistedNoNumber": "Bạn đã vào danh sách chờ.",
+      "pending": "Đã gửi đăng ký, đang chờ duyệt."
+    },
+    "preview": {
+      "note": "Xem trước: sinh viên đăng ký tại đây sau khi hoạt động được công bố.",
+      "capacity": "Sức chứa",
+      "registrationPeriod": "Thời gian đăng ký"
     }
   }
 }

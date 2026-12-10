@@ -47,6 +47,17 @@
   --color-cat-other-ink: #1f4fa3;
   --color-cat-gray-from: #5b6280;
   --color-cat-gray-to: #404766;
+  /* Activity detail hero: darker versions of the category covers, so white text stays above 4.5:1 across the whole gradient. */
+  --color-hero-community-from: #0b5a4b;
+  --color-hero-community-to: #17307f;
+  --color-hero-leadership-from: #3e2a85;
+  --color-hero-leadership-to: #17307f;
+  --color-hero-academic-from: #7a4305;
+  --color-hero-academic-to: #5c3304;
+  --color-hero-other-from: #17307f;
+  --color-hero-other-to: #0f2557;
+  --color-hero-gray-from: #4a5068;
+  --color-hero-gray-to: #2f3548;
   --color-neutral-status: #4d586b;
   --color-guide-gradient-from: #ffffff;
   --color-guide-gradient-to: #e6eefc;

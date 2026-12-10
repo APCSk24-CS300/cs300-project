@@ -25,7 +25,8 @@ export function useDateParts() {
 	const part = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(INTL_TAG[locale], { timeZone: TIME_ZONE, ...options }).format(date);
 	return {
 		day: (date: Date) => part(date, { day: 'numeric' }),
-		month: (date: Date) => part(date, { month: 'short' }),
+		// Vietnamese month names are too long for the date tiles: "T01" to "T12".
+		month: (date: Date) => (locale === 'vi' ? `T${new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, month: '2-digit' }).format(date)}` : part(date, { month: 'short' })),
 		weekday: (date: Date) => part(date, { weekday: 'short' }),
 		when: (date: Date, withYear = false) =>
 			`${part(date, { weekday: 'short', day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) })} · ${part(date, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`,

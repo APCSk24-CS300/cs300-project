@@ -23,3 +23,33 @@ export function formatSpan(start: Date | null, end: Date | null): string {
   if (!start || !end) return msg("registrations.format.toBeAnnounced");
   return formatActivityTime(start, end, { invalid: msg("common.invalidDate") });
 }
+
+/** One formatter for every part of the activity detail page, always in Ho Chi Minh City time. */
+function formatIn(value: Date, locale: Locale, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(INTL_TAG[locale], { timeZone: TIME_ZONE, ...options }).format(value);
+}
+
+/** "Tue, 15 Dec 2026" (the year only when asked). */
+export function formatDay(value: Date, locale: Locale = DEFAULT_LOCALE, withYear = true): string {
+  return formatIn(value, locale, { weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+}
+
+/** "14:00". */
+export function formatTime(value: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return formatIn(value, locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
+
+/** "15 Dec" for a span that runs into another day. */
+export function formatDayMonth(value: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return formatIn(value, locale, { day: "numeric", month: "short" });
+}
+
+/** "2026". */
+export function formatYear(value: Date, locale: Locale = DEFAULT_LOCALE): string {
+  return formatIn(value, locale, { year: "numeric" });
+}
+
+/** Whole minutes between two moments, never negative. */
+export function durationMinutes(start: Date, end: Date): number {
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000));
+}

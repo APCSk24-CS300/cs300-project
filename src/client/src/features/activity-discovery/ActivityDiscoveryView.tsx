@@ -3,6 +3,7 @@ import { INTL_TAG, type Locale } from "@/i18n/config";
 import { usePathname,useRouter,useSearchParams } from 'next/navigation';
 import { useEffect,useMemo,useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ActionToast } from '@/components/ui/ActionToast';
 import { Alert } from '@/components/ui/Alert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -103,7 +104,8 @@ export function ActivityDiscoveryView(){
  return <div className="space-y-5">
  <ActivityToolbar query={draft.q??''} onQueryChange={value=>change('q',value)} onSubmit={submit} onClear={reset} fields={fields} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen} phone={!wide} view={view} onViewChange={setView} hideClosed={hideClosed} onHideClosedChange={setHideClosed} quick={quick} onQuickChange={chooseQuick} category={category} categories={categories} onCategoryChange={setCategory} onShowAll={()=>{chooseQuick('');setCategory('');}} isStudent={isStudent} />
  {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${value}`).join(" · ")})}</p>}
- <p aria-live="polite" role="status" className="text-sm text-text-muted">{tm(message)||`${t(hasMore?'countMore':'count',{count:String(visible.length)})} · ${t('card.sorted')}`}</p>
+ <p className="text-sm text-text-muted">{`${t(hasMore?'countMore':'count',{count:String(visible.length)})} · ${t('card.sorted')}`}</p>
+ <ActionToast message={status==='error'?'':tm(message)} onDismiss={()=>setMessage('')} />
  {conflict&&<Alert variant="warning" title={t('conflict')}><p>{tm(conflict.problem.message)}</p>{conflict.problem.details.length>0&&<ul className="mt-2 list-disc pl-5">{conflict.problem.details.map((detail,index)=><li key={`${index}-${detail}`}>{detail}</li>)}</ul>}<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="activity" isLoading={busyId===conflict.item.id} onClick={()=>void submitRegistration(conflict,true)}>{t('anyway')}</Button><Button size="sm" variant="activity" onClick={()=>setConflict(null)}>{t('dont')}</Button></div></Alert>}
  {status==='loading'&&<div aria-busy="true" className={GRID}><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-96 rounded-[20px] max-sm:h-36" />)}</div>}
  {status==='error'&&<ErrorState title={t('loadFailed').replace(/\.$/,'')} description={message} onRetry={()=>{setStatus('loading');setRevision(n=>n+1);}} />}

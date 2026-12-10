@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { readDb } from "@/mocks/db/store";
 import type { MockDb, MockUser } from "@/mocks/db/types";
 import {
+  MOCK_DESCRIPTION_IMAGE_ID,
   readRegistrationDb,
   updateRegistrationDb,
   type MockActivity,
@@ -30,6 +31,9 @@ const REGISTRATION_REVIEW = "registration.review";
 const ACTIVE = ["pending_approval", "confirmed", "waitlisted"];
 const VISIBLE = ["published", "ongoing", "completed"];
 const DEFAULT_CANCELLATION_MS = 72 * 3_600_000;
+/** A placeholder picture for the seeded description image (mock data only). */
+const DESCRIPTION_IMAGE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450"><rect width="800" height="450" fill="#e6eeff"/><circle cx="400" cy="200" r="70" fill="#c7d5f5"/><text x="400" y="340" font-family="sans-serif" font-size="28" text-anchor="middle" fill="#1e3f9b">Green Campus Cleanup</text></svg>';
 const ACTIVITY_NOT_FOUND = "This activity does not exist or is not available";
 const REGISTRATION_NOT_FOUND = "This registration does not exist";
 
@@ -99,8 +103,9 @@ const isEligible = (a: MockActivity, student: Student | null) =>
 const windowOpen = (a: MockActivity, now: number) =>
   a.status === "published" && time(a.registrationOpensAt) <= now && now < time(a.registrationClosesAt);
 
+/** Seats still free; no seat limit counts as unlimited (UC-18 A12), still capped by a single session's own limit. */
 function freeSeats(rdb: MockRegistrationDb, a: MockActivity): number {
-  let free = a.capacity - confirmedOf(rdb, a.id).length;
+  let free = a.capacity === null ? Number.POSITIVE_INFINITY : a.capacity - confirmedOf(rdb, a.id).length;
   if (a.sessions.length === 1 && a.sessions[0]!.capacity !== null) {
     free = Math.min(free, a.sessions[0]!.capacity - sessionConfirmed(rdb, a, a.sessions[0]!));
   }
@@ -134,7 +139,7 @@ function summary(rdb: MockRegistrationDb, a: MockActivity, userId: string, now: 
     id: a.id, title: a.title, category: a.category, organization: a.organization,
     startsAt: sessions[0]?.startsAt ?? null, endsAt: end, location: sessions[0]?.location ?? null,
     sessionCount: sessions.length, capacity: a.capacity, confirmedCount: confirmedOf(rdb, a.id).length,
-    availableSeats: freeSeats(rdb, a), waitlistEnabled: offersWaitlist(a),
+    availableSeats: a.capacity === null ? null : freeSeats(rdb, a), waitlistEnabled: offersWaitlist(a),
     waitlistCount: regsOf(rdb, a.id).filter((r) => r.status === "waitlisted").length,
     registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
     registrationState: state(rdb, a, now),
@@ -144,16 +149,18 @@ function summary(rdb: MockRegistrationDb, a: MockActivity, userId: string, now: 
 
 function detail(db: MockDb, rdb: MockRegistrationDb, a: MockActivity, userId: string, now: number) {
   const base = summary(rdb, a, userId, now);
-  const eligible = isEligible(a, studentOf(db, rdb, userId));
+  const student = studentOf(db, rdb, userId);
+  const eligible = isEligible(a, student);
   return {
     ...base,
-    description: a.description, descriptionDoc: textToDoc(a.description ?? ''), eligibilityNotes: a.eligibilityNotes,
+    description: a.description, descriptionDoc: a.descriptionDoc ?? textToDoc(a.description ?? ''), eligibilityNotes: a.eligibilityNotes,
     eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: db.faculties.find((f) => f.id === id)?.name ?? id })),
-    eligible,
+    // Like the server: unknown (null) when the caller has no student record.
+    eligible: student ? eligible : null,
     sessions: sessionsOf(a).map((s) => ({ ...selected(s), capacity: s.capacity, confirmedCount: sessionConfirmed(rdb, a, s) })),
     minSessionsRequired: a.minSessionsRequired,
     cancellationDeadline: deadline(a),
-    waitlistAvailable: base.registrationState === "full" && offersWaitlist(a) && eligible && !base.myRegistration,
+    waitlistAvailable: base.registrationState === "full" && offersWaitlist(a) && student !== null && eligible && !base.myRegistration,
   };
 }
 
@@ -270,7 +277,7 @@ function register(db: MockDb, user: MockUser, activityId: string, input: { sessi
       warnings.push({ code: "BELOW_MIN_SESSIONS", message: `You selected ${chosen.length} of the ${a.minSessionsRequired} sessions needed for training-score credit` });
     }
 
-    const activityFull = a.capacity - confirmedOf(rdb, a.id).length <= 0;
+    const activityFull = a.capacity !== null && a.capacity - confirmedOf(rdb, a.id).length <= 0;
     const fullSessions = chosen.filter((s) => s.capacity !== null && sessionConfirmed(rdb, a, s) >= s.capacity);
     if (activityFull || fullSessions.length > 0) {
       if (offersWaitlist(a)) {
@@ -330,6 +337,13 @@ export const registrationHandlers = [
     return hubOk(list);
   })),
 
+  // The inline image of a seeded rich description (registration-store activities only; others fall through to the manager mock).
+  http.get(apiUrl("/activities/:activityId/attachments/:attachmentId"), async ({ params }) => {
+    const a = readRegistrationDb().activities.find((x) => x.id === params.activityId);
+    if (!a || !a.descriptionDoc || params.attachmentId !== MOCK_DESCRIPTION_IMAGE_ID) return undefined;
+    return new HttpResponse(DESCRIPTION_IMAGE_SVG, { headers: { "Content-Type": "image/svg+xml" } });
+  }),
+
   // A homepage visitor can read visible activity details without a session. Signed-in requests
   // continue to the authenticated handler below so the response can include their own state.
   http.get(apiUrl("/activities/:activityId"), async (info) => {
@@ -338,7 +352,7 @@ export const registrationHandlers = [
     const rdb = readRegistrationDb();
     const a = rdb.activities.find((x) => x.id === params.activityId);
     if (!a) return ensureManager(readDb()).activities.some(row=>row.activityId===params.activityId) ? undefined : fail(404,"NOT_FOUND",ACTIVITY_NOT_FOUND);
-    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && (a.wasPublished || wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
     const db = readDb();
     const now = Date.now();
     const base = detail(db, rdb, a, "", now);
@@ -363,7 +377,7 @@ export const registrationHandlers = [
     const rdb = readRegistrationDb();
     const a = rdb.activities.find((x) => x.id === params.activityId);
     if (!a) return ensureManager(db).activities.some(row=>row.activityId===params.activityId) ? undefined : fail(404,"NOT_FOUND",ACTIVITY_NOT_FOUND);
-    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && wasMockActivityPreviouslyPublished(a.id))) return hubFail(404, ACTIVITY_NOT_FOUND);
+    if (!VISIBLE.includes(a.status) && !(a.status === "cancelled" && (a.wasPublished || wasMockActivityPreviouslyPublished(a.id)))) return hubFail(404, ACTIVITY_NOT_FOUND);
     return hubOk({ ...detail(db, rdb, a, user.id, Date.now()), activityStatus:a.status, semester:{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}, semesters:[{id:1,name:"Current semester",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+120*86400000).toISOString()}], scoringSemester:{id:1,name:"Current semester"}, topic:a.id==="ACT-M01"?"a":"neither", eligibleEnrollmentYears:[], minAttendedSessions:null, score:a.id==="ACT-M01"?{basePoints:5,criterionId:"99",criterion:"Community Service"}:null, announcements:[], isFollowed:user.role==="student"?isMockFollowed(user.id,a.id):null, sessions: detail(db,rdb,a,user.id,Date.now()).sessions.map(s=>({...s,accessMode:"offline",accessLink:null})) });
   })),
 

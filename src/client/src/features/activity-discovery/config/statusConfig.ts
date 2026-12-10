@@ -22,3 +22,30 @@ export const STATUS_CONFIG: Record<ActivityStatusKey, StatusConfig> = {
 	closed: { ...gray, cta: 'details' },
 	past: { ...gray, cta: 'details' },
 };
+
+/** The activity detail page adds two statuses the cards never show: registration not open yet, and a cancelled activity. */
+export type DetailStatusKey = ActivityStatusKey | 'upcoming' | 'cancelled';
+
+interface DetailStatusConfig {
+	/** On the dark hero: a light pill with dark words. */
+	pill: string;
+	dot: string;
+	/** On a white card: a tinted pill. */
+	tint: string;
+}
+
+const tinted = (key: ActivityStatusKey, tint: string): DetailStatusConfig => ({ pill: STATUS_CONFIG[key].pill, dot: STATUS_CONFIG[key].dot, tint });
+
+/** The card look of every shared status, plus the two detail-only ones. Labels are `activityDetail.status.<key>`. */
+export const DETAIL_STATUS_CONFIG: Record<DetailStatusKey, DetailStatusConfig> = {
+	open: tinted('open', 'bg-success-surface text-success'),
+	few: tinted('few', 'bg-warning-surface text-warning'),
+	registered: tinted('registered', 'bg-success-surface text-success'),
+	waitlisted: tinted('waitlisted', 'border border-warning bg-warning-surface text-warning'),
+	pending_approval: tinted('pending_approval', 'border border-warning bg-warning-surface text-warning'),
+	full: tinted('full', 'bg-surface-muted text-text-muted'),
+	closed: tinted('closed', 'bg-surface-muted text-text-muted'),
+	past: tinted('past', 'bg-surface-muted text-text-muted'),
+	upcoming: { pill: 'bg-surface text-info', dot: 'bg-info', tint: 'bg-info-surface text-info' },
+	cancelled: { pill: 'bg-surface text-danger', dot: 'bg-danger', tint: 'bg-danger-surface text-danger' },
+};

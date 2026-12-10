@@ -86,6 +86,10 @@ describe('Activity Discovery',()=>{
   const before=readRegistrationDb().registrations.length;
   await userEvent.click(within(card).getByRole('button',{name:'Follow Green Campus Cleanup'}));
   expect(await within(card).findByRole('button',{name:'Following Green Campus Cleanup'})).toHaveAttribute('aria-pressed','true');
+  const toast=screen.getByText('Activity followed.');
+  expect(toast.closest('[role="status"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole('button',{name:'Dismiss notification'}));
+  expect(screen.queryByText('Activity followed.')).not.toBeInTheDocument();
   expect(readRegistrationDb().registrations).toHaveLength(before);
   student.unmount();const reloaded=renderWithProviders(<ActivityDiscoveryView />);
   const saved=await screen.findByRole('heading',{name:'Green Campus Cleanup'});
@@ -139,17 +143,20 @@ describe('Shared activity detail',()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Register'})).toBeInTheDocument();
+  expect(within(screen.getByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
   expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button',{name:'Follow activity'}));
-  expect(await screen.findByRole('button',{name:'Following'})).toBeInTheDocument();
+  expect(await screen.findByRole('button',{name:'Following'})).toHaveAttribute('aria-pressed','true');
+  // The hero toggle reads the same state.
+  expect(screen.getByRole('button',{name:'Following Green Campus Cleanup'})).toHaveAttribute('aria-pressed','true');
  });
  it('shows manager detail without student registration controls, with an Edit link when given one',async()=>{
   signInAs(MANAGER);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" backHref="/manager/activity-discovery" editHref="/manager/activities/ACT-M01" />);
   expect(await screen.findByRole('link',{name:'Edit'})).toHaveAttribute('href','/manager/activities/ACT-M01');
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
-  expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Register now'})).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();
+  expect(screen.getByRole('link',{name:'All activities'})).toHaveAttribute('href','/manager/activity-discovery');
  });
  it('keeps a previously published cancellation readable and allows only an existing Follow to be removed',async()=>{
   signInAs(STUDENT);
@@ -161,8 +168,8 @@ describe('Shared activity detail',()=>{
   markMockActivityPreviouslyPublished('ACT-M01');
   renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findByText('Cancelled')).toBeInTheDocument();
-  expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
-  const following=await screen.findByRole('button',{name:'Following'});
+  expect(screen.queryByRole('button',{name:'Register now'})).not.toBeInTheDocument();
+  const following=await screen.findByRole('button',{name:'Following Green Campus Cleanup'});
   expect(following).toBeEnabled();
   await userEvent.click(following);
   expect(await screen.findByText('Removed from followed activities.')).toBeInTheDocument();
@@ -172,7 +179,7 @@ describe('Shared activity detail',()=>{
 
 describe('Activity cards',()=>{
  const card=(title:string)=>screen.getByRole('heading',{name:title}).closest<HTMLElement>('[data-card]')!;
- const showcase=async()=>{localStorage.setItem('myhcmus.activityShowcase','1');signInAs(STUDENT);const view=renderWithProviders(<ActivityDiscoveryView />);await screen.findByRole('heading',{name:'Open activity'});return view;};
+ const showcase=async()=>{localStorage.setItem('myhcmus.activityShowcase','1');signInAs(STUDENT);const view=renderWithProviders(<ActivityDiscoveryView />);await screen.findByRole('heading',{name:'Open activity'});await screen.findAllByRole('link',{name:'View my registration'});return view;};
  afterEach(()=>localStorage.removeItem('myhcmus.activityShowcase'));
  it('shows one action and the right words for every state',async()=>{
   const {container}=await showcase();

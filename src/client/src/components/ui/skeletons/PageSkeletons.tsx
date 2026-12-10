@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/libs/cn";
 
 /** Route-level placeholders used by `loading.tsx`. Each follows the layout of its page to avoid layout shift. */
-type SkeletonName = "page" | "dashboard" | "services" | "list" | "profile" | "form" | "details" | "cards" | "reports" | "assistant";
+type SkeletonName = "page" | "dashboard" | "services" | "list" | "profile" | "form" | "details" | "cards" | "reports" | "assistant" | "activity";
 
 function PageFrame({ name, children, className }: { name: SkeletonName; children: ReactNode; className?: string }) {
   const t = useTranslations("ui.skeleton");
@@ -193,6 +193,49 @@ export function DetailPageSkeleton() {
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-11 rounded-pill" />
         </Card>
+      </div>
+    </PageFrame>
+  );
+}
+
+/**
+ * The activity page (hero, overlapping facts strip, body and registration card). It uses the same `detail` container breakpoint as the
+ * page, so the placeholder and the page share one layout.
+ */
+export function ActivityDetailSkeleton() {
+  return (
+    <PageFrame name="activity" className="@container/detail mx-auto w-full max-w-[65rem]">
+      <div>
+        <div className="hidden pb-4 @4xl/detail:block">
+          <Skeleton className="h-10 w-36 rounded-pill" />
+        </div>
+        <div className="-mx-4 h-52 bg-skeleton sm:-mx-6 lg:mx-0 lg:rounded-t-[22px] @4xl/detail:h-64 @4xl/detail:rounded-t-[28px]" />
+        <div className={cn(panel, "relative -mt-10 flex flex-col gap-4 p-4 @4xl/detail:mx-6 @4xl/detail:-mt-14 @4xl/detail:flex-row @4xl/detail:p-6")}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex flex-1 items-center gap-3">
+              <Skeleton className="size-11 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-5 w-3/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 grid items-start gap-6 @4xl/detail:grid-cols-[minmax(0,1fr)_340px]">
+          <Card className="flex flex-col gap-4 p-6">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="mt-2 h-32" />
+          </Card>
+          <Card className="hidden flex-col gap-4 p-6 @4xl/detail:flex">
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-11 w-1/2" />
+            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-13 w-full" />
+          </Card>
+        </div>
       </div>
     </PageFrame>
   );

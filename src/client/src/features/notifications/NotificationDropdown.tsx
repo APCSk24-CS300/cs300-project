@@ -43,7 +43,7 @@ export function NotificationDropdown({ id, panelRef, onClose }: { id: string; pa
 					type="button"
 					onClick={() => void markAll()}
 					disabled={busy || unread === 0}
-					className="inline-flex min-h-9 items-center gap-1.5 rounded-button px-2.5 text-[0.8125rem] font-semibold text-primary hover:bg-hover-tint disabled:cursor-not-allowed disabled:text-text-muted disabled:hover:bg-transparent"
+					className="inline-flex min-h-9 items-center gap-1.5 rounded-pill px-2.5 text-[0.8125rem] font-semibold text-primary hover:bg-hover-tint disabled:cursor-not-allowed disabled:text-text-muted disabled:hover:bg-transparent"
 				>
 					<CheckAllIcon className="size-4" />
 					{t('markAllRead')}
@@ -102,7 +102,7 @@ export function NotificationDropdown({ id, panelRef, onClose }: { id: string; pa
 				<Link
 					href="/notifications"
 					onClick={onClose}
-					className="flex min-h-11 flex-1 items-center justify-center rounded-button bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-dark"
+					className="flex min-h-11 flex-1 items-center justify-center rounded-pill bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-dark"
 				>
 					{t('dropdown.viewAll')}
 				</Link>
@@ -111,7 +111,7 @@ export function NotificationDropdown({ id, panelRef, onClose }: { id: string; pa
 					onClick={onClose}
 					aria-label={t('preferences')}
 					title={t('preferences')}
-					className="flex size-11 shrink-0 items-center justify-center rounded-button border border-divider text-heading hover:bg-surface-muted"
+					className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-divider text-heading hover:bg-surface-muted"
 				>
 					<SlidersIcon className="size-5" />
 				</Link>

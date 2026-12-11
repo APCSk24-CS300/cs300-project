@@ -491,7 +491,8 @@
     "chooseOrganization": "Choose the organization",
     "enrollmentYears": "Use four-digit years such as 2024, separated by commas",
     "wholeNumber": "Enter a whole number",
-    "wholeNumberOrUnlimited": "Enter a whole number, or choose unlimited"
+    "wholeNumberOrUnlimited": "Enter a whole number, or choose unlimited",
+    "trainingSectionReason": "Say why the activity fits this section"
   },
   "landing": {
     "skipToContent": "Skip to content",

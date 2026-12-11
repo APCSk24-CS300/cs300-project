@@ -491,7 +491,8 @@
     "chooseOrganization": "Chọn đơn vị tổ chức",
     "enrollmentYears": "Dùng năm gồm bốn chữ số như 2024, cách nhau bằng dấu phẩy",
     "wholeNumber": "Nhập số nguyên",
-    "wholeNumberOrUnlimited": "Nhập số nguyên hoặc chọn không giới hạn"
+    "wholeNumberOrUnlimited": "Nhập số nguyên hoặc chọn không giới hạn",
+    "trainingSectionReason": "Nêu lý do hoạt động phù hợp với mục này"
   },
   "landing": {
     "skipToContent": "Bỏ qua, đến nội dung",

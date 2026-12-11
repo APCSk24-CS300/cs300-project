@@ -20,16 +20,16 @@ function DownloadIcon() {
  */
 export function IcsExportButton({ events, now }: { events: CalendarEvent[]; now: Date }) {
   const t = useTranslations("calendar");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<"nothingToExport" | "downloaded" | null>(null);
 
   function download() {
     const upcoming = events.filter((event) => (event.status === "registered" || event.status === "following") && event.end.getTime() >= now.getTime());
     if (upcoming.length === 0) {
-      setMessage(t("nothingToExport"));
+      setMessage("nothingToExport");
       return;
     }
     downloadIcs(upcoming, "myHCMUS-calendar.ics", now);
-    setMessage(t("downloaded"));
+    setMessage("downloaded");
   }
 
   return (
@@ -37,7 +37,7 @@ export function IcsExportButton({ events, now }: { events: CalendarEvent[]; now:
       <Button variant="outline" leftIcon={<DownloadIcon />} onClick={download} className="max-sm:px-3">
         <span className="max-sm:sr-only">{t("subscribe")}</span>
       </Button>
-      <p role="status" className="max-w-64 text-right text-xs text-text-muted empty:hidden">{message}</p>
+      <p role="status" className="max-w-64 text-right text-xs text-text-muted empty:hidden">{message ? t(message) : null}</p>
     </div>
   );
 }

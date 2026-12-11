@@ -864,6 +864,23 @@
       "notifications": "Xem thông báo",
       "manageActivities": "Quản lý hoạt động",
       "reports": "Xem báo cáo"
+    },
+    "semester": {
+      "current": "Học kỳ hiện tại",
+      "registered": "Hoạt động đã đăng ký trong học kỳ",
+      "expected": "Điểm rèn luyện tích lũy dự kiến",
+      "loadingRegistrations": "Đang tải đăng ký trong học kỳ hiện tại.",
+      "loadingEstimate": "Đang tải điểm dự kiến trong học kỳ hiện tại.",
+      "viewRegistrations": "Xem đăng ký",
+      "browseActivities": "Khám phá hoạt động",
+      "forbidden": "Bạn không có quyền xem đăng ký trong học kỳ hiện tại.",
+      "failed": "Không thể tải chi tiết đăng ký trong học kỳ hiện tại.",
+      "estimateUnavailable": "Chưa có điểm ước tính minh họa khi chưa tải được đăng ký.",
+      "partial": " · dữ liệu chưa đầy đủ",
+      "partialNote": " Không thể tải một số chi tiết hoạt động.",
+      "registrationDetail": "{semester}{partial}. Bao gồm đăng ký đã xác nhận, đang chờ duyệt và trong danh sách chờ.",
+      "points": "{count} điểm*",
+      "estimateDetail": "Điểm ước tính minh họa cho {semester}: 5 điểm mỗi hoạt động đã xác nhận. Chưa có dữ liệu điểm rèn luyện; điểm thực tế phụ thuộc kết quả tham gia đã xác minh và quy định.{qualifier}"
     }
   },
   "services": {

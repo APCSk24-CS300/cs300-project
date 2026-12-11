@@ -864,6 +864,23 @@
       "notifications": "View notifications",
       "manageActivities": "Manage activities",
       "reports": "View reports"
+    },
+    "semester": {
+      "current": "Current semester",
+      "registered": "Registered activities this semester",
+      "expected": "Expected accumulated training score",
+      "loadingRegistrations": "Loading your current-semester registrations.",
+      "loadingEstimate": "Loading the current-semester estimate.",
+      "viewRegistrations": "View registrations",
+      "browseActivities": "Browse activities",
+      "forbidden": "You do not have permission to view current-semester registrations.",
+      "failed": "Current-semester registration details could not be loaded.",
+      "estimateUnavailable": "Mock estimate unavailable until registrations load.",
+      "partial": " · partial data",
+      "partialNote": " Some activity details could not be loaded.",
+      "registrationDetail": "{semester}{partial}. Confirmed, pending, and waitlisted registrations are included.",
+      "points": "{count} pts*",
+      "estimateDetail": "Mock estimate for {semester}: 5 points per confirmed activity. DRS is unavailable; actual points depend on verified participation and policy.{qualifier}"
     }
   },
   "services": {

@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "next-intl";
+import { parseLocale } from "@/i18n/config";
+
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -8,12 +11,12 @@ import { participationInstant } from "@/features/participation-shared/locale";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice } from "./RequestLayout";
-import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
+import { requestMessages, requestStatus } from "./messages";
 import { requestsApi } from "./requests-api";
 import { StudentRequestActions } from "./StudentRequestActions";
 
-export function StudentRequestDetail({ requestId, language }: { requestId: string; language?: string }) {
-  const [locale, setLocale] = useState<RequestsLocale>(language === "en" ? "en" : "vi");
+export function StudentRequestDetail({ requestId }: { requestId: string }) {
+  const locale = parseLocale(useLocale());
   const [preview, setPreview] = useState<{ name: string; url: string }>();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<"error" | "unavailableFile" | "denied">();
@@ -49,7 +52,7 @@ export function StudentRequestDetail({ requestId, language }: { requestId: strin
     }
   }
 
-  return <RequestLayout title={m.details} locale={locale} onLanguage={setLocale} back>
+  return <RequestLayout title={m.details} locale={locale} back>
     <RequestResourceNotice resource={resource} locale={locale} />
     {detail && <>
       <article className="space-y-4 rounded-card border border-divider bg-surface p-4 sm:p-6">

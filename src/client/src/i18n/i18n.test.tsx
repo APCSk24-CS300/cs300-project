@@ -52,9 +52,14 @@ describe("message catalogues (FR-001, SC-002)", () => {
 });
 
 describe("locale and fallback", () => {
-  it("reads anything but the two languages as English", () => {
+  it("defaults to Vietnamese when the locale is missing or invalid", () => {
+    expect(DEFAULT_LOCALE).toBe("vi");
     expect(parseLocale("vi")).toBe("vi");
-    for (const value of [undefined, "", "fr", "VI", 3]) expect(parseLocale(value)).toBe(DEFAULT_LOCALE);
+    expect(parseLocale("en")).toBe("en");
+
+    for (const value of [undefined, "", "fr", "VI", 3]) {
+      expect(parseLocale(value)).toBe("vi");
+    }
   });
 
   it("shows the English text where Vietnamese is missing (FR-012)", () => {

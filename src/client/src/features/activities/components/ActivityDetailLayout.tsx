@@ -1,10 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
-import { ActivityMeta } from "@/features/activities/components/ActivityMeta";
-import { RichTextView, type ImageLoader } from "@/components/ui/RichTextView";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
+import { useDateParts } from "@/features/activity-discovery/components/parts";
+import { ActivityAbout, CARD_HEADING, DetailCard } from "@/features/activities/components/detail/ActivityAbout";
+import { ActivityDetailHero } from "@/features/activities/components/detail/ActivityDetailHero";
+import { ExtraInfoAccordion } from "@/features/activities/components/detail/ExtraInfoAccordion";
+import { KeyFactsStrip } from "@/features/activities/components/detail/KeyFactsStrip";
+import { CapacitySummary, PrimaryAction, RegistrationCard } from "@/features/activities/components/detail/RegistrationCard";
+import { SessionList, type SessionRowView } from "@/features/activities/components/detail/SessionList";
+import { type ImageLoader } from "@/components/ui/RichTextView";
 import { isBlankDoc, isHttpsUrl, type RichDoc } from "@/libs/rich-document";
 
 export interface ActivityDetailSession {
@@ -32,6 +36,8 @@ export interface ActivityDetailModel {
   description: RichDoc | null;
   /** null when the activity itself is not saved yet, so it cannot have files. */
   files: { key: string; name: string; detail: string }[] | null;
+  /** ISO start of the first session, for the date tile; absent or null shows "TBA". */
+  startsAt?: string | null;
 }
 
 type Props = {
@@ -40,85 +46,92 @@ type Props = {
   missingImageLabel?: string;
 };
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-[0.8125rem] font-medium text-text-muted">{label}</dt>
-      <dd className="text-[0.9375rem] text-text">{children}</dd>
-    </div>
-  );
-}
-
 /**
- * The page of one activity as a student reads it. It only displays what it is given: no request, no action. The manager's "Preview page"
- * shows it from the unsaved form (spec 007 D-095); the student detail page of the registration group is meant to use this same layout.
- * The description, with its inline images, comes from the shared read-only renderer.
+ * The page of one activity as a student reads it, from display text only: no request, no action. The manager's "Preview page" shows it
+ * from the unsaved form (spec 007 D-095). It is built from the same pieces as the student page (hero, key facts, About, Extra information,
+ * sessions and a registration card that is shown but disabled), so the preview and the real page look the same.
  */
 export function ActivityDetailLayout({ activity: a, loadImage, missingImageLabel }: Props) {
   const t = useTranslations("activities.detail");
+  const td = useTranslations("activityDetail");
+  const tCard = useTranslations("discovery.card");
+  const dates = useDateParts();
+  const start = a.startsAt ? new Date(a.startsAt) : null;
+  const validStart = start && !Number.isNaN(start.getTime()) ? start : null;
+  const first = a.sessions[0];
+  const rows: SessionRowView[] = a.sessions.map((s) => ({
+    key: s.key,
+    tile: null,
+    title: s.mode,
+    detail: [s.when, s.location, s.link && !isHttpsUrl(s.link) ? s.link : null].filter(Boolean).join(" · "),
+    link: s.link && isHttpsUrl(s.link) ? { href: s.link, label: s.link } : null,
+  }));
   return (
-    <SurfaceCard className="flex flex-col gap-6 p-6">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-2xl font-semibold text-heading break-words">{a.title}</h2>
-        <p className="text-sm font-medium text-primary">{a.category}</p>
-        <p className="text-sm text-text-muted">{a.organization}</p>
-      </header>
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <Fact label={t("semesters")}>{a.semesters}</Fact>
-        <Fact label={t("scoringSemester")}>{a.scoringSemester}</Fact>
-        <Fact label={t("registrationPeriod")}>{a.registrationPeriod}</Fact>
-        <Fact label={t("cancellationDeadline")}>{a.cancellationDeadline}</Fact>
-        <Fact label={t("capacity")}>{a.capacity}</Fact>
-      </dl>
-      <section aria-label={t("sessions")} className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">{t("sessions")}</h3>
-        {a.sessions.length === 0 ? <p className="text-sm text-text-muted">{t("noSessions")}</p> : null}
-        <ul className="flex flex-col gap-3">
-          {a.sessions.map((s) => (
-            <li key={s.key} className="flex flex-col gap-1 rounded-xl border border-divider p-3">
-              <p className="text-sm font-semibold text-heading">{s.mode}</p>
-              <ActivityMeta dateTime={s.when} location={s.location} />
-              {s.link ? (
-                isHttpsUrl(s.link) ? (
-                  <a href={s.link} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-primary underline underline-offset-2 break-all">
-                    {s.link}
-                  </a>
-                ) : (
-                  <p className="text-xs text-text-muted break-all">{s.link}</p>
-                )
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-label={t("eligibility")} className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">{t("eligibility")}</h3>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <Fact label={t("enrollmentYears")}>{a.enrollmentYears}</Fact>
-          <Fact label={t("faculties")}>{a.faculties}</Fact>
-          <Fact label={t("waitingList")}>{a.waitingList}</Fact>
-        </dl>
-      </section>
-      <section aria-label={t("description")} className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">{t("description")}</h3>
-        {isBlankDoc(a.description) ? <p className="text-sm text-text-muted">{t("noDescription")}</p> : <RichTextView doc={a.description} loadImage={loadImage} missingImageLabel={missingImageLabel} />}
-      </section>
-      <section aria-label={t("files")} className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold text-heading">{t("files")}</h3>
-        {a.files === null ? (
-          <p className="rounded-lg border border-dashed border-divider px-4 py-3 text-sm text-text-muted">{t("filesUnsaved")}</p>
-        ) : a.files.length === 0 ? (
-          <p className="text-sm text-text-muted">{t("noFiles")}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {a.files.map((f) => (
-              <li key={f.key} className="text-[0.9375rem] text-text">
-                <span className="font-medium break-all">{f.name}</span> <span className="text-sm text-text-muted">{f.detail}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </SurfaceCard>
+    <div className="@container/detail w-full min-w-0">
+      <ActivityDetailHero
+        titleAs="h2"
+        className="rounded-t-[22px]"
+        title={a.title}
+        organizerLine={a.organization}
+        category={a.category}
+        categoryLabel={a.category}
+        date={validStart ? { weekday: dates.weekday(validStart), day: dates.day(validStart), month: dates.month(validStart) } : null}
+        tbaLabel={tCard("tba")}
+      />
+      <KeyFactsStrip
+        when={{ label: td("facts.dateTime"), primary: first?.when ?? td("facts.dateTba") }}
+        where={{ label: td("facts.location"), primary: first?.location ?? first?.mode ?? td("facts.locationTba") }}
+        closes={{ label: td("preview.registrationPeriod"), primary: a.registrationPeriod }}
+      />
+      <div className="mt-5 grid items-start gap-5 @4xl/detail:mt-6 @4xl/detail:grid-cols-[minmax(0,1fr)_340px] @4xl/detail:gap-6">
+        <div className="flex min-w-0 flex-col gap-5">
+          <ActivityAbout
+            heading={t("description")}
+            doc={isBlankDoc(a.description) ? null : a.description}
+            emptyText={t("noDescription")}
+            loadImage={loadImage}
+            missingImageLabel={missingImageLabel}
+            showMoreLabel={td("about.showMore")}
+            showLessLabel={td("about.showLess")}
+          />
+          <ExtraInfoAccordion
+            title={td("extra")}
+            defaultOpen
+            facts={[
+              { label: t("semesters"), value: a.semesters },
+              { label: t("scoringSemester"), value: a.scoringSemester },
+              { label: t("registrationPeriod"), value: a.registrationPeriod },
+              { label: t("cancellationDeadline"), value: a.cancellationDeadline },
+              { label: t("capacity"), value: a.capacity },
+              { label: t("enrollmentYears"), value: a.enrollmentYears },
+              { label: t("faculties"), value: a.faculties },
+              { label: t("waitingList"), value: a.waitingList },
+            ]}
+          />
+          <SessionList heading={t("sessions")} rows={rows} emptyText={t("noSessions")} category={a.category} tbaLabel={tCard("tba")} />
+          <DetailCard>
+            <h2 className={CARD_HEADING}>{t("files")}</h2>
+            {a.files === null ? (
+              <p className="m-0 rounded-lg border border-dashed border-divider px-4 py-3 text-sm text-text-muted">{t("filesUnsaved")}</p>
+            ) : a.files.length === 0 ? (
+              <p className="m-0 text-sm text-text-muted">{t("noFiles")}</p>
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {a.files.map((f) => (
+                  <li key={f.key} className="text-[0.9375rem] text-text">
+                    <span className="font-medium break-all">{f.name}</span> <span className="text-sm text-text-muted">{f.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DetailCard>
+        </div>
+        <RegistrationCard heading={td("card.heading")}>
+          <CapacitySummary value={null} label={a.capacity} percent={null} legend={td("preview.capacity")} />
+          <PrimaryAction label={td("cta.register")} disabled />
+          <p className="m-0 text-[0.84375rem] text-text-muted">{td("preview.note")}</p>
+        </RegistrationCard>
+      </div>
+    </div>
   );
 }

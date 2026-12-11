@@ -84,6 +84,7 @@ export function toPreviewModel(v: ActivityFormValues, lookups: PreviewLookups, f
     enrollmentYears: years.length ? years.join(", ") : msg("managerActivities.preview.everyYear"),
     faculties: faculties.length ? faculties.join(", ") : msg("managerActivities.preview.everyFaculty"),
     waitingList: v.waitlistEnabled && v.sessions.length <= 1 ? msg("managerActivities.preview.waitingList") : msg("managerActivities.preview.noWaitingList"),
+    startsAt: v.sessions.map((s) => fromLocalInput(s.startsAt)).filter((iso): iso is string => Boolean(iso)).sort()[0] ?? null,
     description: v.descriptionDoc,
     files: files === null ? null : files.map((f) => ({ key: f.attachmentId, name: f.fileName, detail: `${Math.max(1, Math.round(f.sizeBytes / 1024))} KB` })),
   };

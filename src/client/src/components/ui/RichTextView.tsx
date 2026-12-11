@@ -54,12 +54,12 @@ export function RichImage({ attachmentId, alt, align, loadImage, missingImageLab
     return (
       <div className="my-3" data-image-align={place}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a blob URL of a protected file, fetched with the token (D-074) */}
-        <img src={current.url} alt={alt ?? ""} className={cn("block h-auto max-h-96 w-auto max-w-full rounded-lg border border-divider", IMAGE_ALIGN_CLASS[place])} />
+        <img src={current.url} alt={alt ?? ""} loading="lazy" decoding="async" className={cn("block h-auto max-h-96 w-auto max-w-full rounded-2xl border border-divider", IMAGE_ALIGN_CLASS[place])} />
       </div>
     );
   }
   return (
-    <div role="img" aria-label={current.status === "loading" ? t("imageLoading") : missingImageLabel} className="my-3 rounded-lg border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
+    <div role="img" aria-label={current.status === "loading" ? t("imageLoading") : missingImageLabel} className="my-3 rounded-2xl border border-dashed border-divider bg-skeleton/40 px-4 py-6 text-center text-sm text-text-muted">
       {current.status === "loading" ? t("imageLoadingText") : missingImageLabel}
     </div>
   );
@@ -81,7 +81,7 @@ function withMarks(text: string, marks: RichMark[] | undefined, key: string): Re
     else if (mark.type === "italic") out = <em key={key}>{out}</em>;
     else if (mark.type === "link" && isHttpsUrl(mark.attrs?.href)) {
       out = (
-        <a key={key} href={mark.attrs!.href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
+        <a key={key} href={mark.attrs!.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">
           {out}
         </a>
       );
@@ -125,16 +125,16 @@ function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; pre
             // the page title is the h1, so a heading of level 1 in a description is an h2, and so on down
             const content = <Inline nodes={n.content} prefix={key} />;
             const align = alignClass(n.attrs?.textAlign);
-            if (n.attrs?.level === 1) return <h2 key={key} className={cn("mt-5 text-xl font-semibold text-heading", align)}>{content}</h2>;
-            if (n.attrs?.level === 2) return <h3 key={key} className={cn("mt-4 text-lg font-semibold text-heading", align)}>{content}</h3>;
-            return <h4 key={key} className={cn("mt-3 text-base font-semibold text-heading", align)}>{content}</h4>;
+            if (n.attrs?.level === 1) return <h2 key={key} className={cn("mt-4 text-[1.625rem] leading-[1.25] font-extrabold text-heading", align)}>{content}</h2>;
+            if (n.attrs?.level === 2) return <h3 key={key} className={cn("mt-4 text-[1.3125rem] leading-[1.3] font-extrabold text-heading", align)}>{content}</h3>;
+            return <h4 key={key} className={cn("mt-3 text-[1.0625rem] leading-[1.35] font-bold text-heading", align)}>{content}</h4>;
           }
           case "horizontalRule":
             return <hr key={key} className="border-divider" />;
           case "bulletList":
-            return <ul key={key} className="list-disc space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} options={options} /></ul>;
+            return <ul key={key} className="list-disc space-y-1.5 pl-6 marker:font-bold marker:text-primary"><Blocks nodes={n.content} prefix={key} options={options} /></ul>;
           case "orderedList":
-            return <ol key={key} start={n.attrs?.start} className="list-decimal space-y-1 pl-6"><Blocks nodes={n.content} prefix={key} options={options} /></ol>;
+            return <ol key={key} start={n.attrs?.start} className="list-decimal space-y-1.5 pl-6 marker:font-bold marker:text-primary"><Blocks nodes={n.content} prefix={key} options={options} /></ol>;
           case "listItem":
             return <li key={key}><Blocks nodes={n.content} prefix={key} options={options} /></li>;
           case "image":
@@ -161,7 +161,7 @@ function Blocks({ nodes, prefix, options }: { nodes: RichNode[] | undefined; pre
 export function RichTextView({ doc, loadImage, missingImageLabel, imagesAsReference, className }: Props) {
   if (!doc || doc.content.length === 0) return null;
   return (
-    <div data-testid="rich-text" className={cn("flex flex-col gap-3 text-[0.9375rem] leading-relaxed text-text break-words", className)}>
+    <div data-testid="rich-text" className={cn("flex flex-col gap-3 text-[0.96875rem] leading-[1.7] text-text break-words [&_strong]:text-heading", className)}>
       <Blocks nodes={doc.content} prefix="n" options={{ loadImage, missingImageLabel, imagesAsReference }} />
     </div>
   );

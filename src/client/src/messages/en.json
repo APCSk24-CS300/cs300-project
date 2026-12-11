@@ -161,7 +161,8 @@
       "details": "Loading details",
       "cards": "Loading cards",
       "reports": "Loading reports",
-      "assistant": "Loading the assistant"
+      "assistant": "Loading the assistant",
+      "activity": "Loading activity"
     }
   },
   "status": {
@@ -2191,7 +2192,7 @@
     "conflict": "Schedule conflict",
     "anyway": "Register anyway",
     "dont": "Don't register",
-    "noMatch": "No activities match",
+    "noMatch": "No activities match your filters",
     "allClosed": "All matching activities have closed registration. Uncheck Hide closed registrations to see them.",
     "tryOther": "Try other filters or clear them.",
     "clearFilters": "Clear filters",
@@ -2242,7 +2243,79 @@
       "topic": "topic",
       "scoreCriterionId": "scoreCriterionId",
       "registrationStatus": "registrationStatus"
-    }
+    },
+    "card": {
+      "filtersButton": "Filters",
+      "hideClosedShort": "Hide closed",
+      "quickFilters": "Quick filters",
+      "sorted": "Sorted by soonest",
+      "featured": "Featured",
+      "details": "Details",
+      "tba": "TBA",
+      "dateTba": "Date to be announced",
+      "locationTba": "Location to be announced",
+      "otherCategory": "Other",
+      "sessions": "{count} sessions",
+      "more": "+more",
+      "follow": "Follow",
+      "following": "Following",
+      "followLabel": "Follow {title}",
+      "followingLabel": "Following {title}",
+      "chip": {
+        "all": "All activities",
+        "open": "Open now",
+        "week": "This week",
+        "following": "Following",
+        "registered": "Registered"
+      },
+      "status": {
+        "open": "Open",
+        "few": "Only {count} left",
+        "registered": "Registered",
+        "waitlisted": "Waitlisted",
+        "pending_approval": "Pending approval",
+        "full": "Full",
+        "closed": "Registration closed",
+        "past": "Completed"
+      },
+      "cta": {
+        "register": "Register",
+        "registerNow": "Register now",
+        "myRegistration": "View my registration",
+        "full": "Full",
+        "details": "View details",
+        "joinWaitlist": "Join waitlist"
+      },
+      "relative": {
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "ongoing": "Ongoing",
+        "ended": "Ended",
+        "inDays": "In {days} days"
+      },
+      "starts": {
+        "today": "Starts today",
+        "tomorrow": "Starts tomorrow",
+        "ongoing": "Ongoing",
+        "inDays": "Starts in {days} days"
+      },
+      "capacity": {
+        "completed": "Completed · {registered}/{capacity} joined",
+        "completedNoLimit": "Completed · {registered} joined",
+        "confirmed": "Your place is confirmed",
+        "waitlisted": "You are on the waitlist",
+        "pending": "Waiting for approval",
+        "noLimit": "No seat limit",
+        "full": "Full · {capacity}/{capacity}",
+        "few": "Only {left} of {capacity} places left",
+        "available": "{left, plural, one {# place available} other {# places available}}"
+      },
+      "scopeLabel": "Show",
+      "categoryLabel": "Category",
+      "moreCategories": "More ({count})",
+      "allCategories": "All categories"
+    },
+    "searchButton": "Search"
   },
   "assistant": {
     "content": {
@@ -2471,6 +2544,105 @@
       "title": "Calendar unavailable",
       "description": "The calendar could not be loaded. Please try again.",
       "retry": "Try again"
+    }
+  },
+  "activityDetail": {
+    "appBarTitle": "Activity",
+    "back": "Back to activities",
+    "editActivity": "Edit activity",
+    "status": {
+      "open": "Registration open",
+      "few": "{count, plural, one {Only # place left} other {Only # places left}}",
+      "registered": "Registered",
+      "waitlisted": "Waitlisted",
+      "waitlistedAt": "Waitlisted · #{position}",
+      "pending_approval": "Pending approval",
+      "full": "Full",
+      "closed": "Registration closed",
+      "past": "Completed",
+      "cancelled": "Cancelled",
+      "upcoming": "Opens {date}"
+    },
+    "closesIn": {
+      "today": "Closes today",
+      "tomorrow": "Closes tomorrow",
+      "inDays": "Closes in {days} days"
+    },
+    "follow": {
+      "follow": "Follow",
+      "following": "Following",
+      "closed": "Follow closed"
+    },
+    "facts": {
+      "dateTime": "Date and time",
+      "location": "Location",
+      "closes": "Registration closes",
+      "dateTba": "Date to be announced",
+      "locationTba": "Location to be announced",
+      "online": "Online",
+      "sessions": "{count} sessions",
+      "openInMaps": "Open in Maps",
+      "closed": "Closed",
+      "minutes": "{minutes} min",
+      "hours": "{hours, plural, one {# hour} other {# hours}}",
+      "hoursMinutes": "{hours} h {minutes} min"
+    },
+    "about": {
+      "heading": "About this activity",
+      "showMore": "Show full description",
+      "showLess": "Show less of the description"
+    },
+    "extra": "Extra information",
+    "sessions": {
+      "title": "Session {number} · {time}",
+      "places": "{confirmed}/{capacity} places",
+      "full": "Full",
+      "addToCalendar": "Add to calendar",
+      "addToCalendarLabel": "Add session {number} to your calendar",
+      "selectLabel": "Session {number}, {when}",
+      "choose": "Choose the sessions you will attend.",
+      "chooseMin": "Choose the sessions you will attend. Attend at least {count} for training-score credit.",
+      "chooseOne": "Choose at least one session to register."
+    },
+    "card": {
+      "heading": "Registration",
+      "available": "{count, plural, one {place available} other {places available}}",
+      "noLimit": "No seat limit",
+      "legend": "{registered} registered · {waiting} waiting",
+      "legendNoWait": "{registered} registered",
+      "capacity": "Capacity {count}",
+      "few": "Only {left} of {capacity} places left",
+      "closes": "Closes {date}, {time} · {relative}",
+      "left": "{count, plural, one {place left} other {places left}}",
+      "barLabel": "Registration actions"
+    },
+    "cta": {
+      "register": "Register now",
+      "waitlist": "Join waiting list",
+      "full": "Full",
+      "upcoming": "Registration opens {date}",
+      "closed": "Registration closed",
+      "ended": "Activity has ended",
+      "ineligible": "Not eligible",
+      "mine": "View my registration",
+      "busy": "Registering…"
+    },
+    "ineligible": {
+      "title": "You can't register for this activity",
+      "openTo": "It is open to: {faculties}.",
+      "years": "Enrollment years: {years}.",
+      "requirements": "You do not meet its participation requirements."
+    },
+    "outcome": {
+      "confirmed": "Registration confirmed.",
+      "waitlisted": "You are number {number} on the waiting list.",
+      "waitlistedNoNumber": "You joined the waiting list.",
+      "pending": "Registration sent. It is waiting for approval."
+    },
+    "preview": {
+      "note": "Preview: students register here once the activity is published.",
+      "capacity": "Capacity",
+      "registrationPeriod": "Registration period"
     }
   }
 }

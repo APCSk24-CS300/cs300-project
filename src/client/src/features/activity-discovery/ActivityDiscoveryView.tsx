@@ -1,19 +1,17 @@
 'use client';
 import { INTL_TAG, type Locale } from "@/i18n/config";
-import Link from 'next/link';
-import { useEffect,useState,type FormEvent } from 'react';
+import { usePathname,useRouter,useSearchParams } from 'next/navigation';
+import { useEffect,useId,useMemo,useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { ActionToast } from '@/components/ui/ActionToast';
 import { Alert } from '@/components/ui/Alert';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FormField } from '@/components/ui/FormField';
 import { Select } from '@/components/ui/Select';
-import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ProgressSignal } from '@/components/ui/progress/ProgressSignal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Tag } from '@/components/ui/Tag';
 import { registrationService } from '@/features/registrations/services/registration.service';
 import { toRegistrationProblem } from '@/features/registrations/mappers/registration.mapper';
 import { useLocale, useTranslations } from 'next-intl';
@@ -22,12 +20,24 @@ import { useMessage } from '@/i18n/useMessage';
 import type { ActivityRegistrationDetail, RegistrationProblem } from '@/features/registrations/types/registration';
 import { useAuth } from '@/hooks/useAuth';
 import { isApiError } from '@/libs/api-client';
-import { formatQuarterName } from '@/libs/semester';
+import { useMediaQuery } from '@/features/calendar/hooks';
 import { listActivities,setActivityFollow } from './service';
+import { ActivityCard } from './components/ActivityCard';
+import { ActivityRow } from './components/ActivityRow';
+import { ActiveFiltersSummary } from './components/ActiveFiltersSummary';
+import { ActivityToolbar } from './components/ActivityToolbar';
+import { CategoryChips } from './components/CategoryChips';
+import { ScopeTabs,scopeTabId } from './components/ScopeTabs';
+import { FeaturedActivityCard } from './components/FeaturedActivityCard';
+import type { CardProps } from './components/parts';
+import { compareActivities,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
+import { categoriesOf,hasActiveFilters,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
 import type { DiscoveryFilters,DiscoverySummary } from './types';
 const format=(value:string|null,locale:Locale)=>value ? new Intl.DateTimeFormat(INTL_TAG[locale],{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : msg("discovery.toBeAnnounced");
 const input='h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text';
 const filtersEmpty:DiscoveryFilters={};
+const QUICK=['open','week','following','registered'] as const;
+const GRID='grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(18.75rem,100%),1fr))]';
 const properCase=(value:string)=>value.toLocaleLowerCase().replace(/(^|\s)\p{L}/gu,letter=>letter.toLocaleUpperCase());
 const BADGES=['confirmed','waitlisted','pending_approval','cancelled','rejected','open','upcoming','full','closed','ongoing','completed'] as const;
 const OUTCOMES=['confirmed','waitlisted','pending_approval','cancelled','rejected'] as const;
@@ -39,66 +49,84 @@ export function ActivityDiscoveryView(){
  const locale=useLocale();
  const tm=useMessage();
  const {user}=useAuth(); const isStudent=user?.role==='student'; const root=isStudent?'/student/activities':'/manager/activity-discovery';
- const [draft,setDraft]=useState<DiscoveryFilters>({}); const [active,setActive]=useState<DiscoveryFilters>({});
+ const router=useRouter(); const pathname=usePathname(); const params=useSearchParams();
+ // The address carries view, quick filter, category and search, so a view can be shared and survives a reload.
+ const [initial]=useState(()=>{const status=params.get('status')??'';const quick:Scope=known(QUICK,status)?status:'';const filters:DiscoveryFilters={...(params.get('q')?{q:params.get('q')!}:{}),...(quick==='open'?{registrationStatus:'open' as const}:{})};return{quick,filters,category:params.get('category')??'',view:params.get('view')==='list'?'list' as const:'grid' as const};});
+ const [draft,setDraft]=useState<DiscoveryFilters>(initial.filters); const [active,setActive]=useState<DiscoveryFilters>(initial.filters);
  const [items,setItems]=useState<DiscoverySummary[]>([]); const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
  const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({}); const [message,setMessage]=useState(''); const [revision,setRevision]=useState(0);
  const [pending,setPending]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail}|null>(null); const [busyId,setBusyId]=useState<string|null>(null);
  const [sessionIds,setSessionIds]=useState<string[]>([]);
  const [conflict,setConflict]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail;sessionIds:string[];problem:RegistrationProblem}|null>(null);
  const [criteria,setCriteria]=useState<{value:string;label:string}[]>([]);
- const [view,setView]=useState<'grid'|'list'>('grid');
+ const [view,setView]=useState<'grid'|'list'>(initial.view);
+ const [quick,setQuick]=useState<Scope>(initial.quick); const [category,setCategory]=useState(initial.category);
+ const [categories,setCategories]=useState<string[]>([]); const [featuredId,setFeaturedId]=useState<string|null>(null); const [filtersOpen,setFiltersOpen]=useState(false);
+ const wide=useMediaQuery('(min-width: 640px)',true); const [now]=useState(()=>new Date());
  const [hideClosed,setHideClosed]=useState(false);
  const [page,setPage]=useState(1); const [hasMore,setHasMore]=useState(false); const [loadingMore,setLoadingMore]=useState(false);
+ const remember=(rows:DiscoverySummary[])=>setCategories(current=>categoriesOf(current,rows));
+ const idBase=useId(); const panelId=`${idBase}-results`;
+ useEffect(()=>{const next=new URLSearchParams();if(view==='list')next.set('view','list');if(quick)next.set('status',quick);if(category)next.set('category',category);if(active.q)next.set('q',active.q);const text=next.toString();if(text!==params.toString())router.replace(text?`${pathname}?${text}`:pathname,{scroll:false});},[view,quick,category,active.q,params,pathname,router]);
  useEffect(()=>{const controller=new AbortController();
-   void listActivities(active,controller.signal).then(data=>{if(controller.signal.aborted)return;setItems(data.items);setPage(1);setHasMore(data.hasMore);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));setFieldErrors({});setStatus('ready');}).catch(error=>{if(controller.signal.aborted)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadFailed"));}});
+   void listActivities(active,controller.signal).then(data=>{if(controller.signal.aborted)return;setItems(data.items);setFeaturedId(selectFeaturedActivity(data.items.map(toActivityCardModel),now)?.id??null);setPage(1);setHasMore(data.hasMore);remember(data.items);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));setFieldErrors({});setStatus('ready');}).catch(error=>{if(controller.signal.aborted)return;if(isApiError(error)&&error.status===400){setFieldErrors(error.fieldErrors);setStatus('ready');}else{setStatus('error');setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadFailed"));}});
    return()=>controller.abort();
- },[active,revision]);
- async function loadMore(){setLoadingMore(true);try{const data=await listActivities(active,undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
+ },[active,revision,now]);
+ async function loadMore(){setLoadingMore(true);try{const data=await listActivities(active,undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);remember(data.items);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
  const change=(key:keyof DiscoveryFilters,value:string)=>setDraft(current=>({...current,[key]:value||undefined}));
- const submit=(event:FormEvent)=>{event.preventDefault();setStatus('loading');setActive({...draft});};
- const reset=()=>{setDraft({});setActive({...filtersEmpty});setFieldErrors({});setStatus('loading');setRevision(n=>n+1);};
+ const apply=(next:DiscoveryFilters)=>{setStatus('loading');setActive(next);setRevision(n=>n+1);};
+ const submit=()=>{if(quick==='open'&&draft.registrationStatus!=='open')setQuick('');if(!wide)setFiltersOpen(false);apply({...draft});};
+ const reset=()=>{setDraft({});setQuick('');setCategory('');setFieldErrors({});apply({...filtersEmpty});};
+ /** "Clear filters": back to All activities, every category, closed ones shown, no search or advanced filter. */
+ const clearAll=()=>{setHideClosed(false);reset();};
+ // "Open now" is a server filter; the other chips narrow the pages already loaded.
+ function chooseQuick(next:Scope){setQuick(next);if(next==='open'||quick==='open'){const registrationStatus=next==='open'?'open' as const:undefined;setDraft(current=>({...current,registrationStatus}));apply({...active,registrationStatus});}}
  async function follow(item:DiscoverySummary){try{await setActivityFollow(item.id,!item.isFollowed);setItems(current=>current.map(row=>row.id===item.id?{...row,isFollowed:!row.isFollowed}:row));setMessage(item.isFollowed?msg("discovery.unfollowed"):msg("discovery.followed"));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):isApiError(error)&&error.status===409?msg("discovery.cannotFollow"):msg("discovery.followFailed"));}}
  async function openRegister(item:DiscoverySummary){setConflict(null);setBusyId(item.id);try{const detail=await registrationService.getActivity(item.id);setSessionIds([]);setPending({item,detail});}catch(error){setMessage(isApiError(error)?error.message:msg("discovery.optionsFailed"));}finally{setBusyId(null);}}
  async function submitRegistration(target:{item:DiscoverySummary;detail:ActivityRegistrationDetail;sessionIds:string[]},acknowledgeConflicts=false){
   const {item,detail,sessionIds:selectedSessionIds}=target;
   setPending(null);setConflict(null);setBusyId(item.id);setMessage('');
-  try{const result=await registrationService.register(item.id,{sessionIds:detail.hasSelectableSessions?selectedSessionIds:undefined,joinWaitlist:item.registrationState==='full',acknowledgeConflicts});setItems(current=>current.map(row=>row.id===item.id?{...row,myRegistration:{id:result.registration.id,status:result.registration.status,queuePosition:result.registration.queuePosition}}:row));const outcome=result.registration.status;setMessage(msg('discovery.result',{status:known(OUTCOMES,outcome)?msg(`discovery.outcome.${outcome}`):String(outcome).replaceAll('_',' '),title:item.title}));}
+  try{const result=await registrationService.register(item.id,{sessionIds:detail.hasSelectableSessions?selectedSessionIds:undefined,joinWaitlist:item.registrationState==='full',acknowledgeConflicts});setItems(current=>current.map(row=>row.id===item.id?{...row,confirmedCount:row.confirmedCount+(result.registration.status==='confirmed'?1:0),myRegistration:{id:result.registration.id,status:result.registration.status,queuePosition:result.registration.queuePosition}}:row));const outcome=result.registration.status;setMessage(msg('discovery.result',{status:known(OUTCOMES,outcome)?msg(`discovery.outcome.${outcome}`):String(outcome).replaceAll('_',' '),title:item.title}));}
   catch(error){const problem=toRegistrationProblem(error);if(problem.code==='SCHEDULE_CONFLICT'&&!acknowledgeConflicts)setConflict({...target,problem});else setMessage(problem.message||msg("discovery.registerFailed"));}
   finally{setBusyId(null);}
  }
  function register(){if(pending)void submitRegistration({...pending,sessionIds:[...sessionIds]});}
- const visibleItems=hideClosed?items.filter(item=>item.registrationState!=='closed'):items;
- return <div className="space-y-7">
- <form onSubmit={submit} className="flex flex-col gap-4 rounded-card border border-divider bg-surface p-5 shadow-xs sm:p-6" aria-label={t('filters')}>
- <div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-0 flex-1"><FormField label={t('search')} hideRequirementBadge><input className={input} value={draft.q??''} onChange={e=>change('q',e.target.value)} /></FormField></div><div className="flex flex-wrap gap-2"><Button type="submit" size="sm" variant="activity">{t('apply')}</Button><Button type="button" size="sm" variant="activity" onClick={reset}>{t('clear')}</Button></div></div>
- <details className="border-t border-divider pt-2"><summary className="cursor-pointer text-sm font-semibold text-primary">{t('more')}</summary><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+ const {visible,featured,rest}=useMemo(()=>{
+  // Scope AND category AND "hide closed" (lib/filters); the server filters are already applied to the rows.
+  const visible=items.filter(item=>matchesView(item,{scope:quick,category,hideClosed},now)).map(toActivityCardModel).sort(compareActivities(now));
+  const browsing=!quick&&!category&&!hideClosed&&!Object.values(active).some(Boolean);
+  // Chosen once from the first page, so "Load more" or registering never swaps the card at the top.
+  const featured=wide&&browsing?visible.find(model=>model.id===featuredId)??null:null;
+  return{visible,featured,rest:featured?visible.filter(model=>model.id!==featured.id):visible};
+ },[items,hideClosed,quick,category,active,wide,now,featuredId]);
+ const cardProps=(model:ActivityCardModel):CardProps=>{const item=items.find(row=>row.id===model.id)!;return{model,now,href:`${root}/${encodeURIComponent(model.id)}`,isStudent,busy:busyId===model.id,onRegister:()=>void openRegister(item),onFollow:()=>void follow(item)};};
+ const fields=<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
  <FormField label={t('facultyId')} hideRequirementBadge error={fieldErrors.facultyId}><input className={input} value={draft.facultyId??''} onChange={e=>change('facultyId',e.target.value)} /></FormField>
  <FormField label={t('sessionDate')} hideRequirementBadge error={fieldErrors.date}><input type="date" className={input} value={draft.date??''} onChange={e=>change('date',e.target.value)} /></FormField>
  <FormField label={t('location')} hideRequirementBadge><input className={input} value={draft.location??''} onChange={e=>change('location',e.target.value)} /></FormField>
  <FormField label={t('topic')} hideRequirementBadge><Select value={draft.topic??''} onChange={e=>change('topic',e.target.value)} placeholder={t('allTopics')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} /></FormField>
  <FormField label={t('criterion')} hideRequirementBadge error={fieldErrors.scoreCriterionId}><Select value={draft.scoreCriterionId??''} onChange={e=>change('scoreCriterionId',e.target.value)} placeholder={t('allCriteria')} options={criteria} /></FormField>
+ {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:value}))} /></FormField>}
  <FormField label={t('registrationStatus')} hideRequirementBadge><Select value={draft.registrationStatus??''} onChange={e=>change('registrationStatus',e.target.value)} placeholder={t('allStatuses')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} /></FormField>
- </div></details>
- </form>
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-  <label className="inline-flex cursor-pointer items-center gap-3 text-sm font-medium leading-6 text-heading"><input type="checkbox" className="size-4 accent-primary" checked={hideClosed} onChange={event=>setHideClosed(event.target.checked)} />{t('hideClosed')}</label>
-  <div role="group" aria-label={t('view')} className="flex items-center gap-2"><Button size="sm" variant={view==='grid'?'activitySelected':'activity'} aria-pressed={view==='grid'} onClick={()=>setView('grid')}>{t('grid')}</Button><Button size="sm" variant={view==='list'?'activitySelected':'activity'} aria-pressed={view==='list'} onClick={()=>setView('list')}>{t('list')}</Button></div>
+ </div>;
+ return <div className="space-y-5">
+ <ActivityToolbar query={draft.q??''} onQueryChange={value=>change('q',value)} onSubmit={submit} onClear={reset} fields={fields} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen} phone={!wide} view={view} onViewChange={setView} hideClosed={hideClosed} onHideClosedChange={setHideClosed} />
+ <div className="space-y-3">
+  <ScopeTabs idBase={idBase} scopes={scopesFor(isStudent)} value={quick} onChange={chooseQuick} counts={status==='ready'?scopeCounts(items,{scope:quick,category,hideClosed},now,!hasMore):null} panelId={panelId} />
+  <CategoryChips categories={categories} value={category} onChange={setCategory} phone={!wide} onMore={()=>setFiltersOpen(true)} />
  </div>
  {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${value}`).join(" · ")})}</p>}
- <p aria-live="polite" role="status" className="text-sm text-text-muted">{tm(message)||t(hasMore?'countMore':'count',{count:String(visibleItems.length)})}</p>
+ <ActiveFiltersSummary count={visible.length} hasMore={hasMore} scope={quick} category={category} canClear={hasActiveFilters({scope:quick,category,hideClosed},active)} onClear={clearAll} />
+ <ActionToast message={status==='error'?'':tm(message)} onDismiss={()=>setMessage('')} />
+ <div id={panelId} role="tabpanel" aria-labelledby={scopeTabId(idBase,quick)} className="space-y-5">
  {conflict&&<Alert variant="warning" title={t('conflict')}><p>{tm(conflict.problem.message)}</p>{conflict.problem.details.length>0&&<ul className="mt-2 list-disc pl-5">{conflict.problem.details.map((detail,index)=><li key={`${index}-${detail}`}>{detail}</li>)}</ul>}<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="activity" isLoading={busyId===conflict.item.id} onClick={()=>void submitRegistration(conflict,true)}>{t('anyway')}</Button><Button size="sm" variant="activity" onClick={()=>setConflict(null)}>{t('dont')}</Button></div></Alert>}
- {status==='loading'&&<div aria-busy="true" className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-64 rounded-card" />)}</div>}
+ {status==='loading'&&<div aria-busy="true" className={GRID}><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-96 rounded-[20px] max-sm:h-36" />)}</div>}
  {status==='error'&&<ErrorState title={t('loadFailed').replace(/\.$/,'')} description={message} onRetry={()=>{setStatus('loading');setRevision(n=>n+1);}} />}
- {status==='ready'&&visibleItems.length===0&&<EmptyState title={t('noMatch')} description={hideClosed&&items.length>0?t('allClosed'):t('tryOther')} action={<Button variant="activity" onClick={()=>{setHideClosed(false);reset();}}>{t('clearFilters')}</Button>} />}
- {status==='ready'&&visibleItems.length>0&&<ul aria-label={t('activities')} data-view={view} className={view==='grid'?"stagger grid gap-5 md:grid-cols-2 xl:grid-cols-3":"stagger flex flex-col gap-5"}>{visibleItems.map(item=><li key={item.id}><SurfaceCard className={`lift flex h-full min-w-0 flex-col gap-5 p-5 sm:p-6 ${view==='list'?'lg:flex-row lg:items-start lg:justify-between lg:gap-10':''}`}>
- <div className="min-w-0 flex-1 space-y-4">
- <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="min-w-0 break-words text-lg font-bold leading-snug tracking-tight text-heading"><Link href={`${root}/${encodeURIComponent(item.id)}`} className="hover:text-primary focus-visible:outline-2">{item.title}</Link></h2><div className="flex shrink-0 items-center gap-1"><Badge withDot tone={item.myRegistration ? item.myRegistration.status==='confirmed'?'success':item.myRegistration.status==='waitlisted'?'warning':'info' : item.registrationState==='open'?'success':item.registrationState==='full'?'warning':item.registrationState==='upcoming'?'info':'neutral'}>{tm(badgeText(item.myRegistration?.status??item.registrationState))}</Badge></div></div>
- <p className="text-sm leading-6 text-text-muted">{item.organization} · {formatQuarterName(item.semester.name)}</p>
- <dl className={`grid gap-x-5 gap-y-3 text-sm ${view==='list'?'sm:grid-cols-3':''}`}><div><dt className="text-xs font-medium text-text-muted">{t('schedule')}</dt><dd className="mt-1 font-semibold leading-6 text-heading">{tm(format(item.startsAt,locale))}</dd></div><div><dt className="text-xs font-medium text-text-muted">{t('location')}</dt><dd className="mt-1 font-semibold leading-6 text-heading">{item.location??t('toBeAnnounced')}</dd></div><div><dt className="text-xs font-medium text-text-muted">{t('places')}</dt><dd className="mt-1 font-semibold leading-6 text-heading">{item.capacity===null?t('unlimited'):t('placesValue',{confirmed:String(item.confirmedCount),capacity:String(item.capacity),available:String(item.availableSeats)})}</dd></div></dl>
- </div>
- <div className={`mt-auto min-w-0 space-y-4 ${view==='list'?'lg:mt-0 lg:w-64 lg:shrink-0':''}`}><div className={view==='list'?"grid gap-2":"grid gap-2 sm:grid-cols-2"}>{isStudent&&<><Button size="sm" variant={item.myRegistration?'activitySelected':'activity'} className="w-full" onClick={()=>void openRegister(item)} isLoading={busyId===item.id} disabled={Boolean(item.myRegistration)||!['open','full'].includes(item.registrationState)}>{item.myRegistration?item.myRegistration.status==='waitlisted'?t('waitlisted'):item.myRegistration.status==='pending_approval'?t('pendingApproval'):t('registered'):item.registrationState==='full'?t('joinWaitlist'):t('register')}</Button><Button size="sm" className="w-full" variant={item.isFollowed?'activitySelected':'activity'} aria-pressed={Boolean(item.isFollowed)} onClick={()=>void follow(item)} disabled={item.registrationState==='closed'&&!item.isFollowed}>{item.isFollowed?t('following'):t('follow')}</Button></>}</div><Link href={`${root}/${encodeURIComponent(item.id)}`} className="inline-block text-sm font-semibold leading-6 text-primary underline underline-offset-2">{t('viewMore')}<span className="sr-only"> {t('about',{title:item.title})}</span></Link><div className="flex flex-wrap gap-2 border-t border-divider pt-3"><Tag>{properCase(item.category)}</Tag>{item.activityStatus!=='published'&&<Tag>{tm(badgeText(item.activityStatus))}</Tag>}{item.score&&<Tag>{properCase(item.score.criterion)}</Tag>}</div></div>
- </SurfaceCard></li>)}</ul>}
+ {status==='ready'&&visible.length===0&&<EmptyState title={t('noMatch')} description={hideClosed&&items.length>0?t('allClosed'):t('tryOther')} action={<Button variant="activity" onClick={clearAll}>{t('clearFilters')}</Button>} />}
+ {status==='ready'&&featured&&<FeaturedActivityCard key={featured.id} {...cardProps(featured)} />}
+ {status==='ready'&&rest.length>0&&<ul aria-label={t('activities')} data-view={wide?view:'compact'} className={wide&&view==='grid'?`stagger ${GRID}`:"stagger flex flex-col gap-4"}>{rest.map(model=><li key={model.id} className="min-w-0">{!wide?<ActivityRow variant="compact" {...cardProps(model)} />:view==='list'?<ActivityRow variant="list" {...cardProps(model)} />:<ActivityCard {...cardProps(model)} />}</li>)}</ul>}
  {status==='ready'&&hasMore&&<div className="flex justify-center"><Button variant="activity" onClick={()=>void loadMore()} isLoading={loadingMore} disabled={loadingMore}>{t('loadMore')}</Button></div>}
+ </div>
  <ConfirmDialog open={pending!==null} title={pending?.item.registrationState==='full'?t('joinQuestion'):t('confirmTitle')} confirmLabel={pending?.item.registrationState==='full'?t('join'):t('register')} confirmDisabled={Boolean(pending?.detail.hasSelectableSessions&&sessionIds.length===0)} cancelLabel={t('keep')} confirmVariant="activity" cancelVariant="activity" onConfirm={()=>void register()} onCancel={()=>setPending(null)}><div className="space-y-3"><p>{pending?.item.title}</p>{pending?.detail.hasSelectableSessions&&<fieldset className="space-y-2"><legend className="font-semibold">{t('chooseSessions')}</legend>{pending.detail.sessions.map(session=><label key={session.id} className="flex gap-2 text-sm"><input type="checkbox" checked={sessionIds.includes(session.id)} disabled={session.isFull} onChange={()=>setSessionIds(current=>current.includes(session.id)?current.filter(id=>id!==session.id):[...current,session.id])} />{tm(format(session.startsAt.toISOString(),locale))} · {session.location}</label>)}</fieldset>}</div></ConfirmDialog>
  </div>;
 }

@@ -105,9 +105,9 @@ function openActivities(limit: number) {
     .filter((a) => Date.parse(a.registrationOpensAt) <= now && Date.parse(a.registrationClosesAt) > now)
     .map((a) => {
       const taken = rdb.registrations.filter((r) => r.activityId === a.id && (r.status === "confirmed" || r.status === "pending_approval")).length;
-      return { a, seatsLeft: Math.max(0, a.capacity - taken) };
+      return { a, seatsLeft: a.capacity === null ? null : Math.max(0, a.capacity - taken) };
     })
-    .filter((x) => x.seatsLeft > 0)
+    .filter((x) => x.seatsLeft === null || x.seatsLeft > 0)
     .slice(0, limit);
   return open;
 }

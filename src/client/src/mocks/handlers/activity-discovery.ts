@@ -3,7 +3,9 @@ import { readRegistrationDb } from '@/mocks/db/registration-store';
 import { apiUrl } from '@/mocks/utils/shape';
 import { hubFail,hubOk } from '@/mocks/utils/service-response';
 import { withAuth } from '@/mocks/handlers/guards';
+import { activityShowcase } from '@/mocks/data/activity-card-showcase';
 const follows=new Set<string>();
+const showcaseOn=()=>{try{return globalThis.localStorage?.getItem('myhcmus.activityShowcase')==='1';}catch{return false;}};
 const capacityOverrides=new Map<string,number|null>();
 const previouslyPublished=new Set<string>();
 export function resetActivityDiscoveryFollows(){follows.clear();capacityOverrides.clear();previouslyPublished.clear();}
@@ -21,12 +23,14 @@ export const activityDiscoveryHandlers=[
   const facultyId=query.get('facultyId');if(facultyId&&(!/^[A-Za-z0-9_-]{1,80}$/.test(facultyId)||!db.faculties.some(f=>f.id===facultyId)))return hubFail(400,'Invalid activity search',[{field:'facultyId',code:'INVALID_ID',message:'Choose a valid identifier'}]);
   const scoreCriterionId=query.get('scoreCriterionId');if(scoreCriterionId&&(!/^\d{1,18}$/.test(scoreCriterionId)||scoreCriterionId!=='99'))return hubFail(400,'Invalid activity search',[{field:'scoreCriterionId',code:'INVALID_ID',message:'Choose a valid identifier'}]);
   const date=query.get('date');if(date&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date))))return hubFail(400,'Invalid activity search',[{field:'date',code:'INVALID_DATE',message:'Use YYYY-MM-DD'}]);
+  if(showcaseOn())return hubOk({items:activityShowcase(new Date()).map(row=>user.role==='student'?row:{...row,myRegistration:null,isFollowed:null}),filters:{},pagination:{page:1,limit:12,hasMore:false}});
   const now=Date.now();const rdb=readRegistrationDb();
   const items=rdb.activities.filter(a=>['published','ongoing','completed'].includes(a.status)).map(a=>{
    const confirmed=rdb.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length;
    const capacity=capacityOverrides.has(a.id)?capacityOverrides.get(a.id)!:a.capacity;
+   const mine=rdb.registrations.find(r=>r.activityId===a.id&&r.userId===user.id&&['confirmed','waitlisted','pending_approval'].includes(r.status));
    const first=a.sessions[0];const state=Date.parse(a.registrationOpensAt)>now?'upcoming':Date.parse(a.registrationClosesAt)<=now?'closed':capacity!==null&&confirmed>=capacity?'full':'open';
-   return {id:a.id,title:a.title,category:a.category,organization:a.organization,startsAt:first?.startsAt??null,endsAt:a.sessions.at(-1)?.endsAt??null,location:first?.location??null,activityStatus:a.status,sessionCount:a.sessions.length,capacity,confirmedCount:confirmed,availableSeats:capacity===null?null:Math.max(0,capacity-confirmed),waitlistEnabled:a.waitlistEnabled,waitlistCount:rdb.registrations.filter(r=>r.activityId===a.id&&r.status==='waitlisted').length,registrationOpensAt:a.registrationOpensAt,registrationClosesAt:a.registrationClosesAt,registrationState:state,myRegistration:null,isFollowed:user.role==='student'?isMockFollowed(user.id,a.id):null,semester:{id:1,name:'Current semester'},semesters:[{id:1,name:'Current semester'}],topic:a.id==='ACT-M01'?'a' as const:'neither' as const,score:a.id==='ACT-M01'?{basePoints:5,criterionId:'99',criterion:'Community Service'}:null};
+   return {id:a.id,title:a.title,category:a.category,organization:a.organization,startsAt:first?.startsAt??null,endsAt:a.sessions.at(-1)?.endsAt??null,location:first?.location??null,activityStatus:a.status,sessionCount:a.sessions.length,capacity,confirmedCount:confirmed,availableSeats:capacity===null?null:Math.max(0,capacity-confirmed),waitlistEnabled:a.waitlistEnabled,waitlistCount:rdb.registrations.filter(r=>r.activityId===a.id&&r.status==='waitlisted').length,registrationOpensAt:a.registrationOpensAt,registrationClosesAt:a.registrationClosesAt,registrationState:state,myRegistration:mine?{id:mine.id,status:mine.status,queuePosition:null}:null,isFollowed:user.role==='student'?isMockFollowed(user.id,a.id):null,semester:{id:1,name:'Current semester'},semesters:[{id:1,name:'Current semester'}],topic:a.id==='ACT-M01'?'a' as const:'neither' as const,score:a.id==='ACT-M01'?{basePoints:5,criterionId:'99',criterion:'Community Service'}:null};
   }).filter(a=>(!query.get('q')||plain(`${a.title} ${a.organization}`).includes(plain(query.get('q')!)))&&(!query.get('location')||plain(a.location??'').includes(plain(query.get('location')!)))&&(!query.get('topic')||a.topic===query.get('topic'))&&(!date||a.startsAt?.slice(0,10)===date)&&(!query.get('registrationStatus')||a.registrationState===query.get('registrationStatus'))&&(!query.get('facultyId')||rdb.activities.find(x=>x.id===a.id)?.eligibleFacultyIds.length===0||rdb.activities.find(x=>x.id===a.id)?.eligibleFacultyIds.includes(query.get('facultyId')!))&&(!query.get('scoreCriterionId')||a.score?.criterionId===query.get('scoreCriterionId')));
   const page=Number(query.get('page')??1),limit=Number(query.get('limit')??12);
   return hubOk({items:items.slice((page-1)*limit,page*limit),filters:Object.fromEntries([...query.entries()].filter(([key])=>key!=='page'&&key!=='limit')),pagination:{page,limit,hasMore:items.length>page*limit}});
@@ -37,7 +41,7 @@ export const activityDiscoveryHandlers=[
    id:a.id,title:a.title,category:a.category,organization:a.organization,
    startsAt:a.sessions[0]?.startsAt??null,endsAt:a.sessions.at(-1)?.endsAt??null,location:a.sessions[0]?.location??null,sessionCount:a.sessions.length,
    capacity:a.capacity,confirmedCount:db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length,
-   availableSeats:Math.max(0,a.capacity-db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length),waitlistEnabled:a.waitlistEnabled,
+   availableSeats:a.capacity===null?null:Math.max(0,a.capacity-db.registrations.filter(r=>r.activityId===a.id&&r.status==='confirmed').length),waitlistEnabled:a.waitlistEnabled,
    waitlistCount:db.registrations.filter(r=>r.activityId===a.id&&r.status==='waitlisted').length,
    registrationOpensAt:a.registrationOpensAt,registrationClosesAt:a.registrationClosesAt,registrationState:Date.parse(a.registrationClosesAt)<=Date.now()?'closed':'open',
    myRegistration:null,isFollowed:true,semester:{id:1,name:'Current semester'},semesters:[{id:1,name:'Current semester'}],topic:'neither',score:null

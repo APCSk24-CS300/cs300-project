@@ -7,6 +7,8 @@
  * Manager: `user-002` is assigned to every activity except ACT-M04.
  */
 
+import type { RichDoc } from "@/libs/rich-document";
+
 export type MockActivityStatus = "draft" | "published" | "ongoing" | "completed" | "cancelled";
 export type MockRegistrationStatus = "confirmed" | "waitlisted" | "cancelled" | "pending_approval" | "rejected";
 
@@ -22,11 +24,16 @@ export interface MockActivity {
   id: string;
   title: string;
   description: string;
+  /** The description as written in the editor; without it the text is shown as paragraphs. */
+  descriptionDoc?: RichDoc | null;
   eligibilityNotes: string | null;
   category: string;
   organization: string;
   status: MockActivityStatus;
-  capacity: number;
+  /** A cancelled activity stays readable to students only if it was published first. */
+  wasPublished?: boolean;
+  /** null: no seat limit (UC-18 A12). */
+  capacity: number | null;
   registrationOpensAt: string;
   registrationClosesAt: string;
   waitlistEnabled: boolean;
@@ -86,6 +93,37 @@ function dayAt(base: number, days: number, hourUtc: number): string {
   return new Date(d.getTime() + days * DAY).toISOString();
 }
 
+/** An inline image of the seeded rich description; the registration mock serves it. */
+export const MOCK_DESCRIPTION_IMAGE_ID = "9001";
+
+/** A description using every part the editor can write: headings, lists, links, colours, alignment and an image (spec 007 D-046). */
+const GREEN_CAMPUS_DOC: RichDoc = {
+  type: "doc",
+  content: [
+    { type: "paragraph", content: [{ type: "text", text: "Help keep the Linh Trung campus clean. " }, { type: "text", text: "Gloves, bags and water are provided.", marks: [{ type: "bold" }] }] },
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "What we will do" }] },
+    {
+      type: "orderedList",
+      content: [
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Meet at Gate A and pick up a kit." }] }] },
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Clean the paths around the lake " }, { type: "text", text: "in small teams", marks: [{ type: "italic" }] }, { type: "text", text: "." }] }] },
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Sort what we collect for recycling." }] }] },
+      ],
+    },
+    { type: "image", attrs: { attachmentId: MOCK_DESCRIPTION_IMAGE_ID, alt: "Volunteers sorting recycling at Gate A" } },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Bring with you" }] },
+    {
+      type: "bulletList",
+      content: [
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Your student card." }] }] },
+        { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "A hat and comfortable shoes." }] }] },
+      ],
+    },
+    { type: "paragraph", content: [{ type: "text", text: "Arrive 15 minutes early to sign in.", marks: [{ type: "textColor", attrs: { color: "red" } }] }] },
+    { type: "paragraph", attrs: { textAlign: "center" }, content: [{ type: "text", text: "More on the " }, { type: "text", text: "university website", marks: [{ type: "link", attrs: { href: "https://www.hcmus.edu.vn" } }] }, { type: "text", text: "." }] },
+  ],
+};
+
 function activity(partial: Partial<MockActivity> & Pick<MockActivity, "id" | "title" | "sessions">, base: number): MockActivity {
   return {
     description: "",
@@ -118,6 +156,7 @@ export function createRegistrationSeed(now: number = Date.now()): MockRegistrati
     activity({
       id: "ACT-M01", title: "Green Campus Cleanup", capacity: 40,
       description: "Help keep the Linh Trung campus clean. Gloves, bags and water are provided.",
+      descriptionDoc: GREEN_CAMPUS_DOC,
       sessions: [{ id: "101", startsAt: dayAt(now, 10, 1), endsAt: dayAt(now, 10, 4), location: "Linh Trung campus, Room A12 (meet at Gate A)", capacity: null }],
     }, now),
     activity({
@@ -176,6 +215,36 @@ export function createRegistrationSeed(now: number = Date.now()): MockRegistrati
       description: "Campus life through your lens.",
       sessions: [{ id: "1001", startsAt: dayAt(now, -25, 1), endsAt: dayAt(now, -25, 4), location: "Nguyen Van Cu campus, Room C15 (Gallery Hall)", capacity: null }],
     }, now),
+    activity({
+      id: "ACT-M11", title: "Peer Mentoring Circle", category: "Leadership and Personal Development",
+      organization: "Student Affairs Office", capacity: 25,
+      description: "Small-group mentoring with senior students. The organizers review each request.",
+      sessions: [{ id: "1201", startsAt: dayAt(now, 16, 1), endsAt: dayAt(now, 16, 3), location: "Nguyen Van Cu campus, Room I24", capacity: null }],
+    }, now),
+    activity({
+      id: "ACT-M12", title: "Open Library Night", capacity: null,
+      organization: "Central Library",
+      description: "Late opening of the library with study tables, quiet rooms and board games. Come and go as you like.",
+      sessions: [{ id: "1301", startsAt: dayAt(now, 22, 11), endsAt: dayAt(now, 22, 14), location: "Linh Trung campus, Central Library", capacity: null }],
+    }, now),
+    activity({
+      id: "ACT-M13", title: "Startup Talk Series", category: "Career",
+      organization: "Faculty of Information Technology",
+      description: "Founders share what they learned. The schedule will be announced soon.",
+      sessions: [],
+    }, now),
+    activity({
+      id: "ACT-M14", title: "Lunar New Year Fair", status: "cancelled", wasPublished: true,
+      organization: "HCMUS Youth Union",
+      description: "Food stalls and traditional games before the Tết holiday. This year's fair has been cancelled.",
+      sessions: [{ id: "1401", startsAt: dayAt(now, 27, 1), endsAt: dayAt(now, 27, 9), location: "Linh Trung campus, Main Square", capacity: null }],
+    }, now),
+    activity({
+      id: "ACT-M15", title: "Debate Skills Workshop", category: "Leadership and Personal Development", capacity: 6,
+      organization: "Academic Skills Club",
+      description: "Learn to build an argument and answer under time pressure.",
+      sessions: [{ id: "1501", startsAt: dayAt(now, 24, 2), endsAt: dayAt(now, 24, 4), location: "Nguyen Van Cu campus, Room E05", capacity: null }],
+    }, now),
     activity({ id: "act-001", title: "HỘI THẢO ĐỊNH HƯỚNG KIẾN THỨC VÀ KỸ NĂNG THIẾT KẾ VI MẠCH NĂM 2026", category: "Technology and Innovation", organization: "Faculty of Information Technology", description: "Explore integrated circuit design, the skills needed to enter the field, and student project opportunities.", sessions: [{ id: "1101", startsAt: dayAt(now, 10, 1), endsAt: dayAt(now, 10, 4), location: "Nguyen Van Cu campus, Room B32", capacity: null }] }, now),
     activity({ id: "act-002", title: "CAMPUS VOLUNTEER DAY 2026", organization: "Student Volunteer Network", description: "Join fellow students for a day of campus service and community projects.", sessions: [{ id: "1102", startsAt: dayAt(now, 11, 1), endsAt: dayAt(now, 11, 5), location: "Linh Trung campus, Room A12", capacity: null }] }, now),
     activity({ id: "act-003", title: "THÔNG BÁO CUỘC THI SÁNG TẠO VIDEO NGẮN VỀ HCMUS NĂM 2026", category: "Arts and Creativity", organization: "Photography Club", description: "Create a short video that shares your view of HCMUS student life.", sessions: [{ id: "1103", startsAt: dayAt(now, 12, 1), endsAt: dayAt(now, 12, 4), location: "Online", capacity: null }] }, now),
@@ -214,6 +283,8 @@ export function createRegistrationSeed(now: number = Date.now()): MockRegistrati
   add("ACT-M09", "user-001", "confirmed", 6);
   add("ACT-M09", "stu-105", "cancelled", 6);
   add("ACT-M10", "user-001", "cancelled", 35);
+  add("ACT-M11", "user-001", "pending_approval", 1);
+  for (const s of FILLER_STUDENTS) add("ACT-M15", s.id, "confirmed", 2);
 
   return {
     version: 1,

@@ -380,3 +380,42 @@ test('manager can remove a waiting entry, not after the activity ended', async (
 	assert.equal(store.audit[0]!.action, 'registration.waitlist_remove');
 	assert.equal((await service.cancelByManager('manager', old.id, 'late')).kind, 'cancellation_closed');
 });
+
+// ---------- 007-activity-discovery shared detail & eligibility extensions ----------
+
+test('canonical eligibleYears array controls detail eligibility and registration alongside faculty rules', async () => {
+	const { service } = setup([
+		fakeActivity({ id: 'YEARS', eligibleYears: [2024, 2025] }),
+		fakeActivity({ id: 'ALL_YEARS', eligibleYears: [] }),
+	]);
+	assert.equal((await service.getActivity('YEARS', 'student'))?.eligible, true);
+	assert.equal((await service.getActivity('YEARS', 'student2'))?.eligible, false);
+	assert.deepEqual(await service.register('student2', 'YEARS', {}), { kind: 'not_eligible' });
+	assert.equal((await service.getActivity('ALL_YEARS', 'student2'))?.eligible, true);
+	assert.equal((await service.register('student2', 'ALL_YEARS', {})).kind, 'ok');
+});
+
+test('unlimited activity capacity (null) keeps availableSeats null and remains open regardless of confirmed count', async () => {
+	const { store, service } = setup([fakeActivity({ id: 'UNLIMITED', capacity: null })]);
+	store.seed({ activityId: 'UNLIMITED', userId: 'student2', status: 'confirmed' });
+	store.seed({ activityId: 'UNLIMITED', userId: 'student3', status: 'confirmed' });
+
+	const detail = await service.getActivity('UNLIMITED', 'student');
+	assert.equal(detail?.capacity, null);
+	assert.equal(detail?.availableSeats, null);
+	assert.equal(detail?.registrationState, 'open');
+	assert.equal((await service.register('student', 'UNLIMITED', {})).kind, 'ok');
+});
+
+test('cancelled activity with wasPublished true stays readable in getActivity while blocking registration', async () => {
+	const { service } = setup([
+		fakeActivity({ id: 'PUB-CANCEL', status: 'cancelled', wasPublished: true }),
+		fakeActivity({ id: 'DRAFT-CANCEL', status: 'cancelled', wasPublished: false }),
+	]);
+
+	const pubCancelled = await service.getActivity('PUB-CANCEL', 'student');
+	assert.equal(pubCancelled?.activityStatus, 'cancelled');
+	assert.equal(pubCancelled?.registrationState, 'closed');
+	assert.deepEqual(await service.register('student', 'PUB-CANCEL', {}), { kind: 'not_found' });
+	assert.equal(await service.getActivity('DRAFT-CANCEL', 'student'), null);
+});

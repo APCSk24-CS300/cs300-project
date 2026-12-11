@@ -25,7 +25,7 @@ export function ParticipationReviewView({ activityId, locale }: { activityId: st
   const [page, setPage] = useState(1);
   const [confirmation, setConfirmation] = useState<{ revision: string; count: number }>();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [errorCode, setError] = useState<string | null>(null);
   const [receiptId, setReceiptId] = useState("");
   const [receiptOpen, setReceiptOpen] = useState(false);
   const submitting = useRef(false);
@@ -36,11 +36,13 @@ export function ParticipationReviewView({ activityId, locale }: { activityId: st
     return typeof label === "string" ? label : undefined;
   };
 
+  const error = errorCode === null ? "" : errorCode === "FORBIDDEN" ? common.FORBIDDEN : blockerMessage(errorCode) ?? messages.failed;
+
   async function confirm() {
     if (!mockMode || !confirmation || submitting.current) return;
     submitting.current = true;
     setPending(true);
-    setError("");
+    setError(null);
     try {
       const receipt = await verifyMockParticipation(activityId, confirmation.revision);
       setReceiptId(receipt.verificationId);
@@ -50,11 +52,11 @@ export function ParticipationReviewView({ activityId, locale }: { activityId: st
     } catch (failure) {
       const code = isApiError(failure) ? failure.code : "";
       if (["PRECONDITION_FAILED", "STALE_PREVIEW", "SCORING_CONFIGURATION_REQUIRED"].includes(code)) {
-        setError(code === "SCORING_CONFIGURATION_REQUIRED" ? messages.SCORING_CONFIGURATION_REQUIRED : messages.refresh);
+        setError(code === "SCORING_CONFIGURATION_REQUIRED" ? code : "refresh");
         setConfirmation(undefined);
         review.retry();
       } else {
-        setError(blockerMessage(code) ?? (code === "FORBIDDEN" ? common.FORBIDDEN : messages.failed));
+        setError(code === "FORBIDDEN" ? code : blockerMessage(code) ? code : "failed");
       }
     } finally {
       submitting.current = false;
@@ -92,14 +94,14 @@ export function ParticipationReviewView({ activityId, locale }: { activityId: st
           ]} />
         <ParticipationPager page={page} totalPages={data.candidates.pagination.totalPages} onChange={setPage} locale={locale} />
         {mockMode && data.counts.outstanding > 0 && data.blockers.length === 0 &&
-          <Button onClick={() => { setError(""); setConfirmation({ revision: data.revision, count: data.counts.outstanding }); }}>
+          <Button onClick={() => { setError(null); setConfirmation({ revision: data.revision, count: data.counts.outstanding }); }}>
             {data.counts.verified ? messages.supplemental : messages.verify}
           </Button>}
       </>}
       {mockMode && <>
         <ConfirmDialog open={Boolean(confirmation)} title={messages.confirmTitle} cancelLabel={messages.cancel}
           confirmLabel={pending ? messages.submitting : messages.confirm} confirmDisabled={pending}
-          onCancel={() => { if (!submitting.current) { setConfirmation(undefined); setError(""); } }} onConfirm={() => void confirm()}>
+          onCancel={() => { if (!submitting.current) { setConfirmation(undefined); setError(null); } }} onConfirm={() => void confirm()}>
           {confirmation && <p>{messages.confirmAll(confirmation.count)}</p>}
           {error && confirmation && <Alert variant="error">{error}</Alert>}
         </ConfirmDialog>

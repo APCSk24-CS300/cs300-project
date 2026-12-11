@@ -3008,6 +3008,15 @@
     "language": "Language",
     "invalidSubject": "Check the activity title. University activities require a score appeal."
   },
+  "requestStatus": {
+    "pending_assignment": "Pending assignment",
+    "pending_review": "Pending review",
+    "under_review": "Under review",
+    "additional_information_required": "Additional information required",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrawn"
+  },
   "trainingScores": {
     "title": "My Training Scores",
     "semester": "Semester",

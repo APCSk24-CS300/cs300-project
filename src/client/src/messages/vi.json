@@ -3008,6 +3008,15 @@
     "language": "Ngôn ngữ",
     "invalidSubject": "Kiểm tra tên hoạt động. Hoạt động của trường cần gửi khiếu nại điểm."
   },
+  "requestStatus": {
+    "pending_assignment": "Chờ phân công",
+    "pending_review": "Chờ xem xét",
+    "under_review": "Đang xem xét",
+    "additional_information_required": "Cần bổ sung thông tin",
+    "approved": "Đã chấp thuận",
+    "rejected": "Đã từ chối",
+    "withdrawn": "Đã rút"
+  },
   "trainingScores": {
     "title": "Điểm rèn luyện của tôi",
     "semester": "Học kỳ",

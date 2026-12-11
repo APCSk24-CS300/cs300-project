@@ -8,5 +8,5 @@ export function ParticipationPager({ page, totalPages, onChange, locale, disable
   if (totalPages <= 1) return null;
   const labels = attendanceMessages[locale];
   return <Pagination page={page} totalPages={totalPages} onPageChange={onChange} disabled={disabled}
-    labels={{ navigation: locale === "vi" ? "Phân trang" : "Pagination", previous: labels.previous, next: labels.next, position: `${page} / ${totalPages}` }} />;
+    labels={{ navigation: labels.pagination, previous: labels.previous, next: labels.next, position: `${page} / ${totalPages}` }} />;
 }

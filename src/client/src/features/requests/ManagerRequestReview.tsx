@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "next-intl";
+import { parseLocale } from "@/i18n/config";
+
 import Link from "next/link";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -16,21 +19,20 @@ import { workflowCopy } from "./workflow-copy";
 import { useRequestCommand } from "./useRequestCommand";
 
 const queuePath = "/manager/appeals";
-const localLink = (path:string,locale:RequestsLocale) => `${path}?lang=${locale}`;
 
-export function ManagerRequestQueue({language}:{language?:string}) {
-  const [locale,setLocale] = useState<RequestsLocale>(language==="en"?"en":"vi");
+export function ManagerRequestQueue() {
+  const locale = parseLocale(useLocale());
   const [pages,setPages] = useState<(string|undefined)[]>([undefined]);
   const cursor = pages[pages.length-1];
   const queue = useAsyncResource(() => requestsApi.queue(cursor),[cursor]);
   const m = requestMessages[locale],d = workflowCopy[locale];
-  return <RequestLayout title={d.queue} locale={locale} onLanguage={setLocale}>
-    <Button href={localLink(queuePath+"/windows",locale)} variant="outline">{d.windows}</Button>
+  return <RequestLayout title={d.queue} locale={locale}>
+    <Button href={queuePath+"/windows"} variant="outline">{d.windows}</Button>
     <RequestResourceNotice resource={queue} locale={locale} />
     {queue.data?.items.length===0 && <EmptyState title={m.empty} />}
     {!!queue.data?.items.length && <ul className="divide-y divide-divider rounded-card border border-divider bg-surface">
       {queue.data.items.map(item=><li key={item.requestId} className="flex flex-wrap justify-between gap-3 p-4">
-        <div><Link className="font-semibold text-primary underline" href={localLink(`${queuePath}/${item.requestId}`,locale)}>
+        <div><Link className="font-semibold text-primary underline" href={`${queuePath}/${item.requestId}`}>
           {item.subjectLabel}</Link><p className="text-sm text-text-muted">{item.student.label} · {item.requestId}</p></div>
         <p className="text-sm">{requestStatus[locale][item.status]}</p>
       </li>)}
@@ -40,8 +42,8 @@ export function ManagerRequestQueue({language}:{language?:string}) {
   </RequestLayout>;
 }
 
-export function ManagerRequestReview({requestId,language}:{requestId:string;language?:string}) {
-  const [locale,setLocale]=useState<RequestsLocale>(language==="en"?"en":"vi");
+export function ManagerRequestReview({requestId}:{requestId:string}) {
+  const locale = parseLocale(useLocale());
   const read=useAsyncResource(()=>requestsApi.reviewVersion(requestId),[requestId]);
   const command=useRequestCommand<RequestSchemas["OpenResult"]>();
   const [opened,setOpened]=useState<RequestSchemas["OpenedDetail"]>();
@@ -64,8 +66,8 @@ export function ManagerRequestReview({requestId,language}:{requestId:string;lang
     }
   }
 
-  return <RequestLayout title={d.open} locale={locale} onLanguage={setLocale}>
-    <Button href={localLink(queuePath,locale)} variant="outline">{d.queue}</Button>
+  return <RequestLayout title={d.open} locale={locale}>
+    <Button href={queuePath} variant="outline">{d.queue}</Button>
     {!opened && <>
       <RequestResourceNotice resource={read} locale={locale} />
       {refresh && <Alert variant="warning">{m.contextChanged}</Alert>}
@@ -123,7 +125,7 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
     {!!context.data?.potentialMatches.length && <section aria-label={m.matches} className="space-y-2">
       <h2 className="font-semibold">{m.matches}</h2>
       {context.data.potentialMatches.map(item=><Link className="block text-primary underline" key={item.requestId}
-        href={localLink(`${queuePath}/${item.requestId}`,locale)}>{item.subjectLabel ?? item.requestId}</Link>)}
+        href={`${queuePath}/${item.requestId}`}>{item.subjectLabel ?? item.requestId}</Link>)}
     </section>}
     <section className="space-y-2 rounded-card border border-divider p-4">
       <h2 className="font-semibold">{d.reviewNotes}</h2>

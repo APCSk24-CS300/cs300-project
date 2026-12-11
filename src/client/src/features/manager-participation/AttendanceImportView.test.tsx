@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const activity = "UC21-B2-OUTREACH";
 const session = "810";
 const verified = "UC21-B3-VERIFIED";
-const navigation = readAttendanceQuery({ lang: "en" });
+const navigation = readAttendanceQuery({}, "en");
 const en = attendanceB2.en;
 const viCopy = attendanceB2.vi;
 const root = "http://localhost:8080/api/v1/manager/attendance-result";

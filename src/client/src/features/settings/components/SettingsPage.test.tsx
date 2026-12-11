@@ -4,10 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { getToken } from "@/libs/token-store";
+import { LOCALE_COOKIE } from "@/i18n/config";
+import { refreshTestLocale } from "../../../../tests/intl";
 import { STORAGE_KEY } from "../preferences";
 import { resetPreferences } from "../store";
 import { setSystemTheme } from "../test-utils";
 import { SettingsPage } from "./SettingsPage";
+import { PreferencesSync } from "./PreferencesSync";
 
 const ACCOUNTS = ["student1@example.invalid", "manager1@example.invalid", "admin@example.invalid"];
 
@@ -18,6 +21,7 @@ function setup(email = ACCOUNTS[0]) {
 
 const group = (name: RegExp) => screen.getByRole("group", { name });
 const radio = (groupName: RegExp, name: RegExp) => within(group(groupName)).getByRole("radio", { name });
+const themeSelect = () => screen.getByRole("combobox", { name: "Theme" });
 const motionSwitch = () => screen.getByRole("switch", { name: "Reduce motion" });
 const stored = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
 
@@ -34,17 +38,17 @@ describe("SettingsPage: access and theme (US1)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Appearance" })).toBeInTheDocument();
-    expect(radio(/^theme/i, /^system/i)).toBeChecked();
+    expect(themeSelect()).toHaveValue("system");
     expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
   it("applies a theme at once and announces it without moving focus (FR-005, FR-011)", async () => {
     setup();
-    const dark = radio(/^theme/i, /^dark/i);
-    await userEvent.click(dark);
-    expect(dark).toBeChecked();
-    expect(dark).toHaveFocus();
+    const select = themeSelect();
+    await userEvent.selectOptions(select, "dark");
+    expect(select).toHaveValue("dark");
+    expect(select).toHaveFocus();
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(stored().theme).toBe("dark");
     expect(screen.getByText("Theme set to Dark.").closest('[role="status"]')).not.toBeNull();
@@ -52,7 +56,7 @@ describe("SettingsPage: access and theme (US1)", () => {
 
   it.each(["Blossom", "Mint"])("applies the pastel theme %s at once", async (name) => {
     setup();
-    await userEvent.click(radio(/^theme/i, new RegExp(`^${name}`, "i")));
+    await userEvent.selectOptions(themeSelect(), name.toLowerCase());
     expect(document.documentElement.dataset.theme).toBe(name.toLowerCase());
     expect(stored().theme).toBe(name.toLowerCase());
   });
@@ -60,23 +64,62 @@ describe("SettingsPage: access and theme (US1)", () => {
   it("removes the confirmation after a moment", () => {
     vi.useFakeTimers();
     setup();
-    fireEvent.click(radio(/^theme/i, /^dark/i));
+    fireEvent.change(themeSelect(), { target: { value: "dark" } });
     expect(screen.getByText("Theme set to Dark.")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(4000));
     expect(screen.queryByText("Theme set to Dark.")).not.toBeInTheDocument();
   });
 
-  it("shows the stored choice, not the default (screen state: loading)", () => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: "light" }));
+  it.each(["light", "dark", "blossom", "mint"])("shows the stored %s choice, not the default", (theme) => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme }));
     setup();
-    expect(radio(/^theme/i, /^light/i)).toBeChecked();
+    expect(themeSelect()).toHaveValue(theme);
   });
 
-  it("follows the operating system while System is chosen (FR-005)", () => {
-    const system = setSystemTheme("light");
+  it("offers all five themes in a single accessible dropdown", () => {
     setup();
-    act(() => system.change("dark"));
+    expect(within(themeSelect()).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Light", "Dark", "Blossom", "Mint", "System",
+    ]);
+    expect(screen.queryByRole("group", { name: /^theme/i })).not.toBeInTheDocument();
+  });
+
+  it("localizes the theme selector without changing the selected theme", async () => {
+    setup();
+    await userEvent.selectOptions(themeSelect(), "mint");
+    act(() => { document.cookie = `${LOCALE_COOKIE}=vi; Path=/`; refreshTestLocale(); });
+    const select = screen.getByRole("combobox", { name: "Chủ đề màu" });
+    expect(select).toHaveValue("mint");
+    expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Sáng", "Tối", "Hoa anh đào", "Bạc hà", "Theo hệ thống",
+    ]);
+    expect(select).toHaveAccessibleDescription("Xanh lá dịu nhẹ.");
+    expect(stored().theme).toBe("mint");
+  });
+
+  it("defaults to System and follows device changes only while System is selected (FR-005, FR-012)", async () => {
+    const system = setSystemTheme("dark");
+    signInAs(ACCOUNTS[0]);
+
+    renderWithProviders(
+      <>
+        <PreferencesSync />
+        <SettingsPage />
+      </>,
+      { route: "/settings" },
+    );
+    expect(themeSelect()).toHaveValue("system");
+    expect(themeSelect()).toHaveAccessibleDescription("Follows your device.");
     expect(document.documentElement.dataset.theme).toBe("dark");
+    act(() => system.change("light"));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await userEvent.selectOptions(themeSelect(), "light");
+    act(() => system.change("dark"));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await userEvent.selectOptions(themeSelect(), "system");
+    expect(themeSelect()).toHaveValue("system");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(stored().theme).toBe("system");
   });
 
   it("explains that choices will not be remembered when storage refuses them (FR-016)", async () => {
@@ -84,8 +127,8 @@ describe("SettingsPage: access and theme (US1)", () => {
       throw new DOMException("full", "QuotaExceededError");
     });
     setup();
-    await userEvent.click(radio(/^theme/i, /^dark/i));
-    expect(radio(/^theme/i, /^dark/i)).toBeChecked();
+    await userEvent.selectOptions(themeSelect(), "dark");
+    expect(themeSelect()).toHaveValue("dark");
     expect(screen.getByText(/will not be remembered/i)).toBeInTheDocument();
   });
 });
@@ -185,7 +228,7 @@ describe("SettingsPage: security and restore (US4)", () => {
   it("restores nothing when cancelled and everything when confirmed (FR-020)", async () => {
     const token = signInAs(ACCOUNTS[0]);
     renderWithProviders(<SettingsPage />, { route: "/settings" });
-    await userEvent.click(radio(/^theme/i, /^dark/i));
+    await userEvent.selectOptions(themeSelect(), "dark");
     await userEvent.click(radio(/^first day of week/i, /^sunday/i));
 
     await userEvent.click(screen.getByRole("button", { name: "Restore defaults" }));
@@ -195,7 +238,7 @@ describe("SettingsPage: security and restore (US4)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Restore defaults" }));
     await userEvent.click(screen.getByRole("button", { name: "Restore" }));
     expect(stored()).toBeNull();
-    expect(radio(/^theme/i, /^system/i)).toBeChecked();
+    expect(themeSelect()).toHaveValue("system");
     expect(radio(/^first day of week/i, /^monday/i)).toBeChecked();
     expect(screen.getByText("Default settings restored.")).toBeInTheDocument();
     expect(getToken()).toBe(token);

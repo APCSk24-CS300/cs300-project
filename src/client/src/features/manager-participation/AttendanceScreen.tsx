@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useChangeLocale } from "@/i18n/useChangeLocale";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -8,18 +8,17 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { isApiError } from "@/libs/api-client";
 import type { Resource } from "@/hooks/useAsyncResource";
 import { participationInstant, type ParticipationLocale } from "../participation-shared/locale";
-import { attendanceHref, type AttendanceNavigation } from "./attendance-navigation";
+import type { AttendanceNavigation } from "./attendance-navigation";
 import { AttendanceSnapshotChanged, type AttendanceSummary } from "./attendance-api";
 import { attendanceB2, type AttendanceCopy } from "./attendance-b2-messages";
 
 export const attendanceLink = "font-medium text-primary underline underline-offset-4 focus-visible:outline-2";
-export function AttendanceLanguage({ navigation, activityId, sessionId }: {
-  navigation: AttendanceNavigation; activityId?: string; sessionId?: string;
-}) {
+export function AttendanceLanguage({ navigation }: { navigation: AttendanceNavigation }) {
+  const change = useChangeLocale();
   const locale = navigation.locale === "vi" ? "en" : "vi";
-  return <Link className={attendanceLink} href={attendanceHref({ ...navigation, locale }, activityId, sessionId)} lang={locale}>
+  return <button type="button" className={attendanceLink} onClick={() => change(locale)} lang={locale}>
     {locale === "en" ? "English" : "Tiếng Việt"}
-  </Link>;
+  </button>;
 }
 
 export function isAttendanceStale(error: unknown) {
@@ -27,18 +26,22 @@ export function isAttendanceStale(error: unknown) {
     (error.status === 412 || error.status === 428 || ["STALE_PREVIEW", "IMPORT_EXPIRED", "ALREADY_CONFIRMED"].includes(error.code)));
 }
 
+export function attendanceErrorKey(error: unknown): "stale" | "failure" | "signIn" | "forbidden" | "missingRecord" | "staleHeader" | "expiredDraft" | "registrationEvidence" | "validation" {
+  if (error instanceof AttendanceSnapshotChanged) return "stale";
+  if (!isApiError(error)) return "failure";
+  if (error.status === 401) return "signIn";
+  if (error.status === 403) return "forbidden";
+  if (error.status === 404) return "missingRecord";
+  if (error.status === 428 || error.status === 412) return "staleHeader";
+  if (error.code === "IMPORT_EXPIRED") return "expiredDraft";
+  if (isAttendanceStale(error)) return "stale";
+  if (error.code === "ATTENDANCE_EVIDENCE_UNAVAILABLE") return "registrationEvidence";
+  if (error.status === 400 || error.status === 422 || error.status === 409) return "validation";
+  return "failure";
+}
+
 export function attendanceError(error: unknown, m: AttendanceCopy) {
-  if (error instanceof AttendanceSnapshotChanged) return m.stale;
-  if (!isApiError(error)) return m.failure;
-  if (error.status === 401) return m.signIn;
-  if (error.status === 403) return m.forbidden;
-  if (error.status === 404) return m.missingRecord;
-  if (error.status === 428 || error.status === 412) return m.staleHeader;
-  if (error.code === "IMPORT_EXPIRED") return m.expiredDraft;
-  if (isAttendanceStale(error)) return m.stale;
-  if (error.code === "ATTENDANCE_EVIDENCE_UNAVAILABLE") return m.registrationEvidence;
-  if (error.status === 400 || error.status === 422 || error.status === 409) return m.validation;
-  return m.failure;
+  return m[attendanceErrorKey(error)];
 }
 
 export function AttendanceResource({ resource, copy, children }: {

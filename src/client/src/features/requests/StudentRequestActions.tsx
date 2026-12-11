@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FormField } from "@/components/ui/FormField";
 import { ApiError, isApiError } from "@/libs/api-client";
 import { requestsApi, type RequestDetail, type RequestReceipt } from "./requests-api";
-import { requestMessages, type RequestsLocale } from "./messages";
+import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
 import { workflowCopy } from "./workflow-copy";
 import { useRequestCommand } from "./useRequestCommand";
 
@@ -104,6 +104,5 @@ export function StudentRequestActions({detail,locale,reload}:{detail:RequestDeta
 }
 
 function requestStatusLabel(outcome: "approved"|"rejected",locale: RequestsLocale) {
-  return outcome==="approved" ? (locale==="vi" ? "Đã chấp thuận" : "Approved") :
-    (locale==="vi" ? "Đã từ chối" : "Rejected");
+  return requestStatus[locale][outcome];
 }

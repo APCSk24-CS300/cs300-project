@@ -139,7 +139,13 @@ export default function LoginForm({ redirectTo }: LoginFormProps) {
         </Alert>
       ) : null}
 
-      <Button type="submit" size="lg" isLoading={isSubmitting} className="h-12 w-full rounded-xl">
+      <Button
+        type="submit"
+        size="lg"
+        isLoading={isSubmitting}
+        showLoadingSpinner={false}
+        className="h-12 w-full rounded-xl"
+      >
         {isSubmitting ? t("pending") : t("submit")}
       </Button>
     </form>

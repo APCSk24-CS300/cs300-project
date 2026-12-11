@@ -104,9 +104,9 @@ export function AttendanceActivityView({ activityId, navigation }: { activityId:
   const detail = resource.data;
   return <main lang={locale} className="space-y-6 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3"><Link className={attendanceLink} href={attendanceHref(navigation)}>{m.queueBack}</Link>
-      <AttendanceLanguage navigation={navigation} activityId={activityId} /></div>
+      <AttendanceLanguage navigation={navigation} /></div>
     <h1 className="text-2xl font-semibold text-heading">{detail?.activity.title ?? m.title}</h1>
-    {confirmation?.activityId === activityId && <Alert variant="success">{locale === "vi" ? "Đã xác nhận phiên bản" : "Confirmed version"} {confirmation.version}</Alert>}
+    {confirmation?.activityId === activityId && <Alert variant="success">{m.confirmedVersion} {confirmation.version}</Alert>}
     <AttendanceResource resource={resource} copy={m}>
       {detail && <>
         <SurfaceCard className="space-y-4 p-5">

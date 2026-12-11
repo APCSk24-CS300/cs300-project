@@ -1,4 +1,7 @@
 import { tEnglish } from "../../../../tests/english";
+import { act } from "@testing-library/react";
+import { refreshTestLocale } from "../../../../tests/intl";
+import viMessages from "@/messages/vi.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "@/features/dashboard";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
@@ -22,6 +25,17 @@ const user = (role: RoleCode) => ({
 });
 
 describe("RoleDashboard (UC-32, FR-025)", () => {
+  it("localizes the overview and student summary on a global language change", async () => {
+    vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+    render(<RoleDashboard user={user("student")} />);
+    expect(await screen.findByText("Registered activities this semester")).toBeInTheDocument();
+    act(() => { document.cookie = "locale=vi; Path=/"; refreshTestLocale(); });
+    expect(screen.getByRole("heading", { name: viMessages.dashboard.home.overview })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: viMessages.dashboard.sections.student.upcoming.title })).toBeInTheDocument();
+    expect(screen.getByText(viMessages.dashboard.semester.registered)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: viMessages.dashboard.actions.calendar })).toHaveAttribute("href", "/student/calendar");
+    expect(screen.queryByText("Registered activities this semester")).not.toBeInTheDocument();
+  });
   it.each(ROLE_CODES)("shows greeting, account details, shortcuts and a role overview for %s", async (role) => {
     if (role === "student") vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
     const { container } = render(<RoleDashboard user={user(role)} />);

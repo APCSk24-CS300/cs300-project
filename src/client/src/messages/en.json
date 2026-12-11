@@ -2235,13 +2235,13 @@
       "rejected": "rejected"
     },
     "filterKey": {
-      "q": "q",
-      "facultyId": "facultyId",
-      "date": "date",
-      "location": "location",
-      "topic": "topic",
-      "scoreCriterionId": "scoreCriterionId",
-      "registrationStatus": "registrationStatus"
+      "q": "Keyword",
+      "facultyId": "Faculty ID",
+      "date": "Session date",
+      "location": "Location",
+      "topic": "Topic",
+      "scoreCriterionId": "Score criterion",
+      "registrationStatus": "Registration status"
     }
   },
   "assistant": {

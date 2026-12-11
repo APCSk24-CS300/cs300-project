@@ -2235,13 +2235,13 @@
       "rejected": "bị từ chối"
     },
     "filterKey": {
-      "q": "từ khóa",
-      "facultyId": "mã khoa",
-      "date": "ngày",
-      "location": "địa điểm",
-      "topic": "chủ đề",
-      "scoreCriterionId": "tiêu chí",
-      "registrationStatus": "trạng thái đăng ký"
+      "q": "Từ khóa",
+      "facultyId": "Mã khoa",
+      "date": "Ngày tổ chức",
+      "location": "Địa điểm",
+      "topic": "Chủ đề",
+      "scoreCriterionId": "Tiêu chí",
+      "registrationStatus": "Trạng thái đăng ký"
     }
   },
   "assistant": {

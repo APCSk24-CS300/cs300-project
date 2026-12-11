@@ -3100,5 +3100,18 @@
       "AWARD_INTEGRATION_UNAVAILABLE": "Cần tích hợp hệ thống cấp điểm chung của hoạt động để xác nhận.",
       "DATA_INTEGRITY_VIOLATION": "Một số dữ liệu điểm danh đã lưu không nhất quán. Hãy kiểm tra lại danh sách điểm danh."
     }
+  },
+  "participationConfirmation": {
+    "confirm": "Xác nhận tham gia",
+    "reconfirm": "Xác nhận lại kết quả tham gia",
+    "publish": "Công bố kết quả chính thức",
+    "publishing": "Đang công bố…",
+    "version": "Phiên bản chính thức",
+    "retry": "Gửi lại yêu cầu xác nhận",
+    "uncertain": "Chưa xác định được kết quả xác nhận. Hãy gửi lại cùng yêu cầu để nhận kết quả.",
+    "stale": "Dữ liệu đã thay đổi. Hãy xem lại đề xuất mới trước khi xác nhận.",
+    "failed": "Không thể xác nhận danh sách tham gia. Hãy kiểm tra lại các điều kiện.",
+    "pending": "Xác nhận toàn bộ đề xuất của hoạt động này.",
+    "late": "Đã quá hạn xác minh lần đầu."
   }
 }

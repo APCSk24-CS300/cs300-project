@@ -3100,5 +3100,18 @@
       "AWARD_INTEGRATION_UNAVAILABLE": "Confirmation requires the shared activity award integration.",
       "DATA_INTEGRITY_VIOLATION": "Some saved attendance evidence is inconsistent. Review the attendance lists."
     }
+  },
+  "participationConfirmation": {
+    "confirm": "Confirm participation",
+    "reconfirm": "Reconfirm participation",
+    "publish": "Publish official result",
+    "publishing": "Publishing…",
+    "version": "Official version",
+    "retry": "Retry the same confirmation",
+    "uncertain": "The confirmation outcome is uncertain. Retry the same request to recover the result.",
+    "stale": "The reviewed evidence changed. Review the refreshed proposal before confirming again.",
+    "failed": "The participation list could not be confirmed. Review the latest prerequisites.",
+    "pending": "Confirm this complete activity proposal.",
+    "late": "The initial verification deadline has passed."
   }
 }

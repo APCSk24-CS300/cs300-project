@@ -3073,5 +3073,32 @@
       "missing_prerequisite": "Thiếu điều kiện bắt buộc.",
       "unequal_occurrence_limit": "Cần kiểm tra số lần được tính điểm."
     }
+  },
+  "participationProposal": {
+    "available": "Đề xuất tham gia chưa xác nhận",
+    "unavailable": "Chưa có đề xuất tham gia",
+    "noCandidates": "Không có sinh viên đăng ký để đánh giá",
+    "noPage": "Không có kết quả trên trang này",
+    "eligible": "Đủ điều kiện",
+    "notEligible": "Không đủ điều kiện",
+    "outcome": "Điều kiện tham gia đề xuất",
+    "previousOnly": "Đã xác nhận trước đây",
+    "counted": "Số buổi có mặt hợp lệ",
+    "change": "Thay đổi danh sách",
+    "scoringMode": {
+      "required_numeric_base": "Sinh viên đủ điều kiện được cấp điểm cơ bản đã phê duyệt.",
+      "participation_only": "Xác nhận này ghi nhận tham gia và không cấp điểm cơ bản.",
+      "outcome_deferred": "Xác nhận này ghi nhận tham gia. Điểm phụ thuộc vào kết quả được phê duyệt sau."
+    },
+    "blockers": {
+      "COMPLETION_UNAVAILABLE": "Chưa xác minh được thời điểm hoàn thành thực tế.",
+      "NO_CONFIGURED_SESSIONS": "Cần thiết lập ít nhất một buổi cho hoạt động để tạo đề xuất.",
+      "REGISTRATION_EVIDENCE_UNAVAILABLE": "Mỗi đăng ký đã xác nhận phải có thông tin sinh viên và liên kết buổi hợp lệ.",
+      "INCOMPLETE_ATTENDANCE": "Hãy lưu danh sách điểm danh cho tất cả các buổi đã thiết lập.",
+      "INVALID_THRESHOLD": "Ngưỡng điểm danh phải là số nguyên từ một đến tổng số buổi đã thiết lập.",
+      "SCORING_CONFIGURATION_REQUIRED": "Cần chính sách tính điểm đã phê duyệt cho học kỳ tính điểm của hoạt động để xác nhận.",
+      "AWARD_INTEGRATION_UNAVAILABLE": "Cần tích hợp hệ thống cấp điểm chung của hoạt động để xác nhận.",
+      "DATA_INTEGRITY_VIOLATION": "Một số dữ liệu điểm danh đã lưu không nhất quán. Hãy kiểm tra lại danh sách điểm danh."
+    }
   }
 }

@@ -3073,5 +3073,32 @@
       "missing_prerequisite": "A required prerequisite is missing.",
       "unequal_occurrence_limit": "The occurrence limit needs review."
     }
+  },
+  "participationProposal": {
+    "available": "Unconfirmed participation proposal",
+    "unavailable": "Participation proposal unavailable",
+    "noCandidates": "No registered students to evaluate",
+    "noPage": "No results on this page",
+    "eligible": "Eligible",
+    "notEligible": "Not eligible",
+    "outcome": "Proposed eligibility",
+    "previousOnly": "Previously confirmed",
+    "counted": "Qualifying sessions attended",
+    "change": "Membership change",
+    "scoringMode": {
+      "required_numeric_base": "Eligible participation earns the approved base award.",
+      "participation_only": "This confirmation records participation without awarding base points.",
+      "outcome_deferred": "This confirmation records participation. Scoring depends on a later approved outcome."
+    },
+    "blockers": {
+      "COMPLETION_UNAVAILABLE": "The actual completion time could not be verified.",
+      "NO_CONFIGURED_SESSIONS": "Configure at least one activity session before generating a proposal.",
+      "REGISTRATION_EVIDENCE_UNAVAILABLE": "Valid registration and session links are required for every confirmed registration.",
+      "INCOMPLETE_ATTENDANCE": "Save an attendance list for every configured session.",
+      "INVALID_THRESHOLD": "The attendance threshold must be a whole number from one through the number of configured sessions.",
+      "SCORING_CONFIGURATION_REQUIRED": "Confirmation requires the activity’s approved historical scoring policy.",
+      "AWARD_INTEGRATION_UNAVAILABLE": "Confirmation requires the shared activity award integration.",
+      "DATA_INTEGRITY_VIOLATION": "Some saved attendance evidence is inconsistent. Review the attendance lists."
+    }
   }
 }

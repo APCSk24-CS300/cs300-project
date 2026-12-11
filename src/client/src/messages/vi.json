@@ -2554,5 +2554,84 @@
       "recognition": "Công nhận đã được phê duyệt",
       "non_activity": "Điểm ngoài hoạt động"
     }
+  },
+  "trainingScorePolicy": {
+    "categories": "Chi tiết theo nhóm điểm",
+    "category": "Nhóm điểm",
+    "raw": "Điểm gốc",
+    "effective": "Điểm hiệu lực",
+    "explanation": "Giải thích",
+    "section": "Mục",
+    "rule": "Quy tắc",
+    "allSections": "Tất cả các mục",
+    "allRules": "Tất cả quy tắc",
+    "rules": "Chi tiết quy tắc",
+    "contributions": "Khoản điểm",
+    "noContributions": "Không có khoản điểm phù hợp",
+    "source": "Nguồn",
+    "assessment": "Đánh giá",
+    "classification": "Xếp loại",
+    "excess": "Điểm vượt trần học kỳ",
+    "adjustment": "Đã tính điều chỉnh được duyệt:",
+    "occurrenceMaximum": "Số lần tính tối đa",
+    "ruleMaximum": "Điểm quy tắc tối đa",
+    "categoryNames": {
+      "0": "Ý thức học tập",
+      "1": "Chấp hành quy định",
+      "2": "Hoạt động xã hội và văn hóa",
+      "3": "Quan hệ cộng đồng",
+      "4": "Công tác lớp và đoàn thể",
+      "5": "Thành tích bổ sung"
+    },
+    "states": {
+      "available": "Có kết quả",
+      "no_records": "Chưa có hồ sơ điểm rèn luyện",
+      "incomplete": "Đánh giá chưa đầy đủ.",
+      "unavailable": "Chưa có một số nguồn điểm được phê duyệt.",
+      "integrity_exception": "Cần kiểm tra dữ liệu điểm bị xung đột.",
+      "not_assessed": "Không đánh giá"
+    },
+    "classificationStates": {
+      "classified": "Đã xếp loại",
+      "incomplete": "Chưa đủ thông tin xếp loại",
+      "unavailable": "Chưa có xếp loại",
+      "requires_review": "Cần kiểm tra xếp loại",
+      "not_assessed": "Không đánh giá"
+    },
+    "grades": {
+      "excellent": "Xuất sắc",
+      "good": "Tốt",
+      "fairly_good": "Khá",
+      "average": "Trung bình",
+      "weak": "Yếu",
+      "poor": "Kém"
+    },
+    "sources": {
+      "base_award": "Điểm hoạt động cơ bản",
+      "additional_award": "Điểm bổ sung",
+      "non_activity": "Minh chứng ngoài hoạt động",
+      "approved_appeal": "Khiếu nại được duyệt",
+      "approved_recognition": "Công nhận được duyệt"
+    },
+    "effects": {
+      "included": "Đã tính",
+      "excluded": "Không tính",
+      "confirmed_zero": "Đã xác nhận 0 điểm",
+      "unknown": "Chưa xác định kết quả",
+      "revoked": "Đã thu hồi",
+      "requires_review": "Cần kiểm tra"
+    },
+    "reasons": {
+      "orientation_override": "Chưa hoàn thành sinh hoạt công dân bắt buộc nên nhóm này có 0 điểm.",
+      "orientation_unknown": "Chưa xác định kết quả sinh hoạt công dân.",
+      "rule_limit": "Đã áp dụng giới hạn của quy tắc.",
+      "category_limit": "Đã áp dụng điểm tối đa của nhóm.",
+      "category_floor": "Điểm của nhóm không thể dưới 0.",
+      "conflicting_entitlement": "Cần kiểm tra các khoản điểm có khả năng tính trùng.",
+      "policy_mapping_unavailable": "Chưa có quy đổi chính sách được phê duyệt.",
+      "effective_amount_requires_review": "Cần kiểm tra điểm hoặc điều chỉnh được duyệt.",
+      "missing_prerequisite": "Thiếu điều kiện bắt buộc.",
+      "unequal_occurrence_limit": "Cần kiểm tra số lần được tính điểm."
+    }
   }
 }

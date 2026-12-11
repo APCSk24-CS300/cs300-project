@@ -2554,5 +2554,84 @@
       "recognition": "Approved recognition",
       "non_activity": "Non-activity score"
     }
+  },
+  "trainingScorePolicy": {
+    "categories": "Category breakdown",
+    "category": "Category",
+    "raw": "Raw points",
+    "effective": "Effective points",
+    "explanation": "Explanation",
+    "section": "Section",
+    "rule": "Rule",
+    "allSections": "All sections",
+    "allRules": "All rules",
+    "rules": "Rule breakdown",
+    "contributions": "Contributions",
+    "noContributions": "No contributions in this selection",
+    "source": "Source",
+    "assessment": "Assessment",
+    "classification": "Classification",
+    "excess": "Points above the semester maximum",
+    "adjustment": "Approved adjustment included:",
+    "occurrenceMaximum": "Maximum counted occurrences",
+    "ruleMaximum": "Maximum rule points",
+    "categoryNames": {
+      "0": "Academic engagement",
+      "1": "University regulations",
+      "2": "Social and cultural participation",
+      "3": "Community engagement",
+      "4": "Class and organization responsibilities",
+      "5": "Additional achievements"
+    },
+    "states": {
+      "available": "Available",
+      "no_records": "No training score records",
+      "incomplete": "The assessment is incomplete.",
+      "unavailable": "Some approved score sources are unavailable.",
+      "integrity_exception": "Conflicting score evidence requires review.",
+      "not_assessed": "Not assessed"
+    },
+    "classificationStates": {
+      "classified": "Classified",
+      "incomplete": "Classification incomplete",
+      "unavailable": "Classification unavailable",
+      "requires_review": "Classification requires review",
+      "not_assessed": "Not assessed"
+    },
+    "grades": {
+      "excellent": "Excellent",
+      "good": "Good",
+      "fairly_good": "Fairly good",
+      "average": "Average",
+      "weak": "Weak",
+      "poor": "Poor"
+    },
+    "sources": {
+      "base_award": "Activity base award",
+      "additional_award": "Additional award",
+      "non_activity": "Non-activity evidence",
+      "approved_appeal": "Approved appeal",
+      "approved_recognition": "Approved recognition"
+    },
+    "effects": {
+      "included": "Included",
+      "excluded": "Excluded",
+      "confirmed_zero": "Confirmed zero",
+      "unknown": "Assessment recorded as unknown",
+      "revoked": "Revoked",
+      "requires_review": "Requires review"
+    },
+    "reasons": {
+      "orientation_override": "Mandatory orientation sets this category to zero.",
+      "orientation_unknown": "Orientation assessment is unknown.",
+      "rule_limit": "The rule limit applies to the group of contributions.",
+      "category_limit": "The category maximum applies.",
+      "category_floor": "The category cannot go below zero.",
+      "conflicting_entitlement": "Equivalent awards require duplicate review.",
+      "policy_mapping_unavailable": "An approved policy mapping is unavailable.",
+      "effective_amount_requires_review": "An approved amount or adjustment needs review.",
+      "missing_prerequisite": "A required prerequisite is missing.",
+      "unequal_occurrence_limit": "The occurrence limit needs review."
+    }
   }
 }

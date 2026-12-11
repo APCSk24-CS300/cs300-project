@@ -2256,7 +2256,7 @@
       "followLabel": "Follow {title}",
       "followingLabel": "Following {title}",
       "chip": {
-        "all": "All",
+        "all": "All activities",
         "open": "Open now",
         "week": "This week",
         "following": "Following",
@@ -2303,8 +2303,13 @@
         "full": "Full · {capacity}/{capacity}",
         "few": "Only {left} of {capacity} places left",
         "available": "{left, plural, one {# place available} other {# places available}}"
-      }
-    }
+      },
+      "scopeLabel": "Show",
+      "categoryLabel": "Category",
+      "moreCategories": "More ({count})",
+      "allCategories": "All categories"
+    },
+    "searchButton": "Search"
   },
   "assistant": {
     "content": {

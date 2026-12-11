@@ -203,12 +203,15 @@ describe('Activity cards',()=>{
  });
  it('filters with chips, keeps them in the address and drops the featured card',async()=>{
   await showcase();
-  await userEvent.click(screen.getByRole('button',{name:'Registered'}));
-  expect(screen.getByRole('button',{name:'Registered'})).toHaveAttribute('aria-pressed','true');
+  await userEvent.click(screen.getByRole('tab',{name:/^Registered/}));
+  expect(screen.getByRole('tab',{name:/^Registered/})).toHaveAttribute('aria-selected','true');
+  // The summary names the scope and offers to clear it.
+  expect(screen.getByText(/· Registered · Sorted by soonest/)).toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Open activity'})).not.toBeInTheDocument();
   expect(card('Registered activity')).not.toHaveAttribute('data-featured');
   await waitFor(()=>expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('status=registered'),{scroll:false}));
-  await userEvent.click(screen.getByRole('button',{name:'All'}));
+  await userEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+  expect(screen.getByRole('tab',{name:/^All activities/})).toHaveAttribute('aria-selected','true');
   expect(screen.getByRole('heading',{name:'Open activity'})).toBeInTheDocument();
  });
  it('uses compact rows on a phone: no view toggle, no featured card, filters in a sheet',async()=>{
@@ -218,5 +221,16 @@ describe('Activity cards',()=>{
   expect(document.querySelector('[data-featured]')).toBeNull();
   await userEvent.click(screen.getByRole('button',{name:'Filters'}));
   expect(within(await screen.findByRole('dialog',{name:'Filters'})).getByRole('textbox',{name:'Faculty ID'})).toBeInTheDocument();
+ });
+});
+
+describe('Search',()=>{
+ it('searches with the Search button, not only with Enter',async()=>{
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  await userEvent.type(screen.getByRole('searchbox',{name:'Search title or organizer'}),'Hackathon');
+  await userEvent.click(screen.getByRole('button',{name:'Search'}));
+  expect(await screen.findByRole('heading',{name:'Hackathon Night'})).toBeInTheDocument();
+  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Green Campus Cleanup'})).not.toBeInTheDocument());
  });
 });

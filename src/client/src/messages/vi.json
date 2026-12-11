@@ -2256,7 +2256,7 @@
       "followLabel": "Theo dõi {title}",
       "followingLabel": "Đang theo dõi {title}",
       "chip": {
-        "all": "Tất cả",
+        "all": "Tất cả hoạt động",
         "open": "Đang mở",
         "week": "Tuần này",
         "following": "Đang theo dõi",
@@ -2303,8 +2303,13 @@
         "full": "Hết chỗ · {capacity}/{capacity}",
         "few": "Chỉ còn {left}/{capacity} chỗ",
         "available": "Còn {left} chỗ"
-      }
-    }
+      },
+      "scopeLabel": "Hiển thị",
+      "categoryLabel": "Danh mục",
+      "moreCategories": "Thêm ({count})",
+      "allCategories": "Tất cả danh mục"
+    },
+    "searchButton": "Tìm kiếm"
   },
   "assistant": {
     "content": {

@@ -856,6 +856,14 @@
           "description": "Phân bố điểm rèn luyện theo học kỳ"
         }
       }
+    },
+    "actions": {
+      "calendar": "Mở lịch",
+      "registrations": "Xem đăng ký",
+      "activities": "Xem hoạt động",
+      "notifications": "Xem thông báo",
+      "manageActivities": "Quản lý hoạt động",
+      "reports": "Xem báo cáo"
     }
   },
   "services": {

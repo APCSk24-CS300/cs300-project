@@ -856,6 +856,14 @@
           "description": "Semester training-score distribution"
         }
       }
+    },
+    "actions": {
+      "calendar": "Open calendar",
+      "registrations": "View registrations",
+      "activities": "View activities",
+      "notifications": "View notifications",
+      "manageActivities": "Manage activities",
+      "reports": "View reports"
     }
   },
   "services": {

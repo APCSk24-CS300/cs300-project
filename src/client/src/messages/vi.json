@@ -2445,6 +2445,9 @@
     "login": {
       "title": "Đăng nhập",
       "subtitle": "Dùng tài khoản HCMUS của bạn để tiếp tục."
+    },
+    "test": {
+      "action": "Mở trang tổng quan"
     }
   },
   "calendar": {

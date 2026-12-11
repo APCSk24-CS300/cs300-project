@@ -2445,6 +2445,9 @@
     "login": {
       "title": "Log in",
       "subtitle": "Use your HCMUS account to continue."
+    },
+    "test": {
+      "action": "Click Me"
     }
   },
   "calendar": {

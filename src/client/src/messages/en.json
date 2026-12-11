@@ -2377,6 +2377,144 @@
       "subtitle": "Use your HCMUS account to continue."
     }
   },
+  "helpPages": {
+    "getting-started": {
+      "metaTitle": "Getting Started | myHCMUS",
+      "description": "Learn the main steps for using myHCMUS.",
+      "eyebrow": "Getting started",
+      "title": "Your first steps with myHCMUS",
+      "intro": "myHCMUS brings HCMUS activities, registrations, participation records, and training scores into one place.",
+      "sections": [
+        {
+          "title": "1. Sign in with your HCMUS account",
+          "body": "Use Log in to access student features. Your role determines the areas of the website available to you.",
+          "items": ["Students can access their dashboard, activities, registrations, calendar, participation history, and training scores.", "If you are new to the system, review your profile details after signing in."]
+        },
+        {
+          "title": "2. Find an activity",
+          "body": "Open Activities to browse current opportunities. Review the activity description, schedule, location, eligibility, registration window, capacity, and training-score information before deciding.",
+          "items": ["Use filters to narrow activities by date, faculty, campus, topic, score criterion, or registration status.", "You can open an activity detail page to see its sessions and announcements."]
+        },
+        {
+          "title": "3. Register and participate",
+          "body": "Register while the activity is open and complete any required session selections. After registering, check your status and attend the sessions you selected.",
+          "items": ["Your confirmed activities appear in your calendar.", "Participation must be verified before it contributes to a training score."]
+        },
+        {
+          "title": "4. Track your progress",
+          "body": "Use Participation History to review recorded participation and Training Scores to view semester totals, criteria, and score contributions.",
+          "items": ["If a record is missing or incorrect, use the available request or appeal workflow.", "Notifications can contain updates about activities, registrations, and requests."]
+        }
+      ]
+    },
+    "activities": {
+      "metaTitle": "Activities Guide | myHCMUS",
+      "description": "Learn how to discover and register for HCMUS activities.",
+      "eyebrow": "Activities",
+      "title": "How activity registration works",
+      "intro": "Activities may be extracurricular events, campus programmes, community service, academic activities, or other opportunities published for students.",
+      "sections": [
+        {
+          "title": "Before you register",
+          "body": "Read the activity details carefully. Check the registration dates, eligibility, capacity, location, sessions, cancellation deadline, and whether a waiting list is available.",
+          "items": ["An activity may be limited to particular faculties or enrollment years.", "A multi-session activity may specify a minimum number of sessions required for training-score eligibility."]
+        },
+        {
+          "title": "Register for an activity",
+          "body": "Sign in, open an activity that is currently accepting registrations, choose any required sessions, and confirm your registration. The system will show whether your registration is confirmed or waitlisted.",
+          "items": ["You register for the activity as a whole; selected sessions are attached to that registration.", "The system may warn you about a schedule conflict before you confirm."]
+        },
+        {
+          "title": "If the activity is full",
+          "body": "When the organizer enables a waiting list, you may join it instead of taking a confirmed place. Waiting-list entries are processed in order when places become available.",
+          "items": ["A full activity without a waiting list cannot accept a new registration.", "You cannot keep more than one active registration or waiting-list entry for the same activity."]
+        },
+        {
+          "title": "Manage your registration",
+          "body": "View your current registration in My Registrations or your dashboard. You may cancel while the activity's cancellation rules allow it, or leave a waiting list when that option is available.",
+          "items": ["Confirmed, waitlisted, and cancelled are different registration statuses.", "A cancellation can release a place for another student."]
+        },
+        {
+          "title": "Example: a multi-session workshop",
+          "body": "Suppose a workshop offers three sessions and requires attendance at two for score eligibility. You select the sessions you can attend, register before the closing time, and then attend enough sessions for your verified participation to qualify.",
+          "items": ["The activity detail page is the source for its exact schedule and requirements.", "The final score depends on verified records and the approved scoring policy, not registration alone."]
+        }
+      ]
+    },
+    "training-score": {
+      "metaTitle": "Training Score Guide | myHCMUS",
+      "description": "Understand HCMUS student training scores and how to track them.",
+      "eyebrow": "Training score",
+      "title": "Understanding your HCMUS training score",
+      "intro": "Training score, or điểm rèn luyện (DRS), is a semester-based assessment of a student's engagement, conduct, and contributions at HCMUS.",
+      "sections": [
+        {
+          "title": "What is included",
+          "body": "The approved scoring policy groups evidence into criteria such as academic engagement, compliance with university regulations, social and cultural activities, community engagement, and leadership or class contributions.",
+          "items": ["The five core categories have a combined 100-point maximum in the documented framework.", "Additional incentives are handled separately by the approved policy and should not be assumed to increase the total above 100."]
+        },
+        {
+          "title": "How activities contribute",
+          "body": "An activity can be associated with a training-score criterion. Registration by itself is not an award: the activity must take place, your participation must be recorded and verified, and the approved rule must apply to the relevant semester.",
+          "items": ["Some activities require attendance at a minimum number of sessions.", "Authorized staff may also record non-activity awards, deductions, or approved adjustments."]
+        },
+        {
+          "title": "How to track your score",
+          "body": "After signing in, open Training Scores and select a semester. The page shows the semester total, the breakdown by criterion, and the contributions behind a criterion when records are available.",
+          "items": ["Use Participation History to check the activity records that may support your score.", "Historical scores retain the policy version used for their assessment."]
+        },
+        {
+          "title": "If something looks wrong",
+          "body": "Check that the activity, semester, and participation status are correct. If a verified contribution or score is missing or incorrect, submit the appropriate request or appeal with supporting information.",
+          "items": ["Do not assume an unverified attendance record has already earned points.", "Score records may be withheld temporarily when an authorized integrity review is required."]
+        }
+      ]
+    },
+    "faq": {
+      "metaTitle": "FAQ | myHCMUS",
+      "description": "Answers to common questions about using myHCMUS.",
+      "eyebrow": "Frequently asked questions",
+      "title": "Common questions about myHCMUS",
+      "intro": "These answers describe the normal student workflow. Activity-specific rules and approved HCMUS policies take priority when they differ.",
+      "sections": [
+        {
+          "title": "Do I need to sign in to register?",
+          "body": "Yes. Activity discovery and public activity information may be visible without an account, but registration requires an authorized student account.",
+          "items": []
+        },
+        {
+          "title": "Why can I not register for an activity?",
+          "body": "Registration may not have opened yet, may have closed, may be full, or you may not meet the activity's eligibility requirements. An existing active registration can also prevent a duplicate registration.",
+          "items": []
+        },
+        {
+          "title": "What happens when an activity is full?",
+          "body": "If a waiting list is enabled, you can join it and will be considered in queue order when a place is released. Otherwise, the activity cannot accept another registration.",
+          "items": []
+        },
+        {
+          "title": "Can I cancel my registration?",
+          "body": "You can cancel your own registration only while cancellation is permitted. Check the cancellation deadline shown on the activity or registration details.",
+          "items": []
+        },
+        {
+          "title": "Why is my activity not in my training score?",
+          "body": "Registration is not enough. Attendance or participation must be recorded and verified, the activity must have an applicable scoring rule, and the record must be assigned to the relevant semester.",
+          "items": []
+        },
+        {
+          "title": "Where can I report a missing or incorrect record?",
+          "body": "Check your participation history and then use the relevant request or appeal workflow. Include the activity, semester, issue description, and supporting evidence when requested.",
+          "items": []
+        },
+        {
+          "title": "Who should I contact for policy questions?",
+          "body": "For questions about official HCMUS rules, final evaluations, or records requiring administrative review, contact the appropriate Student Affairs Office or activity organizer.",
+          "items": []
+        }
+      ]
+    }
+  },
   "calendar": {
     "title": "Calendar",
     "subtitle": "Your registered and followed activities in one place",

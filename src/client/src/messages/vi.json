@@ -2377,6 +2377,64 @@
       "subtitle": "Dùng tài khoản HCMUS của bạn để tiếp tục."
     }
   },
+  "helpPages": {
+    "getting-started": {
+      "metaTitle": "Bắt đầu | myHCMUS",
+      "description": "Tìm hiểu các bước chính để sử dụng myHCMUS.",
+      "eyebrow": "Bắt đầu",
+      "title": "Những bước đầu tiên với myHCMUS",
+      "intro": "myHCMUS tập trung hoạt động HCMUS, đăng ký, lịch sử tham gia và điểm rèn luyện vào một nơi.",
+      "sections": [
+        { "title": "1. Đăng nhập bằng tài khoản HCMUS", "body": "Chọn Đăng nhập để sử dụng các tính năng dành cho sinh viên. Vai trò của bạn quyết định những khu vực có thể truy cập.", "items": ["Sinh viên có thể mở trang tổng quan, hoạt động, đăng ký, lịch, lịch sử tham gia và điểm rèn luyện.", "Nếu mới sử dụng, hãy kiểm tra thông tin hồ sơ sau khi đăng nhập."] },
+        { "title": "2. Tìm hoạt động", "body": "Mở mục Hoạt động để xem các cơ hội hiện có. Trước khi quyết định, hãy xem mô tả, lịch, địa điểm, điều kiện, thời gian đăng ký, số chỗ và thông tin điểm rèn luyện.", "items": ["Có thể lọc theo ngày, khoa, cơ sở, chủ đề, tiêu chí điểm hoặc trạng thái đăng ký.", "Mở trang chi tiết để xem các buổi và thông báo của hoạt động."] },
+        { "title": "3. Đăng ký và tham gia", "body": "Đăng ký trong thời gian cho phép và chọn các buổi bắt buộc. Sau khi đăng ký, kiểm tra trạng thái và tham gia các buổi đã chọn.", "items": ["Hoạt động đã xác nhận sẽ xuất hiện trong lịch cá nhân.", "Việc tham gia phải được xác minh trước khi được tính điểm rèn luyện."] },
+        { "title": "4. Theo dõi tiến độ", "body": "Dùng Lịch sử tham gia để xem các bản ghi và Điểm rèn luyện để xem tổng điểm theo học kỳ, tiêu chí và các khoản điểm.", "items": ["Nếu bản ghi thiếu hoặc sai, hãy dùng quy trình yêu cầu hoặc phúc khảo phù hợp.", "Thông báo có thể cập nhật về hoạt động, đăng ký và yêu cầu."] }
+      ]
+    },
+    "activities": {
+      "metaTitle": "Hướng dẫn hoạt động | myHCMUS",
+      "description": "Tìm hiểu cách tìm và đăng ký hoạt động HCMUS.",
+      "eyebrow": "Hoạt động",
+      "title": "Cách đăng ký hoạt động",
+      "intro": "Hoạt động có thể là sự kiện ngoại khóa, chương trình trong trường, hoạt động cộng đồng, học tập hoặc cơ hội khác được đăng cho sinh viên.",
+      "sections": [
+        { "title": "Trước khi đăng ký", "body": "Đọc kỹ thông tin hoạt động. Kiểm tra thời gian đăng ký, điều kiện, số chỗ, địa điểm, các buổi, hạn hủy và việc có danh sách chờ hay không.", "items": ["Hoạt động có thể chỉ dành cho một số khoa hoặc khóa học.", "Hoạt động nhiều buổi có thể yêu cầu tham gia tối thiểu để đủ điều kiện điểm rèn luyện."] },
+        { "title": "Đăng ký hoạt động", "body": "Đăng nhập, mở hoạt động đang nhận đăng ký, chọn các buổi cần thiết và xác nhận. Hệ thống sẽ hiển thị đăng ký đã xác nhận hay đang ở danh sách chờ.", "items": ["Bạn đăng ký toàn bộ hoạt động; các buổi đã chọn được gắn với đăng ký đó.", "Hệ thống có thể cảnh báo trùng lịch trước khi xác nhận."] },
+        { "title": "Khi hoạt động đã đủ chỗ", "body": "Nếu ban tổ chức bật danh sách chờ, bạn có thể tham gia danh sách này thay vì nhận chỗ xác nhận. Danh sách chờ được xử lý theo thứ tự khi có chỗ trống.", "items": ["Hoạt động đủ chỗ và không có danh sách chờ sẽ không nhận đăng ký mới.", "Bạn không thể có nhiều đăng ký hoặc mục chờ đang hoạt động cho cùng một hoạt động."] },
+        { "title": "Quản lý đăng ký", "body": "Xem đăng ký hiện tại trong Đăng ký của tôi hoặc trang tổng quan. Bạn có thể hủy khi quy định cho phép hoặc rời danh sách chờ khi có tùy chọn này.", "items": ["Đã xác nhận, đang chờ và đã hủy là các trạng thái khác nhau.", "Việc hủy có thể giải phóng chỗ cho sinh viên khác."] },
+        { "title": "Ví dụ: một hội thảo nhiều buổi", "body": "Một hội thảo có ba buổi và yêu cầu tham gia hai buổi để đủ điều kiện điểm. Bạn chọn các buổi có thể tham dự, đăng ký trước hạn đóng và tham gia đủ số buổi để bản ghi được xác minh.", "items": ["Trang chi tiết là nguồn thông tin chính xác về lịch và yêu cầu.", "Điểm cuối cùng phụ thuộc vào bản ghi đã xác minh và chính sách được duyệt, không chỉ việc đăng ký."] }
+      ]
+    },
+    "training-score": {
+      "metaTitle": "Hướng dẫn điểm rèn luyện | myHCMUS",
+      "description": "Tìm hiểu điểm rèn luyện HCMUS và cách theo dõi điểm.",
+      "eyebrow": "Điểm rèn luyện",
+      "title": "Tìm hiểu điểm rèn luyện HCMUS",
+      "intro": "Điểm rèn luyện (DRS) là kết quả đánh giá theo học kỳ về sự học tập, chấp hành và đóng góp của sinh viên tại HCMUS.",
+      "sections": [
+        { "title": "Điểm gồm những gì?", "body": "Chính sách được duyệt phân loại minh chứng thành các tiêu chí như học tập, chấp hành quy định, hoạt động chính trị - xã hội - văn hóa - thể thao, đóng góp cộng đồng và đóng góp tổ chức hoặc lớp.", "items": ["Năm nhóm chính có tổng mức tối đa 100 điểm trong khung chính sách được ghi nhận.", "Điểm khuyến khích bổ sung được xử lý riêng theo chính sách và không nên mặc định làm tổng điểm vượt 100."] },
+        { "title": "Hoạt động đóng góp như thế nào?", "body": "Một hoạt động có thể gắn với tiêu chí điểm rèn luyện. Chỉ đăng ký không tạo ra điểm: hoạt động phải diễn ra, việc tham gia phải được ghi nhận và xác minh, đồng thời quy tắc được duyệt phải áp dụng cho học kỳ đó.", "items": ["Một số hoạt động yêu cầu tham gia tối thiểu số buổi.", "Nhân sự được phân quyền cũng có thể ghi nhận điểm ngoài hoạt động, điểm trừ hoặc điều chỉnh đã được duyệt."] },
+        { "title": "Theo dõi điểm như thế nào?", "body": "Sau khi đăng nhập, mở Điểm rèn luyện và chọn học kỳ. Trang này hiển thị tổng điểm, phân tích theo tiêu chí và các khoản điểm khi có dữ liệu.", "items": ["Dùng Lịch sử tham gia để kiểm tra các bản ghi hoạt động có thể hỗ trợ điểm.", "Điểm của các học kỳ trước giữ lại phiên bản chính sách đã dùng để đánh giá."] },
+        { "title": "Nếu thông tin có vẻ không đúng", "body": "Kiểm tra hoạt động, học kỳ và trạng thái tham gia. Nếu khoản tham gia đã xác minh hoặc điểm bị thiếu, sai, hãy gửi yêu cầu hoặc phúc khảo phù hợp kèm thông tin hỗ trợ.", "items": ["Không nên mặc định bản ghi chưa xác minh đã được tính điểm.", "Bản ghi có thể tạm ẩn khi cần được người có thẩm quyền kiểm tra tính toàn vẹn."] }
+      ]
+    },
+    "faq": {
+      "metaTitle": "Hỏi đáp | myHCMUS",
+      "description": "Giải đáp các câu hỏi thường gặp khi sử dụng myHCMUS.",
+      "eyebrow": "Câu hỏi thường gặp",
+      "title": "Các câu hỏi thường gặp về myHCMUS",
+      "intro": "Các câu trả lời mô tả quy trình thông thường dành cho sinh viên. Quy định riêng của hoạt động và chính sách HCMUS được duyệt sẽ được ưu tiên nếu có khác biệt.",
+      "sections": [
+        { "title": "Tôi có cần đăng nhập để đăng ký không?", "body": "Có. Thông tin hoạt động có thể được xem khi chưa đăng nhập, nhưng đăng ký yêu cầu tài khoản sinh viên được phép.", "items": [] },
+        { "title": "Vì sao tôi không đăng ký được hoạt động?", "body": "Có thể hoạt động chưa mở hoặc đã đóng đăng ký, đã đủ chỗ, hoặc bạn không đáp ứng điều kiện. Một đăng ký đang hoạt động cũng có thể ngăn đăng ký trùng.", "items": [] },
+        { "title": "Điều gì xảy ra khi hoạt động đủ chỗ?", "body": "Nếu có danh sách chờ, bạn có thể tham gia và sẽ được xét theo thứ tự khi có chỗ. Nếu không, hoạt động không thể nhận đăng ký mới.", "items": [] },
+        { "title": "Tôi có thể hủy đăng ký không?", "body": "Bạn có thể hủy đăng ký của mình khi vẫn còn được phép hủy. Xem hạn hủy trên thông tin hoạt động hoặc đăng ký.", "items": [] },
+        { "title": "Vì sao hoạt động chưa có trong điểm rèn luyện?", "body": "Đăng ký là chưa đủ. Việc tham dự phải được ghi nhận và xác minh, hoạt động phải có quy tắc tính điểm phù hợp và bản ghi phải thuộc đúng học kỳ.", "items": [] },
+        { "title": "Tôi báo bản ghi thiếu hoặc sai ở đâu?", "body": "Kiểm tra lịch sử tham gia rồi dùng quy trình yêu cầu hoặc phúc khảo phù hợp. Khi được yêu cầu, hãy cung cấp hoạt động, học kỳ, mô tả vấn đề và minh chứng.", "items": [] },
+        { "title": "Tôi liên hệ ai về chính sách?", "body": "Với câu hỏi về quy định chính thức của HCMUS, kết quả đánh giá cuối kỳ hoặc hồ sơ cần kiểm tra, hãy liên hệ Phòng Công tác sinh viên hoặc ban tổ chức hoạt động phù hợp.", "items": [] }
+      ]
+    }
+  },
   "calendar": {
     "title": "Lịch",
     "subtitle": "Các hoạt động bạn đã đăng ký và theo dõi, ở một nơi",

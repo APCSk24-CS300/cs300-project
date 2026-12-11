@@ -1,3 +1,5 @@
+import { act } from "@testing-library/react";
+import { refreshTestLocale } from "../../../../tests/intl";
 import userEvent from "@testing-library/user-event";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
@@ -45,6 +47,18 @@ describe("training policy section drop-down on the activity form (spec 010)", { 
     await listReady(panel);
     expect(within(panel).getByRole("button", { name: "Suggestion by AI" })).toBeDisabled();
     expect(within(panel).getByText(/Type at least 20 characters/)).toBeInTheDocument();
+  });
+
+  it("updates the open policy selector when the global locale changes", async () => {
+    signInAs("manager1@example.invalid");
+    renderWithProviders(<Harness description="Too short" />);
+    const panel = await openList();
+    await listReady(panel);
+    act(() => { document.cookie = "locale=vi; Path=/"; refreshTestLocale(); });
+    expect(screen.getByRole("dialog", { name: "Chọn mục quy định tính điểm rèn luyện" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Đề xuất bằng AI" })).toBeDisabled();
+    expect(within(panel).getByText("Nhập ít nhất 20 ký tự mô tả trước.")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^4\.1 · Voluntary blood donation/ })).toBeInTheDocument();
   });
 
   it("a section picked from the list is saved with the fixed reason", async () => {

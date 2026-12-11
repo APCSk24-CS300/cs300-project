@@ -1924,6 +1924,31 @@
       "reduceQuestion": "Reduce the capacity?",
       "reduce": "Reduce capacity",
       "reduceBody": "{confirmed} people are confirmed and the new capacity is lower. The {excess} most recently registered will be moved off the confirmed list and told. This cannot be undone here."
+    },
+    "trainingSection": {
+      "choose": "Choose a section",
+      "label": "Training policy section",
+      "hint": "Saved as proposed; Student Affairs confirms it.",
+      "dialog": "Choose a training policy section",
+      "finding": "Finding sections…",
+      "busyButton": "Suggestion by AI (try again in {seconds}s)",
+      "suggest": "Suggestion by AI",
+      "tooShort": "Type at least {count} characters of description first.",
+      "busy": "The AI is busy. Try again in {seconds} seconds, or choose from the list.",
+      "all": "All sections",
+      "loading": "Loading the sections…",
+      "retry": "Try again",
+      "none": "No section",
+      "indexNotReady": "The policy is still being prepared for suggestions. Choose a section from the list.",
+      "noMatch": "No section matches this description. Choose one from the list.",
+      "suggested": "Suggested sections",
+      "byAi": "Suggested by AI",
+      "closest": "No section matches well. These are the closest; check them against the policy.",
+      "high": "Strong match",
+      "medium": "Possible match",
+      "low": "Weak match",
+      "unavailable": "AI suggestions are not available right now. Choose a section from the list.",
+      "forbidden": "Your account is not allowed to use AI suggestions. Choose a section from the list."
     }
   },
   "managerReports": {

@@ -1924,6 +1924,31 @@
       "reduceQuestion": "Giảm sức chứa?",
       "reduce": "Giảm sức chứa",
       "reduceBody": "Đã có {confirmed} người được xác nhận và sức chứa mới thấp hơn. {excess} người đăng ký gần nhất sẽ bị chuyển khỏi danh sách xác nhận và được thông báo. Không thể hoàn tác tại đây."
+    },
+    "trainingSection": {
+      "choose": "Chọn mục",
+      "label": "Mục quy định tính điểm rèn luyện",
+      "hint": "Lưu dưới dạng đề xuất; Phòng Công tác Sinh viên xác nhận.",
+      "dialog": "Chọn mục quy định tính điểm rèn luyện",
+      "finding": "Đang tìm các mục…",
+      "busyButton": "AI đề xuất (thử lại sau {seconds} giây)",
+      "suggest": "Đề xuất bằng AI",
+      "tooShort": "Nhập ít nhất {count} ký tự mô tả trước.",
+      "busy": "AI đang bận. Thử lại sau {seconds} giây hoặc chọn trong danh sách.",
+      "all": "Tất cả các mục",
+      "loading": "Đang tải các mục…",
+      "retry": "Thử lại",
+      "none": "Không chọn mục nào",
+      "indexNotReady": "Hệ thống đang chuẩn bị quy định để đề xuất. Hãy chọn mục trong danh sách.",
+      "noMatch": "Không có mục phù hợp với mô tả. Hãy chọn trong danh sách.",
+      "suggested": "Các mục được đề xuất",
+      "byAi": "AI đề xuất",
+      "closest": "Không có mục phù hợp cao. Đây là các mục gần nhất; hãy đối chiếu với quy định.",
+      "high": "Phù hợp cao",
+      "medium": "Có thể phù hợp",
+      "low": "Ít phù hợp",
+      "unavailable": "Hiện không thể sử dụng đề xuất AI. Hãy chọn mục trong danh sách.",
+      "forbidden": "Tài khoản của bạn không có quyền sử dụng đề xuất AI. Hãy chọn mục trong danh sách."
     }
   },
   "managerReports": {

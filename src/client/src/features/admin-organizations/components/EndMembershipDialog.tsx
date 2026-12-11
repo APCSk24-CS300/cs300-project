@@ -1,5 +1,6 @@
 "use client";
 
+import { msg } from "@/i18n/message";
 import { useTranslations } from "next-intl";
 import { useMessage } from "@/i18n/useMessage";
 import { useState, type FormEvent } from "react";
@@ -35,7 +36,7 @@ export function EndMembershipDialog({ organizationId, member, onClose, onEnded }
     if (pending || !member) return;
     setProblem(null);
     if (!reason.trim()) {
-      setError(t("giveReason"));
+      setError(msg("adminOrganizations.end.giveReason"));
       return;
     }
     setError(null);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newToolSession, pickRecommendations, ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
 import { missingByCategory, TrainingScoreSectionGaps } from '../../../src/ai/tools/sectionGaps.ts';
 import { Function7Error } from '../../../src/services/Function7Access.ts';
-import { AiToolViewsRepository, type ActivityRow } from '../../../src/repositories/AiToolViewsRepository.ts';
+import { AiToolViewsRepository, PREFERENCE_MIN_PARTICIPATIONS, type ActivityRow } from '../../../src/repositories/AiToolViewsRepository.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
 import { captureErrors, FakeToolDataStore } from '../../helpers/fakes.ts';
 
@@ -187,10 +187,37 @@ test('AiToolViewsRepository on a database without migration 026: unranked search
 		await repo.myInterestCategoryIds('S1')
 	]);
 	assert.deepEqual(result, [[{ activity_id: 'A1' }], []]);
-	assert.equal(sql.length, 3, 'the search is retried once without the new columns');
+	assert.equal(sql.length, 4, 'the search is retried once without the new columns, the preferences once with chosen interests only');
 	assert.equal(logs.length, 2);
 
 	const down = new AiToolViewsRepository({ async query() { throw pg('57P01'); } } as any);
 	await assert.rejects(down.myInterestCategoryIds('S1'));
 	await assert.rejects(down.searchActivities({ userId: 'S1', facultyId: null, query: null, category: null, openOnly: true, limit: 5, ranking: true }));
+});
+
+test('preferences: chosen interests plus categories joined at least the threshold, falling back to chosen only without 027', async () => {
+	const calls: { text: string, params: unknown[] }[] = [];
+	const pool = (missingParticipation: boolean) => ({ async query(text: string, params: unknown[]) {
+		calls.push({ text, params });
+		if (missingParticipation && text.includes('ai_my_participated_category_v')) throw Object.assign(new Error('missing'), { code: '42P01' });
+		return { rows: text.includes('ai_my_participated_category_v') ? [{ category_id: 3 }, { category_id: 7 }] : [{ category_id: 3 }] };
+	} }) as any;
+	assert.deepEqual(await new AiToolViewsRepository(pool(false)).myInterestCategoryIds('S1'), [3, 7]);
+	assert.deepEqual(calls[0].params, ['S1', PREFERENCE_MIN_PARTICIPATIONS]);
+	assert.match(calls[0].text, /participations >= \$2/);
+	const { result } = await captureErrors(() => new AiToolViewsRepository(pool(true)).myInterestCategoryIds('S1'));
+	assert.deepEqual(result, [3]);
+});
+
+test('TrainingScoreSectionGaps: a semester with no policy linked counts every section of the newest policy as missing', async () => {
+	const pool = { async query(text: string) {
+		return text.includes('categoryCaps') ? { rows: [{ caps: [20, 25, 20, 25, 10, 20] }] } : { rows: [{ id: '20261' }] };
+	} } as any;
+	// What OwnedTrainingPolicyScoreService returns without a SemesterTrainingPolicy row.
+	const unlinked = { async read() { return { summary: { categories: [] } }; } };
+	const { result, logs } = await captureErrors(() => new TrainingScoreSectionGaps(pool, unlinked).missingPoints('S1'));
+	assert.deepEqual([...result], [[1, 20], [2, 25], [3, 20], [4, 25], [5, 10], [6, 20]]);
+	assert.match(logs[0], /no training policy linked/);
+	const noPolicy = { async query(text: string) { return text.includes('categoryCaps') ? { rows: [] } : { rows: [{ id: '1' }] }; } } as any;
+	assert.equal((await captureErrors(() => new TrainingScoreSectionGaps(noPolicy, unlinked).missingPoints('S1'))).result.size, 0);
 });

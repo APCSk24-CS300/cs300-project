@@ -1,0 +1,34 @@
+DO $extension$
+BEGIN
+  IF EXISTS (SELECT FROM release_plan p LEFT JOIN release_ledger l USING (name)
+    WHERE p.phase = 'extension' AND l.name IS NULL)
+    OR to_regprocedure('public.phase_d_scoring_claims()') IS NULL
+    OR to_regclass('phase_d_scope.signing_key') IS NULL
+    OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."TrainingPolicyEvidence"'::regclass
+      AND tgname = 'phase_d_scoped_evidence_lineage' AND tgenabled IN ('O','A') AND tginitdeferred)
+    OR EXISTS (SELECT FROM pg_roles r WHERE r.rolname IN ('app_runtime','phase_c_requests','ai_gateway')
+      AND has_any_column_privilege(r.oid,'phase_d_scope.signing_key'::regclass,'SELECT,INSERT,UPDATE,REFERENCES')) THEN
+    RAISE EXCEPTION 'Scoped scoring extension postconditions failed';
+  END IF;
+END
+$extension$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v2',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.1-v1' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $verified$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.1-v1'
+    WHERE current_plan.version = 'd3.2-v2' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The scoped scoring plan receipt is missing or incompatible with D3.1';
+  END IF;
+END
+$verified$;
+
+SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v2';

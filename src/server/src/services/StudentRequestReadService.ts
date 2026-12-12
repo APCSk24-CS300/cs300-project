@@ -60,7 +60,7 @@ export class StudentRequestReadService {
 	private readonly pool: Pick<Pool, 'connect'>;
 	private readonly evidence: RequestEvidenceService;
 	private readonly edit?: RequestEditContext;
-	private readonly subjectOption?: (db: PoolClient, actor: string, semester: string, ref: string) =>
+	private readonly subjectOption?: (db: PoolClient, student: string, semester: string, ref: string, ownerRead: boolean) =>
 		Promise<RequestSchemas['PolicySubjectOption'] | undefined>;
 	private readonly reviewScope?: RequestReviewScopeProvider;
 
@@ -122,7 +122,7 @@ export class StudentRequestReadService {
 			else if (head.kind === 'activity_score_appeal' && head.activityId) {
 				subjectDetails = { type:head.kind, activity:{ id:head.activityId,label:row.subjectLabel }, registrationId };
 			} else {
-				const option = await this.subjectOption?.(db,head.ownerId,String(head.semesterId),policySubject) ?? requestUnavailable();
+				const option = await this.subjectOption?.(db,head.ownerId,String(head.semesterId),policySubject,ownerActions) ?? requestUnavailable();
 				subjectDetails = { type:'non_activity_score_appeal', policySubject:option, claim };
 			}
 			const { rows } = await db.query<{ revision: number; kind: RequestSchemas['Revision']['kind']; description: string; recordedAt: Date; proposedRule: RequestSchemas['Revision']['proposedRule'] }>(

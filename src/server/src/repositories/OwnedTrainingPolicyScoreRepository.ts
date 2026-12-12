@@ -109,7 +109,11 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		'TrainingScore','Participation','Registration','Activity','ActivityScoreAwardClaim','Recognition','Appeal',
 		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink','ParticipationListVersion'];
 	const { rows: grants } = await db.query<{ name: string; readable: boolean; protected: boolean }>(`
-		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable,
+		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT') OR
+			(name = 'TrainingAssessmentContext' AND (SELECT bool_and(has_column_privilege(
+				to_regclass(format('%I',name)), column_name, 'SELECT'))
+				FROM unnest(ARRAY['student_user_id','semester_id','discipline','disability','suspended','expelled','verified_at']) AS column_name)),
+			false) AS readable,
 			coalesce(row_security_active(to_regclass(format('%I',name))),false) AS protected
 		FROM unnest($1::text[]) AS name`, [names]);
 	const access = new Set(grants.filter(row => row.readable).map(row => row.name));

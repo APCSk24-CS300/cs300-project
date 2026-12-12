@@ -295,11 +295,20 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plan pins the source bytes with LF normalization, records release progress separately and validates the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check a completed plan. Hosted migrations have a separate release process.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv) and [D3.2 extension](migration-plan-v2.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
 - A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
 - For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
 - Use `migration-plan_test.sh` only inside a disposable cluster without a network connection to other databases. The schema fixture test requires a scratch database with `schema.sql` plus migrations `001`, `019` and `033`. Neither test runs during initialization.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
+
+On a dev-origin database with private policy RLS, provision a dedicated
+32-byte hexadecimal `D3_SCORING_SCOPE_KEY` after `035`. Run
+[`configure-scoring-scope.sql`](configure-scoring-scope.sql) as the local migration
+owner with the key supplied through its environment. Configure the same key
+in the authenticated Express process alongside the restricted runtime and
+Requests login settings. Keep the key separate from JWT and login secrets.
+The numbered release records schema readiness before these deployment
+credentials are installed. The scoped workflows require the matching key.
 
 | File | Content |
 |---|---|

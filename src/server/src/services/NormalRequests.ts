@@ -1,11 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
-import { requestUnavailable } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, requestUnavailable, requireRequestActor } from '../middleware/RequireRequestAccess.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
 import { readManagedRequest, currentRequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { readTrainingEvidenceForStudents } from '../repositories/TrainingEvidenceRepository.ts';
 import { readOwnedScoreProof } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
 import { hasCompleteScoringInventory, hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { bindPrivateScoringScope, bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
 import { ActivityAppealApproval } from './ActivityAppealApproval.ts';
 import { hasVerifiedCancellationCutoff } from './ActivityEligibilityEvidence.ts';
 import { AppealFilingService, readActivityAppealResult, type AppealAuthority } from './AppealFilingService.ts';
@@ -107,12 +108,19 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 		semesters:async db => (await db.query<{ id:string; code:string }>(
 			'SELECT semester_id::text AS id,btrim(quarter_academic_year) AS code FROM "Semester" ORDER BY starts_at DESC'
 		)).rows.map(({ id,code }) => ({ id,label:semesterName(code) })),
-		subjects:async (db,actor,term) => (await faculty.semesterFaculty(db,actor,term)).kind === 'verified'
-			? subjects(db,actor,term) : null,
+		subjects:async (db,student,term,ownerRead = true) => {
+			if ((await faculty.semesterFaculty(db,student,term)).kind !== 'verified') return null;
+			if (ownerRead) {
+				requireRequestActor(await readRequestActor(db,student),'student','appeal.submit');
+				if (!await bindPrivateScoringScope(db,{ operation:'student_subject',actor:student,student,semester:term })) return null;
+			}
+			return subjects(db,student,term);
+		},
 	},signingKey,routeInitial);
 	const edit = new RequestEditContext(windows,signingKey);
 	const ownerReads = new StudentRequestReadService(pool,evidence,{
-		edit,reviewScope:faculty.reviewScope,subjectOption:(db,actor,term,ref) => appeals.subjectOption(db,actor,term,ref),
+		edit,reviewScope:faculty.reviewScope,
+		subjectOption:(db,student,term,ref,ownerRead) => appeals.subjectOption(db,student,term,ref,ownerRead),
 	});
 	const scoringAvailable = (db: PoolClient) => hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)');
 	const activityAppealApproval = new ActivityAppealApproval(async (db,actor,scope) => {
@@ -132,9 +140,9 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 	const recognitionApproval = new RecognitionApproval(verifiedRecognition && (async (db,input) =>
 		await mayVerifyRecognition(db,input.head,input.assignment) ? verifiedRecognition(db,input) : null),signingKey,mayVerifyRecognition);
 	const review = new RequestReviewService(pool,faculty.reviewScope,ownerReads,
-		activityAppealApproval,nonActivityAppealApproval,recognitionApproval);
+		activityAppealApproval,nonActivityAppealApproval,recognitionApproval,bindRequestScoringScope);
 	const workflow = new RequestWorkflowService(pool,{
-		activityAppealApproval,nonActivityAppealApproval,recognitionApproval,
+		activityAppealApproval,nonActivityAppealApproval,recognitionApproval,bindScoringScope:bindRequestScoringScope,
 		routeInitial, authorizeFiling:async () => requestUnavailable(),
 		authorizeEdit:(db,head,input,token) => edit.authorize(db,head,input,token),
 		reviewScope:faculty.reviewScope, prepareReview:(db,head,assigned) => review.detail(db,head,assigned),
@@ -148,6 +156,6 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 	const noticeAccess = createRequestNoticeAccess(pool,faculty.reviewScope,async (db,recipient) =>
 		(await db.query<{ allowed:boolean }>(`SELECT (matrix->'requests'->>'email')='true' AS allowed
 			FROM "NotificationPreference" WHERE user_id=$1`,[recipient])).rows[0]?.allowed === true);
-	return { filing,evidence,ownerReads,appeals,mutations:new StudentRequestMutationService(workflow),
+	return { filing,evidence,ownerReads,appeals,ownedScorePool:pool,mutations:new StudentRequestMutationService(workflow),
 		staff:{ windows,review,decisions:new RequestDecisionService(workflow) },assignment,noticeAccess };
 }

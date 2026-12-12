@@ -4,7 +4,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const db = new URL('../../../db/', import.meta.url);
-const plan = (await readFile(new URL('migration-plan-v1.tsv', db), 'utf8')).trim().split(/\r?\n/)
+const manifests = await Promise.all(['migration-plan-v1.tsv', 'migration-plan-v2.tsv']
+	.map(file => readFile(new URL(file, db), 'utf8')));
+const plan = manifests.join('').trim().split(/\r?\n/)
 	.map(line => {
 		const [name, phase, origins, hash] = line.split('|');
 		return { name, phase, origins, hash };
@@ -45,4 +47,6 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 	assert.deepEqual(plan.filter(row => row.phase === 'ai').map(row => row.name), [
 		'026_ai_activity_training_section', '027_ai_participated_categories',
 	]);
+	assert.deepEqual(plan.slice(-1).map(({ name, phase }) => [name, phase]),
+		[['035_scoped_private_scoring', 'extension']]);
 });

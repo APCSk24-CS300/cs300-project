@@ -10,6 +10,7 @@ import type { RequestAction, RequestWorkflowService } from './RequestWorkflowSer
 import type { ActivityAppealApproval } from './ActivityAppealApproval.ts';
 import type { NonActivityAppealApproval } from './NonActivityAppealApproval.ts';
 import type { RecognitionApproval, RecognitionCommand } from './RecognitionApproval.ts';
+import type { bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
 
 type OpenSnapshot = RequestSchemas['OpenSnapshot'];
 
@@ -63,7 +64,8 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 export class RequestReviewService {
 	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly scope: RequestReviewScopeProvider,
 		private readonly reads: StudentRequestReadService, private readonly activityApproval?: ActivityAppealApproval,
-		private readonly nonActivityApproval?: NonActivityAppealApproval, private readonly recognition?: RecognitionApproval) {}
+		private readonly nonActivityApproval?: NonActivityAppealApproval, private readonly recognition?: RecognitionApproval,
+		private readonly bindScoringScope?: typeof bindRequestScoringScope) {}
 
 	private async assigned(db: PoolClient, actor: string, id: string) {
 		const head = await readManagedRequest(db,id,true) ?? requestNotFound();
@@ -132,6 +134,7 @@ export class RequestReviewService {
 						head.kind === 'activity_score_appeal' ? 'activity_base_award_semester' : 'policy_subject_semester' })),
 				relatedSourceState:'unavailable',nextCursor:null,
 				duplicateReview:{ priorResults:[],comparators:'essential_unavailable' } };
+			if (this.bindScoringScope && !await this.bindScoringScope(db,head,assignment)) return data;
 			if (head.kind === 'activity_score_appeal' && this.activityApproval) {
 				Object.assign(data,await this.activityApproval.review(db,head,assignment));
 			}
@@ -146,6 +149,7 @@ export class RequestReviewService {
 	}
 
 	async detail(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<RequestSchemas['ManagerDetail']> {
+		const scoped = !this.bindScoringScope || await this.bindScoringScope(db,head,assignment);
 		const base = await this.reads.managedDetail(db,head);
 		const { rows } = await db.query<{ manager:string; label:string; start:Date; end:Date|null;
 			activity:string|null; faculty:string|null; semesterFaculty:boolean|null; origin:string; actor:string|null; actorLabel:string|null; reason:string|null }>(
@@ -153,11 +157,11 @@ export class RequestReviewService {
 			 a.activity_id AS activity,a.faculty_id AS faculty,a.system_cause LIKE 'semester_faculty:%' AS "semesterFaculty",a.origin,a.actor_id AS actor,b.full_name AS "actorLabel",a.end_reason AS reason
 			 FROM "ManagedRequestAssignment" a JOIN "User" u ON u.user_id=a.manager_id
 			 LEFT JOIN "User" b ON b.user_id=a.actor_id WHERE a.request_id=$1 ORDER BY a.assignment_id`,[head.id]);
-		const scoring = head.kind === 'activity_score_appeal' && this.activityApproval
+		const scoring = scoped && head.kind === 'activity_score_appeal' && this.activityApproval
 			? await this.activityApproval.review(db,head,assignment) : undefined;
-		const nonActivity = head.kind === 'non_activity_score_appeal' && this.nonActivityApproval
+		const nonActivity = scoped && head.kind === 'non_activity_score_appeal' && this.nonActivityApproval
 			? await this.nonActivityApproval.review(db,head,assignment) : undefined;
-		const recognition = head.kind === 'external_recognition' && this.recognition
+		const recognition = scoped && head.kind === 'external_recognition' && this.recognition
 			? await this.recognition.review(db,head,assignment) : undefined;
 		const actions: RequestSchemas['ManagerDetail']['actions'] = head.status === 'under_review' ? ['ask','reject']
 			: head.status === 'additional_information_required' ? ['reject'] : [];

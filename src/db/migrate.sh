@@ -27,9 +27,8 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-plan="$root/migration-plan-v1.tsv"
 cd "$scratch"
-cp "$plan" plan.tsv
+cat "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" > plan.tsv
 mkdir migrations
 while IFS='|' read -r name phase origins digest; do
     case "$name" in
@@ -52,32 +51,38 @@ if [ "$(LC_ALL=C sort planned)" != "$(LC_ALL=C sort discovered)" ]; then
     exit 2
 fi
 
-cp "$root/migration-plan-preflight.sql" "$root/migration-plan-verify.sql" .
+cp "$root/migration-plan-preflight.sql" "$root/migration-plan-verify.sql" "$root/migration-plan-extension.sql" .
 # 019 is the pinned source of the catalogue reference rows. Read those literals
 # into temporary tables for comparison without executing 019 on a recorded database.
 sed -n 's/^INSERT INTO "TrainingPolicy"(/INSERT INTO pg_temp.expected_policy(/p;
         s/^INSERT INTO "TrainingPolicySection"(/INSERT INTO pg_temp.expected_section(/p;
         s/^INSERT INTO "TrainingPolicyRule"(/INSERT INTO pg_temp.expected_rule(/p' \
     migrations/019_function7_training_policy.sql > catalogue.sql
+emit_migration() {
+    name=$1
+    printf '%s\n' \
+        "SELECT pg_temp.migration_is_pending('$name') AS run_migration \\gset" \
+        '\if :run_migration'
+    if [ "$name" = 026_ai_activity_training_section ]; then
+        printf '%s\n' 'SELECT pg_temp.check_activity_view_replacement();'
+    fi
+    printf '%s\n' "\\echo apply $name" "\\ir migrations/$name.sql" \
+        "SELECT pg_temp.check_migration_recorded('$name');" '\endif'
+}
 {
     printf '%s\n' '\ir migration-plan-preflight.sql'
     while IFS='|' read -r name phase origins digest; do
         [ "$mode" = apply ] || continue
         case "$stage:$phase" in
-            base:base|all:base|all:core|all:ai)
-                printf '%s\n' \
-                    "SELECT pg_temp.migration_is_pending('$name') AS run_migration \\gset" \
-                    '\if :run_migration'
-                if [ "$name" = 026_ai_activity_training_section ]; then
-                    printf '%s\n' 'SELECT pg_temp.check_activity_view_replacement();'
-                fi
-                printf '%s\n' "\\echo apply $name" "\\ir migrations/$name.sql" \
-                    "SELECT pg_temp.check_migration_recorded('$name');" '\endif'
-                ;;
+            base:base|all:base|all:core|all:ai) emit_migration "$name" ;;
         esac
     done < plan.tsv
     if [ "$stage" = all ]; then
         printf '%s\n' '\ir migration-plan-verify.sql'
+        while IFS='|' read -r name phase origins digest; do
+            if [ "$mode" = apply ] && [ "$phase" = extension ]; then emit_migration "$name"; fi
+        done < plan.tsv
+        printf '%s\n' '\ir migration-plan-extension.sql'
     fi
 } > run.sql
 

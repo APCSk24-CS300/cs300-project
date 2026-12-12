@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { bindPrivateScoringScope, privateScoringScopeRequired } from '../repositories/PrivateScoringScope.ts';
 import { Function7Error } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { lockTrainingPolicyOccurrences } from './TrainingEvidenceOccurrence.ts';
@@ -28,6 +29,9 @@ export class TrainingAssessmentPublisher {
 			await db.query('SELECT 1 FROM "Semester" WHERE semester_id=$1 FOR SHARE', [input.semesterId]);
 			const policy = await readHistoricalTrainingPolicy(db, input.semesterId);
 			if (policy.kind !== 'resolved') throw unavailable();
+			const scoped = await privateScoringScopeRequired(db,true);
+			if (!await bindPrivateScoringScope(db, { operation:'assessment', actor:input.actor,
+				student:input.studentId, faculty:input.facultyId, semester:input.semesterId })) throw unavailable();
 			const { rows: [before] } = await db.query(`SELECT discipline,disability,suspended,expelled,
 				evidence_ref AS "sourceRef",verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"
 				FROM "TrainingAssessmentContext" WHERE student_user_id=$1 AND semester_id=$2 FOR UPDATE`,
@@ -45,9 +49,15 @@ export class TrainingAssessmentPublisher {
 				RETURNING discipline,disability,suspended,expelled,evidence_ref AS "sourceRef",
 					verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"`,
 				[input.studentId, input.semesterId, fact.discipline, fact.disability, fact.suspended, fact.expelled, input.actor]);
-			await writeAudit(db, { actorUserId: input.actor, entityType: 'TrainingAssessmentContext',
-				entityId: JSON.stringify([input.studentId, input.semesterId]), action: before ? 'training.context.correct' : 'training.context.publish',
-				reason: input.reason, before, after: { ...after, facultyId: input.facultyId, interpretationRevision: policy.binding.interpretationRevision } });
+			const audited = { ...after, facultyId:input.facultyId, interpretationRevision:policy.binding.interpretationRevision };
+			if (scoped) {
+				await db.query('SELECT public.phase_d_record_assessment_audit($1,$2,$3,$4::jsonb,$5::jsonb)',
+					[input.studentId,input.semesterId,input.reason,before ? JSON.stringify(before) : null,JSON.stringify(audited)]);
+			} else {
+				await writeAudit(db, { actorUserId:input.actor, entityType:'TrainingAssessmentContext',
+					entityId:JSON.stringify([input.studentId,input.semesterId]), action:before ? 'training.context.correct' : 'training.context.publish',
+					reason:input.reason, before, after:audited });
+			}
 			return after;
 		});
 	}

@@ -255,7 +255,8 @@ export interface AppOptions {
 	/** Explicit controlled UC-22 connection. Absent in normal startup. */
 	manualTrainingEvidencePool?: ConstructorParameters<typeof TrainingEvidenceReviewService>[0],
 	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
-		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
+		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff;
+		ownedScorePool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[2] },
 	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
@@ -288,10 +289,11 @@ export function createApp(options: AppOptions = {}) {
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess, verification,
 		verification && new ActivityPolicyPublisher(DbConnection.pool)));
-	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext);
+	const requests = options.requests ?? requestRuntime;
+	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,
+		readRequestScoringContext,requests?.ownedScorePool);
 	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
-	const requests = options.requests ?? requestRuntime;
 	app.use('/api/v1/requests', createRequestFilingRoute(requests?.filing, adminAccess, requests?.appeals));
 	app.use('/api/v1/requests', createRequestEvidenceRoute(requests?.evidence, adminAccess, !requests?.mutations));
 	app.use('/api/v1/requests', createStudentRequestRoute(requests?.ownerReads, adminAccess, requests?.mutations));

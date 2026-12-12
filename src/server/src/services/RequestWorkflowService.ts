@@ -10,6 +10,7 @@ import { promoteRequestEvidence } from './RequestEvidenceService.ts';
 import type { ActivityAppealApproval, ActivityAppealCommand } from './ActivityAppealApproval.ts';
 import type { NonActivityAppealApproval, NonActivityAppealCommand } from './NonActivityAppealApproval.ts';
 import type { RecognitionApproval, RecognitionCommand } from './RecognitionApproval.ts';
+import { privateScoringScopeRequired, type bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
 
 export type RevisionInput = {
 	description: string;
@@ -36,6 +37,7 @@ type Authority = {
 	activityAppealApproval?: ActivityAppealApproval;
 	nonActivityAppealApproval?: NonActivityAppealApproval;
 	recognitionApproval?: RecognitionApproval;
+	bindScoringScope?: typeof bindRequestScoringScope;
 	routeInitial(db: PoolClient, head: ManagedRequest): Promise<ManagedRequest>;
 };
 
@@ -130,7 +132,9 @@ export class RequestWorkflowService {
 				const subject = await readManagedRequest(db,requestId);
 				if (subject && !requestIsTerminal(subject.status)) {
 					const current = await currentRequestAssignment(db,subject.id);
-					if (current?.managerId === actorId) {
+					if (current?.managerId === actorId && (!this.authority.bindScoringScope || !await privateScoringScopeRequired(db) ||
+						await this.authority.reviewScope(db,actorId,current.scope,subject) === 'allowed' &&
+						await this.authority.bindScoringScope(db,subject,current))) {
 						if (activityScoring && subject.kind === 'activity_score_appeal') scoringLocked = await activityScoring.lock(db,subject);
 						if (nonActivityScoring && subject.kind === 'non_activity_score_appeal') {
 							evidenceLock = await nonActivityScoring.lock(db,subject,current,'recordChange' in action ? action : undefined);
@@ -174,6 +178,8 @@ export class RequestWorkflowService {
 				const blocked = () => new RequestError(409, 'SCORING_CONFIGURATION_REQUIRED', 'The scoring effect cannot be verified');
 				if (!('decisionToken' in action)) throw blocked();
 				if (!assignment || (head.status !== 'under_review' && head.status !== 'additional_information_required')) return invalidState();
+				if (this.authority.bindScoringScope &&
+					!await this.authority.bindScoringScope(db,head,assignment,action.kind === 'approve')) throw blocked();
 				let decision;
 				if ('recognition' in action && recognition && evidenceLock !== undefined) {
 					decision = await recognition.decide(db,head,assignment,action,evidenceLock);

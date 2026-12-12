@@ -76,6 +76,3 @@ BEGIN
   END IF;
 END
 $verified$;
-
-SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE version = 'd3.1-v1';

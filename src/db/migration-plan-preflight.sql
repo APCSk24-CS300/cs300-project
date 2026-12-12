@@ -24,7 +24,7 @@ $target$;
 CREATE TEMP TABLE release_plan (
   step integer GENERATED ALWAYS AS IDENTITY,
   name text PRIMARY KEY,
-  phase text NOT NULL CHECK (phase IN ('base','core','ai','superseded','profile')),
+  phase text NOT NULL CHECK (phase IN ('base','core','ai','superseded','profile','extension')),
   origins text NOT NULL CHECK (origins IN ('both','f7','dev','new')),
   digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$')
 );
@@ -43,7 +43,7 @@ INSERT INTO release_ledger SELECT name FROM public.schema_migrations;
 DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
-    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version <> 'd3.1-v1') THEN
+    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version NOT IN ('d3.1-v1','d3.2-v2')) THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
 END
@@ -120,7 +120,7 @@ BEGIN
 
   WITH pending_steps AS (
     SELECT p.step, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
-    WHERE (p.phase = 'core' OR (p.phase = 'ai' AND context.ai_enabled))
+    WHERE (p.phase IN ('core','extension') OR (p.phase = 'ai' AND context.ai_enabled))
       AND NOT (context.origin <> 'fresh' AND p.origins IN ('both', context.origin))
   )
   SELECT EXISTS (SELECT FROM pending_steps later JOIN pending_steps earlier ON earlier.step < later.step

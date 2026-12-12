@@ -55,15 +55,17 @@ export async function writeAudit(client: Queryable, entry: AuditEntry, returnId 
  */
 export async function withTransaction<T>(pool: Pick<Pool, 'connect'>, fn: (client: PoolClient) => Promise<T>): Promise<T> {
 	const client = await pool.connect();
+	let discard = false;
 	try {
 		await client.query('BEGIN');
 		const result = await fn(client);
 		await client.query('COMMIT');
 		return result;
 	} catch (err) {
-		try { await client.query('ROLLBACK'); } catch { /* the original error matters more */ }
+		try { await client.query('ROLLBACK'); } catch { discard = true; }
 		throw err;
 	} finally {
-		client.release();
+		if (discard) client.release(true);
+		else client.release();
 	}
 }

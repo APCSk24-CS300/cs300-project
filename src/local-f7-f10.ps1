@@ -114,9 +114,9 @@ function Confirm-Container {
 }
 
 function Confirm-Ledger {
-    $planFile = Join-Path $PSScriptRoot 'db/migration-plan-v1.tsv'
-    $plan = @(Get-Content -LiteralPath $planFile | ForEach-Object {
-        if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
+    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
+    $plan = @(Get-Content -LiteralPath $planFiles | ForEach-Object {
+        if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile|extension)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
             throw 'Invalid numbered migration artifact in the worktree.'
         }
         [pscustomobject]@{ Name = $Matches[1]; Phase = $Matches[2]; Origin = $Matches[3]; Hash = $Matches[4] }
@@ -148,12 +148,12 @@ SELECT jsonb_build_object('origin', origin, 'completed', completed_at IS NOT NUL
     AND NOT has_table_privilege('app_runtime', 'public.numbered_migration_plans', 'SELECT'),
   'private_rls', EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
     AND relname IN ('TrainingPolicyEvidence','TrainingAssessmentContext') AND relrowsecurity))
-FROM public.numbered_migration_plans WHERE version = 'd3.1-v1';
+FROM public.numbered_migration_plans WHERE version = 'd3.2-v2';
 \endif
 '@
     $result = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
     if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1) {
-        throw 'No completed numbered d3.1-v1 plan was found on the selected database.'
+        throw 'No completed numbered d3.2-v2 plan was found on the selected database.'
     }
     $receipt = $result[0] | ConvertFrom-Json
     if (!$receipt.completed -or !$receipt.restricted -or !$receipt.ai -or
@@ -161,7 +161,7 @@ FROM public.numbered_migration_plans WHERE version = 'd3.1-v1';
         throw 'Unexpected numbered plan, database or restricted runtime role.'
     }
     $required = @($plan | Where-Object {
-        $_.Phase -in @('base', 'core', 'ai') -or ($receipt.origin -eq 'dev' -and $_.Origin -eq 'dev')
+        $_.Phase -in @('base', 'core', 'ai', 'extension') -or ($receipt.origin -eq 'dev' -and $_.Origin -eq 'dev')
     } | Select-Object -ExpandProperty Name)
     if (Compare-Object -CaseSensitive $required $receipt.applied) { throw 'The applied ledger has missing or unexpected entries.' }
     $skipped = @($plan | Where-Object { $_.Name -cnotin $required })
@@ -174,9 +174,9 @@ FROM public.numbered_migration_plans WHERE version = 'd3.1-v1';
             throw "Unexpected migration disposition for $($item.Name)."
         }
     }
-    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.1-v1 plan and a restricted app_runtime role."
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v2 plan and a restricted app_runtime role."
     if ($receipt.private_rls) {
-        Write-Warning 'Private dev RLS requires a trusted actor or request scope for the remaining evidence and assessment operations.'
+        Write-Warning 'Private dev scoring requires the separately provisioned database and Express scope key.'
     }
 }
 

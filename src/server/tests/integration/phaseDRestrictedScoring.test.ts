@@ -14,7 +14,8 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	skip:!connection,
 }, async t => {
 	const url = new URL(connection!);
-	assert.deepEqual([url.hostname,url.port],['127.0.0.1','15434']);
+	assert.equal(url.hostname,'127.0.0.1');
+	assert.ok(['15434','15435'].includes(url.port),'Use a disposable local fixture port');
 	assert.match(url.pathname,/^\/phase_d_test(?:_[a-z0-9]+)?$/);
 	const database = url.pathname.slice(1);
 	const owner = new Pool({ connectionString:connection });

@@ -40,21 +40,21 @@ describe('activity-discovery service', () => {
         message: 'ok',
         data: {
           items: [summary('ACT-1')],
-          filters: { q: 'clean' },
+          filters: { q: 'clean', topic: ['a', 'b'] },
           pagination: { page: 2, limit: DISCOVERY_PAGE_SIZE, hasMore: true },
         } satisfies DiscoveryCatalog,
       },
     });
 
     const page = await listActivities(
-      { q: 'clean', facultyId: undefined, topic: 'a', location: '' },
+      { q: 'clean', facultyId: undefined, topic: ['a', 'b'], location: '' },
       controller.signal,
       2,
     );
 
     expect(getSpy).toHaveBeenCalledTimes(1);
     const [url, options] = getSpy.mock.calls[0]!;
-    expect(url).toBe(`/activities?q=clean&topic=a&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
+    expect(url).toBe(`/activities?q=clean&topic=a%2Cb&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
     expect(options).toEqual({ signal: controller.signal });
     expect(page).toEqual({ items: [summary('ACT-1')], hasMore: true });
   });

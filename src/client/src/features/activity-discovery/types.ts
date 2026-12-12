@@ -1,5 +1,5 @@
 export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
-export interface DiscoveryFilters { q?:string; facultyId?:string; date?:string; location?:string; topic?:'a'|'b'|'neither'; scoreCriterionId?:string; registrationStatus?:DiscoveryState }
+export interface DiscoveryFilters { q?:string; facultyId?:string; date?:string; location?:string; topic?:('a'|'b'|'neither')[]; scoreCriterionId?:string[]; registrationStatus?:DiscoveryState[] }
 export interface DiscoverySummary {
  id:string;title:string;category:string;organization:string;startsAt:string|null;endsAt:string|null;location:string|null;
  sessionCount:number;capacity:number|null;confirmedCount:number;availableSeats:number|null;waitlistEnabled:boolean;waitlistCount:number;

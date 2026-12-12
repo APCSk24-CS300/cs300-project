@@ -22,6 +22,7 @@
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
  * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
+ * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 010)
  * - notifications[/unread-count|/preferences] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
 const EXACT = new Set([

@@ -7,6 +7,8 @@ import type {
 	QueueNotificationInput
 } from '../types/Notification.ts';
 import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
+import type { RequestNoticeAccess } from './RequestNotificationAccess.ts';
+import { isManagedRequestNotice } from '../helper/notificationNotices.ts';
 import {
 	applyPatch,
 	defaultPreferences,
@@ -26,7 +28,12 @@ export class NotificationService {
 	private readonly emailClient?: EmailDeliveryClient;
 	private readonly preferences?: NotificationPreferenceStore;
 
-	constructor(store: NotificationStore, emailClient?: EmailDeliveryClient, preferences?: NotificationPreferenceStore) {
+	constructor(
+		store: NotificationStore,
+		emailClient?: EmailDeliveryClient,
+		preferences?: NotificationPreferenceStore,
+		private readonly requestAccess?: RequestNoticeAccess
+	) {
 		this.store = store;
 		this.emailClient = emailClient;
 		this.preferences = preferences;

@@ -49,8 +49,11 @@ export function scopeCounts(items: DiscoverySummary[], view: ViewFilters, now: D
 export const toggleCategory = (current: string, chosen: string): string => (current === chosen ? '' : chosen);
 
 /** Anything other than the defaults shows "Clear filters". */
+/** A server filter counts as set when it is a non-empty string or a non-empty list. */
+export const hasValue = (value: unknown): boolean => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+
 export function hasActiveFilters(view: ViewFilters, server: DiscoveryFilters): boolean {
-	return view.scope !== DEFAULT_VIEW.scope || view.category !== DEFAULT_VIEW.category || view.hideClosed !== DEFAULT_VIEW.hideClosed || Object.values(server).some(Boolean);
+	return view.scope !== DEFAULT_VIEW.scope || view.category !== DEFAULT_VIEW.category || view.hideClosed !== DEFAULT_VIEW.hideClosed || Object.values(server).some(hasValue);
 }
 
 /** Categories in the order first seen in the data, without blanks or repeats. */

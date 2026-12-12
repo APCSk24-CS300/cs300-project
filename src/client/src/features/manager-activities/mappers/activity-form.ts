@@ -144,6 +144,12 @@ export const activityFormSchema = z
   .passthrough()
   .superRefine((v, ctx) => {
     if (!v.unlimited && v.capacity.trim() !== "" && !/^\d+$/.test(v.capacity.trim())) ctx.addIssue({ code: "custom", path: ["capacity"], message: msg("validation.wholeNumberOrUnlimited") });
+    const section = v as unknown as Pick<ActivityFormValues, "trainingSectionKey" | "trainingSectionReason">;
+    if (section.trainingSectionKey) {
+      const reason = (section.trainingSectionReason ?? "").trim();
+      if (reason === "") ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: msg("validation.trainingSectionReason") });
+      else if (reason.length > MAX_SECTION_REASON) ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: msg("validation.maxChars", { count: MAX_SECTION_REASON }) });
+    }
   });
 
 /** A server problem path such as `sessions[1].endsAt` as the form's field name. */

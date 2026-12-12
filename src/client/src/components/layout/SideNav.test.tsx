@@ -5,7 +5,7 @@ import { act } from "@testing-library/react";
 import { refreshTestLocale } from "../../../tests/intl";
 import { LOCALE_COOKIE } from "@/i18n/config";
 import { SideNav } from "@/components/layout/SideNav";
-import { NAVIGATION, flattenNav } from "@/libs/navigation";
+import { NAVIGATION, flattenNav, navigationForRole } from "@/libs/navigation";
 import { ROLE_CODES } from "@/libs/roles";
 import { setMockRoute } from "../../../tests/navigation-mock";
 import { render, screen, within } from "../../../tests/test-utils";
@@ -15,7 +15,10 @@ describe("SideNav (FR-024)", () => {
     const { container } = render(<SideNav items={NAVIGATION[role]} currentPath={NAVIGATION[role][0].href} />);
     const labels = Array.from(container.querySelectorAll("[data-nav-label]")).map((el) => el.textContent);
     // A group lists its own label, then its sub-items.
-    expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [tEnglish(i.label), ...(i.children ?? []).map((c) => tEnglish(c.label))]));
+    expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [
+      tEnglish(i.label),
+      ...(i.children ?? []).map((c) => tEnglish(c.label)),
+    ]));
     for (const other of ROLE_CODES.filter((r) => r !== role)) {
       for (const item of NAVIGATION[other].filter((i) => !NAVIGATION[role].some((m) => m.label === i.label))) {
         expect(screen.queryByText(tEnglish(item.label))).not.toBeInTheDocument();
@@ -34,6 +37,7 @@ describe("SideNav (FR-024)", () => {
 
   it("coming-soon items have no href, are aria-disabled, skipped by Tab and labelled", async () => {
     render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/student/calendar");
     const drs = screen.getByText("DRS Management").closest("[aria-disabled]");
     expect(drs).toHaveAttribute("aria-disabled", "true");
     expect(drs?.closest("a")).toBeNull();
@@ -49,11 +53,45 @@ describe("SideNav (FR-024)", () => {
     expect(document.body).toHaveFocus();
   });
 
+  it.each([
+    ["student", "score.read_own", "/student/participation-history", "Participation History", "Lịch sử tham gia"],
+    ["manager", "score.submit", "/manager/non-activity-training-scores", "Non-Activity Training Scores", "Điểm rèn luyện ngoài hoạt động"],
+    ["student", "score.read_own", "/student/training-scores", "My Training Scores", "Điểm rèn luyện của tôi"],
+  ] as const)("localizes %s participation navigation from the global locale (%s, %s)", (role, permission, path, english, vietnamese) => {
+    const items = path === "/student/participation-history" ? NAVIGATION.student : navigationForRole(role, true, [permission]);
+    const setLanguage = (locale: "en" | "vi") => {
+      document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/`;
+      act(() => refreshTestLocale());
+    };
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      setMockRoute(`${path}?lang=en`);
+      setLanguage("vi");
+      render(<SideNav items={items} currentPath={path} collapsed />);
+      const link = screen.getByRole("link", { name: vietnamese });
+      expect(link).toHaveAttribute("href", path);
+      expect(link).toHaveAttribute("aria-current", "page");
+      expect(link).toHaveAttribute("aria-label", vietnamese);
+
+      setLanguage("en");
+      expect(screen.getByRole("link", { name: english })).toBe(link);
+      expect(link).toHaveAttribute("href", path);
+      expect(link).toHaveAttribute("aria-label", english);
+      expect(link).toHaveAttribute("aria-current", "page");
+
+      setLanguage("vi");
+      expect(screen.getByRole("link", { name: vietnamese })).toBe(link);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   describe("collapsed rail", () => {
     it("keeps every link's accessible name and the current page", () => {
       render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
       for (const item of NAVIGATION.student.filter((i) => i.status === "available")) {
-        expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveAttribute("aria-label", tEnglish(item.label));
+        const label = tEnglish(item.label);
+        expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-label", label);
       }
       expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
     });

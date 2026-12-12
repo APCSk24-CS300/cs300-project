@@ -147,6 +147,7 @@ import { createAttendanceListRoute, createManagerAttendanceRoute } from './route
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
 import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
 import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
+import { TrainingScoreSectionGaps } from './ai/tools/sectionGaps.ts';
 import { readRequestScoringContext } from './services/RequestScoringContext.ts';
 import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
 import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
@@ -239,6 +240,10 @@ export interface AppOptions {
 	activityDiscoveryStore?: ActivityDiscoveryStore,
 	calendarStore?: CalendarStore,
 	notificationStore?: NotificationStore,
+	requestNoticeAccess?: RequestNoticeAccess,
+	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
+	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
+		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
 	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
@@ -260,8 +265,9 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
-		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
+	// One reader of the student's own training score: their score page and the assistant's recommendations.
+	const ownScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext);
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownScores,adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// These operations have no runtime providers in normal composition. The local harness injects them explicitly.
 	app.use('/api/v1/requests', createRequestFilingRoute(options.requests?.filing, adminAccess, options.requests?.appeals));
@@ -281,7 +287,7 @@ export function createApp(options: AppOptions = {}) {
 	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
 	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
 	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
-		apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.embeddingModel
+		apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.embeddingModel
 	});
 	const retriever = new Retriever(knowledgeStore, embeddings);
 	// Tests that pass a fake model get no policy tool unless they pass an embedding client too (as with the classifier).
@@ -290,11 +296,12 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: aiSettings,
 		logger: usageLogger,
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch,
+			{ gaps: new TrainingScoreSectionGaps(DbConnection.pool, ownScores) }),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
-				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
+				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.classifierModel })
 				: undefined)
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
@@ -364,7 +371,8 @@ export function createApp(options: AppOptions = {}) {
 		new NotificationService(
 			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
 			new ExternalEmailClient(),
-			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool))
+			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
+			options.requestNoticeAccess
 		)
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));

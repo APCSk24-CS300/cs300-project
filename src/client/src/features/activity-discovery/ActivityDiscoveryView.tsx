@@ -31,7 +31,7 @@ import { ScopeTabs,scopeTabId } from './components/ScopeTabs';
 import { FeaturedActivityCard } from './components/FeaturedActivityCard';
 import type { CardProps } from './components/parts';
 import { compareActivities,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
-import { categoriesOf,hasActiveFilters,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
+import { categoriesOf,hasActiveFilters,hasValue,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
 import type { DiscoveryFilters,DiscoverySummary } from './types';
 const format=(value:string|null,locale:Locale)=>value ? new Intl.DateTimeFormat(INTL_TAG[locale],{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : msg("discovery.toBeAnnounced");
 const input='h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text';
@@ -44,6 +44,26 @@ const OUTCOMES=['confirmed','waitlisted','pending_approval','cancelled','rejecte
 const known=<T extends string>(list:readonly T[],value:string):value is T=>(list as readonly string[]).includes(value);
 /** The label of a status code; an unknown code is shown as stored. */
 const badgeText=(code:string)=>known(BADGES,code)?msg(`discovery.badge.${code}`):properCase(code.replaceAll('_',' '));
+function CheckboxFilterGroup({label,options,selected,onToggle,emptyText,error}:{label:string;options:{value:string;label:string}[];selected:string[];onToggle:(value:string)=>void;emptyText?:string;error?:string}) {
+ return (
+  <fieldset className="flex flex-col gap-2 rounded-xl border border-divider bg-surface-muted/40 p-3">
+   <legend className="px-1 text-xs font-semibold text-heading">{label}</legend>
+   {options.length===0 ? (
+    <p className="text-xs text-text-muted">{emptyText}</p>
+   ) : (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+     {options.map(option=>(
+      <label key={option.value} className="inline-flex cursor-pointer items-center gap-2 text-sm text-text">
+       <input type="checkbox" className="size-4 accent-primary" checked={selected.includes(option.value)} onChange={()=>onToggle(option.value)} />
+       <span>{option.label}</span>
+      </label>
+     ))}
+    </div>
+   )}
+   {error?<p role="alert" className="text-xs text-danger">{error}</p>:null}
+  </fieldset>
+ );
+}
 export function ActivityDiscoveryView(){
  const t=useTranslations('discovery');
  const locale=useLocale();
@@ -51,7 +71,7 @@ export function ActivityDiscoveryView(){
  const {user}=useAuth(); const isStudent=user?.role==='student'; const root=isStudent?'/student/activities':'/manager/activity-discovery';
  const router=useRouter(); const pathname=usePathname(); const params=useSearchParams();
  // The address carries view, quick filter, category and search, so a view can be shared and survives a reload.
- const [initial]=useState(()=>{const status=params.get('status')??'';const quick:Scope=known(QUICK,status)?status:'';const filters:DiscoveryFilters={...(params.get('q')?{q:params.get('q')!}:{}),...(quick==='open'?{registrationStatus:'open' as const}:{})};return{quick,filters,category:params.get('category')??'',view:params.get('view')==='list'?'list' as const:'grid' as const};});
+ const [initial]=useState(()=>{const status=params.get('status')??'';const quick:Scope=known(QUICK,status)?status:'';const filters:DiscoveryFilters={...(params.get('q')?{q:params.get('q')!}:{}),...(quick==='open'?{registrationStatus:['open' as const]}:{})};return{quick,filters,category:params.get('category')??'',view:params.get('view')==='list'?'list' as const:'grid' as const};});
  const [draft,setDraft]=useState<DiscoveryFilters>(initial.filters); const [active,setActive]=useState<DiscoveryFilters>(initial.filters);
  const [items,setItems]=useState<DiscoverySummary[]>([]); const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
  const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({}); const [message,setMessage]=useState(''); const [revision,setRevision]=useState(0);
@@ -74,13 +94,18 @@ export function ActivityDiscoveryView(){
  },[active,revision,now]);
  async function loadMore(){setLoadingMore(true);try{const data=await listActivities(active,undefined,page+1);setItems(current=>[...current,...data.items.filter(row=>!current.some(known=>known.id===row.id))]);setPage(page+1);setHasMore(data.hasMore);remember(data.items);setCriteria(current=>Array.from(new Map([...current,...data.items.filter(item=>item.score).map(item=>({value:item.score!.criterionId,label:item.score!.criterion}))].map(option=>[option.value,option])).values()));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):msg("discovery.loadMoreFailed"));}finally{setLoadingMore(false);}}
  const change=(key:keyof DiscoveryFilters,value:string)=>setDraft(current=>({...current,[key]:value||undefined}));
+ const toggle=(key:'topic'|'scoreCriterionId'|'registrationStatus',value:string)=>setDraft(current=>{
+  const list=(current[key] as string[]|undefined)??[];
+  const next=list.includes(value)?list.filter(item=>item!==value):[...list,value];
+  return {...current,[key]:next.length>0?next:undefined};
+ });
  const apply=(next:DiscoveryFilters)=>{setStatus('loading');setActive(next);setRevision(n=>n+1);};
- const submit=()=>{if(quick==='open'&&draft.registrationStatus!=='open')setQuick('');if(!wide)setFiltersOpen(false);apply({...draft});};
+ const submit=()=>{if(quick==='open'&&draft.registrationStatus?.join()!=='open')setQuick('');if(!wide)setFiltersOpen(false);apply({...draft});};
  const reset=()=>{setDraft({});setQuick('');setCategory('');setFieldErrors({});apply({...filtersEmpty});};
  /** "Clear filters": back to All activities, every category, closed ones shown, no search or advanced filter. */
  const clearAll=()=>{setHideClosed(false);reset();};
  // "Open now" is a server filter; the other chips narrow the pages already loaded.
- function chooseQuick(next:Scope){setQuick(next);if(next==='open'||quick==='open'){const registrationStatus=next==='open'?'open' as const:undefined;setDraft(current=>({...current,registrationStatus}));apply({...active,registrationStatus});}}
+ function chooseQuick(next:Scope){setQuick(next);if(next==='open'||quick==='open'){const registrationStatus=next==='open'?['open' as const]:undefined;setDraft(current=>({...current,registrationStatus}));apply({...active,registrationStatus});}}
  async function follow(item:DiscoverySummary){try{await setActivityFollow(item.id,!item.isFollowed);setItems(current=>current.map(row=>row.id===item.id?{...row,isFollowed:!row.isFollowed}:row));setMessage(item.isFollowed?msg("discovery.unfollowed"):msg("discovery.followed"));}catch(error){setMessage(isApiError(error)&&error.status===401?msg("discovery.sessionExpired"):isApiError(error)&&error.status===409?msg("discovery.cannotFollow"):msg("discovery.followFailed"));}}
  async function openRegister(item:DiscoverySummary){setConflict(null);setBusyId(item.id);try{const detail=await registrationService.getActivity(item.id);setSessionIds([]);setPending({item,detail});}catch(error){setMessage(isApiError(error)?error.message:msg("discovery.optionsFailed"));}finally{setBusyId(null);}}
  async function submitRegistration(target:{item:DiscoverySummary;detail:ActivityRegistrationDetail;sessionIds:string[]},acknowledgeConflicts=false){
@@ -94,20 +119,42 @@ export function ActivityDiscoveryView(){
  const {visible,featured,rest}=useMemo(()=>{
   // Scope AND category AND "hide closed" (lib/filters); the server filters are already applied to the rows.
   const visible=items.filter(item=>matchesView(item,{scope:quick,category,hideClosed},now)).map(toActivityCardModel).sort(compareActivities(now));
-  const browsing=!quick&&!category&&!hideClosed&&!Object.values(active).some(Boolean);
+  const browsing=!quick&&!category&&!hideClosed&&!Object.values(active).some(hasValue);
   // Chosen once from the first page, so "Load more" or registering never swaps the card at the top.
   const featured=wide&&browsing?visible.find(model=>model.id===featuredId)??null:null;
   return{visible,featured,rest:featured?visible.filter(model=>model.id!==featured.id):visible};
  },[items,hideClosed,quick,category,active,wide,now,featuredId]);
  const cardProps=(model:ActivityCardModel):CardProps=>{const item=items.find(row=>row.id===model.id)!;return{model,now,href:`${root}/${encodeURIComponent(model.id)}`,isStudent,busy:busyId===model.id,onRegister:()=>void openRegister(item),onFollow:()=>void follow(item)};};
+ function filterValueLabel(
+  key: keyof DiscoveryFilters,
+  value: string,
+): string {
+  if (key === "registrationStatus") {
+    return tm(badgeText(value));
+  }
+
+  if (key === "topic") {
+    if (value === "neither") return t("neither");
+    if (value === "a") return "A";
+    if (value === "b") return "B";
+  }
+
+  if (key === "scoreCriterionId") {
+    return criteria.find(
+      option => option.value === value,
+    )?.label ?? value;
+  }
+
+  return value;
+}
  const fields=<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
  <FormField label={t('facultyId')} hideRequirementBadge error={fieldErrors.facultyId}><input className={input} value={draft.facultyId??''} onChange={e=>change('facultyId',e.target.value)} /></FormField>
  <FormField label={t('sessionDate')} hideRequirementBadge error={fieldErrors.date}><input type="date" className={input} value={draft.date??''} onChange={e=>change('date',e.target.value)} /></FormField>
  <FormField label={t('location')} hideRequirementBadge><input className={input} value={draft.location??''} onChange={e=>change('location',e.target.value)} /></FormField>
- <FormField label={t('topic')} hideRequirementBadge><Select value={draft.topic??''} onChange={e=>change('topic',e.target.value)} placeholder={t('allTopics')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} /></FormField>
- <FormField label={t('criterion')} hideRequirementBadge error={fieldErrors.scoreCriterionId}><Select value={draft.scoreCriterionId??''} onChange={e=>change('scoreCriterionId',e.target.value)} placeholder={t('allCriteria')} options={criteria} /></FormField>
+ <CheckboxFilterGroup label={t('topic')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} selected={draft.topic??[]} onToggle={value=>toggle('topic',value)} />
+ <CheckboxFilterGroup label={t('criterion')} options={criteria} selected={draft.scoreCriterionId??[]} onToggle={value=>toggle('scoreCriterionId',value)} emptyText={t('allCriteria')} error={fieldErrors.scoreCriterionId} />
  {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:value}))} /></FormField>}
- <FormField label={t('registrationStatus')} hideRequirementBadge><Select value={draft.registrationStatus??''} onChange={e=>change('registrationStatus',e.target.value)} placeholder={t('allStatuses')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} /></FormField>
+ <CheckboxFilterGroup label={t('registrationStatus')} options={['upcoming','open','full','closed'].map(value=>({value,label:tm(badgeText(value))}))} selected={draft.registrationStatus??[]} onToggle={value=>toggle('registrationStatus',value)} />
  </div>;
  return <div className="space-y-5">
  <ActivityToolbar query={draft.q??''} onQueryChange={value=>change('q',value)} onSubmit={submit} onClear={reset} fields={fields} filtersOpen={filtersOpen} onFiltersOpenChange={setFiltersOpen} phone={!wide} view={view} onViewChange={setView} hideClosed={hideClosed} onHideClosedChange={setHideClosed} />
@@ -115,7 +162,7 @@ export function ActivityDiscoveryView(){
   <ScopeTabs idBase={idBase} scopes={scopesFor(isStudent)} value={quick} onChange={chooseQuick} counts={status==='ready'?scopeCounts(items,{scope:quick,category,hideClosed},now,!hasMore):null} panelId={panelId} />
   <CategoryChips categories={categories} value={category} onChange={setCategory} phone={!wide} onMore={()=>setFiltersOpen(true)} />
  </div>
- {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${value}`).join(" · ")})}</p>}
+ {Object.values(active).some(hasValue)&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>hasValue(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${(Array.isArray(value)?value:[value]).map(item=>filterValueLabel(key as keyof DiscoveryFilters,String(item))).join(', ')}`).join(" · ")})}</p>}
  <ActiveFiltersSummary count={visible.length} hasMore={hasMore} scope={quick} category={category} canClear={hasActiveFilters({scope:quick,category,hideClosed},active)} onClear={clearAll} />
  <ActionToast message={status==='error'?'':tm(message)} onDismiss={()=>setMessage('')} />
  <div id={panelId} role="tabpanel" aria-labelledby={scopeTabId(idBase,quick)} className="space-y-5">

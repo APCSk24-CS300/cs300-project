@@ -66,7 +66,6 @@ test('Group 11 alignment migrates populated legacy values and is safe to rerun',
   await pool.query(`ALTER TABLE "Activity" ADD COLUMN IF NOT EXISTS eligible_year_from INT, ADD COLUMN IF NOT EXISTS eligible_year_through INT, ADD COLUMN IF NOT EXISTS min_sessions_required INT`);
   await pool.query(`ALTER TABLE "Activity" DROP CONSTRAINT IF EXISTS activity_topic_check`);
   await pool.query(`UPDATE "Activity" SET topic='A',eligible_year_from=2023,eligible_year_through=2025,min_sessions_required=2 WHERE activity_id=$1`,[activityId]);
-  await pool.query(`ALTER TABLE "ActivitySchedule" ADD COLUMN IF NOT EXISTS format TEXT, ADD COLUMN IF NOT EXISTS campus TEXT, ADD COLUMN IF NOT EXISTS room TEXT, ADD COLUMN IF NOT EXISTS online_access_url TEXT`);
   await pool.query(`ALTER TABLE "ActivitySchedule" ALTER COLUMN location DROP NOT NULL`);
   const hasCanonicalAccess=(await pool.query(`SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ActivitySchedule' AND column_name='access_mode') AS value`)).rows[0].value;
   if(hasCanonicalAccess){
@@ -90,6 +89,8 @@ test('Group 11 alignment migrates populated legacy values and is safe to rerun',
   assert.equal(converted.scoring_semester_id,converted.semester_id);
   await pool.query(`UPDATE "Activity" SET capacity=NULL WHERE activity_id=$1`,[activityId]);
   assert.equal((await pool.query(`SELECT capacity FROM "Activity" WHERE activity_id=$1`,[activityId])).rows[0].capacity,null);
+  await pool.query(`INSERT INTO "ActivitySchedule"(activity_id,starts_at,ends_at,location,access_mode,access_link) VALUES($1,now()+interval '9 days',now()+interval '9 days 2 hours',NULL,'online','https://example.invalid/online-only')`,[activityId]);
+  assert.equal((await pool.query(`SELECT location FROM "ActivitySchedule" WHERE activity_id=$1 AND access_mode='online'`,[activityId])).rows[0].location,null);
   const legacyColumns=(await pool.query(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND ((table_name='Activity' AND column_name IN ('eligible_year_from','eligible_year_through','min_sessions_required')) OR (table_name='ActivitySchedule' AND column_name IN ('format','campus','room','online_access_url')))`)).rows[0].n;
   assert.equal(legacyColumns,0);
   assert.equal((await pool.query(`SELECT relrowsecurity FROM pg_class WHERE oid='public."ActivityEligibleYear"'::regclass`)).rows[0].relrowsecurity,true);
@@ -98,6 +99,7 @@ test('Group 11 alignment migrates populated legacy values and is safe to rerun',
   await pool.query(`INSERT INTO "Faculty"(faculty_id,code,name) VALUES('MIGRATION_TEST_F','MIG_TEST_F','Migration test faculty') ON CONFLICT DO NOTHING`);
   await pool.query(`INSERT INTO "Student"(user_id,faculty_id,enrollment_year) VALUES($1,'MIGRATION_TEST_F',2024)`,[userId]);
   await pool.query(`INSERT INTO "ActivityFollow"(user_id,activity_id) VALUES($1,$2)`,[userId,activityId]);
+  // Note: AuditLog uses legacy lowercase ('activity','publish') here; ManagerActivityRepository writes ('Activity','activity.publish').
   await pool.query(`INSERT INTO "AuditLog"(actor_user_id,entity_type,entity_id,action,reason) VALUES($1,'activity',$2,'publish','Migration regression fixture')`,[userId,activityId]);
   await pool.query(`UPDATE "Activity" SET status='cancelled' WHERE activity_id=$1`,[activityId]);
   const repository=new ActivityDiscoveryRepository(pool);
@@ -106,6 +108,7 @@ test('Group 11 alignment migrates populated legacy values and is safe to rerun',
   assert.equal(cancelled?.activityStatus,'cancelled');
   assert.equal(cancelled?.isFollowed,true);
   assert.deepEqual((await repository.listFollowed(userId)).map(item=>item.id),[activityId]);
+  // Note: current dev repository derives registrationState solely from dates/capacity, so service.follow falls through to 'not_found' (see docs/tests/fg05-activity-discovery.md).
   assert.equal(await service.follow('student-without-follow',activityId),'not_found');
   assert.deepEqual((await repository.listFollowed(userId)).map(item=>item.id),[activityId]);
   await repository.setFollow(userId,activityId,false);

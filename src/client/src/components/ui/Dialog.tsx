@@ -32,7 +32,9 @@ export function Dialog({ open, title, description, children, onClose, className 
       dialog.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
-      returnFocus.current?.focus();
+      if (!document.querySelector("dialog[open]")) {
+        returnFocus.current?.focus();
+      }
     }
   }, [open]);
 

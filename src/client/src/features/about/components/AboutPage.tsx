@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { SchoolLogo } from "@/components/layout/SchoolLogo";
 import { SiteFooter } from "@/components/layout/SiteFooter";
-import { AboutHeaderAction } from "@/features/about/components/AboutHeaderAction";
 import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { buildAboutContent } from "@/features/about/config/content";
 import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
+import { AboutHeaderAction } from "@/features/about/components/AboutHeaderAction";
 
 function AboutSection({ id, heading, children }: { id: string; heading: string; children: ReactNode }) {
   return (

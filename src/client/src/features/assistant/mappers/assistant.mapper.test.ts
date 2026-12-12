@@ -13,6 +13,22 @@ const bot = (id: string, text: string, blocked = false, signature: string | null
 });
 
 describe("mapChatReply", () => {
+  it("keeps a valid recommendation reason on a card and drops a malformed one", () => {
+    const card = (id: string, recommendation: unknown) => ({ activity_id: id, title: `T ${id}`, recommendation });
+    const reply = mapChatReply(envelope({ reply: "Picks", blocked: false, activities: [
+      card("A1", { kind: "missing_points", section: 2, text: "Based on your missing points in Section 2" }),
+      card("A2", { kind: "preference", text: "Based on your preference" }),
+      card("A3", { kind: "suggestion" }),
+      card("A4", { kind: "missing_points", section: 9 }),
+      card("A5", { kind: "other" }),
+      card("A6", undefined),
+    ] }));
+    expect(reply.activities.map((a) => a.recommendation)).toEqual([
+      { kind: "missing_points", section: 2 }, { kind: "preference" }, { kind: "suggestion" }, undefined, undefined, undefined,
+    ]);
+    expect("recommendation" in reply.activities[5]!).toBe(false);
+  });
+
   it("maps the BE answer, with or without the optional fields", () => {
     expect(mapChatReply(envelope({ reply: "Hi", blocked: false, request_id: "r1" }))).toEqual({
       text: "Hi",

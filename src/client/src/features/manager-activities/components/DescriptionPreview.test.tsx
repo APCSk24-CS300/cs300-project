@@ -99,11 +99,11 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     const { user, container } = await openDraft();
     await user.click(tab("Preview page"));
     const text = panel().textContent!;
-    const deadline = vnDateTime("2026-11-07T01:00:00.000Z");
+    const deadline = vnDateTime("2026-11-07T01:00:00.000Z", "en");
     // The same layout as the student page: hero, key facts, About, Extra information (open in the preview), sessions, files.
     const expected = [
       "No category yet", "Draft workshop", "(faculty)", "Description", "Bring a <laptop>", "Semesters", "Training score counted in", "Registration period",
-      vnDateTime("2026-10-01T01:00:00.000Z"), "Cancellation deadline", deadline, "Capacity", "Unlimited", "Enrollment years", "2024, 2025", "Faculties",
+      vnDateTime("2026-10-01T01:00:00.000Z", "en"), "Cancellation deadline", deadline, "Capacity", "Unlimited", "Enrollment years", "2024, 2025", "Faculties",
       "Waiting list", "No waiting list", "Sessions", "Session 1: Hybrid", "Hall I", "https://meet.example.com/x", "Files", "rules.pdf",
     ];
     let at = 0;

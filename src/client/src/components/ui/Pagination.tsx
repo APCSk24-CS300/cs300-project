@@ -9,11 +9,11 @@ type PaginationProps = {
   labels?: { navigation: string; previous: string; next: string; position: string };
 };
 
-export function Pagination({ page, totalPages, onPageChange, disabled = false }: PaginationProps) {
+export function Pagination({ page, totalPages, onPageChange, disabled = false, labels }: PaginationProps) {
   const t = useTranslations("ui");
   return (
     <nav
-      aria-label={t("pagination")}
+      aria-label={labels?.navigation ?? t("pagination")}
       className="flex items-center justify-between gap-3 rounded-2xl border border-divider bg-surface px-4 py-2.5 shadow-xs"
     >
       <Button
@@ -23,10 +23,10 @@ export function Pagination({ page, totalPages, onPageChange, disabled = false }:
         disabled={disabled || page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
-        {t("previous")}
+        {labels?.previous ?? t("previous")}
       </Button>
       <p className="text-sm font-medium text-text-muted tabular-nums" aria-live="polite">
-        {t("pageOf", { page: String(page), totalPages: String(totalPages) })}
+        {labels?.position ?? t("pageOf", { page: String(page), totalPages: String(totalPages) })}
       </p>
       <Button
         variant="ghost"
@@ -35,7 +35,7 @@ export function Pagination({ page, totalPages, onPageChange, disabled = false }:
         disabled={disabled || page >= totalPages}
         onClick={() => onPageChange(page + 1)}
       >
-        {t("next")}
+        {labels?.next ?? t("next")}
       </Button>
     </nav>
   );

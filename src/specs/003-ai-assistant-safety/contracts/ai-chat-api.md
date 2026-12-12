@@ -95,6 +95,22 @@ After confirming, the client sends the next question with `action_result`: `{ "k
 
 `activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. `search_activities` leaves out activities the student is registered for or whose sessions overlap their booked sessions (same overlap rule as registration); `sessions` lets the client stop the student ticking two activities that overlap each other. The client shows them, after any proposed activities, in one checklist with a View link per row; proposed activities start ticked, the others unticked, and the student registers the ticked ones with one confirm. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
 
+Ranking (implemented, students only): when a student's `search_activities` call asks for open activities (`open_only` true, the default), the server ranks the results for that student, whatever the question's wording. It returns exactly `limit` activities when that many match, all open for registration now with seats left, eligible, not registered and without a schedule clash, with no duplicates. The split adapts instead of being fixed:
+
+1. About 70% (`GAP_SHARE`) from the score sections the student is missing points in this semester (maximum minus effective points per category of their own training score, the same figures as their score page). Sections are shared in proportion to their missing points, so a bigger gap gets more activities. An activity's section is the first digit of its `training_section_key`; unclassified activities never count here.
+2. The rest from the student's preferred categories: the ones they chose (`UserInterest`) plus the ones they have verified participation in at least `PREFERENCE_MIN_PARTICIPATIONS` (2) times (`ai_my_participated_category_v`, migration 027). Without interests: random open activities when the search has no `query` or `category`, otherwise the other matches in their usual order.
+3. When either pool runs short (no missing points, no matching interests), the other fills the list: missing points, then interests, then the rest.
+
+Each ranked card carries `recommendation`, which the client shows as a small line under the title (translated). Cards filled in plain order for a filtered search, managers' searches and `open_only: false` searches have none.
+
+| `kind` | Extra field | `text` (English) |
+|---|---|---|
+| `missing_points` | `section`: 1 to 6 | `Based on your missing points in Section 2` |
+| `preference` | | `Based on your preference` |
+| `suggestion` | | `Suggested to try something new` |
+
+The model sees the same line as `recommended_because` on each ranked row. Ranking needs `db/migrations/026_ai_activity_training_section.sql` (adds `category_id` and `training_section_key` to `ai_activity_public_v`); without it the search still works, unranked, and the server logs a reminder.
+
 ### 429 response (bar full)
 
 ```json

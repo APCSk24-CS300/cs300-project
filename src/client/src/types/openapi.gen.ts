@@ -4885,6 +4885,53 @@ export interface components {
             request_id?: string;
             /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
             signature?: string;
+            /** @description Activities the reply names, shown as a checklist under it. Taken from `search_activities` rows only. Empty for refusals. For a student's open search they come ranked and each carries `recommendation`. */
+            activities: components["schemas"]["AiChatActivity"][];
+            /** @description Registrations the assistant proposes (`propose_registrations`); nothing is registered until the student confirms. `null` when there is no proposal. */
+            proposal: {
+                /** @enum {string} */
+                kind: "registration";
+                activities: components["schemas"]["AiChatActivity"][];
+            } | null;
+        };
+        /** @description One activity card. Times are ISO 8601 UTC; the client shows them in Vietnam time. */
+        AiChatActivity: {
+            /** @example ACT-2026-014 */
+            activity_id: string;
+            /** @example Green Summer 2026 */
+            title: string;
+            /** @example Volunteering */
+            category: string;
+            /** @example Youth Union */
+            organization: string;
+            /** @description `null` when the activity has no capacity limit. */
+            seats_left: number | null;
+            /** Format: date-time */
+            registration_closes_at: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the first session.
+             */
+            starts_at: string | null;
+            /** @description Place of the first session. */
+            location: string | null;
+            /** @description Every session, so the client can stop the student ticking two activities that overlap. */
+            sessions: {
+                /** Format: date-time */
+                starts_at: string;
+                /** Format: date-time */
+                ends_at: string;
+            }[];
+            recommendation?: components["schemas"]["AiActivityRecommendation"];
+        };
+        /** @description Why a student's ranked search picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
+        AiActivityRecommendation: {
+            /** @enum {string} */
+            kind: "missing_points" | "preference" | "suggestion";
+            /** @description Score section (category) with missing points; present only when `kind` is `missing_points`. */
+            section?: number;
+            /** @example Based on your missing points in Section 2 */
+            text: string;
         };
         AiChatResponse: {
             /** @example true */

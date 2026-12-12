@@ -4,7 +4,11 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.12.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.13.0). Published planned operations require implementation before callers enable them.
+
+## 1.13.0 - AI chat activity cards and ranking reasons
+
+Documents what `POST /ai/chat` already returns on `AiChatReply`: the `activities` cards and the registration `proposal` (new schema `AiChatActivity`), and the new optional `recommendation` on each card (`AiActivityRecommendation`: `missing_points` with `section`, `preference` or `suggestion`, plus the English `text`). A student's open activity search is ranked toward the score sections they are missing points in and their preferred categories (specs/003 contracts/ai-chat-api.md, "Ranking"). Additive only; existing fields are unchanged.
 
 ## 1.12.0 - Function 10 Requests contract
 

@@ -81,6 +81,21 @@ test('a 429 on the main key is retried once with the backup key', async () => {
 	assert.deepEqual(keys, ['k', 'b']);
 });
 
+test('with several backup keys, each 429 moves on to the next key, and limited keys are skipped next time', async () => {
+	const limited = new Set(['k', 'b0', 'b1']);
+	const keys: string[] = [];
+	const fetchFn = (async (_u: string, init: any) => {
+		const key = init.headers['x-goog-api-key'];
+		keys.push(key);
+		return limited.has(key) ? new Response('{}', { status: 429 })
+			: new Response(JSON.stringify(answer('activities', { activities: 1 })), { status: 200 });
+	}) as unknown as typeof fetch;
+	const c = new DecisionClassifier({ apiKey: 'k', backupApiKeys: ['b0', 'b1', 'b2'], model: 'm', fetchFn });
+	assert.equal((await c.classify('hi', { roles: ['student'] })).topic, 'activities');
+	assert.equal((await c.classify('hello', { roles: ['student'] })).topic, 'activities');
+	assert.deepEqual(keys, ['k', 'b0', 'b1', 'b2', 'b2']);
+});
+
 test('an HTTP error names the provider\'s error code, not its message', async () => {
 	const ctx = { roles: ['student' as const] };
 	await assert.rejects(

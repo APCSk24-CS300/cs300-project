@@ -87,6 +87,14 @@ export class FakeToolDataStore implements ToolDataStore {
 		this.registrationQueries.push({ userId, status, limit });
 		return this.registrations.slice(0, limit);
 	}
+
+	interests: number[] = [];
+	interestQueries: string[] = [];
+	async myInterestCategoryIds(userId: string) {
+		if (this.fail) throw new Error('db down');
+		this.interestQueries.push(userId);
+		return this.interests;
+	}
 }
 
 /** Runs fn with console.error captured, returning what was logged. */

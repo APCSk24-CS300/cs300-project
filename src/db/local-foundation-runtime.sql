@@ -104,5 +104,8 @@ BEGIN
   IF to_regprocedure('public.phase_c_apply_local_runtime()') IS NOT NULL THEN
     PERFORM public.phase_c_apply_local_runtime();
   END IF;
+  IF to_regprocedure('public.phase_c_replace_manager_permissions(text,text,integer[],integer,text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.phase_c_replace_manager_permissions(text,text,integer[],integer,text) TO app_runtime;
+  END IF;
 END
 $phase_c$;

@@ -41,10 +41,22 @@ function adminRules(before: { rows: any[] }, after: { rows: any[] }): [RegExp, R
 const target = (role: string, version = 1) => ({ rows: [{ role, version }] });
 const permission = (id: string, code: string) => ({ id, code, description: null });
 const common = (role: string): [RegExp, Reply][] => [
+	[/SELECT current_user = 'app_runtime'/, { rows: [{ restricted: false }] }],
 	[/SELECT r\.code AS role, u\.version/, target(role)],
 	[/JOIN "RoleAllowedPermission" a ON a\.role_id = r\.role_id/, { rows: [permission('900', 'ai.chat'), permission('922', 'audit.read')] }],
 	[/FROM "Permission" WHERE permission_id = ANY/, { rows: [permission('900', 'ai.chat')] }]
 ];
+
+test('restricted Manager replacement uses the scoped audited database routine', async () => {
+	const { pool, calls } = scriptedPool([
+		[/SELECT current_user = 'app_runtime'/, { rows: [{ restricted: true }] }],
+		...adminRules(admins(FULL), admins(FULL)), ...common('manager')
+	]);
+	assert.equal((await new AccountPermissionRepository(pool).replace('m1', ['900'], 1, ctx)).kind, 'ok');
+	const write = calls.find(call => call.sql.includes('phase_c_replace_manager_permissions'));
+	assert.deepEqual(write?.params, ['a1', 'm1', ['900'], 1, 'r']);
+	assert.ok(!calls.some(call => call.sql.startsWith('DELETE FROM "UserPermission"')));
+});
 
 const ctx = { actorUserId: 'a1', reason: 'r' };
 const count = (sqls: string[], needle: string) => sqls.filter(s => s.includes(needle)).length;

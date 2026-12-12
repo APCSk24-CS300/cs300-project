@@ -1,9 +1,13 @@
 import { tEnglish } from "../../../tests/english";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { act } from "@testing-library/react";
+import { refreshTestLocale } from "../../../tests/intl";
+import { LOCALE_COOKIE } from "@/i18n/config";
 import { SideNav } from "@/components/layout/SideNav";
 import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES } from "@/libs/roles";
+import { setMockRoute } from "../../../tests/navigation-mock";
 import { render, screen, within } from "../../../tests/test-utils";
 
 describe("SideNav (FR-024)", () => {

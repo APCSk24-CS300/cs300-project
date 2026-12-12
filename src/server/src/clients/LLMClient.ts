@@ -6,12 +6,19 @@ export type LLMErrorKind = 'not_configured' | 'unavailable' | 'timeout' | 'quota
 
 export class LLMError extends Error {
 	kind: LLMErrorKind;
+	retryAfterSeconds?: number;   // for 'quota': how long the provider asked us to wait, when it said so
 
-	constructor(kind: LLMErrorKind, message: string) {
+	constructor(kind: LLMErrorKind, message: string, retryAfterSeconds?: number) {
 		super(message);
 		this.name = 'LLMError';
 		this.kind = kind;
+		if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
 	}
+}
+
+/** Optional output settings for one call. `json`: ask the provider for a JSON body (structured answers such as section suggestions). */
+export interface GenerateOptions {
+	json?: boolean
 }
 
 /** Tokens a call used, as reported by the provider. Output includes any "thinking" tokens. */
@@ -67,5 +74,5 @@ export interface ToolContext {
  * `generate` again with one more exchange. The model never runs anything itself.
  */
 export interface LLMClient {
-	generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext): Promise<LLMResult>;
+	generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext, options?: GenerateOptions): Promise<LLMResult>;
 }

@@ -48,7 +48,9 @@ describe("Account permissions (spec 008 FR-010, FR-013, FR-019, FR-020)", () => 
     const { container } = setup(STUDENT);
     const form = await permissionsForm();
     expect(within(form).getByRole("checkbox", { name: /ai\.chat\)/ })).toBeChecked();
-    expect(within(form).getAllByRole("checkbox")).toHaveLength(5);
+    expect(within(form).getAllByRole("checkbox")).toHaveLength(7);
+    expect(within(form).getByRole("checkbox", { name: /participation\.read_own/ })).toBeChecked();
+    expect(within(form).getByRole("checkbox", { name: /score\.read_own/ })).toBeChecked();
     expect(within(form).queryByRole("checkbox", { name: /ai\.usage\.read/ })).not.toBeInTheDocument();
     expect(within(form).queryByRole("checkbox", { name: /users\.manage/ })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);

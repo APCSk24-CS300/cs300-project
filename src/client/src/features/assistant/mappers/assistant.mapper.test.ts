@@ -35,14 +35,16 @@ describe("mapChatReply", () => {
   it("maps activity cards, drops entries without an id or title, and ignores them on a refusal", () => {
     const activities = [
       { activity_id: "A1", title: "Green Summer", category: "Volunteering", organization: "Union", seats_left: 4,
-        registration_closes_at: "2026-12-05T01:00:00.000Z", starts_at: "2026-12-06T01:00:00.000Z", location: "Main Hall" },
+        registration_closes_at: "2026-12-05T01:00:00.000Z", starts_at: "2026-12-06T01:00:00.000Z", location: "Main Hall",
+        sessions: [{ starts_at: "2026-12-06T01:00:00.000Z", ends_at: "2026-12-06T04:00:00.000Z" }, { starts_at: "bad", ends_at: "2026-12-06T04:00:00.000Z" }] },
       { activity_id: "", title: "No id" },
       { title: "Missing id" },
       "junk",
     ];
     expect(mapChatReply(envelope({ reply: "Try Green Summer.", blocked: false, activities })).activities).toEqual([
       { id: "A1", title: "Green Summer", category: "Volunteering", organization: "Union", seatsLeft: 4,
-        registrationClosesAt: new Date("2026-12-05T01:00:00.000Z"), startsAt: new Date("2026-12-06T01:00:00.000Z"), location: "Main Hall" },
+        registrationClosesAt: new Date("2026-12-05T01:00:00.000Z"), startsAt: new Date("2026-12-06T01:00:00.000Z"), location: "Main Hall",
+        sessions: [{ startsAt: new Date("2026-12-06T01:00:00.000Z"), endsAt: new Date("2026-12-06T04:00:00.000Z") }] },
     ]);
     expect(mapChatReply(envelope({ reply: "No", blocked: true, activities })).activities).toEqual([]);
   });

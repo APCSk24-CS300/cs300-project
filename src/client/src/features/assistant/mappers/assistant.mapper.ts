@@ -34,6 +34,13 @@ export function mapChatActivities(value: unknown): AssistantActivity[] {
       registrationClosesAt: toDate(a.registration_closes_at),
       startsAt: toDate(a.starts_at),
       location: typeof a.location === "string" && a.location !== "" ? a.location : null,
+      sessions: Array.isArray(a.sessions)
+        ? a.sessions.filter(isRecord).flatMap((s) => {
+            const startsAt = toDate(s.starts_at);
+            const endsAt = toDate(s.ends_at);
+            return startsAt && endsAt ? [{ startsAt, endsAt }] : [];
+          })
+        : [],
     }];
   });
 }

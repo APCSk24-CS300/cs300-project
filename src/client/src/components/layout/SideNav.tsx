@@ -231,6 +231,16 @@ export function SideNav({ items, currentPath, onNavigate, collapsed = false }: S
           );
         }
         const current = isCurrent(item, currentPath);
+        const linkProps = {
+          href: item.href,
+          onClick: onNavigate,
+          "aria-current": current ? "page" as const : undefined,
+          className: cn(
+            "flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[0.9375rem] font-semibold lg:group-data-[collapsed=true]/nav:justify-center lg:group-data-[collapsed=true]/nav:px-0 transition-[color,background-color,outline-offset,scale] duration-(--duration-base) active:scale-[0.98]",
+            current ? "bg-primary text-on-primary shadow-xs" : "text-heading hover:bg-surface-muted hover:text-primary",
+          ),
+        };
+        const icon = <NavItemIcon id={item.id} className={cn("size-4.5 shrink-0", current ? "text-on-primary" : "text-text-muted")} />;
         return (
           <li key={item.id} className="relative" {...(collapsed ? tipHandlers(item.id) : {})}>
             <Link

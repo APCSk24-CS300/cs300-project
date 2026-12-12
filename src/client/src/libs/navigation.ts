@@ -84,6 +84,21 @@ export function getDashboardPath(role?: RoleCode | null): string {
   return NAVIGATION[role].find((item) => item.id === "dashboard")?.href ?? "/login";
 }
 
+export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
+  const items = NAVIGATION[role];
+  if (mockMode && role === "student" && permissions.includes("score.read_own")) {
+    return items.map(item => item.ucId === "UC-24" ? {
+      ...item, label: "nav.myTrainingScores", href: "/student/training-scores", status: "available",
+    } : item);
+  }
+  if (role !== "manager" || !permissions.includes("score.submit")) return items;
+  const insertAt = items.findIndex(item => item.ucId === "UC-21") + 1;
+  return [...items.slice(0, insertAt), {
+    id: "non-activity-training-scores", label: "nav.nonActivityTrainingScores",
+    href: "/manager/non-activity-training-scores", status: "available", ucId: "UC-22",
+  }, ...items.slice(insertAt)];
+}
+
 export function isSafeRedirectPath(value: unknown): value is string {
   if (typeof value !== "string" || value.length === 0) {
     return false;

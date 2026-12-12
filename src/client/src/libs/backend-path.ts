@@ -52,7 +52,15 @@ const EXACT = new Set([
   "manager/organizations",
   "manager/faculties",
   "manager/categories",
+  "manager/attendance-result/activities",
+  "training-scores/me/policy-summary",
+  "training-scores/me/policy-contributions",
+  "manager/training-score-evidence/options",
+  "manager/training-score-evidence/records",
+  "manager/training-score-evidence/previews",
   "manager/semesters",
+  "manager/training-sections",
+  "manager/training-sections/suggestions",
   "manager/reports/activities",
   "manager/reports/registrations",
   "manager/reports/training-scores",
@@ -88,6 +96,33 @@ const REGISTRATION_SHAPES = [
 ];
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
+const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
+
+export function isRequestApiPath(path: string) {
+  return /^(requests|manager\/(appeals|appeal-windows)|admin\/request-assignments)(\/|$)/.test(path);
+}
+
+export function requestForwardMethods(path: string): readonly string[] {
+  if (path === "requests") return ["GET", "POST"];
+  if (path === "requests/filing-options") return ["GET"];
+  if (path === "requests/evidence-uploads") return ["POST"];
+  if (path === "manager/appeals" || path === "manager/appeal-windows") return ["GET"];
+  if (/^manager\/appeal-windows\/[A-Za-z0-9_-]{1,64}\/[1-9][0-9]{0,9}$/.test(path)) return ["GET","PUT"];
+  const staff = /^(manager\/appeals|admin\/request-assignments)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (staff && REQUEST_ID.test(staff[2])) {
+    if (staff[1] === "admin/request-assignments") return staff[3] ? [] : ["GET","PUT"];
+    if (staff[3] === "review-context") return ["GET"];
+    if (staff[3] === "open" || staff[3] === "actions") return ["POST"];
+    return [];
+  }
+  const [area, requestId, resource, evidenceId, ...extra] = path.split("/");
+  if (area !== "requests" || !REQUEST_ID.test(requestId ?? "")) return [];
+  if (evidenceId === undefined && ["revisions","replies","withdrawal"].includes(resource ?? "")) return ["POST"];
+  return resource === undefined || (resource === "evidence" && REQUEST_EVIDENCE_ID.test(evidenceId ?? "") && !extra.length)
+    ? ["GET"] : [];
+}
+
 function matchesShape(segments: string[], shape: string[]): boolean {
   return segments.length === shape.length && shape.every((part, i) => (part === "*" ? ID_SEGMENT.test(segments[i]!) : segments[i] === part));
 }
@@ -97,7 +132,34 @@ export function isAllowedBackendPath(path: string): boolean {
   if (segments.some((s) => s === "" || s === "." || s === ".." || s.toLowerCase().includes("%2e%2e"))) {
     return false;
   }
+  if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(segments[3] ?? "")) return false;
+    if (segments.length === 4 || (segments.length === 5 && ["history", "proposal", "versions", "export"].includes(segments[4]!))) return true;
+    if (segments[4] === "versions") return segments.length === 6 && /^[1-9][0-9]{0,9}$/.test(segments[5] ?? "");
+    return segments[4] === "sessions" && /^[1-9][0-9]{0,18}$/.test(segments[5] ?? "") &&
+      (segments.length === 6 || (segments.length === 7 && ["previews", "delete-list"].includes(segments[6]!)));
+  }
+  if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
+  if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
+  if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {
+    return isActivityIdSegment(segments[2]!) && (segments.length === 4 ||
+      (segments.length === 5 && segments[4] === "verify") ||
+      (segments.length === 6 && segments[4] === "verifications" && ID_SEGMENT.test(segments[5]!)));
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-export") {
+    return segments.length === 4 && isActivityIdSegment(segments[2]!);
+  }
+  if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "sessions" && segments[5] === "attendance") {
+    return isActivityIdSegment(segments[2]!) && /^[1-9][0-9]{0,18}$/.test(segments[4]!) &&
+      (segments.length === 6 || (segments.length === 7 && segments[6] === "previews"));
+  }
   if (segments[0] === "notifications" && NUMERIC_ID.test(segments[1] ?? "")) {
     return (segments.length === 3 && ["read", "target"].includes(segments[2]!))
       || (segments.length === 4 && segments[2] === "delivery" && segments[3] === "retry");
@@ -123,12 +185,15 @@ export function isAllowedBackendPath(path: string): boolean {
  */
 export const MAX_FORWARDED_BODY_BYTES = 10 * 1024 * 1024 + 64 * 1024;
 
+/** Paths that call Gemini: the assistant and the section suggestions (an embedding plus one generation, spec 010). */
+const AI_PATHS = new Set(["ai/chat", "manager/training-sections/suggestions"]);
+
 /**
- * How long the forwarder waits for the backend. The AI assistant gets longer: the BE allows its Gemini
+ * How long the forwarder waits for the backend. The AI paths get longer: the BE allows its Gemini
  * call 20 s (ai-chatbot-design §7.5 layer A), so a 10 s cut would turn slow answers into 502s.
  */
 export function forwardTimeoutMs(path: string): number {
-  return path === "ai/chat" ? 25_000 : 10_000;
+  return AI_PATHS.has(path) ? 25_000 : 10_000;
 }
 
 /** Sign-in and session paths: the dev fallback token is never attached to them. */

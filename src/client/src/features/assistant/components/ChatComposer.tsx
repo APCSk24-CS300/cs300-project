@@ -2,7 +2,7 @@
 
 import { useMessages } from "next-intl";
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui/Button";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { inputClasses } from "@/components/ui/TextInput";
 import { CHAT_LIMITS } from "@/features/assistant/types/assistant";
 import { cn } from "@/libs/cn";
@@ -20,7 +20,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const canSend = !busy && text.trim().length > 0;
 
-  // One line tall, the same height as the Send button; grows with the text up to the CSS max height, then scrolls.
+  // One line tall, the same height as the send button; grows with the text up to the CSS max height, then scrolls.
   useLayoutEffect(() => {
     const box = textareaRef.current;
     if (!box) return;
@@ -47,7 +47,7 @@ export function ChatComposer({ onSend, busy }: ChatComposerProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <form onSubmit={handleSubmit} className="flex items-end gap-2">
       {/* No visible label: the placeholder says what to type; screen readers get the label through aria-label. */}
       <div className="flex-1">
         <textarea

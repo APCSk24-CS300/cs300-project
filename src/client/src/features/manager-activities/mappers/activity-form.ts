@@ -34,7 +34,14 @@ export interface ActivityFormValues {
   capacity: string;
   minAttendedSessions: string;
   sessions: SessionValues[];
+  /** The training policy section the activity fits (spec 010); all three are empty when none is chosen. */
+  trainingPolicyKey: string;
+  trainingSectionKey: string;
+  trainingSectionReason: string;
 }
+
+/** Longest reason the server keeps for a chosen section (spec 010 FR-009). */
+export const MAX_SECTION_REASON = 500;
 
 const VN_OFFSET_MS = 7 * 3_600_000;
 
@@ -57,6 +64,7 @@ export function emptyForm(organizationId = ""): ActivityFormValues {
   return {
     title: "", descriptionDoc: null, organizationId, categoryId: "", topic: "neither", semesterId: "", secondSemesterId: "", scoringSemesterId: "", enrollmentYears: "",
     facultyIds: [], registrationOpensAt: "", registrationClosesAt: "", waitlistEnabled: false, unlimited: false, capacity: "", minAttendedSessions: "", sessions: [],
+    trainingPolicyKey: "", trainingSectionKey: "", trainingSectionReason: "",
   };
 }
 
@@ -71,6 +79,9 @@ export function toFormValues(a: ManagerActivity): ActivityFormValues {
       sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "",
       accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
     })),
+    trainingPolicyKey: a.trainingSection?.policyKey ?? "",
+    trainingSectionKey: a.trainingSection?.sectionKey ?? "",
+    trainingSectionReason: a.trainingSection?.reason ?? "",
   };
 }
 
@@ -106,6 +117,10 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
       accessLink: orNull(s.accessLink),
       capacity: s.capacity.trim() === "" ? null : whole(s.capacity) ?? Number.NaN,
     })),
+    // no section clears it; the same section keeps a Student Affairs confirmation, a new one is saved as proposed (spec 010 D-006)
+    trainingSection: v.trainingSectionKey
+      ? { policyKey: v.trainingPolicyKey, sectionKey: v.trainingSectionKey, reason: v.trainingSectionReason.trim() }
+      : null,
   } as Omit<ManagerActivityPatch, "confirmCapacityReduction">;
 }
 

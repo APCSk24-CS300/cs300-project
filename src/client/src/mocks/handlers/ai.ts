@@ -122,6 +122,7 @@ function toCard({ a, seatsLeft }: ReturnType<typeof openActivities>[number]) {
     registration_closes_at: a.registrationClosesAt,
     starts_at: a.sessions[0]?.startsAt ?? null,
     location: a.sessions[0]?.location ?? null,
+    sessions: a.sessions.map((s) => ({ starts_at: s.startsAt, ends_at: s.endsAt })),
   };
 }
 

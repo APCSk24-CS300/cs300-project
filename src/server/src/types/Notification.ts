@@ -27,6 +27,7 @@ export interface ClaimedNotificationDelivery {
 	message: string;
 	attemptCount: number;
 	claimToken: string;
+	eventKey?: string | null;
 }
 
 export interface NotificationView {
@@ -78,8 +79,9 @@ export interface NotificationStore {
 	getOwned(recipientUserId: string, notificationId: string): Promise<NotificationView | null>;
 	unreadCount(recipientUserId: string): Promise<number>;
 	markRead(recipientUserId: string, notificationId: string): Promise<NotificationView | null>;
-	claimOwnedEmailDelivery(recipientUserId: string, notificationId: string): Promise<ClaimedNotificationDelivery | null>;
-	claimPendingEmailDeliveries(limit: number): Promise<ClaimedNotificationDelivery[]>;
+	claimOwnedEmailDelivery(recipientUserId: string, notificationId: string, includeManagedRequests?: boolean): Promise<ClaimedNotificationDelivery | null>;
+	claimPendingEmailDeliveries(limit: number, includeManagedRequests?: boolean): Promise<ClaimedNotificationDelivery[]>;
+	deferRequestEmailAttempt?(notificationId: string, claimToken: string): Promise<void>;
 	finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null>;
 	listDueActivityReminders(now: Date, windowEnd: Date): Promise<QueueNotificationInput[]>;
 	queue(input: QueueNotificationInput): Promise<boolean>;

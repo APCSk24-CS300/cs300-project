@@ -1,7 +1,7 @@
 -- AI Assistant schema (specs/003-ai-assistant-safety/data-model.md).
 -- Run after schema.sql, connected to the myHCMUS database:
 --   psql -h localhost -U <user> -d myHCMUS -v ai_password="'<password>'" -f db/ai_schema.sql
--- Safe to run more than once. Changes no existing table.
+-- Safe to rerun after 009_ai_view_alignment on older databases. Changes no existing table.
 -- Needs the pgvector extension (Docker image pgvector/pgvector:pg18).
 
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -130,6 +130,7 @@ CREATE OR REPLACE VIEW ai_activity_public_v AS
 SELECT a.activity_id, a.title, a.description, a.eligibility_notes,
        c.name AS category, a.semester_id, o.name AS organization,
        a.capacity, a.registration_opens_at, a.registration_closes_at, a.status,
+       (SELECT sum(s.base_points) FROM "ActivityScore" s WHERE s.activity_id = a.activity_id) AS base_points,
        a.capacity - (SELECT count(*) FROM "Registration" r
                      WHERE r.activity_id = a.activity_id AND r.status IN ('pending_approval', 'confirmed')) AS seats_left,
        (SELECT array_agg(e.faculty_id) FROM "ActivityEligibility" e WHERE e.activity_id = a.activity_id) AS faculty_ids,
@@ -178,6 +179,20 @@ GROUP BY m.user_id, a.activity_id, a.title, a.status;
 CREATE OR REPLACE VIEW ai_service_link_v AS
 SELECT name, url FROM "ServiceLink" WHERE is_active;
 
+CREATE OR REPLACE VIEW ai_my_interest_v AS
+SELECT i.user_id, c.category_id, c.name AS category
+FROM "UserInterest" i
+JOIN "ActivityCategory" c ON c.category_id = i.category_id;
+
+CREATE OR REPLACE VIEW ai_my_schedule_v AS
+SELECT r.user_id, a.activity_id, c.name AS category,
+       s.starts_at, s.ends_at, s.location
+FROM "Registration" r
+JOIN "Activity" a ON a.activity_id = r.activity_id
+JOIN "ActivityCategory" c ON c.category_id = a.category_id
+JOIN "ActivitySchedule" s ON s.activity_id = a.activity_id
+WHERE r.status = 'confirmed';
+
 -- Least-privilege role for the AI module (research R1, data-model.md "Database role").
 -- The password comes from psql -v ai_password=...; it is never stored in this file.
 DO $$
@@ -192,7 +207,7 @@ ALTER ROLE ai_gateway PASSWORD :ai_password;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ai_gateway;
 GRANT SELECT ON ai_activity_public_v, ai_my_registration_v, ai_my_score_v, ai_scoring_rule_v,
-                ai_managed_activity_v, ai_service_link_v,
+                ai_managed_activity_v, ai_service_link_v, ai_my_interest_v, ai_my_schedule_v,
                 "AiKnowledgeChunk", "SystemSetting", "AiUserQuota" TO ai_gateway;
 GRANT INSERT ON "AiRequestLog", "AiToolCall", "AiFlag" TO ai_gateway;
 GRANT SELECT ON "AiRequestLog" TO ai_gateway;            -- re-seeding the daily project counter

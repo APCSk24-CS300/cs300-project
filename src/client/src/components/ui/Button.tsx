@@ -15,6 +15,7 @@ type ButtonProps = {
   size?: ButtonSize;
   href?: string;
   isLoading?: boolean;
+  showLoadingSpinner?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   children: ReactNode;
@@ -59,6 +60,7 @@ export function Button({
   size = "md",
   href,
   isLoading = false,
+  showLoadingSpinner = true,
   leftIcon,
   rightIcon,
   children,
@@ -71,18 +73,19 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = Boolean(disabled) || isLoading;
+  const shouldShowSpinner = isLoading && showLoadingSpinner;
   const classes = cn(
     "inline-flex min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-pill font-semibold transition-[color,background-color,border-color,box-shadow,outline-offset,scale] active:scale-[0.97] disabled:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none",
     variantClasses[variant],
     sizeClasses[size],
     // Anchors the spinner, which sits in the padding so the button keeps its width while pending.
-    isLoading && !leftIcon && "relative",
+    shouldShowSpinner && !leftIcon && "relative",
     className,
   );
 
   const content = (
     <>
-      {isLoading ? (
+      {shouldShowSpinner ? (
         <span
           aria-hidden="true"
           className={cn(
@@ -94,7 +97,7 @@ export function Button({
         leftIcon
       )}
       <span>{children}</span>
-      {isLoading && rightIcon ? (
+      {shouldShowSpinner && rightIcon ? (
         <span aria-hidden="true" className="invisible inline-flex">
           {rightIcon}
         </span>

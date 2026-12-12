@@ -39,4 +39,29 @@ describe("Button", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     expect(button).toBeDisabled();
   });
+  it("shows a spinner by default while loading", () => {
+  render(<Button isLoading>Submitting</Button>);
+
+  const button = screen.getByRole("button", {
+    name: "Submitting",
+  });
+
+  expect(button.querySelector(".animate-spin")).toBeInTheDocument();
+});
+
+it("can hide the loading spinner without losing the pending state", () => {
+  render(
+    <Button isLoading showLoadingSpinner={false}>
+      Submitting...
+    </Button>,
+  );
+
+  const button = screen.getByRole("button", {
+    name: "Submitting...",
+  });
+
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(button.querySelector(".animate-spin")).toBeNull();
+});
 });

@@ -5,6 +5,7 @@ import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery
 import { textToDoc } from '../helper/richDocument.ts';
 
 type SummaryRow = {
+ training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
 	location: string | null; session_count: number; capacity: number | null; confirmed_count: number; waitlist_count: number;
 	waitlist_enabled: boolean; registration_opens_at: Date; registration_closes_at: Date; registration_state: ActivityDiscoverySummary['registrationState'];
@@ -13,7 +14,7 @@ type SummaryRow = {
 };
 
 const BASE_SELECT = `
- SELECT a.activity_id, a.title, c.name AS category, o.name AS organization,
+ SELECT to_jsonb(a)->>'training_policy_key' AS training_policy_key, to_jsonb(a)->>'training_section_key' AS training_section_key, to_jsonb(a)->>'section_classification' AS section_classification, to_jsonb(a)->>'section_classification_reason' AS section_classification_reason, a.activity_id, a.title, c.name AS category, o.name AS organization,
    min(s.starts_at) AS starts_at, max(s.ends_at) AS ends_at,
    (array_agg(s.location ORDER BY s.starts_at) FILTER (WHERE s.schedule_id IS NOT NULL))[1] AS location,
    count(DISTINCT s.schedule_id)::int AS session_count, a.capacity,
@@ -52,6 +53,7 @@ const BASE_SELECT = `
 function summary(row: SummaryRow): ActivityDiscoverySummary {
 	const confirmedCount = Number(row.confirmed_count ?? 0);
 	return {
+		trainingSection: row.training_section_key ? {policyKey:row.training_policy_key!,sectionKey:row.training_section_key,status:row.section_classification!,reason:row.section_classification_reason!} : null,
 		id: row.activity_id, title: row.title, category: row.category, organization: row.organization, activityStatus:row.activity_status,
 		startsAt: row.starts_at?.toISOString() ?? null, endsAt: row.ends_at?.toISOString() ?? null,
 		location: row.location, sessionCount: Number(row.session_count ?? 0), capacity: row.capacity,

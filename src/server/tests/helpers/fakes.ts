@@ -4,7 +4,7 @@ import type { IdentityStore } from '../../src/repositories/IdentityRepository.ts
 import type { AIRole } from '../../src/types/AIIdentity.ts';
 import type { SettingsSource } from '../../src/repositories/AiSettingsRepository.ts';
 import type { RequestLogRow, RequestLogStore, ToolCallRow } from '../../src/repositories/AiRequestLogRepository.ts';
-import type { ActivityRow, ActivitySearch, RegistrationRow, ToolDataStore } from '../../src/repositories/AiToolViewsRepository.ts';
+import type { ActivityRow, ActivitySearch, BookedSessionRow, RegistrationRow, ToolDataStore } from '../../src/repositories/AiToolViewsRepository.ts';
 
 export interface FakeUser { roles: AIRole[], facultyId?: string | null, permissions?: string[] }
 
@@ -65,6 +65,7 @@ export class FakeToolDataStore implements ToolDataStore {
 	activities: ActivityRow[] = [];
 	registrations: RegistrationRow[] = [];
 	searches: ActivitySearch[] = [];
+	bookedQueries: string[] = [];
 	registrationQueries: { userId: string, status: string | null, limit: number }[] = [];
 	fail = false;
 
@@ -72,6 +73,13 @@ export class FakeToolDataStore implements ToolDataStore {
 		if (this.fail) throw new Error('db down');
 		this.searches.push(s);
 		return this.activities.slice(0, s.limit);
+	}
+
+	booked: BookedSessionRow[] = [];
+	async myBookedSessions(userId: string) {
+		if (this.fail) throw new Error('db down');
+		this.bookedQueries.push(userId);
+		return this.booked;
 	}
 
 	async myRegistrations(userId: string, status: string | null, limit: number) {

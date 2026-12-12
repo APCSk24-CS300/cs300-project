@@ -25,7 +25,7 @@ before(() => {
 	console.error = () => {};
 	world = ManagerWorld.default();
 	access = world.accessStore();
-	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), adminOrganizationMemberStore: new FakeOrgMemberStore(world), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), quiet: true });
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), adminOrganizationMemberStore: new FakeOrgMemberStore(world), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), trainingSectionStore: { listCurrent: async () => ({ policyKey: 'hcmus-1028-2020-v1', items: [] }), titleOf: async () => null }, quiet: true });
 	server = app.listen(0);
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
 });
@@ -37,10 +37,20 @@ interface Op { key: string, method: string, path: string, body?: unknown, ifMatc
 const ALL_MANAGERS_OK = { M1: 200, M2: 200, M3: 200, M4: 200, MC: 200, MF: 200, MO: 200 };
 const NOT_MANAGER = { anon: 401, S1: 403, ADMIN: 403 };
 const ADMIN_ONLY = { anon: 401, S1: 403, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 };
+const NO_ATTENDANCE_PERMISSION = { ...NOT_MANAGER, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 };
 const REPORT_ACCESS = { M1: 200, M2: 200, M3: 403, M4: 403, MC: 403, MF: 200, MO: 200 };
 
 // `key` is the route as the routers declare it, so the coverage scan below can tell when an operation is missing here.
 const OPS: Op[] = [
+	...[
+		['GET', '/manager/activities/{activityId}/sessions/{sessionId}/attendance', '/manager/activities/ACT-1/sessions/1/attendance'],
+		['POST', '/manager/activities/{activityId}/sessions/{sessionId}/attendance/previews', '/manager/activities/ACT-1/sessions/1/attendance/previews'],
+		['GET', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['PATCH', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['DELETE', '/manager/attendance-previews/{previewId}', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001'],
+		['POST', '/manager/attendance-previews/{previewId}/confirm', '/manager/attendance-previews/00000000-0000-4000-8000-000000000001/confirm'],
+		['GET', '/manager/activities/{activityId}/participation-review', '/manager/activities/ACT-1/participation-review'],
+	].map(([method, template, path]) => ({ key: `${method} ${template}`, method, path, expect: NO_ATTENDANCE_PERMISSION })),
 	{ key: 'GET /manager/activities', method: 'GET', path: '/manager/activities', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
 	{ key: 'POST /manager/activities', method: 'POST', path: '/manager/activities', body: { title: 'Matrix', organizationId: '1' }, expect: { ...NOT_MANAGER, M1: 201, M2: 201, M3: 403, M4: 403 } },
 	{ key: 'GET /manager/activities/{activityId}', method: 'GET', path: '/manager/activities/ACT-1', expect: { ...NOT_MANAGER, M1: 200, M2: 200, M3: 404, M4: 404 } },
@@ -72,6 +82,9 @@ const OPS: Op[] = [
 	{ key: 'GET /manager/reports/registrations/export', method: 'GET', path: '/manager/reports/registrations/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	{ key: 'GET /manager/reports/training-scores', method: 'GET', path: '/manager/reports/training-scores?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	{ key: 'GET /manager/reports/training-scores/export', method: 'GET', path: '/manager/reports/training-scores/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	// training policy sections (spec 010): the list needs activity.manage; the AI suggestions also need ai.chat.manager_tools, which the fixture managers lack
+	{ key: 'GET /manager/training-sections', method: 'GET', path: '/manager/training-sections', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
+	{ key: 'POST /manager/training-sections/suggestions', method: 'POST', path: '/manager/training-sections/suggestions', body: { description: 'short' }, expect: { ...NOT_MANAGER, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 } },
 	// the activity import (D-015): a session is only visible to its creator, so every manager gets 404 for an id that is not theirs
 	{ key: 'POST /manager/imports', method: 'POST', path: '/manager/imports', expect: { ...NOT_MANAGER } },
 	{ key: 'GET /manager/imports/{importId}', method: 'GET', path: '/manager/imports/00000000-0000-4000-8000-000000000001', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404 } },
@@ -161,6 +174,8 @@ test('the permission and the account state are read on every request: removing t
 test('coverage: every operation of every Manager*Route.ts router is in the matrix', () => {
 	const prefixes: Record<string, string> = {
 		'ManagerActivitiesRoute.ts': '/manager/activities',
+		'ManagerAttendanceRoute.ts': '/manager',
+		'ManagerParticipationReviewRoute.ts': '/manager',
 		'ManagerAnnouncementsRoute.ts': '/manager/activities/:activityId/announcements',
 		'ManagerAttachmentsRoute.ts': '/manager/activities/:activityId/attachments',
 		'AdminOrganizationMembersRoute.ts': '/admin/organizations',
@@ -168,7 +183,8 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 		'ManagerImportRoute.ts': '/manager/imports',
 		'ManagerReportsRoute.ts': '/manager/reports',
 		'ManagerExportRoute.ts': '/manager/reports',
-		'ActivityPublicRoute.ts': '/activities'
+		'ActivityPublicRoute.ts': '/activities',
+		'ManagerTrainingSectionsRoute.ts': '/manager/training-sections'
 	};
 	const lookupPaths: Record<string, string> = { createManagerOrganizationsRoute: '/organizations', createManagerFacultiesRoute: '/faculties', createManagerCategoriesRoute: '/categories', createManagerSemestersRoute: '/semesters' };
 	const routesDir = new URL('../../src/routes/', import.meta.url);
@@ -181,8 +197,8 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 		for (const factory of factories) {
 			const name = /^(\w+)\(/.exec(factory)![1]!;
 			const lookupBase = lookupPaths[name] ?? '';
-			for (const m of factory.matchAll(/router\.all\(\s*'([^']+)',\s*access\.method\(\[([^\]]+)\]\)/g)) {
-				const methods = [...m[2]!.matchAll(/HTTPMethod\.(\w+)/g)].map(x => x[1]);
+			for (const m of factory.matchAll(/router\.all\(\s*'([^']+)',\s*(?:privateFunction7Response,\s*)?access\.method\(\[([^\]]+)\]\)/g)) {
+				const methods = [...m[2]!.matchAll(/HTTPMethod\.(\w+)|'([A-Z]+)'/g)].map(x => x[1] ?? x[2]);
 				const path = (prefix + lookupBase + (m[1] === '/' ? '' : m[1])).replace(/:(\w+)/g, '{$1}');
 				for (const method of methods) found.add(`${method} ${path}`);
 			}
@@ -210,4 +226,23 @@ test('the two manager permissions are separate: reports need activity.reports.vi
 			assert.equal(await status('/manager/activities'), activities, `${held.join('+')} on activities`);
 		}
 	} finally { access.accounts.M1!.permissions = saved; }
+});
+
+test('the AI section suggestions need both activity.manage and ai.chat.manager_tools (spec 010 FR-002)', async () => {
+	const status = async () => (await fetch(`${base}/manager/training-sections/suggestions`, {
+		method: 'POST', headers: { Authorization: token('M1'), 'Content-Type': 'application/json' }, body: JSON.stringify({ description: 'short' })
+	})).status;
+	const saved = access.accounts.M1!.permissions;
+	try {
+		for (const [held, want] of [
+			[['activity.manage'], 403],
+			[['ai.chat.manager_tools'], 403],
+			[['activity.manage', 'ai.chat.manager_tools'], 400] // allowed, then refused by validation before any AI call
+		] as const) {
+			access.accounts.M1!.permissions = [...held];
+			assert.equal(await status(), want, held.join('+'));
+		}
+	} finally {
+		access.accounts.M1!.permissions = saved;
+	}
 });

@@ -9,9 +9,10 @@ import type { AssistantActivity, ChatMessage } from "@/features/assistant/types/
 const PREFIX = "myhcmus.assistant.chat.";
 const VERSION = 1;
 
-type StoredActivity = Omit<AssistantActivity, "registrationClosesAt" | "startsAt"> & {
+type StoredActivity = Omit<AssistantActivity, "registrationClosesAt" | "startsAt" | "sessions"> & {
   registrationClosesAt: string | null;
   startsAt: string | null;
+  sessions?: { startsAt: string; endsAt: string }[];
 };
 
 const toDate = (value: unknown): Date | null => {
@@ -22,7 +23,16 @@ const toDate = (value: unknown): Date | null => {
 
 const reviveActivities = (list: unknown): AssistantActivity[] | undefined =>
   Array.isArray(list)
-    ? (list as StoredActivity[]).map((a) => ({ ...a, registrationClosesAt: toDate(a.registrationClosesAt), startsAt: toDate(a.startsAt) }))
+    ? (list as StoredActivity[]).map((a) => ({
+        ...a,
+        registrationClosesAt: toDate(a.registrationClosesAt),
+        startsAt: toDate(a.startsAt),
+        sessions: (a.sessions ?? []).flatMap((s) => {
+          const startsAt = toDate(s.startsAt);
+          const endsAt = toDate(s.endsAt);
+          return startsAt && endsAt ? [{ startsAt, endsAt }] : [];
+        }),
+      }))
     : undefined;
 
 function isMessage(value: unknown): value is ChatMessage {

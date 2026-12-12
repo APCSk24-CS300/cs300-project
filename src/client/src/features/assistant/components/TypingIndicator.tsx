@@ -1,7 +1,7 @@
 import { useMessages } from "next-intl";
 import { Skeleton } from "@/components/ui/Skeleton";
 
-/** Loading state of an answer: a placeholder bubble the size of a short reply, so the layout stays put. */
+/** Loading state of an answer: Messenger-style "typing" bubble with three dots that jump one after another. */
 export function TypingIndicator() {
   const content = useMessages().assistant.content;
   return (

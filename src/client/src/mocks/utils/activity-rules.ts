@@ -43,12 +43,29 @@ export interface SemesterRef {
 
 export const DRAFT_FIELDS = [
   "title", "description", "descriptionDoc", "organizationId", "categoryId", "topic", "semesterId", "secondSemesterId", "scoringSemesterId",
-  "eligibility", "registrationOpensAt", "registrationClosesAt", "waitlistEnabled", "capacity", "minAttendedSessions", "sessions",
+  "eligibility", "registrationOpensAt", "registrationClosesAt", "waitlistEnabled", "capacity", "minAttendedSessions", "sessions", "trainingSection",
 ];
 
 const err = (field: string, code: string, message: string): FieldError => ({ field, code, message });
 const blank = (v: unknown) => typeof v !== "string" || v.trim() === "";
 const time = (v: unknown) => (typeof v === "string" ? Date.parse(v) : Number.NaN);
+
+const SECTION_KEY = /^[1-6][.][0-9]+([.][0-9]+)?$/;
+const MAX_SECTION_REASON = 500;
+
+/** The shape of `trainingSection`, as the server's trainingSectionErrors (spec 010 FR-009): absent or null is fine. */
+export function trainingSectionErrors(value: unknown): FieldError[] {
+  if (value === undefined || value === null) return [];
+  if (typeof value !== "object" || Array.isArray(value)) return [err("trainingSection", "INVALID_VALUE", "Choose a training policy section or clear it")];
+  const v = value as Record<string, unknown>;
+  const out: FieldError[] = [];
+  for (const key of Object.keys(v)) if (!["policyKey", "sectionKey", "reason"].includes(key)) out.push(err(`trainingSection.${key}`, "INVALID_VALUE", `${key} cannot be set`));
+  if (typeof v.policyKey !== "string" || v.policyKey.trim() === "") out.push(err("trainingSection.policyKey", "REQUIRED", "Choose a training policy section"));
+  if (typeof v.sectionKey !== "string" || !SECTION_KEY.test(v.sectionKey)) out.push(err("trainingSection.sectionKey", "INVALID_VALUE", "Choose a training policy section"));
+  if (typeof v.reason !== "string" || v.reason.trim() === "") out.push(err("trainingSection.reason", "REQUIRED", "Say why the activity fits this section"));
+  else if (v.reason.trim().length > MAX_SECTION_REASON) out.push(err("trainingSection.reason", "INVALID_RANGE", `Use at most ${MAX_SECTION_REASON} characters`));
+  return out;
+}
 
 export function nextConsecutiveSemester(semesters: SemesterRef[], firstId: string): SemesterRef | null {
   const ordered = [...semesters].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
@@ -80,6 +97,7 @@ export function validateDraft(draft: Draft, semesters: SemesterRef[]): FieldErro
   const out: FieldError[] = [];
   for (const key of Object.keys(draft)) if (!DRAFT_FIELDS.includes(key)) out.push(err(key, "INVALID_VALUE", `${key} cannot be set`));
   if (blank(draft.title)) out.push(err("title", "REQUIRED", "Enter a title"));
+  out.push(...trainingSectionErrors(draft.trainingSection));
   if (draft.topic !== undefined && !["a", "b", "neither"].includes(draft.topic)) out.push(err("topic", "INVALID_VALUE", "Choose topic A, B or Neither"));
   const opens = time(draft.registrationOpensAt);
   const closes = time(draft.registrationClosesAt);

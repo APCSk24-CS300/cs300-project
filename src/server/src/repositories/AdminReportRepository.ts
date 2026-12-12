@@ -77,7 +77,7 @@ export class AdminReportRepository implements AdminReportStore {
 		const confirmed = await this.pool.query<{ n: string }>(
 			`SELECT COUNT(*) AS n FROM "Registration" r JOIN "Activity" a ON a.activity_id = r.activity_id ${scope.and(`r.status = 'confirmed'`)}`, scope.params);
 		const verified = await this.pool.query<{ n: string }>(
-			`SELECT COUNT(*) AS n FROM "Participation" p JOIN "Registration" r ON r.registration_id = p.registration_id JOIN "Activity" a ON a.activity_id = r.activity_id ${scope.where}`, scope.params);
+			`SELECT COUNT(*) AS n FROM "Participation" p JOIN "Registration" r ON r.registration_id = p.registration_id JOIN "Activity" a ON a.activity_id = r.activity_id ${scope.and('p.invalidated_at IS NULL')}`, scope.params);
 		const count = (status: string) => n(byStatus.rows.find(r => r.status === status)?.n);
 		return {
 			totals: {
@@ -118,7 +118,8 @@ export class AdminReportRepository implements AdminReportStore {
 				LEFT JOIN "Registration" reg ON reg.registration_id = p.registration_id
 				LEFT JOIN "Activity" a ON a.activity_id = reg.activity_id
 				LEFT JOIN "Recognition" rec ON rec.recognition_id = t.recognition_id
-				${scope.where}
+				${scope.and(`(p.invalidated_at IS NULL OR NOT EXISTS (SELECT FROM "ActivityScoreAwardClaim" c
+					WHERE c.score_id = t.score_id AND c.state = 'claimed' AND c.origin = 'participation'))`)}
 			), totals AS (
 				SELECT s.user_id, COALESCE(SUM(aw.points_awarded), 0) AS total
 				FROM "Student" s LEFT JOIN awards aw ON aw.student_id = s.user_id GROUP BY s.user_id

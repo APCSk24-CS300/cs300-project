@@ -1,0 +1,39 @@
+import { Router, type Request } from 'express';
+import type { AdminAccess } from '../middleware/RequireAdminAccess.ts';
+import { function7Handler, invalid, pagination } from '../controllers/ManagerAttendanceController.ts';
+import { ok } from '../helper/adminResponses.ts';
+import { missing } from '../services/Function7Access.ts';
+import { validNumericId } from '../services/AttendanceService.ts';
+import type { OwnedTrainingPolicyScoreService } from '../services/OwnedTrainingPolicyScore.ts';
+import { privateFunction7Response } from './ManagerAttendanceRoute.ts';
+
+function semester(req: Request, optional: readonly string[] = []) {
+	const id = req.query.semesterId;
+	if (!validNumericId(id) || Number(id) > 2147483647 ||
+		Object.keys(req.query).some(key => key !== 'semesterId' && !optional.includes(key))) return invalid();
+	return id;
+}
+
+export function createStudentTrainingPolicyScoreRoute(service: OwnedTrainingPolicyScoreService, access: AdminAccess) {
+	const router = Router();
+	const read = [privateFunction7Response, access.method(['GET']), ...access.authenticated];
+	router.all('/training-scores/me/policy-summary', ...read, function7Handler(async (req,res,actor) => {
+		ok(res,(await service.read(actor,semester(req))).summary);
+	}));
+	router.all('/training-scores/me/policy-contributions', ...read, function7Handler(async (req,res,actor) => {
+		const semesterId = semester(req,['category','sectionKey','ruleKey','page','limit']);
+		const { page,limit } = pagination(req);
+		const { category,sectionKey,ruleKey } = req.query;
+		if ((category !== undefined && (typeof category !== 'string' || !/^[1-6]$/.test(category))) ||
+			(sectionKey !== undefined && (typeof sectionKey !== 'string' || !/^[1-6](?:\.\d+){1,2}$/.test(sectionKey))) ||
+			(ruleKey !== undefined && (typeof ruleKey !== 'string' || !/^[\w.-]{1,100}$/.test(ruleKey)))) return invalid();
+		const { summary,items,policy } = await service.read(actor,semesterId);
+		if (ruleKey && policy && !policy.rules.has(ruleKey)) return missing();
+		const filtered = items.filter(item => (!category || item.category === Number(category)) &&
+			(!sectionKey || item.sectionKey === sectionKey) && (!ruleKey || item.ruleKey === ruleKey));
+		ok(res,{ semesterId,policyKey:summary.policyKey,interpretationRevision:summary.interpretationRevision,
+			status:summary.status,reasonCodes:summary.reasonCodes,items:filtered.slice((page-1)*limit,page*limit),
+			pagination:{ page,limit,totalItems:filtered.length,totalPages:Math.ceil(filtered.length/limit) } });
+	}));
+	return router;
+}

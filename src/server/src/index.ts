@@ -2,6 +2,7 @@
 import { createApp } from './app.ts';
 import config from './config/config.ts';
 import { closeAiPool } from './connections/aiDb.ts';
+import { runPolicyIndex } from './ai/knowledge/runIndex.ts';
 import DbConnection from './connections/db.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
@@ -25,6 +26,8 @@ const stopNotificationReminderJob = startNotificationReminderJob(
 // port magic
 const server = app.listen(config.server.port, () => {
 	console.log(`Server is running at http://localhost:${config.server.port}`);
+	// Index the training policy for the AI in the background (spec 010). Unchanged sections cost nothing; AI_INDEX_ON_START=false skips it.
+	if (process.env.AI_INDEX_ON_START !== 'false') void runPolicyIndex();
 });
 
 

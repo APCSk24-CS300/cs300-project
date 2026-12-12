@@ -1,3 +1,5 @@
+import { createTrainingPolicyRoute } from './routes/TrainingPolicyRoute.ts';
+import { TrainingPolicyRepository } from './repositories/TrainingPolicyRepository.ts';
 import { createSessionRoute } from './routes/SessionRoute.ts';
 import { createAvatarRoute } from './routes/AvatarRoute.ts';
 import { AvatarService } from './services/AvatarService.ts';
@@ -6,6 +8,15 @@ import { AvatarRepository } from './repositories/AvatarRepository.ts';
 // libs
 import express from 'express';
 import bodyParser from 'body-parser';
+import { createRequestFilingRoute } from './routes/RequestFilingRoute.ts';
+import { createStudentRequestRoute } from './routes/StudentRequestRoute.ts';
+import { createRequestEvidenceRoute } from './routes/RequestEvidenceRoute.ts';
+import type { RecognitionFilingService } from './services/RecognitionFilingService.ts';
+import type { StudentRequestReadService } from './services/StudentRequestReadService.ts';
+import type { RequestEvidenceService } from './services/RequestEvidenceService.ts';
+import type { AppealFilingService } from './services/AppealFilingService.ts';
+import type { StudentRequestMutationService } from './services/StudentRequestMutationService.ts';
+import { createRequestStaffRoutes, type RequestStaff } from './routes/RequestStaffRoute.ts';
 import morgan from 'morgan';
 
 // modules
@@ -54,6 +65,16 @@ import { RegistrationController } from './controllers/RegistrationController.ts'
 // routes
 import AuthRoute from './routes/AuthRoute.ts';
 import { createAIRoute } from './routes/AIRoute.ts';
+import { GeminiEmbeddingClient } from './clients/EmbeddingClient.ts';
+import type { EmbeddingClient } from './clients/EmbeddingClient.ts';
+import { AiKnowledgeRepository } from './repositories/AiKnowledgeRepository.ts';
+import type { KnowledgeStore } from './repositories/AiKnowledgeRepository.ts';
+import { Retriever, RetrieverPolicySearch } from './ai/retrieval/Retriever.ts';
+import { SectionSuggester } from './ai/suggest/SectionSuggester.ts';
+import { TrainingSectionRepository } from './repositories/TrainingSectionRepository.ts';
+import type { TrainingSectionStore } from './repositories/TrainingSectionRepository.ts';
+import { TrainingSectionController } from './controllers/TrainingSectionController.ts';
+import { createManagerTrainingSectionsRoute } from './routes/ManagerTrainingSectionsRoute.ts';
 import { createProfileRoute } from './routes/ProfileRoute.ts';
 import { createSessionV1Route } from './routes/SessionV1Route.ts';
 import { SessionController } from './controllers/SessionController.ts';
@@ -114,6 +135,21 @@ import errorHandler from './middleware/errorHandler.ts';
 import { rootCallback } from './middleware/rootCallback.ts';
 import { healthCallback } from './middleware/healthCallback.ts';
 import type { ActivityPublicStore, ManagerActivityStore, ManagerLookupStore } from './types/ManagerActivity.ts';
+import { AttendanceService } from './services/AttendanceService.ts';
+import { ParticipationReviewService } from './services/ParticipationReviewService.ts';
+import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
+import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
+import { createTrainingEvidenceRoute } from './routes/TrainingEvidenceRoute.ts';
+import { TrainingEvidenceReviewService } from './services/TrainingEvidenceReview.ts';
+import { AttendanceListService } from './services/AttendanceListService.ts';
+import { AttendanceListController } from './controllers/AttendanceListController.ts';
+import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
+import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
+import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
+import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
+import { readRequestScoringContext } from './services/RequestScoringContext.ts';
+import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
+import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
 import { ManagerActivityRepository } from './repositories/ManagerActivityRepository.ts';
 import { ManagerActivityService } from './services/ManagerActivityService.ts';
 import { ManagerActivityController } from './controllers/ManagerActivityController.ts';
@@ -165,6 +201,7 @@ import type { NotificationStore, NotificationPreferenceStore } from './types/Not
 import { NotificationPreferenceRepository } from './repositories/NotificationPreferenceRepository.ts';
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
+import type { RequestNoticeAccess } from './services/RequestNotificationAccess.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
@@ -176,6 +213,9 @@ export interface AppOptions {
 	requestLogStore?: RequestLogStore,
 	toolDataStore?: ToolDataStore,       // AI lookups; production reads the ai_*_v views as ai_gateway
 	classifier?: InputClassifier,        // input check before the model; production calls the Gemini Decisions API
+	embeddingClient?: EmbeddingClient,   // RAG (spec 010): tests pass a fake; production uses @google/genai
+	knowledgeStore?: KnowledgeStore,     // RAG index; production reads and writes AiKnowledgeChunk as ai_gateway
+	trainingSectionStore?: TrainingSectionStore, // section list of the activity form; production reads PostgreSQL
 	serviceLinkStore?: ServiceLinkStore, // University Services Hub; production reads PostgreSQL
 	passwordCredentialStore?: PasswordCredentialStore, // password change; production reads and writes PostgreSQL
 	adminAccessStore?: AdminAccessStore, // System Administration: tests pass fakes, production reads PostgreSQL
@@ -210,17 +250,47 @@ const PROMPT_WINDOW_MS = 60_000;
 /** Builds the Express app without starting it, so tests can start it on any port. */
 export function createApp(options: AppOptions = {}) {
 	const app = express();
+	if (!options.quiet) app.use(morgan('dev'));
+	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
+	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
+	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
+	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
+	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool), adminAccess));
+	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
+	app.use('/api/v1/manager', createAttendanceListRoute(
+		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
+	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
+		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
+	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
+	// These operations have no runtime providers in normal composition. The local harness injects them explicitly.
+	app.use('/api/v1/requests', createRequestFilingRoute(options.requests?.filing, adminAccess, options.requests?.appeals));
+	app.use('/api/v1/requests', createRequestEvidenceRoute(options.requests?.evidence, adminAccess, !options.requests?.mutations));
+	app.use('/api/v1/requests', createStudentRequestRoute(options.requests?.ownerReads, adminAccess, options.requests?.mutations));
+	const staffRequests = createRequestStaffRoutes(adminAccess, options.requests?.staff);
+	app.use('/api/v1/manager/appeals', staffRequests.review);
+	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
+	app.use('/api/v1/admin/request-assignments', staffRequests.routing);
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
-	if (!options.quiet) app.use(morgan('dev'));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
+	const aiSettings = new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool()));
+	const usageLogger = new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()));
+	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
+	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
+	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
+		apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.embeddingModel
+	});
+	const retriever = new Retriever(knowledgeStore, embeddings);
+	// Tests that pass a fake model get no policy tool unless they pass an embedding client too (as with the classifier).
+	const policySearch = !options.llmClient || options.embeddingClient ? new RetrieverPolicySearch(retriever) : undefined;
 	const gateway = new AIGateway({
 		llm,
-		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
-		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool())),
+		settings: aiSettings,
+		logger: usageLogger,
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
@@ -257,7 +327,6 @@ export function createApp(options: AppOptions = {}) {
         new CalendarExportService()
     );
 
-	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const adminUserStore = options.adminUserStore ?? new AdminUserRepository(DbConnection.pool);
 	const adminUserController = new AdminUserController(new AdminUserService(adminUserStore));
 	const accountPermissionController = new AccountPermissionController(
@@ -311,6 +380,11 @@ export function createApp(options: AppOptions = {}) {
 	const managerAttachmentController = new ManagerAttachmentController(activityAttachmentService);
 	const activityPublicController = new ActivityPublicController(new ActivityPublicService(activityPublicStore), activityAttachmentService);
 
+	const trainingSectionController = new TrainingSectionController(
+		options.trainingSectionStore ?? new TrainingSectionRepository(DbConnection.pool),
+		new SectionSuggester({ llm, retriever, store: knowledgeStore, settings: aiSettings, logger: usageLogger })
+	);
+
 	// Versioned session API (openapi.yaml /auth/*); the legacy /api/auth routes below stay as they are.
 	app.use('/api/v1/auth', createSessionV1Route(new SessionController(new SessionService(
 		new SessionRepository(DbConnection.pool),
@@ -340,6 +414,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
+	app.use('/api/v1/admin/training-assessments', createTrainingPolicyRoute(new TrainingPolicyRepository(DbConnection.pool), adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));
 	app.use('/api/v1/admin/faculties', createAdminFacultiesRoute(adminUserController, adminAccess));
@@ -354,6 +429,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/faculties', createManagerFacultiesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/categories', createManagerCategoriesRoute(managerLookupController, adminAccess));
 	app.use('/api/v1/manager/semesters', createManagerSemestersRoute(managerLookupController, adminAccess));
+	app.use('/api/v1/manager/training-sections', createManagerTrainingSectionsRoute(trainingSectionController, adminAccess));
 	app.use('/api/v1/manager/imports', createManagerImportRoute(managerImportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerExportRoute(managerExportController, adminAccess));
 	app.use('/api/v1/manager/reports', createManagerReportsRoute(managerReportController, adminAccess));

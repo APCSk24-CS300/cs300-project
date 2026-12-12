@@ -6,6 +6,7 @@ type PaginationProps = {
   totalPages: number;
   onPageChange: (page: number) => void;
   disabled?: boolean;
+  labels?: { navigation: string; previous: string; next: string; position: string };
 };
 
 export function Pagination({ page, totalPages, onPageChange, disabled = false }: PaginationProps) {

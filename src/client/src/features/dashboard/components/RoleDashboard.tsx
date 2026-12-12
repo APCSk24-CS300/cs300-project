@@ -9,6 +9,20 @@ import { AccountDetailsCard } from "@/features/dashboard/components/AccountDetai
 import { AdminInsightsSection } from "@/features/dashboard/components/AdminInsightsSection";
 import { ShortcutGrid } from "@/features/dashboard/components/ShortcutGrid";
 import { UnavailableSection } from "@/features/dashboard/components/UnavailableSection";
+import { StudentSemesterSummary } from "@/features/dashboard/components/StudentSemesterSummary";
+import { dashboardHref } from "@/features/dashboard/model/overview-links";
+
+const OVERVIEW_ACTIONS: Record<string, { destination: string; label: "calendar" | "registrations" | "activities" | "notifications" | "manageActivities" | "reports" }> = {
+  upcoming: { destination: "calendar", label: "calendar" },
+  registrations: { destination: "registrations", label: "registrations" },
+  score: { destination: "activities", label: "activities" },
+  requests: { destination: "notifications", label: "notifications" },
+  activities: { destination: "activities", label: "manageActivities" },
+  verifications: { destination: "reports", label: "reports" },
+  activity: { destination: "reports", label: "reports" },
+  participation: { destination: "reports", label: "reports" },
+  scores: { destination: "reports", label: "reports" },
+};
 
 /** Role-based university dashboard (UC-32, FR-025): tailored header, live insights, overview, shortcuts. */
 export function RoleDashboard({ user }: { user: DashboardUser }) {

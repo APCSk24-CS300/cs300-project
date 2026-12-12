@@ -174,3 +174,17 @@ test('without a backup key, or when both are limited, a 429 is a quota error', a
 		console.error = original;
 	}
 });
+
+test('a refused call logs Google\'s error codes, never its message or the key', async () => {
+	const c = client(async () => jsonResponse(400, { error: { code: 400, status: 'INVALID_ARGUMENT', message: `API key not valid ${KEY}`,
+		details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' }] } }));
+	const err = await kindOf(c.generate(turns, 'S'));
+	assert.equal(err.kind, 'config');
+	assert.match(err.message, /HTTP 400 \[INVALID_ARGUMENT API_KEY_INVALID\]/);
+	assert.ok(!err.message.includes(KEY) && !err.message.includes('not valid'));
+});
+
+test('a refused call with a body that is not JSON still reports the status', async () => {
+	const c = client(async () => new Response('<html>nope</html>', { status: 400 }));
+	assert.equal((await kindOf(c.generate(turns, 'S'))).message, 'Gemini returned HTTP 400 (check key and model name)');
+});

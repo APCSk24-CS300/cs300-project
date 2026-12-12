@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
+import { test } from 'node:test';
+import pg from 'pg';
+import { hostedPolicySql } from '../helpers/trainingPolicySeed.ts';
+import { interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
+import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
+import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
+import { withTransaction } from '../../src/repositories/AdminAudit.ts';
+import { readEffectiveTrainingEvidence, readTrainingEvidenceIdentity,
+	type EvidenceReviewRow, type EvidenceScope } from '../../src/repositories/TrainingEvidenceRepository.ts';
+
+const sql = (path: string) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
+const migration = sql('db/migrations/021_function7_training_evidence.sql');
+const pending = sql('supabase/pending/20261207093000_db_021_function7_training_evidence.sql');
+const owner = 'manager';
+const studentId = 'student';
+const scope = { kind: 'faculty', semesterId: '1', facultyId: 'A' } as const;
+const historical = { kind: 'faculty', semesterId: '2', facultyId: 'B' } as const;
+
+function donation(id: string, occurrenceRef = id, inputRows = [1]): EvidenceReviewRow {
+	return { rowId: id, studentId, occurrenceRef, group: '4.1.blood', expectedRevision: 0, inputRows,
+		operation: 'confirm', entry: { kind: 'rule', ruleKey: '4.1.blood' } };
+}
+function gpa(points: number, expectedRevision = 0): EvidenceReviewRow {
+	const base = { rowId: 'gpa', studentId, group: 'gpa', expectedRevision, inputRows: [1],
+		entry: { kind: 'points' as const, group: 'gpa', points } };
+	return expectedRevision ? { ...base, operation: 'correct', reason: 'Reviewed GPA revision' } : { ...base, operation: 'confirm' };
+}
+function revoke(identity: EvidenceReviewRow, expectedRevision = 1): EvidenceReviewRow {
+	return { rowId: identity.rowId, studentId, group: identity.group, occurrenceRef: identity.occurrenceRef,
+		expectedRevision, inputRows: [1], operation: 'revoke', reason: 'Rechecked occurrence' };
+}
+
+async function insertRuleEvidence(db: Pick<pg.PoolClient, 'query'>, input: RuleEvidenceWrite) {
+	const { rows } = await db.query(`INSERT INTO "TrainingPolicyEvidence"
+		(student_user_id,semester_id,activity_id,policy_key,rule_key,occurrence_key,evidence_ref,reviewed_points,
+		 status,verified_by_user_id,verified_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'verified',$9,clock_timestamp()) RETURNING evidence_id::text AS id`,
+	[input.studentId, input.scope.semesterId, input.scope.kind === 'activity' ? input.scope.activityId : null,
+		input.policyKey, input.ruleKey, input.occurrenceKey, input.submissionRef, input.points, input.actor]);
+	return rows[0].id as string;
+}
+
+const configured = process.env.FUNCTION7_EVIDENCE_TEST_DATABASE_URL;
+test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, async (t) => {
+	const url = new URL(configured!);
+	assert(['127.0.0.1','localhost','[::1]'].includes(url.hostname) && url.pathname === '/postgres',
+		'Use a disposable loopback PostgreSQL maintenance database');
+	const admin = new pg.Client({ connectionString: url.href });
+	await admin.connect();
+	const databases: { name: string; pool: pg.Pool }[] = [];
+	async function scratch() {
+		const name = 'function7_test_evidence_' + randomUUID().replaceAll('-', '');
+		await admin.query('CREATE DATABASE ' + name);
+		const target = new URL(url.href);
+		target.pathname = '/' + name;
+		const pool = new pg.Pool({ connectionString: target.href });
+		databases.push({ name, pool });
+		return pool;
+	}
+	const pool = await scratch();
+	const hosted = await scratch();
+	t.after(async () => {
+		for (const db of databases) {
+			await db.pool.end();
+			await admin.query('DROP DATABASE ' + db.name);
+		}
+		await admin.end();
+	});
+	const base = sql('db/schema.sql');
+	for (const [db, hostedStyle] of [[pool,false],[hosted,true]] as const) {
+		await db.query(base.slice(base.indexOf('CREATE TABLE "Role"')));
+		await db.query(sql('db/migrations/001_schema_migrations.sql'));
+		await db.query(sql('db/migrations/002_system_admin.sql'));
+		await db.query(sql('db/migrations/008_permission_model.sql'));
+		if (hostedStyle) {
+			await admin.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime')
+				THEN CREATE ROLE app_runtime; END IF; END $$`);
+			await db.query(hostedPolicySql);
+			await db.query(sql('supabase/pending/20261207092000_db_020_function7_semester_training_policy.sql'));
+		} else {
+			await db.query(sql('db/migrations/019_function7_training_policy.sql'));
+			await db.query(sql('db/migrations/020_function7_semester_training_policy.sql'));
+		}
+		await db.query(`
+			INSERT INTO "User" (user_id,email,password_hash,full_name) VALUES
+				('manager','manager@example.invalid','test','Manager'),
+				('peer','peer@example.invalid','test','Other Manager'),
+				('student','student@example.invalid','test','Student');
+			INSERT INTO "Faculty" (faculty_id,code,name) VALUES ('A','A','Current'),('B','B','Previous');
+			INSERT INTO "Student" (user_id,faculty_id,enrollment_year) VALUES ('student','A',2024);
+			INSERT INTO "Semester" (semester_id,quarter_academic_year,starts_at,ends_at) VALUES
+				(1,'Q12627','2026-09-01','2026-12-31'),(2,'Q42526','2026-06-01','2026-08-31');
+			INSERT INTO "SemesterTrainingPolicy" VALUES
+				(1,'${policyKey}','${interpretationRevision}','manager','local:approved','local:published','2026-04-01','2026-05-01'),
+				(2,'${policyKey}','${interpretationRevision}','manager','local:approved','local:published','2026-04-01','2026-05-01');
+		`);
+		await db.query(hostedStyle ? pending : migration);
+	}
+	await pool.query(`
+		INSERT INTO "Role" (role_id,code,name) VALUES (41,'manager','Manager');
+		INSERT INTO "Permission" (permission_id,code,description) VALUES (53,'score.submit','Submit training scores')
+			ON CONFLICT (code) DO NOTHING;
+		INSERT INTO "RoleAllowedPermission" (role_id,permission_code) VALUES (41,'score.submit') ON CONFLICT DO NOTHING;
+		INSERT INTO "UserRole" (user_id,role_id,granted_by_user_id) VALUES ('manager',41,'manager'),('peer',41,'manager');
+		INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+			SELECT u.user_id,p.permission_id,'manager' FROM "User" u CROSS JOIN "Permission" p
+			WHERE u.user_id IN ('manager','peer') AND p.code='score.submit';
+	`);
+
+	let assigned = true;
+	let revision = 'fixture-1';
+	let historicalFaculty = new Map([[studentId,'B']]);
+	const faculty = controlledTrainingEvidenceFaculty(() => ({
+		assigned, currentSemesterId: '1', historicalFaculty, revision,
+	}));
+	const service = new TrainingEvidenceLifecycle(pool, { faculty, insertRuleEvidence });
+	const read = (semesterId = '1') => readEffectiveTrainingEvidence(pool, studentId, semesterId);
+	const review = (rows: EvidenceReviewRow[], selection: EvidenceScope = scope, actor = owner) =>
+		service.createReview(actor, selection, rows);
+	const command = (draft: Awaited<ReturnType<typeof review>>, key = draft.reviewId) => ({
+		reviewId: draft.reviewId, revision: draft.revision, confirmationKey: key, rowIds: draft.rows.map(item => item.row.rowId),
+		acknowledgeChanges: true,
+	});
+	const confirm = (draft: Awaited<ReturnType<typeof review>>) => service.confirm(owner, command(draft));
+	const count = async (table: string) => Number((await pool.query('SELECT count(*) FROM "' + table + '"')).rows[0].count);
+
+	await t.test('local numbered/pending parity, preserved bindings, and RLS without runtime grants', async () => {
+		assert.equal(migration, pending);
+		for (const db of [pool,hosted]) {
+			assert.equal((await db.query(`SELECT count(*) FROM schema_migrations WHERE name='021_function7_training_evidence'`)).rows[0].count, '1');
+			assert.equal((await db.query('SELECT count(*) FROM "SemesterTrainingPolicy"')).rows[0].count, '2');
+			for (const table of ['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview']) {
+				const { rows: [access] } = await db.query(`SELECT relrowsecurity AS rls,
+					has_table_privilege('app_runtime',oid,'SELECT') AS readable,
+					has_table_privilege('app_runtime',oid,'INSERT') AS writable FROM pg_class WHERE oid=$1::regclass`, ['"' + table + '"']);
+				assert.deepEqual(access,{ rls:true, readable:false, writable:false });
+			}
+		}
+	});
+
+	await t.test('L01–L03 distinct occurrences, duplicate references, and conflict before writes', async () => {
+		const draft = await review([donation('D1'), donation('duplicate','D1',[2]), donation('D2','D2',[3])]);
+		assert.deepEqual(draft.rows[0].row.inputRows,[1,2]);
+		assert.equal(draft.rows.length,2);
+		await confirm(draft);
+		assert.deepEqual((await read()).map(row => row.points),[5,5]);
+		const conflicting = { ...donation('other','D1',[2]), operation:'revoke', expectedRevision:1, reason:'disputed' } as const;
+		await assert.rejects(review([donation('D1'),conflicting]), /conflicting rows/);
+		assert.equal(await count('TrainingEvidenceEvent'),2);
+		assert.equal(await count('TrainingPolicyEvidence'),2);
+	});
+
+	await t.test('caller-owned confirmation rolls back with the caller and preserves the public receipt on retry', async () => {
+		const row = donation('caller-rollback');
+		const draft = await review([row]);
+		const intent = command(draft);
+		const client = await pool.connect();
+		try {
+			await assert.rejects(service.confirmInTransaction(client,owner,intent), /active READ COMMITTED transaction/);
+		} finally {
+			client.release();
+		}
+		const tables = ['TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence','AuditLog'];
+		const before = await Promise.all(tables.map(count));
+		await assert.rejects(withTransaction(pool, async db => {
+			const receipt = await service.confirmInTransaction(db,owner,intent);
+			assert.equal((await readTrainingEvidenceIdentity(db,scope,row))?.recordId,receipt.rows[0].recordId);
+			assert.equal(await readTrainingEvidenceIdentity(pool,scope,row),undefined);
+			throw new Error('caller failed after confirmation');
+		}), /caller failed after confirmation/);
+		assert.deepEqual(await Promise.all(tables.map(count)),before);
+		const receipt = await withTransaction(pool,db => service.confirmInTransaction(db,owner,intent));
+		assert.deepEqual(await service.confirm(owner,intent),receipt);
+		await confirm(await review([revoke(row)]));
+	});
+
+	await t.test('an external transaction and UC-22 serialize before a logical assessment exists', async () => {
+		const row = gpa(0);
+		const selection = historical;
+		const draft = await review([row],selection);
+		const external = await pool.connect();
+		let publicWrite: ReturnType<typeof confirm> | undefined;
+		try {
+			await external.query('BEGIN');
+			await lockTrainingPolicyOccurrences(external,[trainingEvidenceLockKey(selection,row)]);
+			assert.equal(await readTrainingEvidenceIdentity(external,selection,row,true),undefined);
+			publicWrite = confirm(draft);
+			let blocked = false;
+			for (let attempt = 0; attempt < 100 && !blocked; attempt++) {
+				const { rows: [row] } = await external.query(`SELECT EXISTS (
+					SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+						AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+				) AS blocked`);
+				blocked = row.blocked;
+				if (!blocked) await setTimeout(5);
+			}
+			assert.equal(blocked,true);
+		} finally {
+			await external.query('ROLLBACK');
+			external.release();
+			await publicWrite;
+		}
+		const zero = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.deepEqual([zero.status,zero.points,zero.revision],['confirmed',0,1]);
+		await withTransaction(pool,async db => {
+			const correction = await review([gpa(5,1)],selection);
+			await service.confirmInTransaction(db,owner,command(correction));
+			const current = await readTrainingEvidenceIdentity(db,selection,row,true);
+			assert.deepEqual([current.recordId,current.status,current.points,current.revision],[zero.recordId,'confirmed',5,2]);
+		});
+		const revokeDraft = await review([revoke(row,2)],selection);
+		await withTransaction(pool,db => service.confirmInTransaction(db,owner,command(revokeDraft)));
+		const revoked = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.deepEqual([revoked.recordId,revoked.status,revoked.points,revoked.revision],[zero.recordId,'revoked',null,3]);
+	});
+
+	await t.test('L04–L07 correction, revocation and current-only reading preserve immutable provenance', async () => {
+		const first = await confirm(await review([gpa(5)]));
+		const changed = await confirm(await review([gpa(10,1)]));
+		assert.equal(first.rows[0].recordId, changed.rows[0].recordId);
+		const history = await pool.query(`SELECT revision,previous_revision,points,audit_id FROM "TrainingEvidenceEvent"
+			WHERE record_id=$1 ORDER BY revision`, [first.rows[0].recordId]);
+		assert.deepEqual(history.rows.map(row => [row.revision,row.previous_revision,row.points]),[[1,null,5],[2,1,10]]);
+		assert(history.rows.every(row => row.audit_id));
+		await assert.rejects(pool.query('UPDATE "TrainingEvidenceEvent" SET points=0'), /immutable/);
+		await assert.rejects(pool.query('UPDATE "TrainingEvidenceState" SET current_revision=1 WHERE record_id=$1',
+			[first.rows[0].recordId]), /revision must advance/);
+		await confirm(await review([revoke(donation('D1'))]));
+		const violation = { ...donation('violation'), group:'1.1.violation', entry:{ kind:'rule',ruleKey:'1.1.violation' } } as const;
+		await confirm(await review([violation]));
+		await confirm(await review([revoke(violation)]));
+		assert.deepEqual((await read()).map(row => row.points).sort(),[10,5]);
+		const revoked = await readTrainingEvidenceIdentity(pool,scope,donation('D1'));
+		assert.equal(revoked.status,'revoked');
+		await pool.query(`INSERT INTO "TrainingPolicyEvidence"
+			(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,status)
+			VALUES ('student',1,$1,'4.1.blood','pending-source','fixture','pending'),
+			       ('student',1,$1,'4.1.blood','rejected-source','fixture','rejected')`, [policyKey]);
+		await review([donation('unconfirmed-draft')]);
+		assert.equal((await read()).length,2);
+		assert.equal((await pool.query(`SELECT count(*) FROM "TrainingPolicyEvidence"
+			WHERE evidence_ref LIKE 'function7-review:%:rows:1,2'`)).rows[0].count,'1');
+	});
+
+	await t.test('L04/L07 typed confirmed zero and explicit unknown do not create synthetic policy evidence', async () => {
+		const before = await count('TrainingPolicyEvidence');
+		await confirm(await review([gpa(0,2)]));
+		await confirm(await review([{ rowId:'improvement', studentId, group:'gpa-improvement', inputRows:[1],
+			expectedRevision:0, operation:'confirm', entry:{ kind:'unknown',group:'gpa-improvement' } }]));
+		const result = new Map((await read()).map(row => [row.group,row]));
+		assert.deepEqual([result.get('gpa')?.status,result.get('gpa')?.points,result.get('gpa')?.ruleKey],['confirmed',0,null]);
+		assert.deepEqual([result.get('gpa-improvement')?.status,result.get('gpa-improvement')?.points],['unknown',null]);
+		assert.equal(await count('TrainingPolicyEvidence'),before);
+	});
+
+	await t.test('L11 actor-scoped authorized replay returns exactly the original receipt', async () => {
+		const draft = await review([donation('replay')]);
+		const intent = command(draft,'repeat-key');
+		const receipt = await service.confirm(owner,intent);
+		const before = await count('TrainingEvidenceEvent');
+		assert.deepEqual(await service.confirm(owner,intent),receipt);
+		assert.equal(await count('TrainingEvidenceEvent'),before);
+		await assert.rejects(service.confirm(owner,{ ...intent,revision:2 }), /belongs to another request/);
+		await assert.rejects(service.confirm('peer',intent), /not found/);
+		const other = await review([donation('peer-donation')],scope,'peer');
+		assert.equal((await service.confirm('peer',command(other,'repeat-key'))).rows[0].changed,true);
+	});
+
+	await t.test('L12–L13 competing existing and first-insert confirmations serialize', async () => {
+		const revisions = await Promise.all([review([gpa(7,3)]), review([gpa(10,3)])]);
+		const outcomes = await Promise.allSettled(revisions.map(confirm));
+		assert.equal(outcomes.filter(item => item.status === 'fulfilled').length,1);
+		assert.match(String(outcomes.find(item => item.status === 'rejected')?.reason), /reviewed revision/);
+		const firsts = await Promise.all([review([donation('race-a','race')]), review([donation('race-b','race')])]);
+		const result = await Promise.all(firsts.map(confirm));
+		assert.equal(result.filter(item => item.rows[0].changed).length,1);
+		assert.equal(result[0].rows[0].recordId,result[1].rows[0].recordId);
+		assert.equal((await read()).filter(row => row.occurrenceRef === 'race').length,1);
+	});
+
+	await t.test('L14 partial evidence and audit failure rolls back the entire batch and receipt', async () => {
+		const tables = ['TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence','AuditLog'];
+		const before = await Promise.all(tables.map(count));
+		const broken = new TrainingEvidenceLifecycle(pool, { faculty, insertRuleEvidence: async (db, input) => {
+			const id = await insertRuleEvidence(db,input);
+			if (input.submissionRef.endsWith(':rows:2')) throw new Error('injected rule payload failure');
+			return id;
+		} });
+		const draft = await broken.createReview(owner,scope,[donation('rollback-a'),donation('rollback-b','rollback-b',[2])]);
+		await assert.rejects(broken.confirm(owner,command(draft)), /injected rule payload failure/);
+		assert.deepEqual(await Promise.all(tables.map(count)),before);
+		assert.deepEqual((await pool.query(`SELECT receipt,confirmation_key FROM "TrainingEvidenceReview" WHERE review_id=$1`,
+			[draft.reviewId])).rows,[{ receipt:null,confirmation_key:null }]);
+		assert.equal((await confirm(draft)).rows.length,2);
+	});
+
+	await t.test('L15–L19 live permission, semester-effective scope, and fail-closed providers', async () => {
+		await assert.rejects(review([donation('wrong')],{ ...scope,facultyId:'B' }), /outside this scope/);
+		await assert.rejects(review([donation('prior-wrong')],{ ...historical,facultyId:'A' }), /outside this scope/);
+		await confirm(await review([donation('prior-ok')],historical));
+		assert.equal((await read('2')).length,1);
+		historicalFaculty = new Map();
+		await assert.rejects(review([donation('missing-history')],historical), /cannot be verified/);
+		historicalFaculty = new Map([[studentId,'B']]);
+		const stale = await review([donation('stale-scope')]);
+		assigned = false;
+		await assert.rejects(confirm(stale), /outside your assigned scope/);
+		assigned = true;
+		revision = 'fixture-2';
+		await assert.rejects(confirm(stale), /re-review/i);
+		const revokedGrant = await review([donation('revoked-grant')]);
+		await pool.query('DELETE FROM "UserPermission" WHERE user_id=$1',[owner]);
+		await assert.rejects(confirm(revokedGrant), /permission/);
+		await pool.query(`INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+			SELECT $1,permission_id,$1 FROM "Permission" WHERE code='score.submit'`,[owner]);
+		const moved = await review([donation('moved')]);
+		await pool.query(`UPDATE "Student" SET faculty_id='B' WHERE user_id='student'`);
+		await assert.rejects(confirm(moved), /outside this scope/);
+		await pool.query(`UPDATE "Student" SET faculty_id='A' WHERE user_id='student'`);
+		await assert.rejects(new TrainingEvidenceLifecycle(pool).createReview(owner,scope,[donation('missing-provider')]),
+			/authoritative faculty evidence/i);
+		const noWriter = new TrainingEvidenceLifecycle(pool,{ faculty });
+		const draft = await noWriter.createReview(owner,scope,[donation('no-writer')]);
+		await assert.rejects(noWriter.confirm(owner,command(draft)), /write boundary is unavailable/);
+		assert.equal((await read()).some(row => row.occurrenceRef === 'no-writer'),false);
+	});
+});

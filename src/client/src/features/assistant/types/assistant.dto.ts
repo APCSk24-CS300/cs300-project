@@ -37,6 +37,7 @@ export type ChatActivityDTO = {
   registration_closes_at: string | null;
   starts_at: string | null;
   location: string | null;
+  sessions?: { starts_at: string; ends_at: string }[];
 };
 
 /** `payload.data` of a 200 answer. `signature` is not sent by the BE yet (contract R6). */

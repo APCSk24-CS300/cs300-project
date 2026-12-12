@@ -1,4 +1,5 @@
 import type { AIRole } from '../../types/AIIdentity.ts';
+import { providerErrorCodes } from '../../clients/providerError.ts';
 
 /**
  * Input classifier (design 4.2, specs/003 FR-003), run before the main model.
@@ -149,7 +150,7 @@ export class DecisionClassifier implements InputClassifier {
 		} finally {
 			clearTimeout(timer);
 		}
-		if (!res.ok) throw new ClassifierError(`Decisions API returned HTTP ${res.status}`);
+		if (!res.ok) throw new ClassifierError(`Decisions API returned HTTP ${res.status}${await providerErrorCodes(res)}`);
 
 		let json: any;
 		try {

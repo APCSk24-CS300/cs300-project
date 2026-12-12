@@ -300,7 +300,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual formatting decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "I.1, Chuyên đề A: gồm 5 nội dung"
+        "description_source_section": "I.1, Chuyên đề A: gồm 5 nội dung",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "2.5",
+          "status": "proposed",
+          "reason": "Orientation completion relates to the 2.5 absence override, not an attendance award. The applicable official assessment must confirm any consequence of non-completion."
+        }
       },
       {
         "id": "academic_communication_2026",
@@ -345,7 +351,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Nội dung"
+        "description_source_section": "Nội dung",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "1.3.4",
+          "status": "proposed",
+          "reason": "Proposed content match to section 1.3.4 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "psychology_workshop_2026",
@@ -384,7 +396,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục 6. Nội dung chương trình"
+        "description_source_section": "Mục 6. Nội dung chương trình",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.3",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.3 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "fire_safety_2026",
@@ -429,7 +447,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục 7. Nội dung chương trình"
+        "description_source_section": "Mục 7. Nội dung chương trình",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.3",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.3 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "first_aid_2026",
@@ -468,7 +492,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục 7. Nội dung chương trình"
+        "description_source_section": "Mục 7. Nội dung chương trình",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.3",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.3 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "zero_plus_2026",
@@ -526,7 +556,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục 3. Nội dung cuộc thi"
+        "description_source_section": "Mục 3. Nội dung cuộc thi",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.1",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.1 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "labor_law_2026",
@@ -570,7 +606,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục 7. Nội dung chương trình"
+        "description_source_section": "Mục 7. Nội dung chương trình",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.3",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.3 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "journal_hub_2026",
@@ -612,7 +654,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Đoạn giới thiệu cuộc thi"
+        "description_source_section": "Đoạn giới thiệu cuộc thi",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "1.3.4",
+          "status": "proposed",
+          "reason": "Proposed content match to section 1.3.4 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "coding_challenge_2026",
@@ -654,7 +702,13 @@
         "id_provenance": "organization_id=14 and category_id=10 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period.",
         "description_language": "vi",
         "description_provenance": "Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.",
-        "description_type": "original_social_intro"
+        "description_type": "original_social_intro",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "1.3.2",
+          "status": "proposed",
+          "reason": "Proposed content match to section 1.3.2 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "it_volunteer_team_2026",
@@ -695,7 +749,13 @@
         "id_provenance": "organization_id=15 and category_id=4 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period.",
         "description_language": "vi",
         "description_provenance": "Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.",
-        "description_type": "original_social_intro"
+        "description_type": "original_social_intro",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "4.2",
+          "status": "proposed",
+          "reason": "Proposed content match to section 4.2 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "mua_he_xanh_2026",
@@ -738,7 +798,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Đoạn mở đầu bài viết"
+        "description_source_section": "Đoạn mở đầu bài viết",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.4",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.4 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "hcmus_cup_2026",
@@ -786,7 +852,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "Mục đích, yêu cầu"
+        "description_source_section": "Mục đích, yêu cầu",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "3.1",
+          "status": "proposed",
+          "reason": "Proposed content match to section 3.1 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       },
       {
         "id": "student_5_good_awards_2026",
@@ -826,7 +898,13 @@
         "id_provenance": "organization_id=14 and category_id=5 are existing local repository seed lookup values. The match to the named HCMUS organizer and the catalog category is a proposed mapping; the source does not publish app IDs. No repository semester ID exists for this event period.",
         "description_language": "vi",
         "description_provenance": "Original Vietnamese social-media-style introduction based only on facts in the linked official source; not a quotation.",
-        "description_type": "original_social_intro"
+        "description_type": "original_social_intro",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "6.1",
+          "status": "proposed",
+          "reason": "Proposed section 6.1 applies only to eligible documented commendation recipients; ceremony attendance alone is not an award. Legacy example group 5 denotes achievements/incentives, not leadership category 5."
+        }
       },
       {
         "id": "unlock_rules_2026",
@@ -872,7 +950,13 @@
         "description_language": "vi",
         "description_provenance": "Copied from the linked official Vietnamese source, with HTML entities and visual Markdown markers decoded; wording is unchanged.",
         "description_type": "verbatim_official",
-        "description_source_section": "II. Nội dung và hình thức"
+        "description_source_section": "II. Nội dung và hình thức",
+        "training_section": {
+          "policy_key": "hcmus-1028-2020-v1",
+          "section_key": "2.2",
+          "status": "proposed",
+          "reason": "Proposed content match to section 2.2 based on the retained source description; the notice alone does not establish role, outcome, eligible organizer, evidence or numeric points. The separately imported demo adaptation uses synthetic operational details."
+        }
       }
     ],
     "search_expansion_2025_2026": {
@@ -894,7 +978,8 @@
       "No numeric ActivityScore.base_points is asserted.",
       "Historical 2025–2026 activities have semester_id and scoring_semester_id null; they cannot be imported as published Activity rows until a matching Semester row is provided.",
       "Organization IDs 14 (Student Union) and 15 (Student Volunteer Network) are provisional umbrella matches for HCMUS student-association or volunteer units, not exact named faculty branches. Verify ownership in the target database before import.",
-      "Sparse HCMUS activity listings for Journal Hub, Coding Challenge, and volunteer-team membership do not support unpublished agendas, attendance requirements, registration windows or numeric points; those details are not invented."
+      "Sparse HCMUS activity listings for Journal Hub, Coding Challenge, and volunteer-team membership do not support unpublished agendas, attendance requirements, registration windows or numeric points; those details are not invented.",
+      "training_section keys refer to normalized policy sections, not the legacy example criterion grouping. Proposed classification never establishes points; roles, organizer eligibility and person-level evidence require review. ActivityTopicCredit supports cohort/stage metadata; synthetic activities intentionally have no official credit rows."
     ]
   }
 }

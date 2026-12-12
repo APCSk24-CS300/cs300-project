@@ -10,7 +10,7 @@ import { expectNoA11yViolations, renderWithProviders } from "../../../../tests/t
 
 const act = (id: string, title: string): AssistantActivity => ({
   id, title, category: "Volunteering", organization: "Union", seatsLeft: 5,
-  registrationClosesAt: null, startsAt: new Date("2026-12-06T01:00:00Z"), location: null,
+  registrationClosesAt: null, startsAt: new Date("2026-12-06T01:00:00Z"), location: null, sessions: [],
 });
 const activities = [act("A1", "Green Summer"), act("A2", "Book Fair"), act("A3", "Chess Night")];
 const serviceWith = (register: RegistrationService["register"]) => ({ register }) as unknown as RegistrationService;
@@ -98,5 +98,24 @@ describe("RegistrationProposal", () => {
     expect(screen.getByText("Registered")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Register for/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("checkbox").every((b) => (b as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it("will not tick two activities that overlap each other, so the second registration cannot fail on it", async () => {
+    const at = (from: string, to: string) => [{ startsAt: new Date(from), endsAt: new Date(to) }];
+    const list = [
+      { ...act("A1", "Morning Talk"), sessions: at("2026-12-12T02:00:00Z", "2026-12-12T03:00:00Z") },
+      { ...act("A2", "Late Morning Lab"), sessions: at("2026-12-12T02:30:00Z", "2026-12-12T04:00:00Z") },
+      { ...act("A3", "Right After"), sessions: at("2026-12-12T03:00:00Z", "2026-12-12T04:00:00Z") },
+    ];
+    renderWithProviders(<RegistrationProposal activities={list} preselected={["A1", "A2"]} onDone={vi.fn()} />);
+    expect((screen.getByRole("checkbox", { name: /^Morning Talk/ }) as HTMLInputElement).checked).toBe(true);
+    const lab = screen.getByRole("checkbox", { name: /Late Morning Lab/ });
+    expect(lab).not.toBeChecked();
+    expect(lab).toBeDisabled();
+    expect(screen.getByText(ASSISTANT_CONTENT.overlapLabel("Morning Talk"))).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Right After/ })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Morning Talk/ }));
+    expect(lab).toBeEnabled();
   });
 });

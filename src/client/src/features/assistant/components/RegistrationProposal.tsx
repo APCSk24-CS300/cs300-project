@@ -31,6 +31,15 @@ function unavailable(activity: AssistantActivity, now: number): string | null {
   return null;
 }
 
+// Same rule as the server's schedule check (helper/scheduleOverlap.ts): touching ends do not overlap.
+const sessionsOverlap = (a: AssistantActivity, b: AssistantActivity) =>
+  a.sessions.some((x) => b.sessions.some((y) => x.startsAt < y.endsAt && y.startsAt < x.endsAt));
+
+/** A ticked activity this one overlaps, so ticking both would fail at the second registration. */
+function clashWith(activity: AssistantActivity, ticked: readonly AssistantActivity[]): AssistantActivity | null {
+  return ticked.find((other) => other.id !== activity.id && sessionsOverlap(activity, other)) ?? null;
+}
+
 // Kept short on purpose: View opens the activity page with seats, place and the registration window.
 function details(activity: AssistantActivity, locale: Locale): string[] {
   return [activity.category, activity.startsAt ? msg("assistant.proposal.starts", { date: formatDateTime(activity.startsAt, locale) }) : null]
@@ -75,11 +84,15 @@ export function RegistrationProposal({
   const proposal = preselected.length > 0;
   // Read the clock once, when the card first appears (tests pass a fixed time).
   const [now] = useState(() => nowProp ?? Date.now());
-  const [selected, setSelected] = useState<string[]>(() =>
-    initialOutcomes
-      ? initialOutcomes.map((o) => o.activityId)
-      : activities.filter((a) => preselected.includes(a.id) && !unavailable(a, now)).map((a) => a.id),
-  );
+  const [selected, setSelected] = useState<string[]>(() => {
+    if (initialOutcomes) return initialOutcomes.map((o) => o.activityId);
+    const ticked: AssistantActivity[] = [];
+    for (const a of activities) {
+      if (preselected.includes(a.id) && !unavailable(a, now) && !clashWith(a, ticked)) ticked.push(a);
+    }
+    return ticked.map((a) => a.id);
+  });
+  const tickedActivities = activities.filter((a) => selected.includes(a.id));
   const [phase, setPhase] = useState<Phase>(initialOutcomes ? "done" : initiallyDismissed ? "dismissed" : "choosing");
   const [outcomes, setOutcomes] = useState<Record<string, RegistrationOutcome>>(() =>
     Object.fromEntries((initialOutcomes ?? []).map((o) => [o.activityId, o])),
@@ -124,7 +137,8 @@ export function RegistrationProposal({
       <ul className="flex flex-col gap-2">
         {activities.map((activity) => {
           const outcome = outcomes[activity.id];
-          const blockedBy = unavailable(activity, now);
+          const clash = selected.includes(activity.id) ? null : clashWith(activity, tickedActivities);
+          const blockedBy = unavailable(activity, now) ?? (clash ? t("overlap", { title: clash.title }) : null);
           return (
             <li key={activity.id} className="flex items-start justify-between gap-3 rounded-xl border border-border px-3 py-2">
               <label className="flex min-w-0 flex-1 items-start gap-3">

@@ -75,7 +75,7 @@ export class ManagerReportRepository implements ManagerReportStore {
 		const verified = await this.pool.query<{ activity_id: string, c: string }>(
 			`${sql}
 			 SELECT r.activity_id, COUNT(*) AS c FROM "Participation" p JOIN "Registration" r ON r.registration_id = p.registration_id
-			 JOIN inperiod i ON i.activity_id = r.activity_id GROUP BY r.activity_id`, params);
+			 JOIN inperiod i ON i.activity_id = r.activity_id WHERE p.invalidated_at IS NULL GROUP BY r.activity_id`, params);
 		const att = new Map(attendance.rows.map(r => [r.activity_id, r]));
 		const ver = new Map(verified.rows.map(r => [r.activity_id, n(r.c)]));
 		const breakdown = rows.map(r => ({
@@ -102,6 +102,8 @@ export class ManagerReportRepository implements ManagerReportStore {
 			), awards AS (
 				SELECT r.user_id, t.points_awarded FROM "TrainingScore" t JOIN "Participation" p ON p.participation_id = t.participation_id
 				JOIN "Registration" r ON r.registration_id = p.registration_id JOIN inperiod i ON i.activity_id = r.activity_id
+				WHERE p.invalidated_at IS NULL OR NOT EXISTS (SELECT FROM "ActivityScoreAwardClaim" c
+					WHERE c.score_id = t.score_id AND c.state = 'claimed' AND c.origin = 'participation')
 			), totals AS (
 				SELECT s.user_id, COALESCE(SUM(a.points_awarded), 0) AS total FROM students s LEFT JOIN awards a ON a.user_id = s.user_id GROUP BY s.user_id
 			)

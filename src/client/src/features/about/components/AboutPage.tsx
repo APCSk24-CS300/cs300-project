@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/layout/Logo";
 import { SchoolLogo } from "@/components/layout/SchoolLogo";
 import { SiteFooter } from "@/components/layout/SiteFooter";
-import { Button } from "@/components/ui/Button";
+import { AboutHeaderAction } from "@/features/about/components/AboutHeaderAction";
 import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -49,9 +49,7 @@ export function AboutPage() {
       <header className="border-b border-divider bg-surface">
         <Container className="flex h-16 items-center justify-between gap-4">
           <Logo href="/" />
-          <Button href="/login" size="sm">
-            {tShell("logIn")}
-          </Button>
+          <AboutHeaderAction />
         </Container>
       </header>
       <main className="flex-1 pb-8">

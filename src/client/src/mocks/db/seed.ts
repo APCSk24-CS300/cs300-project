@@ -22,6 +22,24 @@ export const HUB_PERMISSIONS: MockPermission[] = [
 export const AI_CHAT = "ai.chat";
 export const AI_PERMISSION: MockPermission = { id: "perm-ai-chat", code: AI_CHAT, description: "Use the AI assistant" };
 
+const OWN_PARTICIPATION_PERMISSIONS: MockPermission[] = [
+  { id: "perm-participation-read-own", code: "participation.read_own", description: "Read own participation history" },
+  { id: "perm-score-read-own", code: "score.read_own", description: "Read own training scores" },
+];
+
+export function migrateOwnParticipationPermissions(db: MockDb): boolean {
+  const missing = OWN_PARTICIPATION_PERMISSIONS.filter(permission => !db.permissions.some(row => row.code === permission.code));
+  if (!missing.length) return false;
+  db.permissions.push(...missing);
+  const codes = missing.map(permission => permission.code);
+  db.rolePermissions["role-student"] = [...new Set([...(db.rolePermissions["role-student"] ?? []), ...codes])];
+  for (const user of db.users) {
+    const current = db.userPermissions?.[user.id];
+    if (user.role === "student" && current) current.push(...codes.filter(code => !current.includes(code)));
+  }
+  return true;
+}
+
 /**
  * The six agreed HCMUS links plus the inactive university website, as a fresh database has them
  * (src/db/hub_schema.sql + seed.sql; spec 004 FR-018).
@@ -240,6 +258,7 @@ export function createSeed(): MockDb {
     ],
     permissions: [
       { id: "perm-registration-create", code: "registration.create", description: "Register for activities" },
+      ...OWN_PARTICIPATION_PERMISSIONS,
       { id: "perm-appeal-submit", code: "appeal.submit", description: "Submit recognition requests and appeals" },
       { id: "perm-activity-manage", code: "activity.manage", description: "Create and manage activities" },
       { id: "perm-registration-review", code: "registration.review", description: "Review activity registrations" },
@@ -254,7 +273,7 @@ export function createSeed(): MockDb {
       AI_PERMISSION,
     ],
     rolePermissions: {
-      "role-student": ["registration.create", "appeal.submit", HUB_READ, AI_CHAT],
+      "role-student": ["registration.create", "appeal.submit", ...OWN_PARTICIPATION_PERMISSIONS.map(permission => permission.code), HUB_READ, AI_CHAT],
       "role-manager": ["activity.manage", "registration.review", "attendance.record", "score.submit", "appeal.review", HUB_READ, AI_CHAT],
       "role-administrator": ["role.manage", "criteria.manage", "reports.view", "score.adjust", HUB_READ, HUB_MANAGE],
     },

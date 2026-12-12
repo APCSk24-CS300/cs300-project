@@ -11,6 +11,7 @@ import { managerHistoryHandlers } from "@/mocks/handlers/manager-history";
 import { managerImportHandlers } from "@/mocks/handlers/manager-imports";
 import { managerAnnouncementHandlers } from "@/mocks/handlers/manager-announcements";
 import { managerReportHandlers } from "@/mocks/handlers/manager-reports";
+import { managerTrainingSectionHandlers } from "@/mocks/handlers/manager-training-sections";
 import { adminImportHandlers } from "@/mocks/handlers/admin-imports";
 import { adminPermissionHandlers } from "@/mocks/handlers/admin-permissions";
 import { adminRoleHandlers } from "@/mocks/handlers/admin-roles";
@@ -23,7 +24,14 @@ import { profileHandlers } from "@/mocks/handlers/profile";
 import { referenceHandlers } from "@/mocks/handlers/reference";
 import { registrationHandlers } from "@/mocks/handlers/registrations";
 import { notificationHandlers } from "@/mocks/handlers/notifications";
+import { requestRecognitionHandlers, requestStudentHandlers } from "@/mocks/requestRecognitionHandlers";
 import { notificationPreferenceHandlers } from "@/mocks/handlers/notification-preferences";
+import { function7AttendanceHandlers } from "@/mocks/handlers/function7-attendance";
+import { function7AttendanceListHandlers } from "@/mocks/handlers/function7-attendance-lists";
+import { function7VerificationHandlers } from "@/mocks/handlers/function7-verification";
+import { function7HistoryHandlers } from "@/mocks/handlers/function7-history";
+import { function7NonActivityHandlers } from "@/mocks/handlers/function7-non-activity";
+import { function7TrainingScoresHandlers } from "@/mocks/handlers/function7-training-scores";
 
 /** One handler set for the browser worker (mock mode) and Vitest (msw/node). */
 export const handlers = [
@@ -43,14 +51,23 @@ export const handlers = [
   ...adminMembershipHandlers,
   ...registrationHandlers,
   ...managerActivityHandlers,
+  ...function7AttendanceHandlers,
+  ...function7AttendanceListHandlers,
+  ...function7VerificationHandlers,
+  ...function7HistoryHandlers,
+  ...function7NonActivityHandlers,
+  ...function7TrainingScoresHandlers,
   ...managerAttachmentHandlers,
   ...managerHistoryHandlers,
   ...managerImportHandlers,
   ...managerAnnouncementHandlers,
   ...managerReportHandlers,
+  ...managerTrainingSectionHandlers,
   ...referenceHandlers,
   ...hubHandlers,
   ...aiHandlers,
   ...notificationPreferenceHandlers,
   ...notificationHandlers,
+  ...requestRecognitionHandlers,
+  ...requestStudentHandlers,
 ];

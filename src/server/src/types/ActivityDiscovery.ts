@@ -3,6 +3,7 @@ import type { RichDocument } from '../helper/richDocument.ts';
 export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
 export interface DiscoveryScore { basePoints: number; criterionId: string; criterion: string }
 export interface ActivityDiscoverySummary {
+ trainingSection?:{policyKey:string;sectionKey:string;status:'proposed'|'confirmed';reason:string}|null;
  id:string; title:string; category:string; organization:string; startsAt:string|null; endsAt:string|null; location:string|null;
  activityStatus:'published'|'ongoing'|'completed'|'cancelled'; sessionCount:number; capacity:number|null; confirmedCount:number; availableSeats:number|null; waitlistEnabled:boolean; waitlistCount:number;
  registrationOpensAt:string; registrationClosesAt:string; registrationState:DiscoveryState;

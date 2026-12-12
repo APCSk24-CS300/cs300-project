@@ -22,7 +22,8 @@ export interface ActivityCard {
 	seats_left: number | null,
 	registration_closes_at: string | null,
 	starts_at: string | null,
-	location: string | null
+	location: string | null,
+	sessions: { starts_at: string, ends_at: string }[]   // ISO; the client uses them to stop ticking two that overlap
 }
 
 /** What AIGateway.chat returns. The controller turns it into a ServiceResponse. */

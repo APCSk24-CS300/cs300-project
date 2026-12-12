@@ -129,7 +129,7 @@ describe("RegistrationProposal", () => {
     expect(lab).toBeDisabled();
     const warning = screen.getByText('Overlaps with "Morning Talk"');
     expect(warning).toHaveTextContent(ASSISTANT_CONTENT.overlapLabel("Morning Talk"));
-    expect(warning).toHaveClass("text-overlap");
+    expect(warning).toHaveClass("text-warning");
     expect(screen.getByRole("checkbox", { name: /Right After/ })).toBeEnabled();
 
     await userEvent.click(screen.getByRole("checkbox", { name: /^Morning Talk/ }));

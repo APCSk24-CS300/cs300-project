@@ -167,7 +167,7 @@ export function RegistrationProposal({
                   ) : null}
                   <span className="block text-sm text-text-muted">{details(activity, locale).map((part) => tm(part)).join(" · ")}</span>
                   {closed ? <span className="block text-sm text-text-muted">{tm(closed)}</span> : null}
-                  {overlap ? <span className="block text-sm font-medium text-overlap">{overlap}</span> : null}
+                  {overlap ? <span className="block text-sm font-medium text-warning">{overlap}</span> : null}
                   {outcome?.reason ? (
                     <span className="block text-sm text-danger">
                       {outcome.reason}{" "}

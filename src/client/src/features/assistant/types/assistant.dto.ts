@@ -38,7 +38,7 @@ export type ChatActivityDTO = {
   starts_at: string | null;
   location: string | null;
   sessions?: { starts_at: string; ends_at: string }[];
-  /** recommend_activities only: why it was picked. `text` is the English line; the app shows its own translation. */
+  /** On a student's ranked search only: why it was picked. `text` is the English line; the app shows its own translation. */
   recommendation?:
     | { kind: "missing_points"; section: number; text: string }
     | { kind: "preference"; text: string }

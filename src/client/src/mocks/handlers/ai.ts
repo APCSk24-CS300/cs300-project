@@ -48,6 +48,7 @@ const FALLBACK_REPLY =
 const REGISTER_QUESTION = /register|registration|sign up|đăng ký/i;
 /** "Register me …", "sign me up …": the assistant proposes registrations for the student to confirm. */
 const REGISTER_REQUEST = /\b(register me|sign me up|enrol me|enroll me)\b|đăng ký (giúp|cho) (mình|em|tôi)/i;
+const RECOMMEND_QUESTION = /\b(recommend|suggest)\w*\b|gợi ý|nên tham gia/i;
 const MAX_PROPOSED = 2;
 const MAX_LISTED = 3;
 
@@ -66,6 +67,28 @@ function openActivitiesAnswer() {
     reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nTick the ones you want below, then register.`,
     blocked: false,
     activities: open.map(toCard),
+  };
+}
+
+/**
+ * Like the BE's recommend_activities: most cards for missing points in a section, the rest from interests or new
+ * things to try, each with the reason the checklist shows under the title. The mock has no scores, so the sections
+ * and reasons are fixed examples.
+ */
+function recommendationAnswer() {
+  const open = openActivities(MAX_LISTED);
+  if (open.length === 0) {
+    return { reply: "There are no activities open for registration right now, so I have nothing to recommend.", blocked: false, activities: [] };
+  }
+  const reasons = [
+    { kind: "missing_points", section: 2, text: "Based on your missing points in Section 2" },
+    { kind: "missing_points", section: 4, text: "Based on your missing points in Section 4" },
+    { kind: "preference", text: "Based on your preference" },
+  ] as const;
+  return {
+    reply: "Here are some activities picked for you, mostly for the sections you are still missing points in. Tick the ones you want below, then register.",
+    blocked: false,
+    activities: open.map((x, i) => ({ ...toCard(x), recommendation: reasons[i] ?? { kind: "suggestion", text: "Suggested to try something new" } })),
   };
 }
 
@@ -130,6 +153,7 @@ function answerFor(message: string, actionResult?: ActionResultBody): { reply: s
   if (actionResult) return actionResultAnswer(actionResult);
   if (OFF_TOPIC.test(message)) return { reply: AI_REFUSAL, blocked: true };
   if (REGISTER_REQUEST.test(message)) return proposalAnswer();
+  if (RECOMMEND_QUESTION.test(message)) return recommendationAnswer();
   if (REGISTER_QUESTION.test(message)) return openActivitiesAnswer();
   const match = ANSWERS.find((a) => a.pattern.test(message));
   return { reply: match?.reply ?? FALLBACK_REPLY, blocked: false };

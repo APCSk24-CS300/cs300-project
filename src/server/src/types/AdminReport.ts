@@ -1,3 +1,5 @@
+import type { ReportScoreCoverage } from '../services/TrainingScoreReportSummary.ts';
+
 // System reports for the administrator (UC-31), shaped like openapi.yaml. Read-only: no method changes a source record.
 
 export interface ReportFilters {
@@ -34,7 +36,8 @@ export interface RegistrationReport {
 export interface TrainingScoreReport {
 	semesterId?: string,
 	totalStudents: number,
-	averageScore: number,
+	averageScore: number | null,
+	coverage: ReportScoreCoverage,
 	distribution: { range: string, studentCount: number }[]
 }
 

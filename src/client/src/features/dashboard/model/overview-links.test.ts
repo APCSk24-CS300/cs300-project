@@ -7,6 +7,8 @@ describe("dashboard summary destinations", () => {
     ["student", "registrations", "/student/registrations"],
     ["manager", "activities", "/manager/activities"],
     ["manager", "registrations", "/manager/registrations"],
+    ["manager", "attendance", "/manager/attendance-result"],
+    ["manager", "reports", "/manager/reports"],
     ["administrator", "reports", "/admin/reports"],
   ] as const)("resolves available %s destination %s", (role, id, href) => {
     expect(dashboardHref(role, id)).toBe(href);
@@ -14,7 +16,6 @@ describe("dashboard summary destinations", () => {
 
   it.each([
     ["student", "drs"],
-    ["manager", "attendance"],
     ["administrator", "categories"],
     ["student", "reports"],
     ["manager", "calendar"],

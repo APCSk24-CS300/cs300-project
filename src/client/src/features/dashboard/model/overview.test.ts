@@ -47,7 +47,8 @@ describe("overview projections", () => {
   it("uses administrator report totals and gives a null average for zero students", () => {
     const activities: ActivityReport = { totals: { activities: 2, published: 1, completed: 1, cancelled: 0, registrationsConfirmed: 4, verifiedParticipations: 3 }, byStatus: [], byCategory: [], byOrganization: [] };
     const registrations: RegistrationReport = { totals: { confirmed: 4, waitlisted: 2, cancelled: 1 }, weekly: [] };
-    const scores: TrainingScoreReport = { semesterId: null, totalStudents: 0, averageScore: 0, distribution: [] };
+    const scores: TrainingScoreReport = { semesterId: null, totalStudents: 0, averageScore: null, distribution: [],
+      coverage:{ scored:0,confirmedZero:0,incomplete:0,unavailable:0,noRecords:0,notAssessed:0 } };
     expect(projectAdminOverview(activities, registrations, scores)).toMatchObject({ activities: 2, verified: 3, confirmed: 4, waitlisted: 2, cancelled: 1, totalStudents: 0, averageScore: null });
   });
 });

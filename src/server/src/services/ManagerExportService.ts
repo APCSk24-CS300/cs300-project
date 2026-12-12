@@ -52,7 +52,11 @@ function tableOf(area: ReportArea, report: AnyReport): Table {
 	}
 	const r = report as TrainingScoresReport;
 	const rows = r.distribution.map(d => [d.band, d.students]);
-	return { title: AREA_TITLE[area], headers: ['band', 'students'], columns: [{ header: 'Score band', weight: 3 }, { header: 'Students', weight: 2, align: 'right' }], rows, total: ['TOTAL', sum(rows, 1)] };
+	rows.push(['Incomplete evidence',r.coverage.incomplete],['Unavailable',r.coverage.unavailable],
+		['No records',r.coverage.noRecords],['Not assessed',r.coverage.notAssessed]);
+	const total = ['TOTAL',sum(rows,1)];
+	rows.push(['Confirmed zero (within scored)',r.coverage.confirmedZero]);
+	return { title: AREA_TITLE[area], headers: ['band', 'students'], columns: [{ header: 'Score band', weight: 3 }, { header: 'Students', weight: 2, align: 'right' }], rows, total };
 }
 
 /**

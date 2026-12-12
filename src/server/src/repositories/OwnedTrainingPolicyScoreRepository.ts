@@ -52,6 +52,7 @@ export interface LegacyAward {
 	semesterId: string;
 	targetSemesterId: string | null;
 	activityId: string | null;
+	recordedOn?: string;
 	recognitionId: string | null;
 	participationActive: boolean;
 	claimState: 'claimed' | 'quarantined' | null;
@@ -82,7 +83,7 @@ interface LinkedEvidence {
 
 export interface OwnedTrainingPolicySnapshot {
 	binding: Awaited<ReturnType<typeof readHistoricalTrainingPolicy>>;
-	evidence: readonly CurrentTrainingEvidence[];
+	evidence: readonly (CurrentTrainingEvidence & { recordedOn?: string })[];
 	links: ReadonlyMap<string, LinkedEvidence>;
 	awards: readonly LegacyAward[];
 	context?: ClassificationContext;
@@ -121,7 +122,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		return { binding,evidence:[],links:new Map(),awards:[],context:undefined,unavailable:['evidence_reader_incomplete'],
 			activityVersions:new Map(),approved:{ effects:[] } };
 	}
-	const evidence: CurrentTrainingEvidence[] = [];
+	const evidence: (CurrentTrainingEvidence & { recordedOn: string })[] = [];
 	const links = new Map<string, LinkedEvidence>();
 	if (can('TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence')) {
 		const { rows: terms } = await db.query<{ id: string }>(`
@@ -150,6 +151,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		const claim = can('ActivityScoreAwardClaim');
 		({ rows: awards } = await db.query<LegacyAward>(`
 			SELECT t.score_id::text AS id,t.semester_id::text AS "semesterId",rec.recognition_id::text AS "recognitionId",
+				to_char(t.awarded_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS "recordedOn",
 				coalesce(r.activity_id,ap.activity_id,linked.activity_id) AS "activityId",
 				coalesce(to_jsonb(a)->>'scoring_semester_id',rec.semester_id::text) AS "targetSemesterId",
 				coalesce(p.participation_id IS NOT NULL AND p.verified_at IS NOT NULL

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import {
 	readOwnedTrainingPolicySnapshot, type ApprovedPolicyEffect, type ApprovedPolicySourceReader,
@@ -9,8 +9,10 @@ import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
 import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
 import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
+import { readCurrentSemester } from '../repositories/SemesterRepository.ts';
 
-type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null; activityBase?: boolean };
+type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null;
+	activityBase?: boolean; activityId?: string | null; recordedOn?: string };
 type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
 type Amounts = { raw: string; effective: string | null };
 
@@ -160,6 +162,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 		}
 		if (inactiveBase) continue;
 		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,
+			activityId:award?.activityId,recordedOn:award?.recordedOn,
 			activityBase:effect.kind === 'base_award' || effect.kind === 'approved_appeal' && !!award?.activityId, input:{
 			...effect.input,id:'approved:'+effect.sourceId, entitlementRef:effect.entitlementRef,
 			effectivePoints:integer(effect.effectivePoints),
@@ -212,7 +215,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
 			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
 		normalized.push({ kind:row.activityId ? 'additional_award' : approvedRevision ? 'approved_appeal' : 'non_activity',
-			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
+			raw:row.points === null ? null : String(row.points),adjustment:null,activityId:row.activityId,recordedOn:row.recordedOn,input:{
 				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
 				occurrenceRef,entitlementRef,
 				requiredSessionsMet:row.activityId ? eligible : approvedRevision?.requiredSessionsMet,
@@ -291,7 +294,10 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 				}) };
 		}) : [],
 	};
-	return { summary,items,policy };
+	// Report filters apply to verified source metadata without exposing it on the student API.
+	const reportItems = new Map(normalized.map(row => [fingerprint([row.input.id]),
+		{ activityId:row.activityId ?? null,recordedOn:row.recordedOn }]));
+	return { summary,items,policy,reportItems };
 }
 
 function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot: OwnedTrainingPolicySnapshot) {
@@ -314,8 +320,21 @@ export class OwnedTrainingPolicyScoreService {
 			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
 			const exists = await db.query('SELECT semester_id FROM "Semester" WHERE semester_id=$1',[semesterId]);
 			if (!exists.rowCount) return missing();
-			const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
-			return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+			return this.evaluate(db,studentId,semesterId);
 		});
+	}
+
+	async current(actor: string) {
+		return withTransaction(this.pool,async db=>{
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
+			const term = await readCurrentSemester(db);
+			return term.kind === 'resolved' ? (await this.evaluate(db,studentId,term.semester.id)).summary : null;
+		});
+	}
+
+	private async evaluate(db: PoolClient,studentId: string,semesterId: string) {
+		const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
+		return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
 	}
 }

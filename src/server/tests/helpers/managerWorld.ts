@@ -488,11 +488,14 @@ export class ManagerReportFake implements ManagerReportStore {
 	async trainingScores(q: ReportQuery) {
 		const list = this.inPeriod(q);
 		const regs = list.flatMap(a => this.world.registrations.filter(r => r.activityId === a.activityId && r.status === 'confirmed'));
+		const awards = regs.filter(r => r.verified && r.points != null);
 		const byStudent = new Map<string, number>();
-		for (const r of regs) byStudent.set(r.userId, (byStudent.get(r.userId) ?? 0) + (r.verified ? r.points ?? 0 : 0));
+		for (const r of awards) byStudent.set(r.userId, (byStudent.get(r.userId) ?? 0) + (r.points ?? 0));
 		const counts = new Map<string, number>();
 		for (const total of byStudent.values()) counts.set(bandOf(total), (counts.get(bandOf(total)) ?? 0) + 1);
-		return { verifiedAwards: regs.filter(r => r.verified && (r.points ?? 0) > 0).length, distribution: SCORE_BANDS.map(b => ({ band: b.range, students: counts.get(b.range) ?? 0 })) };
+		const coverage = { scored:byStudent.size,confirmedZero:[...byStudent.values()].filter(total => total === 0).length,incomplete:0,unavailable:0,
+			noRecords:new Set(regs.map(r => r.userId)).size-byStudent.size,notAssessed:0 };
+		return { verifiedAwards:awards.length,coverage,distribution:SCORE_BANDS.map(b => ({ band:b.range,students:counts.get(b.range) ?? 0 })) };
 	}
 }
 

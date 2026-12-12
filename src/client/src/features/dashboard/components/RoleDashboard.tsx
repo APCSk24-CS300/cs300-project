@@ -15,7 +15,6 @@ import { dashboardHref } from "@/features/dashboard/model/overview-links";
 const OVERVIEW_ACTIONS: Record<string, { destination: string; label: string }> = {
   upcoming: { destination: "calendar", label: "Open calendar" },
   registrations: { destination: "registrations", label: "View registrations" },
-  score: { destination: "activities", label: "View activities" },
   requests: { destination: "notifications", label: "View notifications" },
   activities: { destination: "activities", label: "Manage activities" },
   verifications: { destination: "reports", label: "View reports" },

@@ -147,15 +147,16 @@ function RegistrationsBody({ report }: { report: Extract<ReportData, { area: "re
 
 function ScoresBody({ report }: { report: Extract<ReportData, { area: "training-scores" }> }) {
   const t = useTranslations("adminReports.view");
-  const { totalStudents, averageScore, distribution } = report.data;
+  const { totalStudents, averageScore, distribution, coverage } = report.data;
   const max = Math.max(0, ...distribution.map((b) => b.studentCount));
   return (
     <div className="flex flex-col gap-6">
       <dl className="stagger grid grid-cols-2 gap-3">
         <Metric label={t("students")} value={totalStudents} />
-        <Metric label={t("averageScore")} value={averageScore} />
+        <Metric label={t("averageScore")} value={averageScore ?? "—"} />
       </dl>
       <p className="text-sm text-text-muted">{t("bandNote")}</p>
+      <p className="text-sm text-text-muted">{t("scoreCoverage",{ ...coverage })}</p>
       <div className="overflow-x-auto rounded-lg border border-divider bg-surface p-5 shadow-xs">
         <table className="w-full min-w-[420px] text-left text-sm">
           <caption className="sr-only">{t("perBand")}</caption>

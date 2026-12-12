@@ -31,6 +31,8 @@ export async function requestRecognitionHttp(pool: Pool, options: {
 	ownedTrainingPolicy?: boolean;
 } = {}) {
 	process.env.JWT_SECRET ||= 'local-recognition-test-secret';
+	// These fixtures supply their own providers or exercise the unconfigured routes.
+	process.env.STUDENT_AFFAIRS_OFFICE_ID = ' ';
 	const { createApp } = await import('../../src/app.ts');
 	const { AdminAccessRepository } = await import('../../src/repositories/AdminAccessRepository.ts');
 	let refs: RecognitionReferences | null = defaultReferences;

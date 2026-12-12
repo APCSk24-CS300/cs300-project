@@ -23,7 +23,9 @@ const managed = (id: string, startsAt: Date | null, status: ManagedActivity["sta
 
 const activityReport = (activities = 2, verified = 3): ReportData => ({ area: "activities", data: { totals: { activities, published: activities, completed: 0, cancelled: 0, registrationsConfirmed: 4, verifiedParticipations: verified }, byStatus: [], byCategory: [], byOrganization: [] } });
 const registrationReport = (totals = { confirmed: 4, waitlisted: 2, cancelled: 1 }, weekly = [{ weekStart: "2026-01-05", ...totals }]): ReportData => ({ area: "registrations", data: { totals, weekly } });
-const scoreReport = (totalStudents = 3, averageScore = 71): ReportData => ({ area: "training-scores", data: { semesterId: "20261", totalStudents, averageScore, distribution: totalStudents ? [{ range: "65-79", studentCount: totalStudents }] : [] } });
+const scoreReport = (totalStudents = 3, averageScore = 71): ReportData => ({ area: "training-scores", data: { semesterId: "20261", totalStudents, averageScore,
+  coverage:{ scored:totalStudents,confirmedZero:0,incomplete:0,unavailable:0,noRecords:0,notAssessed:0 },
+  distribution: totalStudents ? [{ range: "65-79", studentCount: totalStudents }] : [] } });
 const reportFor = (area: ReportArea): ReportData => area === "activities" ? activityReport() : area === "registrations" ? registrationReport() : scoreReport();
 
 describe("UC-32 overview", () => {

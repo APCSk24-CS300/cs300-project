@@ -118,7 +118,8 @@ test('F2b real UC-22 HTTP and OpenAPI contract on isolated PostgreSQL', { skip:!
 			{ 'If-Match':draft.etag!, 'Idempotency-Key':'no-production-writer' });
 	});
 	await t.test('L01/L02/L08/L20 equivalent manual, CSV and XLSX ready rows and real receipts',async()=>{
-		const csv=evidenceHeaders.join(',')+'\nstudent,4.1.blood,csv-donation,record,,,rule,4.1.blood,,,\n';
+		const csv=[evidenceHeaders,['student','4.1.blood','csv-donation','record','','','rule','4.1.blood','','','','']]
+			.map(row => row.join(',')).join('\n');
 		const workbook=readFileSync(new URL('../fixtures/function7-training-evidence.xlsx',import.meta.url));
 		const inputs=[
 			{ scope,rows:[donation('manual-donation')] },

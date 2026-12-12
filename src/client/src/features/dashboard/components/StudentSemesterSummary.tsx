@@ -4,6 +4,9 @@ import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import type { ActivityRegistrationDetail } from "@/features/registrations/types/registration";
+import { trainingScoresApi } from "@/features/student-training-scores/training-scores-api";
+import { policyScoreMessages } from "@/features/student-training-scores/messages";
+import { useLocale } from "next-intl";
 
 type SemesterSummary = {
   semesterName: string;
@@ -69,10 +72,16 @@ function MetricCard({ title, value, detail, href, actionLabel }: { title: string
   );
 }
 
-/** Show registration counts and link to the authoritative training-score view. */
+/** Show registration counts alongside the same policy score used by UC-24. */
 export function StudentSemesterSummary() {
+  const locale = useLocale();
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
-  const scores = <MetricCard title="Training scores" value="—" detail="View verified totals and any items awaiting verification."
+  const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
+  const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
+  const total = score.data?.total ?? null;
+  const detail = score.status === "loading" ? "Loading your current-semester training score."
+    : total === 0 ? scoreCopy.effects.confirmed_zero : scoreCopy.states[score.data?.status ?? "unavailable"];
+  const scores = <MetricCard title="Training scores" value={total === null ? "—" : `${total} / 100`} detail={detail}
     href="/student/training-scores" actionLabel="View training scores" />;
   if (summary.status === "loading") {
     return <>

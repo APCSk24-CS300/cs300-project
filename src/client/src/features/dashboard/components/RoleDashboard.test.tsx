@@ -5,6 +5,7 @@ import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sectio
 import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
 import { registrationService } from "@/features/registrations/services/registration.service";
+import { trainingScoresApi, type PolicySummary } from "@/features/student-training-scores/training-scores-api";
 import { expectNoA11yViolations, render, screen, within } from "../../../../tests/test-utils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -23,7 +24,10 @@ const user = (role: RoleCode) => ({
 
 describe("RoleDashboard (UC-32, FR-025)", () => {
   it.each(ROLE_CODES)("shows greeting, account details, shortcuts and a role overview for %s", async (role) => {
-    if (role === "student") vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+    if (role === "student") {
+      vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+      vi.spyOn(trainingScoresApi,"currentPolicySummary").mockResolvedValue(score("available",0));
+    }
     const { container } = render(<RoleDashboard user={user(role)} />);
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText(`Welcome, Test ${role}`)).toBeInTheDocument();
@@ -47,7 +51,7 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
 
     const overview = screen.getByRole("region", { name: "Overview" });
     const overviewActions: Record<RoleCode, [string, string, string][]> = {
-      student: [["Open calendar", "/student/calendar", "upcoming"], ["View registrations", "/student/registrations", "registrations"], ["View activities", "/student/activities", "score"], ["View notifications", "/notifications", "requests"]],
+      student: [["Open calendar", "/student/calendar", "upcoming"], ["View registrations", "/student/registrations", "registrations"], ["View notifications", "/notifications", "requests"]],
       manager: [["Manage activities", "/manager/activities", "activities"], ["View registrations", "/manager/registrations", "registrations"], ["Manage activities", "/manager/activities", "upcoming"], ["View reports", "/manager/reports", "verifications"]],
       administrator: [["View reports", "/admin/reports", "activity"], ["View reports", "/admin/reports", "registrations"], ["View reports", "/admin/reports", "participation"], ["View reports", "/admin/reports", "scores"]],
     };
@@ -58,9 +62,26 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     }
     if (role === "student") {
       await within(overview).findByText("Registered activities this semester");
-      expect(within(overview).getByText("Expected accumulated training score")).toBeInTheDocument();
-      expect(within(overview).getByText(/Mock estimate/)).toBeInTheDocument();
+      expect(await within(overview).findByText("0 / 100")).toBeInTheDocument();
+      expect(within(overview).getByText("Confirmed zero")).toBeInTheDocument();
+      expect(within(overview).getByRole("link",{ name:"View training scores" })).toHaveAttribute("href","/student/training-scores");
     }
     await expectNoA11yViolations(container);
   });
+
+  it.each([
+    ["incomplete","The assessment is incomplete."],
+    ["unavailable","Some approved score sources are unavailable."],
+  ] as const)("shows %s evidence without a numeric total",async (status,label) => {
+    vi.spyOn(registrationService,"listMyRegistrations").mockResolvedValue([]);
+    vi.spyOn(trainingScoresApi,"currentPolicySummary").mockResolvedValue(score(status,null));
+    render(<RoleDashboard user={user("student")} />);
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.queryByText("0 / 100")).not.toBeInTheDocument();
+  });
 });
+
+function score(status: PolicySummary["status"],total: number | null): PolicySummary {
+  return { semesterId:"20261",policyKey:null,interpretationRevision:null,status,total,
+    semesterCapExcess:null,classificationStatus:"incomplete",classification:null,categories:[],reasonCodes:[] };
+}

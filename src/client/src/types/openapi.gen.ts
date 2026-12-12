@@ -2543,6 +2543,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/training-scores/me/current-policy-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the owned policy score for the uniquely current semester */
+        get: operations["getOwnCurrentPolicyTrainingScoreSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/training-scores/me/policy-summary": {
         parameters: {
             query?: never;
@@ -3819,6 +3836,15 @@ export interface components {
             /** @description Audit reason. */
             reason: string;
         };
+        TrainingScoreReportCoverage: {
+            scored: number;
+            /** @description Students with an authoritative total of zero within the scored cohort. */
+            confirmedZero: number;
+            incomplete: number;
+            unavailable: number;
+            noRecords: number;
+            notAssessed: number;
+        };
         TrainingScoreReportResponse: {
             /** @example true */
             success: boolean;
@@ -3826,11 +3852,15 @@ export interface components {
                 /** @example sem-2026-1 */
                 semesterId?: string;
                 /** @example 4700 */
-                totalStudents?: number;
-                /** @example 75.5 */
-                averageScore?: number;
-                /** @description Always five fixed bands (0-49, 50-64, 65-79, 80-89, 90-100) on each student's total of awarded points for the semester; students with no awarded score count in the first band; unverified attendance counts as nothing. */
-                distribution?: {
+                totalStudents: number;
+                /**
+                 * @description Average over scored results. Null when there are no scored results.
+                 * @example 75.5
+                 */
+                averageScore: number | null;
+                coverage: components["schemas"]["TrainingScoreReportCoverage"];
+                /** @description Five fixed bands for scores from the shared evaluator. Date or organization filters use effective contributions within scope. */
+                distribution: {
                     /** @example 0-50 */
                     range?: string;
                     /** @example 300 */
@@ -4645,6 +4675,8 @@ export interface components {
                 to: string;
             };
             verifiedAwards: number;
+            coverage: components["schemas"]["TrainingScoreReportCoverage"];
+            /** @description Distribution of verified effective contributions for activities within the report scope. */
             distribution: {
                 /** @enum {string} */
                 band: "0-49" | "50-64" | "65-79" | "80-89" | "90-100";
@@ -12331,6 +12363,36 @@ export interface operations {
             412: components["responses"]["Function7Error412"];
             422: components["responses"]["Function7Error422"];
             428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnCurrentPolicyTrainingScoreSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative owned score summary and evidence status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyScoreSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
             500: components["responses"]["Function7Error500"];
             503: components["responses"]["Function7Error503"];
         };

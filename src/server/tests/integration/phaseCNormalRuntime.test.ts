@@ -10,7 +10,9 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	skip:!connection,
 }, async t => {
 	const url = new URL(connection!);
-	assert.deepEqual([url.hostname,url.port,url.pathname],['127.0.0.1','15434','/myHCMUS']);
+	assert.deepEqual([url.hostname,url.port],['127.0.0.1','15434']);
+	assert.match(url.pathname,/^\/(?:myHCMUS|phase_c_test_[a-z0-9]+)$/);
+	const database = url.pathname.slice(1);
 	const admin = new Pool({ connectionString:connection });
 	t.after(() => admin.end());
 	const password = 'isolated-phase-c-only';
@@ -29,8 +31,8 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 		WHERE type='student_affairs_office' AND is_active`);
 	const secret = 'phase-c-isolated-signing-secret';
 	Object.assign(process.env,{
-		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:'myHCMUS',DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_C_TEST_RUNTIME_PASSWORD,
-		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:'myHCMUS',JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
+		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:database,DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_C_TEST_RUNTIME_PASSWORD,
+		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
 		PHASE_C_PUBLISHER_PASSWORD:password,PHASE_C_REQUESTS_PASSWORD:password,
 		PHASE_C_APPROVED_POLICIES:JSON.stringify([{
 			policyKey:'hcmus-1028-2020-v1',interpretationRevision:'function7-v2.2',approvalRef:'synthetic-approval',

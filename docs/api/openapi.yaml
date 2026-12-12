@@ -7233,13 +7233,36 @@ paths:
         "428": { $ref: "#/components/responses/Function7Error428" }
         "500": { $ref: "#/components/responses/Function7Error500" }
         "503": { $ref: "#/components/responses/Function7Error503" }
+  /training-scores/me/current-policy-summary:
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: getOwnCurrentPolicyTrainingScoreSummary
+      summary: Read the owned policy score for the uniquely current semester
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authoritative owned score summary and evidence status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data: { $ref: "#/components/schemas/F7PolicyScoreSummary" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "500": { $ref: "#/components/responses/Function7Error500" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
   /training-scores/me/policy-summary:
     get:
       tags: ["Participation and Training Scores"]
       operationId: "getOwnPolicyTrainingScoreSummary"
       summary: "Read the owned semester policy score summary"
       description: "Returns six independently bounded categories when policy is available. Only a complete compatible calculation has an authoritative total. Classification is separate."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -7277,7 +7300,6 @@ paths:
       operationId: "listOwnPolicyTrainingScoreContributions"
       summary: "Read owned policy score contributions"
       description: "Returns a page evaluated against the entire owned semester snapshot, with optional category, section or rule filtering. A ruleKey is resolved within the bound policy."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -11319,6 +11341,17 @@ components:
           type: string
           minLength: 1
           description: Audit reason.
+    TrainingScoreReportCoverage:
+      type: object
+      description: Counts of distinct students by score availability. Only scored results, including confirmed zero, enter the distribution.
+      required: [scored, confirmedZero, incomplete, unavailable, noRecords, notAssessed]
+      properties:
+        scored: { type: integer, minimum: 0 }
+        confirmedZero: { type: integer, minimum: 0, description: Students with an authoritative total of zero within the scored cohort. }
+        incomplete: { type: integer, minimum: 0 }
+        unavailable: { type: integer, minimum: 0 }
+        noRecords: { type: integer, minimum: 0 }
+        notAssessed: { type: integer, minimum: 0 }
     TrainingScoreReportResponse:
       type: object
       required:
@@ -11330,6 +11363,7 @@ components:
           example: true
         data:
           type: object
+          required: [totalStudents, averageScore, coverage, distribution]
           properties:
             semesterId:
               type: string
@@ -11339,9 +11373,13 @@ components:
               example: 4700
             averageScore:
               type: number
+              nullable: true
+              description: Average over scored results. Null when there are no scored results.
               example: 75.5
+            coverage:
+              $ref: '#/components/schemas/TrainingScoreReportCoverage'
             distribution:
-              description: Always five fixed bands (0-49, 50-64, 65-79, 80-89, 90-100) on each student's total of awarded points for the semester; students with no awarded score count in the first band; unverified attendance counts as nothing.
+              description: Five fixed bands for scores from the shared evaluator. Date or organization filters use effective contributions within scope.
               type: array
               items:
                 type: object
@@ -13186,6 +13224,7 @@ components:
       - scope
       - period
       - verifiedAwards
+      - coverage
       - distribution
       properties:
         scope:
@@ -13213,7 +13252,10 @@ components:
               format: date
         verifiedAwards:
           type: integer
+        coverage:
+          $ref: '#/components/schemas/TrainingScoreReportCoverage'
         distribution:
+          description: Distribution of verified effective contributions for activities within the report scope.
           type: array
           items:
             type: object

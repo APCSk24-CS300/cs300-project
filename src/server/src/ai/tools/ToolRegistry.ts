@@ -260,6 +260,26 @@ const TOOLS: ToolDef[] = [
 			return data.myRegistrations(identity.userId, status, optLimit(args, 20, 10));   // user id from the token only
 		},
 		forModel: row => registrationForModel(row as RegistrationRow)
+	},
+	{
+		declaration: {
+			name: 'get_my_training_score',
+			description: "Read the signed-in student's verified training score and evidence status. Omit semester_id for the current semester.",
+			parameters: { type: 'OBJECT', properties: {
+				semester_id: { type: 'STRING', description: 'Numeric semester ID, when explicitly known' }
+			} }
+		},
+		roles: ['student'],
+		keys: ['semester_id'],
+		async run(identity,args,data) {
+			const semesterId = args.semester_id;
+			if (semesterId !== undefined &&
+				(typeof semesterId !== 'string' || !/^[1-9]\d{0,9}$/.test(semesterId) || Number(semesterId) > 2147483647)) {
+				throw new ArgumentError('semester_id must be a numeric semester ID');
+			}
+			return data.myTrainingScore ? [await data.myTrainingScore(identity.userId,semesterId)] : [];
+		},
+		forModel: row => row
 	}
 ];
 
@@ -284,7 +304,12 @@ export class ToolRegistry {
 
 	/** Declarations offered to the model for this user. Administrators and unknown roles get none. */
 	forIdentity(identity: AIIdentity): ToolDeclaration[] {
-		return ALL_TOOLS.filter(t => t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
+		return ALL_TOOLS.filter(t => this.available(t,identity)).map(t => t.declaration);
+	}
+
+	private available(tool: AnyTool, identity: AIIdentity) {
+		return tool.roles.some(role => identity.roles.includes(role)) &&
+			(tool.declaration.name !== 'get_my_training_score' || !!this.data.myTrainingScore);
 	}
 
 	/**
@@ -299,7 +324,7 @@ export class ToolRegistry {
 			   ...(activities ? { activities } : {}) });
 
 		const tool = ALL_TOOLS.find(t => t.declaration.name === call.name);
-		if (!tool || !tool.roles.some(r => identity.roles.includes(r))) {
+		if (!tool || !this.available(tool,identity)) {
 			return done(false, { error: `Tool ${call.name} is not available.` }, null);
 		}
 		const unknown = Object.keys(args).filter(k => !tool.keys.includes(k));

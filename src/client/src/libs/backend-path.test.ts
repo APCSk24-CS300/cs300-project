@@ -27,7 +27,7 @@ describe("isAllowedBackendPath", () => {
       "manager/activities/ACT001/announcements", "manager/activities/ACT001/announcements/7/notifications/retry",
       "manager/organizations", "manager/faculties", "manager/categories", "manager/semesters", "manager/imports", "manager/imports/abc", "manager/imports/abc/confirm",
       "manager/imports/templates/activities",
-      "training-scores/me/policy-summary", "training-scores/me/policy-contributions",
+      "training-scores/me/policy-summary", "training-scores/me/current-policy-summary", "training-scores/me/policy-contributions",
       "manager/training-score-evidence/options", "manager/training-score-evidence/records", "manager/training-score-evidence/previews",
       "manager/training-score-evidence/previews/4f1c2a3b-0000-4000-8000-123456789abc/confirm",
       "manager/reports/activities", "manager/reports/registrations", "manager/reports/training-scores",

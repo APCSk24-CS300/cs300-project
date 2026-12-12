@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import type { RecognitionApprovalAuthority } from '../../src/services/RecognitionApproval.ts';
+import { FakeRequestLogStore, FakeSettingsSource } from '../helpers/fakes.ts';
+import { assertMatchesContract } from '../helpers/openapiContract.ts';
 
 const connection = process.env.PHASE_D_TEST_DATABASE_URL;
 
@@ -20,6 +22,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const migration = await owner.query("SELECT FROM schema_migrations WHERE name='031_phase_d_shared_scoring'");
 	assert.equal(migration.rowCount,1);
 	const manager = 'SEED-MANAGER', student = 'SEED-STUDENT-3', other = 'SEED-STUDENT-2', faculty = 'SEED-FAC-MCS';
+	const zeroStudent = 'PHASE-D2-ZERO';
 	const activity = 'MOCK-a_orientation_2026';
 	const policyKey = 'hcmus-1028-2020-v1', interpretationRevision = 'function7-v2.2';
 	const secret = 'isolated-phase-d-test-signing-key';
@@ -27,16 +30,27 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const today = "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
 	await owner.query(`
 		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
+		INSERT INTO "User" (user_id,email,password_hash,full_name)
+			SELECT '${zeroStudent}','phase-d2-zero@example.invalid',password_hash,'Phase D2 zero fixture'
+			FROM "User" WHERE user_id='${student}';
+		INSERT INTO "UserRole" (user_id,role_id,granted_by_user_id)
+			SELECT '${zeroStudent}',role_id,granted_by_user_id FROM "UserRole" WHERE user_id='${student}';
+		INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+			SELECT '${zeroStudent}',permission_id,granted_by_user_id FROM "UserPermission" WHERE user_id='${student}'
+			ON CONFLICT DO NOTHING;
+		INSERT INTO "Student" (user_id,major_id,faculty_id,enrollment_year)
+			SELECT '${zeroStudent}',major_id,faculty_id,enrollment_year FROM "Student" WHERE user_id='${student}';
 		UPDATE "Semester" SET starts_at=${today}-2,ends_at=${today}+5 WHERE semester_id=20261;
 		UPDATE "ScoringPolicyVersion" SET activation_at=now()-interval '30 days',activated_at=now()-interval '30 days' WHERE policy_version_id=1;
 		UPDATE "OrganizationMember" SET starts_at=now()-interval '1 day' WHERE user_id='${manager}';
 		INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
 		SELECT '${manager}',permission_id,'SEED-ADMIN' FROM "Permission"
-		WHERE code IN ('activity.manage','attendance.record','score.submit','appeal.review','appeal.window.manage') ON CONFLICT DO NOTHING;
+		WHERE code IN ('activity.manage','activity.reports.view','attendance.record','score.submit','appeal.review','appeal.window.manage') ON CONFLICT DO NOTHING;
 		INSERT INTO "ManagerFaculty" (manager_user_id,faculty_id,assigned_by_user_id,source_ref)
 			VALUES ('${manager}','${faculty}','SEED-ADMIN','Phase D test');
 		INSERT INTO "StudentSemesterFaculty" (student_user_id,semester_id,faculty_id,source_ref,certified_by_user_id)
-			VALUES ('${student}',20261,'${faculty}','Phase D test','SEED-ADMIN');
+			VALUES ('${student}',20261,'${faculty}','Phase D test','SEED-ADMIN'),
+				('${zeroStudent}',20261,'${faculty}','Phase D test','SEED-ADMIN');
 		INSERT INTO "SemesterTrainingPolicy" VALUES (20261,'${policyKey}','${interpretationRevision}','SEED-ADMIN',
 			'Phase D fixture approval','Phase D fixture publication',now()-interval '5 days',now()-interval '4 days');
 		INSERT INTO "TrainingAssessmentContext" (student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id)
@@ -74,7 +88,15 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const verified = new Map<string,NonNullable<Awaited<ReturnType<RecognitionApprovalAuthority>>>>();
 	const requests = normalRequests(requestsPool,runtime.pool,new FacultyAuthority(office.id),secret,async (_db,{ head }) =>
 		verified.get(head.id) ?? null);
-	const server = createApp({ quiet:true,requests }).listen(0,'127.0.0.1');
+	const aiScoreResults: unknown[] = [];
+	const server = createApp({ quiet:true,requests,settingsSource:new FakeSettingsSource(),requestLogStore:new FakeRequestLogStore(),
+		llmClient:{ async generate(_turns,_system,tools) {
+			const result = tools?.exchanges[0]?.results[0];
+			if (!result) return { text:'',blocked:false,toolCalls:[{ name:'get_my_training_score',args:{} }] };
+			aiScoreResults.push(result.rows);
+			return { text:'Training score lookup complete.',blocked:false };
+		} },
+	}).listen(0,'127.0.0.1');
 	await once(server,'listening');
 	t.after(async () => {
 		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
@@ -265,6 +287,53 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	},writing(missingContext.etag));
 	assert.equal(effect.data.current.status,'approved');
 	assert.equal(await score(),20);
+	const currentScore = '/training-scores/me/current-policy-summary';
+	const adminReport = '/admin/reports/training-scores?semesterId=20261';
+	const reportDate = (days:number) => new Date(Date.now()+7*3600000+days*86400000).toISOString().slice(0,10);
+	const managerReport = '/manager/reports/training-scores?scope=activity&activityId='+activity+
+		'&from='+reportDate(-1)+'&to='+reportDate(1);
+	const assertScore = async (actor:string,status:string,total:number|null) => {
+		const { data } = await call(actor,currentScore,200);
+		assertMatchesContract('GET',currentScore,200,{ success:true,data });
+		assert.deepEqual([data.status,data.total],[status,total]);
+		await call(actor,'/ai/chat',200,{ message:'What is my training score?' });
+		assert.deepEqual(aiScoreResults.at(-1),[{ semester_id:'20261',status,total }]);
+	};
+	await assertScore(student,'available',20);
+	await call(manager,currentScore,403);
+	await call(student,adminReport,403);
+	await call(student,managerReport,403);
+	assert.equal((await call(manager,managerReport,200)).data.verifiedAwards,1);
+	const initialReport = (await call('SEED-ADMIN',adminReport,200)).data;
+	assert.equal(initialReport.averageScore,20);
+
+	async function confirmAssessment(row:object) {
+		const preview = await call(manager,awards,201,{
+			scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },rows:[{ studentNumber:zeroStudent,...row }],
+		});
+		assert.equal(preview.data.items[0].disposition,'ready',JSON.stringify(preview.data.items));
+		await call(manager,awards+'/'+preview.data.previewId+'/confirm',200,{ confirmedRowIds:['1'] },writing(preview.etag));
+	}
+	await confirmAssessment({ groupKey:'gpa',value:{ kind:'points',points:0 } });
+	await assertScore(zeroStudent,'incomplete',null);
+	assert.equal((await call('SEED-ADMIN',adminReport,200)).data.coverage.incomplete,1);
+	await confirmAssessment({ groupKey:'orientation',value:{ kind:'status',status:'completed' } });
+	await assertScore(zeroStudent,'available',0);
+	const combinedReport = (await call('SEED-ADMIN',adminReport,200)).data;
+	assert.equal(combinedReport.averageScore,10);
+	assert.equal(combinedReport.coverage.confirmedZero,1);
+	assert.equal(combinedReport.distribution[0].studentCount,2);
+
+	await owner.query(`CREATE POLICY phase_d2_test_hide_evidence ON "TrainingEvidenceState" AS RESTRICTIVE
+		FOR SELECT TO app_runtime USING (student_user_id <> '${zeroStudent}')`);
+	try {
+		await assertScore(zeroStudent,'unavailable',null);
+		const hiddenReport = (await call('SEED-ADMIN',adminReport,200)).data;
+		assert.equal(hiddenReport.coverage.unavailable,initialReport.coverage.unavailable+1);
+		assert.equal(hiddenReport.averageScore,20);
+	} finally {
+		await owner.query('DROP POLICY phase_d2_test_hide_evidence ON "TrainingEvidenceState"');
+	}
 	await owner.query(`INSERT INTO "Registration"(activity_id,user_id,attempt_number,status,registered_at,decided_at,decided_by_user_id)
 		SELECT $1,$2,2,'cancelled',starts_at-interval '1 hour',starts_at,$3 FROM "ActivitySchedule" WHERE schedule_id=$4`,
 		[activity,student,manager,session.id]);

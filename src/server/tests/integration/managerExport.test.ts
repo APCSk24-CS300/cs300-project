@@ -64,7 +64,8 @@ test('the activities and training-score CSVs match the screen too', async () => 
 	assert.equal(activities.length, 1 + 7 + 1, 'the faculty report includes the club below it (D-055)');
 	assert.equal(activities[activities.length - 1], 'TOTAL,"7 activities, 7 sessions",');
 	const scores = csvLines((await file(`/manager/reports/training-scores/export?${DEPT}&format=csv`, 'M1')).bytes);
-	assert.deepEqual(scores, ['band,students', '0-49,2', '50-64,0', '65-79,0', '80-89,1', '90-100,0', 'TOTAL,3']);
+	assert.deepEqual(scores, ['band,students','0-49,0','50-64,0','65-79,0','80-89,1','90-100,0',
+		'Incomplete evidence,0','Unavailable,0','No records,2','Not assessed,0','Confirmed zero (within scored),0','TOTAL,3']);
 });
 
 test('Vietnamese text survives, and a cell that would be a formula is written as text', async () => {
@@ -174,7 +175,13 @@ test('for every area and for a faculty and an office manager, the CSV and the PD
 				assert.deepEqual(total.slice(2, 5), [screen.registrations.confirmed, screen.registrations.waitlisted, screen.registrations.cancelled].map(String));
 				assert.deepEqual(total.slice(6, 8), [screen.attendance.absent, screen.participation.verified].map(String));
 			} else {
-				assert.deepEqual(rows.slice(0, -1).map(r => r.slice(0, 2)), screen.distribution.map((d: any) => [d.band, String(d.students)]));
+				const { scored,confirmedZero,incomplete,unavailable,noRecords,notAssessed } = screen.coverage;
+				assert.deepEqual(rows.slice(0,-1).map(row => row.slice(0,2)),[
+					...screen.distribution.map((d: any) => [d.band,String(d.students)]),
+					['Incomplete evidence',String(incomplete)],['Unavailable',String(unavailable)],
+					['No records',String(noRecords)],['Not assessed',String(notAssessed)],['Confirmed zero (within scored)',String(confirmedZero)],
+				]);
+				assert.equal(total[1],String(scored+incomplete+unavailable+noRecords+notAssessed));
 			}
 		}
 	}

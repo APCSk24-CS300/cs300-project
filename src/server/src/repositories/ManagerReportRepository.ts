@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { distributionOf, BAND_SQL } from '../helper/reportBands.ts';
+import { withTransaction } from './AdminAudit.ts';
+import { summarizeTrainingScoreReport } from '../services/TrainingScoreReportSummary.ts';
 import type { ActivitiesReport, ManagerReportStore, RegistrationsReport, ReportHeader, ReportQuery, TrainingScoresReport } from '../types/ManagerReport.ts';
 
 const VN = '+07:00';
@@ -22,7 +23,7 @@ function scoped(q: ReportQuery): { sql: string, params: unknown[] } {
 	const key = q.scope === 'department' ? (q.organizationIds ?? (q.organizationId ? [q.organizationId] : [])).map(Number) : q.activityId;
 	return {
 		sql: `WITH inperiod AS (
-			SELECT a.activity_id, a.title, a.status FROM "Activity" a
+			SELECT a.activity_id, a.title, a.status, a.scoring_semester_id FROM "Activity" a
 			WHERE ${where}
 			  AND COALESCE((SELECT MIN(s.starts_at) FROM "ActivitySchedule" s WHERE s.activity_id = a.activity_id), a.registration_opens_at) >= $2::timestamptz
 			  AND COALESCE((SELECT MIN(s.starts_at) FROM "ActivitySchedule" s WHERE s.activity_id = a.activity_id), a.registration_opens_at) < $3::timestamptz
@@ -35,8 +36,7 @@ type Body<T> = Omit<T, keyof ReportHeader>;
 
 /**
  * Read-only <code>ManagerReportStore</code> (UC-20). One aggregate query per measure, parameters only. Confirmed, waitlisted and cancelled are
- * returned as separate numbers; pending and rejected are returned too so the figures can be explained. Verified participation and awards
- * count only rows of "Participation" and "TrainingScore". Nothing is estimated: no rows is zero.
+ * returned as separate numbers; pending and rejected are returned too so the figures can be explained.
  */
 export class ManagerReportRepository implements ManagerReportStore {
 	private readonly pool: Pool;
@@ -96,22 +96,15 @@ export class ManagerReportRepository implements ManagerReportStore {
 
 	async trainingScores(q: ReportQuery): Promise<Body<TrainingScoresReport>> {
 		const { sql, params } = scoped(q);
-		const { rows } = await this.pool.query<{ band: string, c: string, awards: string }>(
-			`${sql}, students AS (
-				SELECT DISTINCT r.user_id FROM "Registration" r JOIN inperiod i ON i.activity_id = r.activity_id WHERE r.status = 'confirmed'
-			), awards AS (
-				SELECT r.user_id, t.points_awarded FROM "TrainingScore" t JOIN "Participation" p ON p.participation_id = t.participation_id
-				JOIN "Registration" r ON r.registration_id = p.registration_id JOIN inperiod i ON i.activity_id = r.activity_id
-				WHERE p.invalidated_at IS NULL OR NOT EXISTS (SELECT FROM "ActivityScoreAwardClaim" c
-					WHERE c.score_id = t.score_id AND c.state = 'claimed' AND c.origin = 'participation')
-			), totals AS (
-				SELECT s.user_id, COALESCE(SUM(a.points_awarded), 0) AS total FROM students s LEFT JOIN awards a ON a.user_id = s.user_id GROUP BY s.user_id
-			)
-			SELECT ${BAND_SQL('total')} AS band, COUNT(*) AS c, (SELECT COUNT(*) FROM awards) AS awards FROM totals GROUP BY 1`, params);
-		const counts = new Map(rows.map(r => [r.band, n(r.c)]));
-		return {
-			verifiedAwards: n(rows[0]?.awards),
-			distribution: distributionOf([]).map(b => ({ band: b.range, students: counts.get(b.range) ?? 0 }))
-		};
+		return withTransaction(this.pool,async db => {
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+			const { rows } = await db.query<{ studentId: string; semesterId: string | null; activities: string[] }>(`${sql}
+				SELECT r.user_id AS "studentId",i.scoring_semester_id::text AS "semesterId",array_agg(DISTINCT i.activity_id) AS activities
+				FROM "Registration" r JOIN inperiod i USING (activity_id) WHERE r.status='confirmed'
+				GROUP BY r.user_id,i.scoring_semester_id`,params);
+			const { verifiedAwards,coverage,distribution } = await summarizeTrainingScoreReport(db,rows.map(row =>
+				({ ...row,activityIds:new Set(row.activities) })));
+			return { verifiedAwards,coverage,distribution:distribution.map(row => ({ band:row.range,students:row.studentCount })) };
+		});
 	}
 }

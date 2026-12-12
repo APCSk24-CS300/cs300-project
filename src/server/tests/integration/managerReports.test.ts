@@ -68,7 +68,8 @@ test('department: registrations are separate counts, never summed, with attendan
 
 test('department: the distribution counts students in five fixed bands from verified awards only', async () => {
 	const out = await area('training-scores');
-	assert.deepEqual(out.body.data.distribution.map((d: any) => [d.band, d.students]), [['0-49', 2], ['50-64', 0], ['65-79', 0], ['80-89', 1], ['90-100', 0]]);
+	assert.deepEqual(out.body.data.distribution.map((d: any) => [d.band, d.students]), [['0-49', 0], ['50-64', 0], ['65-79', 0], ['80-89', 1], ['90-100', 0]]);
+	assert.equal(out.body.data.coverage.noRecords,2);
 	assert.equal(out.body.data.verifiedAwards, 1);
 });
 

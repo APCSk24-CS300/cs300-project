@@ -38,7 +38,8 @@ class HttpAdminReportsService implements AdminReportsService {
     const data: TrainingScoreReport = {
       semesterId: dto.semesterId ?? null,
       totalStudents: dto.totalStudents ?? 0,
-      averageScore: dto.averageScore ?? 0,
+      averageScore: dto.averageScore,
+      coverage: dto.coverage,
       distribution: (dto.distribution ?? []).map((b) => ({ range: b.range ?? "", studentCount: b.studentCount ?? 0 })),
     };
     return { area, data };

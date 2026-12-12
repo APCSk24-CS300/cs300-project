@@ -92,11 +92,15 @@ export class FakeAdminReportStore implements AdminReportStore {
 		this.check();
 		const scoped = this.awardRows.filter(a => (!f.semesterId || a.semesterId === f.semesterId) && this.inYear(a.semesterId, f) && this.inDates(a.awardedAt, f)
 			&& (!f.organizationId || (a.activityId !== null && this.activityById(a.activityId).organizationId === f.organizationId)));
-		const totals = this.studentIds.map(id => scoped.filter(a => a.studentId === id).reduce((s, a) => s + a.points, 0));
+		const totals = this.studentIds.flatMap(id => {
+			const awards = scoped.filter(a => a.studentId === id);
+			return awards.length ? [awards.reduce((sum,award) => sum+award.points,0)] : [];
+		});
 		return {
 			semesterId: f.semesterId,
-			totalStudents: totals.length,
-			averageScore: totals.length > 0 ? Math.round((totals.reduce((s, t) => s + t, 0) / totals.length) * 100) / 100 : 0,
+			totalStudents: this.studentIds.length,
+			averageScore: totals.length > 0 ? Math.round((totals.reduce((s, t) => s + t, 0) / totals.length) * 100) / 100 : null,
+			coverage:{ scored:totals.length,confirmedZero:totals.filter(total => total === 0).length,incomplete:0,unavailable:0,noRecords:this.studentIds.length-totals.length,notAssessed:0 },
 			distribution: distributionOf(totals)
 		};
 	}

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { ActivityReport, AdminReportStore, OverviewReport, RegistrationReport, ReportFilters, TrainingScoreReport } from '../types/AdminReport.ts';
-import { BAND_SQL, SCORE_BANDS } from '../helper/reportBands.ts';
+import { withTransaction } from './AdminAudit.ts';
+import { summarizeTrainingScoreReport } from '../services/TrainingScoreReportSummary.ts';
 
 /** Builds a WHERE clause with bound parameters only; filter values never reach the SQL text. */
 class Scope {
@@ -33,8 +34,8 @@ const n = (v: unknown) => Number(v ?? 0);
 
 /**
  * Read-only <code>AdminReportStore</code> over "Activity", "Registration", "Participation", "TrainingScore", "Recognition",
- * "Student", "User", "Organization", "ActivityCategory" and "Semester". Only SELECT statements exist here, so a report
- * can never change a source record (UC-31 postcondition). A database error is thrown, never turned into zeros.
+ * "Student", "User", "Organization", "ActivityCategory" and "Semester". Score reports read one consistent snapshot
+ * (UC-31 postcondition). A database error is thrown so no zeros are published for a failed query.
  *
  * @example <caption>Usage</caption>
  * const store = new AdminReportRepository(DbConnection.pool);
@@ -109,31 +110,19 @@ export class AdminReportRepository implements AdminReportStore {
 	}
 
 	async trainingScores(f: ReportFilters): Promise<TrainingScoreReport> {
-		const scope = new Scope().semester('t.semester_id', f).organization('a.organization_id', f).dates('t.awarded_at', f);
-		const { rows } = await this.pool.query<{ band: string, n: string, total: string }>(
-			`WITH awards AS (
-				SELECT COALESCE(reg.user_id, rec.student_user_id) AS student_id, t.points_awarded
-				FROM "TrainingScore" t
-				LEFT JOIN "Participation" p ON p.participation_id = t.participation_id
-				LEFT JOIN "Registration" reg ON reg.registration_id = p.registration_id
-				LEFT JOIN "Activity" a ON a.activity_id = reg.activity_id
-				LEFT JOIN "Recognition" rec ON rec.recognition_id = t.recognition_id
-				${scope.and(`(p.invalidated_at IS NULL OR NOT EXISTS (SELECT FROM "ActivityScoreAwardClaim" c
-					WHERE c.score_id = t.score_id AND c.state = 'claimed' AND c.origin = 'participation'))`)}
-			), totals AS (
-				SELECT s.user_id, COALESCE(SUM(aw.points_awarded), 0) AS total
-				FROM "Student" s LEFT JOIN awards aw ON aw.student_id = s.user_id GROUP BY s.user_id
-			)
-			SELECT ${BAND_SQL('total')} AS band, COUNT(*) AS n, SUM(total) AS total FROM totals GROUP BY 1`, scope.params);
-		const counts = new Map(rows.map(r => [r.band, n(r.n)]));
-		const totalStudents = rows.reduce((sum, r) => sum + n(r.n), 0);
-		const sum = rows.reduce((s, r) => s + n(r.total), 0);
-		return {
-			semesterId: f.semesterId,
-			totalStudents,
-			averageScore: totalStudents > 0 ? Math.round((sum / totalStudents) * 100) / 100 : 0,
-			distribution: SCORE_BANDS.map(b => ({ range: b.range, studentCount: counts.get(b.range) ?? 0 }))
-		};
+		const scope = new Scope().semester('semester_id',f);
+		return withTransaction(this.pool,async db => {
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+			const { rows } = await db.query<{ studentId: string; semesterId: string | null }>(`
+				SELECT s.user_id AS "studentId",terms.semester_id::text AS "semesterId"
+				FROM "Student" s LEFT JOIN (SELECT semester_id FROM "Semester" ${scope.where}) terms ON true
+				ORDER BY s.user_id,terms.semester_id`,scope.params);
+			const activityIds = f.organizationId ? new Set((await db.query<{ activity_id: string }>(
+				'SELECT activity_id FROM "Activity" WHERE organization_id=$1',[f.organizationId])).rows.map(row => row.activity_id)) : undefined;
+			const { coverage,totalStudents,averageScore,distribution } = await summarizeTrainingScoreReport(db,
+				rows.map(row => ({ ...row,activityIds })),f.from || f.to ? { from:f.from,to:f.to } : undefined);
+			return { semesterId:f.semesterId,coverage,totalStudents,averageScore,distribution };
+		});
 	}
 }
 

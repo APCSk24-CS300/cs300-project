@@ -28,13 +28,6 @@ export const DASHBOARD_SECTIONS: Record<RoleCode, DashboardSection[]> = {
       ucRef: "UC-32 A3",
     },
     {
-      id: "score",
-      title: en.dashboard.sections.student.score.title,
-      description: en.dashboard.sections.student.score.description,
-      status: "unavailable",
-      ucRef: "UC-32 A3",
-    },
-    {
       id: "requests",
       title: en.dashboard.sections.student.requests.title,
       description: en.dashboard.sections.student.requests.description,

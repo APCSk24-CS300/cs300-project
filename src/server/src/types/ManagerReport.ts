@@ -1,3 +1,5 @@
+import type { ReportScoreCoverage } from '../services/TrainingScoreReportSummary.ts';
+
 // Types of the manager's activity reports and their export (UC-20), shaped like openapi.yaml 1.5.0 (specs/007-activity-management).
 
 export type ReportArea = 'activities' | 'registrations' | 'training-scores';
@@ -40,6 +42,7 @@ export interface RegistrationsReport extends ReportHeader {
 
 export interface TrainingScoresReport extends ReportHeader {
 	verifiedAwards: number,
+	coverage: ReportScoreCoverage,
 	distribution: { band: string, students: number }[]
 }
 

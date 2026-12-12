@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import type { OwnedTrainingPolicyScoreService } from '../services/OwnedTrainingPolicyScore.ts';
+import { Function7Error } from '../services/Function7Access.ts';
 
 /**
  * Filters for an activity search. `userId` and `facultyId` come from the verified identity, never from the model.
@@ -47,7 +49,8 @@ export interface BookedSessionRow {
 export interface ToolDataStore {
 	searchActivities(search: ActivitySearch): Promise<ActivityRow[]>,
 	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>,
-	myBookedSessions(userId: string): Promise<BookedSessionRow[]>
+	myBookedSessions(userId: string): Promise<BookedSessionRow[]>,
+	myTrainingScore?(userId: string, semesterId?: string): Promise<{ semester_id: string | null; status: string; total: number | null }>
 }
 
 // Escape LIKE wildcards so the model's text is matched literally.
@@ -62,8 +65,20 @@ function likePattern(text: string): string {
 export class AiToolViewsRepository implements ToolDataStore {
 	private readonly pool: Pool;
 
-	constructor(pool: Pool) {
+	constructor(pool: Pool, private readonly scores?: OwnedTrainingPolicyScoreService) {
 		this.pool = pool;
+	}
+
+	async myTrainingScore(userId: string, semesterId?: string) {
+		const unavailable = { semester_id:semesterId ?? null,status:'unavailable',total:null };
+		if (!this.scores) return unavailable;
+		try {
+			const score = semesterId ? (await this.scores.read(userId,semesterId)).summary : await this.scores.current(userId);
+			return score ? { semester_id:score.semesterId,status:score.status,total:score.total } : unavailable;
+		} catch (error) {
+			if (error instanceof Function7Error && [401,403,404].includes(error.status)) return unavailable;
+			throw error;
+		}
 	}
 
 	async searchActivities(s: ActivitySearch): Promise<ActivityRow[]> {

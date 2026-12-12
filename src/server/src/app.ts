@@ -272,8 +272,8 @@ export function createApp(options: AppOptions = {}) {
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess, verification,
 		verification && new ActivityPolicyPublisher(DbConnection.pool)));
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
-		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
+	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext);
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	const requests = options.requests ?? requestRuntime;
 	app.use('/api/v1/requests', createRequestFilingRoute(requests?.filing, adminAccess, requests?.appeals));
@@ -294,7 +294,7 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool())),
 		logger: new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool())),
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool())),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool(),ownedTrainingScores)),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'

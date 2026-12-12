@@ -95,11 +95,14 @@ export function buildReport(db: MockDb, q: Query, area: Area) {
     };
   }
   const confirmed = list.flatMap((a) => regs(a.activityId).filter((r) => r.status === "confirmed"));
+  const awards = confirmed.filter((r) => r.verified && r.points != null);
   const perStudent = new Map<string, number>();
-  for (const r of confirmed) perStudent.set(r.userId, (perStudent.get(r.userId) ?? 0) + (r.verified ? r.points ?? 0 : 0));
+  for (const r of awards) perStudent.set(r.userId, (perStudent.get(r.userId) ?? 0) + (r.points ?? 0));
   const counts = new Map<string, number>();
   for (const t of perStudent.values()) counts.set(bandOf(t), (counts.get(bandOf(t)) ?? 0) + 1);
-  return { ...header(q), verifiedAwards: confirmed.filter((r) => r.verified && (r.points ?? 0) > 0).length, distribution: BANDS.map((b) => ({ band: b.range, students: counts.get(b.range) ?? 0 })) };
+  const coverage = { scored:perStudent.size,confirmedZero:[...perStudent.values()].filter(total => total === 0).length,incomplete:0,unavailable:0,
+    noRecords:new Set(confirmed.map(r => r.userId)).size-perStudent.size,notAssessed:0 };
+  return { ...header(q), verifiedAwards: awards.length,coverage,distribution: BANDS.map((b) => ({ band: b.range, students: counts.get(b.range) ?? 0 })) };
 }
 
 type Table = { headers: string[]; rows: (string | number)[][]; total: (string | number)[] };
@@ -115,8 +118,11 @@ function tableOf(area: Area, report: ReturnType<typeof buildReport>): Table {
     const sum = (i: number) => rows.reduce((n, row) => n + Number(row[i]), 0);
     return { headers: ["activity_id", "title", "confirmed", "waitlisted", "cancelled", "attended", "absent", "verified_participation"], rows, total: ["TOTAL", "", sum(2), sum(3), sum(4), sum(5), sum(6), sum(7)] };
   }
-  const r = report as ReturnType<typeof buildReport> & { distribution: { band: string; students: number }[] };
-  return { headers: ["band", "students"], rows: r.distribution.map((d) => [d.band, d.students]), total: ["TOTAL", r.distribution.reduce((n, d) => n + d.students, 0)] };
+  const r = report as Extract<ReturnType<typeof buildReport>,{ verifiedAwards: number }>;
+  const rows = r.distribution.map((d) => [d.band,d.students]);
+  rows.push(["Incomplete evidence",r.coverage.incomplete],["Unavailable",r.coverage.unavailable],
+    ["No records",r.coverage.noRecords],["Not assessed",r.coverage.notAssessed],["Confirmed zero (within scored)",r.coverage.confirmedZero]);
+  return { headers: ["band", "students"], rows, total: ["TOTAL", Object.values(r.coverage).reduce((sum,count) => sum+count,0)-r.coverage.confirmedZero] };
 }
 
 /** One small, valid PDF page. Mock mode only: the real PDF is made by the server (see the PR notes). */

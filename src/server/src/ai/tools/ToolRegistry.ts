@@ -15,7 +15,7 @@ export interface ToolOutcome {
 	rowCount: number | null,
 	durationMs: number,
 	result: Record<string, unknown>,  // sent back to the model
-	activities?: ActivityCard[]       // search_activities and recommend_activities: the rows as cards the reply can link to
+	activities?: ActivityCard[]       // search_activities only: the rows as cards the reply can link to
 }
 
 /**
@@ -206,7 +206,7 @@ function optLimit(args: Record<string, unknown>, max: number, fallback: number):
 	return v;
 }
 
-// ---- recommend_activities ----
+// ---- ranking of a student's open search results ----
 
 /** The reason as one English line: sent to the model as recommended_because, and on the card. */
 export function reasonText(reason: RecommendationReason): string {
@@ -223,7 +223,7 @@ export function reasonText(reason: RecommendationReason): string {
  * activities (no missing points, no matching interests), the other side fills the list.
  */
 export const GAP_SHARE = 0.7;
-const MAX_RECOMMEND_ROWS = 100;
+const MAX_RANKED_ROWS = 100;
 
 /** Score category of an activity ("Section 2" for policy section 2.3), or null when it is not classified. */
 function sectionOf(row: ActivityRow): number | null {
@@ -231,18 +231,20 @@ function sectionOf(row: ActivityRow): number | null {
 	return typeof key === 'string' && /^[1-6][.]/.test(key) ? Number(key[0]) : null;
 }
 
-export type Recommendation = { row: ActivityRow, reason: RecommendationReason };
+export type Recommendation = { row: ActivityRow, reason: RecommendationReason | null };
 
 /**
  * Chooses up to `limit` distinct activities from `rows` (already filtered: open, eligible, not registered, no clash).
  * 1. About GAP_SHARE of the list from the sections the student is missing points in. Sections are shared out in
  *    proportion to their missing points (highest-averages method), so a big gap gets more activities than a small one.
- * 2. The rest from the student's interest categories, or random activities when they have no interests.
- * 3. Whatever is still free: back to missing points, then interests, then random, until the list is full or no
+ * 2. The rest from the student's interest categories, or the fallback when they have no interests.
+ * 3. Whatever is still free: back to missing points, then interests, then the fallback, until the list is full or no
  *    activity is left. So the list always has `limit` items when there are that many candidates.
+ * The fallback is a random pick ("suggestion") when `random` is given, else the remaining rows in their order with no
+ * reason (a filtered search: they all match what the student asked for).
  */
 export function pickRecommendations(rows: readonly ActivityRow[], gaps: ReadonlyMap<number, number>,
-	interests: ReadonlySet<number>, limit: number, random: () => number): Recommendation[] {
+	interests: ReadonlySet<number>, limit: number, random: (() => number) | null): Recommendation[] {
 	const picked: Recommendation[] = [];
 	const used = new Set<string>();
 
@@ -265,7 +267,7 @@ export function pickRecommendations(rows: readonly ActivityRow[], gaps: Readonly
 		return { row: bySection.get(best)!.shift()!, reason: { kind: 'missing_points', section: best } };
 	};
 
-	const fromList = (list: ActivityRow[], reason: RecommendationReason) => (): Recommendation | null => {
+	const fromList = (list: ActivityRow[], reason: RecommendationReason | null) => (): Recommendation | null => {
 		while (list.length > 0) {
 			const row = list.shift()!;
 			if (!used.has(row.activity_id)) return { row, reason };
@@ -274,12 +276,14 @@ export function pickRecommendations(rows: readonly ActivityRow[], gaps: Readonly
 	};
 	const nextPreference = fromList(rows.filter(r => typeof r.category_id === 'number' && interests.has(r.category_id)),
 		{ kind: 'preference' });
-	const shuffled = [...rows];
-	for (let i = shuffled.length - 1; i > 0; i--) {
-		const j = Math.floor(random() * (i + 1));
-		[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+	const rest = [...rows];
+	if (random) {
+		for (let i = rest.length - 1; i > 0; i--) {
+			const j = Math.floor(random() * (i + 1));
+			[rest[i], rest[j]] = [rest[j], rest[i]];
+		}
 	}
-	const nextRandom = fromList(shuffled, { kind: 'suggestion' });
+	const nextRandom = fromList(rest, random ? { kind: 'suggestion' } : null);
 
 	const take = (next: () => Recommendation | null, count: number) => {
 		for (let k = 0; k < count && picked.length < limit; k++) {
@@ -307,7 +311,10 @@ const TOOLS: ToolDef[] = [
 				+ '(activities they are pending, confirmed or waitlisted for are left out; use get_my_registrations for those), '
 				+ 'and whose sessions do not overlap sessions the student is already booked into. '
 				+ 'By default only activities whose registration is open now and that still have seats. Returns title, category, '
-				+ 'organizer, registration window, seats left and schedule.',
+				+ 'organizer, registration window, seats left and schedule. For a student, open results come ranked for them: '
+				+ 'mostly activities in the score sections they are missing points in, then categories they like (or new ones '
+				+ 'to try when there is no filter); such rows have recommended_because, which the checklist already shows. '
+				+ 'Leave query and category empty for open-ended questions such as "what can I register for" or "what should I join".',
 			parameters: {
 				type: 'OBJECT',
 				properties: {
@@ -320,60 +327,38 @@ const TOOLS: ToolDef[] = [
 		},
 		roles: ['student', 'manager'],
 		keys: ['query', 'category', 'open_only', 'limit'],
-		async run(identity, args, data) {
+		async run(identity, args, data, deps) {
 			const openOnly = args.open_only === undefined || args.open_only === null ? true : args.open_only;
 			if (typeof openOnly !== 'boolean') throw new ArgumentError('open_only must be true or false');
 			const limit = optLimit(args, 10, 5);
-			const [rows, booked] = await Promise.all([
-				data.searchActivities({
-					userId: identity.userId,             // from the verified identity only
-					facultyId: identity.facultyId,
-					query: optText(args, 'query'),
-					category: optText(args, 'category'),
-					openOnly,
-					limit: Math.min(limit * CLASH_HEADROOM, MAX_SEARCH_ROWS)   // room for the ones dropped below
-				}),
-				data.myBookedSessions(identity.userId)
+			const query = optText(args, 'query'), category = optText(args, 'category');
+			// Ranking is for a student looking at what they can join now; managers and closed activities keep the plain order.
+			const ranked = openOnly && identity.roles.includes('student');
+			const search = {
+				userId: identity.userId,             // from the verified identity only
+				facultyId: identity.facultyId,
+				query, category, openOnly,
+				limit: ranked ? MAX_RANKED_ROWS : Math.min(limit * CLASH_HEADROOM, MAX_SEARCH_ROWS),   // room for the ones dropped below
+				...(ranked ? { ranking: true } : {})
+			};
+			const [rows, booked, interests, gaps] = await Promise.all([
+				data.searchActivities(search),
+				data.myBookedSessions(identity.userId),
+				ranked ? data.myInterestCategoryIds(identity.userId) : Promise.resolve([]),
+				ranked && deps.gaps ? deps.gaps.missingPoints(identity.userId) : Promise.resolve(new Map<number, number>())
 			]);
 			// Same schedule rule as registration (BR-REG-14): leave out activities that clash with a booked session.
-			return rows.filter(row => !clashes(row, booked)).slice(0, limit);
-		},
-		forModel: row => activityForModel(row as ActivityRow),
-		cards: rows => (rows as ActivityRow[]).map(activityCard)
-	},
-	{
-		declaration: {
-			name: 'recommend_activities',
-			description: 'Recommend activities for the current student when they ask what to join, for suggestions or for '
-				+ 'recommendations without naming what they want. Picks open activities they are eligible for, have not '
-				+ 'registered for and that do not clash with their booked sessions: mostly ones that give points in the score '
-				+ 'sections they are missing points in, the rest from the categories they like (or a few new ones to try). '
-				+ 'Each row has recommended_because: tell the student why in a few words if useful. For a specific topic or '
-				+ 'category, use search_activities instead.',
-			parameters: {
-				type: 'OBJECT',
-				properties: {
-					limit: { type: 'INTEGER', description: 'How many recommendations, 1 to 10 (default 5)' }
-				}
-			}
-		},
-		roles: ['student'],
-		keys: ['limit'],
-		async run(identity, args, data, deps) {
-			const limit = optLimit(args, 10, 5);
-			const [rows, booked, interests, gaps] = await Promise.all([
-				data.recommendationCandidates(identity.userId, identity.facultyId, MAX_RECOMMEND_ROWS),   // verified identity only
-				data.myBookedSessions(identity.userId),
-				data.myInterestCategoryIds(identity.userId),
-				deps.gaps ? deps.gaps.missingPoints(identity.userId) : Promise.resolve(new Map<number, number>())
-			]);
 			const open = rows.filter(row => !clashes(row, booked));
-			return pickRecommendations(open, gaps, new Set(interests), limit, deps.random)
-				.map(p => ({ ...p.row, recommendation: p.reason }));
+			if (!ranked) return open.slice(0, limit);
+			// With a filter every row already matches what was asked, so the rest are filled in order, without a reason line.
+			const filtered = query !== null || category !== null;
+			return pickRecommendations(open, gaps, new Set(interests), limit, filtered ? null : deps.random)
+				.map(p => (p.reason ? { ...p.row, recommendation: p.reason } : p.row));
 		},
 		forModel: row => {
-			const { category_id: _categoryId, recommendation, ...rest } = row as ActivityRow & { recommendation: RecommendationReason };
-			return { ...activityForModel(rest as ActivityRow), recommended_because: reasonText(recommendation) };
+			const { category_id: _c, training_section_key: _s, recommendation, ...rest } =
+				row as ActivityRow & { recommendation?: RecommendationReason };
+			return { ...activityForModel(rest as ActivityRow), ...(recommendation ? { recommended_because: reasonText(recommendation) } : {}) };
 		},
 		cards: rows => (rows as ActivityRow[]).map(activityCard)
 	},
@@ -448,8 +433,8 @@ export class ToolRegistry {
 
 	/**
 	 * `policy` adds the search_policy tool (specs/010); without it the tool is neither offered nor run.
-	 * `recommend.gaps` lets recommend_activities favour the score sections the student is missing points in; without it,
-	 * recommendations follow interests only. `recommend.random` picks the random suggestions (tests pass a fixed one).
+	 * `recommend.gaps` lets a student's search favour the score sections the student is missing points in; without it,
+	 * the ranking follows interests only. `recommend.random` picks the random suggestions (tests pass a fixed one).
 	 */
 	constructor(data: ToolDataStore, now: () => number = Date.now, policy?: PolicySearch,
 		recommend: { gaps?: SectionGapSource, random?: () => number } = {}) {
@@ -493,7 +478,7 @@ export class ToolRegistry {
 			const rows = await tool.run(identity, args, this.data, { policy: this.policy, gaps: this.gaps, random: this.random });
 			const cards = tool.cards?.(rows);
 			for (const card of cards ?? []) {
-				// A later plain search keeps the reason a recommendation gave the same activity.
+				// A later filtered search keeps the reason an earlier open search gave the same activity.
 				const recommendation = card.recommendation ?? session.found.get(card.activity_id)?.recommendation;
 				session.found.set(card.activity_id, recommendation ? { ...card, recommendation } : card);
 			}

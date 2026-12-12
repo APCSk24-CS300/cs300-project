@@ -10,7 +10,8 @@ export interface ActivitySearch {
 	query: string | null,
 	category: string | null,
 	openOnly: boolean,
-	limit: number
+	limit: number,
+	ranking?: boolean   // also return category_id and training_section_key, to rank the rows for the student (migration 026)
 }
 
 /** One activity as the assistant may see it (public fields of ai_activity_public_v). */
@@ -24,8 +25,8 @@ export interface ActivityRow {
 	registration_closes_at: string | null,
 	seats_left: number | null,
 	schedule: unknown,
-	category_id?: number | null,           // recommendation candidates only (migration 026)
-	training_section_key?: string | null   // recommendation candidates only: policy section, e.g. '2.3'; null when unclassified
+	category_id?: number | null,           // ranked searches only (migration 026)
+	training_section_key?: string | null   // ranked searches only: policy section, e.g. '2.3'; null when unclassified
 }
 
 /** One of the user's own registrations. Contains no user id (FR-013). */
@@ -50,11 +51,6 @@ export interface ToolDataStore {
 	searchActivities(search: ActivitySearch): Promise<ActivityRow[]>,
 	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>,
 	myBookedSessions(userId: string): Promise<BookedSessionRow[]>,
-	/**
-	 * Open activities for recommend_activities: the same rules as searchActivities with openOnly and no text filter,
-	 * plus category_id and training_section_key (migration 026).
-	 */
-	recommendationCandidates(userId: string, facultyId: string | null, limit: number): Promise<ActivityRow[]>,
 	/** Category ids of the user's own "UserInterest" rows (ai_my_interest_v). */
 	myInterestCategoryIds(userId: string): Promise<number[]>
 }
@@ -76,12 +72,15 @@ export class AiToolViewsRepository implements ToolDataStore {
 	}
 
 	async searchActivities(s: ActivitySearch): Promise<ActivityRow[]> {
-		return this.activities(s, '');
-	}
-
-	async recommendationCandidates(userId: string, facultyId: string | null, limit: number): Promise<ActivityRow[]> {
-		return this.activities({ userId, facultyId, query: null, category: null, openOnly: true, limit },
-			', category_id, training_section_key');
+		if (!s.ranking) return this.activities(s, '');
+		try {
+			return await this.activities(s, ', category_id, training_section_key');
+		} catch (err) {
+			// Database without migration 026: search without ranking rather than fail the question.
+			if ((err as { code?: string }).code !== '42703') throw err;
+			console.error('search_activities: run migration 026 to rank results by missing points and interests');
+			return this.activities(s, '');
+		}
 	}
 
 	// `columns` is one of the fixed strings above, never text from the model.

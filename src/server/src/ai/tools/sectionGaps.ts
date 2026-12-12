@@ -14,7 +14,7 @@ export interface OwnScoreReader {
 
 /**
  * How many points the student is still missing in each score category ("Section 1" to "Section 6") this semester.
- * Used by recommend_activities to favour activities that fill the biggest gaps.
+ * Used to rank a student's open search_activities results towards activities that fill the biggest gaps.
  */
 export interface SectionGapSource {
 	/** Missing points by category number; categories already full are left out. Empty when the score cannot be read. */
@@ -45,7 +45,7 @@ export class TrainingScoreSectionGaps implements SectionGapSource {
 			return missingByCategory(summary.categories);
 		} catch (err) {
 			// No score (not a student, no permission, no policy for the semester): recommend from interests instead.
-			if (!(err instanceof Function7Error)) console.error('recommend_activities: could not read section points', err);
+			if (!(err instanceof Function7Error)) console.error('search_activities: could not read section points for ranking', err);
 			return new Map();
 		}
 	}

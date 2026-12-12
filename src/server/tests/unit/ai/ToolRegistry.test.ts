@@ -14,7 +14,7 @@ function names(r: ToolRegistry, who: AIIdentity) {
 
 test('tools offered by role: student all, manager search and show, administrator none', () => {
 	const r = new ToolRegistry(new FakeToolDataStore());
-	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'recommend_activities', 'search_activities', 'show_activities']);
+	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
 	assert.deepEqual(names(r, manager), ['search_activities', 'show_activities']);
 	assert.deepEqual(names(r, admin), []);
 });
@@ -27,14 +27,14 @@ test('no tool declares a user, student or email parameter', () => {
 	}
 });
 
-test('search_activities uses the user and faculty from the identity and defaults to open activities, 5 rows', async () => {
+test('search_activities uses the user and faculty from the identity and defaults to open activities, ranked for a student', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'Volunteering', organization: 'Union',
 		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 3, schedule: [] }];
 	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { query: 'green' } });
 	assert.equal(out.allowed, true);
 	assert.equal(out.rowCount, 1);
-	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 15 });
+	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 100, ranking: true });
 	assert.equal((out.result as any).count, 1);
 });
 
@@ -81,7 +81,8 @@ test('search_activities: the model gets Vietnam time, the cards get ISO times an
 	assert.deepEqual(out.activities, [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community',
 		organization: 'Volunteer Network', seats_left: 100, registration_closes_at: '2026-12-05T01:00:00.000Z',
 		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall',
-		sessions: [{ starts_at: '2026-12-06T01:00:00.000Z', ends_at: '2026-12-06T04:00:00.000Z' }] }]);
+		sessions: [{ starts_at: '2026-12-06T01:00:00.000Z', ends_at: '2026-12-06T04:00:00.000Z' }],
+		recommendation: { kind: 'suggestion', text: 'Suggested to try something new' } }]);
 });
 
 test('search_activities leaves out activities that overlap a booked session, with the registration rule', async () => {
@@ -96,8 +97,9 @@ test('search_activities leaves out activities that overlap a booked session, wit
 		at('NO_SCHEDULE', '', '')
 	];
 	data.booked = [{ activity_id: 'B1', starts_at: new Date('2026-12-12T02:00:00Z'), ends_at: new Date('2026-12-12T03:00:00Z') }];
-	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { limit: 2 } });
-	assert.deepEqual(data.bookedQueries, ['S1']);
+	// As a manager: the plain order (a student's open search is ranked, see recommendActivities.test.ts), same clash rule.
+	const out = await new ToolRegistry(data).run(manager, { name: 'search_activities', args: { limit: 2 } });
+	assert.deepEqual(data.bookedQueries, ['M1']);
 	assert.deepEqual((out.result as any).rows.map((r: any) => r.activity_id), ['TOUCH', 'FREE']);
 	assert.equal(data.searches[0].limit, 6, 'asks for extra rows so dropping clashes still fills the limit');
 });

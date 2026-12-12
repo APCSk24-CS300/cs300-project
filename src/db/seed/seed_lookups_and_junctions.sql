@@ -16,12 +16,15 @@ INSERT INTO "Permission" (permission_id, code, description) VALUES
  (8, 'appeal.review', 'Review assigned appeals'),
  (9, 'criteria.manage', 'Manage scoring criteria'),
  (10, 'reports.view', 'View administrative reports'),
+ (11, 'activity.discovery.read', 'Discover published activities'),
  (900, 'ai.chat', 'Use the AI assistant'),
  (901, 'ai.chat.manager_tools', 'Use event-planning tools'),
  (902, 'ai.usage.read', 'View AI usage'),
  (903, 'ai.flags.review', 'Review AI flags'),
  (904, 'ai.settings.manage', 'Manage AI settings'),
- (905, 'ai.knowledge.manage', 'Manage AI knowledge')
+ (905, 'ai.knowledge.manage', 'Manage AI knowledge'),
+ (910, 'hub.services.read', 'View the University Services Hub'),
+ (911, 'hub.services.manage', 'Add, edit, deactivate and reactivate university service links')
 ON CONFLICT (permission_id) DO NOTHING;
 INSERT INTO "Faculty" (faculty_id, code, name) VALUES
  ('SEED-FAC-MCS', 'MCS', 'Faculty of Mathematics and Computer Science'),
@@ -85,9 +88,14 @@ SELECT criterion_id, 20261, '2026-09-01 00:00+07', 1, 0, 10, 30
 FROM "ScoreCriterion" WHERE code LIKE 'SEED-%';
 
 
-INSERT INTO "ServiceLink" (name, url, description, display_order) VALUES
- ('HCMUS', 'https://hcmus.edu.vn', 'University website', 1),
- ('Student Portal', 'https://portal.hcmus.edu.vn', 'Student academic services', 2);
+INSERT INTO "ServiceLink" (name, url, description, display_order, is_active) VALUES
+ ('Moodle', 'https://courses.ctda.hcmus.edu.vn/', 'Courses, assignments and lecture materials', 1, TRUE),
+ ('Student Portal', 'https://student.hcmus.edu.vn/login', 'Student information, timetable and grades', 2, TRUE),
+ ('Course Registration Portal', 'https://new-portal4.hcmus.edu.vn/Login.aspx', 'Course registration, timetable and results', 3, TRUE),
+ ('Special Programs Portal', 'https://portal.ctdb.hcmus.edu.vn/Login', 'Portal for special training programs', 4, TRUE),
+ ('Tuition Payment', 'https://hocphi.hcmus.edu.vn/', 'Pay tuition and check payment status', 5, TRUE),
+ ('Student Handbook 2025', 'https://hcmus.edu.vn/wp-content/uploads/2025/08/STSV2025_ONLINE.pdf', 'Rules, procedures and student support (PDF)', 6, TRUE),
+ ('HCMUS', 'https://hcmus.edu.vn', 'University website', 7, FALSE);
 INSERT INTO "SystemSetting" (setting_key, setting_value, updated_at) VALUES
  ('app.name', 'myHCMUS', '2026-09-01 08:00+07'),
  ('semester.current_id', '20261', '2026-09-01 08:00+07'),
@@ -99,11 +107,14 @@ DECLARE table_name TEXT; row_count BIGINT;
 BEGIN
  INSERT INTO "RolePermission" (role_id, permission_id)
  SELECT r.role_id, p.permission_id FROM "Role" r CROSS JOIN "Permission" p
- WHERE (r.code = 'student' AND p.code IN ('registration.create', 'appeal.submit', 'ai.chat'))
+ WHERE (r.code = 'student' AND p.code IN ('registration.create', 'appeal.submit', 'ai.chat',
+       'hub.services.read', 'activity.discovery.read'))
   OR (r.code = 'manager' AND p.code IN ('registration.review', 'activity.manage', 'attendance.record',
-      'score.submit', 'score.adjust', 'appeal.review', 'ai.chat', 'ai.chat.manager_tools'))
+      'score.submit', 'score.adjust', 'appeal.review', 'ai.chat', 'ai.chat.manager_tools',
+      'hub.services.read', 'activity.discovery.read'))
   OR (r.code = 'administrator' AND p.code IN ('criteria.manage', 'reports.view',
-      'ai.usage.read', 'ai.flags.review', 'ai.settings.manage', 'ai.knowledge.manage'))
+      'ai.usage.read', 'ai.flags.review', 'ai.settings.manage', 'ai.knowledge.manage',
+      'hub.services.read', 'hub.services.manage'))
  ON CONFLICT DO NOTHING;
  INSERT INTO "UserRole" (user_id, role_id, granted_by_user_id, granted_at)
  SELECT u.user_id, r.role_id, 'SEED-ADMIN', '2026-09-01 08:00+07'
@@ -146,6 +157,16 @@ BEGIN
    ELSE '2026-11-17 10:00+07'::timestamptz END,
   reviewed_at
  FROM "Appeal" WHERE submitted_by_user_id IN ('SEED-STUDENT-1', 'SEED-STUDENT-2');
+ INSERT INTO "RegistrationSession" (registration_id, activity_id, schedule_id)
+ SELECT r.registration_id, r.activity_id, s.schedule_id
+ FROM "Registration" r
+ JOIN "ActivitySchedule" s ON s.activity_id = r.activity_id
+ WHERE r.status IN ('pending_approval', 'confirmed', 'waitlisted')
+ ON CONFLICT DO NOTHING;
+ PERFORM setval('registration_queue_seq',
+                GREATEST((SELECT COALESCE(MAX(queue_sequence), 0) FROM "Registration"),
+                         (SELECT last_value FROM registration_queue_seq)),
+                true);
  UPDATE "SystemSetting" SET updated_by_user_id = 'SEED-ADMIN'
  WHERE setting_key IN ('app.name', 'semester.current_id', 'seed.dataset_version');
  -- Report coverage and fail atomically if any base-schema table has no rows.
@@ -156,12 +177,12 @@ BEGIN
     'ScoringPolicyVersion', 'User', 'UserRole', 'Student',
     'Manager', 'Administrator', 'OrganizationMember', 'UserInterest',
     'Activity', 'ActivityManage', 'ActivityFollow', 'ActivitySchedule',
-    'ActivityEligibility', 'ActivityScore', 'Registration', 'Attendance',
-    'Participation', 'Appeal', 'RequestAssignment', 'RequestRevision',
-    'RecognitionRequestDetail', 'Recognition', 'TrainingScore', 'ScoreChange',
-    'ScoreAdjustment', 'AppealEvidence', 'ActivityAnnouncement', 'Notification',
-    'NotificationDelivery', 'ServiceLink', 'SystemSetting', 'AuditLog',
-    'RefreshToken'
+    'ActivityEligibility', 'ActivityScore', 'Registration', 'RegistrationSession',
+    'Attendance', 'Participation', 'Appeal', 'RequestAssignment',
+    'RequestRevision', 'RecognitionRequestDetail', 'Recognition', 'TrainingScore',
+    'ScoreChange', 'ScoreAdjustment', 'AppealEvidence', 'ActivityAnnouncement',
+    'Notification', 'NotificationDelivery', 'ServiceLink', 'SystemSetting',
+    'AuditLog', 'RefreshToken'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM %I', table_name) INTO row_count;
     IF row_count = 0 THEN RAISE EXCEPTION 'Seed left table % empty', table_name; END IF;

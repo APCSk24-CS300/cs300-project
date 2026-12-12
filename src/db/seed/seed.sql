@@ -1,5 +1,5 @@
 -- Activate the complete development/demo dataset on a fresh schema.
--- Run from any directory: psql -d myHCMUS -f /path/to/seed.sql
+-- Run from any directory: psql -d myHCMUS -f /path/to/seed/seed.sql
 -- Apply schema.sql first; optionally apply ai_schema.sql before this file.
 -- All data is embedded in the three subscripts; no CSV files are required.
 -- Conflicts fail and roll back the entire seed.

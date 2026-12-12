@@ -1,6 +1,6 @@
 -- Manual checks of migration 008 (specs/008-permission-model). Run on a seeded database that has every migration, for
 -- example a fresh Compose database or a throwaway container, never a shared one:
---   psql -v ON_ERROR_STOP=1 -d myHCMUS -f db/permission_model_test.sql
+--   psql -v ON_ERROR_STOP=1 -d myHCMUS -f db/tests/permission_model_test.sql
 -- Everything happens in one transaction that is rolled back.
 \set ON_ERROR_STOP on
 BEGIN;

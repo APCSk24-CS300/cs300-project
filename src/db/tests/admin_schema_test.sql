@@ -1,4 +1,4 @@
--- Constraint checks for migration 002_system_admin.sql. Run on a SCRATCH database after schema.sql, seed.sql, hub_schema.sql and
+-- Constraint checks for migration 002_system_admin.sql. Run on a SCRATCH database after schema.sql, seed/seed.sql and
 -- migrations 001 and 002 only (not 003) with ON_ERROR_STOP=1. Never run it on shared data and never from Docker init (it is not mounted
 -- by the init script). The transaction leaves no test rows behind.
 BEGIN;

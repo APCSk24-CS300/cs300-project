@@ -15,18 +15,18 @@ Apply `schema.sql` to a PostgreSQL server, then run the activator:
 ```sh
 cd src/db
 psql -v ON_ERROR_STOP=1 -d postgres -f schema.sql
-psql -d myHCMUS -f seed.sql
+psql -d myHCMUS -f seed/seed.sql
 ```
 
-Add your connection flags (`-h`, `-p`, `-U`) as needed. `schema.sql` creates and connects to `myHCMUS`. All three subscripts are resolved relative to `seed.sql`, so the activator can also run from any working directory using its absolute path. `activities.csv` is not required at runtime.
+Add your connection flags (`-h`, `-p`, `-U`) as needed. `schema.sql` creates and connects to `myHCMUS`, and also includes the University Services Hub, activity registration, activity discovery, and training-policy baseline tables/columns (formerly split across `hub_schema.sql`, `registration_schema.sql`, and `activity_discovery_schema.sql`). All three seed subscripts are resolved relative to `seed/seed.sql`, so the activator can also run from any working directory using its absolute path. `activities.csv` is not required at runtime.
 
-`seed.sql` runs these three subscripts in order within one transaction:
+`seed/seed.sql` runs these three subscripts in order within one transaction:
 
-1. `seed_lookups_and_junctions.sql` inserts lookup/reference values and defines a temporary helper containing all junction-table inserts.
-2. `seed_entities.sql` creates all non-AI entity fixtures, including demo accounts, the 100 embedded original activities, schedules, registrations, participation, appeals, scores, and notifications. The activator then calls the junction helper and removes it. The helper also checks that all 45 core tables contain data and that all 100 original activities were inserted.
-3. `seed_ai.sql` adds fixtures for the seven AI tables when the AI schema is installed; otherwise it skips them.
+1. `seed/seed_lookups_and_junctions.sql` inserts lookup/reference values (including hub and discovery permissions and the 7 `ServiceLink` entries) and defines a temporary helper containing all junction-table inserts.
+2. `seed/seed_entities.sql` creates all non-AI entity fixtures, including demo accounts, the 100 embedded original activities, schedules, registrations, participation, appeals, scores, and notifications. The activator then calls the junction helper and removes it. The helper also checks that all 46 seeded base tables (including `RegistrationSession`) contain data and that all 100 original activities were inserted.
+3. `seed/seed_ai.sql` adds fixtures for the seven AI tables when the AI schema is installed; otherwise it skips them.
 
-The CSV remains a source reference; changes to it must also be reflected in the embedded rows in `seed_entities.sql`. A separate completed demo activity provides coherent historical registrations, attendance, participation, recognition, appeals, and score adjustments. The 100 original activities also receive schedules, managers, eligibility, and scoring policies.
+The CSV remains a source reference; changes to it must also be reflected in the embedded rows in `seed/seed_entities.sql`. A separate completed demo activity provides coherent historical registrations, attendance, participation, recognition, appeals, and score adjustments. The 100 original activities also receive schedules, managers, eligibility, and scoring policies.
 
 Run once against a fresh schema. The seed uses one transaction with error stopping: a conflict or invalid row rolls back the entire seed. It does not delete or overwrite existing application records. No semester or creator command-line variables are required. The seeded semester covers September 2026 through January 2027.
 
@@ -42,18 +42,18 @@ Demo accounts (all use `DemoPassword123!`, stored as a bcrypt hash):
 
 Evidence rows contain sample storage metadata; matching files are not uploaded. The refresh-token row is a synthetic identifier, not an issued login token. Email delivery rows are pending demo intents.
 
-For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with pgvector installed. `seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
+For AI table fixtures, apply `ai_schema.sql` before `seed/seed.sql` on a server with pgvector installed. `seed/seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
 
 ## Numbered migrations (constitution 2.0.1, Principle VII)
 
-From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the seed files, `ai_schema.sql` and `hub_schema.sql` are not edited to add new changes.
+From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the `seed/` files, and `ai_schema.sql` are not edited to add new changes.
 
 - Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
 - A migration that has been pushed is never edited: fix forward with a new file.
 - `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
-- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
-- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
-- Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed/seed.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set. Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Test scripts (`tests/*_test.sql`) stay in `src/db/tests/`, are never run by Docker, and run on a scratch database only.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
 | File | Content |
@@ -109,9 +109,9 @@ The local managed tables can reference genuine legacy anchors without changing t
 - The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
 - The upstream catalogue can bootstrap after seeding via `SELECT apply_permission_catalogue();`. For Function 7, install the Student role before the numbered 009 catalogue as the standard seeded Docker and hosted SQL paths do. An alternative seed-after-009 rollout needs an explicit, reviewed grant plan for the two owned-read codes. Readers deny access without the live account grant and ceiling.
 - The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
-- Check script: `permission_model_test.sql` (scratch database, rolls back).
+- Check script: `tests/permission_model_test.sql` (scratch database, rolls back).
 
-The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
+The files `admin_schema.sql`, `activity_schema.sql`, `hub_schema.sql`, `registration_schema.sql`, and `activity_discovery_schema.sql` no longer exist: `admin_schema.sql` and `activity_schema.sql` moved into migrations 002 and 003, while `hub_schema.sql`, `registration_schema.sql`, and `activity_discovery_schema.sql` were consolidated into `schema.sql` and `seed/seed_lookups_and_junctions.sql`.
 
 ## Admin schema (System Administration)
 
@@ -126,7 +126,7 @@ It stops before changing anything if an account has more than one role, two cate
 - A trigger that rejects `UPDATE` and `DELETE` on `"AuditLog"`.
 - Permissions `users.manage` (920), `roles.manage` (921) and `audit.read` (922). The administrator role gets these three plus the existing `criteria.manage` and `reports.view`; no other role gets them.
 
-`admin_schema_test.sql` checks these rules. Run it on a scratch database that has migrations 001 and 002 only (after 003 the `ImportSession` resource check accepts `activities`, which the test expects to be refused). It is never run by Docker.
+`tests/admin_schema_test.sql` checks these rules. Run it on a scratch database that has migrations 001 and 002 only (after 003 the `ImportSession` resource check accepts `activities`, which the test expects to be refused). It is never run by Docker.
 
 ## Activity schema (Activity Management)
 
@@ -141,7 +141,7 @@ It stops before changing anything if `"ImportSession"` does not exist, an activi
 - The `"ImportSession"` resource check also accepts `activities` (manager activity import; the administration code does not use it).
 - Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
 
-`activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+`tests/activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
 
 ## Notification schema (UC-17)
 
@@ -162,7 +162,7 @@ sending the same attempt twice. Run migration 009 after 008 with the same
 
 ## Lookup table values
 
-The following tables list every lookup/reference row supplied by `seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.
+The following tables list every lookup/reference row supplied by `seed/seed_lookups_and_junctions.sql`. Identity IDs are shown for a fresh schema; PostgreSQL assigns them, and the seed resolves references by code or name. Empty optional values are shown as `—`. `seed time` means the transaction timestamp. Existing permission and appeal-status rows are preserved on conflict, so their descriptions/names can differ if previously populated.
 
 ### `Role`
 
@@ -186,12 +186,15 @@ The following tables list every lookup/reference row supplied by `seed_lookups_a
 | 8 | appeal.review | Review assigned appeals |
 | 9 | criteria.manage | Manage scoring criteria |
 | 10 | reports.view | View administrative reports |
+| 11 | activity.discovery.read | Discover published activities |
 | 900 | ai.chat | Use the AI assistant |
 | 901 | ai.chat.manager_tools | Use event-planning tools |
 | 902 | ai.usage.read | View AI usage |
 | 903 | ai.flags.review | Review AI flags |
 | 904 | ai.settings.manage | Manage AI settings |
 | 905 | ai.knowledge.manage | Manage AI knowledge |
+| 910 | hub.services.read | View the University Services Hub |
+| 911 | hub.services.manage | Add, edit, deactivate and reactivate university service links |
 
 ### `Faculty`
 
@@ -304,8 +307,13 @@ The following tables list every lookup/reference row supplied by `seed_lookups_a
 
 | `service_id` | `name` | `url` | `description` | `display_order` | `is_active` |
 | --- | --- | --- | --- | --- | --- |
-| 1 | HCMUS | https://hcmus.edu.vn | University website | 1 | true |
-| 2 | Student Portal | https://portal.hcmus.edu.vn | Student academic services | 2 | true |
+| 1 | Moodle | https://courses.ctda.hcmus.edu.vn/ | Courses, assignments and lecture materials | 1 | true |
+| 2 | Student Portal | https://student.hcmus.edu.vn/login | Student information, timetable and grades | 2 | true |
+| 3 | Course Registration Portal | https://new-portal4.hcmus.edu.vn/Login.aspx | Course registration, timetable and results | 3 | true |
+| 4 | Special Programs Portal | https://portal.ctdb.hcmus.edu.vn/Login | Portal for special training programs | 4 | true |
+| 5 | Tuition Payment | https://hocphi.hcmus.edu.vn/ | Pay tuition and check payment status | 5 | true |
+| 6 | Student Handbook 2025 | https://hcmus.edu.vn/wp-content/uploads/2025/08/STSV2025_ONLINE.pdf | Rules, procedures and student support (PDF) | 6 | true |
+| 7 | HCMUS | https://hcmus.edu.vn | University website | 7 | false |
 
 ### `SystemSetting`
 
@@ -340,11 +348,11 @@ When `ai_schema.sql` is applied, it also adds these defaults with no updater use
 
 ## Junction table fixtures
 
-All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its temporary helper runs after the entity inserts so all referenced rows exist. It also links the three base system settings to `SEED-ADMIN` as their updater.
+All non-AI junction inserts live in `seed/seed_lookups_and_junctions.sql`. Its temporary helper runs after the entity inserts so all referenced rows exist. It also links the three base system settings to `SEED-ADMIN` as their updater.
 
 | Table | Rows | Seeded relationships |
 | --- | --- | --- |
-| `RolePermission` | 17 | Student: `registration.create`, `appeal.submit`, `ai.chat`. Manager: `registration.review`, `activity.manage`, `attendance.record`, `score.submit`, `score.adjust`, `appeal.review`, `ai.chat`, `ai.chat.manager_tools`. Administrator: `criteria.manage`, `reports.view`, `ai.usage.read`, `ai.flags.review`, `ai.settings.manage`, `ai.knowledge.manage`. |
+| `RolePermission` | 23 | Student: `registration.create`, `appeal.submit`, `ai.chat`, `hub.services.read`, `activity.discovery.read`. Manager: `registration.review`, `activity.manage`, `attendance.record`, `score.submit`, `score.adjust`, `appeal.review`, `ai.chat`, `ai.chat.manager_tools`, `hub.services.read`, `activity.discovery.read`. Administrator: `criteria.manage`, `reports.view`, `ai.usage.read`, `ai.flags.review`, `ai.settings.manage`, `ai.knowledge.manage`, `hub.services.read`, `hub.services.manage`. |
 | `UserRole` | 5 | Admin → administrator; manager → manager; three students → student. Granted by `SEED-ADMIN`. |
 | `OrganizationMember` | 16 | `SEED-MANAGER` coordinates every seeded organization from September 1, 2026, with no end date. |
 | `UserInterest` | 6 | Every seeded student has interests in Academic Workshop and Community Service. |
@@ -352,18 +360,19 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 | `ActivityEligibility` | 202 | Both seeded faculties are eligible for every seeded activity. |
 | `ActivityScore` | 101 | Every activity offers 5 base points under the `SEED-COMMUNITY` semester policy. |
 | `ActivityFollow` | 6 | Every seeded student follows `ACT001` and `ACT008`. |
+| `RegistrationSession` | 3 | Links the active seeded registrations to their activity's session. |
 | `Attendance` | 2 | For the completed demo activity, student 1 attended and student 2 was absent. |
 | `RequestAssignment` | 3 | All three seeded appeals are assigned to `SEED-MANAGER` by `SEED-ADMIN`; reviewed assignments are closed and the participation correction remains open. |
 
-AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
+AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed/seed_ai.sql`.
 
 ### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
 
-Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
+Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `tests/activity_schema_test.sql` check 7 covers all of this.
 
 ## Activity Discovery schema alignment
 
-Run the Activity Management schema from Functional Group 11 after `registration_schema.sql` when that feature is present, then run `activity_discovery_schema.sql`. Discovery keeps its legacy conversion in a separate idempotent migration; it normalizes topics, moves year eligibility into `ActivityEligibleYear`, and consolidates session access and minimum-attendance fields. Conflicting or open-ended year ranges stop with a clear error before legacy columns are removed. Supabase history: `20261202103200_activity_discovery_group11_alignment.sql` follows the two previously applied detail migrations. The schema reference fetched for this reconciliation is `origin/feat/activity-management` at `4bcd8c61e3a2d6578404f6906e172903cba6907d`.
+The canonical Activity Discovery columns (`topic`, `ActivityEligibleYear`, nullable `capacity`/`location`, `access_mode`, `access_link`, `min_attended_sessions`) and `activity.discovery.read` permission are consolidated directly into `schema.sql` and `seed/seed_lookups_and_junctions.sql`. The legacy conversion previously in `activity_discovery_schema.sql` is preserved in Supabase migration `20261202103200_activity_discovery_group11_alignment.sql`.
 
 
 ### Supabase migration order after deploy merge

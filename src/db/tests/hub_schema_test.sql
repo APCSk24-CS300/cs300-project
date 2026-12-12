@@ -1,4 +1,4 @@
--- Constraint checks for hub_schema.sql. Run after schema.sql and hub_schema.sql with ON_ERROR_STOP=1.
+-- Constraint checks for University Services Hub rules in schema.sql. Run after schema.sql and seed/seed.sql with ON_ERROR_STOP=1.
 -- The transaction leaves no test rows behind.
 BEGIN;
 

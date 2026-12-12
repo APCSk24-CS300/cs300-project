@@ -41,7 +41,7 @@ services:
           - "5432:5432"
     volumes:
             - myHCMUS-db:/var/lib/postgresql
-            # First start on an empty volume: schema → ai_schema → seed → hub_schema (no *_test.sql).
+            # First start on an empty volume: schema → ai_schema → seed/seed.sql → migrations (no tests/*_test.sql).
             - ./db:/myhcmus-db:ro
             - ./db/docker-init:/docker-entrypoint-initdb.d:ro
     healthcheck:

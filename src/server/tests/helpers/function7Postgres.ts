@@ -47,7 +47,6 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 	try {
 		const base = await dbFile('schema.sql');
 		await pool.query(base.slice(base.indexOf('CREATE TABLE "Role"')));
-		await pool.query(await dbFile('registration_schema.sql'));
 		for (const migration of [
 			'001_schema_migrations', '002_system_admin', '003_activity_management', '004_activity_organization_hierarchy',
 			'005_activity_organization_parents', '006_activity_rich_content', '007_activity_attachments',

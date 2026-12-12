@@ -178,9 +178,17 @@ CREATE TABLE "Activity" (
     eligibility_notes TEXT,
     category_id INT NOT NULL REFERENCES "ActivityCategory"(category_id),
     semester_id INT NOT NULL REFERENCES "Semester"(semester_id),
-    capacity INT NOT NULL CHECK (capacity > 0),
+    second_semester_id INT REFERENCES "Semester"(semester_id),
+    scoring_semester_id INT REFERENCES "Semester"(semester_id),
+    topic TEXT NOT NULL DEFAULT 'neither'
+        CONSTRAINT activity_topic_check CHECK (topic IN ('a', 'b', 'neither')),
+    capacity INT CHECK (capacity > 0),
     registration_opens_at TIMESTAMPTZ NOT NULL,
     registration_closes_at TIMESTAMPTZ NOT NULL,
+    waitlist_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    cancellation_deadline TIMESTAMPTZ,
+    min_attended_sessions INT
+        CONSTRAINT activity_min_attended_check CHECK (min_attended_sessions IS NULL OR min_attended_sessions >= 1),
     status TEXT NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft', 'published', 'ongoing', 'completed', 'cancelled')),
     approval_required BOOLEAN NOT NULL DEFAULT FALSE,
@@ -211,7 +219,12 @@ CREATE TABLE "ActivitySchedule" (
     activity_id TEXT NOT NULL REFERENCES "Activity"(activity_id),
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
-    location TEXT NOT NULL CHECK (btrim(location) <> ''),
+    location TEXT CHECK (location IS NULL OR btrim(location) <> ''),
+    access_mode TEXT NOT NULL DEFAULT 'offline'
+        CONSTRAINT activity_schedule_access_mode_check CHECK (access_mode IN ('online', 'offline', 'hybrid')),
+    access_link TEXT,
+    capacity INT
+        CONSTRAINT activity_schedule_capacity_positive CHECK (capacity IS NULL OR capacity > 0),
     UNIQUE (schedule_id, activity_id),
     CHECK (starts_at < ends_at)
 );
@@ -220,6 +233,12 @@ CREATE TABLE "ActivityEligibility" (
     activity_id TEXT NOT NULL REFERENCES "Activity"(activity_id),
     faculty_id TEXT NOT NULL REFERENCES "Faculty"(faculty_id),
     PRIMARY KEY (activity_id, faculty_id)
+);
+
+CREATE TABLE "ActivityEligibleYear" (
+    activity_id TEXT NOT NULL REFERENCES "Activity"(activity_id),
+    enrollment_year INT NOT NULL CHECK (enrollment_year > 0),
+    PRIMARY KEY (activity_id, enrollment_year)
 );
 
 CREATE TABLE "ActivityScore" (
@@ -260,6 +279,24 @@ CREATE TABLE "Registration" (
 CREATE UNIQUE INDEX registration_one_active_attempt
     ON "Registration" (activity_id, user_id)
     WHERE status IN ('pending_approval', 'confirmed', 'waitlisted');
+
+CREATE TABLE "RegistrationSession" (
+    registration_id BIGINT NOT NULL,
+    activity_id TEXT NOT NULL,
+    schedule_id BIGINT NOT NULL,
+    PRIMARY KEY (registration_id, schedule_id),
+    FOREIGN KEY (registration_id, activity_id)
+        REFERENCES "Registration"(registration_id, activity_id) ON DELETE CASCADE,
+    FOREIGN KEY (schedule_id, activity_id)
+        REFERENCES "ActivitySchedule"(schedule_id, activity_id)
+);
+
+CREATE INDEX registration_session_schedule ON "RegistrationSession" (schedule_id);
+CREATE INDEX registration_activity_status ON "Registration" (activity_id, status);
+CREATE INDEX registration_user ON "Registration" (user_id);
+
+-- Strict FIFO arrival order for waiting-list entries ("Registration".queue_sequence is UNIQUE).
+CREATE SEQUENCE registration_queue_seq;
 
 -- Seat reservation, FIFO promotion, displacement, capacity limits, and
 -- registration-window/eligibility checks require serialized workflow transactions.
@@ -503,8 +540,17 @@ CREATE TABLE "ServiceLink" (
     url TEXT NOT NULL CHECK (btrim(url) <> ''),
     description TEXT,
     display_order INT NOT NULL DEFAULT 0,
-    is_active BOOLEAN NOT NULL DEFAULT TRUE
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    version INT NOT NULL DEFAULT 1,
+    CONSTRAINT service_link_url_http CHECK (url ~* '^https?://' AND length(url) <= 2048),
+    CONSTRAINT service_link_name_length CHECK (length(btrim(name)) <= 100),
+    CONSTRAINT service_link_description_length CHECK (description IS NULL OR length(description) <= 500),
+    CONSTRAINT service_link_display_order_range CHECK (display_order BETWEEN 0 AND 9999),
+    CONSTRAINT service_link_version_positive CHECK (version >= 1)
 );
+
+CREATE UNIQUE INDEX service_link_name_ci ON "ServiceLink" (lower(btrim(name)));
+CREATE INDEX service_link_active_order ON "ServiceLink" (is_active, display_order, lower(name));
 
 -- Product-wide administration and audit records required by the vision document.
 CREATE TABLE "SystemSetting" (

@@ -24,15 +24,19 @@ DO $$
 DECLARE
     expected_tables TEXT[] := ARRAY[
         'Activity', 'ActivityAnnouncement', 'ActivityCategory', 'ActivityEligibility',
-        'ActivityFollow', 'ActivityManage', 'ActivitySchedule', 'ActivityScore',
-        'Administrator', 'Appeal', 'AppealEvidence', 'AppealStatus', 'AuditLog',
-        'Attendance', 'Club', 'Department', 'Faculty', 'Major', 'Manager',
-        'Notification', 'NotificationDelivery', 'Organization', 'OrganizationMember',
-        'Participation', 'Permission', 'Recognition', 'RecognitionRequestDetail',
-        'RefreshToken', 'Registration', 'RequestAssignment', 'RequestRevision',
-        'Role', 'RolePermission', 'ScoreAdjustment', 'ScoreChange', 'ScoreCriterion',
-        'ScoringPolicyVersion', 'Semester', 'ServiceLink', 'Student',
-        'SystemSetting', 'TrainingScore', 'User', 'UserInterest', 'UserRole'
+        'ActivityEligibleYear', 'ActivityFollow', 'ActivityManage', 'ActivitySchedule',
+        'ActivityScore', 'ActivityTopicCredit', 'Administrator', 'Appeal',
+        'AppealEvidence', 'AppealStatus', 'AuditLog', 'Attendance',
+        'Club', 'Department', 'Faculty', 'Major',
+        'Manager', 'Notification', 'NotificationDelivery', 'Organization',
+        'OrganizationMember', 'Participation', 'Permission', 'Recognition',
+        'RecognitionRequestDetail', 'RefreshToken', 'Registration', 'RegistrationSession',
+        'RequestAssignment', 'RequestRevision', 'Role', 'RolePermission',
+        'ScoreAdjustment', 'ScoreChange', 'ScoreCriterion', 'ScoringPolicyVersion',
+        'Semester', 'ServiceLink', 'Student', 'SystemSetting',
+        'TrainingAssessmentContext', 'TrainingPolicy', 'TrainingPolicyEvidence', 'TrainingPolicyRule',
+        'TrainingPolicySection', 'TrainingScore', 'User', 'UserInterest',
+        'UserRole', 'schema_migrations'
     ];
     actual_tables TEXT[];
     missing_tables TEXT;

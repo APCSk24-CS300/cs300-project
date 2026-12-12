@@ -5,6 +5,7 @@ import type { PolicyInterpretation } from '../services/TrainingPolicyInterpretat
 import { hasConsistentAdjustments } from './ParticipationRepository.ts';
 import { readEffectiveTrainingEvidence, type CurrentTrainingEvidence } from './TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from './TrainingPolicyRepository.ts';
+import { hasCompleteScoringInventory, hasScoringRoutine } from './ScoringInventory.ts';
 import type { ClassificationContext, EffectivePolicyInput, Orientation } from '../services/TrainingPolicyEvaluator.ts';
 
 export type PolicyContributionSource = 'base_award' | 'additional_award' | 'non_activity' | 'approved_appeal' | 'approved_recognition';
@@ -115,6 +116,11 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 	const binding = can('SemesterTrainingPolicy','TrainingPolicy','TrainingPolicySection','TrainingPolicyRule')
 		? await readHistoricalTrainingPolicy(db,semesterId) : { kind:'unavailable',reason:'missing' } as const;
 	const unavailable: string[] = [];
+	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
+		!await hasCompleteScoringInventory(db,[studentId],['TrainingScore','TrainingEvidenceState','TrainingEvidenceEvent'])) {
+		return { binding,evidence:[],links:new Map(),awards:[],context:undefined,unavailable:['evidence_reader_incomplete'],
+			activityVersions:new Map(),approved:{ effects:[] } };
+	}
 	const evidence: CurrentTrainingEvidence[] = [];
 	const links = new Map<string, LinkedEvidence>();
 	if (can('TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence')) {

@@ -196,6 +196,7 @@ import { facultyAuthority, requestRuntime, trainingAdministration } from './conn
 import { createAdminTrainingAuthorityRoute, type TrainingAdministration } from './routes/AdminTrainingAuthorityRoute.ts';
 import { FacultyAppealWindowService } from './services/FacultyAppealWindowService.ts';
 import { ParticipationVerificationService } from './services/ParticipationVerificationService.ts';
+import { ActivityPolicyPublisher } from './services/ActivityPolicyPublisher.ts';
 import { normalActivityEligibility } from './services/ActivityEligibilityEvidence.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
@@ -255,7 +256,7 @@ export function createApp(options: AppOptions = {}) {
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
 	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
 	const verification = config.db.dbUser === 'app_runtime'
-		? new ParticipationVerificationService(DbConnection.pool,'approved_binding',normalActivityEligibility,true) : undefined;
+		? new ParticipationVerificationService(DbConnection.pool,'approved_binding',normalActivityEligibility) : undefined;
 	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool,undefined,undefined,verification));
 	const liveFaculty = options.trainingEvidenceAuthority ?? facultyAuthority;
 	const scoringFaculty = liveFaculty?.scoreEvidence;
@@ -269,7 +270,8 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
-	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess, verification));
+	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess, verification,
+		verification && new ActivityPolicyPublisher(DbConnection.pool)));
 	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
 		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));

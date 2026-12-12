@@ -146,6 +146,14 @@ export class FacultyAuthority {
 		return grant.kind === 'allowed' || grant.kind === 'unavailable' ? grant.kind : 'denied';
 	};
 
+	async scoreActivityAppeal(db: PoolClient, manager: string, scope: RequestScope) {
+		if (scope.kind !== 'activity') return 'denied';
+		const candidates = await this.candidates(db,scope);
+		if (!candidates) return 'unavailable';
+		return candidates.includes(manager) && eligible(await readRequestActor(db,manager),'score.submit')
+			? 'allowed' : 'denied';
+	}
+
 	readonly windows: WindowAuthority = {
 		currentFaculty: async (db, student) => {
 			const fact = await this.currentFaculty(db, student);

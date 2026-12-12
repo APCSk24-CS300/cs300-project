@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import jwt from 'jsonwebtoken';
+import { Pool } from 'pg';
+import type { RecognitionApprovalAuthority } from '../../src/services/RecognitionApproval.ts';
+
+const connection = process.env.PHASE_D_TEST_DATABASE_URL;
+
+test('normal restricted scoring confirms Activity credit, reconciles awards, and records approved Request effects', {
+	skip:!connection,
+}, async t => {
+	const url = new URL(connection!);
+	assert.deepEqual([url.hostname,url.port],['127.0.0.1','15434']);
+	assert.match(url.pathname,/^\/phase_d_test(?:_[a-z0-9]+)?$/);
+	const database = url.pathname.slice(1);
+	const owner = new Pool({ connectionString:connection });
+	t.after(() => owner.end());
+	const migration = await owner.query("SELECT FROM schema_migrations WHERE name='031_phase_d_shared_scoring'");
+	assert.equal(migration.rowCount,1);
+	const manager = 'SEED-MANAGER', student = 'SEED-STUDENT-3', other = 'SEED-STUDENT-2', faculty = 'SEED-FAC-MCS';
+	const activity = 'MOCK-a_orientation_2026';
+	const policyKey = 'hcmus-1028-2020-v1', interpretationRevision = 'function7-v2.2';
+	const secret = 'isolated-phase-d-test-signing-key';
+	const password = 'isolated-phase-d-test-requests';
+	const today = "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
+	await owner.query(`
+		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
+		UPDATE "Semester" SET starts_at=${today}-2,ends_at=${today}+5 WHERE semester_id=20261;
+		UPDATE "ScoringPolicyVersion" SET activation_at=now()-interval '30 days',activated_at=now()-interval '30 days' WHERE policy_version_id=1;
+		UPDATE "OrganizationMember" SET starts_at=now()-interval '1 day' WHERE user_id='${manager}';
+		INSERT INTO "UserPermission" (user_id,permission_id,granted_by_user_id)
+		SELECT '${manager}',permission_id,'SEED-ADMIN' FROM "Permission"
+		WHERE code IN ('activity.manage','attendance.record','score.submit','appeal.review','appeal.window.manage') ON CONFLICT DO NOTHING;
+		INSERT INTO "ManagerFaculty" (manager_user_id,faculty_id,assigned_by_user_id,source_ref)
+			VALUES ('${manager}','${faculty}','SEED-ADMIN','Phase D test');
+		INSERT INTO "StudentSemesterFaculty" (student_user_id,semester_id,faculty_id,source_ref,certified_by_user_id)
+			VALUES ('${student}',20261,'${faculty}','Phase D test','SEED-ADMIN');
+		INSERT INTO "SemesterTrainingPolicy" VALUES (20261,'${policyKey}','${interpretationRevision}','SEED-ADMIN',
+			'Phase D fixture approval','Phase D fixture publication',now()-interval '5 days',now()-interval '4 days');
+		INSERT INTO "TrainingAssessmentContext" (student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id)
+			VALUES ('${student}',20261,'none',false,false,false,'Phase D test','${manager}');
+		UPDATE "Activity" SET status='completed' WHERE activity_id='${activity}';
+		INSERT INTO "ActivityManage" (activity_id,user_id) VALUES ('${activity}','${manager}') ON CONFLICT DO NOTHING;
+		INSERT INTO "AuditLog" (actor_user_id,entity_type,entity_id,action,reason,before_values,after_values)
+			VALUES ('${manager}','Activity','${activity}','activity.transition','Phase D test','{"status":"ongoing"}',
+				jsonb_build_object('status','completed','completedAt',now()-interval '1 hour'));
+	`);
+	const { rows:[session] } = await owner.query<{ id:string }>(`
+		UPDATE "ActivitySchedule" SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',is_mandatory=true
+		WHERE activity_id=$1 RETURNING schedule_id::text AS id`,[activity]);
+	const { rows:[registration] } = await owner.query<{ id:string }>(`
+		INSERT INTO "Registration" (activity_id,user_id,attempt_number,status,registered_at,confirmed_at)
+		VALUES ($1,$2,1,'confirmed',now()-interval '5 hours',now()-interval '5 hours')
+		RETURNING registration_id::text AS id`,[activity,student]);
+	await owner.query('INSERT INTO "RegistrationSession" (activity_id,registration_id,schedule_id) VALUES ($1,$2,$3)',
+		[activity,registration.id,session.id]);
+	const { rows:[office] } = await owner.query<{ id:string }>(`SELECT organization_id::text AS id FROM "Organization"
+		WHERE type='student_affairs_office' AND is_active`);
+	Object.assign(process.env,{
+		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:database,DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_D_TEST_RUNTIME_PASSWORD,
+		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
+	});
+	const { createApp } = await import('../../src/app.ts');
+	const { default:runtime } = await import('../../src/connections/db.ts');
+	const { FacultyAuthority } = await import('../../src/services/FacultyAuthority.ts');
+	const { normalRequests } = await import('../../src/services/NormalRequests.ts');
+	const { hasCompleteScoringInventory } = await import('../../src/repositories/ScoringInventory.ts');
+	const requestUrl = new URL(url);
+	requestUrl.username = 'phase_c_requests';
+	requestUrl.password = password;
+	const requestsPool = new Pool({ connectionString:requestUrl.href });
+	const verified = new Map<string,NonNullable<Awaited<ReturnType<RecognitionApprovalAuthority>>>>();
+	const requests = normalRequests(requestsPool,runtime.pool,new FacultyAuthority(office.id),secret,async (_db,{ head }) =>
+		verified.get(head.id) ?? null);
+	const server = createApp({ quiet:true,requests }).listen(0,'127.0.0.1');
+	await once(server,'listening');
+	t.after(async () => {
+		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
+		await Promise.all([requestsPool.end(),runtime.pool.end()]);
+	});
+	const address = server.address();
+	if (!address || typeof address === 'string') throw new Error('Missing HTTP address');
+	const base = `http://127.0.0.1:${address.port}/api/v1`;
+	const auth = (actor:string) => ({ Authorization:'Bearer '+jwt.sign({ sub:actor },secret) });
+	async function call(actor:string,path:string,status:number,body?:unknown,headers:Record<string,string> = {},method = body === undefined ? 'GET' : 'POST') {
+		const response = await fetch(base+path,{ method,headers:{ ...auth(actor),...headers,
+			...(body !== undefined && { 'Content-Type':'application/json' }) },body:body === undefined ? undefined : JSON.stringify(body) });
+		const result = await response.json();
+		assert.equal(response.status,status,`${method} ${path} ${JSON.stringify(result)}`);
+		return { data:result.data,etag:response.headers.get('etag') ?? '' };
+	}
+	const writing = (etag:string,key = randomUUID()) => ({ 'If-Match':etag,'Idempotency-Key':key });
+	const publication = { semesterId:'20261',policyKey,interpretationRevision,mode:'required_numeric_base',
+		ruleKey:'1.3.1.participation',criterionId:'1',policyVersionId:'1',publicationRef:'phase-d-fixture',reason:'Verified organizer selection' };
+	const policyPath = '/manager/activities/'+activity+'/training-policy';
+	await call(student,policyPath,403,publication);
+	assert.deepEqual(await call(manager,policyPath,200,publication),await call(manager,policyPath,200,publication));
+	await call(manager,policyPath,409,{ ...publication,publicationRef:'replacement' });
+	const attendancePath = '/manager/attendance-result/activities/'+activity;
+	const draft = await call(manager,attendancePath+'/sessions/'+session.id+'/previews',201,
+		{ operation:'create',registrationIds:[registration.id] });
+	await call(manager,'/manager/attendance-result/previews/'+draft.data.previewId+'/confirm',200,{ confirmed:true },writing(draft.etag));
+	const proposal = await call(manager,attendancePath+'/proposal',200);
+	assert.equal(proposal.data.canConfirm,true,JSON.stringify(proposal.data.blockers));
+	const credits = await Promise.all(Array.from({ length:2 },() =>
+		call(manager,attendancePath+'/versions',200,{ confirmed:true },writing(proposal.etag))));
+	assert.deepEqual(credits[0],credits[1]);
+	const awards = '/manager/training-score-evidence/previews';
+	const orientation = await call(manager,awards,201,{
+		scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },
+		rows:[{ studentNumber:student,groupKey:'orientation',value:{ kind:'status',status:'completed' } }],
+	});
+	assert.equal(orientation.data.items[0].disposition,'ready',JSON.stringify(orientation.data.items));
+	await call(manager,awards+'/'+orientation.data.previewId+'/confirm',200,{ confirmedRowIds:['1'] },writing(orientation.etag));
+	async function score() {
+		const { data } = await call(student,'/training-scores/me/policy-summary?semesterId=20261',200);
+		assert.notEqual(data.total,null,JSON.stringify(data));
+		return data.total;
+	}
+	assert.equal(await score(),5);
+	assert.deepEqual((await owner.query(`SELECT c.origin,t.points_awarded::text AS points,m.rule_key AS rule
+		FROM "ActivityScoreAwardClaim" c JOIN "TrainingScore" t USING (score_id) JOIN "TrainingScoreRuleLink" m USING (score_id)
+		WHERE c.activity_id=$1`,[activity])).rows,[{ origin:'participation',points:'5.00',rule:publication.ruleKey }]);
+	const award = { studentNumber:student,groupKey:'1.3.1.prize',action:'record',
+		reason:'Verified research award',value:{ kind:'rule',ruleKey:'1.3.1.first' } };
+	async function saveAward(row:object) {
+		const preview = await call(manager,awards,201,{ scope:{ kind:'additional_award',activityId:activity },rows:[row] });
+		assert.equal(preview.data.items[0].disposition,'ready',JSON.stringify(preview.data.items));
+		return (await call(manager,awards+'/'+preview.data.previewId+'/confirm',200,
+			{ confirmedRowIds:['1'],acknowledgeCorrectionsAndRevocations:true },writing(preview.etag))).data.items[0].record;
+	}
+	const added = await saveAward(award);
+	assert.equal(await score(),15);
+	const corrected = await saveAward({ ...award,action:'correct',recordId:added.recordId,expectedRevision:added.revision,
+		value:{ kind:'rule',ruleKey:'1.3.1.second' } });
+	assert.equal(corrected.revision,2);
+	assert.equal(await score(),14);
+	await saveAward({ ...award,value:undefined,action:'revoke',recordId:added.recordId,expectedRevision:corrected.revision });
+	assert.equal(await score(),5);
+
+	const local = (delta:number) => new Date(Date.now()+7*3600000+delta).toISOString().replace('Z','+07:00');
+	await call(manager,'/manager/appeal-windows/'+faculty+'/20261',200,
+		{ expectedVersion:0,opensAt:local(-3600000),closesAt:local(3600000) },{ 'Idempotency-Key':randomUUID() },'PUT');
+	async function file(type:string,query:string,fields:object) {
+		const options = await call(student,'/requests/filing-options?type='+type+query,200);
+		const key = randomUUID();
+		const form = new FormData();
+		form.set('operation','create');
+		form.set('draftKey',key);
+		form.set('file',new Blob(['%PDF-1.4\n% Phase D\n%%EOF\n'],{ type:'application/pdf' }),'proof.pdf');
+		const staged = await fetch(base+'/requests/evidence-uploads',{ method:'POST',body:form,
+			headers:{ ...auth(student),'Idempotency-Key':key } });
+		const upload = await staged.json();
+		assert.equal(staged.status,201,JSON.stringify(upload));
+		const filed = await call(student,'/requests',201,{
+			type,draftKey:key,contextToken:options.data.contextToken,description:'Verified scoring evidence',
+			uploadHandles:[upload.data.original.handle],...(options.data.categories && { categoryCode:options.data.categories[0].id }),...fields,
+		},{ 'Idempotency-Key':key });
+		const requestId:string = filed.data.original.requestId;
+		const path = '/manager/appeals/'+requestId;
+		const opening = await call(manager,path+'/review-context?view=open',200);
+		const opened = await call(manager,path+'/open',200,{ open:true },writing(opening.etag));
+		return { requestId,path,evidenceId:opened.data.detail.revisions[0].evidence[0].evidenceId as string };
+	}
+	const subject = 'assessment:2.4.survey', assessment = { policySubjectRef:subject,semesterId:'20261' };
+	const request = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+subject,{ ...assessment,claim:'missing' });
+	const context = await call(manager,request.path+'/review-context',200);
+	assert.ok(context.data.decisionToken,JSON.stringify(context.data));
+	const approval = { action:'approve',type:'non_activity_score_appeal',decisionToken:context.data.decisionToken,
+		evidenceIds:[request.evidenceId],verificationBasis:'Evidence establishes the historical assessment',
+		recordChange:{ operation:'record_missing',value:{ kind:'rule',rule:{ policyKey,ruleKey:'2.4.survey' },requestedPoints:5 } } };
+	const sameDecision = writing(context.etag);
+	await owner.query(`CREATE FUNCTION phase_d_fixture_fail_replay() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'Phase D fixture could not save the approval receipt'; END $$;
+		CREATE TRIGGER phase_d_fixture_fail_replay BEFORE INSERT ON "RequestReplayReceipt"
+			FOR EACH ROW WHEN (NEW.operation='approve') EXECUTE FUNCTION phase_d_fixture_fail_replay()`);
+	try {
+		await call(manager,request.path+'/actions',500,approval,sameDecision);
+		assert.equal(await score(),5);
+		assert.deepEqual((await owner.query('SELECT status FROM "ManagedRequest" WHERE request_id=$1',
+			[request.requestId.slice(2)])).rows,[{ status:'under_review' }]);
+		assert.equal((await owner.query('SELECT FROM "ManagedRequestDecision" WHERE request_id=$1',
+			[request.requestId.slice(2)])).rowCount,0);
+	} finally {
+		await owner.query('DROP TRIGGER phase_d_fixture_fail_replay ON "RequestReplayReceipt"; DROP FUNCTION phase_d_fixture_fail_replay()');
+	}
+	const decision = await call(manager,request.path+'/actions',200,approval,sameDecision);
+	assert.equal(decision.data.current.status,'approved');
+	assert.equal((await call(manager,request.path+'/actions',200,approval,sameDecision)).data.replayed,true);
+	assert.equal(await score(),10);
+
+	const external = await file('external_recognition','',{ subject:'Equivalent research from the same occurrence' });
+	const unavailable = await call(manager,external.path+'/review-context',200);
+	assert.equal(unavailable.data.decisionToken,undefined);
+	const occurredAt = new Date(Date.now()-2*3600000).toISOString();
+	const choice = { ruleKey:publication.ruleKey,criterionId:'1',policyVersionId:'1' };
+	const command = (entry:{ evidenceId:string },token:string) => ({
+		action:'approve',type:'external_recognition',decisionToken:token,evidenceIds:[entry.evidenceId],
+		verificationBasis:'Issuer evidence verified',ruleSelectionBasis:'Research participation',
+		entitlementBasis:'One credit per verified occurrence',rule:{ policyKey,ruleKey:choice.ruleKey },
+		occurrenceVerification:{ occurredAt,verificationBasis:'Issuer timestamp verified' },
+	});
+	verified.set(external.requestId.slice(2),{ occurrenceRef:activity,occurredAt,revision:'fixture-issuer-1',choices:[choice] });
+	const equivalent = await call(manager,external.path+'/review-context',200);
+	assert.ok(equivalent.data.decisionToken,JSON.stringify(equivalent.data));
+	await call(manager,external.path+'/actions',409,command(external,equivalent.data.decisionToken),writing(equivalent.etag));
+	const independent = await file('external_recognition','',{ subject:'Independent external research occurrence' });
+	verified.set(independent.requestId.slice(2),{ occurrenceRef:'fixture-research-2',occurredAt,revision:'fixture-issuer-2',choices:[choice] });
+	const ready = await call(manager,independent.path+'/review-context',200);
+	const recognized = await call(manager,independent.path+'/actions',200,command(independent,ready.data.decisionToken),writing(ready.etag));
+	assert.equal(recognized.data.current.status,'approved');
+	assert.equal(await score(),15);
+	await call(other,'/requests/'+independent.requestId,404);
+
+	const historical = 'MOCK-academic_communication_2026';
+	await assert.rejects(runtime.pool.query(`INSERT INTO "ActivityScore" (activity_id,policy_version_id,base_points)
+		VALUES ($1,1,5)`,[historical]),{ code:'42501' });
+	const { rows:[historicalSession] } = await owner.query<{ id:string }>(`
+		UPDATE "ActivitySchedule" SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',is_mandatory=true
+		WHERE activity_id=$1 RETURNING schedule_id::text AS id`,[historical]);
+	await owner.query(`UPDATE "Activity" SET status='completed' WHERE activity_id=$1`,[historical]);
+	await owner.query(`INSERT INTO "ActivityManage" (activity_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,[historical,manager]);
+	await owner.query(`INSERT INTO "AuditLog"(actor_user_id,entity_type,entity_id,action,reason,before_values,after_values)
+		VALUES ($2,'Activity',$1,'activity.transition','Phase D historical fixture','{"status":"ongoing"}',
+			jsonb_build_object('status','completed','completedAt',now()-interval '1 hour'))`,[historical,manager]);
+	const { rows:[historicalRegistration] } = await owner.query<{ id:string }>(`
+		INSERT INTO "Registration" (activity_id,user_id,attempt_number,status,registered_at,confirmed_at)
+		VALUES ($1,$2,1,'confirmed',now()-interval '5 hours',now()-interval '5 hours')
+		RETURNING registration_id::text AS id`,[historical,student]);
+	await owner.query('INSERT INTO "RegistrationSession" (activity_id,registration_id,schedule_id) VALUES ($1,$2,$3)',
+		[historical,historicalRegistration.id,historicalSession.id]);
+	await call(manager,'/manager/activities/'+historical+'/training-policy',200,{ ...publication,publicationRef:'historical-fixture' });
+	const historicalDraft = await call(manager,'/manager/attendance-result/activities/'+historical+'/sessions/'+historicalSession.id+'/previews',
+		201,{ operation:'create',registrationIds:[historicalRegistration.id] });
+	await call(manager,'/manager/attendance-result/previews/'+historicalDraft.data.previewId+'/confirm',200,
+		{ confirmed:true },writing(historicalDraft.etag));
+	const { withTransaction,writeAudit } = await import('../../src/repositories/AdminAudit.ts');
+	const { readOfficialParticipationReview } = await import('../../src/services/ParticipationVerificationService.ts');
+	const { attendanceSessionCards } = await import('../../src/repositories/AttendanceListRepository.ts');
+	const { recordParticipationListVersion } = await import('../../src/repositories/ParticipationListVersionRepository.ts');
+	await withTransaction(owner,async db => {
+		// Reproduce a preexisting official result whose Participation never received its base award.
+		const reviewed = await readOfficialParticipationReview(db,historical,'approved_binding',true);
+		assert.equal(reviewed.participants.length,1);
+		const sessions = (await attendanceSessionCards(db,historical)).map(card => ({
+			sessionId:card.sessionId,startsAt:card.startsAt.toISOString(),endsAt:card.endsAt.toISOString(),
+			location:card.location,registeredCount:card.registeredCount!,attendedCount:card.attendedCount!,
+		}));
+		const auditId = await writeAudit(db,{ actorUserId:manager,entityType:'ParticipationListVersion',entityId:historical,
+			action:'participation.list.confirm',reason:'Historical official result fixture' },true);
+		await recordParticipationListVersion(db,{ activityId:historical,actor:manager,version:1,
+			confirmedAt:new Date().toISOString(),completedAt:reviewed.completedAt!,evidenceKey:reviewed.revision,
+			reviewToken:reviewed.revision,auditId,scoringSemesterId:'20261',minimum:1,
+			snapshot:{ schemaVersion:1,evidence:reviewed.evidence,participants:reviewed.participants,sessions } });
+		await db.query('INSERT INTO "Participation" (registration_id,verified_by_user_id) VALUES ($1,$2)',[historicalRegistration.id,manager]);
+	});
+	const missing = await file('activity_score_appeal','&semesterId=20261&activityId='+historical,{ activityId:historical });
+	const missingContext = await call(manager,missing.path+'/review-context',200);
+	assert.equal(missingContext.data.relatedSourceState,'missing',JSON.stringify(missingContext.data));
+	const effect = await call(manager,missing.path+'/actions',200,{
+		action:'approve',type:'activity_score_appeal',decisionToken:missingContext.data.decisionToken,
+		verificationBasis:'Official historical participation establishes the missing base award',evidenceIds:[missing.evidenceId],
+	},writing(missingContext.etag));
+	assert.equal(effect.data.current.status,'approved');
+	assert.equal(await score(),20);
+	await owner.query(`INSERT INTO "Registration"(activity_id,user_id,attempt_number,status,registered_at,decided_at,decided_by_user_id)
+		SELECT $1,$2,2,'cancelled',starts_at-interval '1 hour',starts_at,$3 FROM "ActivitySchedule" WHERE schedule_id=$4`,
+		[activity,student,manager,session.id]);
+	const cancellation = await call(manager,attendancePath+'/proposal',200);
+	assert.equal(cancellation.data.canConfirm,false);
+	assert.ok(cancellation.data.blockers.includes('REGISTRATION_EVIDENCE_UNAVAILABLE'));
+	await call(manager,'/manager/training-score-evidence/options?kind=additional_award&activityId='+activity,409);
+
+	await assert.rejects(runtime.pool.query('SELECT payload FROM "ManagedRequestEvidencePayload"'),{ code:'42501' });
+	await assert.rejects(runtime.pool.query('SELECT FROM "ManagedRequestDecision"'),{ code:'42501' });
+	await assert.rejects(requestsPool.query('SELECT payload FROM "ManagedRequestEvidencePayload"'),{ code:'42501' });
+	const probe = await owner.connect();
+	try {
+		await probe.query('BEGIN');
+		await probe.query(`CREATE POLICY phase_d_test_hide_recognition ON "RecognitionEntitlement" AS RESTRICTIVE
+			FOR SELECT TO app_runtime USING (false)`);
+		await probe.query('SET LOCAL ROLE app_runtime');
+		assert.equal(await hasCompleteScoringInventory(probe,[student],['RecognitionEntitlement']),false);
+		assert.equal(await hasCompleteScoringInventory(probe,[other],['RecognitionEntitlement']),true);
+	} finally { await probe.query('ROLLBACK'); probe.release(); }
+});

@@ -74,3 +74,35 @@ it("requires explicit Manager opening and submits an ordinary rejection while sc
   expect(await screen.findByText(/Changes saved/)).toBeVisible();
   expect(action).toHaveBeenCalledWith("m-1",{action:"reject",disposition:"ordinary_rejection",reason:"Evidence is insufficient"},expect.any(String),1);
 });
+
+it("submits a missing Activity base award with the reviewed token and selected evidence", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(requestsApi,"reviewVersion").mockResolvedValue({view:"open",requestVersion:2});
+  const assigned:RequestSchemas["ManagerDetail"] = {
+    ...detail,request:{...detail.request,type:"activity_score_appeal",status:"under_review",version:2,
+      student:{id:"student",label:"Fixture student"},requestEtag:'"2"'},
+    subjectDetails:{type:"activity_score_appeal",activity:{id:"ACT",label:"Fixture activity"},registrationId:"17"},
+    actions:["approve","reject"],assignmentHistory:[],prompts:[],revisions:[{
+      revisionId:"1",number:1,kind:"initial",description:"Missing base score",recordedAt,proposedRule:null,
+      evidence:[{evidenceId:"20",availability:"available",file:{fileName:"proof.pdf",sizeBytes:200,mimeType:"application/pdf"}}],
+    }],
+  };
+  vi.spyOn(requestsApi,"open").mockResolvedValue({kind:"detail",detail:assigned,receipt});
+  vi.spyOn(requestsApi,"reviewContext").mockResolvedValue({
+    view:"review",requestVersion:2,reviewRevisionId:"1",decisionToken:"verified-token",blockerCodes:[],potentialMatches:[],
+    relatedSourceState:"missing",nextCursor:null,duplicateReview:{priorResults:[],comparators:"available"},
+  });
+  const action = vi.spyOn(requestsApi,"reviewAction").mockResolvedValue({...receipt,current:{...result,status:"approved"}});
+  render(<ManagerRequestReview requestId="m-1" language="en" />);
+  await user.click(await screen.findByRole("button",{name:"Open for review"}));
+  const option = await screen.findByRole("option",{name:"Approve scoring"});
+  await user.selectOptions(screen.getByLabelText("Decision"),option);
+  await user.type(screen.getByLabelText("Verification basis"),"Official participation is verified");
+  expect(screen.getByRole("button",{name:"Confirm submission"})).toBeDisabled();
+  await user.click(screen.getByRole("checkbox",{name:"proof.pdf"}));
+  await user.click(screen.getByRole("button",{name:"Confirm submission"}));
+  expect(action).toHaveBeenCalledWith("m-1",{
+    action:"approve",type:"activity_score_appeal",note:undefined,decisionToken:"verified-token",
+    verificationBasis:"Official participation is verified",evidenceIds:["20"],
+  },expect.any(String),2);
+});

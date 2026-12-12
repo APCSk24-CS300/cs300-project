@@ -10,10 +10,11 @@ import { Select } from "@/components/ui/Select";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice } from "./RequestLayout";
-import { requestsApi, type RequestReceipt, type RequestSchemas } from "./requests-api";
+import { requestsApi, type RequestReceipt, type RequestSchemas, type ReviewAction } from "./requests-api";
 import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
 import { workflowCopy } from "./workflow-copy";
 import { useRequestCommand } from "./useRequestCommand";
+import { TextInput } from "@/components/ui/TextInput";
 
 const queuePath = "/manager/appeals";
 const localLink = (path:string,locale:RequestsLocale) => `${path}?lang=${locale}`;
@@ -79,10 +80,19 @@ export function ManagerRequestReview({requestId,language}:{requestId:string;lang
   </RequestLayout>;
 }
 
+type Decision = "ask" | "reject" | "duplicate" | "approve" | "reflected";
+
 function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDetail"];locale:RequestsLocale;refresh:()=>void}) {
-  const [mode,setMode]=useState<"ask"|"reject"|"duplicate">("reject");
+  const [mode,setMode]=useState<Decision>("reject");
   const [text,setText]=useState("");
   const [basis,setBasis]=useState("");
+  const [ruleKey,setRuleKey]=useState("");
+  const [points,setPoints]=useState("");
+  const [statusValueRef,setStatusValue]=useState("");
+  const [occurredAt,setOccurredAt]=useState("");
+  const [occurrenceBasis,setOccurrenceBasis]=useState("");
+  const [ruleBasis,setRuleBasis]=useState("");
+  const [entitlementBasis,setEntitlementBasis]=useState("");
   const [checked,setChecked]=useState<string[]>([]);
   const [downloadError,setDownloadError]=useState(false);
   const [downloading,setDownloading]=useState(false);
@@ -90,8 +100,54 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
   const command=useRequestCommand<RequestReceipt>();
   const context=useAsyncResource(()=>requestsApi.reviewContext(detail.request.requestId),[detail.request.requestId]);
   const evidence=detail.revisions[0]?.evidence ?? [];
-  const modeAvailable=(mode!=="ask" || detail.actions.includes("ask")) && detail.actions.includes("reject");
   const blocked=command.busy||command.retryable||!!command.result;
+  const subject="type" in detail.subjectDetails ? detail.subjectDetails : undefined;
+  const review=context.data?.requestVersion===detail.request.version ? context.data : undefined;
+  const token=review?.decisionToken;
+  const canApprove=!!token && detail.actions.includes("approve");
+  const canReflect=!!token && !!review?.relatedResultRef && subject && subject.type!=="external_recognition" &&
+    (review.relatedSourceState==="recorded" || review.relatedSourceState==="revoked");
+  const scored=mode==="approve" || mode==="reflected";
+  const recognition=subject?.type==="external_recognition";
+  const nonActivity=subject?.type==="non_activity_score_appeal";
+  const rule=review?.policyChoices?.find(option=>option.rule.ruleKey===ruleKey)?.rule;
+  const requestedPoints=points==="" ? undefined : Number(points);
+  const validPoints=requestedPoints===undefined || Number.isSafeInteger(requestedPoints);
+  const statusSubject=nonActivity && subject.policySubject.kind==="status";
+  const occurrenceSubject=nonActivity && subject.policySubject.kind==="occurrence";
+  const decisionOptions:{value:Decision;label:string}[]=[
+    {value:"reject",label:d.reject},{value:"duplicate",label:d.duplicate},
+    ...(detail.actions.includes("ask") ? [{value:"ask" as const,label:d.ask}] : []),
+    ...(canApprove ? [{value:"approve" as const,label:d.approve}] : []),
+    ...(canReflect ? [{value:"reflected" as const,label:d.alreadyReflected}] : []),
+  ];
+
+  function scoringAction(): ReviewAction | undefined {
+    if (!subject || !token || !basis.trim() || !checked.length) return;
+    const common={decisionToken:token,verificationBasis:basis,evidenceIds:checked};
+    const approval={action:"approve" as const,note:text.trim() || undefined,...common};
+    const reflected=review?.relatedResultRef && text.trim() ? {
+      action:"reject" as const,disposition:"already_reflected" as const,reason:text,relatedResultRef:review.relatedResultRef,...common,
+    } : undefined;
+    if (subject.type==="activity_score_appeal") {
+      if (mode==="approve" && canApprove) return {...approval,type:subject.type};
+      if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type};
+    }
+    if (recognition && mode==="approve" && canApprove && rule && validPoints && occurrenceBasis.trim() &&
+        ruleBasis.trim() && entitlementBasis.trim() && Number.isFinite(Date.parse(occurredAt)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(occurredAt)) {
+      return {...approval,type:subject.type,rule,requestedPoints,ruleSelectionBasis:ruleBasis,entitlementBasis,
+        occurrenceVerification:{occurredAt,verificationBasis:occurrenceBasis}};
+    }
+    if (!nonActivity) return;
+    const value:RequestSchemas["UC22RuleValue"]|RequestSchemas["UC22StatusValue"]|undefined =
+      statusSubject && statusValueRef ? {kind:"status",statusValueRef} : rule && validPoints ? {kind:"rule",rule,requestedPoints} : undefined;
+    const recordChange:RequestSchemas["UC22RecordChange"]|undefined = subject.claim==="revoke" ? {operation:"revoke"}
+      : value && (!occurrenceSubject || occurrenceBasis.trim()) ? {operation:subject.claim==="missing"?"record_missing":"correct",value,
+        occurrenceBasis:occurrenceSubject ? occurrenceBasis : undefined} : undefined;
+    if (!recordChange) return;
+    if (mode==="approve" && canApprove) return {...approval,type:subject.type,recordChange};
+    if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type,recordChange};
+  }
 
   async function download(file:RequestSchemas["Evidence"]) {
     setDownloadError(false);
@@ -105,11 +161,13 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
     } catch {setDownloadError(true);} finally {setDownloading(false);}
   }
 
+  const action:ReviewAction|undefined = scored ? scoringAction() : !text.trim() ? undefined : mode==="ask" && detail.actions.includes("ask") ?
+    {action:"request_information",note:text} : mode==="duplicate" && detail.actions.includes("reject") && basis.trim() && checked.length ?
+      {action:"reject",disposition:"duplicate",reason:text,verificationBasis:basis,evidenceIds:checked} :
+      mode==="reject" && detail.actions.includes("reject") ? {action:"reject",disposition:"ordinary_rejection",reason:text} : undefined;
+
   function submit() {
-    const action = mode==="ask" ? {action:"request_information" as const,note:text} : mode==="duplicate" ?
-      { action:"reject" as const,disposition:"duplicate" as const,reason:text,verificationBasis:basis,evidenceIds:checked } :
-      { action:"reject" as const,disposition:"ordinary_rejection" as const,reason:text };
-    return command.run(key=>requestsApi.reviewAction(detail.request.requestId,action,key,detail.request.version));
+    if (action) return command.run(key=>requestsApi.reviewAction(detail.request.requestId,action,key,detail.request.version));
   }
 
   return <div className="space-y-4">
@@ -118,7 +176,8 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
       <p className="text-sm">{detail.request.student.label} · {detail.request.requestId}</p>
       <p className="whitespace-pre-wrap">{detail.description}</p>
     </article>
-    <Alert variant="warning">{d.scoringBlocked}</Alert>
+    {(context.data ? context.data.blockerCodes.includes("SCORING_CONFIGURATION_REQUIRED") : detail.blockerCodes.length>0) &&
+      <Alert variant="warning">{d.scoringBlocked}</Alert>}
     <RequestResourceNotice resource={context} locale={locale} />
     {!!context.data?.potentialMatches.length && <section aria-label={m.matches} className="space-y-2">
       <h2 className="font-semibold">{m.matches}</h2>
@@ -145,12 +204,11 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
     <form className="space-y-3 rounded-card border border-divider p-4" onSubmit={event=>{event.preventDefault();void submit();}}>
       <fieldset disabled={blocked} className="space-y-3">
         <FormField label={d.decision} hideRequirementBadge><Select value={mode}
-          onChange={event=>setMode(event.target.value==="ask"?"ask":event.target.value==="duplicate"?"duplicate":"reject")}
-          options={[{value:"reject",label:d.reject},{value:"duplicate",label:d.duplicate},
-            ...(detail.actions.includes("ask") ? [{value:"ask",label:d.ask}] : [])]} /></FormField>
-        <FormField label={mode==="ask"?d.prompt:d.reason} required hideRequirementBadge><textarea className="w-full rounded-lg border border-border p-2"
+          onChange={event=>setMode(decisionOptions.find(option=>option.value===event.target.value)?.value ?? "reject")}
+          options={decisionOptions} /></FormField>
+        <FormField label={mode==="ask"?d.prompt:mode==="approve"?d.note:d.reason} required={mode!=="approve"} hideRequirementBadge><textarea className="w-full rounded-lg border border-border p-2"
           value={text} onChange={event=>setText(event.target.value)} /></FormField>
-        {mode==="duplicate" && <>
+        {(mode==="duplicate" || scored) && <>
           <FormField label={d.basis} required hideRequirementBadge><textarea className="w-full rounded-lg border border-border p-2"
             value={basis} onChange={event=>setBasis(event.target.value)} /></FormField>
           {evidence.filter(file=>file.availability==="available").map(file=><label key={file.evidenceId} className="flex gap-2">
@@ -158,7 +216,30 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
               [...previous,file.evidenceId] : previous.filter(id=>id!==file.evidenceId))} />{file.file.fileName}
           </label>)}
         </>}
-        <Button type="submit" disabled={!modeAvailable || !text.trim() || (mode==="duplicate" && (!basis.trim() || !checked.length))}>{m.confirm}</Button>
+        {scored && statusSubject && subject.claim!=="revoke" && <FormField label={d.statusValue} required hideRequirementBadge>
+          <Select value={statusValueRef} onChange={event=>setStatusValue(event.target.value)} options={[
+            {value:"",label:d.select},{value:"completed",label:d.completed},{value:"mandatory_not_completed",label:d.notCompleted}]} />
+        </FormField>}
+        {scored && (recognition || nonActivity && !statusSubject && subject.claim!=="revoke") && <>
+          <FormField label={d.policyRule} required hideRequirementBadge><Select value={ruleKey} onChange={event=>setRuleKey(event.target.value)}
+            options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>({value:choice.rule.ruleKey,label:choice.label}))]} /></FormField>
+          <FormField label={d.reviewedPoints} hideRequirementBadge>
+            <TextInput type="number" step={1} value={points} onChange={event=>setPoints(event.target.value)} />
+          </FormField>
+        </>}
+        {scored && (recognition || occurrenceSubject && subject.claim!=="revoke") && <FormField label={d.occurrenceBasis} required hideRequirementBadge>
+          <TextInput value={occurrenceBasis} onChange={event=>setOccurrenceBasis(event.target.value)} />
+        </FormField>}
+        {scored && recognition && <>
+          <FormField label={d.occurrenceTime} required hideRequirementBadge>
+            <TextInput value={occurredAt} onChange={event=>setOccurredAt(event.target.value)} placeholder="2026-09-14T09:00:00+07:00" />
+          </FormField>
+          <FormField label={d.ruleBasis} required hideRequirementBadge><TextInput value={ruleBasis} onChange={event=>setRuleBasis(event.target.value)} /></FormField>
+          <FormField label={d.entitlementBasis} required hideRequirementBadge>
+            <TextInput value={entitlementBasis} onChange={event=>setEntitlementBasis(event.target.value)} />
+          </FormField>
+        </>}
+        <Button type="submit" disabled={!action}>{m.confirm}</Button>
       </fieldset>
       {command.result && <Alert variant="success">{d.saved} · {requestStatus[locale][command.result.current.status]}</Alert>}
       {!!command.error && <Alert variant="error">{command.retryable ? m.uncertain : m.error}</Alert>}

@@ -3,6 +3,7 @@ import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { fenceFacultyAuthority } from '../repositories/FacultyAuthorityRepository.ts';
 import { fixedActivityBaseRule, hasCompatibleLegacyAward } from '../repositories/LegacyScoringConfiguration.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { fingerprint } from './Function7PreviewService.ts';
 import { attendanceAccess, Function7Error } from './Function7Access.ts';
 
 type Publication = {
@@ -11,7 +12,7 @@ type Publication = {
 } & ({ mode: 'participation_only' | 'outcome_deferred' } |
 	{ mode: 'required_numeric_base'; ruleKey: string; policyVersionId: string; criterionId: string });
 
-/** The assigned organizer selects configuration using the separate publishing connection. */
+/** The assigned organizer selects configuration under the Activity lock. */
 export class ActivityPolicyPublisher {
 	constructor(private readonly pool: Pick<Pool, 'connect'>) {}
 
@@ -25,6 +26,17 @@ export class ActivityPolicyPublisher {
 			if (!await fenceFacultyAuthority(db)) throw new Function7Error(409, 'EVIDENCE_CONFLICT', 'Activity authority is changing');
 			const head = await attendanceAccess(db, input.actor, input.activityId, true, 'activity.manage');
 			if (head.officeOverride) throw new Function7Error(403, 'FORBIDDEN', 'Explicit Activity assignment is required');
+			const { rows:[storage] } = await db.query<{ allowed:boolean }>(`
+				SELECT has_table_privilege('"ActivityTrainingPolicy"','INSERT') AS allowed`);
+			if (!storage.allowed) throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Activity policy publication is unavailable');
+			const requestFingerprint = fingerprint(input);
+			const { rows:[replay] } = await db.query(`
+				SELECT b.* FROM "ActivityTrainingPolicy" b JOIN "AuditLog" a
+				  ON a.entity_type='ActivityTrainingPolicy' AND a.entity_id=b.activity_id
+				WHERE b.activity_id=$1 AND b.approved_by_user_id=$2 AND a.actor_user_id=$2
+				  AND a.action='training.activity.publish' AND a.after_values->>'requestFingerprint'=$3
+			`,[input.activityId,input.actor,requestFingerprint]);
+			if (replay) return replay;
 			const { rows: [activity] } = await db.query<{ semester: string | null; categoryId: string | null; published: boolean }>(`
 				SELECT a.scoring_semester_id::text AS semester, a.category_id::text AS "categoryId",
 					(EXISTS (SELECT FROM "ParticipationListVersion" WHERE activity_id=$1)
@@ -63,7 +75,7 @@ export class ActivityPolicyPublisher {
 				RETURNING *`, [input.activityId, input.semesterId, input.policyKey, input.interpretationRevision, input.mode,
 					...numeric, input.actor, `organizer-selection:${input.publicationRef}`, input.publicationRef]);
 			await writeAudit(db, { actorUserId: input.actor, entityType: 'ActivityTrainingPolicy', entityId: input.activityId,
-				action: 'training.activity.publish', reason: input.reason, after: { ...binding, categoryId: activity.categoryId } });
+				action: 'training.activity.publish', reason: input.reason, after: { ...binding, categoryId: activity.categoryId, requestFingerprint } });
 			return binding;
 		});
 	}

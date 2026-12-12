@@ -61,8 +61,8 @@ export function reviewedEvidencePublication(source?: ReviewedEvidenceSource):
 	Required<Pick<EvidenceDependencies, 'authorizePublication' | 'insertRuleEvidence'>> {
 	return {
 		authorizePublication: async (db, input) => {
-			const ref = source ? await source(db, input) : input.scope.kind === 'faculty'
-				? `manual-review:${input.reviewId}:rows:${input.item.row.inputRows.join(',')}` : null;
+			const ref = source ? await source(db, input) :
+				`manual-review:${input.reviewId}:rows:${input.item.row.inputRows.join(',')}`;
 			if (!ref?.trim()) throw unavailable();
 			return ref;
 		},

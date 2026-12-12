@@ -62,7 +62,7 @@ export const requestsApi = {
   async open(id: string, key: string, version: number) {
     return (await api.post<Success<Schemas["OpenResult"]>>(`${staffReview(id)}/open`,{open:true},mutation(key,version))).data;
   },
-  async reviewAction(id: string, body: Schemas["Ask"]|Schemas["OrdinaryRejection"]|Schemas["DuplicateRejection"], key:string,version:number) {
+  async reviewAction(id: string, body: ReviewAction, key:string,version:number) {
     return (await api.post<Success<RequestReceipt>>(`${staffReview(id)}/actions`,body,mutation(key,version))).data;
   },
   windowOptions() { return get<Schemas["WindowOptions"]>("/manager/appeal-windows"); },
@@ -71,3 +71,7 @@ export const requestsApi = {
     return (await api.put<Success<Schemas["WindowResult"]>>(windowPath(faculty,term),body,{headers:headers(key)})).data;
   },
 };
+
+export type ReviewAction = Schemas["Ask"] | Schemas["OrdinaryRejection"] | Schemas["DuplicateRejection"] |
+  Schemas["ApproveActivity"] | Schemas["ApproveNonActivity"] | Schemas["ApproveRecognition"] |
+  Schemas["AlreadyReflectedActivity"] | Schemas["AlreadyReflectedNonActivity"];

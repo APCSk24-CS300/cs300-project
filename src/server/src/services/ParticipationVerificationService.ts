@@ -28,12 +28,22 @@ async function confirmationStorage(db: PoolClient) {
 	return storage.available;
 }
 
+async function numericConfirmationStorage(db: PoolClient) {
+	const { rows:[storage] } = await db.query<{ available:boolean }>(`
+		SELECT bool_and(coalesce(has_table_privilege(to_regclass(format('%I',name)),'INSERT'),false)) AS available
+		FROM unnest(ARRAY['TrainingScore','ActivityScoreAwardClaim','TrainingScoreRuleLink']) AS name`);
+	return storage.available;
+}
+
 export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ConfirmationPolicySource,
 	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource, unscoredOnly = false) {
 	let evidence = await savedParticipationEvidence(db, activityId);
-	const configured = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db,evidence.activity,
-		lockPolicy && !unscoredOnly) : null;
-	const base = unscoredOnly && configured?.mode === 'required_numeric_base' ? null : configured;
+	const configured = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db,evidence.activity) : null;
+	const base = configured?.mode === 'required_numeric_base'
+		? !unscoredOnly && await numericConfirmationStorage(db)
+			? lockPolicy ? await readApprovedActivityBaseConfiguration(db,evidence.activity,true) : configured
+			: null
+		: configured;
 	const ownerPolicy = typeof policySource === 'function' && await readActivityPolicy(db, evidence.activity, policySource, lockPolicy);
 	const storage = awardIntegration && await confirmationStorage(db);
 	if (lockPolicy && storage && (!unscoredOnly || base)) await lockParticipationCredits(db, activityId);
@@ -86,7 +96,7 @@ function unmetPrerequisite(blockers: Awaited<ReturnType<typeof readOfficialParti
 
 const staleReview = () => new Function7Error(412, 'PRECONDITION_FAILED', 'Review the current participation proposal');
 
-/** Construct only with authoritative owner dependencies. The normal app does not supply this writer. */
+/** Construct with the authoritative eligibility source for the target environment. */
 export class ParticipationVerificationService {
 	constructor(private readonly pool: Pool, readonly policySource: ConfirmationPolicySource,
 		readonly eligibilitySource?: ActivityEligibilitySource, readonly unscoredOnly = false) {}

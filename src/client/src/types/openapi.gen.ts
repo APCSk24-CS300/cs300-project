@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/activities/{activityId}/training-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication. */
+        post: operations["publishActivityTrainingPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/activities/{activityId}/participation-review": {
         parameters: {
             query?: never;
@@ -7093,6 +7110,61 @@ export interface operations {
             422: components["responses"]["Function7Error422"];
             428: components["responses"]["Function7Error428"];
             500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    publishActivityTrainingPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    semesterId: string;
+                    policyKey: string;
+                    interpretationRevision: string;
+                    /** @enum {string} */
+                    mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                    ruleKey?: string;
+                    policyVersionId?: string;
+                    criterionId?: string;
+                    publicationRef: string;
+                    reason: string;
+                } & ({
+                    /** @enum {string} */
+                    mode?: "required_numeric_base";
+                } | {
+                    /** @enum {string} */
+                    mode?: "participation_only" | "outcome_deferred";
+                });
+            };
+        };
+        responses: {
+            /** @description Activity policy publication recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            activityId: string;
+                            publicationRef: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            422: components["responses"]["Function7Error422"];
             503: components["responses"]["Function7Error503"];
         };
     };

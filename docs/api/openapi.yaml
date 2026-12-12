@@ -1744,6 +1744,78 @@ paths:
           $ref: "#/components/responses/Function7Error500"
         "503":
           $ref: "#/components/responses/Function7Error503"
+  /manager/activities/{activityId}/training-policy:
+    post:
+      operationId: publishActivityTrainingPolicy
+      description: Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication.
+      tags:
+        - Attendance & Result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [semesterId, policyKey, interpretationRevision, mode, publicationRef, reason]
+              properties:
+                semesterId: { type: string, pattern: '^[1-9][0-9]*$' }
+                policyKey: { type: string, maxLength: 200 }
+                interpretationRevision: { type: string, maxLength: 200 }
+                mode: { type: string, enum: [required_numeric_base, participation_only, outcome_deferred] }
+                ruleKey: { type: string, maxLength: 200 }
+                policyVersionId: { type: string, pattern: '^[1-9][0-9]*$' }
+                criterionId: { type: string, pattern: '^[1-9][0-9]*$' }
+                publicationRef: { type: string, maxLength: 200 }
+                reason: { type: string, maxLength: 200 }
+              oneOf:
+                - properties:
+                    mode: { type: string, enum: [required_numeric_base] }
+                  required: [ruleKey, policyVersionId, criterionId]
+                - properties:
+                    mode: { type: string, enum: [participation_only, outcome_deferred] }
+                  not:
+                    anyOf:
+                      - required: [ruleKey]
+                      - required: [policyVersionId]
+                      - required: [criterionId]
+      responses:
+        "200":
+          description: Activity policy publication recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [activityId, publicationRef]
+                    properties:
+                      activityId: { type: string }
+                      publicationRef: { type: string }
+        "400":
+          $ref: "#/components/responses/Function7Error400"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
+        "409":
+          $ref: "#/components/responses/Function7Error409"
+        "422":
+          $ref: "#/components/responses/Function7Error422"
+        "503":
+          $ref: "#/components/responses/Function7Error503"
   /manager/activities/{activityId}/participation-review:
     parameters:
       - name: activityId

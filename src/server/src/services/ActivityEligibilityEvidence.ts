@@ -10,16 +10,23 @@ export type ActivityEligibilitySource = (db: PoolClient, evidence: Readonly<Regi
 	requiredSessions?: Readonly<Record<string, readonly string[]>>;
 } | null>;
 
-/** Until R25 is verified upstream, require direct timing and session evidence for every case. */
-export const normalActivityEligibility: ActivityEligibilitySource = async (db, evidence) => {
-	if (evidence.sessions.some(session => session.mandatory === undefined)) return null;
+/** Until R25 is verified upstream, require recorded cancellation timing before Activity start. */
+export async function hasVerifiedCancellationCutoff(db: PoolClient, activityId: string) {
 	const { rows:[check] } = await db.query<{ valid:boolean }>(`
-		SELECT NOT EXISTS (
+		WITH cutoff AS (SELECT min(starts_at) AS starts FROM "ActivitySchedule" WHERE activity_id=$1)
+		SELECT NOT row_security_active('"Registration"'::regclass)
+			AND NOT row_security_active('"ActivitySchedule"'::regclass) AND isfinite(starts) AND NOT EXISTS (
 			SELECT FROM "Registration" r WHERE r.activity_id=$1 AND r.status='cancelled'
 			AND (r.decided_at IS NULL OR NOT isfinite(r.decided_at) OR
-				r.decided_at >= (SELECT min(starts_at) FROM "ActivitySchedule" WHERE activity_id=$1))
-		) AS valid`,[evidence.activity.activityId]);
-	return check.valid ? { revision:'configured-sessions-and-recorded-cancellations-v1',cancellationCutoffVerified:true } : null;
+				r.decided_at >= cutoff.starts)
+		) AS valid FROM cutoff`,[activityId]);
+	return check.valid === true;
+}
+
+export const normalActivityEligibility: ActivityEligibilitySource = async (db, evidence) => {
+	if (evidence.sessions.some(session => session.mandatory === undefined) ||
+		!await hasVerifiedCancellationCutoff(db,evidence.activity.activityId)) return null;
+	return { revision:'configured-sessions-and-recorded-cancellations-v1',cancellationCutoffVerified:true };
 };
 
 export async function readActivityEligibility(db: PoolClient, evidence: ProposalEvidence, source: ActivityEligibilitySource) {

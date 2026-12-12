@@ -4,6 +4,8 @@ import { hasConsistentAdjustments } from '../repositories/ParticipationRepositor
 import { readParticipationListVersion, type VersionSnapshot } from '../repositories/ParticipationListVersionRepository.ts';
 import { readActivityTrainingEvidence, type EvidenceReviewRow, type EvidenceScope } from '../repositories/TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { hasVerifiedCancellationCutoff } from './ActivityEligibilityEvidence.ts';
 import { attendanceAccess, Function7Error, missing } from './Function7Access.ts';
 import { activityPolicyEntitlementRef, isActivityBaseReplacement } from './TrainingPolicyOccurrence.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
@@ -41,6 +43,10 @@ export async function readActivityAwardScope(db: PoolClient, actor: string, acti
 	if (!official) throw new Function7Error(409,'INVALID_STATE','Confirm the official participation list first');
 	if (official.scoringSemesterId !== config.semesterId) {
 		throw new Function7Error(409,'EVIDENCE_CONFLICT','The official participation semester differs from the approved binding');
+	}
+	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
+		!await hasVerifiedCancellationCutoff(db,activityId)) {
+		throw new Function7Error(409,'ATTENDANCE_EVIDENCE_UNAVAILABLE','The registration cancellation cutoff cannot be verified');
 	}
 	return { scope:{ kind:'activity',activityId,semesterId:config.semesterId } satisfies ActivityScope, config, official };
 }

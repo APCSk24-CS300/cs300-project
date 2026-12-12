@@ -5,10 +5,16 @@ import { readManagedRequest, currentRequestAssignment } from '../repositories/Re
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { readTrainingEvidenceForStudents } from '../repositories/TrainingEvidenceRepository.ts';
 import { readOwnedScoreProof } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
+import { hasCompleteScoringInventory, hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { ActivityAppealApproval } from './ActivityAppealApproval.ts';
+import { hasVerifiedCancellationCutoff } from './ActivityEligibilityEvidence.ts';
 import { AppealFilingService, readActivityAppealResult, type AppealAuthority } from './AppealFilingService.ts';
 import { FacultyAppealWindowService } from './FacultyAppealWindowService.ts';
 import type { FacultyAuthority } from './FacultyAuthority.ts';
 import { RecognitionFilingService, recognitionReferencesFromCurrentPolicy } from './RecognitionFilingService.ts';
+import { RecognitionApproval, type RecognitionApprovalAuthority } from './RecognitionApproval.ts';
+import { NonActivityAppealApproval, nonActivityResultRef } from './NonActivityAppealApproval.ts';
+import { reviewedEvidencePublication } from './TrainingAssessmentPublisher.ts';
 import { RequestAssignmentService } from './RequestAssignmentService.ts';
 import { RequestEvidenceService } from './RequestEvidenceService.ts';
 import { createRequestNoticeAccess } from './RequestNotificationAccess.ts';
@@ -17,9 +23,32 @@ import { RequestWorkflowService } from './RequestWorkflowService.ts';
 import { RequestEditContext, StudentRequestMutationService } from './StudentRequestMutationService.ts';
 import { StudentRequestReadService } from './StudentRequestReadService.ts';
 
+async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
+	input: { actor:string; studentId:string; semesterId:string; subjectRef:string }) {
+	const { actor,studentId,semesterId,subjectRef } = input;
+	const fact = await faculty.semesterFaculty(db,studentId,semesterId);
+	if (fact.kind !== 'verified' || (await faculty.facultyGrant(db,actor,fact.facultyId,'score.submit')).kind !== 'allowed') return null;
+	const policy = await readHistoricalTrainingPolicy(db,semesterId);
+	if (policy.kind !== 'resolved' || !await hasCompleteScoringInventory(db,[studentId],
+		['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview','TrainingPolicyEvidence'])) return null;
+	const assessment = subjectRef.startsWith('assessment:') ? subjectRef.slice('assessment:'.length) : undefined;
+	const record = subjectRef.startsWith('occurrence:') ? (await readTrainingEvidenceForStudents(db,semesterId,[studentId]))
+		.find(row => row.occurrenceRef && row.recordId === subjectRef.slice('occurrence:'.length)) : undefined;
+	const group = record?.group ?? assessment;
+	if (!group || (!record && !policy.policy.assessments.has(group))) return null;
+	const ruleKeys = [...policy.policy.rules.values()].filter(rule => rule.group === group &&
+		rule.scope === (record ? 'occurrence' : 'semester') && !rule.override).map(rule => rule.key);
+	return { facultyId:fact.facultyId,group,occurrenceRef:record?.occurrenceRef ?? undefined,ruleKeys,
+		revision:JSON.stringify([fact.revision,subjectRef,record?.revision ?? null]),
+		...(group === 'orientation' && { statusValues:{ completed:'completed',mandatory_not_completed:'mandatory_not_completed' } as const }),
+	};
+}
+
 async function subjects(db: PoolClient, actor: string, semester: string): ReturnType<AppealAuthority['subjects']> {
 	const policy = await readHistoricalTrainingPolicy(db,semester);
 	if (policy.kind !== 'resolved') return null;
+	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
+		!await hasCompleteScoringInventory(db,[actor],['TrainingEvidenceState','TrainingEvidenceEvent'])) return null;
 	const proof = await readOwnedScoreProof(db,actor);
 	if (!proof) return null;
 	const { rows:[visible] } = await db.query<{ count: string }>(`
@@ -36,8 +65,8 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 			subject:{ subjectRef:`assessment:${group}`, label:rule?.applicability ?? group,
 				kind:group === 'orientation' ? 'status' : 'semester_assessment' },
 			record:!known ? { state:'missing' } : known.status === 'unknown' ? { state:'unavailable' } :
-				known.status === 'revoked' ? { state:'revoked',ref:known.recordId,revision:String(known.revision) } :
-				{ state:'recorded',ref:known.recordId,revision:String(known.revision),
+				known.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(known.recordId),revision:String(known.revision) } :
+				{ state:'recorded',ref:nonActivityResultRef(known.recordId),revision:String(known.revision),
 					...(known.points !== null && { effectivePoints:String(known.points) }) },
 		});
 	}
@@ -46,15 +75,16 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 		const rule = policy.policy.rules.get(record.ruleKey ?? '');
 		const label = rule?.applicability ?? record.group;
 		result.push({ subject:{ subjectRef:`occurrence:${record.recordId}`, label, kind:'occurrence' },
-			record:record.status === 'revoked' ? { state:'revoked',ref:record.recordId,revision:String(record.revision) } :
-				{ state:'recorded',ref:record.recordId,revision:String(record.revision),
+			record:record.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(record.recordId),revision:String(record.revision) } :
+				{ state:'recorded',ref:nonActivityResultRef(record.recordId),revision:String(record.revision),
 					...(record.points !== null && { effectivePoints:String(record.points) }) } });
 	}
 	return result;
 }
 
-/** Compose only with the dedicated non-owner workflow role. Scored decisions remain gated. */
-export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthority, signingKey: string) {
+/** Compose with the dedicated non-owner workflow role and live subject authority. */
+export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthority, signingKey: string,
+	verifiedRecognition?: RecognitionApprovalAuthority) {
 	const windows = new FacultyAppealWindowService(runtime,faculty.windows);
 	const assignment = new RequestAssignmentService(pool,faculty.routing,{ pollSeconds:30,maxBackoffSeconds:300 });
 	const routeInitial = assignment.routeInitial.bind(assignment);
@@ -76,8 +106,25 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 	const ownerReads = new StudentRequestReadService(pool,evidence,{
 		edit,reviewScope:faculty.reviewScope,subjectOption:(db,actor,term,ref) => appeals.subjectOption(db,actor,term,ref),
 	});
-	const review = new RequestReviewService(pool,faculty.reviewScope,ownerReads);
+	const scoringAvailable = (db: PoolClient) => hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)');
+	const activityAppealApproval = new ActivityAppealApproval(async (db,actor,scope) => {
+		if (scope.kind !== 'activity' || !await scoringAvailable(db)) return 'unavailable';
+		const grant = await faculty.scoreActivityAppeal(db,actor,scope);
+		return grant === 'allowed' && !await hasVerifiedCancellationCutoff(db,scope.id) ? 'unavailable' : grant;
+	},signingKey);
+	const nonActivityAppealApproval = new NonActivityAppealApproval(pool,{
+		faculty:faculty.scoreEvidence,
+		subject:async (db,input) => await scoringAvailable(db) ? nonActivitySubject(faculty,db,input) : null,
+		...reviewedEvidencePublication(),
+	},signingKey);
+	const recognitionApproval = verifiedRecognition && new RecognitionApproval(async (db,input) =>
+		input.assignment.scope.kind === 'faculty' && await scoringAvailable(db) &&
+		(await faculty.facultyGrant(db,input.assignment.managerId,input.assignment.scope.id,'score.submit')).kind === 'allowed'
+			? verifiedRecognition(db,input) : null,signingKey);
+	const review = new RequestReviewService(pool,faculty.reviewScope,ownerReads,
+		activityAppealApproval,nonActivityAppealApproval,recognitionApproval);
 	const workflow = new RequestWorkflowService(pool,{
+		activityAppealApproval,nonActivityAppealApproval,recognitionApproval,
 		routeInitial, authorizeFiling:async () => requestUnavailable(),
 		authorizeEdit:(db,head,input,token) => edit.authorize(db,head,input,token),
 		reviewScope:faculty.reviewScope, prepareReview:(db,head,assigned) => review.detail(db,head,assigned),

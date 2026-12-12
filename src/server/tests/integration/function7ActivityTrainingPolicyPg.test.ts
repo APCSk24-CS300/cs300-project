@@ -147,9 +147,9 @@ for (const mode of ['required_numeric_base','participation_only','outcome_deferr
 			await pool.query(`UPDATE "ActivityScore" SET base_points=5 WHERE activity_id='F7-ACT'`);
 		}
 		const publications = await Promise.allSettled([publisher.publish(input),publisher.publish(input)]);
-		assert.equal(publications.filter(item => item.status === 'fulfilled').length,1);
-		const rejected = publications.find(item => item.status === 'rejected');
-		assert.equal(rejected?.reason.code,'INVALID_STATE');
+		assert.equal(publications.filter(item => item.status === 'fulfilled').length,2);
+		assert.deepEqual(publications[0],publications[1]);
+		await assert.rejects(publisher.publish({ ...input,publicationRef:'other-publication' }),{ code:'INVALID_STATE' });
 		const published = publications.find(item => item.status === 'fulfilled');
 		assert.equal(published?.value.approved_by_user_id,actor);
 		assert.equal(published?.value.approval_ref,'organizer-selection:fixture-publication');

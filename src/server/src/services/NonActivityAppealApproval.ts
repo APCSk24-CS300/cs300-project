@@ -128,7 +128,7 @@ export class NonActivityAppealApproval {
 
 		const current = await readTrainingEvidenceIdentity(db,scope,identity,heldKey !== undefined);
 		const ref = current && nonActivityResultRef(current.recordId);
-		if (filed.disputedRef && filed.disputedRef !== ref) return unavailable();
+		if (filed.disputedRef && filed.disputedRef !== ref && filed.disputedRef !== current?.recordId) return unavailable();
 		let proof: Proof | undefined;
 		let record: EffectiveRecord = { state:'missing' };
 		if (current) {

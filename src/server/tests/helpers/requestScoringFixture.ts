@@ -21,7 +21,7 @@ const activity = 'F7-ACT';
 const baseRule = '1.3.2.participation';
 const research = '1.3.1.participation';
 const survey = '2.4.survey';
-const scope = { kind:'faculty',facultyId:'F7',semesterId:'1' } as const;
+const scope = { kind:'faculty',facultyId:'HIST',semesterId:'1' } as const;
 
 export async function requestScoringFixture(pool: Pool, port?: number) {
 	await seedConfirmationFixture(pool);
@@ -29,6 +29,7 @@ export async function requestScoringFixture(pool: Pool, port?: number) {
 	await applyActivityAppealCompatibility(pool);
 	await applyRecognitionEntitlementMigration(pool);
 	await pool.query(`UPDATE "ActivityScore" SET base_points=5 WHERE activity_id='F7-ACT';
+		INSERT INTO "Faculty" (faculty_id,code,name) VALUES ('HIST','HIST','Historical fixture faculty');
 		INSERT INTO "Permission"(permission_id,code,description) VALUES (9903,'score.read_own','Read own score') ON CONFLICT (code) DO NOTHING;
 		INSERT INTO "RoleAllowedPermission"(role_id,permission_code) VALUES (42,'score.read_own'),(41,'score.submit') ON CONFLICT DO NOTHING;
 		INSERT INTO "UserPermission"(user_id,permission_id)
@@ -68,7 +69,8 @@ export async function requestScoringFixture(pool: Pool, port?: number) {
 	});
 
 	const faculty = controlledTrainingEvidenceFaculty(({ actor,facultyId }) => ({
-		assigned:actor === manager && facultyId === 'F7',currentSemesterId:'2',historicalFaculty:new Map([[student,'F7']]),revision:'historical fixture',
+		assigned:actor === manager && facultyId === scope.facultyId,currentSemesterId:'2',
+		historicalFaculty:new Map([[student,scope.facultyId]]),revision:'historical fixture',
 	}));
 	const insertRuleEvidence: NonNullable<EvidenceDependencies['insertRuleEvidence']> = async (db,input) => {
 		const { rows:[row] } = await db.query<{ id:string }>(`INSERT INTO "TrainingPolicyEvidence"
@@ -100,7 +102,7 @@ export async function requestScoringFixture(pool: Pool, port?: number) {
 		} : null,
 		nonActivityApproval:{ faculty,insertRuleEvidence,subject:async (_db,input) =>
 			input.actor === manager && input.studentId === student && input.subjectRef === 'verified-survey'
-				? { facultyId:'F7',group:survey,revision:'fixture survey',ruleKeys:[survey] } : null },
+				? { facultyId:scope.facultyId,group:survey,revision:'fixture survey',ruleKeys:[survey] } : null },
 	});
 	http.setOfficial('function7');
 	http.setReferences({ ...defaultReferences,rules:[{ rule:{ policyKey,ruleKey:research },label:'Verified research' }] });

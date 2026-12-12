@@ -81,6 +81,16 @@ describe("AssistantChat", () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
+  it("does not submit an empty or whitespace-only message", async () => {
+    const ask = vi.fn<AssistantService["ask"]>();
+    renderWithProviders(<AssistantChat service={{ ask }} />);
+    expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel })).toBeDisabled();
+    await userEvent.type(input(), "   ");
+    expect(screen.getByRole("button", { name: ASSISTANT_CONTENT.sendLabel })).toBeDisabled();
+    await userEvent.keyboard("{Enter}");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
   it("labels a refused question", async () => {
     renderWithProviders(<AssistantChat service={{ ask: async () => reply("Sorry, I can't help with that.", true) }} />);
     await userEvent.click(screen.getByRole("button", { name: ASSISTANT_CONTENT.suggestions[0] }));

@@ -1,5 +1,5 @@
 -- Mirror db/migrations/026_ai_activity_training_section.sql for hosted databases.
--- recommend_activities matches activities to the student's interests (category_id) and to the score
+-- search_activities ranks a student's open results by their interests (category_id) and by the score
 -- categories they are missing points in (training_section_key). Append the columns to preserve the
 -- existing view columns, owner, and least-privilege AI grants.
 CREATE OR REPLACE VIEW public.ai_activity_public_v WITH (security_invoker = false) AS

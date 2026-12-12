@@ -1,4 +1,4 @@
--- Migration 026: the assistant's activity recommendations (specs/003-ai-assistant-safety, recommend_activities).
+-- Migration 026: ranking of a student's activity search by missing points and interests (specs/003-ai-assistant-safety).
 -- Appends two columns to ai_activity_public_v, after the existing ones so CREATE OR REPLACE keeps the view's
 -- columns, owner and grants:
 --   category_id           matched against ai_my_interest_v (the student's "UserInterest" categories)

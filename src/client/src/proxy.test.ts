@@ -37,8 +37,12 @@ describe("proxy (route guard)", () => {
     expect(location(proxy(request(path, { role })))).toBe("http://localhost:3000/forbidden");
   });
 
-  it("allows the own area and marks it no-store (UC-02 A4)", () => {
-    const res = proxy(request("/student/dashboard", { role: "student" }));
+  it.each([
+    ["student", "/student/dashboard"],
+    ["manager", "/manager/dashboard"],
+    ["administrator", "/admin/dashboard"],
+  ] as const)("allows %s to open own dashboard %s and marks it no-store (UC-02 A4, UC-32 SC-001)", (role, path) => {
+    const res = proxy(request(path, { role }));
     expect(location(res)).toBeNull();
     expect(res.headers.get("cache-control")).toContain("no-store");
   });

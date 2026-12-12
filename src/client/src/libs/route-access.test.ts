@@ -123,4 +123,18 @@ describe("resolveRouteAccess", () => {
       expect(resolveRouteAccess("/profileX", null, NOW)).toEqual({ type: "allow", noStore: false });
     });
   });
+
+  describe("Activity Discovery routes (specs/007-activity-discovery)", () => {
+    it("allows anonymous visitors onto public /activities/:id detail while isolating /student/activities and /manager/activity-discovery", () => {
+      expect(resolveRouteAccess("/activities/ACT001", null, NOW)).toEqual({ type: "allow", noStore: false });
+      expect(resolveRouteAccess("/student/activities", null, NOW)).toEqual({
+        type: "redirect",
+        to: "/login?redirectTo=%2Fstudent%2Factivities",
+      });
+      expect(resolveRouteAccess("/student/activities", hint("student"), NOW)).toEqual({ type: "allow", noStore: true });
+      expect(resolveRouteAccess("/student/activities", hint("manager"), NOW)).toEqual({ type: "redirect", to: "/forbidden" });
+      expect(resolveRouteAccess("/manager/activity-discovery", hint("manager"), NOW)).toEqual({ type: "allow", noStore: true });
+      expect(resolveRouteAccess("/manager/activity-discovery", hint("student"), NOW)).toEqual({ type: "redirect", to: "/forbidden" });
+    });
+  });
 });

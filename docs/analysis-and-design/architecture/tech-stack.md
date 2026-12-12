@@ -125,6 +125,7 @@ Each table lists the variables the code actually reads.
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Main database pool. The host is fixed to `db` and the port to `5432` in the code. |
 | `AI_DB_USER`, `AI_DB_PASSWORD` | AI database pool (`ai_gateway` by default). |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BACKUP_MODEL` | Gemini API key and answer model. |
+| `GEMINI_BACKUP_API_KEY_0`, `_1`, `_2`, ... | Optional backup Gemini keys, tried in number order after `GEMINI_API_KEY` when a key returns HTTP 429. A limited key waits 1 minute, doubling up to 1 hour while it keeps returning 429. |
 | `AI_HISTORY_SECRET`, `GEMINI_CLASSIFIER_MODEL`, `GEMINI_EMBEDDING_MODEL` | Read into the configuration. No code uses them yet. |
 
 `src/server/.env.example` lists all of these except the three `POSTGRES_*` variables, and also lists `DATABASE_URL`, which the code does not read.

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { readBackupKeys } from '../clients/apiKeyPool.ts';
 
 /** A positive whole number from an environment value, or the fallback when it is missing or invalid. */
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -30,7 +31,7 @@ const config: any = {
 	thirdparty: {},
 	gemini: {
 		apiKey: process.env.GEMINI_API_KEY,
-		backupApiKey: process.env.GEMINI_BACKUP_API_KEY || undefined,   // used when the main key is rate limited
+		backupApiKeys: readBackupKeys(process.env),   // GEMINI_BACKUP_API_KEY_0, _1, ...: tried in order when the keys before them are rate limited
 		model: process.env.GEMINI_MODEL || process.env.GEMINI_BACKUP_MODEL,
 		timeoutMs: 20000
 	},

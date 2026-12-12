@@ -15,8 +15,8 @@ export function EventCard({ event, onOpen }: { event: CalendarEvent; onOpen: (ev
   const label = useEventLabel()(event);
   const cta = eventCta(event);
   return (
-    <li className="flex items-center gap-3 rounded-card border border-divider bg-surface p-3 shadow-xs">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <li className="flex items-center gap-3.5 rounded-card border border-divider bg-surface p-4 shadow-xs">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <button
           type="button"
           aria-label={label}
@@ -25,7 +25,7 @@ export function EventCard({ event, onOpen }: { event: CalendarEvent; onOpen: (ev
         >
           {event.title}
         </button>
-        <p className="text-sm text-text-muted">
+        <p className="text-sm leading-relaxed text-text-muted">
           <span className="tabular-nums">{event.allDay ? t("event.allDay") : `${hhmm(event.start)}–${hhmm(event.end)}`}</span>
           {event.sessionCount && event.sessionCount > 1 ? ` · ${t("event.session", { index: event.sessionIndex ?? 1, count: event.sessionCount })}` : ""}
           {event.location ? ` · ${event.location}` : ""}

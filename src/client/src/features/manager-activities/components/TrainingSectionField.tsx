@@ -1,5 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useWatch, type Control, type UseFormSetValue } from "react-hook-form";
 import { NavItemIcon } from "@/components/icons/NavIcons";
@@ -31,10 +34,10 @@ type SuggestState =
   | { kind: "error"; text: string }
   | { kind: "busy"; until: number };
 
-const CONFIDENCE: Record<TrainingSectionSuggestion["confidence"], { tone: "success" | "info" | "warning"; label: string }> = {
-  high: { tone: "success", label: "Strong match" },
-  medium: { tone: "info", label: "Possible match" },
-  low: { tone: "warning", label: "Weak match" },
+const CONFIDENCE: Record<TrainingSectionSuggestion["confidence"], { tone: "success" | "info" | "warning"; label: "high" | "medium" | "low" }> = {
+  high: { tone: "success", label: "high" },
+  medium: { tone: "info", label: "medium" },
+  low: { tone: "warning", label: "low" },
 };
 
 type Props = {
@@ -57,8 +60,8 @@ function retryAfterOf(error: unknown): number {
 
 function suggestErrorText(error: unknown): string {
   if (!isApiError(error)) return toUserMessage(error, "load");
-  if (error.status === 503) return "AI suggestions are not available right now. Choose a section from the list.";
-  if (error.status === 403) return "Your account is not allowed to use AI suggestions. Choose a section from the list.";
+  if (error.status === 503) return msg("managerActivities.trainingSection.unavailable");
+  if (error.status === 403) return msg("managerActivities.trainingSection.forbidden");
   if (error.status === 400) return error.details[0]?.message ?? error.message;
   return error.message || toUserMessage(error, "load");
 }
@@ -72,6 +75,8 @@ const ITEM = "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-
  * with the AI reason, or a fixed reason when it was picked from the list. The list works without the AI, which may be off or busy.
  */
 export function TrainingSectionField({ control, setValue, readOnly, saved, sectionError, reasonError, className }: Props) {
+  const t = useTranslations("managerActivities.trainingSection");
+  const tm = useMessage();
   const [list, setList] = useState<ListState>({ kind: "idle" });
   const [suggest, setSuggest] = useState<SuggestState>({ kind: "idle" });
   const [now, setNow] = useState(() => Date.now());
@@ -140,7 +145,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   const items = list.kind === "ready" ? list.list.items : [];
   const chosen = items.find((s) => s.sectionKey === sectionKey);
   const triggerLabel = !sectionKey
-    ? "Choose a section"
+    ? t("choose")
     : chosen ? `${chosen.sectionKey} · ${chosen.title}`
       : saved?.sectionKey === sectionKey && saved.title ? `${saved.sectionKey} · ${saved.title}` : sectionKey;
 
@@ -197,12 +202,12 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   }
 
   const tooShort = description.length < MIN_SUGGEST_CHARS;
-  const hint = chosen?.summary ?? "Saved as proposed; Student Affairs confirms it.";
+  const hint = chosen?.summary ?? t("hint");
   const showAiButton = suggest.kind !== "done";
 
   return (
     <div ref={root} className={cn("relative", className)} onKeyDown={onKeyDown}>
-      <FormField label="Training policy section" size="comfortable" hint={hint} error={sectionError ?? reasonError}>
+      <FormField label={t("label")} size="comfortable" hint={hint} error={sectionError ?? reasonError}>
         <button
           ref={trigger}
           type="button"
@@ -228,7 +233,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
           ref={panel}
           id={panelId}
           role="dialog"
-          aria-label="Choose a training policy section"
+          aria-label={t("dialog")}
           className="absolute left-0 right-0 top-[5.25rem] z-30 max-h-[26rem] overflow-y-auto rounded-2xl border border-border-subtle bg-surface p-1.5 shadow-card animate-pop-in"
         >
           {/* above the line: the AI line, then the three suggestions once asked */}
@@ -242,12 +247,12 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
               >
                 <NavItemIcon id="assistant" className="size-4 shrink-0" />
                 <span className="flex-1">
-                  {suggest.kind === "loading" ? "Finding sections…" : suggest.kind === "busy" ? `Suggestion by AI (try again in ${secondsLeft}s)` : "Suggestion by AI"}
+                  {suggest.kind === "loading" ? t("finding") : suggest.kind === "busy" ? t("busyButton", { seconds: secondsLeft }) : t("suggest")}
                 </span>
               </button>
-              {tooShort ? <p className="px-3 pb-1 text-xs text-text-muted">Type at least {MIN_SUGGEST_CHARS} characters of description first.</p> : null}
-              {suggest.kind === "busy" ? <p role="status" className="px-3 pb-1 text-xs text-warning">The AI is busy. Try again in {secondsLeft} seconds, or choose from the list.</p> : null}
-              {suggest.kind === "error" ? <p role="alert" className="px-3 pb-1 text-xs text-danger">{suggest.text}</p> : null}
+              {tooShort ? <p className="px-3 pb-1 text-xs text-text-muted">{t("tooShort", { count: MIN_SUGGEST_CHARS })}</p> : null}
+              {suggest.kind === "busy" ? <p role="status" className="px-3 pb-1 text-xs text-warning">{t("busy", { seconds: secondsLeft })}</p> : null}
+              {suggest.kind === "error" ? <p role="alert" className="px-3 pb-1 text-xs text-danger">{tm(suggest.text)}</p> : null}
             </>
           ) : (
             <Suggestions result={suggest.result} chosenKey={sectionKey} onChoose={(s) => choose(s.sectionKey, s.policyKey, s.reason)} />
@@ -256,19 +261,19 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
           <hr className="my-1.5 border-divider" />
 
           {/* below the line: every section of the policy */}
-          <div role="group" aria-label="All sections">
-            {list.kind === "loading" || list.kind === "idle" ? <p className="px-3 py-2 text-sm text-text-muted">Loading the sections…</p> : null}
+          <div role="group" aria-label={t("all")}>
+            {list.kind === "loading" || list.kind === "idle" ? <p className="px-3 py-2 text-sm text-text-muted">{t("loading")}</p> : null}
             {list.kind === "error" ? (
               <p className="px-3 py-2 text-sm text-danger">
-                {list.text}{" "}
-                <button type="button" className="font-semibold underline" onClick={retryList}>Try again</button>
+                {tm(list.text)}{" "}
+                <button type="button" className="font-semibold underline" onClick={retryList}>{t("retry")}</button>
               </p>
             ) : null}
             {list.kind === "ready" ? (
               <>
                 <button type="button" className={cn(ITEM, "text-text-muted")} aria-pressed={!sectionKey} onClick={() => chooseFromList("")}>
                   <span aria-hidden="true" className="w-3">{!sectionKey ? "✓" : ""}</span>
-                  <span className="flex-1">No section</span>
+                  <span className="flex-1">{t("none")}</span>
                 </button>
                 {items.map((s) => (
                   <button key={s.sectionKey} type="button" className={ITEM} aria-pressed={s.sectionKey === sectionKey} onClick={() => chooseFromList(s.sectionKey)}>
@@ -288,19 +293,20 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
 }
 
 function Suggestions({ result, chosenKey, onChoose }: { result: TrainingSectionSuggestionResult; chosenKey: string; onChoose: (s: TrainingSectionSuggestion) => void }) {
+  const t = useTranslations("managerActivities.trainingSection");
   if (result.status === "index_not_ready") {
-    return <p className="px-3 py-2 text-sm text-text-muted">The policy is still being prepared for suggestions. Choose a section from the list.</p>;
+    return <p className="px-3 py-2 text-sm text-text-muted">{t("indexNotReady")}</p>;
   }
   if (result.suggestions.length === 0) {
-    return <p className="px-3 py-2 text-sm text-text-muted">No section matches this description. Choose one from the list.</p>;
+    return <p className="px-3 py-2 text-sm text-text-muted">{t("noMatch")}</p>;
   }
   return (
-    <div role="group" aria-label="Suggested sections">
+    <div role="group" aria-label={t("suggested")}>
       <p className="flex items-center gap-1.5 px-3 pt-1 text-xs font-semibold uppercase tracking-wide text-primary">
         <NavItemIcon id="assistant" className="size-3.5 shrink-0" />
-        Suggested by AI
+        {t("byAi")}
       </p>
-      {result.status === "no_match" ? <p className="px-3 pt-1 text-xs text-warning">No section matches well. These are the closest; check them against the policy.</p> : null}
+      {result.status === "no_match" ? <p className="px-3 pt-1 text-xs text-warning">{t("closest")}</p> : null}
       {result.suggestions.map((s) => {
         const tone = CONFIDENCE[s.confidence];
         return (
@@ -310,7 +316,7 @@ function Suggestions({ result, chosenKey, onChoose }: { result: TrainingSectionS
               <span>
                 <span className="font-semibold text-heading">{s.sectionKey}</span> · {s.title}
               </span>
-              <Badge tone={tone.tone} withDot>{tone.label}</Badge>
+              <Badge tone={tone.tone} withDot>{t(tone.label)}</Badge>
               <span className="line-clamp-2 text-xs text-text-muted">{s.reason}</span>
             </span>
           </button>

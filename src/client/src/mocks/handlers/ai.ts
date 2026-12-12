@@ -48,13 +48,21 @@ const FALLBACK_REPLY =
 const REGISTER_QUESTION = /register|registration|sign up|đăng ký/i;
 /** "Register me …", "sign me up …": the assistant proposes registrations for the student to confirm. */
 const REGISTER_REQUEST = /\b(register me|sign me up|enrol me|enroll me)\b|đăng ký (giúp|cho) (mình|em|tôi)/i;
+const RECOMMEND_QUESTION = /\b(recommend|suggest)\w*\b|gợi ý|nên tham gia/i;
 const MAX_PROPOSED = 2;
 const MAX_LISTED = 3;
 
 /**
- * Like the BE's search_activities answer: open activities with seats from the mock registration store,
+ * Like the BE's search_activities answer for a student: open activities with seats from the mock registration store,
  * named in the reply and returned as `activities` for the checklist (contract ai-chat-api.md, times in ISO UTC).
+ * The BE ranks them by missing points and interests; the mock has no scores, so the reasons are fixed examples.
  */
+const MOCK_REASONS = [
+  { kind: "missing_points", section: 2, text: "Based on your missing points in Section 2" },
+  { kind: "missing_points", section: 4, text: "Based on your missing points in Section 4" },
+  { kind: "preference", text: "Based on your preference" },
+] as const;
+
 function openActivitiesAnswer() {
   const open = openActivities(MAX_LISTED);
   if (open.length === 0) {
@@ -65,7 +73,7 @@ function openActivitiesAnswer() {
   return {
     reply: `Here are the activities you can still register for:\n\n${lines.join("\n")}\n\nTick the ones you want below, then register.`,
     blocked: false,
-    activities: open.map(toCard),
+    activities: open.map((x, i) => ({ ...toCard(x), recommendation: MOCK_REASONS[i] ?? { kind: "suggestion", text: "Suggested to try something new" } })),
   };
 }
 
@@ -130,7 +138,7 @@ function answerFor(message: string, actionResult?: ActionResultBody): { reply: s
   if (actionResult) return actionResultAnswer(actionResult);
   if (OFF_TOPIC.test(message)) return { reply: AI_REFUSAL, blocked: true };
   if (REGISTER_REQUEST.test(message)) return proposalAnswer();
-  if (REGISTER_QUESTION.test(message)) return openActivitiesAnswer();
+  if (REGISTER_QUESTION.test(message) || RECOMMEND_QUESTION.test(message)) return openActivitiesAnswer();
   const match = ANSWERS.find((a) => a.pattern.test(message));
   return { reply: match?.reply ?? FALLBACK_REPLY, blocked: false };
 }

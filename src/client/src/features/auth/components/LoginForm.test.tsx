@@ -70,7 +70,12 @@ describe("LoginForm (UC-01 basic flow)", () => {
     await user.type(screen.getByLabelText(/^password/i), "demo2026");
     const button = screen.getByRole("button", { name: /log in/i });
     await user.dblClick(button);
-    expect(await screen.findByRole("button", { name: /logging in/i })).toBeDisabled();
+    const pendingButton = await screen.findByRole("button", {
+      name: /logging in/i,
+    });
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton).toHaveAttribute("aria-busy", "true");
+    expect(pendingButton.querySelector(".animate-spin")).toBeNull();
     await screen.findByRole("alert");
     expect(calls).toBe(1);
   });

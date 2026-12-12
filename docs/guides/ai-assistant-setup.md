@@ -46,6 +46,10 @@ POSTGRES_PASSWORD=<same as db\.env>
 POSTGRES_DB=myHCMUS
 
 GEMINI_API_KEY=<your key from step 1>
+# Optional: more keys from other Google accounts, tried in order when a key hits its limit (HTTP 429)
+GEMINI_BACKUP_API_KEY_0=
+GEMINI_BACKUP_API_KEY_1=
+GEMINI_BACKUP_API_KEY_2=
 GEMINI_MODEL=gemini-2.5-flash
 GEMINI_BACKUP_MODEL=gemini-2.5-flash
 

@@ -4,7 +4,10 @@ import type { DiscoveryEnvelope,DiscoveryCatalog,DiscoveryFilters,DiscoveryPage 
 export const DISCOVERY_PAGE_SIZE=12;
 export async function listActivities(filters:DiscoveryFilters,signal?:AbortSignal,page=1):Promise<DiscoveryPage> {
  const query=new URLSearchParams();
- for(const [key,value] of Object.entries(filters)) if(value) query.set(key,value);
+ for(const [key,value] of Object.entries(filters)) {
+  if(Array.isArray(value)) { if(value.length>0) query.set(key,value.join(',')); }
+  else if(value) query.set(key,value);
+ }
  query.set('page',String(page));query.set('limit',String(DISCOVERY_PAGE_SIZE));
  const data=unwrapServiceResponse(await api.get<DiscoveryEnvelope<DiscoveryCatalog>>(`/activities?${query}`,{signal}));
  return {items:data.items,hasMore:Boolean(data.pagination?.hasMore)};

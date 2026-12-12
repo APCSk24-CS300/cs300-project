@@ -53,6 +53,15 @@ test('the backup key answers when the main key is limited', async () => {
 	assert.equal((await client.embedQuery('x')).vectors.length, 1);
 });
 
+test('with several backup keys, each 429 moves on to the next key, and limited keys are skipped next time', async () => {
+	const limited = new Set(['main', 'b0', 'b1']);
+	const r = recorder((key, c) => limited.has(key) ? new ApiError({ message: 'quota', status: 429 }) : { embeddings: c.map(() => ({ values: vec(1) })) });
+	const client = new GeminiEmbeddingClient({ apiKey: 'main', backupApiKeys: ['b0', 'b1', 'b2'], model: 'm', embedFn: r.fn });
+	assert.equal((await client.embedQuery('x')).vectors.length, 1);
+	assert.equal((await client.embedQuery('y')).vectors.length, 1);
+	assert.deepEqual(r.calls.map(c => c.key), ['main', 'b0', 'b1', 'b2', 'b2']);
+});
+
 test('errors carry no provider text: 500 unavailable, 400 config, wrong size bad_response, no key not_configured', async () => {
 	const secret = 'API key AIza-secret not valid';
 	const mk = (status: number) => new GeminiEmbeddingClient({ apiKey: 'k', model: 'm', embedFn: recorder(() => new ApiError({ message: secret, status })).fn });

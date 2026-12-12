@@ -388,6 +388,8 @@ This document specifies **all 32 use cases** in the use case model document, ord
 
 #### UC-25 - Submit activity recognition request
 
+**R26 — Activity Category Independence.** ActivityCategory supports classification, filtering, searching and reporting. UC-25 reuses the Internal Activity category catalogue. The authorized reviewing Manager selects the applicable scoring rule using submitted evidence and the published semester policy. The policy evaluator validates the rule, entitlement and points independently of the Activity category. For Internal Activities, the organizer selects the applicable rule.
+
 | **Use case: Submit activity recognition request** |
 | :--- |
 | **Use-case name and ID:**<br>Submit activity recognition request - UC-25 |

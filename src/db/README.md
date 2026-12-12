@@ -240,7 +240,7 @@ Configure the optional local database accounts as follows.
 | `PHASE_C_PUBLISHER_PASSWORD` | Password for the restricted `phase_c_publisher` login. Enables the training authority controls in System Configuration. |
 | `PHASE_C_APPROVED_POLICIES` | Verified approval set as a JSON array. Each entry includes `policyKey`, `interpretationRevision`, `approvalRef`, `approvedBy`, `approvedAt` and `applicableFromSemesterId`. An exact designation uses `designatedSemesterId`. |
 | `PHASE_C_REQUESTS_PASSWORD` | Password for the restricted `phase_c_requests` login. Enables normal filing, tracking, review and the routing worker. |
-| `PHASE_C_RECOGNITION_RULES` | Optional approved mapping from Internal Activity category IDs to lists of applicable policy rule keys, as a JSON object. Filing can omit a rule suggestion. |
+Recognition uses the shared Activity category catalogue. Optional rule suggestions come from the published semester policy and are independent of category.
 
 The roles start with `NOLOGIN`. Provision their passwords through the local
 database owner and enable login only for the roles in use. Keep passwords in

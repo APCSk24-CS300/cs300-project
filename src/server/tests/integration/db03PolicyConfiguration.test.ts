@@ -97,9 +97,7 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 		assert.deepEqual(current.policy, { kind: 'unavailable', reason: 'unapproved' });
 		await scope.query('UPDATE "Semester" SET starts_at=DATE \'2095-01-01\',ends_at=DATE \'2095-06-01\' WHERE semester_id=$1', [first]);
 		assert.deepEqual(await readCurrentSemester(scope), { kind: 'missing' });
-		assert.equal(await recognitionReferencesFromCurrentPolicy(async () => {
-			throw new Error('External catalogue must remain gated without an approved current term');
-		})(scope, 'SEED-STUDENT-1'), null);
+		assert.equal(await recognitionReferencesFromCurrentPolicy(scope, 'SEED-STUDENT-1'), null);
 		await scope.query(`UPDATE "Semester" SET starts_at=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1,
 			ends_at=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date WHERE semester_id=$1`, [unsupported]);
 		// A historical fact supplied by the test authority, visible only inside this rollback fixture.
@@ -108,12 +106,8 @@ test('DB-03 prospective publication, exact term bindings and restricted readers'
 				starts_at-2,starts_at-1 FROM "Semester" WHERE semester_id=$1`, [unsupported, policyKey, interpretationRevision, actor]);
 		await scope.query(`INSERT INTO "StudentSemesterFaculty" (student_user_id,semester_id,faculty_id,source_ref,certified_by_user_id)
 			VALUES ('SEED-STUDENT-1',$1,'SEED-FAC-MCS','test only',$2)`, [unsupported, actor]);
-		const references = recognitionReferencesFromCurrentPolicy(async (_db, _actor, semester, policy) => {
-			assert.equal(semester, String(unsupported));
-			assert.equal(policy.revision, interpretationRevision);
-			return { revision: 'fixture', rules: [] };
-		});
-		const shared = await references(scope, 'SEED-STUDENT-1');
+		const shared = await recognitionReferencesFromCurrentPolicy(scope, 'SEED-STUDENT-1');
+		assert.ok(shared?.rules.length);
 		assert.equal(shared?.semester.id, String(unsupported));
 		const catalogue = await new ManagerLookupRepository(pool).categories();
 		assert.ok(catalogue.length);

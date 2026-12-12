@@ -21,7 +21,7 @@ import { PDF } from './fileBytes.ts';
 export const defaultReferences: RecognitionReferences = {
 	semester: { id: '1', label: 'Q1 2026–2027' }, revision: 'fixture-1',
 	categories: [{ id: 'community', label: 'Community service / Hoạt động cộng đồng' }, { id: 'academic', label: 'Academic / Học thuật' }],
-	rules: [{ categoryCode: 'community', rule: { policyKey: 'fixture-policy', ruleKey: 'fixture-rule' }, label: 'Community participation' }],
+	rules: [{ rule: { policyKey: 'fixture-policy', ruleKey: 'fixture-rule' }, label: 'Community participation' }],
 };
 
 export async function requestRecognitionHttp(pool: Pool, options: {

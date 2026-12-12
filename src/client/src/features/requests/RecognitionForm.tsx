@@ -220,7 +220,7 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
           </FormField>
           {isRecognition && <div className="grid gap-4 sm:grid-cols-2">
             <FormField label={m.category} required hideRequirementBadge error={problems.categoryCode}>
-              <Select value={fields.categoryCode} onChange={event => setFields({ ...fields, categoryCode: event.target.value, ruleIndex: "" })}
+              <Select value={fields.categoryCode} onChange={event => setFields({ ...fields, categoryCode: event.target.value })}
                 options={[{ value: "", label: m.selectCategory }, ...categories.map(item => ({ value: item.id, label: item.label }))]} />
             </FormField>
             <FormField label={m.rule} hideRequirementBadge error={problems.proposedRule}>

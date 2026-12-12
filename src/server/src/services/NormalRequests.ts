@@ -54,20 +54,13 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 }
 
 /** Compose only with the dedicated non-owner workflow role. Scored decisions remain gated. */
-export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthority, signingKey: string,
-	mapping: Readonly<Record<string,readonly string[]>>) {
+export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthority, signingKey: string) {
 	const windows = new FacultyAppealWindowService(runtime,faculty.windows);
 	const assignment = new RequestAssignmentService(pool,faculty.routing,{ pollSeconds:30,maxBackoffSeconds:300 });
 	const routeInitial = assignment.routeInitial.bind(assignment);
 	const evidence = new RequestEvidenceService(pool,undefined,true);
 	const filing = new RecognitionFilingService(pool,{
-		references:recognitionReferencesFromCurrentPolicy(async (_db,_actor,_semester,policy) => ({
-			rules:Object.entries(mapping).flatMap(([categoryCode,keys]) => [...new Set(keys)].flatMap(ruleKey => {
-				const rule = policy.rules.get(ruleKey);
-				return rule ? [{ categoryCode,rule:{ policyKey:policy.policyKey,ruleKey },label:rule.applicability }] : [];
-			})),
-			revision:JSON.stringify(mapping),
-		})),
+		references:recognitionReferencesFromCurrentPolicy,
 		verifySubject:async (db,_actor,{ subject }) =>
 			(await db.query('SELECT 1 FROM "Activity" WHERE activity_id=$1',[subject])).rowCount ? 'internal' : 'eligible',
 	},signingKey,routeInitial);

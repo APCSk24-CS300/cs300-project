@@ -44,10 +44,12 @@ test('UC-25 stages, files under a closed appeal window, replays a lost response 
 		assert.equal((await http.json('/requests', 200)).data.items.length, 1);
 		const next = (await http.json(options + '&categoryCode=community', 200)).data;
 		assert.equal(next.potentialMatches[0].requestId, id);
+		const otherCategory = (await http.json(options + '&categoryCode=academic', 200)).data;
+		assert.deepEqual(otherCategory.ruleChoices, next.ruleChoices);
 		assert.deepEqual((await http.json(options + '&categoryCode=community', 200, {}, 'f7-s2')).data.potentialMatches, []);
 		http.setManagers([]);
 		const second = await http.json('/requests', 201, post({ ...submission('external-2', next.contextToken,
-			[await http.stage('external-2')]), proposedRule: next.ruleChoices[0].rule }));
+			[await http.stage('external-2')]), categoryCode: 'academic', proposedRule: next.ruleChoices[0].rule }));
 		assert.equal(second.data.original.status, 'pending_assignment');
 		assert.notEqual(second.data.original.requestId, id);
 		const secondDetail = (await http.json(`/requests/${second.data.original.requestId}`, 200)).data;

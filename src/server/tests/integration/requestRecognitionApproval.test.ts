@@ -187,7 +187,7 @@ test('controlled UC-25 approval fails closed through retry and preserves the sub
 	const http = await requestRecognitionHttp(pool,{ lifecycle:true });
 	t.after(http.close);
 	const proposedRule = { policyKey,ruleKey:participationRule };
-	const references = { ...defaultReferences,rules:[{ categoryCode:'academic',rule:proposedRule,label:'Historical participation' }] };
+	const references = { ...defaultReferences,rules:[{ rule:proposedRule,label:'Historical participation' }] };
 	http.setReferences(references);
 	const { data: filing } = await http.json('/requests/filing-options?type=external_recognition&categoryCode=academic',200);
 	const draftKey = randomUUID();
@@ -246,7 +246,7 @@ test('controlled UC-25 rechecks equivalent sources and commits distinct Recognit
 		} : null });
 	t.after(http.close);
 	const proposal = { policyKey,ruleKey:participationRule };
-	const references = { ...defaultReferences,rules:[{ categoryCode:'academic',rule:proposal,label:'Historical participation' }] };
+	const references = { ...defaultReferences,rules:[{ rule:proposal,label:'Historical participation' }] };
 	http.setReferences(references);
 	const file = async () => {
 		const { data: filing } = await http.json('/requests/filing-options?type=external_recognition&categoryCode=academic',200);

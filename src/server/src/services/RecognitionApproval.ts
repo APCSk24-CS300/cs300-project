@@ -20,10 +20,10 @@ type Authorization = {
 	choices:readonly { ruleKey:string; criterionId:string; policyVersionId:string; requiredSessionsMet?:boolean }[];
 };
 type FiledRecognition = {
-	category:string; subject:string; description:string;
+	subject:string; description:string;
 	proposal:RequestSchemas['PolicyRuleRef']|null; originalProposal:RequestSchemas['PolicyRuleRef']|null;
 };
-/** Owner verifies the actual external occurrence, applicable mappings and canonical identity through commit. */
+/** Owner verifies the actual external occurrence, compatible score tuples and canonical identity through commit. */
 export type RecognitionApprovalAuthority = (db: PoolClient, input: {
 	head:ManagedRequest; assignment:RequestAssignment; filed:FiledRecognition;
 }) => Promise<Authorization|null>;
@@ -54,7 +54,7 @@ export class RecognitionApproval {
 	private async target(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment) {
 		if (head.kind !== 'external_recognition' || head.appealId !== null || assignment.scope.kind !== 'faculty') return;
 		const { rows:[filed] } = await db.query<FiledRecognition>(`
-			SELECT h.external_category AS category,h.external_subject AS subject,r.description,r.proposed_rule AS proposal,
+			SELECT h.external_subject AS subject,r.description,r.proposed_rule AS proposal,
 				first.proposed_rule AS "originalProposal"
 			FROM "ManagedRequest" h JOIN "ManagedRequestRevision" r ON r.request_id=h.request_id AND r.revision=h.current_revision
 			JOIN "ManagedRequestRevision" first ON first.request_id=h.request_id AND first.revision=1

@@ -14640,6 +14640,7 @@ components:
             $ref: "#/components/schemas/Ref"
         ruleChoices:
           type: array
+          description: Optional suggestions from the published semester policy. Activity category selection does not filter this list.
           items:
             $ref: "#/components/schemas/HistoricalRuleOption"
         activities:

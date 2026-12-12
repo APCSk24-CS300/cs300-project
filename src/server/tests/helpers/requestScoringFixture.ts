@@ -103,6 +103,6 @@ export async function requestScoringFixture(pool: Pool, port?: number) {
 				? { facultyId:'F7',group:survey,revision:'fixture survey',ruleKeys:[survey] } : null },
 	});
 	http.setOfficial('function7');
-	http.setReferences({ ...defaultReferences,rules:[{ categoryCode:'academic',rule:{ policyKey,ruleKey:research },label:'Verified research' }] });
+	http.setReferences({ ...defaultReferences,rules:[{ rule:{ policyKey,ruleKey:research },label:'Verified research' }] });
 	return { http, writeNative, instant };
 }

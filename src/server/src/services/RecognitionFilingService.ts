@@ -7,11 +7,10 @@ import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowSer
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
 import { activeActivityCategories } from '../repositories/ManagerLookupRepository.ts';
 import { readCurrentTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
-import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
 
 type Ref = { id: string; label: string };
 type Rule = { policyKey: string; ruleKey: string };
-type RuleOption = { rule: Rule; label: string; categoryCode: string };
+type RuleOption = { rule: Rule; label: string };
 export type RecognitionReferences = {
 	semester: Ref;
 	revision: string;
@@ -20,26 +19,22 @@ export type RecognitionReferences = {
 };
 export type RecognitionAuthority = {
 	references(db: PoolClient, actor: string): Promise<RecognitionReferences | null>;
-	verifySubject(db: PoolClient, actor: string, input: { subject: string; description: string; category: string }):
+	verifySubject(db: PoolClient, actor: string, input: { subject: string; description: string }):
 		Promise<'eligible' | 'internal' | 'invalid' | 'unavailable'>;
 };
 
-/** Category identity comes from Activities; composition supplies only the exact policy's rule mapping. */
-export function recognitionReferencesFromCurrentPolicy(ruleMapping: (db: PoolClient, actor: string,
-	semesterId: string, policy: PolicyInterpretation) => Promise<Pick<RecognitionReferences, 'rules' | 'revision'> | null>): RecognitionAuthority['references'] {
-	return async (db, actor) => {
-		const { term, policy } = await readCurrentTrainingPolicy(db);
-		if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
-		const { id, code } = term.semester;
-		const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
-		const result = await ruleMapping(db, actor, id, policy.policy);
-		if (!result?.revision.trim() || result.rules.some(option =>
-			option.rule.policyKey !== policy.binding.policyKey || !policy.policy.rules.has(option.rule.ruleKey) ||
-			!categories.some(category => category.id === option.categoryCode))) return null;
-		return { ...result, categories, semester: { id, label: semesterName(code) },
-			revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, categories, result.revision]) };
-	};
-}
+/** Filing uses the shared category catalogue and the published policy independently. */
+export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['references'] = async db => {
+	const { term, policy } = await readCurrentTrainingPolicy(db);
+	if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
+	const { id, code } = term.semester;
+	const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
+	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override)
+		.sort((a, b) => a.key.localeCompare(b.key))
+		.map(rule => ({ rule: { policyKey: policy.binding.policyKey, ruleKey: rule.key }, label: rule.applicability }));
+	return { categories, rules, semester: { id, label: semesterName(code) },
+		revision: JSON.stringify([policy.binding.interpretationRevision, policy.binding.publicationRef, categories]) };
+};
 export type RecognitionSubmit = {
 	type: 'external_recognition'; draftKey: string; contextToken: string; uploadHandles: string[];
 	subject: string; description: string; categoryCode: string; proposedRule?: Rule | null;
@@ -143,10 +138,9 @@ export class RecognitionFilingService {
 				 AND ($3::bigint IS NULL OR request_id < $3) ORDER BY request_id DESC LIMIT $4`,
 				[actor, category, cursor?.id, pageSize + 1])).rows : [];
 			const page = rows.slice(0, pageSize);
-			const rules = category ? refs.rules.filter(option => option.categoryCode === category) : [];
 			const empty = refs.categories.length === 0;
 			return { type: 'external_recognition', semesters: [refs.semester], categories: refs.categories,
-				ruleChoices: rules.map(({ rule, label }) => ({ rule, label, semesterId: refs.semester.id })),
+				ruleChoices: refs.rules.map(({ rule, label }) => ({ rule, label, semesterId: refs.semester.id })),
 				availability: empty ? 'empty' : 'ready', blockerCodes: [],
 				...(empty ? {} : { contextToken: jwt.sign({ semester: refs.semester.id, revision: refs.revision },
 					this.tokenKey, { algorithm: 'HS256', subject: actor, audience: tokenAudience, expiresIn: '15m' }) }),
@@ -198,11 +192,10 @@ export class RecognitionFilingService {
 		if (!refs.categories.some(item => item.id === category)) {
 			throw new RecognitionInputError('categoryCode', 'Select an available category');
 		}
-		if (proposedRule && !refs.rules.some(option => option.categoryCode === category &&
-			option.rule.policyKey === proposedRule.policyKey && option.rule.ruleKey === proposedRule.ruleKey)) {
+		if (proposedRule && !refs.rules.some(option => option.rule.policyKey === proposedRule.policyKey && option.rule.ruleKey === proposedRule.ruleKey)) {
 			throw new RecognitionInputError('proposedRule', 'Select an offered historical rule or leave it blank');
 		}
-		const eligibility = await this.authority.verifySubject(db, actor, { subject, category, description: input.description });
+		const eligibility = await this.authority.verifySubject(db, actor, { subject, description: input.description });
 		if (eligibility === 'unavailable') requestUnavailable();
 		if (eligibility === 'internal') throw new RecognitionInputError('subject', 'For an internal activity, use a score appeal');
 		if (eligibility !== 'eligible') throw new RecognitionInputError('subject', 'Describe one external entitlement');

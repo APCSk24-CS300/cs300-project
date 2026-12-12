@@ -29,8 +29,8 @@ export function createRecognitionFixtures({ loseFirstResponse = false, unavailab
       const data: S["FilingOptions"] = {
         type: "external_recognition", semesters: [semester], categories, availability: "ready", blockerCodes: [], nextCursor: null,
         contextToken: `recognition-fixture-${user.id}`,
-        ruleChoices: category === "community" ? [{ label: "Community participation / Tham gia cộng đồng", semesterId: semester.id,
-          rule: { policyKey: "mock-policy", ruleKey: "mock-community" } }] : [],
+        ruleChoices: [{ label: "Community participation / Tham gia cộng đồng", semesterId: semester.id,
+          rule: { policyKey: "mock-policy", ruleKey: "mock-community" } }],
         potentialMatches: [...cases.values()].filter(item => item.actor === user.id &&
           "categoryCode" in item.detail.subjectDetails && item.detail.subjectDetails.categoryCode === category).map(({ detail }) => ({
           requestId: detail.request.requestId, status: detail.request.status, submittedAt: detail.request.submittedAt,

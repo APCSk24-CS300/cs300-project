@@ -40,15 +40,7 @@ export const trainingAdministration = publisherPool && officeId ? {
 	policy:new SemesterPolicyPublisher(publisherPool,null,async () => approvals),
 } : undefined;
 
-function recognitionRuleMapping() {
-	const value: unknown = JSON.parse(process.env.PHASE_C_RECOGNITION_RULES ?? '{}');
-	if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.entries(value).every(([category,keys]) =>
-		/^[1-9]\d*$/.test(category) && Array.isArray(keys) && keys.every(key => typeof key === 'string' && key.trim()))) {
-		throw new Error('Invalid Activity category to Recognition rule mapping');
-	}
-	return value as Record<string,readonly string[]>;
-}
 export const requestRuntime = requestsPool && facultyAuthority
-	? normalRequests(requestsPool,DbConnection.pool,facultyAuthority,config.jwt.secret,recognitionRuleMapping()) : undefined;
+	? normalRequests(requestsPool,DbConnection.pool,facultyAuthority,config.jwt.secret) : undefined;
 
 export const closePhaseCConnections = () => Promise.all([publisherPool?.end(),requestsPool?.end()]);

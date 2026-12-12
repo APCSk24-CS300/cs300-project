@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { newToolSession, pickRecommendations, ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
 import { missingByCategory, TrainingScoreSectionGaps } from '../../../src/ai/tools/sectionGaps.ts';
 import { Function7Error } from '../../../src/services/Function7Access.ts';
-import type { ActivityRow } from '../../../src/repositories/AiToolViewsRepository.ts';
+import { AiToolViewsRepository, type ActivityRow } from '../../../src/repositories/AiToolViewsRepository.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
-import { FakeToolDataStore } from '../../helpers/fakes.ts';
+import { captureErrors, FakeToolDataStore } from '../../helpers/fakes.ts';
 
 const student: AIIdentity = { userId: 'S1', roles: ['student'], facultyId: 'F1' };
 const manager: AIIdentity = { userId: 'M1', roles: ['manager'], facultyId: null };
@@ -170,4 +170,27 @@ test('TrainingScoreSectionGaps reads the current semester score of the verified 
 	assert.equal((await new TrainingScoreSectionGaps(pool, denied).missingPoints('S1')).size, 0);
 	const noSemester = { async query() { return { rows: [] }; } } as any;
 	assert.equal((await new TrainingScoreSectionGaps(noSemester, scores).missingPoints('S1')).size, 0);
+});
+
+test('AiToolViewsRepository on a database without migration 026: unranked search and no interests, not an error', async () => {
+	const sql: string[] = [];
+	const pg = (code: string) => Object.assign(new Error('missing'), { code });
+	const pool = { async query(text: string) {
+		sql.push(text);
+		if (text.includes('training_section_key')) throw pg('42703');
+		if (text.includes('ai_my_interest_v')) throw pg('42P01');
+		return { rows: [{ activity_id: 'A1' }] };
+	} } as any;
+	const repo = new AiToolViewsRepository(pool);
+	const { result, logs } = await captureErrors(async () => [
+		await repo.searchActivities({ userId: 'S1', facultyId: null, query: null, category: null, openOnly: true, limit: 5, ranking: true }),
+		await repo.myInterestCategoryIds('S1')
+	]);
+	assert.deepEqual(result, [[{ activity_id: 'A1' }], []]);
+	assert.equal(sql.length, 3, 'the search is retried once without the new columns');
+	assert.equal(logs.length, 2);
+
+	const down = new AiToolViewsRepository({ async query() { throw pg('57P01'); } } as any);
+	await assert.rejects(down.myInterestCategoryIds('S1'));
+	await assert.rejects(down.searchActivities({ userId: 'S1', facultyId: null, query: null, category: null, openOnly: true, limit: 5, ranking: true }));
 });

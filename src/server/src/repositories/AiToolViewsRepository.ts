@@ -108,9 +108,16 @@ export class AiToolViewsRepository implements ToolDataStore {
 	}
 
 	async myInterestCategoryIds(userId: string): Promise<number[]> {
-		const { rows } = await this.pool.query<{ category_id: number }>(
-			'SELECT category_id::int AS category_id FROM ai_my_interest_v WHERE user_id = $1', [userId]);
-		return rows.map(r => r.category_id);
+		try {
+			const { rows } = await this.pool.query<{ category_id: number }>(
+				'SELECT category_id::int AS category_id FROM ai_my_interest_v WHERE user_id = $1', [userId]);
+			return rows.map(r => r.category_id);
+		} catch (err) {
+			// Database built before ai_schema.sql had the view: rank without interests rather than fail the question.
+			if ((err as { code?: string }).code !== '42P01') throw err;
+			console.error('search_activities: run migration 026 to rank results by interests (ai_my_interest_v is missing)');
+			return [];
+		}
 	}
 
 	async myBookedSessions(userId: string): Promise<BookedSessionRow[]> {

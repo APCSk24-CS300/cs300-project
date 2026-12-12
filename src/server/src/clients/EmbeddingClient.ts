@@ -1,5 +1,8 @@
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { LLMError } from './LLMClient.ts';
+import { ApiKeyPool, retryDelayOf } from './apiKeyPool.ts';
+
+export { retryDelayOf };
 
 export interface EmbeddingResult {
 	vectors: number[][],   // same order as the input
@@ -25,7 +28,8 @@ export type EmbedFn = (key: string, request: {
 
 export interface GeminiEmbeddingOptions {
 	apiKey?: string,
-	backupApiKey?: string,     // tried when the main key returns 429, like GeminiClient
+	backupApiKeys?: string[],  // tried in order when the keys before them return 429, like GeminiClient
+	backupApiKey?: string,     // older single backup key, tried after backupApiKeys
 	model: string,
 	dimensions?: number,       // must match AiKnowledgeChunk.embedding vector(768)
 	timeoutMs?: number,
@@ -38,12 +42,6 @@ const MAX_TEXT_CHARS = 8_000;       // our section texts are far below the model
 /** Rough token estimate (about 4 characters per token) for the usage log, since the API returns no counts. */
 export function estimateTokens(text: string): number {
 	return Math.ceil(text.length / 4);
-}
-
-/** Seconds Google asked us to wait, read from the `RetryInfo.retryDelay` ("32s") it puts in a 429 error body. */
-export function retryDelayOf(message: string): number | undefined {
-	const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(message);
-	return m ? Math.max(1, Math.ceil(Number(m[1]))) : undefined;
 }
 
 // One SDK client per key, created on first use.
@@ -65,9 +63,11 @@ const sdkEmbed: EmbedFn = (key, request) => {
 export class GeminiEmbeddingClient implements EmbeddingClient {
 	readonly dimensions: number;
 	private readonly options: GeminiEmbeddingOptions;
+	private readonly keys: ApiKeyPool;
 
 	constructor(options: GeminiEmbeddingOptions) {
 		this.options = options;
+		this.keys = new ApiKeyPool([options.apiKey, ...(options.backupApiKeys ?? []), options.backupApiKey]);
 		this.dimensions = options.dimensions ?? 768;
 	}
 
@@ -89,11 +89,11 @@ export class GeminiEmbeddingClient implements EmbeddingClient {
 	}
 
 	private async call(contents: string[], taskType: string): Promise<number[][]> {
-		const { apiKey, backupApiKey, model } = this.options;
+		const { apiKey, model } = this.options;
 		if (!apiKey) throw new LLMError('not_configured', 'GEMINI_API_KEY is not set');
 		const embed = this.options.embedFn ?? sdkEmbed;
 		const timeoutMs = this.options.timeoutMs ?? 15_000;
-		const keys = backupApiKey ? [apiKey, backupApiKey] : [apiKey];
+		const keys = this.keys.order();
 		for (const [i, key] of keys.entries()) {
 			try {
 				const res = await embed(key, {
@@ -104,10 +104,15 @@ export class GeminiEmbeddingClient implements EmbeddingClient {
 				if (!Array.isArray(list) || list.length !== contents.length) {
 					throw new LLMError('bad_response', 'Gemini returned the wrong number of embeddings');
 				}
-				return list.map(e => this.checked(e?.values));
+				const vectors = list.map(e => this.checked(e?.values));
+				this.keys.markOk(key);
+				return vectors;
 			} catch (err) {
 				const mapped = toLLMError(err, timeoutMs);
-				if (mapped.kind === 'quota' && i < keys.length - 1) continue;   // try the backup key
+				if (mapped.kind === 'quota') {
+					this.keys.markLimited(key, mapped.retryAfterSeconds);
+					if (i < keys.length - 1) continue;   // try the next key
+				}
 				throw mapped;
 			}
 		}

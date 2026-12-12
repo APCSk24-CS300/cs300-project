@@ -16,7 +16,7 @@ export async function runPolicyIndex(): Promise<IndexReport | null> {
 	}
 	const indexer = new KnowledgeIndexer(
 		new AiKnowledgeRepository(getAiPool()),
-		new GeminiEmbeddingClient({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.embeddingModel })
+		new GeminiEmbeddingClient({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.embeddingModel })
 	);
 	try {
 		const r = await indexer.indexPolicySections();

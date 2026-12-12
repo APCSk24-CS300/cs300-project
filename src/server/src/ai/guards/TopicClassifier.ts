@@ -1,5 +1,6 @@
 import type { AIRole } from '../../types/AIIdentity.ts';
 import { providerErrorCodes } from '../../clients/providerError.ts';
+import { ApiKeyPool } from '../../clients/apiKeyPool.ts';
 
 /**
  * Input classifier (design 4.2, specs/003 FR-003), run before the main model.
@@ -66,7 +67,8 @@ export function decide(c: Classification): Verdict {
 
 export interface DecisionClassifierOptions {
 	apiKey?: string,
-	backupApiKey?: string,       // tried once if the main key returns HTTP 429
+	backupApiKeys?: string[],    // tried in order when the keys before them return HTTP 429
+	backupApiKey?: string,       // older single backup key, tried after backupApiKeys
 	model: string,
 	timeoutMs?: number,
 	fetchFn?: typeof fetch       // replaced by a stub in tests
@@ -81,9 +83,11 @@ const MAX_PREVIOUS_REPLY = 300;
  */
 export class DecisionClassifier implements InputClassifier {
 	private readonly options: DecisionClassifierOptions;
+	private readonly keys: ApiKeyPool;
 
 	constructor(options: DecisionClassifierOptions) {
 		this.options = options;
+		this.keys = new ApiKeyPool([options.apiKey, ...(options.backupApiKeys ?? []), options.backupApiKey]);
 	}
 
 	async classify(message: string, context: ClassifyContext): Promise<Classification> {
@@ -128,20 +132,23 @@ export class DecisionClassifier implements InputClassifier {
 			}
 		};
 
-		// One time budget for both keys, so the check never delays a question by more than timeoutMs.
+		// One time budget for all keys, so the check never delays a question by more than timeoutMs.
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
 		let res!: Response;
 		try {
-			for (const key of [apiKey, this.options.backupApiKey]) {
-				if (!key) continue;
+			for (const key of this.keys.order()) {
 				res = await doFetch(URL, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
 					body: JSON.stringify(body),
 					signal: controller.signal
 				});
-				if (res.status !== 429) break;
+				if (res.status !== 429) {
+					this.keys.markOk(key);
+					break;
+				}
+				this.keys.markLimited(key);
 			}
 		} catch (err) {
 			const name = err instanceof Error ? err.name : 'UnknownError';

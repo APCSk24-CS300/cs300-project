@@ -287,7 +287,7 @@ export function createApp(options: AppOptions = {}) {
 	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
 	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
 	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
-		apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.embeddingModel
+		apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.embeddingModel
 	});
 	const retriever = new Retriever(knowledgeStore, embeddings);
 	// Tests that pass a fake model get no policy tool unless they pass an embedding client too (as with the classifier).
@@ -301,7 +301,7 @@ export function createApp(options: AppOptions = {}) {
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
-				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKey: config.gemini.backupApiKey, model: config.ai.classifierModel })
+				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.classifierModel })
 				: undefined)
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.

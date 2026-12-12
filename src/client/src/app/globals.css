@@ -30,6 +30,7 @@
   --color-surface: #ffffff;
   --color-success: #136c35;
   --color-warning: #944708;
+  --color-overlap: #b34a00;  /* schedule overlap warnings; darker than #FF832B for contrast on white */
   --color-neutral-status: #4d586b;
   --color-guide-gradient-from: #ffffff;
   --color-guide-gradient-to: #e6eefc;
@@ -185,6 +186,7 @@
 
   --color-success: #6fd694;
   --color-warning: #ffb86f;
+  --color-overlap: #ff832b;  /* schedule overlap warnings */
   --color-neutral-status: #b0bad2;
   --color-danger: #c93636;
   --text-color-danger: #ffa3a3;

@@ -147,7 +147,9 @@ export function RegistrationProposal({
         {activities.map((activity) => {
           const outcome = outcomes[activity.id];
           const clash = selected.includes(activity.id) ? null : clashWith(activity, tickedActivities);
-          const blockedBy = unavailable(activity, now) ?? (clash ? t("overlap", { title: clash.title }) : null);
+          const closed = unavailable(activity, now);
+          const overlap = !closed && clash ? t("overlap", { title: clash.title }) : null;
+          const blockedBy = closed ?? overlap;
           return (
             <li key={activity.id} className="flex items-start justify-between gap-3 rounded-xl border border-border px-3 py-2">
               <label className="flex min-w-0 flex-1 items-start gap-3">
@@ -164,7 +166,8 @@ export function RegistrationProposal({
                     <span className="block text-xs italic text-primary">{tm(recommendationLine(activity.recommendation))}</span>
                   ) : null}
                   <span className="block text-sm text-text-muted">{details(activity, locale).map((part) => tm(part)).join(" · ")}</span>
-                  {blockedBy ? <span className="block text-sm text-text-muted">{tm(blockedBy)}</span> : null}
+                  {closed ? <span className="block text-sm text-text-muted">{tm(closed)}</span> : null}
+                  {overlap ? <span className="block text-sm font-medium text-overlap">{overlap}</span> : null}
                   {outcome?.reason ? (
                     <span className="block text-sm text-danger">
                       {outcome.reason}{" "}

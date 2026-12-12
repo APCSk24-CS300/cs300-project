@@ -5,6 +5,7 @@ import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery
 import { textToDoc } from '../helper/richDocument.ts';
 
 type SummaryRow = {
+ training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
 	location: string | null; session_count: number; capacity: number | null; confirmed_count: number; waitlist_count: number;
 	waitlist_enabled: boolean; registration_opens_at: Date; registration_closes_at: Date; registration_state: ActivityDiscoverySummary['registrationState'];
@@ -13,7 +14,7 @@ type SummaryRow = {
 };
 
 const BASE_SELECT = `
- SELECT a.activity_id, a.title, c.name AS category, o.name AS organization,
+ SELECT to_jsonb(a)->>'training_policy_key' AS training_policy_key, to_jsonb(a)->>'training_section_key' AS training_section_key, to_jsonb(a)->>'section_classification' AS section_classification, to_jsonb(a)->>'section_classification_reason' AS section_classification_reason, a.activity_id, a.title, c.name AS category, o.name AS organization,
    min(s.starts_at) AS starts_at, max(s.ends_at) AS ends_at,
    (array_agg(s.location ORDER BY s.starts_at) FILTER (WHERE s.schedule_id IS NOT NULL))[1] AS location,
    count(DISTINCT s.schedule_id)::int AS session_count, a.capacity,
@@ -52,6 +53,7 @@ const BASE_SELECT = `
 function summary(row: SummaryRow): ActivityDiscoverySummary {
 	const confirmedCount = Number(row.confirmed_count ?? 0);
 	return {
+		trainingSection: row.training_section_key ? {policyKey:row.training_policy_key!,sectionKey:row.training_section_key,status:row.section_classification!,reason:row.section_classification_reason!} : null,
 		id: row.activity_id, title: row.title, category: row.category, organization: row.organization, activityStatus:row.activity_status,
 		startsAt: row.starts_at?.toISOString() ?? null, endsAt: row.ends_at?.toISOString() ?? null,
 		location: row.location, sessionCount: Number(row.session_count ?? 0), capacity: row.capacity,
@@ -71,7 +73,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 
 	async list(userId: string, filters: DiscoveryFilters, activityId?: string, paging?: { offset: number; limit: number }): Promise<ActivityDiscoverySummary[]> {
         if (filters.facultyId) { const check=await this.pool.query('SELECT 1 FROM "Faculty" WHERE faculty_id=$1',[filters.facultyId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('facultyId','Unknown faculty'); }
-        if (filters.scoreCriterionId) { const check=await this.pool.query('SELECT 1 FROM "ScoreCriterion" WHERE criterion_id=$1::bigint',[filters.scoreCriterionId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('scoreCriterionId','Unknown score criterion'); }
+        if (filters.scoreCriterionId?.length) { const check=await this.pool.query('SELECT criterion_id::text FROM "ScoreCriterion" WHERE criterion_id = ANY($1::bigint[])',[filters.scoreCriterionId]); if ((check.rowCount ?? 0) < filters.scoreCriterionId.length) throw new InvalidDiscoveryFilter('scoreCriterionId','Unknown score criterion'); }
         const values: unknown[] = [userId];
         const where = [activityId
           ? "(a.status IN ('published','ongoing','completed') OR (a.status='cancelled' AND EXISTS (SELECT 1 FROM \"AuditLog\" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish')))"
@@ -84,9 +86,9 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.facultyId) add(filters.facultyId, n => `NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id<>$${n}) OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=$${n})`);
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
         if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
-        if (filters.topic) add(filters.topic, n => `a.topic=$${n}`);
-        if (filters.scoreCriterionId) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id WHERE sc.activity_id=a.activity_id AND pv.criterion_id::text=$${n})`);
-        const having = filters.registrationStatus ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = $${values.push(filters.registrationStatus)}` : '';
+        if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
+        if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id WHERE sc.activity_id=a.activity_id AND pv.criterion_id::text = ANY($${n}::text[]))`);
+        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
         const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);

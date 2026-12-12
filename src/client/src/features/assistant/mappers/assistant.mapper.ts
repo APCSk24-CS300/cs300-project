@@ -1,6 +1,7 @@
 import { unwrapServiceResponse, type ServiceResponseEnvelope } from "@/libs/api-client";
 import {
   CHAT_LIMITS,
+  type ActivityRecommendation,
   type AssistantActivity,
   type AssistantReply,
   type ChatMessage,
@@ -20,11 +21,24 @@ function toDate(value: unknown): Date | null {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** The reason a card was recommended, or undefined when it has none or it is malformed. */
+function mapRecommendation(value: unknown): ActivityRecommendation | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.kind === "missing_points") {
+    const section = value.section;
+    return typeof section === "number" && Number.isInteger(section) && section >= 1 && section <= 6
+      ? { kind: "missing_points", section }
+      : undefined;
+  }
+  return value.kind === "preference" || value.kind === "suggestion" ? { kind: value.kind } : undefined;
+}
+
 /** Maps the activity cards; entries without an id or title are dropped, so a bad entry never breaks the answer. */
 export function mapChatActivities(value: unknown): AssistantActivity[] {
   if (!Array.isArray(value)) return [];
   return value.filter(isRecord).flatMap((a) => {
     if (typeof a.activity_id !== "string" || a.activity_id === "" || typeof a.title !== "string" || a.title === "") return [];
+    const recommendation = mapRecommendation(a.recommendation);
     return [{
       id: a.activity_id,
       title: a.title,
@@ -41,6 +55,7 @@ export function mapChatActivities(value: unknown): AssistantActivity[] {
             return startsAt && endsAt ? [{ startsAt, endsAt }] : [];
           })
         : [],
+      ...(recommendation ? { recommendation } : {}),
     }];
   });
 }

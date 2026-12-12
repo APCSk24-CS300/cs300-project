@@ -11,6 +11,7 @@ import {
 import { fail, ok } from "@/mocks/utils/envelope";
 import type { RichDoc } from "@/libs/rich-document";
 import { readRichField } from "@/mocks/utils/rich-text";
+import { MOCK_TRAINING_SECTIONS, mockSectionTitle } from "@/mocks/db/training-sections";
 import { textToDoc } from "@/mocks/utils/rich-document";
 import { delay } from "@/mocks/utils/latency";
 import { apiUrl } from "@/mocks/utils/shape";
@@ -52,7 +53,19 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
     confirmedCount: confirmedOf(m, a.activityId),
     canManage: m.links.includes(`${viewerId}|${a.activityId}`) || isOffice(m, viewerId),
     allowedTransitions: allowedTransitions(a.status),
+    trainingSection: a.trainingSection ? { ...a.trainingSection, title: mockSectionTitle(a.trainingSection.sectionKey) } : null,
   };
+}
+
+type SectionIn = { policyKey: string; sectionKey: string; reason: string };
+
+/** As the server's sectionColumns (spec 010 D-006): null clears, the same pair keeps its classification, a new pair is `proposed`. */
+function nextSection(input: unknown, before: MockActivity["trainingSection"]): MockActivity["trainingSection"] {
+  if (input === undefined) return before ?? null;
+  if (input === null) return null;
+  const v = input as SectionIn;
+  const same = before && before.policyKey === v.policyKey && before.sectionKey === v.sectionKey;
+  return { policyKey: v.policyKey, sectionKey: v.sectionKey, classification: same ? before!.classification : "proposed", reason: v.reason.trim() };
 }
 
 function etagged(a: MockActivity, body: unknown, status = 200) {
@@ -65,6 +78,7 @@ const comparable = (a: MockActivity): Record<string, unknown> => ({
   scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
   waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions, eligibility: a.eligibility,
   sessions: a.sessions.map((s) => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, accessLink: s.accessLink, capacity: s.capacity })),
+  trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, classification: a.trainingSection.classification, reason: a.trainingSection.reason } : null,
 });
 
 function changed(before: Record<string, unknown>, after: Record<string, unknown>) {
@@ -118,6 +132,10 @@ function unknownRefs(draft: Draft): FieldError[] {
     const v = draft[f];
     if (v && !SEMESTERS.some((s) => s.id === v)) out.push({ field: f, code: "INVALID_VALUE", message: "This semester does not exist" });
   }
+  const section = draft.trainingSection as SectionIn | null | undefined;
+  if (section && typeof section.sectionKey === "string" && !MOCK_TRAINING_SECTIONS.some((s) => s.sectionKey === section.sectionKey)) {
+    out.push({ field: "trainingSection.sectionKey", code: "INVALID_VALUE", message: "This training policy section does not exist" });
+  }
   return out;
 }
 
@@ -127,6 +145,7 @@ function toDraft(a: MockActivity): Draft {
     secondSemesterId: a.secondSemesterId, scoringSemesterId: a.scoringSemesterId, eligibility: a.eligibility, registrationOpensAt: a.registrationOpensAt,
     registrationClosesAt: a.registrationClosesAt, waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
     sessions: a.sessions.map((s) => ({ ...s })),
+    trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, reason: a.trainingSection.reason } : null,
   };
 }
 
@@ -206,6 +225,7 @@ export const managerActivityHandlers = [
       registrationClosesAt: draft.registrationClosesAt ? new Date(draft.registrationClosesAt).toISOString() : null,
       createdBy: user.id, cancellationDeadline: null, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
       sessions: sessionsFrom(draft.sessions, [], () => `s-${id}-${++sessionSeq}`), version: 1, createdAt: nowIso(), updatedAt: nowIso(), wasPublished: false,
+      trainingSection: nextSection(draft.trainingSection, null),
     };
     a.cancellationDeadline = computeCancellationDeadline(a.sessions);
     m.activities.push(a);
@@ -269,6 +289,7 @@ export const managerActivityHandlers = [
     if (known.registrationClosesAt !== undefined) a.registrationClosesAt = known.registrationClosesAt ? new Date(known.registrationClosesAt).toISOString() : null;
     if (known.waitlistEnabled !== undefined) a.waitlistEnabled = known.waitlistEnabled;
     if (known.minAttendedSessions !== undefined) a.minAttendedSessions = known.minAttendedSessions;
+    if (known.trainingSection !== undefined) a.trainingSection = nextSection(known.trainingSection, a.trainingSection);
     if (isRecord(known.eligibility)) {
       const e = known.eligibility as { enrollmentYears?: number[]; facultyIds?: string[] };
       a.eligibility = { enrollmentYears: [...(e.enrollmentYears ?? [])], facultyIds: [...(e.facultyIds ?? [])] };

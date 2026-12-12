@@ -1,5 +1,8 @@
 "use client";
 
+import en from "@/messages/en.json";
+import vi from "@/messages/vi.json";
+
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -20,32 +23,8 @@ import { AttendanceResource } from "./AttendanceScreen";
 import { ParticipationPager } from "./ParticipationPager";
 
 const copy = {
-  en: {
-    view: "View Participation List", title: "Official Participation List", noVersion: "No confirmed Participation List yet.",
-    close: "Close", history: "Version history", version: "Version", latest: "Latest confirmed version", historical: "Historical version",
-    returnLatest: "Return to latest", refresh: "Refresh versions", confirmedAt: "Confirmed at", confirmedBy: "Confirmed by",
-    count: "Confirmed participants", attended: "Confirmed sessions attended", empty: "This confirmed version has no participants.",
-    search: "Filter this page", scope: "Filters only the students on this page by student number or name.",
-    noneMatched: "No matching students on this page.", emptyPage: "No participants on this page.",
-    unavailable: "This official version is unavailable or outside your access.",
-    load: "Loading official participation…", failure: "The official participation data could not be loaded.",
-    forbidden: "You do not have access to these official participation results.",
-    export: "Export latest confirmed version (PDF)", preparing: "Preparing PDF…", saved: "PDF download started.",
-    exportFailure: "The PDF could not be downloaded.",
-  },
-  vi: {
-    view: "Xem danh sách tham gia", title: "Danh sách tham gia chính thức", noVersion: "Chưa có danh sách tham gia được xác nhận.",
-    close: "Đóng", history: "Lịch sử phiên bản", version: "Phiên bản", latest: "Phiên bản xác nhận mới nhất", historical: "Phiên bản lịch sử",
-    returnLatest: "Về phiên bản mới nhất", refresh: "Làm mới phiên bản", confirmedAt: "Thời điểm xác nhận", confirmedBy: "Người xác nhận",
-    count: "Số người tham gia đã xác nhận", attended: "Số buổi có mặt đã xác nhận", empty: "Phiên bản đã xác nhận này không có người tham gia.",
-    search: "Lọc trên trang này", scope: "Chỉ lọc sinh viên trên trang này theo mã sinh viên hoặc họ tên.",
-    noneMatched: "Không tìm thấy sinh viên phù hợp trên trang này.", emptyPage: "Trang này không có người tham gia.",
-    unavailable: "Phiên bản chính thức này không khả dụng hoặc nằm ngoài quyền truy cập của bạn.",
-    load: "Đang tải kết quả tham gia chính thức…", failure: "Không thể tải dữ liệu tham gia chính thức.",
-    forbidden: "Bạn không có quyền truy cập kết quả tham gia chính thức này.",
-    export: "Xuất phiên bản xác nhận mới nhất (PDF)", preparing: "Đang chuẩn bị PDF…", saved: "Đã bắt đầu tải tệp PDF.",
-    exportFailure: "Không thể tải tệp PDF.",
-  },
+  en: en.officialParticipation,
+  vi: vi.officialParticipation,
 };
 
 type Props = { activityId: string; locale: ParticipationLocale };

@@ -532,4 +532,11 @@ CREATE TABLE "AuditLog" (
 CREATE TABLE "RefreshToken" (
     refresh_token_id CHAR(60) PRIMARY KEY CHECK (btrim(refresh_token_id) <> ''),
     user_id TEXT NOT NULL REFERENCES "User"(user_id)
-)
+);
+
+-- Fresh Docker databases install the policy schema as part of the bootstrap.
+-- The numbered scripts remain the source of truth for existing databases;
+-- migrate.sh sees their schema_migrations records and skips them later.
+\ir migrations/001_schema_migrations.sql
+\ir migrations/009_training_policy_runtime_role.sql
+\ir migrations/010_training_policy_sections.sql

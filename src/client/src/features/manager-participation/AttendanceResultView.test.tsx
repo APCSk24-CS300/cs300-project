@@ -10,7 +10,7 @@ import { issueToken } from "@/mocks/utils/token";
 import { AttendanceActivityView, AttendanceResultView } from "./AttendanceResultView";
 import { AttendanceSessionView } from "./AttendanceSessionView";
 import { attendanceApi } from "./attendance-api";
-import { readAttendanceQuery } from "./attendance-navigation";
+import { attendanceHref, readAttendanceQuery } from "./attendance-navigation";
 import { attendanceB2 } from "./attendance-b2-messages";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn() }));
@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const activityId = "UC21-B2-OUTREACH";
 const sessionId = "810";
-const navigation = readAttendanceQuery({ lang: "en" });
+const navigation = readAttendanceQuery({}, "en");
 const m = attendanceB2.en;
 const api = "http://localhost:8080/api/v1/manager/attendance-result";
 const names = () => ["Student One", "Student Two"];
@@ -58,7 +58,7 @@ it("renders the server queue in completion order and preserves applied filters i
   fireEvent.change(screen.getByLabelText(m.category), { target: { value: "1" } });
   click(m.apply);
   expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining("q=Lab&categoryId=1"), { scroll: false });
-  const filtered = readAttendanceQuery({ lang: "en", q: "Lab", categoryId: "1", view: "list" });
+  const filtered = readAttendanceQuery({ q: "Lab", categoryId: "1", view: "list" }, "en");
   rerender(<AttendanceResultView navigation={filtered} />);
   expect(await screen.findByRole("link", { name: "Lab workshop" })).toHaveAttribute("href", expect.stringContaining("q=Lab&categoryId=1&view=list"));
   await waitFor(() => expect(screen.queryByRole("link", { name: "Community outreach" })).toBeNull());
@@ -79,7 +79,7 @@ it("uses server pagination, supports retry, and passes the selected page to the 
   const next = screen.getByRole("button", { name: "Next" });
   fireEvent.click(next);
   expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining("page=2"), { scroll: false });
-  rerender(<AttendanceResultView navigation={readAttendanceQuery({ lang: "en", page: "2" })} />);
+  rerender(<AttendanceResultView navigation={readAttendanceQuery({ page: "2" }, "en")} />);
   await waitFor(() => expect(pages).toEqual(["1", "1", "2"]));
 });
 
@@ -167,7 +167,7 @@ it.each([
     addedCount: 0, removedCount: 0, unchangedCount: 0, items: [],
     pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 },
   } }, { headers: { ETag: '"approved"' } })));
-  render(<AttendanceActivityView activityId={activityId} navigation={readAttendanceQuery({ lang })} />);
+  render(<AttendanceActivityView activityId={activityId} navigation={readAttendanceQuery({}, lang)} />);
   expect(await screen.findByText(label)).toBeVisible();
 });
 
@@ -376,4 +376,12 @@ it("offers both template downloads beside file import in Vietnamese", async () =
     expect(link).toHaveAttribute("download");
     expect(link).toHaveAttribute("href", "/templates/attendance-import-template." + format);
   }
+});
+
+it("uses the supplied interface locale rather than the URL language", () => {
+  const navigation = readAttendanceQuery({ lang: "en", q: "Lab", view: "list" }, "vi");
+  expect(navigation.locale).toBe("vi");
+  expect(readAttendanceQuery({ lang: "vi" }, "en").locale).toBe("en");
+  expect(attendanceHref(navigation)).toBe("/manager/attendance-result?q=Lab&view=list");
+  expect(attendanceHref(readAttendanceQuery({}, "en"))).toBe("/manager/attendance-result");
 });

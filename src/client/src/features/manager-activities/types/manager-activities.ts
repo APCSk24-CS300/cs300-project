@@ -30,6 +30,19 @@ export type ManagerFaculty = S["ManagerFaculty"];
 export type ManagerImportSession = S["ManagerImportSession"];
 export type ManagerImportRow = S["ManagerImportRow"];
 
+/** Training policy sections and the AI suggestions for them (spec 010-rag-section-suggestions). */
+export type TrainingSection = S["TrainingSection"];
+export type TrainingSectionSuggestion = S["TrainingSectionSuggestion"];
+export type TrainingSectionSuggestionResult = S["TrainingSectionSuggestionResponse"]["data"];
+export type TrainingSectionSuggestionRequest = S["TrainingSectionSuggestionRequest"];
+export type ActivityTrainingSection = S["ActivityTrainingSection"];
+
+/** The current policy and its sections; `policyKey` is null when no policy is loaded. */
+export interface TrainingSectionList {
+  policyKey: string | null;
+  items: TrainingSection[];
+}
+
 export const STATUS_LABEL: Record<ActivityStatus, string> = {
   draft: msg("managerActivities.status.draft"),
   published: msg("managerActivities.status.published"),

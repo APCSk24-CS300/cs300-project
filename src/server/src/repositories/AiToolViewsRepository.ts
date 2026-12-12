@@ -12,7 +12,8 @@ export interface ActivitySearch {
 	query: string | null,
 	category: string | null,
 	openOnly: boolean,
-	limit: number
+	limit: number,
+	ranking?: boolean   // also return category_id and training_section_key, to rank the rows for the student (migration 026)
 }
 
 /** One activity as the assistant may see it (public fields of ai_activity_public_v). */
@@ -25,7 +26,9 @@ export interface ActivityRow {
 	registration_opens_at: string | null,
 	registration_closes_at: string | null,
 	seats_left: number | null,
-	schedule: unknown
+	schedule: unknown,
+	category_id?: number | null,           // ranked searches only (migration 026)
+	training_section_key?: string | null   // ranked searches only: policy section, e.g. '2.3'; null when unclassified
 }
 
 /** One of the user's own registrations. Contains no user id (FR-013). */
@@ -50,8 +53,16 @@ export interface ToolDataStore {
 	searchActivities(search: ActivitySearch): Promise<ActivityRow[]>,
 	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>,
 	myBookedSessions(userId: string): Promise<BookedSessionRow[]>,
-	myTrainingScore?(userId: string, semesterId?: string): Promise<{ semester_id: string | null; status: string; total: number | null }>
+	myTrainingScore?(userId: string, semesterId?: string): Promise<{ semester_id: string | null; status: string; total: number | null }>,
+	/**
+	 * The user's preferred categories: the ones they chose ("UserInterest", ai_my_interest_v) and the ones they have
+	 * verified participation in at least PREFERENCE_MIN_PARTICIPATIONS times (ai_my_participated_category_v, migration 027).
+	 */
+	myInterestCategoryIds(userId: string): Promise<number[]>
 }
+
+/** Verified participations in a category after which it counts as a preference (the note's per-category threshold). */
+export const PREFERENCE_MIN_PARTICIPATIONS = 2;
 
 // Escape LIKE wildcards so the model's text is matched literally.
 function likePattern(text: string): string {
@@ -82,9 +93,22 @@ export class AiToolViewsRepository implements ToolDataStore {
 	}
 
 	async searchActivities(s: ActivitySearch): Promise<ActivityRow[]> {
+		if (!s.ranking) return this.activities(s, '');
+		try {
+			return await this.activities(s, ', category_id, training_section_key');
+		} catch (err) {
+			// Database without migration 026: search without ranking rather than fail the question.
+			if ((err as { code?: string }).code !== '42703') throw err;
+			console.error('search_activities: run migration 026 to rank results by missing points and interests');
+			return this.activities(s, '');
+		}
+	}
+
+	// `columns` is one of the fixed strings above, never text from the model.
+	private async activities(s: ActivitySearch, columns: string): Promise<ActivityRow[]> {
 		const { rows } = await this.pool.query(
 			`SELECT activity_id, title, category, organization, left(description, 300) AS description,
-			        registration_opens_at, registration_closes_at, seats_left, schedule
+			        registration_opens_at, registration_closes_at, seats_left, schedule${columns}
 			 FROM ai_activity_public_v
 			 WHERE (faculty_ids IS NULL OR $1::text = ANY (faculty_ids))
 			   AND ($2::text IS NULL OR title ILIKE $2 OR description ILIKE $2 OR category ILIKE $2)
@@ -102,6 +126,29 @@ export class AiToolViewsRepository implements ToolDataStore {
 			[s.facultyId, s.query ? likePattern(s.query) : null, s.category ? likePattern(s.category) : null,
 			 s.openOnly, s.limit, s.userId]);
 		return rows;
+	}
+
+	async myInterestCategoryIds(userId: string): Promise<number[]> {
+		try {
+			const { rows } = await this.pool.query<{ category_id: number }>(
+				`SELECT category_id::int AS category_id FROM ai_my_interest_v WHERE user_id = $1
+				 UNION
+				 SELECT category_id::int FROM ai_my_participated_category_v WHERE user_id = $1 AND participations >= $2`,
+				[userId, PREFERENCE_MIN_PARTICIPATIONS]);
+			return rows.map(r => r.category_id);
+		} catch (err) {
+			if ((err as { code?: string }).code !== '42P01') throw err;
+		}
+		// A database without migration 027 (or 026): fall back to the chosen interests, then to none, rather than fail.
+		console.error('search_activities: run migrations 026 and 027 to rank results by preferences');
+		try {
+			const { rows } = await this.pool.query<{ category_id: number }>(
+				'SELECT category_id::int AS category_id FROM ai_my_interest_v WHERE user_id = $1', [userId]);
+			return rows.map(r => r.category_id);
+		} catch (err) {
+			if ((err as { code?: string }).code !== '42P01') throw err;
+			return [];
+		}
 	}
 
 	async myBookedSessions(userId: string): Promise<BookedSessionRow[]> {

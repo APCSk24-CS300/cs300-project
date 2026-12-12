@@ -30,6 +30,7 @@ const FIELD_LABEL: Record<string, string> = {
   minAttendedSessions: msg("managerActivities.field.minAttendedSessions"),
   eligibility: msg("managerActivities.field.eligibility"),
   sessions: msg("managerActivities.field.sessions"),
+  trainingSection: msg("managerActivities.field.trainingSection"),
   status: msg("managerActivities.field.status"),
   confirmed: msg("managerActivities.field.confirmed"),
   displaced: msg("managerActivities.field.displaced"),
@@ -62,6 +63,7 @@ export function historyValue(field: string, value: unknown, tm: Translator, loca
   if (field === "registrationOpensAt" || field === "registrationClosesAt") return vnDateTime(String(value), locale);
   if (typeof value === "boolean") return tm(value ? msg("managerActivities.history.yes") : msg("managerActivities.history.no"));
   if (field === "sessions" && Array.isArray(value)) return value.length === 0 ? "—" : value.map((v) => sessionText(v, tm, locale)).join("; ");
+  if (field === "trainingSection" && isRow(value)) return `${String(value.sectionKey)} (${String(value.classification)}): ${String(value.reason)}`;
   if (field === "displaced" && Array.isArray(value)) return String(value.length);
   if (field === "eligibility" && isRow(value)) {
     const any = msg("managerActivities.history.any");

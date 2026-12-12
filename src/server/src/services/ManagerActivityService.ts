@@ -47,7 +47,8 @@ function toDraft(a: Activity): ActivityDraft {
 		secondSemesterId: a.secondSemesterId, scoringSemesterId: a.scoringSemesterId, eligibility: a.eligibility,
 		registrationOpensAt: a.registrationOpensAt ?? undefined, registrationClosesAt: a.registrationClosesAt ?? undefined, waitlistEnabled: a.waitlistEnabled,
 		capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
-		sessions: a.sessions.map(s => ({ ...s }))
+		sessions: a.sessions.map(s => ({ ...s })),
+		trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, reason: a.trainingSection.reason } : null
 	};
 }
 

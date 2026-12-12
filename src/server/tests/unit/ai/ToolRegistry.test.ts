@@ -27,14 +27,14 @@ test('no tool declares a user, student or email parameter', () => {
 	}
 });
 
-test('search_activities uses the user and faculty from the identity and defaults to open activities, 5 rows', async () => {
+test('search_activities uses the user and faculty from the identity and defaults to open activities, ranked for a student', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'Volunteering', organization: 'Union',
 		description: null, registration_opens_at: null, registration_closes_at: null, seats_left: 3, schedule: [] }];
 	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { query: 'green' } });
 	assert.equal(out.allowed, true);
 	assert.equal(out.rowCount, 1);
-	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 15 });
+	assert.deepEqual(data.searches[0], { userId: 'S1', facultyId: 'F1', query: 'green', category: null, openOnly: true, limit: 100, ranking: true });
 	assert.equal((out.result as any).count, 1);
 });
 
@@ -81,7 +81,8 @@ test('search_activities: the model gets Vietnam time, the cards get ISO times an
 	assert.deepEqual(out.activities, [{ activity_id: 'A9', title: 'Campus Clean-Up Day', category: 'Community',
 		organization: 'Volunteer Network', seats_left: 100, registration_closes_at: '2026-12-05T01:00:00.000Z',
 		starts_at: '2026-12-06T01:00:00.000Z', location: 'Main Hall',
-		sessions: [{ starts_at: '2026-12-06T01:00:00.000Z', ends_at: '2026-12-06T04:00:00.000Z' }] }]);
+		sessions: [{ starts_at: '2026-12-06T01:00:00.000Z', ends_at: '2026-12-06T04:00:00.000Z' }],
+		recommendation: { kind: 'suggestion', text: 'Suggested to try something new' } }]);
 });
 
 test('search_activities leaves out activities that overlap a booked session, with the registration rule', async () => {
@@ -96,8 +97,9 @@ test('search_activities leaves out activities that overlap a booked session, wit
 		at('NO_SCHEDULE', '', '')
 	];
 	data.booked = [{ activity_id: 'B1', starts_at: new Date('2026-12-12T02:00:00Z'), ends_at: new Date('2026-12-12T03:00:00Z') }];
-	const out = await new ToolRegistry(data).run(student, { name: 'search_activities', args: { limit: 2 } });
-	assert.deepEqual(data.bookedQueries, ['S1']);
+	// As a manager: the plain order (a student's open search is ranked, see recommendActivities.test.ts), same clash rule.
+	const out = await new ToolRegistry(data).run(manager, { name: 'search_activities', args: { limit: 2 } });
+	assert.deepEqual(data.bookedQueries, ['M1']);
 	assert.deepEqual((out.result as any).rows.map((r: any) => r.activity_id), ['TOUCH', 'FREE']);
 	assert.equal(data.searches[0].limit, 6, 'asks for extra rows so dropping clashes still fills the limit');
 });
@@ -157,4 +159,52 @@ test('a fresh session knows no activities, so ids from history or messages are r
 	const r = new ToolRegistry(new FakeToolDataStore());
 	const out = await r.run(student, { name: 'show_activities', args: { activity_ids: ['A1'] } });
 	assert.equal(out.allowed, false);
+});
+
+test('search_policy is offered to students and managers only when a policy search is configured, and runs with the query', async () => {
+	const asked: { query: string, limit: number }[] = [];
+	const policy = { async searchPolicy(query: string, limit: number) {
+		asked.push({ query, limit });
+		return [{ policy_key: 'hcmus-1028-2020-v1', section_key: '4.1', trust: 'official' as const, distance: 0.1, content: 'Voluntary blood donation (+5)' }];
+	} };
+	assert.ok(!names(new ToolRegistry(new FakeToolDataStore()), student).includes('search_policy'));
+	const r = new ToolRegistry(new FakeToolDataStore(), Date.now, policy);
+	assert.ok(names(r, student).includes('search_policy'));
+	assert.ok(names(r, manager).includes('search_policy'));
+	assert.deepEqual(names(r, admin), []);
+	const out = await r.run(student, { name: 'search_policy', args: { query: 'hiến máu' } });
+	assert.equal(out.allowed, true);
+	assert.equal(out.rowCount, 1);
+	assert.deepEqual(asked, [{ query: 'hiến máu', limit: 4 }]);
+	assert.equal((await r.run(student, { name: 'search_policy', args: {} })).allowed, false);
+	assert.equal((await r.run(student, { name: 'search_policy', args: { query: 'x', limit: 7 } })).allowed, false);
+	assert.equal((await new ToolRegistry(new FakeToolDataStore()).run(student, { name: 'search_policy', args: { query: 'x' } })).allowed, false);
+});
+
+
+test('score and policy providers combine without widening role or identity access', async () => {
+ const data = new FakeToolDataStore();
+ const calls: unknown[] = [];
+ const scores = { ...data, searchActivities: data.searchActivities.bind(data),
+  myRegistrations: data.myRegistrations.bind(data), myBookedSessions: data.myBookedSessions.bind(data),
+  myInterestCategoryIds: data.myInterestCategoryIds.bind(data),
+  myTrainingScore: async (userId: string, semesterId?: string) => {
+   calls.push([userId, semesterId]);
+   return { semester_id: semesterId ?? '20261', status: 'available', total: 0 };
+  } };
+ const registry = new ToolRegistry(scores, Date.now, { searchPolicy: async () => [] });
+ assert.ok(names(registry, student).includes('get_my_training_score'));
+ assert.ok(names(registry, student).includes('search_policy'));
+ assert.ok(names(registry, manager).includes('search_policy'));
+ assert.ok(!names(registry, manager).includes('get_my_training_score'));
+ assert.deepEqual(names(registry, admin), []);
+ assert.equal((await registry.run(student, { name: 'get_my_training_score', args: { semester_id: '20261' } })).allowed, true);
+ assert.deepEqual(calls, [['S1', '20261']]);
+ for (const [who, args] of [[manager, {}], [admin, {}], [student, { userId: 'S2' }],
+  [student, { semester_id: '0' }], [student, { semester_id: '2147483648' }]] as const) {
+  assert.equal((await registry.run(who, { name: 'get_my_training_score', args })).allowed, false);
+ }
+ assert.equal(calls.length, 1);
+ assert.equal((await new ToolRegistry(data).run(student, { name: 'get_my_training_score' })).allowed, false);
+ assert.equal((await new ToolRegistry(scores).run(student, { name: 'search_policy' })).allowed, false);
 });

@@ -19,9 +19,9 @@ describe('Activity Discovery',()=>{
   await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
-  await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Topic'}),'a');
-  await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Score criterion'}),'99');
-  await userEvent.selectOptions(within(form).getByRole('combobox',{name:'Registration status'}),'open');
+  await userEvent.click(within(within(form).getByRole('group',{name:'Topic'})).getByRole('checkbox',{name:'A'}));
+  await userEvent.click(within(within(form).getByRole('group',{name:'Score criterion'})).getByRole('checkbox',{name:'Community Service'}));
+  await userEvent.click(within(within(form).getByRole('group',{name:'Registration status'})).getByRole('checkbox',{name:'Open'}));
   await userEvent.type(within(form).getByLabelText('Session date'),activity.sessions[0]!.startsAt.slice(0,10));
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('Activity Discovery',()=>{
  it('registers from the overview card and shows the resulting status',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
-  await userEvent.click(within(card).getByRole('button',{name:'Register'}));
+  await userEvent.click(await within(card).findByRole('button', { name: 'Register' }));
   expect(await screen.findByRole('dialog',{name:'Confirm registration'})).toBeInTheDocument();
   await userEvent.click(screen.getByRole('dialog').querySelector('button:last-child')!);
   expect(await within(card).findByText('Confirmed')).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe('Activity Discovery',()=>{
  it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest('li')!;
-  await userEvent.click(within(card).getByRole('button',{name:'Register'}));
+  await userEvent.click(await within(card).findByRole('button', { name: 'Register' }));
   await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
   const warning=await screen.findByText('Schedule conflict');
   expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');

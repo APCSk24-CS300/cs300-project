@@ -25,7 +25,7 @@ before(() => {
 	console.error = () => {};
 	world = ManagerWorld.default();
 	access = world.accessStore();
-	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), adminOrganizationMemberStore: new FakeOrgMemberStore(world), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), quiet: true });
+	const app = createApp({ llmClient: { generate: async () => ({ text: '' }) } as any, adminAccessStore: access, managerActivityStore: world, managerLookupStore: world, activityPublicStore: world, activityAttachmentStore: world.attach, attachmentFileStorage: new MemoryFileStorage(), adminOrganizationMemberStore: new FakeOrgMemberStore(world), managerImportStore: new ManagerImportFake(world), managerReportStore: new ManagerReportFake(world), trainingSectionStore: { listCurrent: async () => ({ policyKey: 'hcmus-1028-2020-v1', items: [] }), titleOf: async () => null }, quiet: true });
 	server = app.listen(0);
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
 });
@@ -82,6 +82,9 @@ const OPS: Op[] = [
 	{ key: 'GET /manager/reports/registrations/export', method: 'GET', path: '/manager/reports/registrations/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	{ key: 'GET /manager/reports/training-scores', method: 'GET', path: '/manager/reports/training-scores?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
 	{ key: 'GET /manager/reports/training-scores/export', method: 'GET', path: '/manager/reports/training-scores/export?scope=department&organizationId=1&from=2026-12-01&to=2026-12-31&format=csv', expect: { ...NOT_MANAGER, ...REPORT_ACCESS } },
+	// training policy sections (spec 010): the list needs activity.manage; the AI suggestions also need ai.chat.manager_tools, which the fixture managers lack
+	{ key: 'GET /manager/training-sections', method: 'GET', path: '/manager/training-sections', expect: { ...NOT_MANAGER, ...ALL_MANAGERS_OK } },
+	{ key: 'POST /manager/training-sections/suggestions', method: 'POST', path: '/manager/training-sections/suggestions', body: { description: 'short' }, expect: { ...NOT_MANAGER, M1: 403, M2: 403, M3: 403, M4: 403, MC: 403, MF: 403, MO: 403 } },
 	// the activity import (D-015): a session is only visible to its creator, so every manager gets 404 for an id that is not theirs
 	{ key: 'POST /manager/imports', method: 'POST', path: '/manager/imports', expect: { ...NOT_MANAGER } },
 	{ key: 'GET /manager/imports/{importId}', method: 'GET', path: '/manager/imports/00000000-0000-4000-8000-000000000001', expect: { ...NOT_MANAGER, M1: 404, M2: 404, M3: 404, M4: 404 } },
@@ -180,7 +183,8 @@ test('coverage: every operation of every Manager*Route.ts router is in the matri
 		'ManagerImportRoute.ts': '/manager/imports',
 		'ManagerReportsRoute.ts': '/manager/reports',
 		'ManagerExportRoute.ts': '/manager/reports',
-		'ActivityPublicRoute.ts': '/activities'
+		'ActivityPublicRoute.ts': '/activities',
+		'ManagerTrainingSectionsRoute.ts': '/manager/training-sections'
 	};
 	const lookupPaths: Record<string, string> = { createManagerOrganizationsRoute: '/organizations', createManagerFacultiesRoute: '/faculties', createManagerCategoriesRoute: '/categories', createManagerSemestersRoute: '/semesters' };
 	const routesDir = new URL('../../src/routes/', import.meta.url);
@@ -222,4 +226,23 @@ test('the two manager permissions are separate: reports need activity.reports.vi
 			assert.equal(await status('/manager/activities'), activities, `${held.join('+')} on activities`);
 		}
 	} finally { access.accounts.M1!.permissions = saved; }
+});
+
+test('the AI section suggestions need both activity.manage and ai.chat.manager_tools (spec 010 FR-002)', async () => {
+	const status = async () => (await fetch(`${base}/manager/training-sections/suggestions`, {
+		method: 'POST', headers: { Authorization: token('M1'), 'Content-Type': 'application/json' }, body: JSON.stringify({ description: 'short' })
+	})).status;
+	const saved = access.accounts.M1!.permissions;
+	try {
+		for (const [held, want] of [
+			[['activity.manage'], 403],
+			[['ai.chat.manager_tools'], 403],
+			[['activity.manage', 'ai.chat.manager_tools'], 400] // allowed, then refused by validation before any AI call
+		] as const) {
+			access.accounts.M1!.permissions = [...held];
+			assert.equal(await status(), want, held.join('+'));
+		}
+	} finally {
+		access.accounts.M1!.permissions = saved;
+	}
 });

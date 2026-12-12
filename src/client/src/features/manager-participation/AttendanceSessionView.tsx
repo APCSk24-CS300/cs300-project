@@ -20,7 +20,7 @@ import { attendanceApi, AttendanceSnapshotChanged, type AttendanceConfirmation, 
   type AttendanceStudent, type ManualAttendance } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 import { attendanceHref, type AttendanceNavigation } from "./attendance-navigation";
-import { AttendanceLanguage, AttendanceResource, attendanceError, attendanceLink, isAttendanceStale } from "./AttendanceScreen";
+import { AttendanceLanguage, AttendanceResource, attendanceErrorKey, attendanceLink, isAttendanceStale } from "./AttendanceScreen";
 import { AttendanceCounts, AttendanceDraftReview } from "./AttendanceDraftReview";
 import { ParticipationPager } from "./ParticipationPager";
 
@@ -70,15 +70,15 @@ export function AttendanceSessionView({ activityId, sessionId, navigation }: {
   activityId: string; sessionId: string; navigation: AttendanceNavigation;
 }) {
   const m = attendanceB2[navigation.locale];
-  const resource = useAsyncResource(() => attendanceApi.snapshot(activityId, sessionId), [activityId, sessionId, navigation.locale]);
+  const resource = useAsyncResource(() => attendanceApi.snapshot(activityId, sessionId), [activityId, sessionId]);
   return <main lang={navigation.locale} className="space-y-5 p-4 sm:p-6">
     <div className="flex flex-wrap justify-between gap-3">
       <Link className={attendanceLink} href={attendanceHref(navigation, activityId)}>{m.detailBack}</Link>
-      <AttendanceLanguage navigation={navigation} activityId={activityId} sessionId={sessionId} />
+      <AttendanceLanguage navigation={navigation} />
     </div>
     <h1 className="text-2xl font-semibold text-heading">{m.state} · {m.session} {sessionId}</h1>
     <AttendanceResource resource={resource} copy={m}>
-      {resource.data && <AttendanceEditor key={activityId + "/" + sessionId + "/" + navigation.locale} initial={resource.data} locale={navigation.locale}
+      {resource.data && <AttendanceEditor key={activityId + "/" + sessionId} initial={resource.data} locale={navigation.locale}
         activityId={activityId} sessionId={sessionId} />}
     </AttendanceResource>
   </main>;
@@ -99,8 +99,8 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
   const [reason, setReason] = useState("");
   const [needsReason, setNeedsReason] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [problem, setProblem] = useState("");
+  const [message, setMessage] = useState<"" | "noChanges" | "saved" | "deleted" | "refreshed" | "cancelled">("");
+  const [problem, setProblem] = useState<"" | ReturnType<typeof attendanceErrorKey> | "fileTooLarge" | "unsupportedFile" | "fileStructure" | "fileRowsLimit">("");
   const [stale, setStale] = useState(false);
   const [reloadOnly, setReloadOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -133,7 +133,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     } catch (error) {
       const conflict = isAttendanceStale(error) || (isApiError(error) && error.status === 409);
       if (conflict) setStale(true);
-      setProblem(attendanceError(error, m));
+      setProblem(attendanceErrorKey(error));
       onError?.(error);
     } finally {
       inFlight.current = false;
@@ -214,10 +214,10 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     }, error => {
       if (isAttendanceStale(error) || (isApiError(error) && error.status === 409)) closeImport();
       if (!isApiError(error)) return;
-      if (error.status === 413) setProblem(m.fileTooLarge);
-      else if (error.code === "UNSUPPORTED_FILE") setProblem(m.unsupportedFile);
-      else if (error.status === 400) setProblem(m.fileStructure);
-      else if (error.status === 422) setProblem(m.fileRowsLimit);
+      if (error.status === 413) setProblem("fileTooLarge");
+      else if (error.code === "UNSUPPORTED_FILE") setProblem("unsupportedFile");
+      else if (error.status === 400) setProblem("fileStructure");
+      else if (error.status === 422) setProblem("fileRowsLimit");
     });
   }
 
@@ -233,7 +233,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       setStale(true);
       setReloadOnly(true);
       await refreshSaved(false);
-      setMessage(receipt.unchanged ? m.noChanges : m.saved);
+      setMessage(receipt.unchanged ? "noChanges" : "saved");
     }, error => {
       if (isApiError(error) && error.status < 500) setAttempt(undefined);
     });
@@ -250,7 +250,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       setStale(true);
       setReloadOnly(true);
       await refreshSaved(false);
-      setMessage(m.deleted);
+      setMessage("deleted");
     }, error => {
       if (isApiError(error) && error.status === 422) setNeedsReason(true);
       if (isAttendanceStale(error) || (isApiError(error) && error.status === 409)) setDialog(null);
@@ -286,12 +286,12 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       {changed && <p id={scopeId + "-import"} className="text-sm text-text-muted">{m.importDirty}</p>}
     </div>
     {!available && <Alert variant="warning">{m.registrationEvidence}</Alert>}
-    {problem && dialog !== "delete" && dialog !== "import" && <Alert variant="error">{problem}</Alert>}
-    {message && <p role="status" className="text-sm font-medium text-heading">{message}</p>}
+    {problem && dialog !== "delete" && dialog !== "import" && <Alert variant="error">{m[problem]}</Alert>}
+    {message && <p role="status" className="text-sm font-medium text-heading">{m[message]}</p>}
     {stale && <Button disabled={busy} variant="activity" onClick={() => void act(async () => {
       await dismissPreview();
       await refreshSaved(!reloadOnly);
-      setMessage(m.refreshed);
+      setMessage("refreshed");
     })}>{m.refreshReview}</Button>}
     {!preview && <>
       <section aria-label={m.attendees} className="space-y-3">
@@ -325,7 +325,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       {replace && <Alert variant="warning">{m.replaceWarning}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button isLoading={busy} disabled={!canReview} onClick={prepare}>{m.save}</Button>
-        <Button variant="ghost" disabled={busy || !changed} onClick={() => { resetWorking(); setMessage(m.cancelled); }}>{m.cancel}</Button>
+        <Button variant="ghost" disabled={busy || !changed} onClick={() => { resetWorking(); setMessage("cancelled"); }}>{m.cancel}</Button>
         {session.listState !== "missing" && <>
           <Button variant="activity" disabled={!editing} onClick={() => setDialog("replace")}>{m.replace}</Button>
           <Button variant="danger" disabled={busy || changed || stale}
@@ -335,12 +335,12 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
     </>}
     {preview && <AttendanceDraftReview key={preview.etag} draft={preview} locale={locale} busy={busy} blocked={stale}
       retryBody={attempt} onConfirm={save} onReturn={() => void act(dismissPreview)}
-      onDiscard={() => void act(async () => { await dismissPreview(); resetWorking(); setMessage(m.cancelled); })}
+      onDiscard={() => void act(async () => { await dismissPreview(); resetWorking(); setMessage("cancelled"); })}
       onAmend={change => void act(async () => { setPreview(await attendanceApi.repair(preview, change)); })} />}
     <Dialog open={dialog === "import"} title={m.import} description={m.uploadHint}
       onClose={() => { if (!inFlight.current) { closeImport(); setProblem(""); } }}>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); upload(); }}>
-        {problem && dialog === "import" && <Alert variant="error">{problem}</Alert>}
+        {problem && dialog === "import" && <Alert variant="error">{m[problem]}</Alert>}
         <FormField label={m.uploadFile} hideRequirementBadge>
           <TextInput type="file" accept=".csv,.xlsx" required disabled={busy}
             className="h-auto py-2 file:mr-3 file:rounded-md file:border-0 file:bg-surface-muted file:px-3 file:py-1"
@@ -360,7 +360,7 @@ function AttendanceEditor({ initial, locale, activityId, sessionId }: {
       confirmVariant="danger" confirmDisabled={busy || (needsReason && !reason.trim())}
       onCancel={() => { if (!busy) setDialog(null); }} onConfirm={deleteList}>
       <p className="mb-3">{m.deleteWarning}</p>
-      {problem && dialog === "delete" && <Alert variant="error">{needsReason ? m.requiredReason : problem}</Alert>}
+      {problem && dialog === "delete" && <Alert variant="error">{needsReason ? m.requiredReason : m[problem]}</Alert>}
       <FormField label={m.reason} hideRequirementBadge><TextInput value={reason} disabled={busy} required={needsReason}
         maxLength={500} onChange={event => setReason(event.currentTarget.value)} /></FormField>
     </ConfirmDialog>

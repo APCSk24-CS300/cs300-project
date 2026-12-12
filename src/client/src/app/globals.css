@@ -110,6 +110,7 @@
   --animate-fade-in: fade-in var(--duration-base) var(--ease-out) backwards;
   --animate-fade-up: fade-up var(--duration-enter) var(--ease-out) backwards;
   --animate-pop-in: pop-in var(--duration-base) var(--ease-spring) backwards;
+  --animate-typing-bounce: typing-bounce 1s ease-in-out infinite;
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -122,6 +123,11 @@
   }
   @keyframes fade-out {
     to { opacity: 0; }
+  }
+  /* The assistant's "typing" dots: each jumps and brightens in turn, then rests. */
+  @keyframes typing-bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-6px); opacity: 1; }
   }
   @keyframes shimmer {
     from { transform: translateX(-100%); }

@@ -1,11 +1,13 @@
 import { LLMError } from './LLMClient.ts';
 import { providerErrorCodes } from './providerError.ts';
-import type { LLMClient, LLMResult, LLMUsage, ToolCall, ToolContext } from './LLMClient.ts';
+import { ApiKeyPool, retryDelayOf } from './apiKeyPool.ts';
+import type { GenerateOptions, LLMClient, LLMResult, LLMUsage, ToolCall, ToolContext } from './LLMClient.ts';
 import type { ConversationTurn } from '../types/PromptRequest.ts';
 
 export interface GeminiOptions {
 	apiKey?: string,
-	backupApiKey?: string,      // used when the main key returns HTTP 429 (rate limit or quota)
+	backupApiKeys?: string[],   // tried in order when the keys before them return HTTP 429 (rate limit or quota)
+	backupApiKey?: string,      // older single backup key, tried after backupApiKeys
 	model: string,
 	timeoutMs: number,
 	fetchFn?: typeof fetch      // replaced by a stub in tests
@@ -13,7 +15,40 @@ export interface GeminiOptions {
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_OUTPUT_TOKENS = 1024;
-const MAIN_KEY_COOLDOWN_MS = 60_000;
+const RETRY_BODY_TIMEOUT_MS = 2_000;   // longest wait for a 429 body, so a stalled body cannot hold up the next key
+
+/**
+ * The retryDelay from a 429 body, read within `ms`. send()'s timer stops once the headers arrive, so this read
+ * gets its own limit. A body that is too slow or fails to read just means no retryDelay; a stalled one is cancelled.
+ * The body is read directly (nothing else reads a 429 body), so the reader we hold is the one we cancel.
+ */
+async function retryDelayWithin(res: Response, ms: number): Promise<number | undefined> {
+	const reader = res.body?.getReader();
+	if (!reader) return undefined;
+	const decoder = new TextDecoder();
+	let text = '';
+	const readAll = (async () => {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) return text + decoder.decode();
+			text += decoder.decode(value, { stream: true });
+		}
+	})().catch(() => '');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const tooSlow = new Promise<undefined>(resolve => {
+		timer = setTimeout(() => resolve(undefined), ms);
+	});
+	try {
+		const read = await Promise.race([readAll, tooSlow]);
+		if (read === undefined) {
+			void reader.cancel().catch(() => {});   // ends the pending read, so readAll settles too; not awaited so it cannot hang
+			return undefined;
+		}
+		return retryDelayOf(read);
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 // One generateContent request with a timeout. Network errors become LLMError; HTTP errors are left to the caller.
 async function send(doFetch: typeof fetch, url: string, body: unknown, key: string, timeoutMs: number): Promise<Response> {
@@ -44,13 +79,14 @@ async function send(doFetch: typeof fetch, url: string, body: unknown, key: stri
  */
 export class GeminiClient implements LLMClient {
 	private readonly options: GeminiOptions;
-	private mainLimitedUntil = 0;   // after a 429 on the main key, try the backup key first for a while
+	private readonly keys: ApiKeyPool;   // after a 429, a key waits and the next one is tried first
 
 	constructor(options: GeminiOptions) {
 		this.options = options;
+		this.keys = new ApiKeyPool([options.apiKey, ...(options.backupApiKeys ?? []), options.backupApiKey]);
 	}
 
-	async generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext): Promise<LLMResult> {
+	async generate(turns: ConversationTurn[], systemInstruction: string, tools?: ToolContext, options?: GenerateOptions): Promise<LLMResult> {
 		const { apiKey, model, timeoutMs } = this.options;
 		if (!apiKey) {
 			throw new LLMError('not_configured', 'GEMINI_API_KEY is not set');
@@ -73,26 +109,29 @@ export class GeminiClient implements LLMClient {
 		const body: Record<string, unknown> = {
 			systemInstruction: { parts: [{ text: systemInstruction }] },
 			contents,
-			generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS }
+			generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, ...(options?.json ? { responseMimeType: 'application/json' } : {}) }
 		};
 		if (tools && tools.declarations.length > 0) {
 			body.tools = [{ functionDeclarations: tools.declarations }];
 		}
 
-		const backup = this.options.backupApiKey;
-		const keys = !backup ? [apiKey]
-			: Date.now() < this.mainLimitedUntil ? [backup, apiKey] : [apiKey, backup];
+		const keys = this.keys.order();
 		const url = `${BASE_URL}/${encodeURIComponent(model)}:generateContent`;
 		let res!: Response;
+		let retryAfter: number | undefined;
 		for (const [i, key] of keys.entries()) {
 			res = await send(doFetch, url, body, key, timeoutMs);
-			if (res.status !== 429) break;
-			if (key === apiKey) this.mainLimitedUntil = Date.now() + MAIN_KEY_COOLDOWN_MS;
-			if (i < keys.length - 1) console.error(`[AI] ${new Date().toISOString()} kind=quota detail=HTTP 429, trying the other API key`);
+			if (res.status !== 429) {
+				this.keys.markOk(key);
+				break;
+			}
+			retryAfter = await retryDelayWithin(res, Math.min(RETRY_BODY_TIMEOUT_MS, timeoutMs));
+			this.keys.markLimited(key, retryAfter);
+			if (i < keys.length - 1) console.error(`[AI] ${new Date().toISOString()} kind=quota detail=HTTP 429 on ${this.keys.label(key)}, trying the next API key`);
 		}
 
 		if (res.status === 429) {
-			throw new LLMError('quota', 'Gemini returned HTTP 429 (free quota used up)');
+			throw new LLMError('quota', `Gemini returned HTTP 429 on all ${keys.length} API key(s) (free quota used up)`, retryAfter);
 		}
 		if (res.status >= 500) {
 			throw new LLMError('unavailable', `Gemini returned HTTP ${res.status}`);

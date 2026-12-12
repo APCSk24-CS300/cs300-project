@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
@@ -9,7 +10,7 @@ import { policyScoreMessages } from "@/features/student-training-scores/messages
 import { useLocale } from "next-intl";
 
 type SemesterSummary = {
-  semesterName: string;
+  semesterName: string | null;
   registeredActivities: number;
   partial: boolean;
 };
@@ -25,7 +26,7 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
     registration.status === "confirmed" || registration.status === "pending_approval" || registration.status === "waitlisted",
   );
   if (activeRegistrations.length === 0) {
-    return { semesterName: "Current semester", registeredActivities: 0, partial: false };
+    return { semesterName: null, registeredActivities: 0, partial: false };
   }
 
   const results = await Promise.allSettled(
@@ -44,7 +45,7 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
     .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())[0];
 
   if (!activeSemester) {
-    return { semesterName: "Current semester", registeredActivities: 0, partial: results.some((result) => result.status === "rejected") };
+    return { semesterName: null, registeredActivities: 0, partial: results.some((result) => result.status === "rejected") };
   }
 
   const inCurrentSemester = details.filter(({ activity }) =>
@@ -75,6 +76,7 @@ function MetricCard({ title, value, detail, href, actionLabel }: { title: string
 /** Show registration counts alongside the same policy score used by UC-24. */
 export function StudentSemesterSummary() {
   const locale = useLocale();
+  const t = useTranslations("dashboard.semester");
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
   const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
@@ -85,28 +87,29 @@ export function StudentSemesterSummary() {
     href="/student/training-scores" actionLabel="View training scores" />;
   if (summary.status === "loading") {
     return <>
-      <MetricCard title="Registered activities this semester" value="…" detail="Loading your current-semester registrations." href="/student/registrations" actionLabel="View registrations" />
+      <MetricCard title={t("registered")} value="…" detail={t("loadingRegistrations")} href="/student/registrations" actionLabel={t("viewRegistrations")} />
       {scores}
     </>;
   }
   if (summary.status !== "success" || !summary.data) {
     const detail = summary.status === "forbidden"
-      ? "You do not have permission to view current-semester registrations."
-      : "Current-semester registration details could not be loaded.";
+      ? t("forbidden")
+      : t("failed");
     return <>
-      <MetricCard title="Registered activities this semester" value="—" detail={detail} href="/student/registrations" actionLabel="View registrations" />
+      <MetricCard title={t("registered")} value="—" detail={detail} href="/student/registrations" actionLabel={t("viewRegistrations")} />
       {scores}
     </>;
   }
 
   const { semesterName, registeredActivities, partial } = summary.data;
+  const semester = semesterName ?? t("current");
   return <>
     <MetricCard
-      title="Registered activities this semester"
+      title={t("registered")}
       value={String(registeredActivities)}
-      detail={`${semesterName}${partial ? " · partial data" : ""}. Confirmed, pending, and waitlisted registrations are included.`}
+      detail={t("registrationDetail", { semester, partial: partial ? t("partial") : "" })}
       href="/student/registrations"
-      actionLabel="View registrations"
+      actionLabel={t("viewRegistrations")}
     />
     {scores}
   </>;

@@ -15,7 +15,7 @@ const OPEN_PAGES = 5;
 async function listOpenActivities(): Promise<DiscoverySummary[]> {
   const all: DiscoverySummary[] = [];
   for (let page = 1; page <= OPEN_PAGES; page += 1) {
-    const { items, hasMore } = await listActivities({ registrationStatus: "open" }, undefined, page);
+    const { items, hasMore } = await listActivities({ registrationStatus: ["open"] }, undefined, page);
     all.push(...items);
     if (!hasMore) break;
   }

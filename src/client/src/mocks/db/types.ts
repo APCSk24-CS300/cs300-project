@@ -101,16 +101,21 @@ export type OperationName =
   | "updateProfile"
   | "uploadAvatar"
   | "removeAvatar"
-  | "aiChat";
+  | "aiChat"
+  | "listTrainingSections"
+  | "suggestTrainingSections";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
 /** `aiChat:rate-limited` / `aiChat:unavailable` = the BE's 429 (10 per minute) and 503 (AI down or out of quota). */
+/** `suggestTrainingSections:rate-limited` / `:unavailable` = the BE's 429 AI_QUOTA_EXCEEDED and 503 AI_UNAVAILABLE (spec 010). */
 export type OperationId =
   | OperationName
   | `${OperationName}:network`
   | "uploadAvatar:conflict"
   | "removeAvatar:conflict"
   | "aiChat:rate-limited"
-  | "aiChat:unavailable";
+  | "aiChat:unavailable"
+  | "suggestTrainingSections:rate-limited"
+  | "suggestTrainingSections:unavailable";
 
 /** One row of an import session: what validation said about one line of the uploaded file. */
 export interface MockImportRow {

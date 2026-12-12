@@ -162,6 +162,62 @@ test('a 429 on the main key retries once with the backup key, then prefers the b
 	assert.ok(!errors.join(' ').includes('BACKUP') && !errors.join(' ').includes(KEY), 'never logs a key');
 });
 
+test('with several backup keys, each 429 moves on to the next key, and limited keys are skipped next time', async () => {
+	const limited = new Set([KEY, 'B0', 'B1']);
+	const keys: string[] = [];
+	const fetchFn = (async (_u: string, init: any) => {
+		const key = init.headers['x-goog-api-key'];
+		keys.push(key);
+		return limited.has(key) ? jsonResponse(429, {}) : jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+	}) as unknown as typeof fetch;
+	const c = new GeminiClient({ apiKey: KEY, backupApiKeys: ['B0', 'B1', 'B2'], model: 'm', timeoutMs: 1000, fetchFn });
+	const errors: unknown[] = [];
+	const original = console.error;
+	console.error = (...a: unknown[]) => { errors.push(a.join(' ')); };
+	try {
+		assert.equal((await c.generate(turns, 'sys')).text, 'ok');
+		assert.equal((await c.generate(turns, 'sys')).text, 'ok');
+	} finally {
+		console.error = original;
+	}
+	assert.deepEqual(keys, [KEY, 'B0', 'B1', 'B2', 'B2']);
+	const log = errors.join(' ');
+	assert.match(log, /key 1 of 4/);
+	assert.ok(!['B0', 'B1', 'B2', KEY].some(k => log.includes(k)), 'never logs a key');
+});
+
+test('when every key is limited, the quota error carries the wait Google asked for', async () => {
+	const retry = { error: { code: 429, details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '25s' }] } };
+	const fetchFn = (async () => jsonResponse(429, retry)) as unknown as typeof fetch;
+	const c = new GeminiClient({ apiKey: KEY, backupApiKeys: ['B0', 'B1', 'B2'], model: 'm', timeoutMs: 1000, fetchFn });
+	const original = console.error;
+	console.error = () => {};
+	try {
+		await assert.rejects(c.generate(turns, 'sys'), (e: unknown) => e instanceof LLMError && e.kind === 'quota' && e.retryAfterSeconds === 25);
+	} finally {
+		console.error = original;
+	}
+});
+
+test('a 429 whose body never finishes does not hold up the backup key', async () => {
+	let cancelled = false;
+	const stalled = () => new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 429 });
+	const fetchFn = (async (_u: string, init: any) => init.headers['x-goog-api-key'] === KEY
+		? stalled()
+		: jsonResponse(200, { candidates: [{ content: { parts: [{ text: 'ok' }] } }] })) as unknown as typeof fetch;
+	const c = new GeminiClient({ apiKey: KEY, backupApiKeys: ['B0'], model: 'm', timeoutMs: 100, fetchFn });
+	const original = console.error;
+	console.error = () => {};
+	const started = Date.now();
+	try {
+		assert.equal((await c.generate(turns, 'sys')).text, 'ok');
+	} finally {
+		console.error = original;
+	}
+	assert.ok(Date.now() - started < 1000, 'moves on within the time limit');
+	assert.ok(cancelled, 'the stalled body is released');
+});
+
 test('without a backup key, or when both are limited, a 429 is a quota error', async () => {
 	const fetchFn = (async () => jsonResponse(429, {})) as unknown as typeof fetch;
 	assert.equal((await kindOf(client(fetchFn).generate(turns, 'sys'))).kind, 'quota');

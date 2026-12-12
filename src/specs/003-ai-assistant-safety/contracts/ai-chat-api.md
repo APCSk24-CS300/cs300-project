@@ -93,7 +93,23 @@ After confirming, the client sends the next question with `action_result`: `{ "k
 
 `show_activities` (implemented) lets the model choose which looked-up activities appear in the checklist; when it chooses none, the server falls back to the looked-up activities the reply names.
 
-`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. `search_activities` leaves out activities the student is registered for or whose sessions overlap their booked sessions (same overlap rule as registration); `sessions` lets the client stop the student ticking two activities that overlap each other. The client shows them, after any proposed activities, in one checklist with a View link per row; proposed activities start ticked, the others unticked, and the student registers the ticked ones with one confirm. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
+`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` or `recommend_activities` rows only, so a title the model invents never becomes a link. `search_activities` leaves out activities the student is registered for or whose sessions overlap their booked sessions (same overlap rule as registration); `sessions` lets the client stop the student ticking two activities that overlap each other. The client shows them, after any proposed activities, in one checklist with a View link per row; proposed activities start ticked, the others unticked, and the student registers the ticked ones with one confirm. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
+
+`recommend_activities` (implemented, students only) answers open-ended "what should I join?" questions. Arguments: `limit` (1 to 10, default 5). It returns exactly `limit` activities when that many candidates exist, all open for registration now with seats left, eligible, not registered and without a schedule clash (the `search_activities` rules), with no duplicates. The split adapts instead of being fixed:
+
+1. About 70% (`GAP_SHARE`) from the score sections the student is missing points in this semester (maximum minus effective points per category of their own training score, the same figures as their score page). Sections are shared in proportion to their missing points, so a bigger gap gets more activities. An activity's section is the first digit of its `training_section_key`; unclassified activities never count here.
+2. The rest from the student's interest categories (`UserInterest`), or random open activities when they have no interests.
+3. When either pool runs short (no missing points, no matching interests), the other fills the list: missing points, then interests, then random.
+
+Each card it returns carries `recommendation`, which the client shows as a small line under the title (translated):
+
+| `kind` | Extra field | `text` (English) |
+|---|---|---|
+| `missing_points` | `section`: 1 to 6 | `Based on your missing points in Section 2` |
+| `preference` | | `Based on your preference` |
+| `suggestion` | | `Suggested to try something new` |
+
+The model sees the same line as `recommended_because` on each row. Cards from `search_activities` have no `recommendation`, unless the same activity was recommended earlier in the same question. Needs `db/migrations/026_ai_activity_training_section.sql` (adds `category_id` and `training_section_key` to `ai_activity_public_v`); `search_activities` does not.
 
 ### 429 response (bar full)
 

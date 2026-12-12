@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import type { AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
+import type { ActivityRecommendation, AssistantActivity, RegistrationOutcome } from "@/features/assistant/types/assistant";
 import { toRegistrationProblem } from "@/features/registrations/mappers/registration.mapper";
 import { formatDateTime } from "@/features/registrations/mappers/registration.format";
 import { registrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
@@ -38,6 +38,15 @@ const sessionsOverlap = (a: AssistantActivity, b: AssistantActivity) =>
 /** A ticked activity this one overlaps, so ticking both would fail at the second registration. */
 function clashWith(activity: AssistantActivity, ticked: readonly AssistantActivity[]): AssistantActivity | null {
   return ticked.find((other) => other.id !== activity.id && sessionsOverlap(activity, other)) ?? null;
+}
+
+/** The small "Based on your ..." line of a recommended activity. */
+function recommendationLine(recommendation: ActivityRecommendation): string {
+  switch (recommendation.kind) {
+    case "missing_points": return msg("assistant.proposal.reasonMissingPoints", { section: recommendation.section });
+    case "preference": return msg("assistant.proposal.reasonPreference");
+    case "suggestion": return msg("assistant.proposal.reasonSuggestion");
+  }
 }
 
 // Kept short on purpose: View opens the activity page with seats, place and the registration window.
@@ -151,6 +160,9 @@ export function RegistrationProposal({
                 />
                 <span className="min-w-0">
                   <span className="block font-medium text-heading">{activity.title}</span>
+                  {activity.recommendation ? (
+                    <span className="block text-xs italic text-primary">{tm(recommendationLine(activity.recommendation))}</span>
+                  ) : null}
                   <span className="block text-sm text-text-muted">{details(activity, locale).map((part) => tm(part)).join(" · ")}</span>
                   {blockedBy ? <span className="block text-sm text-text-muted">{tm(blockedBy)}</span> : null}
                   {outcome?.reason ? (

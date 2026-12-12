@@ -2292,7 +2292,10 @@
       "confirm": "Đăng ký {count} hoạt động",
       "followUp": "Tôi đã xác nhận {count} đăng ký.",
       "starts": "Bắt đầu {date}",
-      "overlap": "Trùng lịch với {title}"
+      "overlap": "Trùng lịch với {title}",
+      "reasonMissingPoints": "Dựa trên điểm còn thiếu ở Mục {section}",
+      "reasonPreference": "Dựa trên sở thích của bạn",
+      "reasonSuggestion": "Gợi ý để bạn thử điều mới"
     }
   },
   "pages": {

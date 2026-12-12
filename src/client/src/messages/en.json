@@ -2292,7 +2292,10 @@
       "confirm": "{count, plural, one {Register for # activity} other {Register for # activities}}",
       "followUp": "{count, plural, one {I confirmed # registration.} other {I confirmed # registrations.}}",
       "starts": "Starts {date}",
-      "overlap": "Overlaps with {title}"
+      "overlap": "Overlaps with {title}",
+      "reasonMissingPoints": "Based on your missing points in Section {section}",
+      "reasonPreference": "Based on your preference",
+      "reasonSuggestion": "Suggested to try something new"
     }
   },
   "pages": {

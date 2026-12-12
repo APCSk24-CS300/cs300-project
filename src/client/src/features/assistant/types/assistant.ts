@@ -30,7 +30,15 @@ export interface AssistantActivity {
   location: string | null;
   /** Every session, so the checklist can stop the student ticking two activities that overlap. */
   sessions: { startsAt: Date; endsAt: Date }[];
+  /** Set when the assistant recommended it: shown as a small "Based on your ..." line under the title. */
+  recommendation?: ActivityRecommendation;
 }
+
+/** Why the assistant recommended an activity: missing points in a score section (1 to 6), an interest, or something new. */
+export type ActivityRecommendation =
+  | { kind: "missing_points"; section: number }
+  | { kind: "preference" }
+  | { kind: "suggestion" };
 
 /** The assistant's answer to one question. */
 export interface AssistantReply {

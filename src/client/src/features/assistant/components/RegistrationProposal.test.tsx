@@ -41,6 +41,21 @@ describe("RegistrationProposal", () => {
     expect(within(card).queryByRole("button", { name: /Register for/ })).not.toBeInTheDocument();
   });
 
+  it("shows why each recommended activity was picked, and nothing for plain search results", async () => {
+    const recommended: AssistantActivity[] = [
+      { ...act("R1", "Campus Clean-Up"), recommendation: { kind: "missing_points", section: 2 } },
+      { ...act("R2", "Chess Night"), recommendation: { kind: "preference" } },
+      { ...act("R3", "Pottery Class"), recommendation: { kind: "suggestion" } },
+      act("R4", "Book Fair"),
+    ];
+    const { container } = renderWithProviders(<RegistrationProposal activities={recommended} onDone={vi.fn()} service={serviceWith(vi.fn())} />);
+    expect(screen.getByText("Based on your missing points in Section 2")).toBeInTheDocument();
+    expect(screen.getByText("Based on your preference")).toBeInTheDocument();
+    expect(screen.getByText("Suggested to try something new")).toBeInTheDocument();
+    expect(screen.queryAllByText(/^Based on your|^Suggested to/)).toHaveLength(3);
+    await expectNoA11yViolations(container);
+  });
+
   it("Not now registers nothing and sends nothing", async () => {
     const register = vi.fn();
     const onDone = vi.fn();

@@ -70,4 +70,45 @@ describe("registration mappers", () => {
     expect(toRegistrationProblem(new ApiError({ status: 0, code: "NETWORK_ERROR" })).message).toMatch(/unavailable/i);
     expect(toRegistrationProblem(new Error("x")).code).toBeNull();
   });
+
+  it("maps 007 activity discovery fields, unlimited capacity, session access modes, and announcements", () => {
+    const discoveryDTO: ActivityDetailDTO = {
+      ...detailDTO,
+      capacity: null,
+      availableSeats: null,
+      minSessionsRequired: 1,
+      minAttendedSessions: 2,
+      activityStatus: "ongoing",
+      semester: { id: 1, name: "2026-2027/1", startsAt: "2026-09-01T00:00:00.000Z", endsAt: "2027-01-15T00:00:00.000Z" },
+      semesters: [
+        { id: 1, name: "2026-2027/1", startsAt: "2026-09-01T00:00:00.000Z", endsAt: "2027-01-15T00:00:00.000Z" },
+        { id: 2, name: "2026-2027/2", startsAt: "2027-02-01T00:00:00.000Z", endsAt: "2027-06-15T00:00:00.000Z" },
+      ],
+      scoringSemester: { id: 2, name: "2026-2027/2" },
+      topic: "a",
+      eligibleEnrollmentYears: [2024, 2025],
+      score: { basePoints: 5, criterionId: "99", criterion: "Volunteer" },
+      announcements: [{ id: "10", title: "Room change", body: "Online", publishedAt: "2026-12-08T01:00:00.000Z" }],
+      isFollowed: true,
+      sessions: [
+        { id: "1", startsAt: "2026-12-10T01:00:00.000Z", endsAt: "2026-12-10T03:00:00.000Z", location: null, capacity: null, confirmedCount: 5, accessMode: "online", accessLink: "https://meet.example.edu/1" },
+      ],
+    };
+    const mapped = mapActivityDetail(discoveryDTO);
+    expect(mapped.capacity).toBeNull();
+    expect(mapped.availableSeats).toBeNull();
+    expect(mapped.minAttendedSessions).toBe(2);
+    expect(mapped.minSessionsRequired).toBe(2);
+    expect(mapped.activityStatus).toBe("ongoing");
+    expect(mapped.semesters).toHaveLength(2);
+    expect(mapped.semesters?.[1]?.startsAt).toEqual(new Date("2027-02-01T00:00:00.000Z"));
+    expect(mapped.scoringSemester).toEqual({ id: 2, name: "2026-2027/2" });
+    expect(mapped.topic).toBe("a");
+    expect(mapped.eligibleEnrollmentYears).toEqual([2024, 2025]);
+    expect(mapped.score).toEqual({ basePoints: 5, criterionId: "99", criterion: "Volunteer" });
+    expect(mapped.isFollowed).toBe(true);
+    expect(mapped.announcements?.[0]?.publishedAt).toEqual(new Date("2026-12-08T01:00:00.000Z"));
+    expect(mapped.sessions[0]?.accessMode).toBe("online");
+    expect(mapped.sessions[0]?.accessLink).toBe("https://meet.example.edu/1");
+  });
 });

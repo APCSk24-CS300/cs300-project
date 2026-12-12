@@ -4,9 +4,12 @@ import { refreshTestLocale } from "../../../../tests/intl";
 import viMessages from "@/messages/vi.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoleDashboard } from "@/features/dashboard";
+import { AccountDetailsCard } from "@/features/dashboard/components/AccountDetailsCard";
+import { UnavailableSection } from "@/features/dashboard/components/UnavailableSection";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
 import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
+import { LOCALE_COOKIE } from "@/i18n/config";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import { trainingScoresApi, type PolicySummary } from "@/features/student-training-scores/training-scores-api";
 import { expectNoA11yViolations, render, screen, within } from "../../../../tests/test-utils";
@@ -47,9 +50,18 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     expect(screen.getByText(`Welcome, Test ${role}`)).toBeInTheDocument();
     expect(screen.getByText(`${role}@example.invalid`)).toBeInTheDocument();
     expect(screen.getByText(tEnglish(ROLE_LABEL[role]))).toBeInTheDocument();
+
     if (role === "student") {
       expect(screen.getByText("23127001")).toBeInTheDocument();
       expect(screen.getByText("Computer and Information Technology field")).toBeInTheDocument();
+    }
+
+    if (role === "administrator") {
+      expect(screen.getByRole("link", { name: "Manage users" })).toHaveAttribute("href", "/admin/users");
+      expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/admin/users/new");
+    } else {
+      expect(screen.queryByRole("link", { name: "Manage users" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Create account" })).not.toBeInTheDocument();
     }
 
     const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
@@ -65,9 +77,23 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
 
     const overview = screen.getByRole("region", { name: "Overview" });
     const overviewActions: Record<RoleCode, [string, string, string][]> = {
-      student: [["Open calendar", "/student/calendar", "upcoming"], ["View registrations", "/student/registrations", "registrations"], ["View notifications", "/notifications", "requests"]],
-      manager: [["Manage activities", "/manager/activities", "activities"], ["View registrations", "/manager/registrations", "registrations"], ["Manage activities", "/manager/activities", "upcoming"], ["View reports", "/manager/reports", "verifications"]],
-      administrator: [["View reports", "/admin/reports", "activity"], ["View reports", "/admin/reports", "registrations"], ["View reports", "/admin/reports", "participation"], ["View reports", "/admin/reports", "scores"]],
+      student: [
+        ["Open calendar", "/student/calendar", "upcoming"],
+        ["View registrations", "/student/registrations", "registrations"],
+        ["View notifications", "/notifications", "requests"],
+      ],
+      manager: [
+        ["Manage activities", "/manager/activities", "activities"],
+        ["View registrations", "/manager/registrations", "registrations"],
+        ["Manage activities", "/manager/activities", "upcoming"],
+        ["View reports", "/manager/reports", "verifications"],
+      ],
+      administrator: [
+        ["View reports", "/admin/reports", "activity"],
+        ["View reports", "/admin/reports", "registrations"],
+        ["View reports", "/admin/reports", "participation"],
+        ["View reports", "/admin/reports", "scores"],
+      ],
     };
     for (const [label, href, id] of overviewActions[role]) {
       const section = DASHBOARD_SECTIONS[role].find((item) => item.id === id)!;
@@ -92,6 +118,36 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     render(<RoleDashboard user={user("student")} />);
     expect(await screen.findByText(label)).toBeInTheDocument();
     expect(screen.queryByText("0 / 100")).not.toBeInTheDocument();
+  });
+
+  it("renders translated Vietnamese shell, account details, and shortcut labels when locale is vi", () => {
+    document.cookie = `${LOCALE_COOKIE}=vi; Path=/`;
+    render(<RoleDashboard user={user("manager")} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Trang tổng quan" })).toBeInTheDocument();
+    expect(screen.getByText("Chào mừng bạn, Test manager")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Thông tin tài khoản" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Lối tắt" })).toBeInTheDocument();
+  });
+
+  it("renders AccountDetailsCard fallbacks for null student fields and computes initials cleanly", () => {
+    const { rerender } = render(
+      <AccountDetailsCard user={{ fullName: "Nguyen Van An", email: "an@example.invalid", role: "student", studentNumber: null, faculty: null }} />,
+    );
+    expect(screen.getByText("VA")).toBeInTheDocument();
+    expect(screen.getAllByText("—")).toHaveLength(2);
+
+    rerender(<AccountDetailsCard user={{ fullName: "Admin", email: "admin@example.invalid", role: "administrator", studentNumber: null, faculty: null }} />);
+    expect(screen.getByText("A")).toBeInTheDocument();
+    expect(screen.queryByText("Student number")).not.toBeInTheDocument();
+  });
+
+  it("renders UnavailableSection fallback and default View details action when href is provided without actionLabel", () => {
+    const { rerender } = render(<UnavailableSection title="Draft section" description="Pending endpoint" />);
+    expect(screen.getByText("Not yet available")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+
+    rerender(<UnavailableSection title="Linked section" href="/student/registrations" />);
+    expect(screen.getByRole("link", { name: "View details" })).toHaveAttribute("href", "/student/registrations");
   });
 });
 

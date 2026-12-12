@@ -126,10 +126,13 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
 
   it("shows public activity detail anonymously and the unavailable fallback when requested", async () => {
     updateRegistrationDb(db => { db.activities.find(activity => activity.id === "ACT-M01")!.waitlistEnabled = true; });
-    renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
+    const first = renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
     expect(await screen.findByText("Community Service")).toBeInTheDocument();
     expect(screen.getByText("Enabled when full")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Register" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Follow activity" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your registration:/)).not.toBeInTheDocument();
+    first.unmount();
 
     renderWithProviders(<ActivityRegistrationView activityId="NOPE" unavailableFallback />);
     expect(await screen.findByText("Activity information is unavailable.")).toBeInTheDocument();

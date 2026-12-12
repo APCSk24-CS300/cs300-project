@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/libs/api-client";
 import { RecognitionForm } from "./RecognitionForm";
 import { StudentRequestActions } from "./StudentRequestActions";
@@ -17,6 +17,7 @@ const detail: RequestDetail = {
 const result = {requestId:"m-1",status:"pending_review" as const,version:2,recordedAt,revisionId:"2"};
 const receipt: RequestReceipt = {replayed:true,original:result,current:result};
 
+beforeEach(() => { document.cookie = "locale=en; Path=/"; });
 afterEach(() => vi.restoreAllMocks());
 
 it("shows a closed activity appeal window with bilingual submission controls held disabled", async () => {
@@ -27,12 +28,13 @@ it("shows a closed activity appeal window with bilingual submission controls hel
     ...(input?.activityId ? {semesters:[{id:"1",label:"Fixture term"}]} : {}),
   }));
   const user = userEvent.setup();
-  render(<RecognitionForm kind="activity_score_appeal" language="en" />);
+  render(<RecognitionForm kind="activity_score_appeal" />);
   await user.selectOptions(await screen.findByRole("combobox",{name:"Choose an activity"}),"ACT");
   expect(await screen.findByText(/Published ineligible result/)).toBeVisible();
   expect(screen.getByText("The appeal window is closed")).toBeVisible();
   expect(screen.getByRole("button",{name:"Review request"})).toBeDisabled();
   await user.selectOptions(screen.getByLabelText("Language"),"vi");
+  expect(document.cookie).toContain("locale=vi");
   expect(screen.getByText("Đã đóng thời gian khiếu nại")).toBeVisible();
 });
 
@@ -64,7 +66,7 @@ it("requires explicit Manager opening and submits an ordinary rejection while sc
     receipt:{...receipt,original:result,current:result}});
   vi.spyOn(requestsApi,"reviewContext").mockRejectedValue(new ApiError({status:503,code:"SERVICE_UNAVAILABLE"}));
   const action = vi.spyOn(requestsApi,"reviewAction").mockResolvedValue({...receipt,current:{...result,status:"rejected"}});
-  render(<ManagerRequestReview requestId="m-1" language="en" />);
+  render(<ManagerRequestReview requestId="m-1" />);
   const openButton = await screen.findByRole("button",{name:"Open for review"});
   expect(open).not.toHaveBeenCalled();
   await user.click(openButton);

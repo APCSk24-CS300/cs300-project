@@ -92,6 +92,28 @@ export function ActivityDiscoveryView(){
  }
  function register(){if(pending)void submitRegistration({...pending,sessionIds:[...sessionIds]});}
  const visibleItems=hideClosed?items.filter(item=>item.registrationState!=='closed'):items;
+ function filterValueLabel(
+  key: keyof DiscoveryFilters,
+  value: string,
+): string {
+  if (key === "registrationStatus") {
+    return tm(badgeText(value));
+  }
+
+  if (key === "topic") {
+    if (value === "neither") return t("neither");
+    if (value === "a") return "A";
+    if (value === "b") return "B";
+  }
+
+  if (key === "scoreCriterionId") {
+    return criteria.find(
+      option => option.value === value,
+    )?.label ?? value;
+  }
+
+  return value;
+}
  return <div className="space-y-7">
  <form onSubmit={submit} className="flex flex-col gap-4 rounded-card border border-divider bg-surface p-5 shadow-xs sm:p-6" aria-label={t('filters')}>
  <div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-0 flex-1"><FormField label={t('search')} hideRequirementBadge><input className={input} value={draft.q??''} onChange={e=>change('q',e.target.value)} /></FormField></div><div className="flex flex-wrap gap-2"><Button type="submit" size="sm" variant="activity">{t('apply')}</Button><Button type="button" size="sm" variant="activity" onClick={reset}>{t('clear')}</Button></div></div>

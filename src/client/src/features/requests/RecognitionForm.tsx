@@ -1,5 +1,9 @@
 "use client";
 
+import { msg } from "@/i18n/message";
+import { useLocale } from "next-intl";
+import { parseLocale } from "@/i18n/config";
+
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
@@ -12,7 +16,7 @@ import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice, requestsHref } from "./RequestLayout";
 import { requestsApi, type FilingDraft, type RequestReceipt } from "./requests-api";
-import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
+import { requestMessages, requestStatus } from "./messages";
 import { workflowCopy } from "./workflow-copy";
 import { participationInstant } from "@/features/participation-shared/locale";
 
@@ -21,8 +25,8 @@ type Confirmation = { input: FilingDraft; key: string; semester: string; categor
 const maxFile = 10 * 1024 * 1024;
 const emptyFields = { subject: "", description: "", categoryCode: "", ruleIndex: "" };
 
-export function RecognitionForm({ language, kind = "external_recognition" }: { language?: string; kind?: FilingDraft["type"] }) {
-  const [locale, setLocale] = useState<RequestsLocale>(language === "en" ? "en" : "vi");
+export function RecognitionForm({ kind = "external_recognition" }: { kind?: FilingDraft["type"] }) {
+  const locale = parseLocale(useLocale());
   const m = requestMessages[locale];
   const d = workflowCopy[locale];
   const isRecognition = kind === "external_recognition";
@@ -34,6 +38,9 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
   const [fields, setFields] = useState(emptyFields);
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [problems, setProblems] = useState<Record<string, string>>({});
+  const [serverProblems, setServerProblems] = useState<Record<string, string>>({});
+  const fieldProblem = (field: string) => problems[field] ?? (serverProblems[field] ?
+    locale === "en" ? serverProblems[field] : field === "subject" ? msg("requests.invalidSubject") : msg("requests.invalid") : undefined);
   const [notice, setNotice] = useState<keyof typeof m>();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -64,6 +71,7 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
     setClaim("missing");
     setFiles([]);
     setProblems({});
+    setServerProblems({});
     setNotice(undefined);
     setConfirmation(null);
     setSaved(null);
@@ -75,11 +83,12 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
     event.preventDefault();
     if (active.current || !options?.contextToken || !supportedClaim) return;
     const errors: Record<string, string> = {};
-    if (isRecognition && !fields.subject.trim()) errors.subject = m.required;
-    if (!fields.description.trim()) errors.description = m.required;
-    if (isRecognition && !fields.categoryCode) errors.categoryCode = m.required;
-    if (files.length === 0) errors.uploadHandles = m.noFile;
+    if (isRecognition && !fields.subject.trim()) errors.subject = msg("requests.required");
+    if (!fields.description.trim()) errors.description = msg("requests.required");
+    if (isRecognition && !fields.categoryCode) errors.categoryCode = msg("requests.required");
+    if (files.length === 0) errors.uploadHandles = msg("requests.noFile");
     setProblems(errors);
+    setServerProblems({});
     setNotice(undefined);
     if (Object.keys(errors).length > 0) return;
 
@@ -158,8 +167,7 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
         } else if (status === 401 || status === 403) {
           setNotice("denied");
         } else if (isApiError(error) && status === 422) {
-          setProblems(Object.fromEntries(Object.entries(error.fieldErrors).map(([field, message]) => [field,
-            locale === "en" ? message : field === "subject" ? "Kiểm tra tên hoạt động. Hoạt động của trường cần gửi khiếu nại điểm." : m.invalid])));
+          setServerProblems(error.fieldErrors);
           setNotice("invalid");
         } else setNotice("error");
       }
@@ -169,16 +177,16 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
     }
   }
 
-  return <RequestLayout title={isRecognition ? m.title : isActivity ? d.activity : d.nonActivity} locale={locale} onLanguage={setLocale} back>
+  return <RequestLayout title={isRecognition ? m.title : isActivity ? d.activity : d.nonActivity} locale={locale} back>
     {!saved && !confirmation && !busy && <nav aria-label={d.type} className="flex flex-wrap gap-3">
       {([["external_recognition",d.recognition],["activity_score_appeal",d.activity],["non_activity_score_appeal",d.nonActivity]] as const)
         .map(([type,label]) => <Link key={type} aria-current={type === kind ? "page" : undefined} className="text-sm text-primary underline"
-          href={`${requestsHref(locale,"/new")}&type=${type}`}>{label}</Link>)}
+          href={`${requestsHref("/new")}?type=${type}`}>{label}</Link>)}
     </nav>}
     {saved ? <div className="space-y-4">
       <Alert variant="success" title={m.saved}>{saved.original.requestId} · {requestStatus[locale][saved.current.status]}</Alert>
       <div className="flex flex-wrap gap-3">
-        <Button href={requestsHref(locale, `/${saved.original.requestId}`)}>{m.receipt}</Button>
+        <Button href={requestsHref(`/${saved.original.requestId}`)}>{m.receipt}</Button>
         <Button type="button" variant="outline" onClick={reset}>{m.newAnother}</Button>
       </div>
     </div> : <>
@@ -188,7 +196,7 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
         <Alert variant="warning">{isRecognition ? m.noCategories : m.unavailable}</Alert>}
       <form noValidate onSubmit={review} className="space-y-5 rounded-card border border-divider bg-surface p-4 sm:p-6">
         <fieldset disabled={!!busy || !!confirmation} className="space-y-5">
-          {isRecognition && <FormField label={m.subject} required hideRequirementBadge error={problems.subject}>
+          {isRecognition && <FormField label={m.subject} required hideRequirementBadge error={fieldProblem("subject")}>
             <TextInput value={fields.subject} maxLength={512} onChange={event => setFields({ ...fields, subject: event.target.value })} />
           </FormField>}
           {isActivity && <FormField label={d.chooseActivity} required hideRequirementBadge>
@@ -213,17 +221,17 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
             {record && <p className="text-sm">{d[record.state]}{record.state === "recorded" && record.effectivePoints !== undefined && ` · ${record.effectivePoints}`}</p>}
             {record?.state === "revoked" && <Alert variant="warning">{d.noClaim}</Alert>}
           </>}
-          <FormField label={m.description} required hideRequirementBadge error={problems.description} hint={m.descriptionHint}>
+          <FormField label={m.description} required hideRequirementBadge error={fieldProblem("description")} hint={m.descriptionHint}>
             <textarea rows={4} value={fields.description} maxLength={16000}
               className="w-full rounded-lg border border-border bg-surface p-3 focus-visible:outline-2 focus-visible:outline-primary"
               onChange={event => setFields({ ...fields, description: event.target.value })} />
           </FormField>
           {isRecognition && <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label={m.category} required hideRequirementBadge error={problems.categoryCode}>
+            <FormField label={m.category} required hideRequirementBadge error={fieldProblem("categoryCode")}>
               <Select value={fields.categoryCode} onChange={event => setFields({ ...fields, categoryCode: event.target.value, ruleIndex: "" })}
                 options={[{ value: "", label: m.selectCategory }, ...categories.map(item => ({ value: item.id, label: item.label }))]} />
             </FormField>
-            <FormField label={m.rule} hideRequirementBadge error={problems.proposedRule}>
+            <FormField label={m.rule} hideRequirementBadge error={fieldProblem("proposedRule")}>
               <Select disabled={!ruleChoices.length} value={fields.ruleIndex} onChange={event => setFields({ ...fields, ruleIndex: event.target.value })}
                 options={[{ value: "", label: m.noRule }, ...ruleChoices.map((option, i) => ({ value: String(i), label: option.label }))]} />
             </FormField>
@@ -243,11 +251,11 @@ export function RecognitionForm({ language, kind = "external_recognition" }: { l
             <ul className="list-disc space-y-1 pl-5">{options.potentialMatches.map(match => {
               const label = match.subjectLabel ?? match.requestId;
               return <li key={match.requestId}>{match.hasAuthorizedDetail
-                ? <Link className="text-primary underline" href={requestsHref(locale, `/${match.requestId}`)}>{label}</Link>
+                ? <Link className="text-primary underline" href={requestsHref(`/${match.requestId}`)}>{label}</Link>
                 : label} · {requestStatus[locale][match.status]}</li>;
             })}</ul>
           </div>}
-          <FormField label={m.file} required hideRequirementBadge hint={m.fileHint} error={problems.uploadHandles}>
+          <FormField label={m.file} required hideRequirementBadge hint={m.fileHint} error={fieldProblem("uploadHandles")}>
             <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="block min-w-0 text-sm"
               onChange={event => {
                 const selected = Array.from(event.currentTarget.files ?? []).map(file => ({ file, key: crypto.randomUUID() }));

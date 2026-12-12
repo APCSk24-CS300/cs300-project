@@ -1,5 +1,8 @@
 "use client";
 
+import en from "@/messages/en.json";
+import vi from "@/messages/vi.json";
+
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -24,61 +27,13 @@ type ProposalRow = components["schemas"]["UC21ProposalRow"];
 type Blocker = components["schemas"]["UC21EvidenceBlocker"];
 
 const copy = {
-  en: {
-    available: "Unconfirmed participation proposal", unavailable: "Participation proposal unavailable",
-    noCandidates: "No registered students to evaluate", noPage: "No results on this page", eligible: "Eligible", notEligible: "Not eligible",
-    outcome: "Proposed eligibility", previousOnly: "Previously confirmed", counted: "Qualifying sessions attended", change: "Membership change",
-    scoringMode: {
-      required_numeric_base: "Eligible participation earns the approved base award.",
-      participation_only: "This confirmation records participation without awarding base points.",
-      outcome_deferred: "This confirmation records participation. Scoring depends on a later approved outcome.",
-    },
-    blockers: {
-      COMPLETION_UNAVAILABLE: "The actual completion time could not be verified.",
-      NO_CONFIGURED_SESSIONS: "Configure at least one activity session before generating a proposal.",
-      REGISTRATION_EVIDENCE_UNAVAILABLE: "Valid registration and session links are required for every confirmed registration.",
-      INCOMPLETE_ATTENDANCE: "Save an attendance list for every configured session.",
-      INVALID_THRESHOLD: "The attendance threshold must be a whole number from one through the number of configured sessions.",
-      SCORING_CONFIGURATION_REQUIRED: "Confirmation requires the activity’s approved historical scoring policy.",
-      AWARD_INTEGRATION_UNAVAILABLE: "Confirmation requires the shared activity award integration.",
-      DATA_INTEGRITY_VIOLATION: "Some saved attendance evidence is inconsistent. Review the attendance lists.",
-    } satisfies Record<Blocker, string>,
-  },
-  vi: {
-    available: "Đề xuất tham gia chưa xác nhận", unavailable: "Chưa có đề xuất tham gia",
-    noCandidates: "Không có sinh viên đăng ký để đánh giá", noPage: "Không có kết quả trên trang này", eligible: "Đủ điều kiện", notEligible: "Không đủ điều kiện",
-    outcome: "Điều kiện tham gia đề xuất", previousOnly: "Đã xác nhận trước đây", counted: "Số buổi có mặt hợp lệ", change: "Thay đổi danh sách",
-    scoringMode: {
-      required_numeric_base: "Sinh viên đủ điều kiện được cấp điểm cơ bản đã phê duyệt.",
-      participation_only: "Xác nhận này ghi nhận tham gia và không cấp điểm cơ bản.",
-      outcome_deferred: "Xác nhận này ghi nhận tham gia. Điểm phụ thuộc vào kết quả được phê duyệt sau.",
-    },
-    blockers: {
-      COMPLETION_UNAVAILABLE: "Chưa xác minh được thời điểm hoàn thành thực tế.",
-      NO_CONFIGURED_SESSIONS: "Cần thiết lập ít nhất một buổi cho hoạt động để tạo đề xuất.",
-      REGISTRATION_EVIDENCE_UNAVAILABLE: "Mỗi đăng ký đã xác nhận phải có thông tin sinh viên và liên kết buổi hợp lệ.",
-      INCOMPLETE_ATTENDANCE: "Hãy lưu danh sách điểm danh cho tất cả các buổi đã thiết lập.",
-      INVALID_THRESHOLD: "Ngưỡng điểm danh phải là số nguyên từ một đến tổng số buổi đã thiết lập.",
-      SCORING_CONFIGURATION_REQUIRED: "Cần chính sách tính điểm đã phê duyệt cho học kỳ tính điểm của hoạt động để xác nhận.",
-      AWARD_INTEGRATION_UNAVAILABLE: "Cần tích hợp hệ thống cấp điểm chung của hoạt động để xác nhận.",
-      DATA_INTEGRITY_VIOLATION: "Một số dữ liệu điểm danh đã lưu không nhất quán. Hãy kiểm tra lại danh sách điểm danh.",
-    } satisfies Record<Blocker, string>,
-  },
+  en: { ...en.participationProposal, blockers: en.participationProposal.blockers satisfies Record<Blocker, string> },
+  vi: { ...vi.participationProposal, blockers: vi.participationProposal.blockers satisfies Record<Blocker, string> },
 };
 
 const confirmationCopy = {
-  en: { confirm: "Confirm participation", reconfirm: "Reconfirm participation", publish: "Publish official result",
-    publishing: "Publishing…", version: "Official version", retry: "Retry the same confirmation",
-    uncertain: "The confirmation outcome is uncertain. Retry the same request to recover the result.",
-    stale: "The reviewed evidence changed. Review the refreshed proposal before confirming again.",
-    failed: "The participation list could not be confirmed. Review the latest prerequisites.",
-    pending: "Confirm this complete activity proposal.", late: "The initial verification deadline has passed." },
-  vi: { confirm: "Xác nhận tham gia", reconfirm: "Xác nhận lại kết quả tham gia", publish: "Công bố kết quả chính thức",
-    publishing: "Đang công bố…", version: "Phiên bản chính thức", retry: "Gửi lại yêu cầu xác nhận",
-    uncertain: "Chưa xác định được kết quả xác nhận. Hãy gửi lại cùng yêu cầu để nhận kết quả.",
-    stale: "Dữ liệu đã thay đổi. Hãy xem lại đề xuất mới trước khi xác nhận.",
-    failed: "Không thể xác nhận danh sách tham gia. Hãy kiểm tra lại các điều kiện.",
-    pending: "Xác nhận toàn bộ đề xuất của hoạt động này.", late: "Đã quá hạn xác minh lần đầu." },
+  en: en.participationConfirmation,
+  vi: vi.participationConfirmation,
 };
 
 export function AttendanceParticipationResults({ activityId, locale, latestVersion, onConfirmed }: {
@@ -92,7 +47,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   const [intent, setIntent] = useState<Awaited<ReturnType<typeof attendanceApi.proposal>> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uncertain, setUncertain] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<"" | "stale" | "failed">("");
   const inFlight = useRef(false);
   const resource = useAsyncResource(() => attendanceApi.proposal(activityId, page), [activityId, page]);
   const proposal = resource.data?.data;
@@ -104,7 +59,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
     if (!intent || inFlight.current) return;
     if (!uncertain && (!canConfirm || resource.data?.etag !== intent.etag)) {
       setIntent(null);
-      setProblem(confirmation.stale);
+      setProblem("stale");
       resource.retry();
       return;
     }
@@ -122,7 +77,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
       } else {
         setUncertain(false);
         setIntent(null);
-        setProblem(error.status === 412 ? confirmation.stale : confirmation.failed);
+        setProblem(error.status === 412 ? "stale" : "failed");
         resource.retry();
       }
     } finally {
@@ -146,7 +101,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
     <h2 className="text-xl font-semibold text-heading">{m.results}</h2>
     <OfficialParticipationList activityId={activityId} locale={locale} hasOfficialVersion={Boolean(latestVersion || proposal?.activity.latestVersion)} />
     {!canConfirm && <p className="text-sm text-text-muted">{m.resultsUnavailable}</p>}
-    {problem && <Alert variant="error">{problem}</Alert>}
+    {problem && <Alert variant="error">{confirmation[problem]}</Alert>}
     <AttendanceResource resource={resource} copy={m}>
       {proposal && <>
         <Badge tone={proposal.activity.resultState === "verified" ? "success" : "neutral"}>{m[proposal.activity.resultState]}</Badge>

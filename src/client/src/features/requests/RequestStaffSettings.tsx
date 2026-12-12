@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "next-intl";
+import { parseLocale } from "@/i18n/config";
+
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -13,17 +16,16 @@ import { workflowCopy } from "./workflow-copy";
 import { requestsApi, type RequestReceipt, type RequestSchemas } from "./requests-api";
 import { useRequestCommand } from "./useRequestCommand";
 
-const locales = (language?:string): RequestsLocale => language==="en" ? "en" : "vi";
 const toVietnamInput = (value:string|null) => value ? new Date(Date.parse(value)+7*3600000).toISOString().slice(0,16) : "";
 
-export function FacultyAppealWindows({language}:{language?:string}) {
-  const [locale,setLocale] = useState<RequestsLocale>(locales(language));
+export function FacultyAppealWindows() {
+  const locale = parseLocale(useLocale());
   const [faculty,setFaculty] = useState("");
   const [term,setTerm] = useState("");
   const d=workflowCopy[locale];
   const choices=useAsyncResource(requestsApi.windowOptions,[]);
   const record=useAsyncResource(()=>requestsApi.window(faculty,term),[faculty,term],!!faculty&&!!term);
-  return <RequestLayout title={d.windows} locale={locale} onLanguage={setLocale}>
+  return <RequestLayout title={d.windows} locale={locale}>
     <RequestResourceNotice resource={choices} locale={locale} />
     {choices.data && <div className="grid gap-3 sm:grid-cols-2">
       <FormField label={d.faculty} hideRequirementBadge><Select value={faculty} onChange={e=>setFaculty(e.target.value)}
@@ -60,13 +62,13 @@ function WindowForm({window,locale,reload}:{window:RequestSchemas["Window"];loca
   </form>;
 }
 
-export function AdministratorRequestAssignment({language,requestId}:{language?:string;requestId?:string}) {
-  const [locale,setLocale]=useState<RequestsLocale>(locales(language));
+export function AdministratorRequestAssignment({requestId}:{requestId?:string}) {
+  const locale = parseLocale(useLocale());
   const [id,setId]=useState(requestId??"");
   const [selected,setSelected]=useState(requestId??"");
   const d=workflowCopy[locale];
   const record=useAsyncResource(()=>requestsApi.routing(selected),[selected],!!selected);
-  return <RequestLayout title={d.routing} locale={locale} onLanguage={setLocale}>
+  return <RequestLayout title={d.routing} locale={locale}>
     <form className="flex flex-wrap items-end gap-3" onSubmit={event=>{event.preventDefault();setSelected(id.trim());if(selected===id.trim())record.retry();}}>
       <FormField label={d.requestId} required hideRequirementBadge><TextInput value={id} onChange={event=>setId(event.target.value)} /></FormField>
       <Button type="submit" disabled={!/^(m-)?[1-9][0-9]{0,18}$/.test(id.trim())}>{d.search}</Button>

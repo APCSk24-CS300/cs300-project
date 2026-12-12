@@ -6,7 +6,7 @@ export type AttendanceQuery = Record<string, string | string[] | undefined>;
 export type AttendanceGrid = "grid" | "list";
 const resultStates = ["incomplete_attendance", "pending_verification", "verified", "pending_reconfirmation"] as const;
 
-export function readAttendanceQuery(params: AttendanceQuery) {
+export function readAttendanceQuery(params: AttendanceQuery, language?: string) {
   const text = (key: string) => {
     const value = params[key];
     return typeof value === "string" ? value : "";
@@ -19,7 +19,7 @@ export function readAttendanceQuery(params: AttendanceQuery) {
     initialOverdue: text("initialOverdue") === "true" ? true : undefined,
     page: Number.isInteger(page) && page > 0 && page <= 1_000_000 ? page : 1,
   };
-  return { filters, view: (text("view") === "list" ? "list" : "grid") as AttendanceGrid, locale: participationLocale(text("lang")) };
+  return { filters, view: (text("view") === "list" ? "list" : "grid") as AttendanceGrid, locale: participationLocale(language) };
 }
 
 export type AttendanceNavigation = ReturnType<typeof readAttendanceQuery>;
@@ -28,11 +28,10 @@ export function attendanceHref(context: AttendanceNavigation, activityId?: strin
   const target = [attendanceHome, ...(activityId ? [encodeURIComponent(activityId)] : []),
     ...(sessionId ? ["sessions", encodeURIComponent(sessionId)] : [])].join("/");
   const params = new URLSearchParams();
-  const { filters, view, locale } = context;
+  const { filters, view } = context;
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== "" && !(key === "page" && value === 1)) params.set(key, String(value));
   }
   if (view === "list") params.set("view", "list");
-  if (locale === "en") params.set("lang", "en");
   return params.size ? target + "?" + params.toString() : target;
 }

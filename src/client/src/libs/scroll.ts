@@ -44,6 +44,7 @@ export function scrollToSection(
   const top =
     element.getBoundingClientRect().top + window.scrollY - getHeaderOffset();
 
+  window.dispatchEvent(new CustomEvent(SECTION_NAVIGATE_EVENT, { detail: id }));
   window.scrollTo({
     top: Math.max(0, top),
     behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -83,50 +84,144 @@ export function useHashScroll(): void {
   }, []);
 }
 
+/** Fired by scrollToSection so the scroll spy can highlight the section that was asked for. */
+export const SECTION_NAVIGATE_EVENT = "myhcmus:section-navigate";
+
+/** How far below the header a section's top may sit and still count as the current one. */
+const ACTIVATION_TOLERANCE = 8;
+/** Keys that scroll the page; other keys (Tab, typing) leave a nav click's highlight alone. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+/** Quiet time after the last scroll event before a programmatic scroll counts as finished. */
+const SCROLL_SETTLE_MS = 150;
+
+/**
+ * The current section is the last one whose top has reached the line just below the fixed
+ * header. At the very bottom of the page the last section wins, since it may be too short to
+ * ever reach that line.
+ */
+export function getActiveSection(ids: readonly SectionId[]): SectionId | null {
+  const present = ids.filter((id) => document.getElementById(id) !== null);
+
+  if (present.length === 0) {
+    return null;
+  }
+
+  const root = document.documentElement;
+
+  if (root.scrollHeight > window.innerHeight && window.innerHeight + window.scrollY >= root.scrollHeight - 2) {
+    return present[present.length - 1];
+  }
+
+  const line = getHeaderOffset() + ACTIVATION_TOLERANCE;
+  let active = present[0];
+
+  for (const id of present) {
+    const element = document.getElementById(id);
+
+    if (element && element.getBoundingClientRect().top <= line) {
+      active = id;
+    }
+  }
+
+  return active;
+}
+
+/**
+ * Tracks which section is under the header (issue #164). A nav click highlights its target
+ * right away and keeps it until that scroll settles, so neighbours passed on the way, or a
+ * short last section the page cannot scroll to, never steal the highlight.
+ */
 export function useScrollSpy(ids: SectionId[]): SectionId | null {
   const [activeId, setActiveId] = useState<SectionId | null>(ids[0] ?? null);
   const key = ids.join(",");
 
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") {
-      return;
-    }
-
     const sectionIds = key.split(",").filter(Boolean) as SectionId[];
-    const visible = new Map<SectionId, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = entry.target.id as SectionId;
+    let frame = 0;
+    let locked = false;
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
-          if (entry.isIntersecting) {
-            visible.set(id, entry.intersectionRatio);
-          } else {
-            visible.delete(id);
-          }
-        }
+    const update = () => {
+      frame = 0;
+      const next = getActiveSection(sectionIds);
 
-        const next = sectionIds.find((id) => visible.has(id));
-
-        if (next) {
-          setActiveId(next);
-        }
-      },
-      {
-        rootMargin: `-${getHeaderOffset()}px 0px -55% 0px`,
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      },
-    );
-
-    for (const id of sectionIds) {
-      const element = document.getElementById(id);
-
-      if (element) {
-        observer.observe(element);
+      if (next) {
+        setActiveId(next);
       }
-    }
+    };
 
-    return () => observer.disconnect();
+    const unlock = () => {
+      locked = false;
+      clearTimeout(settleTimer);
+    };
+
+    const scheduleSettle = () => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(unlock, SCROLL_SETTLE_MS);
+    };
+
+    const onScroll = () => {
+      if (locked) {
+        scheduleSettle();
+        return;
+      }
+
+      if (!frame) {
+        frame = window.requestAnimationFrame(update);
+      }
+    };
+
+    const onNavigate = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail as SectionId;
+
+      if (!sectionIds.includes(id)) {
+        return;
+      }
+
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+      }
+
+      locked = true;
+      setActiveId(id);
+      scheduleSettle();
+    };
+
+    // The user taking over the scroll ends a nav click's hold on the highlight.
+    const onUserScroll = () => {
+      if (locked) {
+        unlock();
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (SCROLL_KEYS.has(event.key)) {
+        onUserScroll();
+      }
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    window.addEventListener(SECTION_NAVIGATE_EVENT, onNavigate);
+    window.addEventListener("wheel", onUserScroll, { passive: true });
+    window.addEventListener("touchstart", onUserScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener(SECTION_NAVIGATE_EVENT, onNavigate);
+      window.removeEventListener("wheel", onUserScroll);
+      window.removeEventListener("touchstart", onUserScroll);
+      window.removeEventListener("keydown", onKeyDown);
+      clearTimeout(settleTimer);
+
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
   }, [key]);
 
   return activeId;

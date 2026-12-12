@@ -99,9 +99,9 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     const { user, container } = await openDraft();
     await user.click(tab("Preview page"));
     const text = panel().textContent!;
-    const deadline = vnDateTime("2026-11-07T01:00:00.000Z");
+    const deadline = vnDateTime("2026-11-07T01:00:00.000Z", "en");
     const expected = [
-      "Draft workshop", "No category yet", "(faculty)", "Semesters", "Training score counted in", "Registration period", vnDateTime("2026-10-01T01:00:00.000Z"),
+      "Draft workshop", "No category yet", "(faculty)", "Semesters", "Training score counted in", "Registration period", vnDateTime("2026-10-01T01:00:00.000Z", "en"),
       "Cancellation deadline", deadline, "Capacity", "Unlimited", "Sessions", "Session 1: Hybrid", "Hall I", "https://meet.example.com/x",
       "Enrollment years", "2024, 2025", "Faculties", "Waiting list", "No waiting list", "Description", "Bring a <laptop>", "Files", "rules.pdf",
     ];

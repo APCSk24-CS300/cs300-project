@@ -1,3 +1,4 @@
+import { english } from "../../../../tests/english";
 import { describe, expect, it } from "vitest";
 import { AccountFieldsSchema, NewAccountSchema } from "@/features/admin-users/schema/new-account.schema";
 
@@ -12,7 +13,7 @@ const valid = {
 
 const issues = (input: unknown) => {
   const result = AccountFieldsSchema.safeParse(input);
-  return result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path.join("."), i.message]));
+  return result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path.join("."), english(i.message)]));
 };
 
 describe("account fields schema (data-model §2.6)", () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -30,11 +32,31 @@ function destinationFor(user: CurrentUser, redirectTo?: string): string {
   return redirectTo && isPathAllowedForRole(redirectTo, user.role) ? redirectTo : getDashboardPath(user.role);
 }
 
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.65} aria-hidden="true" className="size-4.5">
+      <rect x="2.5" y="4.25" width="15" height="11.5" rx="2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="m3.5 5.5 6.5 5 6.5-5" />
+    </svg>
+  );
+}
+
+function InputLockIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.65} aria-hidden="true" className="size-4.5">
+      <rect x="3.5" y="9" width="13" height="8.5" rx="2" />
+      <path strokeLinecap="round" d="M6.5 9V6.5a3.5 3.5 0 1 1 7 0V9" />
+    </svg>
+  );
+}
+
 /** UC-01 sign-in form: email + password only (FR-001), all alternative flows A1–A7. */
 export default function LoginForm({ redirectTo }: LoginFormProps) {
+  const t = useTranslations("auth.login");
   const router = useRouter();
   const { login, status, user } = useAuth();
   const [loginError, setLoginError] = useState<string | null>(null);
+  const tm = useMessage();
   const alertRef = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
 
@@ -90,27 +112,35 @@ export default function LoginForm({ redirectTo }: LoginFormProps) {
         })(event);
       }}
     >
-      <FormField label="Email address" required error={errors.email?.message}>
+      <FormField label={t("emailLabel")} size="auth" hideRequirementBadge required error={errors.email?.message}>
         <TextInput
           type="email"
+          variant="auth"
+          leftIcon={<MailIcon />}
           autoComplete="email"
-          placeholder="Enter your email..."
+          placeholder={t("emailPlaceholder")}
           {...form.register("email")}
         />
       </FormField>
 
-      <FormField label="Password" required error={errors.password?.message}>
-        <PasswordInput autoComplete="current-password" placeholder="Enter your password..." {...form.register("password")} />
+      <FormField label={t("passwordLabel")} size="auth" hideRequirementBadge required error={errors.password?.message}>
+        <PasswordInput
+          variant="auth"
+          leftIcon={<InputLockIcon />}
+          autoComplete="current-password"
+          placeholder={t("passwordPlaceholder")}
+          {...form.register("password")}
+        />
       </FormField>
 
       {loginError ? (
         <Alert ref={alertRef} variant="error">
-          {loginError}
+          {tm(loginError)}
         </Alert>
       ) : null}
 
-      <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full rounded-2xl">
-        {isSubmitting ? "Logging in..." : "Log In"}
+      <Button type="submit" size="lg" isLoading={isSubmitting} className="h-12 w-full rounded-xl">
+        {isSubmitting ? t("pending") : t("submit")}
       </Button>
     </form>
   );

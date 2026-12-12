@@ -52,7 +52,7 @@ GEMINI_BACKUP_MODEL=gemini-2.5-flash
 AI_HISTORY_SECRET=<32 or more random characters>
 AI_DB_USER=ai_gateway
 AI_DB_PASSWORD=<choose a password for the AI database role>
-GEMINI_CLASSIFIER_MODEL=gemini-2.5-flash-lite
+GEMINI_DECISION_MODEL=gemini-decision-1
 GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
@@ -63,6 +63,17 @@ To generate random text for `JWT_SECRET` and `AI_HISTORY_SECRET`:
 ```
 
 ## 3. Start the containers
+
+For a hosted Supabase database, configure the `DB_*` and `AI_DB_*` values in
+`server/.env` using `server/.env.example`, then run the backend alone:
+
+```powershell
+docker compose -f docker-compose.hosted.yml up -d --build
+```
+
+This mode does not require `db/.env` or a local PostgreSQL container. Use the Supabase
+migration workflow for its schema; skip the local SQL bootstrap in step 4. Rebuild the
+image after source changes. For a local database, use the standard Compose setup below.
 
 ```powershell
 docker compose up -d --build
@@ -97,15 +108,34 @@ Check that the AI part is installed:
   docker compose exec -T db psql -U myhcmus -d myHCMUS
 ```
 
-You should see 16 rows, including `ai.enabled = true`.
+For the local SQL bootstrap, `ai.enabled` defaults to `true`. Supabase migrations intentionally
+start with `ai.enabled = false` until provider credentials have been verified. After verifying the
+chat and Decisions API credentials, explicitly enable the assistant in the target database:
+
+```sql
+UPDATE "SystemSetting" SET setting_value = 'true' WHERE setting_key = 'ai.enabled';
+```
+
+The server caches this setting for up to 10 seconds. `GEMINI_DECISION_MODEL` configures the
+Decisions API classifier; `GEMINI_CLASSIFIER_MODEL` is an obsolete name and is not read.
+The classifier uses a Decisions model, rather than the chat model used by `GEMINI_MODEL`.
+
+If `/health` or `/api/v1/ai/chat` returns an unexpected 404, check which process owns port 8080
+before starting the server. For the real web client, use `NEXT_PUBLIC_API_BASE_URL=/api/backend`
+and `BACKEND_API_URL=http://localhost:8080/api/v1`. Notifications also use this forwarder.
 
 ## 5. Get a test token
 
-Backend login does not issue tokens for seeded users yet, so use the dev token script with a seeded user id:
+Sign in through the app or `POST /api/v1/auth/login` to get a normal access token.
+For local SQL seed development checks, the dev token script can also issue a temporary token:
 
 ```powershell
 $token = (docker compose exec -T server node scripts/mint-dev-token.ts SEED-STUDENT-1).Trim()
 ```
+
+`SEED-STUDENT-1` belongs to the local SQL seed. Hosted migrations use `DEMO-STUDENT`
+instead; use an existing account in the target database. For hosted Compose commands, add
+`-f docker-compose.hosted.yml`. A token for a nonexistent user correctly receives 403.
 
 Seeded users: `SEED-STUDENT-1` to `SEED-STUDENT-3` (students), `SEED-MANAGER` (manager), `SEED-ADMIN` (administrator, cannot chat).
 

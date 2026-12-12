@@ -1,5 +1,7 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/libs/cn";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 
 type LoadingStateProps = {
   variant?: "page" | "section";
@@ -8,7 +10,8 @@ type LoadingStateProps = {
 };
 
 /** The one loading presentation for every screen (FR-026). Keeps layout stable. */
-export function LoadingState({ variant = "section", label = "Loading…", className }: LoadingStateProps) {
+export function LoadingState({ variant = "section", label, className }: LoadingStateProps) {
+  const t = useTranslations("common");
   return (
     <div
       role="status"
@@ -19,7 +22,8 @@ export function LoadingState({ variant = "section", label = "Loading…", classN
         className,
       )}
     >
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t("loading")}</span>
+      <ProgressSignal />
       {variant === "page" ? (
         <div className="flex w-full max-w-md flex-col gap-3">
           <Skeleton className="h-8 w-1/2" />

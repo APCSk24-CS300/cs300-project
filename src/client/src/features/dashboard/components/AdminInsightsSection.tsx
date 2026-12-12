@@ -1,11 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { NavItemIcon } from "@/components/icons/NavIcons";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ROLE_LABEL } from "@/libs/roles";
 import { useAdminDashboardData } from "@/features/dashboard/hooks/useAdminDashboardData";
 
@@ -26,6 +27,8 @@ function pct(part: number, total: number): number {
  * powered by existing admin-users endpoints.
  */
 export function AdminInsightsSection() {
+  const t = useTranslations("dashboard.insights");
+  const tRoot = useTranslations();
   const { status, data, retry } = useAdminDashboardData(true);
 
   if (status === "error") {
@@ -34,14 +37,14 @@ export function AdminInsightsSection() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="admin-insights-heading" className="text-base font-semibold text-heading">
-              Directory &amp; Account Insights
+              {t("title")}
             </h2>
             <p className="mt-0.5 text-sm text-text-muted">
-              Live account metrics could not be loaded right now.
+              {t("failed")}
             </p>
           </div>
           <Button variant="ghost" size="sm" className="border border-divider" onClick={retry}>
-            Retry
+            {t("retry")}
           </Button>
         </div>
       </section>
@@ -53,30 +56,30 @@ export function AdminInsightsSection() {
   const kpis = [
     {
       id: "users",
-      label: "Total Accounts",
+      label: t("totalAccounts"),
       value: data?.totalUsers,
-      hint: "Registered campus accounts",
+      hint: t("totalHint"),
       tone: "bg-info-surface text-primary",
     },
     {
       id: "profile",
-      label: "Students",
+      label: t("students"),
       value: data?.studentCount,
-      hint: "Undergraduate & student accounts",
+      hint: t("studentsHint"),
       tone: "bg-primary/10 text-primary",
     },
     {
       id: "activities",
-      label: "Activity Managers",
+      label: t("managers"),
       value: data?.managerCount,
-      hint: "Clubs, departments & organizers",
+      hint: t("managersHint"),
       tone: "bg-accent-gold/15 text-accent-gold-strong",
     },
     {
       id: "services",
-      label: "Faculties",
+      label: t("faculties"),
       value: data?.facultiesCount,
-      hint: "Academic units configured",
+      hint: t("facultiesHint"),
       tone: "bg-success/10 text-success",
     },
   ];
@@ -91,28 +94,28 @@ export function AdminInsightsSection() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 id="admin-insights-heading" className="text-xl font-semibold text-heading">
-            Directory &amp; Account Insights
+            {t("title")}
           </h2>
-          <p className="mt-0.5 text-sm text-text-muted">Live snapshot of campus accounts and academic units</p>
+          <p className="mt-0.5 text-sm text-text-muted">{t("snapshot")}</p>
         </div>
         <Link
           href="/admin/users"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-dark"
         >
-          <span>Open User Directory</span>
+          <span>{t("openDirectory")}</span>
           <ArrowRightIcon className="size-4" />
         </Link>
       </div>
 
       {/* KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
           <div
             key={kpi.id}
-            className="flex flex-col justify-between gap-3 rounded-2xl border border-divider bg-surface p-5 shadow-xs"
+            className="lift flex flex-col justify-between gap-3 rounded-card border border-divider bg-surface p-5 shadow-card"
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[13px] font-semibold uppercase tracking-wider text-text-muted">{kpi.label}</span>
+              <span className="text-[0.8125rem] font-semibold uppercase tracking-wider text-text-muted">{kpi.label}</span>
               <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${kpi.tone}`}>
                 <NavItemIcon id={kpi.id} className="size-4.5" />
               </span>
@@ -135,14 +138,14 @@ export function AdminInsightsSection() {
         <div className="flex flex-col rounded-2xl border border-divider bg-surface shadow-xs lg:col-span-7">
           <div className="flex items-center justify-between gap-3 border-b border-divider px-5 py-4">
             <div>
-              <h3 className="text-base font-semibold text-heading sm:text-[17px]">Recently Created Accounts</h3>
-              <p className="text-sm text-text-muted">Latest accounts added to myHCMUS</p>
+              <h3 className="text-base font-semibold text-heading sm:text-[1.0625rem]">{t("recentTitle")}</h3>
+              <p className="text-sm text-text-muted">{t("recentSubtitle")}</p>
             </div>
             <Link
               href="/admin/users"
               className="text-sm font-semibold text-primary hover:underline"
             >
-              View all
+              {t("viewAll")}
             </Link>
           </div>
           {loading ? (
@@ -152,7 +155,7 @@ export function AdminInsightsSection() {
               ))}
             </div>
           ) : data.recentUsers.length === 0 ? (
-            <div className="p-6 text-center text-[15px] text-text-muted">No accounts created yet.</div>
+            <div className="p-6 text-center text-[0.9375rem] text-text-muted">{t("noAccounts")}</div>
           ) : (
             <div className="divide-y divide-divider">
               {data.recentUsers.map((account) => (
@@ -161,17 +164,15 @@ export function AdminInsightsSection() {
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface-muted/40"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-heading">{account.fullName}</p>
+                    <p className="truncate text-[0.9375rem] font-semibold text-heading">{account.fullName}</p>
                     <p className="truncate text-sm text-text-muted">{account.email}</p>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
-                      {account.role ? ROLE_LABEL[account.role] : "Unassigned"}
+                  <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+                    <span className="whitespace-nowrap rounded-pill bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-heading">
+                      {account.role ? tRoot(ROLE_LABEL[account.role]) : t("unassigned")}
                     </span>
-                    <Badge tone={account.status === "active" ? "success" : "neutral"} withDot>
-                      {account.status === "active" ? "Active" : "Inactive"}
-                    </Badge>
-                    <span className="hidden text-[13px] text-text-muted tabular-nums sm:inline">
+                    <StatusBadge status={account.status} className="whitespace-nowrap" />
+                    <span className="hidden whitespace-nowrap text-right text-[0.8125rem] text-text-muted tabular-nums sm:inline">
                       {dateFormat.format(account.createdAt)}
                     </span>
                   </div>
@@ -184,8 +185,8 @@ export function AdminInsightsSection() {
         {/* Role Distribution (5 cols) */}
         <div className="flex flex-col justify-between gap-5 rounded-2xl border border-divider bg-surface p-5 shadow-xs lg:col-span-5">
           <div>
-            <h3 className="text-base font-semibold text-heading sm:text-[17px]">User Distribution by Role</h3>
-            <p className="mt-0.5 text-sm text-text-muted">Proportion of assigned roles across active directory</p>
+            <h3 className="text-base font-semibold text-heading sm:text-[1.0625rem]">{t("distributionTitle")}</h3>
+            <p className="mt-0.5 text-sm text-text-muted">{t("distributionSubtitle")}</p>
 
             {loading ? (
               <div className="mt-5 flex flex-col gap-3">
@@ -196,37 +197,37 @@ export function AdminInsightsSection() {
             ) : (
               <>
                 <div
-                  aria-label="User role distribution bar"
+                  aria-label={t("distributionBar")}
                   className="mt-5 flex h-3.5 w-full overflow-hidden rounded-pill bg-surface-muted"
                 >
                   {studentPct > 0 ? (
                     <div
                       style={{ width: `${studentPct}%` }}
                       className="bg-primary transition-all"
-                      title={`Students: ${data.studentCount}`}
+                      title={t("studentCount", { count: String(data.studentCount) })}
                     />
                   ) : null}
                   {managerPct > 0 ? (
                     <div
                       style={{ width: `${managerPct}%` }}
                       className="bg-accent-gold transition-all"
-                      title={`Managers: ${data.managerCount}`}
+                      title={t("managerCount", { count: String(data.managerCount) })}
                     />
                   ) : null}
                   {adminPct > 0 ? (
                     <div
                       style={{ width: `${adminPct}%` }}
                       className="bg-heading transition-all"
-                      title={`Administrators: ${data.adminCount}`}
+                      title={t("adminCount", { count: String(data.adminCount) })}
                     />
                   ) : null}
                 </div>
 
-                <ul className="mt-5 flex flex-col gap-3 text-[15px]">
+                <ul className="mt-5 flex flex-col gap-3 text-[0.9375rem]">
                   <li className="flex items-center justify-between">
                     <span className="flex items-center gap-2.5 text-heading">
                       <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" />
-                      <span>Students</span>
+                      <span>{t("students")}</span>
                     </span>
                     <span className="font-semibold text-heading tabular-nums">
                       {data.studentCount} <span className="text-sm font-normal text-text-muted">({studentPct}%)</span>
@@ -235,7 +236,7 @@ export function AdminInsightsSection() {
                   <li className="flex items-center justify-between">
                     <span className="flex items-center gap-2.5 text-heading">
                       <span aria-hidden="true" className="size-2.5 rounded-full bg-accent-gold" />
-                      <span>Managers</span>
+                      <span>{t("managersShort")}</span>
                     </span>
                     <span className="font-semibold text-heading tabular-nums">
                       {data.managerCount} <span className="text-sm font-normal text-text-muted">({managerPct}%)</span>
@@ -244,7 +245,7 @@ export function AdminInsightsSection() {
                   <li className="flex items-center justify-between">
                     <span className="flex items-center gap-2.5 text-heading">
                       <span aria-hidden="true" className="size-2.5 rounded-full bg-heading" />
-                      <span>Administrators</span>
+                      <span>{t("administratorsShort")}</span>
                     </span>
                     <span className="font-semibold text-heading tabular-nums">
                       {data.adminCount} <span className="text-sm font-normal text-text-muted">({adminPct}%)</span>
@@ -257,7 +258,7 @@ export function AdminInsightsSection() {
 
           <div className="border-t border-divider pt-4">
             <p className="text-sm text-text-muted">
-              Role permissions and one-role-per-account rules are enforced on account creation.
+              {t("footnote")}
             </p>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   api,
+  getApiBaseUrl,
   setAccountDisabledHandler,
   setPasswordChangeRequiredHandler,
   setTokenProvider,
@@ -10,6 +11,7 @@ import {
   unwrapServiceResponse,
   versionFromEtag,
 } from "./api-client";
+import { apiUrl } from "@/mocks/utils/shape";
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -21,10 +23,19 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 describe("api client", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     setTokenProvider(null);
     setUnauthorizedHandler(null);
     setAccountDisabledHandler(null);
     setPasswordChangeRequiredHandler(null);
+  });
+
+  it("uses the preview origin for production mock requests and handlers", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_API_MODE", "mock");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://localhost:8080/api/v1");
+    expect(getApiBaseUrl()).toBe(`${window.location.origin}/api/v1`);
+    expect(apiUrl("/auth/login")).toBe(`${window.location.origin}/api/v1/auth/login`);
   });
 
   it("forwards an abort signal to fetch and returns parsed JSON", async () => {
@@ -95,6 +106,21 @@ describe("api client", () => {
   it("maps a failed fetch to NETWORK_ERROR", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     await expect(api.get("/x")).rejects.toMatchObject({ code: "NETWORK_ERROR", status: 0 });
+  });
+
+  it("preserves abort errors from fetch across browser and Node realms", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+    await expect(api.get("/x", { signal: new AbortController().signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
+  it("preserves cancellation when the fetch implementation rejects with a network error", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+
+    await expect(api.get("/x", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
   });
 
   it("calls the session handlers for 401, ACCOUNT_DISABLED and PASSWORD_CHANGE_REQUIRED", async () => {

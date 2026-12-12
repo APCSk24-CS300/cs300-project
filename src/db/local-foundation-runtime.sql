@@ -1,0 +1,117 @@
+-- First initialization of the isolated DB-01 Compose volume only. Never apply to a reused database.
+\connect "myHCMUS"
+\getenv local_runtime_password F7_F10_RUNTIME_PASSWORD
+\getenv local_ai_password F7_F10_AI_PASSWORD
+
+BEGIN;
+CREATE ROLE app_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_runtime_password';
+ALTER ROLE ai_gateway NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_ai_password';
+REVOKE CONNECT, TEMPORARY ON DATABASE "myHCMUS" FROM PUBLIC;
+GRANT CONNECT ON DATABASE "myHCMUS" TO app_runtime, ai_gateway;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO app_runtime, ai_gateway;
+
+-- Reference and owner-published facts are consumed by the normal application.
+GRANT SELECT ON "Role", "Permission", "RolePermission", "RoleAllowedPermission",
+  "Faculty", "Major", "Department", "Club", "Organization", "ActivityCategory", "AppealStatus",
+  "Semester", "ScoreCriterion", "ScoringPolicyVersion", "User", "UserRole", "UserPermission",
+  "Student", "Manager", "Administrator", "OrganizationMember", "UserInterest",
+  "Activity", "ActivityManage", "ActivityFollow", "ActivitySchedule", "ActivityEligibility",
+  "ActivityEligibleYear", "ActivityScore", "Registration", "RegistrationSession",
+  "RegistrationParticipationWindow", "Attendance", "Participation", "Appeal", "RequestAssignment",
+  "RequestRevision", "RecognitionRequestDetail", "Recognition", "TrainingScore", "ScoreChange",
+  "ScoreAdjustment", "ActivityAnnouncement", "ActivityAttachment", "ServiceLink", "SystemSetting",
+  "AuditLog", "RefreshToken", "ImportSession", "Notification", "NotificationDelivery",
+  "NotificationPreference", "AttendanceList", "AttendanceListMember", "ParticipationListVersion",
+  "ActivityAwardCandidate", "ActivityScoreAwardClaim", "TrainingPolicy", "TrainingPolicySection",
+  "TrainingPolicyRule", "TrainingPolicyEvidence", "TrainingAssessmentContext", "SemesterTrainingPolicy",
+  "ActivityTrainingPolicy", "TrainingScoreRuleLink", "TrainingEvidenceReview", "TrainingEvidenceState",
+  "TrainingEvidenceEvent" TO app_runtime;
+
+-- Current normal paths: auth and profile, notifications, registration, activity and attendance input.
+-- Official confirmation, evidence effects, publication, and Requests writes remain gated.
+GRANT INSERT ON "User", "UserRole", "Student", "RefreshToken", "AuditLog", "Notification",
+  "NotificationDelivery" TO app_runtime;
+GRANT UPDATE (full_name, password_hash, must_change_password) ON "User" TO app_runtime;
+GRANT DELETE ON "RefreshToken" TO app_runtime;
+GRANT INSERT, UPDATE, DELETE ON "UserInterest", "NotificationPreference", "ActivityFollow" TO app_runtime;
+GRANT UPDATE ON "NotificationDelivery" TO app_runtime;
+GRANT UPDATE (read_at) ON "Notification" TO app_runtime;
+GRANT INSERT, UPDATE ON "Registration", "Attendance", "Activity", "ActivitySchedule",
+  "ActivityAttachment", "ImportSession", "AttendanceList" TO app_runtime;
+GRANT INSERT ON "ActivityAnnouncement" TO app_runtime;
+GRANT INSERT, DELETE ON "RegistrationSession", "RegistrationParticipationWindow", "ActivityManage",
+  "ActivityEligibility", "ActivityEligibleYear", "AttendanceListMember" TO app_runtime;
+GRANT DELETE ON "ActivitySchedule", "ActivityAttachment", "ImportSession" TO app_runtime;
+-- FOR SHARE in access checks requires UPDATE privilege on at least one column.
+-- These relations have no application-issued UPDATE in the local foundation.
+CREATE FUNCTION public.local_foundation_deny_update() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $guard$
+BEGIN
+  IF current_user = 'app_runtime' THEN
+    RAISE EXCEPTION 'This local grant is for row locks only' USING ERRCODE = '42501';
+  END IF;
+  RETURN NULL;
+END;
+$guard$;
+REVOKE ALL ON FUNCTION public.local_foundation_deny_update() FROM PUBLIC;
+
+DO $locks$
+DECLARE item record;
+BEGIN
+  FOR item IN SELECT * FROM (VALUES
+    ('Organization','organization_id'), ('OrganizationMember','membership_id'),
+    ('UserRole','role_id'), ('UserPermission','permission_id'), ('Role','role_id'),
+    ('Permission','permission_id'), ('RoleAllowedPermission','permission_code'),
+    ('ActivityManage','user_id')
+  ) AS scope(relation, column_name)
+  LOOP
+    EXECUTE format('CREATE TRIGGER local_foundation_lock_only BEFORE UPDATE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.local_foundation_deny_update()', item.relation);
+    EXECUTE format('GRANT UPDATE (%I) ON public.%I TO app_runtime', item.column_name, item.relation);
+  END LOOP;
+END;
+$locks$;
+
+DO $permissions$
+DECLARE relation text;
+DECLARE sequence_name text;
+BEGIN
+  FOREACH relation IN ARRAY ARRAY['ActivityTrainingPolicy','TrainingScoreRuleLink',
+    'TrainingEvidenceReview','TrainingEvidenceState','TrainingEvidenceEvent']
+  LOOP
+    EXECUTE format('CREATE POLICY local_foundation_read ON public.%I FOR SELECT TO app_runtime USING (true)', relation);
+  END LOOP;
+  FOR sequence_name IN
+    SELECT s.relname FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace
+    JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a','i')
+    JOIN pg_class t ON t.oid = d.refobjid
+    WHERE n.nspname = 'public' AND s.relkind = 'S'
+      AND has_table_privilege('app_runtime', t.oid, 'INSERT')
+  LOOP
+    EXECUTE format('GRANT USAGE ON SEQUENCE public.%I TO app_runtime', sequence_name);
+  END LOOP;
+END;
+$permissions$;
+GRANT USAGE ON SEQUENCE registration_queue_seq TO app_runtime;
+
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ai_gateway;
+GRANT USAGE ON SEQUENCE "AiFlag_flag_id_seq", "AiKnowledgeChunk_chunk_id_seq", "AiToolCall_tool_call_id_seq" TO ai_gateway;
+COMMIT;
+
+\i /myhcmus-db/local-faculty-authority-access.sql
+DO $phase_c$
+BEGIN
+  IF to_regprocedure('public.phase_c_apply_local_runtime()') IS NOT NULL THEN
+    PERFORM public.phase_c_apply_local_runtime();
+  END IF;
+  IF to_regprocedure('public.phase_c_replace_manager_permissions(text,text,integer[],integer,text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.phase_c_replace_manager_permissions(text,text,integer[],integer,text) TO app_runtime;
+  END IF;
+  IF to_regprocedure('public.phase_d_apply_local_runtime()') IS NOT NULL THEN
+    PERFORM public.phase_d_apply_local_runtime();
+  END IF;
+  IF to_regprocedure('public.phase_d_allow_first_occurrence()') IS NOT NULL THEN
+    PERFORM public.phase_d_allow_first_occurrence();
+  END IF;
+END
+$phase_c$;

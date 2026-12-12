@@ -29,6 +29,14 @@ describe("proxy (route guard)", () => {
     expect(location(proxy(request("/admin/users", { role: "student" })))).toBe("http://localhost:3000/forbidden");
   });
 
+  it.each([
+    ["student", "/manager/dashboard"], ["student", "/admin/dashboard"],
+    ["manager", "/student/dashboard"], ["manager", "/admin/dashboard"],
+    ["administrator", "/student/dashboard"], ["administrator", "/manager/dashboard"],
+  ] as const)("blocks %s from opening %s", (role, path) => {
+    expect(location(proxy(request(path, { role })))).toBe("http://localhost:3000/forbidden");
+  });
+
   it("allows the own area and marks it no-store (UC-02 A4)", () => {
     const res = proxy(request("/student/dashboard", { role: "student" }));
     expect(location(res)).toBeNull();
@@ -71,6 +79,12 @@ describe("proxy (route guard)", () => {
       expect(location(proxy(request("/admin/services", { role: "administrator" })))).toBeNull();
     });
   });
+  describe("Settings route (specs/008-user-settings)", () => {
+    it("sends signed-out visitors from /settings to sign-in with a return path", () => {
+      expect(location(proxy(request("/settings")))).toBe("http://localhost:3000/login?redirectTo=%2Fsettings");
+    });
+  });
+
   describe("My profile route (plan 006 step 3)", () => {
     it("sends signed-out visitors from /profile to sign-in and lets every role in, marked no-store", () => {
       expect(location(proxy(request("/profile")))).toBe("http://localhost:3000/login?redirectTo=%2Fprofile");

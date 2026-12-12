@@ -23,7 +23,11 @@ It provides personalized activity recommendations based on factors such as:
 The assistant aims to reduce the time students spend searching for activities and help them make informed decisions about extracurricular participation.
 
 # Installation
-TBA
+
+For the restricted Function 7 and Function 10 development environment, follow the
+[local PostgreSQL setup](src/db/README.md#restricted-local-postgresql-for-f7f10).
+It covers connecting a new worktree to the verified database, bootstrapping a separate
+database, and starting the normal backend and frontend.
 
 # Build
 TBA

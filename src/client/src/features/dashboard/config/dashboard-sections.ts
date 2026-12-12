@@ -1,3 +1,4 @@
+import en from "@/messages/en.json";
 import type { RoleCode } from "@/libs/roles";
 
 export interface DashboardSection {
@@ -14,29 +15,22 @@ export const DASHBOARD_SECTIONS: Record<RoleCode, DashboardSection[]> = {
   student: [
     {
       id: "upcoming",
-      title: "Upcoming activities",
-      description: "Confirmed sessions on your schedule",
+      title: en.dashboard.sections.student.upcoming.title,
+      description: en.dashboard.sections.student.upcoming.description,
       status: "unavailable",
       ucRef: "UC-32 A3",
     },
     {
       id: "registrations",
-      title: "Registration status",
-      description: "Pending, waitlisted, and confirmed sign-ups",
-      status: "unavailable",
-      ucRef: "UC-32 A3",
-    },
-    {
-      id: "score",
-      title: "Training score",
-      description: "Current semester score and criterion progress",
+      title: en.dashboard.sections.student.registrations.title,
+      description: en.dashboard.sections.student.registrations.description,
       status: "unavailable",
       ucRef: "UC-32 A3",
     },
     {
       id: "requests",
-      title: "My requests",
-      description: "Activity recognition and score appeal updates",
+      title: en.dashboard.sections.student.requests.title,
+      description: en.dashboard.sections.student.requests.description,
       status: "unavailable",
       ucRef: "UC-32 A3",
     },
@@ -44,29 +38,29 @@ export const DASHBOARD_SECTIONS: Record<RoleCode, DashboardSection[]> = {
   manager: [
     {
       id: "activities",
-      title: "My activities",
-      description: "Draft, published, and ongoing events",
+      title: en.dashboard.sections.manager.activities.title,
+      description: en.dashboard.sections.manager.activities.description,
       status: "unavailable",
       ucRef: "UC-32 A4",
     },
     {
       id: "registrations",
-      title: "Registrations",
-      description: "Participant sign-ups and waiting lists",
+      title: en.dashboard.sections.manager.registrations.title,
+      description: en.dashboard.sections.manager.registrations.description,
       status: "unavailable",
       ucRef: "UC-32 A4",
     },
     {
       id: "upcoming",
-      title: "Upcoming activities",
-      description: "Next scheduled sessions under your scope",
+      title: en.dashboard.sections.manager.upcoming.title,
+      description: en.dashboard.sections.manager.upcoming.description,
       status: "unavailable",
       ucRef: "UC-32 A4",
     },
     {
       id: "verifications",
-      title: "Pending verifications",
-      description: "Attendance and appeal reviews awaiting action",
+      title: en.dashboard.sections.manager.verifications.title,
+      description: en.dashboard.sections.manager.verifications.description,
       status: "unavailable",
       ucRef: "UC-32 A4",
     },
@@ -74,29 +68,29 @@ export const DASHBOARD_SECTIONS: Record<RoleCode, DashboardSection[]> = {
   administrator: [
     {
       id: "activity",
-      title: "System activity",
-      description: "Recent platform events and organization trends",
+      title: en.dashboard.sections.administrator.activity.title,
+      description: en.dashboard.sections.administrator.activity.description,
       status: "unavailable",
       ucRef: "UC-32 A5",
     },
     {
       id: "registrations",
-      title: "Registrations",
-      description: "Campus-wide activity enrollment summary",
+      title: en.dashboard.sections.administrator.registrations.title,
+      description: en.dashboard.sections.administrator.registrations.description,
       status: "unavailable",
       ucRef: "UC-32 A5",
     },
     {
       id: "participation",
-      title: "Verified participation",
-      description: "Confirmed attendance across faculties",
+      title: en.dashboard.sections.administrator.participation.title,
+      description: en.dashboard.sections.administrator.participation.description,
       status: "unavailable",
       ucRef: "UC-32 A5",
     },
     {
       id: "scores",
-      title: "Training scores",
-      description: "Semester training-score distribution",
+      title: en.dashboard.sections.administrator.scores.title,
+      description: en.dashboard.sections.administrator.scores.description,
       status: "unavailable",
       ucRef: "UC-32 A5",
     },

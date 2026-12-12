@@ -4,6 +4,14 @@ import type {
   LandingActivitiesDTO,
   ListLandingActivitiesDTO,
 } from "@/features/activities/types";
+import { readRegistrationDb } from "@/mocks/db/registration-store";
+
+const homeActivities = readRegistrationDb().activities;
+function homeSession(id: string) {
+  const session = homeActivities.find((activity) => activity.id === id)?.sessions[0];
+  if (!session) throw new Error(`Missing homepage activity ${id}`);
+  return session;
+}
 
 const FEATURED: ActivityDTO[] = [
   {
@@ -12,8 +20,8 @@ const FEATURED: ActivityDTO[] = [
       "HỘI THẢO ĐỊNH HƯỚNG KIẾN THỨC VÀ KỸ NĂNG THIẾT KẾ VI MẠCH NĂM 2026",
     image_url: "/images/landing/highlight-activities.png",
     categories: ["Academic", "Science"],
-    start_time: "2026-10-17T08:00:00+07:00",
-    end_time: "2026-10-17T10:00:00+07:00",
+    start_time: homeSession("act-001").startsAt,
+    end_time: homeSession("act-001").endsAt,
     location: "I.32, HCMUS",
     registration_status: "open",
   },
@@ -22,10 +30,10 @@ const FEATURED: ActivityDTO[] = [
     title: "CAMPUS VOLUNTEER DAY 2026",
     image_url: "/images/landing/highlight-journey.png",
     categories: ["Community"],
-    start_time: "2026-10-20T07:30:00+07:00",
-    end_time: "2026-10-20T11:30:00+07:00",
+    start_time: homeSession("act-002").startsAt,
+    end_time: homeSession("act-002").endsAt,
     location: "HCMUS Campus",
-    registration_status: "upcoming",
+    registration_status: "open",
   },
 ];
 
@@ -35,8 +43,8 @@ const UPCOMING: ActivityDTO[] = [
     title: "THÔNG BÁO CUỘC THI SÁNG TẠO VIDEO NGẮN VỀ HCMUS NĂM 2026",
     image_url: "/images/landing/activity-placeholder.png",
     categories: ["Media"],
-    start_time: "2026-10-29T08:00:00+07:00",
-    end_time: "2026-10-29T10:00:00+07:00",
+    start_time: homeSession("act-003").startsAt,
+    end_time: homeSession("act-003").endsAt,
     location: "Online",
     registration_status: "open",
   },
@@ -45,20 +53,20 @@ const UPCOMING: ActivityDTO[] = [
     title: "WORKSHOP KỸ NĂNG THUYẾT TRÌNH",
     image_url: null,
     categories: ["Soft Skills"],
-    start_time: "2026-11-02T13:30:00+07:00",
-    end_time: "2026-11-02T16:00:00+07:00",
+    start_time: homeSession("act-004").startsAt,
+    end_time: homeSession("act-004").endsAt,
     location: "Room 203, HCMUS",
-    registration_status: "closed",
+    registration_status: "open",
   },
   {
     id: "act-005",
     title: "STUDENT RESEARCH SHOWCASE",
     image_url: "/images/landing/highlight-campus.png",
     categories: ["Research", "Science"],
-    start_time: "2026-11-08T08:00:00+07:00",
-    end_time: "2026-11-08T17:00:00+07:00",
+    start_time: homeSession("act-005").startsAt,
+    end_time: homeSession("act-005").endsAt,
     location: "Main Hall, HCMUS",
-    registration_status: "upcoming",
+    registration_status: "open",
   },
 ];
 

@@ -1,4 +1,252 @@
+## Restricted local PostgreSQL for F7/F10
+
+Use the [PowerShell launcher](../local-f7-f10.ps1) from this checkout with a local
+Docker context and Docker Compose. Install backend and frontend dependencies with
+`npm --prefix src/server ci` and `npm --prefix src/client ci` before starting the apps.
+
+### Reuse the verified database
+
+The existing project `myhcmus-f7-f10-local` owns the only container attached to
+`myhcmus-f7-f10-local_postgres`. It publishes `myHCMUS` on `127.0.0.1:15432`.
+Keep that container and its source mounts in the owning worktree. In this worktree,
+configure the two app logins using the existing, ignored backend settings:
+
+```powershell
+$previousBackendEnv = 'path/to/the/owning/worktree/src/server/.env'
+./src/local-f7-f10.ps1 -Mode Reuse -Action Configure -ConfigurationSource $previousBackendEnv
+./src/local-f7-f10.ps1 -Mode Reuse -Action Status
+./src/local-f7-f10.ps1 -Mode Reuse -Action Verify
+```
+
+`Configure` creates `src/server/.env` and, if needed, `src/client/.env.local`.
+It carries over the DB and AI passwords and signing secrets without printing them.
+If the ignored backend file is already provisioned, omit `-ConfigurationSource` to
+validate it. Keep these files private. An existing backend file is never overwritten.
+If the database is stopped, use `-Mode Reuse -Action Start` on the existing container,
+wait for healthy status, then run `Verify`. `Verify` compares the live migration
+ledger to the worktree's numbered basenames and checks database identity and role flags.
+Reuse never runs Compose or migration SQL.
+
+### Bootstrap a separate local database
+
+```powershell
+./src/local-f7-f10.ps1 -Mode Isolated -Action Bootstrap
+./src/local-f7-f10.ps1 -Mode Isolated -Action Status
+./src/local-f7-f10.ps1 -Mode Isolated -Action Verify
+```
+
+This project uses its own `myhcmus-f7-f10-db01-bootstrap_postgres` volume and
+`127.0.0.1:15433`. The existing database can stay online. Bootstrap creates ignored
+`src/db/.env.db01-bootstrap` and `src/server/.env.db01-bootstrap` files with fresh
+credentials. Keep them for subsequent use. The standard Docker initializer applies the
+numbered migrations only on first initialization. The
+[local role SQL](local-foundation-runtime.sql) runs immediately afterward and is
+specific to a fresh volume. If initialization fails after the volume is created,
+inspect the isolated project and its logs before attempting recovery. The launcher
+refuses another bootstrap against an existing project or volume.
+
+### Start and stop the applications
+
+In separate terminals, use the same configured mode for both applications:
+
+```powershell
+./src/local-f7-f10.ps1 -Mode Reuse -Action Server
+./src/local-f7-f10.ps1 -Mode Reuse -Action Client
+```
+
+Use `-Mode Isolated` for the fresh database. Both modes use the same app ports.
+The backend runs `npm start` with the standard `createApp()` entry point. The
+launcher pins DB and AI host, port, database, role, password, and SSL settings
+through the ignored profile. The app uses `app_runtime` and the AI pool uses
+`ai_gateway`. Backend health is at `http://127.0.0.1:18080/health`.
+Sign in at `http://127.0.0.1:13000/login` using an ordinary local account.
+The frontend uses real mode and forwards through `/api/backend` to the local
+versioned API. Development bearer-token fallback is disabled.
+
+Stop the application processes with Ctrl+C. To pause the selected database, use
+`-Action Stop` in the matching mode. `Start` resumes the same container and volume.
+Use `Status` and `Verify` after restarting. Keep the owning Compose project,
+container, and volume together.
+
+### Restricted access checks
+
+DB-01 reused the existing grants without local corrections. Its original 34-entry ledger uses
+basenames and has no SQL checksums. The numbered Git tree is identical at `c287b33`
+and `1be657a`. Migration and policy publication remain separate from `app_runtime`.
+Existing authority checks use statement-trigger-protected lock columns. The runtime
+retains sequence usage for supported writes, including audit and the registration
+queue. Official publication, scoring evidence writes, managed Requests writes and
+private payload reads stay outside the runtime boundary.
+
+After verifying the target with the launcher, run the rollback-only acceptance SQL
+from the repository root. Substitute `myhcmus-f7-f10-db01-bootstrap-db-1` for the
+isolated target.
+
+```powershell
+Get-Content -Raw src/db/local-foundation-runtime_test.sql |
+  docker exec -i myhcmus-f7-f10-local-db-1 psql -X -v ON_ERROR_STOP=1 -U postgres -d myHCMUS
+```
+
+The [acceptance SQL](local-foundation-runtime_test.sql) checks active RLS and grants,
+protected history, scoped `FOR SHARE` locks, associated sequence access, denied DML
+and payload access, and AI booked-session, registration and score views. Its temporary
+fixtures exercise completeness under the actual `app_runtime` role and roll back.
+
+### Protected scoring reader contract for DB-06/DB-08
+
+`RequestScoringContext.mayRead` and
+`TrainingEvidenceOccurrence.hasCompleteOccurrenceAccess` require SELECT and
+inactive RLS. A SELECT policy can expose every required row while
+`row_security_active` still returns true. The current gates therefore withhold for
+both complete and filtered RLS visibility. When RLS is inactive and SELECT is
+granted, the gates establish query visibility and the reader still has to validate
+authoritative data. Zero visible rows can represent a proven empty scope, a filtered
+scope, or missing inputs.
+
+Keep the gates in place until the replacement has the following properties:
+
+1. Authorize the subject and operation on the same transaction used to read the
+   result. Bind the read to the authenticated owner or a verified, scoped delegate
+   and to the supplied term and occurrence. Validate current authority in the
+   reader boundary using a trusted identity and scope source.
+2. Expose an explicitly scoped projection of approved request heads, effective
+   decisions, exact assignment and approval audit links, and approved scoring
+   provenance. Return only the keys and facts needed for scoring. Use an
+   independently authorized inventory or a narrowly permissioned database operation
+   that can attest coverage within that scope. An inventory counted through the same
+   possibly filtering policy cannot establish coverage. Maintain separate payload ACLs.
+3. Read under the existing score reader's snapshot and on its database connection.
+   For comparisons used by writers, acquire existing ordered Activity and occurrence
+   locks where applicable, then obtain coverage and comparison facts in one
+   post-lock statement snapshot or an equivalent transaction design. Preserve the
+   shared transaction through approval, evidence, score, audit, and replay writes.
+4. Compare award claims, reviewed evidence and Recognition entitlements across
+   sources and all applicable terms for the authorized occurrence. Resolve aliases
+   and legacy linkages before accepting emptiness or materializing credit. Withhold
+   on incomplete authority, insufficient visibility, missing lineage, or unchecked
+   duplicates. Return an empty result only after establishing full scope coverage and
+   zero relevant records. Keep unauthorized owners' data, counts and keys out of
+   both successful and withheld responses.
+5. Acceptance under restricted roles must distinguish complete and partial visibility
+   under active RLS, denied access, missing authoritative facts, a complete empty
+   scope, and unauthorized owner/delegate access. Add cross-term duplicate,
+   concurrent replay and revocation cases before activating a writer.
+
+| Increment | Access work |
+| --- | --- |
+| DB-02 | Verify account permission and delegation, historical subject/faculty scope, and revocation. |
+| DB-03 / DB-04 | Establish separate term/policy publication and Activity binding authority, plus authoritative required-session reads. |
+| DB-05 | Authorize the historical assessment context and reviewed evidence writer, its state advances and append-only events. |
+| DB-06 | Scope official history and score readers, including the protected projection above. Verify the official confirmation writer's exact locks, immutable versions, claims, receipts, notices and required sequence access when enabled. |
+| DB-07 | Scope managed Requests by owner, assignment and faculty window. Authorize exact evidence revisions, staging, cleanup and retention separately from payload reads. |
+| DB-08 | Apply the completeness contract to occurrence comparisons and approved scoring provenance. Review exact shared-effect grants and sequence usage alongside transactions and consumer acceptance. Function 13 dashboard and semester-summary compatibility remains S08/DB-08 work. |
+| DB-09 | Reconcile and approve hosted packaging and grants separately. |
+
 # Development seed data
+
+## DB-02B faculty authority
+
+The numbered chain adds `026_manager_faculty.sql` and
+`027_student_semester_faculty.sql`. A current mapping can be revoked and regranted
+with an incremented revision. The local publisher stores each transition and
+academic correction in `AuditLog`. A certified row with a null faculty means
+known absence. An absent student/semester row means unsupported history.
+
+For a fresh isolated volume the bootstrap applies the two migrations and then
+[installs the local authority read boundary](local-faculty-authority-access.sql).
+For a verified DB-01 database, apply only the two unapplied numbered migrations
+under the migration owner, then apply that access file. The local launcher verifies
+all 36 basenames. The restricted runtime can execute parameter-scoped projections.
+The function owner has RLS-governed column reads and cannot log in. Neither the
+runtime nor the AI role can change authority facts or read their provenance.
+
+The controlled [FacultyAuthority service](../server/src/services/FacultyAuthority.ts)
+requires the explicitly verified Student Affairs `Organization.organization_id`.
+The separate [publisher](../server/src/services/FacultyAuthorityPublisher.ts) takes
+an authorized publication connection and distinct operator sets for Manager
+assignments and academic facts. Each command checks the actor's live Administrator
+role, an explicit operator grant, a source reference, a reason and the expected
+revision. Qualification of university issuers and the institutional source is a
+release dependency. The migrations grant nobody `appeal.window.manage` by default.
+
+UC-33 uses the certified disputed-semester faculty for the window, reviewer and
+scoring checks. UC-26 keeps current-faculty window selection and Activity authority.
+UC-25 keeps current-faculty routing, the first-submission term and Recognition
+approval checks. Request assignment and reassignment use the controlled automatic
+worker. Bare startup keeps the dependent providers and scoring writers gated.
+
+## DB-03 semester and training policy
+
+The local numbered ledger remains at 36. The shared resolver uses inclusive
+Vietnam civil dates from `Semester` and distinguishes a unique match, no match,
+overlap and unavailable data. Administrative lookups mark a current term only
+for a unique match. A valid academic term can have no approved training policy.
+For faculty authority, use the certified fact for the resolved semester.
+
+The [controlled publisher](../server/src/services/SemesterPolicyPublisher.ts)
+requires a separate publication connection, explicit operators with live
+Administrator roles, and a trusted approval verifier for the exact proposal.
+The database records actual publication time and the existing binding remains
+immutable. The publisher and its audit entry commit together. The ordinary
+configuration APIs and UI continue to manage `ScoreCriterion` and
+`ScoringPolicyVersion` drafts and activation. That operation supplies a numeric
+version and confers no semester-policy publication authority.
+
+For DB-04, select the Activity's designated semester and its published
+interpretation, then validate the exact criterion/version/semester tuple and a
+compatible fixed occurrence rule. The base must match the rule, fit the version's
+bounds and use unit weight. Both activation timestamps must be effective by
+semester start. Continue using the existing evidence and interpretation paths for
+reviewed points, measurements, outcomes, overrides and deferred context. Keep
+historical amounts, provenance and score origins intact.
+
+## Phase B controlled publication
+
+[Activity policy publication](../server/src/services/ActivityPolicyPublisher.ts)
+uses a separately composed connection and checks the organizer's live Activity
+permission and assignment. The selected rule and its ActivityScore tuple must
+match the approved semester policy.
+
+[Activity eligibility](../server/src/services/ActivityEligibilityEvidence.ts)
+uses actual completion, Confirmed registrations, session links and saved attendance.
+Optional attendance counts toward the minimum. Every mandatory session must be
+attended. Migration 028 stores the session flag and preserves unknown legacy
+obligations. The controlled verifier still needs cutoff provenance and any
+unresolved required sessions. A saved empty list can prove non-attendance.
+
+[Semester policy publication](../server/src/services/SemesterPolicyPublisher.ts)
+uses the complete institutional approval set and excludes inapplicable semester
+designations. Migration 028 allows an audited initial binding for a uniquely
+current semester using database time. Existing bindings stay immutable.
+
+[Manual assessment and reviewed evidence](../server/src/services/TrainingAssessmentPublisher.ts)
+uses certified semester faculty and the existing UC-22 lifecycle. The authorized
+Manager's reviewed entry supplies internal provenance. Context corrections need
+the current verification stamp. Numeric rule evidence, event audit and receipts
+share the caller's transaction, including in UC-33.
+
+## Phase C local configuration
+
+Use `app_runtime` for the normal API. Migration 029 installs the scoped access
+for nonnumeric UC-21 confirmation, manual semester assessments, owned score
+completeness checks, appeal windows and temporary-evidence cleanup.
+
+Set `STUDENT_AFFAIRS_OFFICE_ID` to the verified active organization ID. The API
+checks the organization type, live Manager permission and faculty assignments.
+Configure the optional local database accounts as follows.
+
+| Setting | Purpose |
+| --- | --- |
+| `PHASE_C_PUBLISHER_PASSWORD` | Password for the restricted `phase_c_publisher` login. Enables the training authority controls in System Configuration. |
+| `PHASE_C_APPROVED_POLICIES` | Verified approval set as a JSON array. Each entry includes `policyKey`, `interpretationRevision`, `approvalRef`, `approvedBy`, `approvedAt` and `applicableFromSemesterId`. An exact designation uses `designatedSemesterId`. |
+| `PHASE_C_REQUESTS_PASSWORD` | Password for the restricted `phase_c_requests` login. Enables normal filing, tracking, review and the routing worker. |
+Recognition uses the shared Activity category catalogue. Optional rule suggestions come from the published semester policy and are independent of category.
+
+The roles start with `NOLOGIN`. Provision their passwords through the local
+database owner and enable login only for the roles in use. Keep passwords in
+the local server environment. The listed configuration does not create policy
+approvals, faculty facts or Requests. Owned totals report unavailable protected
+effects when the Phase D source checks cannot establish completeness.
 
 ## Administrator login
 
@@ -43,6 +291,121 @@ Demo accounts (all use `DemoPassword123!`, stored as a bcrypt hash):
 Evidence rows contain sample storage metadata; matching files are not uploaded. The refresh-token row is a synthetic identifier, not an issued login token. Email delivery rows are pending demo intents.
 
 For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with pgvector installed. `seed_ai.sql` then supplies examples for all seven AI tables; otherwise it skips them. The AI schema supplies its own default settings, and seed permissions work with either installation order. The knowledge chunk uses a synthetic 768-dimensional embedding and is inactive; replace it through the indexing pipeline before enabling it. AI usage, requests, consent, and flags are synthetic historical fixtures.
+
+## Numbered migrations (constitution 2.0.1, Principle VII)
+
+From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the seed files, `ai_schema.sql` and `hub_schema.sql` are not edited to add new changes.
+
+- Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
+- A migration that has been pushed is never edited: fix forward with a new file.
+- `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
+- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
+- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
+- Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+- The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
+
+| File | Content |
+|---|---|
+| `001_schema_migrations.sql` | the `schema_migrations` table |
+| `002_system_admin.sql` | System Administration (spec 006), formerly `admin_schema.sql` |
+| `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 007), formerly `activity_schema.sql` |
+| `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 007 D-053, D-054) |
+| `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
+| `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
+| `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `008_calendar_participation_windows.sql` | stores confirmed registration-owned calendar intervals (UC-15/16) |
+| `008_function7_legacy_permission_ceiling.sql` | prepares the approved Student ceiling before 008 copies legacy E2 role defaults on upgrade |
+| `008_notification_management.sql` | adds notification event and target metadata (UC-17) |
+| `008_permission_model.sql` | installs role ceilings, account sets, guards and the initial copy of role defaults (UC-29) |
+| `008_semester_quarter_labels.sql` | replaces seed activities and related records with the demo catalogue and stores start-date quarter codes |
+| `009_account_function7_access.sql` | registers Student-owned read codes, defaults and first-time account grants before legacy 009 |
+| `009_ai_registration_activity_id.sql` | appends the activity identifier to the AI registration view |
+| `009_function7_previews.sql` | extends the import resource discriminator and provisions Student-owned read defaults |
+| `009_notification_attempt_timestamp.sql` | records delivery attempts and retry lease metadata |
+| `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
+| `011_function7_verification.sql` | adds nullable participation invalidation metadata |
+| `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
+| `013_function7_participation_versions.sql` | adds immutable activity-scoped Participation List versions with confirmation audit references, predecessor ordering and reproducible evidence snapshots. Applies after 012 and starts with empty version storage |
+| `014_function7_activity_award_claims.sql` | adds immutable student/activity award claims and quarantines established duplicate Participation-backed awards without changing score or participation rows. Applies after 013. Shared writer activation and runtime grants require coordinated Requests rollout |
+| `015_function7_participation_replays.sql` | adds immutable, actor-scoped confirmation request receipts referencing committed official versions, including unchanged confirmations. Applies after 014 and starts empty |
+| `016_function7_verification_notices.sql` | adds one durable marker per audited completion and notice kind. Each marker references the existing Notification and commits with its pending email intent. Applies after 015 and starts empty. The shared runner and deployment grants remain owner-gated |
+| `017_function7_official_ai_readers.sql` | uses confirmed session evidence and excludes only proven invalidated participation credit. Retains the upstream final `activity_id` view column |
+| `018_function7_ai_registration_upgrade.sql` | restores official registration evidence when upstream 009 followed an already recorded local E2 017 |
+
+The runner orders full filenames and records each complete basename in the transaction that applies the SQL. Shared 008 and 009 prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001?007, the discovery schema and the rest of the numbered files. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
+
+The hosted SQL rehearsal applied the 30 active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+
+### Function 10 Requests preflight
+
+Increment B uses `023_function10_requests.sql` for authorized disposable development. The collision check found no previous 023 in the integration tree, other local worktrees or cached `origin/dev` migration inventory. The existing 29 numbered SQL files through 022 are preserved. Shared reservation, order, packaging and grants still require Database approval and the managed-target ledger. The local migration enables RLS on the additive relations and installs no runtime policies or grants. A hosted timestamp remains unassigned. [Local migration](migrations/023_function10_requests.sql) · [Increment A notes](../specs/010-requests-system/pr-notes.md#t002--additive-schema-preflight) · [Increment B notes](../specs/010-requests-system/pr-notes.md#increment-b--2026-12-07)
+
+| Track | Ordered prerequisites and evidence |
+| --- | --- |
+| Numbered | Use the baseline and discovery initialization order above, including the AI schema where the 009/017/018 view prerequisites are used. Retain the account catalogue and notification migrations. Preserve 012 attendance lists → 013 official versions → 014 award claims → 015 confirmation replays → 016 verification notices → 017/018 AI compatibility. Then use 019 policy schema/metadata, 020 immutable semester bindings, 021 review/state/event lifecycle, and 022 Activity policy and score-rule links, in that order. [Runner](migrate.sh) · [Function 7 final ledger evidence](../specs/001-participation-training-scores/pr-notes.md#i-final-integration-checkpoint) |
+| Hosted | Reconcile the 30 active timestamped files and six pending files with the target ledger. The active track includes 20261205180400 and 20261205180500 for the 019 metadata baseline. The rehearsal used the numbered Function 7 compatibility chain where hosted counterparts are absent. Keep 013 before award-claim 014 and the official tables before the AI reader changes. There is no active or pending timestamped 014 package in this tree. Pending 20261207084000, 20261207090000 and 20261207091000 cover the account and AI view changes. The 020/021/022 equivalents 20261207092000, 20261207093000 and 20261207094000 match their numbered SQL byte-for-byte. Use the approved equivalent for each logical migration and confirm full-basename ledger entries and deployment order with Database. [Active migrations](../supabase/migrations) · [Pending migrations](../supabase/pending) |
+
+Function 7's disposable final rehearsal initialized 29 numbered files, applied zero on ledger replay and verified one ledger entry each for 020–022 on both tracks. Hosted policy metadata has RLS and `app_runtime` SELECT. Reused hosted-style evidence shows missing runtime SELECT on official versions, award claims and verification notices under the active baseline, denied default rule-link writes, and denied anonymous evidence reads. For the managed target, obtain ledger and relation ownership, RLS policies, schema and per-table/column/sequence privileges, including the narrow privileges required for row locking. Verify with the intended restricted role before activating affected operations. [Hosted policy grants](../supabase/migrations/20261205180400_training_policy_sections.sql) · [Restricted rehearsal](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+
+The local managed tables can reference genuine legacy anchors without changing them. The local workflow exercises unanchored requests, including the independent UC-33 identity. Database must approve the managed head, compatible projections and separate UC-33 identity for shared use. Migration 014 requires an approved matching legacy Appeal for an internal award. Migration 022 limits its rule link to a participation-origin claim. The internal Appeal mapping and effect lineage remain blocked.
+
+### Permissions since 008
+
+- `RoleAllowedPermission` is the allowed set of a role (changed only by a migration), `RolePermission` its default for new accounts, `UserPermission` the set of one account. Authorization reads only the account set.
+- A migration that adds a permission must add it to the allowed set, the default, the accounts that need it, and the list in `apply_permission_catalogue()`; a grant in `RolePermission` alone reaches new accounts only, and is refused without an allowed row.
+- The code of a permission cannot be changed. Running `activity_discovery_schema.sql` again after 008 is therefore refused.
+- The upstream catalogue can bootstrap after seeding via `SELECT apply_permission_catalogue();`. For Function 7, install the Student role before the numbered 009 catalogue as the standard seeded Docker and hosted SQL paths do. An alternative seed-after-009 rollout needs an explicit, reviewed grant plan for the two owned-read codes. Readers deny access without the live account grant and ceiling.
+- The first holder of `administrators.manage` is `SEED-ADMIN`; elsewhere set `PGOPTIONS="-c myhcmus.bootstrap_admin=<user_id>"`.
+- Check script: `permission_model_test.sql` (scratch database, rolls back).
+
+The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their content moved into 002 and 003 with the same effect (only the header comments, two "run this migration first" messages and the `schema_migrations` insert were added).
+
+## Admin schema (System Administration)
+
+Migration `migrations/002_system_admin.sql` (formerly `admin_schema.sql`) adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run it through `migrate.sh` (see "Numbered migrations" above).
+
+It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time. What it adds:
+
+- `version` (default 1) on `"User"`, `"Role"`, `"ActivityCategory"`, `"ScoreCriterion"` and `"ScoringPolicyVersion"`, used for `ETag` / `If-Match`.
+- `"User".must_change_password`, `"ActivityCategory".is_active` and an identity on `"ActivityCategory".category_id`, `"ScoringPolicyVersion".activated_at` (NULL means draft; existing seeded versions are marked activated once, when the column is created).
+- Unique indexes: one role per account (`"UserRole"(user_id)`), category names ignoring case and spaces, and one policy version per criterion, semester and activation time.
+- Table `"ImportSession"` for the two-step CSV/XLSX import.
+- A trigger that rejects `UPDATE` and `DELETE` on `"AuditLog"`.
+- Permissions `users.manage` (920), `roles.manage` (921) and `audit.read` (922). The administrator role gets these three plus the existing `criteria.manage` and `reports.view`; no other role gets them.
+
+`admin_schema_test.sql` checks these rules. Run it on a scratch database that has migrations 001 and 002 only (after 003 the `ImportSession` resource check accepts `activities`, which the test expects to be refused). It is never run by Docker.
+
+## Activity schema (Activity Management)
+
+Migration `migrations/003_activity_management.sql` (formerly `activity_schema.sql`) adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once, and runs after migration 002.
+
+It stops before changing anything if `"ImportSession"` does not exist, an activity has a non-positive capacity, or a person has two notifications for one announcement. What it adds:
+
+- `"Activity"`: `second_semester_id`, `scoring_semester_id` (backfilled from `semester_id`), `topic` (`a`, `b`, `neither`), `cancellation_deadline` (backfilled: 72 hours before the first session), `waitlist_enabled`, `min_attended_sessions`, `version` (for `ETag` / `If-Match`) and `updated_at`. `capacity` may now be NULL, which means unlimited; code that reads `capacity` must treat NULL as unlimited.
+- `"ActivitySchedule"`: `access_mode` (`online`, `offline`, `hybrid`), `access_link`, optional `capacity`; `location` may be NULL for online sessions.
+- Table `"ActivityEligibleYear"` (enrollment years; no rows means every year). `"ActivityEligibility"` (faculties) is unchanged.
+- A unique index so a person gets one notification per announcement, and indexes for the reports and the announcement list.
+- The `"ImportSession"` resource check also accepts `activities` (manager activity import; the administration code does not use it).
+- Permission `activity.reports.view`, granted to the manager role only (the id is the next free one). `reports.view` stays administrator-only.
+
+`activity_schema_test.sql` checks these rules (including migrations 004 and 005) and ends with `ROLLBACK`. Run it on a development database only (it is never run by Docker).
+
+## Notification schema (UC-17)
+
+Migration `migrations/008_notification_management.sql` adds UC-17 inbox targeting and event deduplication:
+
+- `Notification.event_key` and a unique partial index on `(recipient_user_id, event_key)` prevent repeat or retry processing from creating duplicate recipient notifications.
+- `Notification.target_type` is restricted to activity, registration, waiting list, request, appeal, participation verification or announcement targets.
+- `Notification.target_id` identifies the authorized related status/context.
+- Recipient-created and recipient-unread indexes support paginated inbox reads.
+
+Run migrations in name order through `migrate.sh`; migration 008 must run after 007.
+
+Migration `migrations/009_notification_attempt_timestamp.sql` adds the latest
+email-attempt timestamp and a time-limited claim token to the delivery outbox.
+The claim fields let multiple worker instances safely process retries without
+sending the same attempt twice. Run migration 009 after 008 with the same
+`migrate.sh` workflow before deploying the notification delivery worker.
 
 ## Lookup table values
 
@@ -240,3 +603,38 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 | `RequestAssignment` | 3 | All three seeded appeals are assigned to `SEED-MANAGER` by `SEED-ADMIN`; reviewed assignments are closed and the participation correction remains open. |
 
 AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
+
+### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
+
+Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
+
+## Activity Discovery schema alignment
+
+Run the Activity Management schema from Functional Group 11 after `registration_schema.sql` when that feature is present, then run `activity_discovery_schema.sql`. Discovery keeps its legacy conversion in a separate idempotent migration; it normalizes topics, moves year eligibility into `ActivityEligibleYear`, and consolidates session access and minimum-attendance fields. Conflicting or open-ended year ranges stop with a clear error before legacy columns are removed. Supabase history: `20261202103200_activity_discovery_group11_alignment.sql` follows the two previously applied detail migrations. The schema reference fetched for this reconciliation is `origin/feat/activity-management` at `4bcd8c61e3a2d6578404f6906e172903cba6907d`.
+
+
+### Supabase migration order after deploy merge
+
+Deploy's applied versions are `20261130074049_initial_schema`, `20261130080000_service_hub`, `20261130090000_ai_assistant`, and `20261201000000_app_runtime_access`. Activity feature migrations follow in order: `20261202103000_activity_registration_details`, `20261202103100_activity_discovery_details`, `20261202103200_activity_discovery_group11_alignment`, and `20261202103300_activity_eligible_year_runtime_access`. Do not edit or reorder migrations already applied to the hosted database.
+
+### Activity replacement in migration 008
+
+`supabase/migrations/20261204120000_db_008_semester_quarter_labels.sql` mirrors
+`db/migrations/008_semester_quarter_labels.sql`. This is a destructive demo-data reset:
+it deletes every existing activity and recursively deletes referencing database rows
+using the database's actual foreign keys (including composite registration/session keys).
+Accounts, unrelated requests/scores, lookup IDs, and table definitions are preserved.
+External attachment/evidence files are outside PostgreSQL and require separate storage cleanup.
+
+The replacement contains the 14 examples in `docs/assets/training-score-policy.md`
+(from the accompanying JSON) plus six original mock activities. All 20 are explicitly
+labelled mock fixtures, published, assigned a manager, and have a two-hour offline
+session with open registration. Sessions occur 8–27 days after application. Dates,
+locations, capacities, and registration windows are illustrative; official A/B credit
+and numeric score awards are not asserted. Each session must fit an existing semester;
+missing active lookups or semester coverage abort and roll back the transaction.
+
+The same transaction stores each semester's start-date quarter as `QnYYYY` in the
+existing `CHAR(6)` field; the client renders `Qn/YYYY`. The migration history guard
+prevents a direct rerun from deleting registrations made after the initial reset.
+Do not apply both copies separately as distinct logical migrations.

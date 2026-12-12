@@ -14,6 +14,10 @@ npm run dev
 - **API types**: run `npm run gen:api` after `docs/api/openapi.yaml` changes. It regenerates `src/types/openapi.gen.ts`.
 - **Quality gates**: `npm run lint`, `npm run test` and `npm run build`.
 
+## Personal settings
+
+`/settings` (account menu) keeps theme, text size, motion, density and first day of week in this browser only (`myhcmus.settings`). `public/settings-boot.js` applies them before the first paint; keep it in step with `src/features/settings/` (a test checks it). Style with the theme tokens so both themes work, and size text in rem.
+
 ## Getting Started (Next.js template)
 
 First, run the development server:
@@ -48,3 +52,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Tailwind build integration
+
+Development and production both use Turbopack with the `@tailwindcss/turbopack`
+loader configured in `next.config.ts`. `npm run build` explicitly selects Turbopack
+and checks the emitted CSS for compiled layout and theme utilities. Keep this
+configuration consistent when changing build commands on Vercel.

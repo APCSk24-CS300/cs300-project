@@ -1,3 +1,4 @@
+import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, MockPermission, MockServiceLink, MockUser } from "@/mocks/db/types";
 
 /** Password of every seeded account (use-case-specifications §5.1 demo accounts). */
@@ -16,6 +17,28 @@ export const HUB_PERMISSIONS: MockPermission[] = [
   { id: "perm-hub-read", code: HUB_READ, description: "View the University Services Hub" },
   { id: "perm-hub-manage", code: HUB_MANAGE, description: "Add, edit, deactivate and reactivate university service links" },
 ];
+
+/** AI assistant permission (src/db/ai_schema.sql id 900): students and managers. */
+export const AI_CHAT = "ai.chat";
+export const AI_PERMISSION: MockPermission = { id: "perm-ai-chat", code: AI_CHAT, description: "Use the AI assistant" };
+
+const OWN_PARTICIPATION_PERMISSIONS: MockPermission[] = [
+  { id: "perm-participation-read-own", code: "participation.read_own", description: "Read own participation history" },
+  { id: "perm-score-read-own", code: "score.read_own", description: "Read own training scores" },
+];
+
+export function migrateOwnParticipationPermissions(db: MockDb): boolean {
+  const missing = OWN_PARTICIPATION_PERMISSIONS.filter(permission => !db.permissions.some(row => row.code === permission.code));
+  if (!missing.length) return false;
+  db.permissions.push(...missing);
+  const codes = missing.map(permission => permission.code);
+  db.rolePermissions["role-student"] = [...new Set([...(db.rolePermissions["role-student"] ?? []), ...codes])];
+  for (const user of db.users) {
+    const current = db.userPermissions?.[user.id];
+    if (user.role === "student" && current) current.push(...codes.filter(code => !current.includes(code)));
+  }
+  return true;
+}
 
 /**
  * The six agreed HCMUS links plus the inactive university website, as a fresh database has them
@@ -66,6 +89,44 @@ export function migrateHub(db: MockDb): boolean {
   return true;
 }
 
+/** Administration permissions (contract codes) that stay on the administrator role, see PROTECTED_ADMIN_PERMISSIONS on the server. */
+export const ADMIN_PERMISSION_CODES = ["users.manage", "roles.manage", "criteria.manage", "reports.view", "audit.read"] as const;
+
+/**
+ * Adds what specs/006-system-admin introduced to a store written before it: the `users.manage`, `roles.manage` and
+ * `audit.read` permissions on the administrator role, role versions and an empty audit list. Runs once per store.
+ */
+export function migrateAdmin(db: MockDb): boolean {
+  let changed = false;
+  const extra = [
+    { id: "perm-users-manage", code: "users.manage", description: "Manage user accounts and user imports" },
+    { id: "perm-roles-manage", code: "roles.manage", description: "View and edit the permissions of each role" },
+    { id: "perm-audit-read", code: "audit.read", description: "Read the audit trail" },
+  ];
+  for (const permission of extra) {
+    if (!db.permissions.some((p) => p.code === permission.code)) {
+      db.permissions.push(permission);
+      changed = true;
+    }
+  }
+  const admin = (db.rolePermissions["role-administrator"] ??= []);
+  for (const code of ADMIN_PERMISSION_CODES) {
+    if (!admin.includes(code)) {
+      admin.push(code);
+      changed = true;
+    }
+  }
+  if (!db.audit) {
+    db.audit = [];
+    changed = true;
+  }
+  if (!db.roleVersions) {
+    db.roleVersions = { "role-student": 1, "role-manager": 1, "role-administrator": 1 };
+    changed = true;
+  }
+  return changed;
+}
+
 /**
  * Adds what plan 006 introduced to a store written before it: `avatarUrl` on every user (null).
  * Users, sessions and tokens are kept; runs once (a store whose users all have the field is left alone).
@@ -81,6 +142,22 @@ export function migrateProfile(db: MockDb): boolean {
   return changed;
 }
 
+/**
+ * Adds the `ai.chat` permission (UC-06) to a store written before it, granted to students and managers
+ * as ai_schema.sql does. Runs once: a store that already knows the permission is left alone.
+ */
+export function migrateAi(db: MockDb): boolean {
+  if (db.permissions.some((p) => p.code === AI_CHAT)) {
+    return false;
+  }
+  db.permissions.push({ ...AI_PERMISSION });
+  for (const roleId of ["role-student", "role-manager"]) {
+    const current = (db.rolePermissions[roleId] ??= []);
+    if (!current.includes(AI_CHAT)) current.push(AI_CHAT);
+  }
+  return true;
+}
+
 function user(
   partial: Omit<MockUser, "passwordPlain" | "version" | "phoneNumber" | "avatarUrl"> & Partial<MockUser>,
 ): MockUser {
@@ -94,7 +171,7 @@ function user(
 }
 
 export function createSeed(): MockDb {
-  return {
+  const db: MockDb = {
     version: 1,
     // Six stored users (data-model §4).
     users: [
@@ -181,6 +258,7 @@ export function createSeed(): MockDb {
     ],
     permissions: [
       { id: "perm-registration-create", code: "registration.create", description: "Register for activities" },
+      ...OWN_PARTICIPATION_PERMISSIONS,
       { id: "perm-appeal-submit", code: "appeal.submit", description: "Submit recognition requests and appeals" },
       { id: "perm-activity-manage", code: "activity.manage", description: "Create and manage activities" },
       { id: "perm-registration-review", code: "registration.review", description: "Review activity registrations" },
@@ -192,10 +270,11 @@ export function createSeed(): MockDb {
       { id: "perm-reports-view", code: "reports.view", description: "View system reports" },
       { id: "perm-role-manage", code: "role.manage", description: "Manage user accounts and roles" },
       ...HUB_PERMISSIONS,
+      AI_PERMISSION,
     ],
     rolePermissions: {
-      "role-student": ["registration.create", "appeal.submit", HUB_READ],
-      "role-manager": ["activity.manage", "registration.review", "attendance.record", "score.submit", "appeal.review", HUB_READ],
+      "role-student": ["registration.create", "appeal.submit", ...OWN_PARTICIPATION_PERMISSIONS.map(permission => permission.code), HUB_READ, AI_CHAT],
+      "role-manager": ["activity.manage", "registration.review", "attendance.record", "score.submit", "appeal.review", HUB_READ, AI_CHAT],
       "role-administrator": ["role.manage", "criteria.manage", "reports.view", "score.adjust", HUB_READ, HUB_MANAGE],
     },
     issuedTokens: {},
@@ -206,4 +285,7 @@ export function createSeed(): MockDb {
     serviceLinks: createServiceLinkSeed(),
     nextServiceLinkId: SERVICE_LINK_SEED.length + 1,
   };
+  migrateAdmin(db);
+  migratePermissionModel(db);
+  return db;
 }

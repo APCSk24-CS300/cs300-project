@@ -1,0 +1,216 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('Reuse', 'Isolated')]
+    [string]$Mode,
+
+    [Parameter(Mandatory)]
+    [ValidateSet('Configure', 'Bootstrap', 'Start', 'Stop', 'Status', 'Verify', 'Server', 'Client')]
+    [string]$Action,
+
+    [string]$ConfigurationSource
+)
+
+$ErrorActionPreference = 'Stop'
+$project = 'myhcmus-f7-f10-local'
+$port = '15432'
+if ($Mode -eq 'Isolated') {
+    $project = 'myhcmus-f7-f10-db01-bootstrap'
+    $port = '15433'
+}
+$container = "$project-db-1"
+$volume = "${project}_postgres"
+$dbEnv = Join-Path $PSScriptRoot 'db/.env.db01-bootstrap'
+$serverEnv = Join-Path $PSScriptRoot 'server/.env'
+if ($Mode -eq 'Isolated') { $serverEnv = Join-Path $PSScriptRoot 'server/.env.db01-bootstrap' }
+$clientEnv = Join-Path $PSScriptRoot 'client/.env.local'
+
+$serverSettings = [ordered]@{
+    DB_HOST = '127.0.0.1'; DB_PORT = $port; DB_NAME = 'myHCMUS'; DB_USER = 'app_runtime'; DB_SSL = 'false'
+    AI_DB_HOST = '127.0.0.1'; AI_DB_PORT = $port; AI_DB_NAME = 'myHCMUS'; AI_DB_USER = 'ai_gateway'; AI_DB_SSL = 'false'
+    PORT = '18080'
+}
+$clientSettings = [ordered]@{
+    NEXT_PUBLIC_API_MODE = 'real'; NEXT_PUBLIC_API_BASE_URL = '/api/backend'
+    BACKEND_API_URL = 'http://127.0.0.1:18080/api/v1'; ALLOW_DEV_BACKEND_TOKEN = 'false'
+}
+
+function Invoke-Checked {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE" }
+}
+
+function New-Secret {
+    $bytes = New-Object byte[] 32
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
+}
+
+function Read-LocalEnv([string]$Path) {
+    $values = @{}
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        if ($line -match '^\s*(?:#.*)?$') { continue }
+        if ($line -cnotmatch '^([A-Z][A-Z0-9_]*)=(.*)$' -or $values.ContainsKey($Matches[1])) {
+            throw "Expected unique, unquoted KEY=value entries in $Path"
+        }
+        $values[$Matches[1]] = $Matches[2]
+    }
+    return $values
+}
+
+function Write-LocalEnv([string]$Path, $Settings) {
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+    try {
+        $writer = New-Object IO.StreamWriter($stream)
+        try { foreach ($key in $Settings.Keys) { $writer.WriteLine("$key=$($Settings[$key])") } }
+        finally { $writer.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
+function Confirm-Settings($Values, $Expected) {
+    foreach ($key in $Expected.Keys) {
+        if ($Values[$key] -cne $Expected[$key]) { throw "Unexpected local setting $key" }
+    }
+}
+
+function Confirm-ServerSettings($Values) {
+    Confirm-Settings $Values $serverSettings
+    foreach ($key in @('DB_PASSWORD', 'AI_DB_PASSWORD', 'JWT_SECRET', 'AI_HISTORY_SECRET')) {
+        if ($Values[$key] -cnotmatch '^[A-Za-z0-9._~+/-]+={0,2}$') { throw "Missing or unsupported local setting $key" }
+    }
+}
+
+function Initialize-ClientEnv {
+    if (Test-Path -LiteralPath $clientEnv) { Confirm-Settings (Read-LocalEnv $clientEnv) $clientSettings }
+    else { Write-LocalEnv $clientEnv $clientSettings }
+}
+
+function Confirm-LocalDocker {
+    if ($env:DOCKER_HOST -or $env:DOCKER_CONTEXT) { throw 'Use a selected local Docker context without DOCKER_HOST or DOCKER_CONTEXT overrides.' }
+    $endpoint = Invoke-Checked docker @('context', 'inspect', '--format', '{{.Endpoints.docker.Host}}')
+    if ($endpoint -notmatch '^(npipe:////\./pipe/[^/?]+|unix:///[^?]+\.sock)$') {
+        throw 'The selected Docker endpoint is not a local socket.'
+    }
+}
+
+function Confirm-Container {
+    $owner = Invoke-Checked docker @('inspect', '--type', 'container', '--format', '{{json .Config.Labels}}', $container) | ConvertFrom-Json
+    $mount = @(Invoke-Checked docker @('inspect', '--type', 'container', '--format', '{{json .Mounts}}', $container) |
+        ConvertFrom-Json | ForEach-Object { $_ } | Where-Object Destination -eq '/var/lib/postgresql')
+    $bindings = Invoke-Checked docker @('inspect', '--type', 'container', '--format', '{{json .HostConfig.PortBindings}}', $container) | ConvertFrom-Json
+    $binding = @($bindings.'5432/tcp')
+    $volumeOwner = Invoke-Checked docker @('volume', 'inspect', '--format', '{{json .Labels}}', $volume) | ConvertFrom-Json
+    if ($owner.'com.docker.compose.project' -cne $project -or $owner.'com.docker.compose.service' -cne 'db' -or
+        $mount.Count -ne 1 -or $mount[0].Type -cne 'volume' -or $mount[0].Name -cne $volume -or
+        @($bindings.PSObject.Properties).Count -ne 1 -or $binding.Count -ne 1 -or
+        $binding[0].HostIp -cne '127.0.0.1' -or $binding[0].HostPort -cne $port -or
+        $volumeOwner.'com.docker.compose.project' -cne $project -or $volumeOwner.'com.docker.compose.volume' -cne 'postgres') {
+        throw 'Unexpected local container ownership, PostgreSQL volume, or port binding.'
+    }
+    $users = @(Invoke-Checked docker @('ps', '-a', '--filter', "volume=$volume", '--format', '{{.Names}}'))
+    if ($users.Count -ne 1 -or $users[0] -cne $container) { throw 'The volume does not have exactly one owning container.' }
+}
+
+function Confirm-Ledger {
+    $identity = Invoke-Checked docker @('exec', $container, 'psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'myHCMUS', '-c',
+        "SELECT current_database(), current_user, inet_server_addr() IS NULL, EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime' AND rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))")
+    if ($identity -cne 'myHCMUS|postgres|t|t') { throw 'Unexpected database or restricted role.' }
+
+    $expected = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'db/migrations') -Filter '*.sql' -File | Select-Object -ExpandProperty BaseName)
+    $applied = @(Invoke-Checked docker @('exec', $container, 'psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'myHCMUS', '-c',
+        'SELECT name FROM public.schema_migrations'))
+    if (!$expected.Count -or $expected.Count -ne $applied.Count -or
+        (Compare-Object -CaseSensitive $expected $applied)) { throw 'The applied ledger differs from the numbered migrations in this worktree.' }
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($applied.Count) matching migration entries and a restricted app_runtime role."
+}
+
+function Invoke-Application([string]$Directory, $Settings, [string[]]$Arguments) {
+    $original = @{}
+    Push-Location -LiteralPath (Join-Path $PSScriptRoot $Directory)
+    try {
+        foreach ($key in $Settings.Keys) {
+            $original[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+            [Environment]::SetEnvironmentVariable($key, $Settings[$key], 'Process')
+        }
+        $npm = if ([IO.Path]::DirectorySeparatorChar -eq '\') { 'npm.cmd' } else { 'npm' }
+        Invoke-Checked $npm $Arguments
+    } finally {
+        foreach ($key in $original.Keys) { [Environment]::SetEnvironmentVariable($key, $original[$key], 'Process') }
+        Pop-Location
+    }
+}
+
+if ($Action -eq 'Configure') {
+    if ($Mode -ne 'Reuse') { throw 'Isolated mode creates its configuration during Bootstrap.' }
+    if ($ConfigurationSource) {
+        $source = Read-LocalEnv $ConfigurationSource
+        Confirm-ServerSettings $source
+        $settings = @{} + $serverSettings
+        foreach ($key in @('DB_PASSWORD', 'AI_DB_PASSWORD', 'JWT_SECRET', 'AI_HISTORY_SECRET')) { $settings[$key] = $source[$key] }
+        Write-LocalEnv $serverEnv $settings
+    } else { Confirm-ServerSettings (Read-LocalEnv $serverEnv) }
+    Initialize-ClientEnv
+    return
+}
+if ($ConfigurationSource) { throw 'ConfigurationSource is only used by Reuse Configure.' }
+
+if ($Action -eq 'Server') {
+    $settings = Read-LocalEnv $serverEnv
+    Confirm-ServerSettings $settings
+    $settings.DOTENV_CONFIG_PATH = $serverEnv
+    Invoke-Application 'server' $settings @('start')
+    return
+}
+if ($Action -eq 'Client') {
+    $settings = Read-LocalEnv $clientEnv
+    Confirm-Settings $settings $clientSettings
+    Invoke-Application 'client' $settings @('run', 'dev', '--', '--hostname', '127.0.0.1', '--port', '13000')
+    return
+}
+
+Confirm-LocalDocker
+if ($Action -eq 'Bootstrap') {
+    if ($Mode -ne 'Isolated') { throw 'Bootstrap requires Isolated mode.' }
+    $volumes = @(Invoke-Checked docker @('volume', 'ls', '--format', '{{.Name}}'))
+    $projects = @(Invoke-Checked docker @('ps', '-a', '--filter', "label=com.docker.compose.project=$project", '--format', '{{.Names}}'))
+    if ($volume -in $volumes -or $projects.Count) { throw 'The isolated project already exists. Use Isolated Start or Verify.' }
+    Initialize-ClientEnv
+    if (!(Test-Path -LiteralPath $dbEnv)) {
+        Write-LocalEnv $dbEnv ([ordered]@{
+            POSTGRES_USER = 'postgres'; POSTGRES_PASSWORD = New-Secret
+            F7_F10_RUNTIME_PASSWORD = New-Secret; F7_F10_AI_PASSWORD = New-Secret
+        })
+    }
+    $credentials = Read-LocalEnv $dbEnv
+    Confirm-Settings $credentials @{ POSTGRES_USER = 'postgres' }
+    foreach ($key in @('POSTGRES_PASSWORD', 'F7_F10_RUNTIME_PASSWORD', 'F7_F10_AI_PASSWORD')) {
+        if ($credentials[$key] -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid isolated setting $key" }
+    }
+    $settings = @{} + $serverSettings
+    $settings.DB_PASSWORD = $credentials.F7_F10_RUNTIME_PASSWORD
+    $settings.AI_DB_PASSWORD = $credentials.F7_F10_AI_PASSWORD
+    if (Test-Path -LiteralPath $serverEnv) {
+        $existingSettings = Read-LocalEnv $serverEnv
+        Confirm-ServerSettings $existingSettings
+        Confirm-Settings $existingSettings $settings
+    } else {
+        $settings.JWT_SECRET = New-Secret
+        $settings.AI_HISTORY_SECRET = New-Secret
+        Write-LocalEnv $serverEnv $settings
+    }
+    Invoke-Checked docker @('compose', '--project-name', $project, '--project-directory', $PSScriptRoot,
+        '--env-file', $dbEnv, '-f', (Join-Path $PSScriptRoot 'docker-compose.f7-f10-local.yml'), 'up', '-d', '--no-recreate', '--wait', 'db')
+    Confirm-Container
+    Confirm-Ledger
+    return
+}
+
+Confirm-Container
+switch ($Action) {
+    'Start' { Invoke-Checked docker @('start', $container) }
+    'Stop' { Invoke-Checked docker @('stop', $container) }
+    'Status' { Invoke-Checked docker @('ps', '-a', '--filter', "name=^/$container$", '--format', '{{.Names}} {{.Status}} {{.Ports}}') }
+    'Verify' { Confirm-Ledger }
+}

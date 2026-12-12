@@ -1,11 +1,9 @@
+import { useLandingContent } from "@/features/landing/hooks/useLandingContent";
+import type { GuideEntry } from "@/features/landing/config/guides";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
 import { Badge } from "@/components/ui/Badge";
 import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import {
-  HELP_CONTENT,
-  type GuideEntry,
-} from "@/features/landing/config/guides";
 import { cn } from "@/libs/cn";
 
 type GuideCardProps = {
@@ -13,14 +11,15 @@ type GuideCardProps = {
 };
 
 export function GuideCard({ guide }: GuideCardProps) {
+  const { help } = useLandingContent();
   const content = (
     <>
       <div className="min-w-0">
         <h3 className="text-base font-bold text-text">{guide.title}</h3>
         <p className="mt-1 text-sm text-text-muted">{guide.subtitle}</p>
         {!guide.available ? (
-          <Badge tone="neutral" className="mt-2 text-[11px]">
-            {HELP_CONTENT.unavailableLabel}
+          <Badge tone="neutral" className="mt-2 text-[0.6875rem]">
+            {help.unavailableLabel}
           </Badge>
         ) : null}
       </div>
@@ -38,7 +37,7 @@ export function GuideCard({ guide }: GuideCardProps) {
     return (
       <Link
         href={guide.href}
-        className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-divider/80 bg-gradient-to-b from-guide-gradient-from to-guide-gradient-to px-6 py-5 shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-divider/80 bg-gradient-to-b from-guide-gradient-from to-guide-gradient-to px-6 py-5 shadow-card lift hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         {content}
       </Link>

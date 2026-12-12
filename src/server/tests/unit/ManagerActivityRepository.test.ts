@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
+
+// A recording stand-in for the pool: it keeps every statement in order and answers just enough for update() to run (D-019).
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: RegExp) {
+	const log: string[] = [];
+	const activityRow = {
+		activity_id: 'ACT-1', organization_id: '1', organization_name: 'Org', title: 'T', description: 'd', status: 'published', category_id: '1', topic: 'neither',
+		semester_id: '20261', second_semester_id: null, scoring_semester_id: '20261', registration_opens_at: new Date(0), registration_closes_at: new Date(1000), cancellation_deadline: null,
+		waitlist_enabled: waitlistEnabled, capacity: 10, min_attended_sessions: null, version: 1, created_at: new Date(0), updated_at: new Date(0), confirmed_count: String(confirmed), can_manage: true
+	};
+	const query = async (text: string) => {
+		const sql = squash(text);
+		log.push(sql);
+		if (failOn && failOn.test(sql)) throw new Error('boom');
+		if (/FROM "Activity" a JOIN "Organization"/.test(sql)) return { rows: [activityRow], rowCount: 1 };
+		if (/COUNT\(\*\) AS n FROM "Registration"/.test(sql)) return { rows: [{ n: String(confirmed) }], rowCount: 1 };
+		if (/FROM "Registration" WHERE activity_id = \$1 AND status = 'confirmed' ORDER BY/.test(sql)) return { rows: [{ registration_id: '3', user_id: 'S3' }, { registration_id: '2', user_id: 'S2' }], rowCount: 2 };
+		if (/MIN\(queue_sequence\)/.test(sql)) return { rows: [{ m: '5' }], rowCount: 1 };
+		return { rows: [], rowCount: 0 };
+	};
+	const client = { query, release: () => { log.push('RELEASE'); } };
+	return { log, pool: { connect: async () => client, query } as never };
+}
+
+const input = { activityId: 'ACT-1', expectedVersion: 1, actorUserId: 'M1', next: { capacity: 1 }, deadline: null, confirmCapacityReduction: true };
+
+test('a capacity change locks the activity row before it counts the confirmed registrations, inside one transaction (D-019)', async () => {
+	const { log, pool } = recordingPool(3, true);
+	const out = await new ManagerActivityRepository(pool).update(input);
+	assert.equal(out.kind, 'ok');
+	const begin = log.indexOf('BEGIN');
+	const lock = log.findIndex(s => /FROM "Activity" a JOIN "Organization" .* FOR UPDATE OF a$/.test(s));
+	const count = log.findIndex(s => /COUNT\(\*\) AS n FROM "Registration"/.test(s));
+	const commit = log.indexOf('COMMIT');
+	assert.ok(begin >= 0 && lock > begin, 'the lock is the first read inside BEGIN');
+	assert.ok(count > lock, 'the count comes after the lock');
+	assert.ok(commit > count && !log.includes('ROLLBACK'));
+	assert.ok(log.includes('RELEASE'));
+});
+
+test('the displaced registrants take queue numbers below the table-wide minimum, under an advisory lock', async () => {
+	const { log, pool } = recordingPool(3, true);
+	await new ManagerActivityRepository(pool).update(input);
+	assert.ok(log.some(s => /pg_advisory_xact_lock/.test(s)));
+	assert.ok(log.some(s => /SELECT MIN\(queue_sequence\)::text AS m FROM "Registration"/.test(s)));
+	assert.equal(log.filter(s => /UPDATE "Registration" SET status = 'waitlisted'/.test(s)).length, 2);
+});
+
+test('with the waiting list off the excess are cancelled, not queued', async () => {
+	const { log, pool } = recordingPool(3, false);
+	await new ManagerActivityRepository(pool).update(input);
+	assert.equal(log.filter(s => /UPDATE "Registration" SET status = 'cancelled'/.test(s)).length, 2);
+	assert.ok(!log.some(s => /status = 'waitlisted'/.test(s)));
+});
+
+test('without the confirmation nothing is changed and the transaction ends cleanly', async () => {
+	const { log, pool } = recordingPool(3, true);
+	const out = await new ManagerActivityRepository(pool).update({ ...input, confirmCapacityReduction: false });
+	assert.deepEqual(out, { kind: 'capacity_confirmation_required', confirmedCount: 3, excessCount: 2 });
+	assert.ok(!log.some(s => /^UPDATE "Activity"/.test(s)));
+	assert.ok(!log.some(s => /UPDATE "Registration"/.test(s)));
+});
+
+test('a failure inside the transaction rolls back and still releases the connection', async () => {
+	const { log, pool } = recordingPool(3, true, /^UPDATE "Activity" SET/);
+	await assert.rejects(new ManagerActivityRepository(pool).update(input), /boom/);
+	assert.ok(log.includes('ROLLBACK') && log.includes('RELEASE') && !log.includes('COMMIT'));
+});

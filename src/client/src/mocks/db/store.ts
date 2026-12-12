@@ -1,5 +1,7 @@
-import { createSeed, migrateHub, migrateProfile } from "@/mocks/db/seed";
+import { createSeed, migrateAdmin, migrateAi, migrateHub, migrateOwnParticipationPermissions, migrateProfile } from "@/mocks/db/seed";
 import { clearAvatarFiles } from "@/mocks/db/avatar-files";
+import { seedVerificationDemo } from "@/mocks/db/function7-verification";
+import { migratePermissionModel } from "@/mocks/db/permissions";
 import type { MockDb, OperationId } from "@/mocks/db/types";
 
 /** Persistent mock store (research R3): survives reloads so admin-created accounts can sign in. */
@@ -19,6 +21,7 @@ export function readDb(): MockDb {
   const store = storage();
   if (!store) {
     memoryFallback ??= createSeed();
+    seedVerificationDemo(memoryFallback);
     return memoryFallback;
   }
   try {
@@ -26,10 +29,15 @@ export function readDb(): MockDb {
     if (raw) {
       const parsed = JSON.parse(raw) as MockDb;
       if (parsed && parsed.version === 1) {
-        // Stores written before plans 005/006 lack the hub data / avatarUrl: add it, keep everything else.
+        // Stores written before plans 005/006 / UC-06 lack the hub data / avatarUrl / ai.chat: add it, keep everything else.
         const hub = migrateHub(parsed);
         const profile = migrateProfile(parsed);
-        if (hub || profile) {
+        const admin = migrateAdmin(parsed);
+        const ai = migrateAi(parsed);
+        const permissions = migratePermissionModel(parsed);
+        const participation = migrateOwnParticipationPermissions(parsed);
+        const verification = seedVerificationDemo(parsed);
+        if (hub || profile || admin || ai || permissions || participation || verification) {
           writeDb(parsed);
         }
         return parsed;
@@ -39,6 +47,7 @@ export function readDb(): MockDb {
     // corrupted -> re-seed below
   }
   const seed = createSeed();
+  seedVerificationDemo(seed);
   writeDb(seed);
   return seed;
 }
@@ -67,7 +76,9 @@ export function updateDb<T>(mutate: (db: MockDb) => T): T {
 export function resetMockDb(): void {
   memoryFallback = null;
   clearAvatarFiles();
-  writeDb(createSeed());
+  const seed = createSeed();
+  seedVerificationDemo(seed);
+  writeDb(seed);
 }
 
 export function setMockFailures(failures: OperationId[]): void {

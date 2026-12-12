@@ -1,0 +1,2499 @@
+{
+  "trainingAuthority": {
+    "title": "Thẩm quyền quản lý điểm rèn luyện",
+    "operation": "Thao tác",
+    "assignment": "Quản lý phân công theo khoa",
+    "roster": "Xác nhận danh sách sinh viên học kỳ hiện tại",
+    "enroll": "Thêm sinh viên mới nhập học",
+    "correct": "Điều chỉnh thông tin khoa đã xác nhận",
+    "publish": "Công bố quy định điểm rèn luyện của học kỳ",
+    "assignmentAction": "Thao tác phân công",
+    "grant": "Cấp hoặc cấp lại",
+    "revoke": "Thu hồi",
+    "manager": "Mã cán bộ quản lý",
+    "semester": "Mã học kỳ",
+    "faculty": "Mã khoa",
+    "student": "Mã sinh viên",
+    "reference": "Thông tin tham chiếu",
+    "reason": "Lý do",
+    "absence": "Xác nhận sinh viên không thuộc khoa nào",
+    "submit": "Lưu và ghi nhật ký",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu thay đổi.",
+    "failed": "Không thể lưu thay đổi."
+  },
+  "common": {
+    "retry": "Thử lại",
+    "cancel": "Hủy",
+    "back": "Quay lại",
+    "loading": "Đang tải…",
+    "comingSoon": "Sắp ra mắt",
+    "required": "Bắt buộc",
+    "optional": "Không bắt buộc",
+    "invalidDate": "Ngày không hợp lệ"
+  },
+  "language": {
+    "label": "Ngôn ngữ",
+    "switcherLabel": "Chọn ngôn ngữ",
+    "description": "Ngôn ngữ giao diện trên trình duyệt này. Tên riêng và nội dung do người dùng nhập được giữ nguyên.",
+    "changed": "Đã chuyển ngôn ngữ sang {name}."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "description": "Giao diện và cách hoạt động của myHCMUS trên trình duyệt này. Thay đổi được áp dụng ngay.",
+    "metaTitle": "Cài đặt | myHCMUS",
+    "storageWarning": "Trình duyệt này không cho phép myHCMUS lưu cài đặt. Lựa chọn của bạn có hiệu lực ngay nhưng sẽ không được ghi nhớ.",
+    "sectionsLabel": "Các mục cài đặt",
+    "valueSet": "Đã đặt {setting} thành {value}.",
+    "sections": {
+      "appearance": "Giao diện",
+      "dateTime": "Ngày và giờ",
+      "language": "Ngôn ngữ",
+      "notifications": "Thông báo",
+      "security": "Bảo mật",
+      "restore": "Khôi phục mặc định",
+      "planned": "Dự kiến"
+    },
+    "theme": {
+      "legend": "Chủ đề màu",
+      "light": "Sáng",
+      "dark": "Tối",
+      "blossom": "Hoa anh đào",
+      "blossomHint": "Hồng phấn dịu nhẹ.",
+      "mint": "Bạc hà",
+      "mintHint": "Xanh lá dịu nhẹ.",
+      "system": "Theo hệ thống",
+      "systemHint": "Theo thiết bị của bạn."
+    },
+    "textSize": {
+      "legend": "Cỡ chữ",
+      "small": "Nhỏ",
+      "default": "Mặc định",
+      "large": "Lớn"
+    },
+    "motion": {
+      "label": "Giảm chuyển động",
+      "hint": "Khi tắt, áp dụng theo thiết lập của thiết bị.",
+      "on": "Đã bật giảm chuyển động.",
+      "off": "Đã tắt giảm chuyển động."
+    },
+    "density": {
+      "legend": "Mật độ hiển thị",
+      "comfortable": "Thoáng",
+      "compact": "Gọn",
+      "compactHint": "Các dòng trong bảng sít hơn."
+    },
+    "dateTime": {
+      "description": "Ngày và giờ được hiển thị theo giờ Việt Nam (UTC+7).",
+      "dateFormat": "Định dạng ngày",
+      "dateFormatDetail": "Đang dùng: dd/MM/yyyy.",
+      "timeFormat": "Định dạng giờ",
+      "timeFormatDetail": "Đang dùng: 24 giờ.",
+      "weekStart": "Ngày đầu tuần",
+      "monday": "Thứ Hai",
+      "sunday": "Chủ nhật",
+      "weekStartNote": "Dành cho giao diện lịch. Hiện chưa có màn hình nào sử dụng."
+    },
+    "security": {
+      "description": "Tài khoản bạn đang đăng nhập trên trình duyệt này.",
+      "account": "Tài khoản",
+      "email": "Email",
+      "role": "Vai trò",
+      "changePassword": "Đổi mật khẩu"
+    },
+    "restore": {
+      "description": "Đưa mọi cài đặt trên trang này về trạng thái ban đầu.",
+      "button": "Khôi phục mặc định",
+      "dialogTitle": "Khôi phục cài đặt mặc định?",
+      "confirm": "Khôi phục",
+      "body": "Chủ đề màu, cỡ chữ, chuyển động, mật độ hiển thị và ngày đầu tuần trở về mặc định trên trình duyệt này. Bạn vẫn đang đăng nhập.",
+      "done": "Đã khôi phục cài đặt mặc định."
+    },
+    "planned": {
+      "description": "Các mục này chưa khả dụng.",
+      "unavailable": ", chưa khả dụng",
+      "activityPreferences": "Sở thích hoạt động",
+      "activityPreferencesDetail": "Danh mục, khoa bạn quan tâm và xuất lịch.",
+      "assistantHistory": "Lịch sử trợ lý AI",
+      "assistantHistoryDetail": "Quản lý các cuộc trò chuyện đã qua.",
+      "sessions": "Phiên đăng nhập",
+      "sessionsDetail": "Xem nơi bạn đang đăng nhập và đăng xuất khỏi mọi nơi."
+    }
+  },
+  "shell": {
+    "skipToMain": "Bỏ qua, đến nội dung chính",
+    "collapseSidebar": "Thu gọn thanh điều hướng",
+    "expandSidebar": "Mở rộng thanh điều hướng",
+    "closeNav": "Đóng điều hướng",
+    "openNav": "Mở điều hướng",
+    "mainNav": "Điều hướng chính",
+    "navigation": "Điều hướng",
+    "portal": "Cổng {role}",
+    "demoData": "Dữ liệu minh họa",
+    "unreadCount": "{count} thông báo chưa đọc",
+    "checkingSignIn": "Đang kiểm tra trạng thái đăng nhập",
+    "logIn": "Đăng nhập",
+    "primaryNav": "Điều hướng chính",
+    "openNavMenu": "Mở menu điều hướng",
+    "siteNav": "Điều hướng trang",
+    "closeNavMenu": "Đóng menu điều hướng",
+    "contactHeading": "Liên hệ myHCMUS",
+    "unavailable": "(chưa khả dụng)",
+    "accountMenu": "Menu tài khoản",
+    "account": "Tài khoản",
+    "myProfile": "Hồ sơ của tôi",
+    "settings": "Cài đặt",
+    "logOut": "Đăng xuất",
+    "loggingOut": "Đang đăng xuất…",
+    "home": "Trang chủ myHCMUS",
+    "creditLine": "Website được phát triển bởi Nhóm 1",
+    "aboutLink": "Giới thiệu",
+    "schoolName": "Trường Đại học Khoa học tự nhiên, ĐHQG-HCM",
+    "schoolLogoAlt": "Logo Trường Đại học Khoa học tự nhiên, ĐHQG-HCM",
+    "forbiddenTitle": "Bạn không có quyền xem trang này",
+    "forbiddenDescription": "Trang này thuộc vai trò khác. Tài khoản của bạn chỉ mở được các trang của mình. Hãy quay về trang tổng quan để tiếp tục.",
+    "forbiddenAction": "Về trang tổng quan của tôi",
+    "startingDemo": "Đang khởi tạo dữ liệu minh họa…"
+  },
+  "ui": {
+    "somethingWrong": "Đã xảy ra lỗi",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "pressCtrlC": "Nhấn Ctrl+C để sao chép",
+    "pagination": "Phân trang",
+    "previous": "Trước",
+    "next": "Sau",
+    "pageOf": "Trang {page}/{totalPages}",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
+    "notShown": "Không hiển thị được {what}. Nội dung bạn nhập vẫn được giữ.",
+    "theEditor": "trình soạn thảo",
+    "unsavedTitle": "Thay đổi chưa lưu",
+    "unsavedBody": "Bạn có thay đổi chưa lưu. Nếu rời đi lúc này, các thay đổi sẽ bị mất.",
+    "unsavedLeave": "Bỏ thay đổi và rời đi",
+    "unsavedStay": "Tiếp tục chỉnh sửa",
+    "pageLoading": "Đang tải trang",
+    "loadingEditor": "Đang tải trình soạn thảo",
+    "skeleton": {
+      "page": "Đang tải trang",
+      "dashboard": "Đang tải trang tổng quan",
+      "services": "Đang tải dịch vụ của trường",
+      "list": "Đang tải danh sách",
+      "profile": "Đang tải hồ sơ của bạn",
+      "form": "Đang tải biểu mẫu",
+      "details": "Đang tải thông tin chi tiết",
+      "cards": "Đang tải thẻ",
+      "reports": "Đang tải báo cáo",
+      "assistant": "Đang tải trợ lý"
+    }
+  },
+  "status": {
+    "draft": "Bản nháp",
+    "published": "Đã công bố",
+    "open": "Đang mở",
+    "upcoming": "Sắp diễn ra",
+    "closed": "Đã đóng",
+    "ongoing": "Đang diễn ra",
+    "completed": "Đã hoàn thành",
+    "cancelled": "Đã hủy",
+    "pending": "Đang chờ",
+    "approved": "Đã duyệt",
+    "rejected": "Bị từ chối",
+    "attended": "Đã tham gia",
+    "absent": "Vắng mặt",
+    "waitlisted": "Trong danh sách chờ",
+    "submitted": "Đã gửi",
+    "under_review": "Đang xem xét",
+    "resolved": "Đã xử lý",
+    "active": "Đang hoạt động",
+    "inactive": "Ngừng hoạt động"
+  },
+  "richText": {
+    "pasteNotice": "Một số định dạng được dán không được phép tại đây nên đã bị loại bỏ. Phần chữ của bạn vẫn được giữ.",
+    "httpsError": "Hãy nhập địa chỉ đầy đủ bắt đầu bằng https://",
+    "insertLink": "Chèn liên kết",
+    "linkAddress": "Địa chỉ liên kết (chỉ https)",
+    "remove": "Gỡ bỏ",
+    "apply": "Áp dụng",
+    "placeholder": "Nhập phần mô tả tại đây...",
+    "loading": "Đang tải {label}",
+    "formatting": "Định dạng {label}",
+    "textStyle": "Kiểu chữ: {style}",
+    "textStyleHint": "Kiểu chữ: {style} (tiêu đề: Ctrl/Cmd+Alt+1, 2, 3; đoạn văn: Ctrl/Cmd+Alt+0)",
+    "paragraph": "Đoạn văn",
+    "heading": "Tiêu đề {level}",
+    "bold": "In đậm",
+    "italic": "In nghiêng",
+    "moreFormatting": "Định dạng khác",
+    "underline": "Gạch chân",
+    "strikethrough": "Gạch ngang",
+    "textColor": "Màu chữ: {color}",
+    "default": "Mặc định",
+    "defaultColor": "Màu mặc định",
+    "lists": "Danh sách",
+    "bulleted": "Danh sách dấu đầu dòng",
+    "numbered": "Danh sách đánh số",
+    "alignment": "Căn lề: {name}",
+    "alignmentHint": "Căn lề: {name} (Ctrl/Cmd+Shift+L, E, R, J)",
+    "noAlignment": "Không áp dụng căn lề cho danh sách",
+    "mixed": "Hỗn hợp",
+    "alignAction": "{align, select, left {Căn trái} center {Căn giữa} right {Căn phải} other {Căn đều hai bên}}",
+    "insertImage": "Chèn ảnh",
+    "insertImageHint": "Chèn ảnh (PNG, JPEG hoặc WEBP)",
+    "imageCount": "{count}/{max} ảnh",
+    "insertMore": "Chèn thêm",
+    "rule": "Đường kẻ ngang",
+    "lineBreak": "Ngắt dòng",
+    "imageFailed": "Không thêm được ảnh.",
+    "image": "Ảnh {id}",
+    "imageWithAlt": "Ảnh {id}: {alt}",
+    "imageRemoved": "Ảnh đã bị gỡ",
+    "imageLoading": "Đang tải ảnh",
+    "imageLoadingText": "Đang tải ảnh…",
+    "source": "Mã nguồn HTML (chỉ đọc)",
+    "copySource": "Sao chép mã nguồn",
+    "sourceCopied": "Đã sao chép.",
+    "sourceCopyFailed": "Không sao chép được. Hãy chọn đoạn chữ và sao chép.",
+    "sourceHint": "Chỉ đọc. Hãy chỉnh sửa ở thẻ Soạn thảo.",
+    "colors": {
+      "gray": "Xám",
+      "red": "Đỏ",
+      "orange": "Cam",
+      "amber": "Hổ phách",
+      "green": "Xanh lá",
+      "teal": "Xanh mòng két",
+      "blue": "Xanh dương",
+      "purple": "Tím"
+    },
+    "align": {
+      "left": "Trái",
+      "center": "Giữa",
+      "right": "Phải",
+      "justify": "Đều hai bên"
+    }
+  },
+  "roles": {
+    "student": "Sinh viên",
+    "manager": "Quản lý",
+    "administrator": "Quản trị viên"
+  },
+  "notifications": {
+    "title": "Thông báo",
+    "subtitle": "Cập nhật về hoạt động và tài khoản",
+    "markAllAsRead": "Đánh dấu tất cả đã đọc",
+    "markAllRead": "Đọc tất cả",
+    "preferences": "Tùy chọn thông báo",
+    "filters": "Lọc thông báo",
+    "unreadOnly": "Chỉ chưa đọc",
+    "unread": "Chưa đọc",
+    "loading": "Đang tải thông báo",
+    "loadFailedTitle": "Không thể tải thông báo",
+    "loadMore": "Xem thêm",
+    "loadMoreFailed": "Không thể tải thêm thông báo. Vui lòng thử lại.",
+    "noneInCategory": "Chưa có thông báo nào trong nhóm này.",
+    "bell": {
+      "label": "Thông báo, {count} chưa đọc"
+    },
+    "tab": {
+      "all": "Tất cả",
+      "unread": "Chưa đọc",
+      "unreadCount": "Chưa đọc ({count})",
+      "registrations": "Đăng ký",
+      "reminders": "Nhắc nhở",
+      "announcements": "Thông báo chung"
+    },
+    "group": {
+      "today": "Hôm nay",
+      "yesterday": "Hôm qua",
+      "earlier": "Trước đó"
+    },
+    "age": {
+      "now": "Vừa xong",
+      "minutes": "{n} phút",
+      "hours": "{n} giờ",
+      "days": "{n} ngày"
+    },
+    "kind": {
+      "confirmed": "Đã xác nhận",
+      "cancelled": "Đã hủy",
+      "reminder": "Nhắc nhở",
+      "update": "Cập nhật",
+      "system": "Thông báo"
+    },
+    "headline": {
+      "confirmed": "Đăng ký đã được xác nhận",
+      "cancelled": "Đăng ký đã bị hủy",
+      "reminder": "Hoạt động sắp bắt đầu",
+      "update": "Hoạt động có thay đổi",
+      "system": "Thông báo"
+    },
+    "dropdown": {
+      "newCount": "{count} mới",
+      "viewAll": "Xem tất cả thông báo",
+      "loadFailed": "Không thể tải thông báo."
+    },
+    "select": {
+      "title": "Chọn một thông báo",
+      "description": "Mở một thông báo để xem trạng thái và nội dung liên quan."
+    },
+    "empty": {
+      "title": "Bạn đã xem hết rồi",
+      "description": "Cập nhật về hoạt động và tài khoản sẽ xuất hiện ở đây. Hãy theo dõi một hoạt động để nhận nhắc nhở trước khi hoạt động bắt đầu.",
+      "unreadTitle": "Không có thông báo chưa đọc",
+      "unreadDescription": "Bạn đã đọc hết. Cập nhật mới về hoạt động và tài khoản sẽ xuất hiện ở đây.",
+      "browse": "Xem các hoạt động"
+    },
+    "detail": {
+      "reason": "Lý do",
+      "relatedActivity": "Hoạt động liên quan",
+      "viewActivity": "Xem hoạt động",
+      "myRegistrations": "Đăng ký của tôi",
+      "checking": "Đang kiểm tra nội dung liên quan…",
+      "unavailable": "Nội dung liên quan không còn khả dụng.",
+      "checkFailed": "Không thể kiểm tra nội dung liên quan.",
+      "retry": "Thử lại",
+      "retryEmail": "Gửi lại email",
+      "markRead": "Đánh dấu đã đọc"
+    },
+    "toast": {
+      "view": "Xem",
+      "details": "Chi tiết",
+      "open": "Mở",
+      "dismiss": "Đóng thông báo"
+    }
+  },
+  "notificationSettings": {
+    "title": "Thông báo",
+    "description": "Chọn thông báo bạn muốn nhận và nhận ở đâu.",
+    "matrixCaption": "Loại thông báo theo kênh nhận",
+    "typeColumn": "Thông báo",
+    "channels": {
+      "inApp": "Trong ứng dụng",
+      "email": "Email",
+      "push": "Đẩy"
+    },
+    "cellLabel": "{type}, {channel}",
+    "lockedHelp": "Các thông báo quan trọng luôn hiển thị trong ứng dụng.",
+    "pushHelp": "Thông báo đẩy chưa khả dụng. Lựa chọn của bạn vẫn được lưu để dùng khi có.",
+    "types": {
+      "registration_result": {
+        "label": "Kết quả đăng ký",
+        "description": "Đăng ký được xác nhận, bị hủy hoặc bị từ chối"
+      },
+      "activity_reminder": {
+        "label": "Nhắc nhở hoạt động",
+        "description": "Nhắc trước các hoạt động bạn đã đăng ký"
+      },
+      "activity_change": {
+        "label": "Thay đổi lịch hoặc địa điểm",
+        "description": "Thay đổi của hoạt động bạn đã đăng ký hoặc theo dõi"
+      },
+      "activity_availability": {
+        "label": "Tình trạng chỗ của hoạt động đang theo dõi",
+        "description": "Sắp hết chỗ hoặc đã mở đăng ký"
+      },
+      "activity_new": {
+        "label": "Hoạt động mới theo sở thích",
+        "description": "Chỉ với các nhóm bạn đã chọn"
+      },
+      "announcement": {
+        "label": "Thông báo từ nhà trường",
+        "description": "Tin từ nhà trường và ban tổ chức"
+      }
+    },
+    "markReadOnOpen": "Đánh dấu đã đọc khi tôi mở thông báo",
+    "markReadOnOpenHelp": "Tắt mục này để thông báo vẫn chưa đọc cho đến khi bạn tự đánh dấu.",
+    "reset": "Đặt lại mặc định",
+    "resetTitle": "Đặt lại cài đặt thông báo?",
+    "resetBody": "Mọi lựa chọn thông báo sẽ trở về mặc định. Không thể hoàn tác.",
+    "resetConfirm": "Đặt lại mặc định",
+    "loading": "Đang tải cài đặt thông báo",
+    "loadFailed": "Không thể tải cài đặt thông báo.",
+    "retry": "Thử lại",
+    "saved": "Đã lưu",
+    "saveFailed": "Không thể lưu. Thay đổi của bạn đã được hoàn tác."
+  },
+  "nav": {
+    "dashboard": "Trang tổng quan",
+    "activities": "Hoạt động",
+    "drs": "Quản lý điểm rèn luyện",
+    "myRegistrations": "Đăng ký của tôi",
+    "participationHistory": "Lịch sử tham gia",
+    "myTrainingScores": "Điểm rèn luyện của tôi",
+    "nonActivityTrainingScores": "Điểm rèn luyện ngoài hoạt động",
+    "notifications": "Thông báo",
+    "calendar": "Lịch",
+    "assistant": "Trợ lý AI cho sinh viên",
+    "universityLinks": "Liên kết trường",
+    "profile": "Hồ sơ",
+    "settings": "Cài đặt",
+    "activityDiscovery": "Khám phá hoạt động",
+    "activityManagement": "Quản lý hoạt động",
+    "registrationManagement": "Quản lý đăng ký",
+    "attendance": "Điểm danh và kết quả",
+    "myRequests": "Y?u c?u c?a t?i",
+    "appeals": "Phúc khảo",
+    "activityReports": "Báo cáo hoạt động",
+    "userManagement": "Quản lý người dùng",
+    "organizationManagers": "Người quản lý đơn vị",
+    "activityCategories": "Danh mục hoạt động",
+    "configuration": "Cấu hình hệ thống",
+    "reports": "Báo cáo và thống kê",
+    "auditLogs": "Nhật ký hệ thống"
+  },
+  "errors": {
+    "unavailable": "Dịch vụ hiện không khả dụng. Bạn vui lòng thử lại.",
+    "duplicateService": "Đã có dịch vụ trùng tên này.",
+    "staleLink": "Liên kết này đã được người khác thay đổi. Bạn hãy tải lại để xem phiên bản mới nhất rồi thử lại.",
+    "missingLink": "Liên kết này không còn tồn tại. Bạn hãy tải lại để xem danh sách hiện tại.",
+    "duplicatePhone": "Số điện thoại này đã được tài khoản khác sử dụng.",
+    "phoneSaveFailed": "Không lưu được số điện thoại. Bạn vui lòng thử lại.",
+    "avatarUnsupported": "Hãy chọn ảnh JPG hoặc PNG tối đa 10 MB. Ảnh đã lưu của bạn không thay đổi.",
+    "avatarRaceSave": "Ảnh của bạn đã thay đổi trong lúc lưu. Ảnh đã lưu không thay đổi. Bạn vui lòng thử lại.",
+    "avatarSaveFailed": "Không lưu được ảnh. Ảnh đã lưu của bạn không thay đổi. Bạn vui lòng thử lại.",
+    "avatarRaceRemove": "Ảnh của bạn đã thay đổi trong lúc xóa. Bạn vui lòng thử lại.",
+    "avatarRemoveFailed": "Không xóa được ảnh. Bạn vui lòng thử lại.",
+    "aiRateSeconds": "Bạn đang gửi tin nhắn quá nhanh. Hãy thử lại sau {seconds, plural, other {# giây}}.",
+    "aiRate": "Bạn đang gửi tin nhắn quá nhanh. Vui lòng đợi một lát rồi thử lại.",
+    "aiForbidden": "Tài khoản của bạn không được sử dụng Trợ lý AI cho sinh viên.",
+    "aiInvalid": "Không gửi được tin nhắn. Hãy giữ nội dung dưới 2.000 ký tự rồi thử lại.",
+    "aiUnavailable": "Trợ lý tạm thời không khả dụng. Bạn vui lòng thử lại sau.",
+    "invalidCredentials": "Email hoặc mật khẩu không đúng.",
+    "accountDisabled": "Tài khoản này đã bị vô hiệu hóa. Bạn hãy liên hệ quản trị viên.",
+    "roleMissing": "Tài khoản này không thể đăng nhập. Bạn hãy liên hệ quản trị viên.",
+    "sessionExpired": "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.",
+    "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+    "notFound": "Không tìm thấy mục được yêu cầu.",
+    "currentPassword": "Mật khẩu hiện tại không đúng.",
+    "duplicate": "Giá trị này đã được sử dụng.",
+    "rolePolicy": "Không được phép gán vai trò này. Chỉ tài khoản sinh viên mới có mã số sinh viên và khoa.",
+    "passwordChangeRequired": "Bạn cần đặt mật khẩu mới trước khi tiếp tục.",
+    "preconditionFailed": "Mục này đã được người khác thay đổi. Bạn hãy tải lại và kiểm tra lại.",
+    "versionImmutable": "Phiên bản quy định này đã được dùng để cộng điểm nên không thể thay đổi.",
+    "unsupportedFile": "Không dùng được tệp này. Hãy tải lên tệp CSV hoặc XLSX hợp lệ có đúng các cột yêu cầu.",
+    "importExpired": "Phiên nhập đã hết hạn hoặc dữ liệu đã thay đổi sau khi kiểm tra. Hãy tải tệp lên lại.",
+    "selfProtection": "Bạn không thể vô hiệu hóa hoặc hạ quyền tài khoản của chính mình.",
+    "lastAdministrator": "Đây là quản trị viên đang hoạt động duy nhất nên không thể vô hiệu hóa hoặc hạ quyền.",
+    "permissionNotAllowed": "Vai trò này không được giữ một trong các quyền đã chọn.",
+    "administratorsManage": "Chỉ quản trị viên có quyền quản lý quản trị viên mới thực hiện được thao tác này.",
+    "lastPermissionHolder": "Sẽ không còn quản trị viên đang hoạt động nào giữ một quyền được bảo vệ, nên thay đổi này bị từ chối.",
+    "categoryInUse": "Danh mục này đang được hoạt động sử dụng nên không thể xóa.",
+    "lockedAt": "Bạn đã đăng nhập sai quá nhiều lần. Hãy thử lại sau {time}.",
+    "locked": "Bạn đã đăng nhập sai quá nhiều lần. Hãy thử lại sau.",
+    "oneRole": "Mỗi tài khoản chỉ có đúng một vai trò. Hãy dùng các tài khoản riêng cho các vai trò khác nhau.",
+    "fieldsNeedAttention": "Một số trường cần được kiểm tra lại.",
+    "changeNotAllowed": "Không được phép thực hiện thay đổi này.",
+    "signedOut": "Bạn đã đăng xuất."
+  },
+  "validation": {
+    "currentPasswordRequired": "Vui lòng nhập mật khẩu hiện tại",
+    "confirmRequired": "Vui lòng xác nhận mật khẩu mới",
+    "differentTemporary": "Hãy chọn mật khẩu khác với mật khẩu tạm thời",
+    "differentCurrent": "Hãy chọn mật khẩu khác với mật khẩu hiện tại",
+    "mismatch": "Mật khẩu không khớp",
+    "passwordShort": "Dùng ít nhất {count} ký tự",
+    "passwordHint": "Ít nhất {count} ký tự.",
+    "emailRequired": "Vui lòng nhập email",
+    "emailInvalid": "Hãy nhập địa chỉ email hợp lệ",
+    "passwordRequired": "Vui lòng nhập mật khẩu",
+    "fullNameRequired": "Vui lòng nhập họ và tên",
+    "maxChars": "Dùng tối đa {count} ký tự",
+    "oneRole": "Mỗi tài khoản chỉ có đúng một vai trò",
+    "studentNumberRequired": "Vui lòng nhập mã số sinh viên",
+    "facultyRequired": "Vui lòng chọn khoa",
+    "phone": "Nhập số 0 và 9 chữ số, hoặc +84 và 9 chữ số.",
+    "nameRequired": "Vui lòng nhập tên",
+    "urlRequired": "Vui lòng nhập địa chỉ dịch vụ",
+    "urlInvalid": "Hãy nhập địa chỉ đầy đủ bắt đầu bằng http:// hoặc https://",
+    "orderWhole": "Thứ tự phải là số nguyên không âm",
+    "orderRange": "Thứ tự phải từ 0 đến {max}",
+    "avatarType": "Hãy chọn ảnh JPG hoặc PNG.",
+    "avatarSize": "Hãy chọn ảnh có dung lượng tối đa 10 MB.",
+    "enterTitle": "Nhập tiêu đề",
+    "chooseOrganization": "Chọn đơn vị tổ chức",
+    "enrollmentYears": "Dùng năm gồm bốn chữ số như 2024, cách nhau bằng dấu phẩy",
+    "wholeNumber": "Nhập số nguyên",
+    "wholeNumberOrUnlimited": "Nhập số nguyên hoặc chọn không giới hạn"
+  },
+  "landing": {
+    "skipToContent": "Bỏ qua, đến nội dung",
+    "hero": {
+      "headline": "Khám phá. Tham gia. Trưởng thành.",
+      "subtitle": "Nền tảng cho hoạt động ngoại khóa và điểm rèn luyện của sinh viên.",
+      "primaryCta": "Bắt đầu",
+      "secondaryCta": "Khám phá hoạt động",
+      "imageAlt": "Tòa nhà và sân trường HCMUS"
+    },
+    "highlights": {
+      "eyebrow": "ĐIỂM NỔI BẬT",
+      "title": "Giúp đời sống sinh viên thuận tiện hơn",
+      "description": "Hoạt động, quá trình tham gia, điểm rèn luyện và các dịch vụ thiết yếu của trường được tập trung tại một nơi, giúp bạn dễ quản lý và luôn kết nối.",
+      "items": {
+        "discover": {
+          "title": "Khám phá và tham gia hoạt động",
+          "description": "Tìm hoạt động ngoại khóa, đăng ký tham gia và quản lý việc tham gia của bạn một cách dễ dàng.",
+          "imageAlt": "Sinh viên cùng làm việc trong một hoạt động tại trường"
+        },
+        "journey": {
+          "title": "Theo dõi hành trình sinh viên",
+          "description": "Theo dõi hoạt động, điểm danh, điểm rèn luyện và lịch học tại một nơi.",
+          "imageAlt": "Sinh viên học nhóm trong khuôn viên trường"
+        },
+        "campus": {
+          "title": "Luôn kết nối với nhà trường",
+          "description": "Cập nhật kịp thời qua thông báo, dịch vụ của trường và gợi ý hoạt động phù hợp với bạn.",
+          "imageAlt": "Cơ sở vật chất và sân vườn xanh của HCMUS"
+        }
+      }
+    },
+    "help": {
+      "eyebrow": "Trợ giúp / Hướng dẫn",
+      "title": "Xem hướng dẫn nhanh và giải đáp các câu hỏi thường gặp.",
+      "unavailableLabel": "Sắp ra mắt",
+      "guides": {
+        "getting-started": {
+          "title": "BẮT ĐẦU",
+          "subtitle": "Làm quen những điều cơ bản"
+        },
+        "activities": {
+          "title": "HOẠT ĐỘNG",
+          "subtitle": "Đăng ký như thế nào?"
+        },
+        "training-score": {
+          "title": "ĐIỂM RÈN LUYỆN",
+          "subtitle": "Theo dõi điểm rèn luyện"
+        },
+        "faq": {
+          "title": "HỎI ĐÁP",
+          "subtitle": "Câu hỏi thường gặp"
+        }
+      }
+    },
+    "services": {
+      "eyebrow": "DỊCH VỤ HCMUS",
+      "title": "Truy cập nhanh các dịch vụ thiết yếu của trường",
+      "loginMoreLabel": "Đăng nhập để xem thêm",
+      "seeAllLabel": "Xem tất cả dịch vụ",
+      "errorLabel": "Không tải được dịch vụ của trường.",
+      "retryLabel": "Thử lại",
+      "emptyLabel": "Chưa có dịch vụ nào của trường."
+    },
+    "nav": {
+      "home": "Trang chủ",
+      "about": "Giới thiệu",
+      "activities": "Hoạt động",
+      "services": "Dịch vụ",
+      "help": "Trợ giúp"
+    },
+    "footer": {
+      "brandDescription": "Nền tảng cho hoạt động ngoại khóa và điểm rèn luyện của sinh viên HCMUS.",
+      "contactHeading": "Liên hệ",
+      "address": "227 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh",
+      "quickLinksHeading": "Liên kết nhanh",
+      "copyrightLabel": "myHCMUS. Đã đăng ký bản quyền."
+    },
+    "seo": {
+      "title": "myHCMUS — Hoạt động ngoại khóa và điểm rèn luyện",
+      "description": "Khám phá hoạt động ngoại khóa, quản lý việc tham gia và theo dõi điểm rèn luyện của sinh viên tại HCMUS.",
+      "imageAlt": "Khuôn viên HCMUS"
+    }
+  },
+  "activities": {
+    "section": {
+      "eyebrow": "KHÁM PHÁ HOẠT ĐỘNG",
+      "title": "Hoạt động nổi bật và sắp diễn ra",
+      "loadingAnnouncement": "Đang tải hoạt động.",
+      "successAnnouncement": "Đã tải xong hoạt động.",
+      "emptyAnnouncement": "Hiện chưa có hoạt động nào.",
+      "errorAnnouncement": "Không tải được hoạt động.",
+      "empty": {
+        "title": "Hiện chưa có hoạt động nào",
+        "description": "Hoạt động mới sẽ xuất hiện tại đây ngay khi được công bố. Bạn hãy quay lại sau nhé."
+      },
+      "error": {
+        "title": "Không tải được hoạt động",
+        "description": "Bạn hãy kiểm tra kết nối mạng rồi thử lại.",
+        "retryLabel": "Thử lại"
+      }
+    },
+    "registrationStatus": {
+      "open": "Đang mở đăng ký",
+      "upcoming": "Sắp mở đăng ký",
+      "closed": "Đã đóng đăng ký"
+    },
+    "view": "Xem",
+    "coverAlt": "Ảnh bìa của {title}",
+    "detail": {
+      "semesters": "Học kỳ",
+      "scoringSemester": "Tính điểm rèn luyện vào",
+      "registrationPeriod": "Thời gian đăng ký",
+      "cancellationDeadline": "Hạn hủy đăng ký",
+      "capacity": "Sức chứa",
+      "sessions": "Buổi tổ chức",
+      "noSessions": "Chưa có buổi tổ chức nào.",
+      "eligibility": "Đối tượng tham gia",
+      "enrollmentYears": "Khóa tuyển sinh",
+      "faculties": "Khoa",
+      "waitingList": "Danh sách chờ",
+      "description": "Mô tả",
+      "noDescription": "Chưa có mô tả.",
+      "files": "Tệp đính kèm",
+      "filesUnsaved": "Tệp đính kèm: chưa lưu. Bạn có thể thêm tệp sau khi lưu bản nháp.",
+      "noFiles": "Không có tệp nào."
+    }
+  },
+  "auth": {
+    "layout": {
+      "brandPanel": "Giới thiệu myHCMUS",
+      "logoAlt": "Logo myHCMUS",
+      "tagline": "Quản lý hoạt động và điểm rèn luyện tại HCMUS.",
+      "backHome": "Về trang chủ",
+      "discover": "Khám phá hoạt động tại trường",
+      "score": "Theo dõi điểm rèn luyện (DRS)",
+      "register": "Quản lý đăng ký"
+    },
+    "changePassword": {
+      "formLabel": "Đổi mật khẩu",
+      "notice": "Để bảo mật, bạn cần đặt mật khẩu mới trước khi tiếp tục.",
+      "currentLabel": "Mật khẩu hiện tại",
+      "temporaryLabel": "Mật khẩu hiện tại (tạm thời)",
+      "newLabel": "Mật khẩu mới",
+      "confirmLabel": "Xác nhận mật khẩu mới",
+      "done": "Đổi mật khẩu thành công.",
+      "logOut": "Đăng xuất",
+      "submitFirst": "Đặt mật khẩu mới",
+      "currentIncorrect": "Mật khẩu hiện tại không đúng"
+    },
+    "login": {
+      "emailLabel": "Địa chỉ email",
+      "emailPlaceholder": "Nhập email của bạn...",
+      "passwordLabel": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu của bạn...",
+      "pending": "Đang đăng nhập...",
+      "submit": "Đăng nhập"
+    },
+    "notice": {
+      "unconfirmed": "Bạn đã đăng xuất trên thiết bị này, nhưng chưa xác nhận được với máy chủ."
+    },
+    "session": {
+      "restoreFailed": "Không khôi phục được phiên đăng nhập",
+      "checking": "Đang kiểm tra phiên đăng nhập…"
+    }
+  },
+  "about": {
+    "title": "Giới thiệu myHCMUS",
+    "lead": "Nền tảng web cho hoạt động ngoại khóa và điểm rèn luyện tại Trường Đại học Khoa học tự nhiên, ĐHQG-HCM.",
+    "purpose": {
+      "heading": "Mục đích",
+      "text": "myHCMUS tập hợp hoạt động, đăng ký và các liên kết của trường, giúp sinh viên tìm được hoạt động phù hợp và cán bộ bớt tốn thời gian cho giấy tờ.",
+      "audiences": {
+        "student": {
+          "title": "Sinh viên",
+          "text": "Tìm hoạt động, đăng ký tham gia và theo dõi quá trình tham gia của mình."
+        },
+        "manager": {
+          "title": "Quản lý",
+          "text": "Công bố hoạt động, xử lý đăng ký, ghi nhận kết quả và xem báo cáo."
+        },
+        "administrator": {
+          "title": "Quản trị viên",
+          "text": "Quản lý tài khoản, quyền hạn, cấu hình và nhật ký hệ thống."
+        }
+      }
+    },
+    "features": {
+      "heading": "Tính năng chính",
+      "items": {
+        "activities": {
+          "title": "Hoạt động",
+          "text": "Xem và quản lý hoạt động ngoại khóa, kèm thông báo và tệp đính kèm."
+        },
+        "registration": {
+          "title": "Đăng ký",
+          "text": "Sinh viên đăng ký trực tuyến và người quản lý xét duyệt yêu cầu."
+        },
+        "scores": {
+          "title": "Điểm rèn luyện",
+          "text": "Cán bộ đã có tiêu chí và báo cáo; màn hình điểm rèn luyện cho sinh viên đang được lên kế hoạch."
+        },
+        "services": {
+          "title": "Dịch vụ của trường",
+          "text": "Một trang tập hợp liên kết đến các dịch vụ trực tuyến của trường."
+        },
+        "assistant": {
+          "title": "Trợ lý AI cho sinh viên",
+          "text": "Hỏi về hoạt động và nhận gợi ý."
+        },
+        "administration": {
+          "title": "Quản trị",
+          "text": "Tài khoản, vai trò, người quản lý đơn vị tổ chức, cấu hình, báo cáo và nhật ký hệ thống."
+        }
+      }
+    },
+    "team": {
+      "heading": "Nhóm phát triển",
+      "text": "Nhóm 1, môn CS300 Nhập môn Công nghệ phần mềm, Trường Đại học Khoa học tự nhiên, ĐHQG-HCM.",
+      "roles": {
+        "projectManager": "Quản lý dự án",
+        "databaseDeveloper": "Lập trình viên cơ sở dữ liệu",
+        "uiUxManager": "Trưởng nhóm UI/UX",
+        "tester": "Kiểm thử viên",
+        "backendDeveloper": "Lập trình viên backend",
+        "uiUxDesigner": "Nhà thiết kế UI/UX"
+      }
+    },
+    "build": {
+      "heading": "Cách chúng tôi xây dựng",
+      "items": {
+        "client": {
+          "text": "Giao diện web."
+        },
+        "server": {
+          "text": "Máy chủ và giao diện lập trình của nó."
+        },
+        "database": {
+          "text": "Cơ sở dữ liệu."
+        },
+        "speckit": {
+          "title": "Quy trình Spec Kit",
+          "text": "Mỗi tính năng được đặc tả, lập kế hoạch và chia thành công việc trước khi xây dựng."
+        },
+        "contract": {
+          "title": "API theo hướng hợp đồng trước",
+          "text": "Hợp đồng giao diện được thay đổi trước, sau đó đến máy chủ, rồi đến giao diện."
+        }
+      }
+    }
+  },
+  "dashboard": {
+    "account": {
+      "email": "Email",
+      "role": "Vai trò",
+      "studentNumber": "Mã số sinh viên",
+      "faculty": "Khoa",
+      "title": "Thông tin tài khoản",
+      "university": "Trường Đại học Khoa học tự nhiên, ĐHQG-HCM"
+    },
+    "home": {
+      "manageUsers": "Quản lý người dùng",
+      "createAccount": "Tạo tài khoản",
+      "subtitleStudent": "Hoạt động, đăng ký và tiến độ điểm rèn luyện",
+      "subtitleManager": "Vận hành hoạt động, đăng ký và các mục chờ xác minh",
+      "subtitleAdmin": "Số liệu hoạt động và điểm rèn luyện toàn trường",
+      "title": "Trang tổng quan",
+      "overview": "Tổng quan",
+      "viewRegistrations": "Xem đăng ký của tôi",
+      "welcome": "Chào mừng bạn, {name}"
+    },
+    "shortcuts": {
+      "title": "Lối tắt",
+      "subtitle": "Không gian làm việc theo vai trò và phân hệ của trường",
+      "upcoming": "Phân hệ sắp ra mắt"
+    },
+    "unavailable": {
+      "details": "Xem chi tiết",
+      "notYet": "Chưa khả dụng"
+    },
+    "insights": {
+      "title": "Tổng quan danh bạ và tài khoản",
+      "failed": "Hiện chưa tải được số liệu tài khoản.",
+      "retry": "Thử lại",
+      "totalAccounts": "Tổng số tài khoản",
+      "totalHint": "Tài khoản đã đăng ký trong trường",
+      "students": "Sinh viên",
+      "studentsHint": "Tài khoản sinh viên",
+      "managers": "Người quản lý hoạt động",
+      "managersHint": "Câu lạc bộ, phòng ban và đơn vị tổ chức",
+      "faculties": "Khoa",
+      "facultiesHint": "Đơn vị đào tạo đã cấu hình",
+      "snapshot": "Số liệu hiện tại về tài khoản và đơn vị đào tạo",
+      "openDirectory": "Mở danh bạ người dùng",
+      "recentTitle": "Tài khoản mới tạo gần đây",
+      "recentSubtitle": "Các tài khoản mới nhất trên myHCMUS",
+      "viewAll": "Xem tất cả",
+      "noAccounts": "Chưa có tài khoản nào được tạo.",
+      "unassigned": "Chưa gán",
+      "distributionTitle": "Phân bố người dùng theo vai trò",
+      "distributionSubtitle": "Tỷ lệ các vai trò đã gán trong danh bạ",
+      "distributionBar": "Thanh phân bố vai trò người dùng",
+      "managersShort": "Quản lý",
+      "administratorsShort": "Quản trị viên",
+      "footnote": "Quyền theo vai trò và quy tắc mỗi tài khoản một vai trò được áp dụng khi tạo tài khoản.",
+      "studentCount": "Sinh viên: {count}",
+      "managerCount": "Quản lý: {count}",
+      "adminCount": "Quản trị viên: {count}"
+    },
+    "sections": {
+      "student": {
+        "upcoming": {
+          "title": "Hoạt động sắp tới",
+          "description": "Các buổi đã xác nhận trong lịch của bạn"
+        },
+        "registrations": {
+          "title": "Trạng thái đăng ký",
+          "description": "Đăng ký đang chờ, trong danh sách chờ và đã xác nhận"
+        },
+        "score": {
+          "title": "Điểm rèn luyện",
+          "description": "Điểm học kỳ hiện tại và tiến độ theo tiêu chí"
+        },
+        "requests": {
+          "title": "Yêu cầu của tôi",
+          "description": "Cập nhật về công nhận hoạt động và phúc khảo điểm"
+        }
+      },
+      "manager": {
+        "activities": {
+          "title": "Hoạt động của tôi",
+          "description": "Hoạt động bản nháp, đã công bố và đang diễn ra"
+        },
+        "registrations": {
+          "title": "Đăng ký",
+          "description": "Lượt đăng ký tham gia và danh sách chờ"
+        },
+        "upcoming": {
+          "title": "Hoạt động sắp tới",
+          "description": "Các buổi sắp tới trong phạm vi của bạn"
+        },
+        "verifications": {
+          "title": "Mục chờ xác minh",
+          "description": "Điểm danh và phúc khảo đang chờ xử lý"
+        }
+      },
+      "administrator": {
+        "activity": {
+          "title": "Hoạt động hệ thống",
+          "description": "Sự kiện gần đây trên hệ thống và xu hướng theo đơn vị"
+        },
+        "registrations": {
+          "title": "Đăng ký",
+          "description": "Tổng hợp đăng ký hoạt động toàn trường"
+        },
+        "participation": {
+          "title": "Tham gia đã xác minh",
+          "description": "Điểm danh đã xác nhận ở các khoa"
+        },
+        "scores": {
+          "title": "Điểm rèn luyện",
+          "description": "Phân bố điểm rèn luyện theo học kỳ"
+        }
+      }
+    }
+  },
+  "services": {
+    "hub": {
+      "title": "Liên kết trường",
+      "description": "Liên kết nhanh đến các hệ thống của HCMUS. Liên kết mở trong thẻ mới; myHCMUS không chia sẻ dữ liệu của bạn với các hệ thống đó.",
+      "accessLabel": "Truy cập",
+      "externalLinkLabel": "mở trong thẻ mới",
+      "emptyTitle": "Chưa có dịch vụ nào của trường",
+      "emptyDescription": "Quản trị viên chưa thêm liên kết dịch vụ nào. Bạn hãy quay lại sau.",
+      "errorTitle": "Không tải được dịch vụ của trường",
+      "errorDescription": "Bạn hãy kiểm tra kết nối mạng rồi thử lại.",
+      "retryLabel": "Thử lại",
+      "seeAllLabel": "Xem tất cả dịch vụ",
+      "backToDashboard": "Về trang tổng quan"
+    },
+    "links": {
+      "manage": "Quản lý liên kết",
+      "back": "Quay lại danh sách liên kết",
+      "manageDescription": "Thêm, sửa, ngừng hoặc kích hoạt lại các liên kết mà mọi người dùng nhìn thấy tại đây."
+    },
+    "admin": {
+      "title": "Liên kết dịch vụ",
+      "description": "Các liên kết hiển thị trong Liên kết trường. Liên kết đã ngừng sẽ bị ẩn với người dùng nhưng vẫn được lưu tại đây.",
+      "add": "Thêm dịch vụ",
+      "reload": "Tải lại",
+      "emptyTitle": "Chưa có liên kết dịch vụ",
+      "emptyDescription": "Hãy thêm dịch vụ đầu tiên của trường để người dùng truy cập từ trang liên kết.",
+      "loadError": "Không tải được liên kết dịch vụ",
+      "saved": "Đã lưu “{name}”.",
+      "restored": "“{name}” đã hiển thị lại trong trang liên kết.",
+      "hidden": "“{name}” đã được ẩn khỏi trang liên kết.",
+      "editName": "Sửa {name}",
+      "deactivateName": "Ngừng {name}",
+      "reactivateName": "Kích hoạt lại {name}",
+      "deactivateQuestion": "Ngừng liên kết {name}?",
+      "order": "Thứ tự",
+      "service": "Dịch vụ",
+      "newTab": "(mở trong thẻ mới)",
+      "status": "Trạng thái",
+      "actions": "Thao tác",
+      "edit": "Sửa",
+      "deactivate": "Ngừng",
+      "reactivate": "Kích hoạt lại",
+      "save": "Lưu thay đổi",
+      "confirmBody": "Liên kết sẽ biến mất khỏi Liên kết trường với mọi người dùng. Liên kết vẫn được lưu tại đây và có thể kích hoạt lại."
+    },
+    "form": {
+      "name": "Tên",
+      "address": "Địa chỉ (URL)",
+      "description": "Mô tả",
+      "order": "Thứ tự",
+      "orderHint": "Số nhỏ đứng trước. Để trống nếu muốn thêm vào cuối.",
+      "showInHub": "Hiển thị trong trang liên kết",
+      "cancel": "Hủy"
+    },
+    "grid": {
+      "label": "Dịch vụ của trường",
+      "loading": "Đang tải dịch vụ của trường"
+    }
+  },
+  "profile": {
+    "page": {
+      "title": "Hồ sơ của tôi",
+      "description": "Thông tin liên hệ, ảnh đại diện và mật khẩu của bạn.",
+      "loading": "Đang tải hồ sơ của bạn",
+      "failedStatus": "Không tải được hồ sơ của bạn",
+      "loaded": "Đã tải xong hồ sơ của bạn",
+      "errorTitle": "Không tải được hồ sơ",
+      "errorDescription": "Hiện chưa lấy được thông tin hồ sơ của bạn. Bạn vui lòng thử lại.",
+      "retry": "Thử lại",
+      "picture": "Ảnh đại diện",
+      "account": "Thông tin tài khoản",
+      "accountDescription": "Do nhà trường quản lý. Nếu có sai sót, bạn hãy liên hệ quản trị viên.",
+      "readOnly": "Chỉ xem",
+      "fullName": "Họ và tên",
+      "email": "Email",
+      "role": "Vai trò",
+      "studentNumber": "Mã số sinh viên",
+      "faculty": "Khoa",
+      "contact": "Thông tin liên hệ",
+      "changePassword": "Đổi mật khẩu",
+      "passwordDescription": "Trước tiên hãy nhập mật khẩu hiện tại.",
+      "notProvided": "Chưa cung cấp",
+      "noAcademic": "Chưa có thông tin học vụ"
+    },
+    "avatar": {
+      "choose": "Chọn ảnh đại diện",
+      "formats": "JPG hoặc PNG, tối đa 10 MB.",
+      "saving": "Đang lưu…",
+      "save": "Lưu ảnh",
+      "remove": "Xóa ảnh",
+      "updating": "Đang cập nhật ảnh của bạn",
+      "removeTitle": "Xóa ảnh đại diện của bạn?",
+      "confirmRemove": "Xác nhận xóa",
+      "removeBody": "Ảnh mặc định (chữ cái đầu tên bạn) sẽ được hiển thị thay thế. Bạn có thể chọn ảnh mới bất cứ lúc nào.",
+      "updated": "Đã cập nhật ảnh đại diện.",
+      "removed": "Đã xóa ảnh đại diện.",
+      "alt": "Ảnh đại diện của {name}",
+      "none": "Chưa có ảnh đại diện",
+      "loadFailed": "Không tải được ảnh.",
+      "retry": "Tải lại ảnh",
+      "previewAlt": "Xem trước ảnh đại diện mới",
+      "manage": "Quản lý ảnh đại diện"
+    },
+    "phone": {
+      "label": "Số điện thoại",
+      "notProvided": "Chưa cung cấp",
+      "editLabel": "Sửa số điện thoại",
+      "edit": "Sửa",
+      "updated": "Đã cập nhật số điện thoại.",
+      "hint": "Số 0 và 9 chữ số, hoặc +84 và 9 chữ số. Để trống nếu muốn xóa số.",
+      "save": "Lưu",
+      "cancel": "Hủy"
+    }
+  },
+  "lookups": {
+    "semesterCurrent": "{name} (hiện tại)",
+    "organizationInactive": "{name} (ngừng hoạt động)",
+    "select": "Chọn…",
+    "semester": "Học kỳ",
+    "organization": "Đơn vị tổ chức",
+    "tryAgain": "Thử lại",
+    "semesters": {
+      "forbidden": "Bạn không có quyền tải danh sách học kỳ.",
+      "failed": "Không tải được danh sách học kỳ. {reason}",
+      "loading": "Đang tải học kỳ…",
+      "empty": "Chưa có học kỳ nào"
+    },
+    "organizations": {
+      "forbidden": "Bạn không có quyền tải danh sách đơn vị tổ chức.",
+      "failed": "Không tải được danh sách đơn vị tổ chức. {reason}",
+      "loading": "Đang tải đơn vị tổ chức…",
+      "empty": "Chưa có đơn vị tổ chức nào"
+    }
+  },
+  "adminOrganizations": {
+    "type": {
+      "office": "Phòng ban",
+      "club": "Câu lạc bộ",
+      "department": "Bộ môn",
+      "faculty": "Khoa"
+    },
+    "scope": {
+      "club": "Câu lạc bộ (chỉ đơn vị này)",
+      "faculty": "Khoa (đơn vị này và mọi đơn vị trực thuộc)",
+      "office": "Phòng ban (mọi đơn vị tổ chức)"
+    },
+    "scopeShort": {
+      "club": "câu lạc bộ",
+      "faculty": "khoa",
+      "office": "phòng ban",
+      "none": "không có"
+    },
+    "assign": {
+      "chooseManager": "Hãy tìm và chọn một người quản lý",
+      "describe": "Hãy mô tả trách nhiệm",
+      "startDate": "Hãy chọn ngày bắt đầu",
+      "description": "Người quản lý có thể thao tác trên đơn vị này từ yêu cầu tiếp theo.",
+      "formLabel": "Phân công người quản lý",
+      "find": "Tìm người quản lý",
+      "searchPlaceholder": "Tên hoặc email",
+      "searching": "Đang tìm…",
+      "search": "Tìm kiếm",
+      "noMatch": "Không có tài khoản quản lý nào phù hợp.",
+      "manager": "Người quản lý",
+      "choose": "Chọn",
+      "searchFirst": "Hãy tìm kiếm trước",
+      "responsibility": "Trách nhiệm",
+      "startsOn": "Bắt đầu từ",
+      "scopeLevel": "Cấp phạm vi",
+      "assigning": "Đang phân công…",
+      "submit": "Phân công",
+      "title": "Phân công người quản lý cho {name}",
+      "cancel": "Hủy"
+    },
+    "end": {
+      "giveReason": "Hãy nêu lý do",
+      "description": "Người này vẫn giữ tài khoản nhưng mất phạm vi của đơn vị này từ yêu cầu tiếp theo. Tư cách thành viên được giữ làm lịch sử.",
+      "formLabel": "Kết thúc phân công",
+      "reason": "Lý do",
+      "ending": "Đang kết thúc…",
+      "title": "Kết thúc phân công của {name}",
+      "cancel": "Hủy"
+    },
+    "view": {
+      "loading": "Đang tải đơn vị tổ chức",
+      "loadFailed": "Không tải được đơn vị tổ chức",
+      "none": "Chưa có đơn vị tổ chức",
+      "noneDescription": "Không có đơn vị tổ chức nào để phân công người quản lý.",
+      "manager": "Người quản lý",
+      "responsibility": "Trách nhiệm",
+      "scopeLevel": "Cấp phạm vi",
+      "from": "Từ ngày",
+      "status": "Trạng thái",
+      "active": "Đang hiệu lực",
+      "actions": "Thao tác",
+      "end": "Kết thúc",
+      "label": "Quản lý đơn vị tổ chức",
+      "caption": "Người quản lý của đơn vị tổ chức",
+      "managersFailed": "Không tải được người quản lý",
+      "noManagers": "Chưa có người quản lý",
+      "noManagersDescription": "Hãy phân công người quản lý để trao cho họ phạm vi của đơn vị này.",
+      "ended": "Đã kết thúc {date}",
+      "endName": "Kết thúc phân công của {name}",
+      "showEnded": "Hiện các phân công đã kết thúc",
+      "parent": "Đơn vị cấp trên:",
+      "top": "không có (đơn vị cao nhất)",
+      "assign": "Phân công người quản lý",
+      "assigned": "Đã phân công. Người quản lý có phạm vi này từ yêu cầu tiếp theo.",
+      "endedNotice": "Đã kết thúc phân công. Người này mất phạm vi từ yêu cầu tiếp theo."
+    },
+    "tree": {
+      "find": "Tìm đơn vị tổ chức",
+      "placeholder": "Nhập tên",
+      "noMatch": "Không có đơn vị tổ chức nào khớp tên này.",
+      "label": "Đơn vị tổ chức",
+      "under": "Đơn vị trực thuộc {name}"
+    }
+  },
+  "adminAudit": {
+    "change": {
+      "more": "Xem thêm…",
+      "nothing": "Không ghi nhận gì.",
+      "title": "Chi tiết thay đổi",
+      "when": "Thời điểm",
+      "who": "Người thực hiện",
+      "what": "Thao tác",
+      "on": "Đối tượng",
+      "reason": "Lý do",
+      "before": "Trước",
+      "after": "Sau",
+      "close": "Đóng",
+      "moreAbout": "Xem thêm… về {action} trên {type} {id}",
+      "values": "Giá trị {title}"
+    },
+    "log": {
+      "when": "Thời điểm",
+      "who": "Người thực hiện",
+      "what": "Thao tác",
+      "on": "Đối tượng",
+      "reason": "Lý do",
+      "beforeAfter": "Trước và sau",
+      "rangeError": "Ngày kết thúc không được trước ngày bắt đầu",
+      "filters": "Bộ lọc nhật ký",
+      "action": "Thao tác",
+      "actionHint": "Ví dụ user.role.update",
+      "entityType": "Loại đối tượng",
+      "entityHint": "User hoặc Role",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "caption": "Nhật ký hệ thống",
+      "loadFailed": "Không tải được nhật ký hệ thống",
+      "noMatch": "Không có mục nào phù hợp",
+      "noneYet": "Chưa ghi nhận thay đổi nào",
+      "tryOther": "Hãy thử bộ lọc khác.",
+      "appearHere": "Thay đổi về tài khoản, vai trò và cấu hình sẽ hiển thị tại đây.",
+      "apply": "Áp dụng bộ lọc",
+      "clear": "Xóa bộ lọc"
+    }
+  },
+  "adminConfig": {
+    "policyStatus": {
+      "draft": "Bản nháp",
+      "scheduled": "Đã lên lịch",
+      "active": "Đang áp dụng",
+      "superseded": "Đã được thay thế"
+    },
+    "categories": {
+      "name": "Tên",
+      "description": "Mô tả",
+      "status": "Trạng thái",
+      "activities": "Hoạt động",
+      "actions": "Thao tác",
+      "edit": "Sửa",
+      "deactivate": "Ngừng sử dụng",
+      "title": "Danh mục hoạt động",
+      "loadFailed": "Không tải được danh mục",
+      "none": "Chưa có danh mục",
+      "noneDescription": "Hãy thêm danh mục hoạt động đầu tiên ở bên dưới.",
+      "addTitle": "Thêm danh mục",
+      "editTitle": "Sửa danh mục",
+      "editDescription": "Thay đổi tên hoặc mô tả. Các hoạt động hiện có vẫn giữ danh mục của mình.",
+      "question": "Ngừng sử dụng danh mục này?",
+      "showInactive": "Hiện mục đã ngừng",
+      "add": "Thêm danh mục",
+      "save": "Lưu danh mục",
+      "cancel": "Hủy",
+      "added": "Đã thêm danh mục \"{name}\".",
+      "saved": "Đã lưu danh mục \"{name}\".",
+      "deactivated": "Đã ngừng sử dụng danh mục \"{name}\". Các hoạt động hiện có vẫn giữ danh mục của mình.",
+      "deactivateName": "Ngừng sử dụng {name}",
+      "removeBody": "\"{name}\" sẽ bị ẩn khỏi hoạt động mới. Danh mục không bao giờ bị xóa, và danh mục đang được hoạt động sử dụng thì không thể ngừng."
+    },
+    "view": {
+      "importTitle": "Nhập từ tệp"
+    },
+    "criteria": {
+      "impactTitle": "Tác động khi áp dụng quy định này",
+      "previewImpact": "Xem trước tác động",
+      "activate": "Áp dụng",
+      "active": "Đang sử dụng",
+      "inactive": "Đã ngừng",
+      "edit": "Sửa",
+      "deactivate": "Ngừng sử dụng",
+      "editDescription": "Thay đổi tên hoặc mô tả. Các phiên bản quy định điểm và điểm đã cộng không thay đổi.",
+      "name": "Tên",
+      "description": "Mô tả",
+      "semester": "Học kỳ",
+      "effectiveFrom": "Hiệu lực từ",
+      "range": "Khung điểm",
+      "status": "Trạng thái",
+      "actions": "Thao tác",
+      "effectiveFromVn": "Hiệu lực từ (giờ Việt Nam)",
+      "minPoints": "Điểm tối thiểu",
+      "maxPoints": "Điểm tối đa",
+      "weight": "Hệ số",
+      "cap": "Mức trần học kỳ",
+      "activateTitle": "Áp dụng phiên bản quy định này?",
+      "deactivateTitle": "Ngừng sử dụng tiêu chí này?",
+      "loading": "Đang tải tiêu chí…",
+      "loadFailed": "Không tải được tiêu chí",
+      "none": "Chưa có tiêu chí",
+      "noneDescription": "Hãy thêm tiêu chí điểm rèn luyện đầu tiên ở bên dưới.",
+      "addTitle": "Thêm tiêu chí",
+      "code": "Mã",
+      "rangeValue": "{min}–{max} điểm, hệ số {weight}, trần {cap}",
+      "used": "đã dùng để cộng điểm, không thay đổi",
+      "scheduledNote": "Có hiệu lực từ ngày này. Quy định hiện tại vẫn áp dụng cho đến lúc đó.",
+      "previewLabel": "Xem trước tác động của quy định học kỳ {semester}",
+      "activateLabel": "Áp dụng quy định học kỳ {semester}",
+      "affected": "Học kỳ bị ảnh hưởng: {semesters}.",
+      "noSemesters": "không có",
+      "replaces": "Quy định này thay thế quy định hiện tại ({min}–{max} điểm) từ {date}.",
+      "noCurrent": "Học kỳ đó chưa có quy định hiện hành.",
+      "awardsKept": "Điểm đã cộng ({count}) giữ nguyên quy định tại thời điểm cộng; không tính lại.",
+      "usingCriterion": "Số hoạt động trong học kỳ dùng tiêu chí này: {count}.",
+      "future": "Có hiệu lực cho học kỳ {semester} từ {date}; quy định hiện tại vẫn áp dụng cho đến lúc đó.",
+      "draftSaved": "Đã lưu phiên bản quy định dưới dạng bản nháp. Hãy xem trước tác động rồi áp dụng.",
+      "criterionSaved": "Đã lưu tiêu chí \"{name}\".",
+      "scheduledNotice": "Đã áp dụng quy định. Quy định có hiệu lực vào ngày đã đặt; quy định hiện tại vẫn áp dụng cho đến lúc đó.",
+      "activated": "Đã áp dụng quy định.",
+      "awards": "Đã ghi nhận {count} lượt cộng điểm",
+      "editName": "Sửa {name}",
+      "deactivateName": "Ngừng sử dụng {name}",
+      "cancel": "Hủy",
+      "save": "Lưu tiêu chí",
+      "noRule": "Chưa có quy định điểm. Hãy thêm quy định cho một học kỳ.",
+      "versionsCaption": "Các phiên bản quy định điểm của {name}",
+      "addRuleLabel": "Thêm phiên bản quy định cho {name}",
+      "saveDraft": "Lưu bản nháp",
+      "addRule": "Thêm phiên bản quy định",
+      "activateBody": "Học kỳ {semester}, hiệu lực {date}. Quy định trước đó và điểm đã cộng không thay đổi.",
+      "deactivateBody": "\"{name}\" sẽ không còn được dùng để cộng điểm mới. Lịch sử vẫn được lưu.",
+      "sectionTitle": "Tiêu chí điểm rèn luyện",
+      "showInactive": "Hiện mục đã ngừng",
+      "add": "Thêm tiêu chí"
+    }
+  },
+  "adminReports": {
+    "area": {
+      "activities": "Tổ chức hoạt động",
+      "registrations": "Xu hướng đăng ký",
+      "trainingScores": "Phân bố điểm rèn luyện"
+    },
+    "view": {
+      "rangeError": "Ngày kết thúc không được trước ngày bắt đầu",
+      "bandNote": "Chỉ sinh viên có điểm đã xác minh được tính vào điểm trung bình và các khung điểm.",
+      "scoreCoverage": "{scored} có điểm ({confirmedZero} đã xác nhận 0 điểm) · {incomplete} chưa đầy đủ · {unavailable} chưa có kết quả · {noRecords} chưa có hồ sơ · {notAssessed} không đánh giá",
+      "separateNote": "Đăng ký đã xác nhận, trong danh sách chờ và đã hủy được đếm riêng, không cộng gộp.",
+      "apply": "Áp dụng bộ lọc",
+      "clear": "Xóa bộ lọc",
+      "name": "Tên",
+      "activities": "Hoạt động",
+      "share": "Tỷ trọng",
+      "published": "Đã công bố",
+      "completed": "Đã hoàn thành",
+      "cancelled": "Đã hủy",
+      "confirmedRegistrations": "Đăng ký đã xác nhận",
+      "verified": "Lượt tham gia đã xác minh",
+      "byStatus": "Theo trạng thái",
+      "byCategory": "Theo danh mục",
+      "byOrganization": "Theo đơn vị tổ chức",
+      "confirmed": "Đã xác nhận",
+      "waitlisted": "Danh sách chờ",
+      "perWeek": "Đăng ký theo tuần",
+      "weekStarting": "Tuần bắt đầu",
+      "volume": "Khối lượng",
+      "students": "Sinh viên",
+      "averageScore": "Điểm trung bình",
+      "perBand": "Sinh viên theo khung điểm",
+      "scoreBand": "Khung điểm",
+      "area": "Nội dung báo cáo",
+      "filters": "Bộ lọc báo cáo",
+      "allSemesters": "Tất cả học kỳ",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "allOrganizations": "Tất cả đơn vị tổ chức",
+      "loading": "Đang tải báo cáo…",
+      "loadFailed": "Không tải được báo cáo",
+      "noData": "Không có dữ liệu cho bộ lọc này",
+      "noDataDescription": "Không có bản ghi nào khớp học kỳ, ngày và đơn vị đã chọn. Hãy đổi bộ lọc để xem số liệu khác."
+    },
+    "statusCode": {
+      "draft": "bản nháp",
+      "published": "đã công bố",
+      "ongoing": "đang diễn ra",
+      "completed": "đã hoàn thành",
+      "cancelled": "đã hủy"
+    }
+  },
+  "adminUsers": {
+    "list": {
+      "showing": "Đang hiển thị {shown} trong {total} tài khoản",
+      "fullName": "Họ và tên",
+      "email": "Email",
+      "role": "Vai trò",
+      "status": "Trạng thái",
+      "created": "Ngày tạo",
+      "caption": "Tài khoản người dùng",
+      "loadFailed": "Không tải được tài khoản",
+      "noMatch": "Không có tài khoản phù hợp",
+      "none": "Chưa có tài khoản",
+      "tryOther": "Hãy thử từ khóa hoặc vai trò khác.",
+      "clear": "Xóa bộ lọc"
+    },
+    "filters": {
+      "search": "Tìm kiếm",
+      "searchHint": "Tên, email hoặc mã số sinh viên",
+      "searchPlaceholder": "Tìm tài khoản…",
+      "role": "Vai trò",
+      "allRoles": "Tất cả vai trò",
+      "reset": "Đặt lại"
+    },
+    "roleDescription": {
+      "student": "Khám phá hoạt động và theo dõi điểm",
+      "manager": "Quản lý hoạt động và điểm danh",
+      "administrator": "Quản lý người dùng và cấu hình hệ thống"
+    },
+    "form": {
+      "email": "Email",
+      "fullName": "Họ và tên",
+      "role": "Vai trò",
+      "phone": "Số điện thoại",
+      "studentNumber": "Mã số sinh viên",
+      "chooseFaculty": "Chọn khoa",
+      "faculty": "Khoa",
+      "loadingFaculties": "Đang tải danh sách khoa…",
+      "facultiesFailed": "Không tải được danh sách khoa.",
+      "retry": "Thử lại",
+      "cancel": "Hủy",
+      "review": "Xem lại"
+    },
+    "review": {
+      "email": "Email",
+      "fullName": "Họ và tên",
+      "role": "Vai trò",
+      "phone": "Số điện thoại",
+      "studentNumber": "Mã số sinh viên",
+      "faculty": "Khoa",
+      "intro": "Hãy xem lại thông tin tài khoản mới bên dưới. Chưa có gì được lưu cho đến khi bạn xác nhận.",
+      "temporaryPassword": "Mật khẩu tạm thời",
+      "mustChange": "Người dùng phải đặt mật khẩu mới khi đăng nhập lần đầu.",
+      "passwordHint": "Ít nhất 8 ký tự.",
+      "useGenerated": "Dùng mật khẩu được tạo sẵn",
+      "change": "Thay đổi",
+      "cancel": "Hủy",
+      "back": "Quay lại",
+      "retry": "Thử lại",
+      "confirm": "Xác nhận"
+    },
+    "result": {
+      "title": "Đã tạo tài khoản",
+      "canSignIn": "{name} ({email}) có thể đăng nhập ngay với vai trò {role}.",
+      "temporaryPassword": "Mật khẩu tạm thời",
+      "once": "Mật khẩu này chỉ hiển thị một lần. Hãy gửi cho người dùng; người dùng phải đặt mật khẩu mới khi đăng nhập lần đầu.",
+      "another": "Tạo tài khoản khác",
+      "back": "Quay lại Quản lý người dùng"
+    },
+    "change": {
+      "reason": "Nhập lý do thay đổi",
+      "conflictTitle": "Người khác đã thay đổi",
+      "conflictBody": "Một quản trị viên khác đã thay đổi nội dung này.",
+      "loadLatest": "Tải giá trị mới nhất",
+      "conflictAfter": "và xem lại trước khi thử lại.",
+      "noPermissions": "Vai trò này không cho phép quyền nào."
+    },
+    "roleSet": {
+      "label": "Quyền của vai trò {role}",
+      "loading": "Đang tải quyền…",
+      "intro": "Bắt đầu từ mặc định của vai trò. Chỉ liệt kê các quyền vai trò này được phép có.",
+      "needsRight": "Muốn thay đổi cần có quyền chỉnh sửa phân quyền.",
+      "reset": "Đặt lại theo mặc định của vai trò",
+      "notConfigured": "Vai trò này chưa được cấu hình.",
+      "failed": "Không tải được quyền.",
+      "retry": "Thử lại"
+    },
+    "applyDefault": {
+      "cancel": "Hủy",
+      "loading": "Đang tải các tài khoản bị ảnh hưởng…",
+      "failed": "Không tải được các tài khoản bị ảnh hưởng.",
+      "retry": "Thử lại",
+      "none": "Không có tài khoản nào thay đổi.",
+      "formLabel": "Áp dụng mặc định cho tài khoản hiện có",
+      "changed": "Danh sách đã thay đổi. Hãy xem lại trước khi áp dụng.",
+      "willChange": "{count} tài khoản sẽ thay đổi.",
+      "listLabel": "Các tài khoản sẽ thay đổi",
+      "disabled": "(đã vô hiệu hóa)",
+      "adds": "Thêm: {list}",
+      "removes": "Bỏ: {list}",
+      "reason": "Lý do thay đổi",
+      "submit": "Áp dụng cho {count} tài khoản",
+      "title": "Áp dụng mặc định của vai trò {role}",
+      "description": "Mỗi tài khoản trong danh sách nhận mặc định đã lưu của vai trò. Tài khoản của bạn không bao giờ nằm trong danh sách."
+    },
+    "permissions": {
+      "self": "Bạn không thể thay đổi quyền của chính mình. Hãy nhờ quản trị viên khác.",
+      "adminsRequired": "Chỉ quản trị viên có quyền quản lý quản trị viên mới được thay đổi tài khoản này.",
+      "rolesRequired": "Bạn xem được các quyền này, nhưng muốn thay đổi cần có quyền chỉnh sửa phân quyền.",
+      "saved": "Đã lưu quyền. Quyền áp dụng từ yêu cầu tiếp theo của tài khoản này.",
+      "formLabel": "Quyền của tài khoản",
+      "none": "Tài khoản này không có quyền nào.",
+      "ofName": "Quyền của {name}",
+      "adds": "Thêm: {list}.",
+      "removes": "Bỏ: {list}.",
+      "reason": "Lý do thay đổi",
+      "review": "Xem lại quyền",
+      "question": "Thay đổi quyền của tài khoản này?",
+      "save": "Lưu quyền",
+      "confirmAdds": "Thêm {list}.",
+      "confirmRemoves": "Bỏ {list}.",
+      "onlyAffected": "Chỉ {name} bị ảnh hưởng, từ yêu cầu tiếp theo.",
+      "title": "Quyền",
+      "loading": "Đang tải quyền…",
+      "forbidden": "Bạn không có quyền xem các quyền này.",
+      "failed": "Không tải được quyền của tài khoản này. {reason}",
+      "retry": "Thử lại"
+    },
+    "roleDefaults": {
+      "allowed": "Được phép với vai trò này (cố định, chỉ thay đổi qua cập nhật cơ sở dữ liệu):",
+      "none": "không có",
+      "ofRole": "Quyền của vai trò {role}",
+      "defaultsOf": "Quyền mặc định của vai trò {role}",
+      "adds": "Thêm: {list}.",
+      "removes": "Bỏ: {list}.",
+      "reason": "Lý do thay đổi",
+      "review": "Xem lại thay đổi quyền",
+      "apply": "Áp dụng mặc định cho tài khoản hiện có",
+      "question": "Thay đổi quyền của vai trò {role}?",
+      "save": "Lưu quyền",
+      "confirmAdds": "Thêm {list}.",
+      "confirmRemoves": "Bỏ {list}.",
+      "onlyNew": "Chỉ tài khoản tạo sau đó nhận mặc định mới. Tài khoản hiện có giữ nguyên quyền.",
+      "applied": "Đã áp dụng mặc định của vai trò {role} cho {count} tài khoản.",
+      "loading": "Đang tải quyền…",
+      "failed": "Không tải được quyền",
+      "noRoles": "Chưa cấu hình vai trò nào.",
+      "title": "Mặc định theo vai trò",
+      "intro": "Mặc định được sao chép cho tài khoản mới. Muốn đổi một tài khoản hiện có, hãy mở tài khoản đó từ danh sách ở trên.",
+      "saved": "Đã lưu quyền của vai trò {role}. Tài khoản mới nhận các quyền này; tài khoản hiện có không đổi."
+    },
+    "details": {
+      "enterName": "Nhập họ và tên",
+      "editTitle": "Sửa thông tin",
+      "fullName": "Họ và tên",
+      "phone": "Số điện thoại",
+      "reason": "Lý do thay đổi",
+      "save": "Lưu thông tin",
+      "saved": "Đã lưu thông tin.",
+      "roleChanged": "Đã đổi vai trò thành {role}. Thay đổi áp dụng từ yêu cầu tiếp theo của người dùng.",
+      "changeRole": "Đổi vai trò",
+      "oneRole": "Mỗi tài khoản có đúng một vai trò. Hãy dùng tài khoản riêng cho từng vai trò.",
+      "role": "Vai trò",
+      "reviewRole": "Xem lại việc đổi vai trò",
+      "roleQuestion": "Đổi vai trò của tài khoản này?",
+      "noRole": "chưa có vai trò",
+      "roleBody": "{name} sẽ chuyển từ {from} sang {to} với {count} quyền được chọn. Các quyền này thay thế quyền hiện tại từ yêu cầu tiếp theo.",
+      "reissueTitle": "Cấp mật khẩu tạm thời mới",
+      "reissueHelp": "Dùng khi mật khẩu bị mất. Tài khoản phải đổi mật khẩu ở lần đăng nhập tiếp theo. Mật khẩu chỉ hiển thị một lần.",
+      "issued": "Đã cấp mật khẩu tạm thời mới. Mật khẩu không hiển thị lại.",
+      "temporaryPassword": "Mật khẩu tạm thời",
+      "reviewIssue": "Xem lại: cấp mật khẩu",
+      "enableFirst": "Hãy kích hoạt tài khoản trước.",
+      "issueQuestion": "Cấp mật khẩu tạm thời mới?",
+      "issueConfirm": "Cấp mật khẩu",
+      "issueBody": "Mật khẩu hiện tại của {name} sẽ ngừng hoạt động.",
+      "disabled": "Đã vô hiệu hóa tài khoản. Yêu cầu tiếp theo của người dùng sẽ bị từ chối.",
+      "enabled": "Đã kích hoạt tài khoản.",
+      "disableTitle": "Vô hiệu hóa tài khoản",
+      "enableTitle": "Kích hoạt tài khoản",
+      "disableHelp": "Tài khoản bị vô hiệu hóa không đăng nhập được và yêu cầu tiếp theo bị từ chối. Không có dữ liệu nào bị xóa.",
+      "enableHelp": "Tài khoản có thể đăng nhập lại.",
+      "reviewDisable": "Xem lại: vô hiệu hóa tài khoản",
+      "reviewEnable": "Xem lại: kích hoạt tài khoản",
+      "disableQuestion": "Vô hiệu hóa tài khoản này?",
+      "enableQuestion": "Kích hoạt tài khoản này?",
+      "disable": "Vô hiệu hóa",
+      "enable": "Kích hoạt",
+      "notFound": "Tài khoản này không tồn tại",
+      "loadFailed": "Không tải được tài khoản",
+      "email": "Email",
+      "noValidRole": "Không có vai trò hợp lệ",
+      "studentNumber": "Mã số sinh viên",
+      "faculty": "Khoa",
+      "created": "Ngày tạo"
+    },
+    "wizard": {
+      "duplicate": "Đã có tài khoản dùng email hoặc mã số sinh viên này.",
+      "details": "Thông tin",
+      "review": "Xem lại",
+      "result": "Kết quả",
+      "steps": "Các bước",
+      "discardQuestion": "Bỏ tài khoản này?",
+      "discard": "Bỏ",
+      "keep": "Tiếp tục chỉnh sửa",
+      "discardBody": "Chưa có gì được lưu. Thông tin bạn đã nhập sẽ bị mất."
+    }
+  },
+  "imports": {
+    "resource": {
+      "users": "Tạo tài khoản",
+      "userRole": "Đổi vai trò",
+      "categories": "Danh mục hoạt động",
+      "criteria": "Tiêu chí điểm rèn luyện"
+    },
+    "help": {
+      "users": "Các cột: email, fullName, role (bắt buộc); studentNumber và facultyId (bắt buộc với sinh viên); phoneNumber.",
+      "userRole": "Các cột: email, role. Mỗi tài khoản có đúng một vai trò nên chỉ liệt kê một lần.",
+      "categories": "Các cột: name (bắt buộc); description; isActive. Tên đã tồn tại sẽ cập nhật danh mục đó.",
+      "criteria": "Các cột: code, name (bắt buộc); description; để thêm phiên bản quy định cần đủ semesterId, activationAt, weight, minPoints, maxPoints, semesterCap. Phiên bản quy định được tạo dưới dạng bản nháp."
+    },
+    "wizard": {
+      "row": "Dòng",
+      "result": "Kết quả",
+      "noChange": "Không đổi",
+      "valid": "Hợp lệ",
+      "invalid": "Không hợp lệ",
+      "rowData": "Dữ liệu dòng",
+      "reasons": "Lý do",
+      "chooseFile": "Hãy chọn tệp CSV hoặc XLSX",
+      "cancelled": "Đã hủy nhập. Không có gì được lưu.",
+      "upload": "Tải tệp lên",
+      "what": "Nội dung nhập",
+      "file": "Tệp",
+      "fileHint": "CSV hoặc XLSX, có dòng tiêu đề. Chưa có gì được lưu cho đến khi bạn xác nhận.",
+      "check": "Kiểm tra tệp",
+      "applyQuestion": "Áp dụng các dòng hợp lệ?",
+      "confirmImport": "Xác nhận nhập",
+      "applyBody": "{valid} dòng hợp lệ sẽ được áp dụng cùng lúc. {invalid} dòng không hợp lệ bị bỏ qua.",
+      "reviewFile": "Xem lại: {file}",
+      "summary": "{total} dòng: {valid} hợp lệ, {invalid} không hợp lệ. Dòng không hợp lệ bị loại; chưa có gì được lưu.",
+      "impactSemesters": "Tác động: học kỳ {semesters}; {records} bản ghi hiện có bị ảnh hưởng. Lịch sử không bao giờ bị viết lại.",
+      "impact": "Tác động: {records} bản ghi hiện có bị ảnh hưởng. Lịch sử không bao giờ bị viết lại.",
+      "reviewCaption": "Xem lại dữ liệu nhập",
+      "noRows": "Tệp không có dòng nào.",
+      "confirmRows": "Xác nhận {count} dòng",
+      "cancelImport": "Hủy nhập",
+      "none": "Không có dòng nào áp dụng được. Hãy sửa tệp và kiểm tra lại.",
+      "applied": "Đã áp dụng dữ liệu nhập",
+      "counts": "{created} tạo mới, {updated} cập nhật, {skipped} bỏ qua.",
+      "alreadyApplied": "Dữ liệu nhập đã được áp dụng trước đó.",
+      "passwords": "Mật khẩu tạm thời",
+      "passwordsHelp": "Hãy gửi mật khẩu tạm thời cho từng người. Mật khẩu chỉ hiển thị lúc này và phải đổi khi đăng nhập lần đầu. Nếu làm mất, hãy cấp mật khẩu mới ở trang tài khoản.",
+      "passwordsGone": "Mật khẩu tạm thời đã hiển thị khi áp dụng dữ liệu nhập và không hiển thị lại.",
+      "another": "Nhập tệp khác"
+    }
+  },
+  "managerActivities": {
+    "status": {
+      "draft": "Bản nháp",
+      "published": "Đã công bố",
+      "ongoing": "Đang diễn ra",
+      "completed": "Đã hoàn thành",
+      "cancelled": "Đã hủy"
+    },
+    "topic": {
+      "a": "Chủ đề A",
+      "b": "Chủ đề B",
+      "neither": "Không thuộc"
+    },
+    "access": {
+      "online": "Trực tuyến",
+      "offline": "Trực tiếp",
+      "hybrid": "Kết hợp"
+    },
+    "format": {
+      "unlimitedSeats": "{count} / không giới hạn",
+      "organization": "{name} ({type})",
+      "club": "câu lạc bộ",
+      "faculty": "khoa",
+      "department": "bộ môn",
+      "office": "phòng ban"
+    },
+    "detail": {
+      "loading": "Đang tải hoạt động",
+      "notFound": "Không tìm thấy hoạt động",
+      "notFoundDescription": "Hoạt động có thể không tồn tại hoặc thuộc đơn vị khác.",
+      "loadFailed": "Không tải được hoạt động",
+      "sections": "Các mục của hoạt động",
+      "details": "Thông tin",
+      "files": "Tệp",
+      "announcements": "Thông báo",
+      "history": "Lịch sử",
+      "savedNoNotices": "Đã lưu. Thay đổi đã được ghi nhận nhưng chưa tạo được thông báo cho người tham gia.",
+      "savedNotices": "Đã lưu. {count} thông báo đã được đưa vào hàng đợi.",
+      "saved": "Đã lưu."
+    },
+    "list": {
+      "activity": "Hoạt động",
+      "organization": "Đơn vị tổ chức",
+      "status": "Trạng thái",
+      "firstSession": "Buổi đầu tiên",
+      "seats": "Đã xác nhận / sức chứa",
+      "access": "Quyền của bạn",
+      "manage": "Bạn quản lý",
+      "viewOnly": "Chỉ xem",
+      "label": "Hoạt động",
+      "filter": "Lọc hoạt động",
+      "searchTitle": "Tìm theo tiêu đề",
+      "searchPlaceholder": "Tìm hoạt động…",
+      "allStatuses": "Tất cả trạng thái",
+      "search": "Tìm kiếm",
+      "showOnly": "Chỉ hiển thị",
+      "onlyManage": "Chỉ hoạt động tôi quản lý được",
+      "onlyMine": "Chỉ hoạt động tôi đã tạo",
+      "loadFailed": "Không tải được hoạt động",
+      "noMatch": "Không có hoạt động phù hợp",
+      "none": "Chưa có hoạt động",
+      "changeFilters": "Hãy đổi bộ lọc để xem thêm.",
+      "createFirst": "Hãy tạo hoạt động đầu tiên cho đơn vị của bạn.",
+      "create": "Tạo hoạt động"
+    },
+    "lifecycle": {
+      "notPublishable": "Bản nháp này chưa thể công bố và vẫn được giữ là bản nháp.",
+      "conflict": "Người khác đã thay đổi hoạt động này. Chưa thực hiện thao tác nào.",
+      "published": "Đã công bố. Sinh viên đủ điều kiện hiện đã xem được.",
+      "publishing": "Đang công bố…",
+      "publish": "Công bố",
+      "markedOngoing": "Đã chuyển sang đang diễn ra.",
+      "saving": "Đang lưu…",
+      "markOngoing": "Chuyển sang đang diễn ra",
+      "markedCompleted": "Đã đánh dấu hoàn thành.",
+      "markCompleted": "Đánh dấu hoàn thành",
+      "cancelActivity": "Hủy hoạt động",
+      "loadLatest": "Tải phiên bản mới nhất",
+      "question": "Hủy hoạt động này?",
+      "keep": "Giữ hoạt động",
+      "cancelled": "Đã hủy hoạt động và thông báo cho người tham gia.",
+      "warning": "Việc hủy không thể hoàn tác. Người đã đăng ký hoặc theo dõi hoạt động sẽ được thông báo."
+    },
+    "scope": {
+      "failed": "Không tải được phạm vi quản lý của bạn. {reason}",
+      "retry": "Thử lại"
+    },
+    "history": {
+      "loading": "Đang tải lịch sử",
+      "notFound": "Không tìm thấy hoạt động",
+      "notFoundDescription": "Hoạt động có thể không tồn tại hoặc thuộc đơn vị khác.",
+      "loadFailed": "Không tải được lịch sử",
+      "none": "Chưa ghi nhận thay đổi",
+      "noneDescription": "Thay đổi của hoạt động này sẽ hiển thị tại đây.",
+      "listLabel": "Các thay đổi, mới nhất trước",
+      "unknownPerson": "Không rõ người thực hiện",
+      "unknownOrganization": "Không ghi nhận đơn vị",
+      "before": "Trước:",
+      "after": "Sau:",
+      "range": "{from} đến {to}",
+      "yes": "Có",
+      "no": "Không",
+      "any": "bất kỳ",
+      "eligibility": "Khóa tuyển sinh: {years}; khoa: {faculties}",
+      "editedBy": "Chỉnh sửa bởi {name}",
+      "studentAffairs": "Phòng Công tác Sinh viên",
+      "parentFaculty": "khoa cấp trên"
+    },
+    "action": {
+      "create": "Đã tạo bản nháp",
+      "importCreate": "Đã nhập bản nháp",
+      "update": "Đã chỉnh sửa hoạt động",
+      "publish": "Đã công bố hoạt động",
+      "transition": "Đã đổi trạng thái",
+      "capacityReduced": "Đã giảm sức chứa",
+      "fileAdded": "Đã thêm tệp",
+      "fileRemoved": "Đã xóa tệp",
+      "announcement": "Đã đăng thông báo"
+    },
+    "field": {
+      "title": "Tiêu đề",
+      "description": "Mô tả",
+      "categoryId": "Danh mục",
+      "topic": "Chủ đề",
+      "semesterId": "Học kỳ",
+      "secondSemesterId": "Học kỳ thứ hai",
+      "scoringSemesterId": "Học kỳ tính điểm",
+      "registrationOpensAt": "Mở đăng ký",
+      "registrationClosesAt": "Đóng đăng ký",
+      "waitlistEnabled": "Danh sách chờ",
+      "capacity": "Sức chứa",
+      "minAttendedSessions": "Số buổi tham dự tối thiểu",
+      "eligibility": "Điều kiện tham gia",
+      "sessions": "Các buổi",
+      "status": "Trạng thái",
+      "confirmed": "Người tham gia đã xác nhận",
+      "displaced": "Người tham gia bị chuyển",
+      "fileName": "Tệp",
+      "mimeType": "Loại tệp",
+      "sizeBytes": "Kích thước (byte)",
+      "isInline": "Ảnh trong nội dung"
+    },
+    "announcements": {
+      "enterTitle": "Nhập tiêu đề",
+      "enterMessage": "Nhập nội dung",
+      "publishedOnPage": "Đã đăng. Thông báo hiển thị trên trang hoạt động.",
+      "notNotified": "Chưa tạo được thông báo cho người tham gia.",
+      "notified": "Đã đăng. {count} người đã được thông báo.",
+      "stillFailed": "Vẫn chưa tạo được thông báo. Hãy thử lại sau ít phút.",
+      "created": "Đã tạo thông báo cho {count} người.",
+      "label": "Thông báo",
+      "new": "Thông báo mới",
+      "title": "Tiêu đề",
+      "message": "Nội dung",
+      "publishing": "Đang đăng…",
+      "publish": "Đăng thông báo",
+      "notAllowed": "Người quản lý chỉ đăng được thông báo cho hoạt động đã công bố hoặc đang diễn ra.",
+      "retryNotices": "Tạo lại thông báo",
+      "loading": "Đang tải thông báo",
+      "loadFailed": "Không tải được thông báo",
+      "none": "Chưa có thông báo",
+      "noneDescription": "Thông báo đã đăng hiển thị tại đây và trên trang hoạt động."
+    },
+    "files": {
+      "added": "Đã thêm {name}.",
+      "deleted": "Đã xóa {name}.",
+      "download": "Tải xuống",
+      "downloadName": "Tải xuống {name}",
+      "delete": "Xóa",
+      "deleteName": "Xóa {name}",
+      "label": "Tệp",
+      "addTitle": "Thêm tệp",
+      "addHelp": "PDF, PNG, JPEG hoặc WEBP, tối đa 10 MB mỗi tệp. Đã dùng {used}/{max} tệp. Sinh viên đủ điều kiện tải được các tệp này sau khi hoạt động được công bố.",
+      "working": "Đang xử lý…",
+      "choose": "Chọn tệp",
+      "atCap": "Hoạt động đã có {max} tệp. Hãy xóa một tệp để thêm tệp khác.",
+      "notAllowed": "Người quản lý chỉ thay đổi được tệp của hoạt động ở trạng thái nháp, đã công bố hoặc đang diễn ra.",
+      "loading": "Đang tải tệp",
+      "loadFailed": "Không tải được tệp",
+      "none": "Chưa có tệp",
+      "noneDescription": "Tệp bạn thêm sẽ hiển thị tại đây và trên trang hoạt động cho sinh viên đủ điều kiện.",
+      "listLabel": "Tệp của hoạt động",
+      "inlineTitle": "Ảnh trong nội dung ({used}/{max})",
+      "inlineHelp": "Ảnh đang hiển thị trong mô tả đã công bố hoặc trong thông báo chỉ xóa được sau khi gỡ khỏi nội dung.",
+      "inlineLabel": "Ảnh trong nội dung",
+      "question": "Xóa tệp này?",
+      "deleteBody": "Người quản lý và sinh viên sẽ không còn truy cập được {name}.",
+      "empty": "Tệp trống.",
+      "tooLarge": "Tệp lớn hơn 10 MB.",
+      "imageTypes": "Hãy dùng ảnh PNG, JPEG hoặc WEBP.",
+      "fileTypes": "Hãy dùng tệp PDF, PNG, JPEG hoặc WEBP.",
+      "saveFirst": "Hãy lưu bản nháp trước rồi thêm ảnh."
+    },
+    "description": {
+      "nothingToPreview": "Chưa có gì để xem trước. Hãy nhập mô tả ở thẻ Soạn thảo.",
+      "nothingToShow": "Chưa có gì để hiển thị. Hãy nhập mô tả ở thẻ Soạn thảo.",
+      "imageNotSaved": "Ảnh chưa được lưu",
+      "imageMissing": "Không có ảnh",
+      "label": "Mô tả",
+      "write": "Soạn thảo",
+      "previewDescription": "Xem trước mô tả",
+      "previewPage": "Xem trước trang",
+      "source": "Mã nguồn",
+      "views": "Chế độ xem mô tả",
+      "empty": "Không có mô tả.",
+      "thePreview": "Phần xem trước",
+      "theSource": "Phần mã nguồn"
+    },
+    "preview": {
+      "untitled": "Hoạt động chưa có tiêu đề",
+      "noCategory": "Chưa chọn danh mục",
+      "noOrganization": "Chưa chọn đơn vị",
+      "notSet": "Chưa đặt",
+      "and": "{first} và {second}",
+      "range": "{from} đến {to}",
+      "afterSession": "Được đặt sau khi thêm buổi",
+      "unlimited": "Không giới hạn",
+      "places": "{count} chỗ",
+      "session": "Buổi {number}: {mode}",
+      "noLocation": "Chưa có địa điểm",
+      "noLink": "Chưa có liên kết",
+      "everyYear": "Mọi khóa tuyển sinh",
+      "everyFaculty": "Mọi khoa",
+      "waitingList": "Danh sách chờ mở khi hoạt động đã đủ chỗ",
+      "noWaitingList": "Không có danh sách chờ"
+    },
+    "import": {
+      "row": "Dòng",
+      "result": "Kết quả",
+      "valid": "Hợp lệ",
+      "rejected": "Bị từ chối",
+      "activity": "Hoạt động",
+      "noTitle": "(không có tiêu đề)",
+      "reasons": "Lý do",
+      "chooseFile": "Hãy chọn tệp CSV hoặc XLSX",
+      "cancelled": "Đã hủy nhập. Không có gì được tạo.",
+      "upload": "Tải tệp hoạt động lên",
+      "intro": "Mỗi dòng là một hoạt động với một buổi. Mỗi dòng được kiểm tra theo cùng quy tắc như hoạt động mới và bạn xem lại kết quả trước khi tạo. Hoạt động được nhập là bản nháp.",
+      "file": "Tệp (CSV hoặc XLSX)",
+      "fileHint": "Tối đa 2 MB và 5.000 dòng. Các giá trị danh sách cách nhau bằng dấu chấm phẩy.",
+      "checking": "Đang kiểm tra tệp…",
+      "check": "Kiểm tra tệp",
+      "preparing": "Đang chuẩn bị…",
+      "template": "Tải tệp mẫu",
+      "back": "Quay lại danh sách hoạt động",
+      "review": "Xem lại",
+      "summary": "{file}: {total} dòng, {valid} hợp lệ, {invalid} bị từ chối. Dòng bị từ chối không được tạo.",
+      "caption": "Các dòng của tệp",
+      "noRows": "Tệp không có dòng nào.",
+      "creating": "Đang tạo…",
+      "createDrafts": "Tạo {count} bản nháp",
+      "cancel": "Hủy nhập",
+      "question": "Tạo các hoạt động này?",
+      "confirm": "Tạo bản nháp",
+      "confirmBody": "{valid} dòng hợp lệ trở thành bản nháp cùng lúc; {invalid} dòng bị từ chối không được tạo. Sau đó bạn có thể chỉnh sửa và công bố từng bản nháp.",
+      "finished": "Đã nhập xong",
+      "finishedBody": "Đã tạo {created} bản nháp, {skipped} dòng không được tạo.",
+      "go": "Đến Quản lý hoạt động"
+    },
+    "form": {
+      "needTitle": "Hãy nhập tiêu đề và chọn đơn vị trước. Ảnh đầu tiên sẽ lưu hoạt động thành bản nháp.",
+      "conflict": "Người khác đã thay đổi hoạt động này khi bạn đang chỉnh sửa. Thay đổi của bạn chưa được lưu.",
+      "attention": "Một số trường cần được sửa. Thay đổi của bạn vẫn được giữ; hãy sửa các trường được đánh dấu và lưu lại.",
+      "notAllowed": "Bạn xem được hoạt động này nhưng không được phép thay đổi.",
+      "loading": "Đang tải biểu mẫu",
+      "loadFailed": "Không tải được biểu mẫu",
+      "noOrganizationTitle": "Chưa có đơn vị",
+      "noOrganization": "Bạn chưa thuộc đơn vị nào nên không thể tạo hoạt động. Hãy nhờ quản trị viên thêm bạn vào đơn vị của mình.",
+      "editLabel": "Sửa hoạt động",
+      "createLabel": "Tạo hoạt động",
+      "changedTitle": "Người khác đã thay đổi",
+      "loadLatest": "Tải phiên bản mới nhất",
+      "readOnly": "Hoạt động này ở chế độ chỉ đọc: bạn không thể thay đổi.",
+      "autoDraft": "Một bản nháp đã được lưu để tải ảnh lên. Bản nháp vẫn nằm trong Quản lý hoạt động dù bạn rời đi; hãy chọn Lưu bản nháp để lưu phần còn lại.",
+      "basics": "Thông tin cơ bản",
+      "title": "Tiêu đề",
+      "descriptionHint": "Bắt buộc trước khi công bố hoạt động. Ảnh: tối đa 20, định dạng PNG, JPEG hoặc WEBP.",
+      "firstImage": "Ảnh đầu tiên sẽ lưu hoạt động thành bản nháp.",
+      "organization": "Đơn vị tổ chức",
+      "choose": "Chọn",
+      "category": "Danh mục",
+      "topic": "Chủ đề chuyên đề",
+      "semesters": "Học kỳ và tính điểm",
+      "semestersHelp": "Một hoạt động có thể kéo dài một hoặc hai học kỳ liên tiếp; điểm rèn luyện được cộng vào một trong hai.",
+      "semester": "Học kỳ",
+      "secondSemester": "Học kỳ thứ hai",
+      "secondHint": "Không bắt buộc, là học kỳ kế tiếp.",
+      "none": "Không có",
+      "scoringSemester": "Học kỳ tính điểm",
+      "who": "Đối tượng tham gia",
+      "year": "Khóa tuyển sinh",
+      "yearHint": "Các năm như 2024, cách nhau bằng dấu phẩy. Để trống nghĩa là mọi khóa.",
+      "faculties": "Khoa",
+      "everyFaculty": "Không chọn nghĩa là mọi khoa.",
+      "registration": "Đăng ký và sức chứa",
+      "opens": "Mở đăng ký (giờ Việt Nam)",
+      "closes": "Đóng đăng ký (giờ Việt Nam)",
+      "deadline": "Hạn hủy đăng ký:",
+      "deadlinePending": "được tính sau khi bạn thêm buổi",
+      "deadlineRule": "Hệ thống đặt hạn này trước buổi đầu tiên 72 giờ và không thể chỉnh sửa.",
+      "capacity": "Sức chứa",
+      "ignored": "Bị bỏ qua khi chọn không giới hạn.",
+      "positive": "Số nguyên dương.",
+      "unlimited": "Không giới hạn sức chứa",
+      "waitlist": "Bật danh sách chờ",
+      "waitlistOne": "(chỉ dùng được khi có một buổi)",
+      "sessions": "Các buổi",
+      "addSession": "Thêm buổi",
+      "noSessions": "Chưa có buổi nào. Hãy thêm buổi để đặt thời gian và địa điểm của hoạt động.",
+      "session": "Buổi {number}",
+      "starts": "Bắt đầu (giờ Việt Nam)",
+      "ends": "Kết thúc (giờ Việt Nam)",
+      "access": "Hình thức",
+      "sessionCapacity": "Sức chứa của buổi",
+      "optional": "Không bắt buộc.",
+      "location": "Địa điểm",
+      "locationHint": "Cần cho buổi trực tiếp và kết hợp.",
+      "link": "Liên kết tham gia",
+      "linkHint": "Cần cho buổi trực tuyến và kết hợp.",
+      "removeSessionName": "Xóa buổi {number}",
+      "removeSession": "Xóa buổi",
+      "minimum": "Số buổi tham dự tối thiểu",
+      "minimumHint": "Từ 1 đến số buổi; cần để tính điểm rèn luyện.",
+      "saving": "Đang lưu…",
+      "saveChanges": "Lưu thay đổi",
+      "saveDraft": "Lưu bản nháp",
+      "cancel": "Hủy",
+      "reduceQuestion": "Giảm sức chứa?",
+      "reduce": "Giảm sức chứa",
+      "reduceBody": "Đã có {confirmed} người được xác nhận và sức chứa mới thấp hơn. {excess} người đăng ký gần nhất sẽ bị chuyển khỏi danh sách xác nhận và được thông báo. Không thể hoàn tác tại đây."
+    }
+  },
+  "managerReports": {
+    "area": {
+      "activities": "Hoạt động",
+      "registrations": "Đăng ký và tham gia",
+      "trainingScores": "Phân bố điểm rèn luyện"
+    },
+    "view": {
+      "enterFirst": "Nhập ngày đầu",
+      "enterLast": "Nhập ngày cuối",
+      "order": "Ngày cuối không được trước ngày đầu",
+      "tooLong": "Hãy chọn khoảng thời gian tối đa {days} ngày",
+      "noActivities": "Không có hoạt động trong khoảng thời gian này",
+      "noActivitiesDescription": "Không có lịch nào của đơn vị hoặc hoạt động trong các ngày này.",
+      "activity": "Hoạt động",
+      "status": "Trạng thái",
+      "activities": "Hoạt động",
+      "sessions": "Số buổi",
+      "inPeriod": "Hoạt động trong khoảng thời gian",
+      "noRegistrations": "Không có đăng ký nào trong các ngày này.",
+      "confirmed": "Đã xác nhận",
+      "waitlisted": "Danh sách chờ",
+      "cancelled": "Đã hủy",
+      "attended": "Có mặt",
+      "absent": "Vắng",
+      "verified": "Đã xác minh",
+      "confirmedShare": "Tỷ trọng đã xác nhận",
+      "pending": "Chờ phê duyệt",
+      "rejected": "Bị từ chối",
+      "verifiedParticipation": "Tham gia đã xác minh",
+      "separate": "Đăng ký đã xác nhận, trong danh sách chờ và đã hủy được đếm riêng, không bao giờ cộng gộp.",
+      "byActivity": "Đăng ký theo hoạt động",
+      "noStudents": "Không có sinh viên trong khoảng thời gian này",
+      "noStudentsDescription": "Không sinh viên nào có đăng ký được xác nhận trong các hoạt động này ở các ngày đã chọn.",
+      "band": "Khung điểm",
+      "students": "Sinh viên",
+      "share": "Tỷ trọng",
+      "awards": "Lượt cộng điểm đã xác minh",
+      "onlyVerified": "Các khung điểm sử dụng điểm đã xác minh từ các hoạt động trong báo cáo.",
+      "scoreCoverage": "{scored} có điểm ({confirmedZero} đã xác nhận 0 điểm) · {incomplete} chưa đầy đủ · {unavailable} chưa có kết quả · {noRecords} chưa có hồ sơ · {notAssessed} không đánh giá",
+      "distribution": "Phân bố điểm rèn luyện",
+      "loading": "Đang tải báo cáo",
+      "failed": "Không tạo được báo cáo",
+      "loadingFilters": "Đang tải bộ lọc",
+      "filtersFailed": "Không tải được bộ lọc",
+      "noDepartment": "Chưa có đơn vị",
+      "noDepartmentDescription": "Bạn chưa thuộc đơn vị nào nên không có báo cáo để hiển thị.",
+      "chooseDepartment": "Chọn đơn vị",
+      "chooseActivity": "Chọn hoạt động",
+      "filters": "Bộ lọc báo cáo",
+      "scope": "Phạm vi",
+      "myDepartment": "Đơn vị của tôi",
+      "oneActivity": "Một hoạt động",
+      "department": "Đơn vị",
+      "choose": "Chọn",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "show": "Xem báo cáo",
+      "start": "Chọn phạm vi và khoảng thời gian",
+      "startDescription": "Hãy chọn đơn vị hoặc một hoạt động và số ngày cần thống kê, rồi xem báo cáo.",
+      "report": "Báo cáo",
+      "areas": "Nội dung báo cáo"
+    },
+    "export": {
+      "downloaded": "Đã tải xuống {name}.",
+      "failed": "Không tạo được báo cáo. Không có tệp nào được tạo.",
+      "label": "Xuất báo cáo này",
+      "preparingCsv": "Đang chuẩn bị CSV…",
+      "csv": "Tải CSV",
+      "preparingPdf": "Đang chuẩn bị PDF…",
+      "pdf": "Tải PDF",
+      "retry": "Thử lại"
+    }
+  },
+  "registrations": {
+    "content": {
+      "openActivities": {
+        "title": "Hoạt động",
+        "description": "Các hoạt động đang mở đăng ký. Mở một hoạt động để xem các buổi và đăng ký.",
+        "emptyTitle": "Chưa có hoạt động nào mở đăng ký",
+        "emptyDescription": "Hoạt động mới sẽ hiển thị tại đây khi mở đăng ký. Bạn hãy quay lại sau.",
+        "errorTitle": "Không tải được hoạt động",
+        "errorDescription": "Vui lòng kiểm tra kết nối và thử lại.",
+        "listLabel": "Hoạt động đang mở đăng ký"
+      },
+      "detail": {
+        "backLabel": "Tất cả hoạt động",
+        "notFoundTitle": "Hoạt động này không khả dụng",
+        "notFoundDescription": "Hoạt động có thể đã bị gỡ hoặc không mở cho sinh viên.",
+        "errorTitle": "Không tải được hoạt động này",
+        "errorDescription": "Vui lòng thử lại."
+      },
+      "myRegistrations": {
+        "title": "Đăng ký của tôi",
+        "description": "Các đăng ký hoạt động và vị trí trong danh sách chờ của bạn.",
+        "emptyTitle": "Bạn chưa có đăng ký nào",
+        "emptyDescription": "Hãy xem các hoạt động đang mở đăng ký và đăng ký tham gia.",
+        "emptyAction": "Xem hoạt động",
+        "errorTitle": "Không tải được đăng ký của bạn",
+        "errorDescription": "Vui lòng thử lại.",
+        "listLabel": "Đăng ký của bạn"
+      },
+      "manager": {
+        "title": "Quản lý đăng ký",
+        "description": "Đăng ký của các hoạt động bạn quản lý.",
+        "noActivitiesTitle": "Bạn chưa được phân công hoạt động nào",
+        "noActivitiesDescription": "Đăng ký sẽ hiển thị tại đây khi quản trị viên phân công bạn vào một hoạt động.",
+        "emptyTitle": "Không có đăng ký phù hợp",
+        "emptyDescription": "Hãy thử bộ lọc khác hoặc chờ sinh viên đăng ký.",
+        "errorTitle": "Không tải được đăng ký",
+        "errorDescription": "Vui lòng thử lại.",
+        "tableCaption": "Đăng ký của hoạt động đã chọn"
+      },
+      "retry": "Thử lại"
+    },
+    "status": {
+      "confirmed": "Đã xác nhận",
+      "waitlisted": "Danh sách chờ",
+      "cancelled": "Đã hủy",
+      "pending_approval": "Chờ phê duyệt",
+      "rejected": "Bị từ chối"
+    },
+    "state": {
+      "open": "Đang mở",
+      "upcoming": "Sắp mở",
+      "full": "Đã đủ chỗ",
+      "closed": "Đã đóng"
+    },
+    "badge": {
+      "position": "· vị trí {position}"
+    },
+    "format": {
+      "toBeAnnounced": "Lịch sẽ được thông báo sau"
+    },
+    "open": {
+      "unlimited": "Không giới hạn chỗ",
+      "left": "Còn {available}/{capacity} chỗ",
+      "fullWaiting": "Đã đủ chỗ · {count} người trong danh sách chờ",
+      "full": "Đã đủ chỗ",
+      "when": "Thời gian",
+      "sessions": "· {count} buổi",
+      "where": "Địa điểm",
+      "places": "Chỗ",
+      "opens": "Mở đăng ký",
+      "closes": "Đóng đăng ký",
+      "view": "Xem và đăng ký",
+      "viewFor": "cho {title}",
+      "loading": "Đang tải hoạt động…"
+    },
+    "mine": {
+      "canCancel": "Bạn có thể hủy đến {date}.",
+      "periodEnded": "Thời hạn hủy đã kết thúc vào {date}.",
+      "autoConfirm": "Bạn sẽ được xác nhận tự động khi có chỗ trống.",
+      "waiting": "Đang chờ người quản lý hoạt động quyết định.",
+      "registered": "Đăng ký lúc {date}",
+      "attempt": "· lần {number}",
+      "view": "Xem hoạt động",
+      "cancel": "Hủy đăng ký",
+      "forTitle": "cho {title}",
+      "leave": "Rời danh sách chờ",
+      "ofTitle": "của {title}",
+      "cancelled": "Đã hủy đăng ký của bạn cho \"{title}\".",
+      "left": "Bạn đã rời danh sách chờ của \"{title}\".",
+      "loading": "Đang tải đăng ký của bạn…",
+      "leaveQuestion": "Rời danh sách chờ?",
+      "cancelQuestion": "Hủy đăng ký này?",
+      "keep": "Giữ lại",
+      "leaveBody": "Bạn sẽ mất vị trí trong danh sách chờ của \"{title}\".",
+      "cancelBody": "Chỗ của bạn trong \"{title}\" sẽ được trả lại và có thể chuyển cho sinh viên tiếp theo trong danh sách chờ."
+    },
+    "panel": {
+      "yours": "Đăng ký của bạn:",
+      "joinWaitlist": "Vào danh sách chờ",
+      "register": "Đăng ký",
+      "opensOn": "Đăng ký mở vào {date}.",
+      "closed": "Hoạt động này đã đóng đăng ký.",
+      "ineligibleTitle": "Bạn không thể đăng ký hoạt động này",
+      "openTo": "Hoạt động dành cho: {faculties}.",
+      "requirements": "Bạn chưa đáp ứng điều kiện tham gia.",
+      "fullTitle": "Hoạt động đã đủ chỗ",
+      "fullBody": "Bạn có thể vào danh sách chờ. Khi có chỗ trống, sinh viên đủ điều kiện đầu tiên trong danh sách được xác nhận tự động.",
+      "alreadyWaiting": "Đã có {count} người đang chờ.",
+      "full": "Hoạt động này đã đủ chỗ.",
+      "choose": "Chọn buổi tham gia",
+      "minimum": "· ít nhất {count} buổi để được tính điểm rèn luyện",
+      "sessionFull": "· đã đủ chỗ",
+      "placesLeft": "· còn {count} chỗ",
+      "belowMinimum": "Bạn đã chọn {selected}/{required} buổi cần thiết để được tính điểm rèn luyện. Bạn vẫn có thể đăng ký.",
+      "chooseOne": "Hãy chọn ít nhất một buổi để đăng ký.",
+      "heading": "Đăng ký",
+      "conflict": "Trùng lịch",
+      "anyway": "Vẫn đăng ký",
+      "dont": "Không đăng ký",
+      "joinQuestion": "Vào danh sách chờ?",
+      "confirmTitle": "Xác nhận đăng ký",
+      "join": "Vào danh sách chờ",
+      "joinBody": "Bạn sẽ được thêm vào danh sách chờ của \"{title}\".",
+      "registerBody": "Bạn đang đăng ký \"{title}\". Bạn có thể hủy đến {date}.",
+      "registerSessionsBody": "Bạn đang đăng ký \"{title}\" ({count} buổi). Bạn có thể hủy đến {date}."
+    },
+    "manager": {
+      "enterReason": "Nhập lý do hủy",
+      "removed": "Đã gỡ đăng ký của {name} khỏi danh sách chờ. Sinh viên đã được thông báo.",
+      "cancelledNotice": "Đã hủy đăng ký của {name}. Sinh viên đã được thông báo.",
+      "promoted": "{count} sinh viên trong danh sách chờ đã được xác nhận.",
+      "removeTitle": "Gỡ khỏi danh sách chờ",
+      "cancelTitle": "Hủy đăng ký",
+      "dialogDescription": "{name} ({id}). Sinh viên được thông báo và thay đổi được ghi vào nhật ký hệ thống.",
+      "reason": "Lý do",
+      "upTo": "Tối đa {max} ký tự.",
+      "back": "Quay lại",
+      "remove": "Gỡ",
+      "cancel": "Hủy",
+      "removeName": "{name} khỏi danh sách chờ",
+      "cancelName": "đăng ký của {name}",
+      "loading": "Đang tải hoạt động của bạn…",
+      "student": "Sinh viên",
+      "faculty": "Khoa",
+      "year": "Khóa",
+      "status": "Trạng thái",
+      "registered": "Đăng ký lúc",
+      "sessions": "Số buổi",
+      "actions": "Thao tác",
+      "activity": "Hoạt động",
+      "confirmed": "Đã xác nhận",
+      "unlimited": "{count} · không giới hạn",
+      "waitingList": "Danh sách chờ",
+      "off": "Tắt",
+      "cancelled": "Đã hủy",
+      "starts": "Bắt đầu",
+      "filter": "Lọc đăng ký",
+      "allStatuses": "Tất cả trạng thái",
+      "allFaculties": "Tất cả khoa",
+      "enrollmentYear": "Khóa tuyển sinh",
+      "allYears": "Tất cả khóa",
+      "search": "Tìm kiếm",
+      "searchPlaceholder": "Tên, email hoặc mã số sinh viên"
+    },
+    "detail": {
+      "opens": "Mở đăng ký",
+      "cancelBefore": "Hủy trước",
+      "whoCanJoin": "Đối tượng tham gia",
+      "allFaculties": "Tất cả khoa",
+      "waitingList": "Danh sách chờ",
+      "waitingAvailable": "Dành cho sinh viên đủ điều kiện",
+      "waitingEnabled": "Bật khi đủ chỗ",
+      "notAvailable": "Không có",
+      "semesters": "Học kỳ",
+      "semester": "Học kỳ",
+      "scoringSemester": "Học kỳ tính điểm",
+      "topic": "Chủ đề",
+      "years": "Khóa tuyển sinh được tham gia",
+      "allYears": "Tất cả khóa",
+      "score": "Điểm",
+      "scoreCredit": "Tính điểm",
+      "attendAtLeast": "Tham dự ít nhất {count} buổi",
+      "followed": "Đã theo dõi hoạt động.",
+      "unfollowed": "Đã bỏ theo dõi hoạt động.",
+      "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      "cannotFollow": "Không thể theo dõi hoạt động này nữa.",
+      "followFailed": "Không cập nhật được danh sách hoạt động bạn theo dõi. Vui lòng thử lại.",
+      "activity": "Hoạt động",
+      "loading": "Đang tải hoạt động…",
+      "unavailable": "Không có thông tin hoạt động.",
+      "unavailableDescription": "Hoạt động có thể đã bị gỡ hoặc chưa được công bố.",
+      "resultTitle": "Đăng ký: {status}",
+      "waitlistNumber": "Bạn ở vị trí số {number} trong danh sách chờ.",
+      "registeredBody": "Bạn đã đăng ký. Bạn có thể xem trong Đăng ký của tôi.",
+      "manage": "Quản lý trong Đăng ký của tôi",
+      "dateTime": "Thời gian",
+      "location": "Địa điểm",
+      "locationTba": "Địa điểm sẽ được thông báo sau",
+      "closes": "Đóng đăng ký",
+      "places": "Chỗ",
+      "waitingCount": "· {count} người chờ",
+      "placesTaken": "Số chỗ đã đăng ký",
+      "about": "Giới thiệu hoạt động",
+      "moreSoon": "Thông tin thêm sẽ được công bố sau.",
+      "showLess": "Thu gọn",
+      "showMore": "... Xem thêm",
+      "extra": "Thông tin bổ sung",
+      "session": "Buổi",
+      "sessionsCount": "Các buổi ({count})",
+      "noSchedule": "Lịch chưa được công bố.",
+      "online": "Trực tuyến",
+      "full": "(đã đủ chỗ)",
+      "join": "Tham gia buổi trực tuyến",
+      "announcements": "Thông báo",
+      "noAnnouncements": "Chưa có thông báo.",
+      "following": "Đang theo dõi",
+      "follow": "Theo dõi hoạt động",
+      "followClosed": "Đã đóng theo dõi"
+    },
+    "accessMode": {
+      "online": "trực tuyến",
+      "offline": "trực tiếp",
+      "hybrid": "kết hợp"
+    }
+  },
+  "discovery": {
+    "countMore": "{count}+ hoạt động",
+    "loadMore": "Xem thêm hoạt động",
+    "loadMoreFailed": "Không tải thêm được hoạt động. Vui lòng thử lại.",
+    "editActivity": "Chỉnh sửa",
+    "toBeAnnounced": "Sẽ được thông báo sau",
+    "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "loadFailed": "Không tải được hoạt động.",
+    "unfollowed": "Đã bỏ theo dõi hoạt động.",
+    "followed": "Đã theo dõi hoạt động.",
+    "cannotFollow": "Không thể theo dõi hoạt động này nữa.",
+    "followFailed": "Không cập nhật được danh sách hoạt động bạn theo dõi.",
+    "optionsFailed": "Không tải được tùy chọn đăng ký.",
+    "result": "Đăng ký {title}: {status}.",
+    "registerFailed": "Không đăng ký được hoạt động này. Vui lòng thử lại.",
+    "filters": "Bộ lọc hoạt động",
+    "search": "Tìm theo tiêu đề hoặc đơn vị tổ chức",
+    "apply": "Áp dụng bộ lọc",
+    "clear": "Xóa",
+    "more": "Bộ lọc khác",
+    "facultyId": "Mã khoa",
+    "sessionDate": "Ngày diễn ra",
+    "location": "Địa điểm",
+    "topic": "Chủ đề",
+    "allTopics": "Tất cả chủ đề",
+    "neither": "Không thuộc",
+    "criterion": "Tiêu chí điểm",
+    "allCriteria": "Tất cả tiêu chí",
+    "registrationStatus": "Trạng thái đăng ký",
+    "allStatuses": "Tất cả trạng thái",
+    "hideClosed": "Ẩn hoạt động đã đóng đăng ký",
+    "view": "Chế độ xem hoạt động",
+    "grid": "Dạng lưới",
+    "list": "Dạng danh sách",
+    "active": "Bộ lọc đang áp dụng: {list}",
+    "count": "{count} hoạt động",
+    "conflict": "Trùng lịch",
+    "anyway": "Vẫn đăng ký",
+    "dont": "Không đăng ký",
+    "noMatch": "Không có hoạt động phù hợp",
+    "allClosed": "Mọi hoạt động phù hợp đều đã đóng đăng ký. Bỏ chọn \"Ẩn hoạt động đã đóng đăng ký\" để xem.",
+    "tryOther": "Hãy thử bộ lọc khác hoặc xóa bộ lọc.",
+    "clearFilters": "Xóa bộ lọc",
+    "activities": "Hoạt động",
+    "schedule": "Thời gian",
+    "places": "Chỗ",
+    "unlimited": "Không giới hạn",
+    "placesValue": "{confirmed}/{capacity} · còn {available}",
+    "waitlisted": "Danh sách chờ",
+    "pendingApproval": "Chờ phê duyệt",
+    "registered": "Đã đăng ký",
+    "joinWaitlist": "Vào danh sách chờ",
+    "register": "Đăng ký",
+    "following": "Đang theo dõi",
+    "follow": "Theo dõi hoạt động",
+    "viewMore": "Xem thêm",
+    "about": "về {title}",
+    "joinQuestion": "Vào danh sách chờ?",
+    "confirmTitle": "Xác nhận đăng ký",
+    "join": "Vào danh sách chờ",
+    "keep": "Tiếp tục xem",
+    "chooseSessions": "Chọn buổi",
+    "badge": {
+      "confirmed": "Đã xác nhận",
+      "waitlisted": "Danh sách chờ",
+      "pending_approval": "Chờ phê duyệt",
+      "cancelled": "Đã hủy",
+      "rejected": "Bị từ chối",
+      "open": "Đang mở",
+      "upcoming": "Sắp mở",
+      "full": "Đã đủ chỗ",
+      "closed": "Đã đóng",
+      "ongoing": "Đang diễn ra",
+      "completed": "Đã hoàn thành"
+    },
+    "outcome": {
+      "confirmed": "đã xác nhận",
+      "waitlisted": "trong danh sách chờ",
+      "pending_approval": "chờ phê duyệt",
+      "cancelled": "đã hủy",
+      "rejected": "bị từ chối"
+    },
+    "filterKey": {
+      "q": "từ khóa",
+      "facultyId": "mã khoa",
+      "date": "ngày",
+      "location": "địa điểm",
+      "topic": "chủ đề",
+      "scoreCriterionId": "tiêu chí",
+      "registrationStatus": "trạng thái đăng ký"
+    }
+  },
+  "assistant": {
+    "content": {
+      "title": "Trợ lý AI cho sinh viên",
+      "description": "Hỏi về hoạt động sinh viên, điểm rèn luyện, đăng ký và thủ tục của trường.",
+      "newChatLabel": "Cuộc trò chuyện mới",
+      "logLabel": "Cuộc trò chuyện với Trợ lý AI cho sinh viên",
+      "emptyTitle": "Tôi có thể giúp gì cho bạn hôm nay?",
+      "emptyDescription": "Hãy đặt câu hỏi bên dưới, hoặc bắt đầu với một trong các gợi ý:",
+      "inputLabel": "Câu hỏi của bạn",
+      "inputPlaceholder": "Hỏi về hoạt động, điểm rèn luyện hoặc thủ tục…",
+      "sendLabel": "Gửi",
+      "sendingLabel": "Đang gửi",
+      "typingLabel": "Trợ lý đang soạn câu trả lời",
+      "youLabel": "Bạn",
+      "assistantLabel": "Trợ lý",
+      "blockedLabel": "Ngoài phạm vi hỗ trợ",
+      "notSentLabel": "Chưa gửi",
+      "errorTitle": "Câu hỏi của bạn chưa được trả lời",
+      "retryLabel": "Thử lại",
+      "viewActivityLabel": "Xem",
+      "openActivityLabel": "Mở hoạt động",
+      "pickTitle": "Hoạt động bạn có thể đăng ký",
+      "pickHint": "Chọn các hoạt động bạn muốn rồi đăng ký. Chưa có gì được đăng ký cho đến khi bạn xác nhận.",
+      "proposalTitle": "Xác nhận đăng ký của bạn",
+      "proposalHint": "Chưa có gì được đăng ký. Bỏ chọn mục bạn không muốn rồi xác nhận.",
+      "fullLabel": "Đã đủ chỗ",
+      "closedLabel": "Đã đóng đăng ký",
+      "proposalDismissLabel": "Để sau",
+      "proposalDismissed": "Bạn chưa đăng ký các hoạt động này.",
+      "proposalRunning": "Đang đăng ký…",
+      "privacyNotice": "Nội dung trò chuyện chỉ lưu trong thẻ này đến khi bạn đóng thẻ hoặc bắt đầu cuộc trò chuyện mới, và không được lưu trên máy chủ, trừ tin nhắn bị đánh dấu lạm dụng. Đừng chia sẻ thông tin cá nhân.",
+      "accuracyNotice": "Câu trả lời có thể chưa đầy đủ. Hãy xác nhận thông tin quan trọng với Phòng Công tác sinh viên.",
+      "suggestions": {
+        "earn": "Làm thế nào để tích điểm rèn luyện?",
+        "register": "Tôi còn đăng ký được hoạt động nào?",
+        "appeal": "Làm thế nào để phúc khảo điểm rèn luyện?"
+      },
+      "outcomeLabels": {
+        "confirmed": "Đã đăng ký",
+        "pending_approval": "Chờ phê duyệt",
+        "waitlisted": "Trong danh sách chờ",
+        "failed": "Chưa đăng ký được"
+      }
+    },
+    "proposal": {
+      "confirm": "Đăng ký {count} hoạt động",
+      "followUp": "Tôi đã xác nhận {count} đăng ký.",
+      "starts": "Bắt đầu {date}",
+      "overlap": "Trùng lịch với {title}"
+    }
+  },
+  "pages": {
+    "auditLogs": {
+      "title": "Nhật ký hệ thống",
+      "description": "Thay đổi về tài khoản, vai trò và cấu hình, mới nhất trước."
+    },
+    "configuration": {
+      "title": "Cấu hình hệ thống",
+      "description": "Tiêu chí điểm rèn luyện, khung điểm, học kỳ áp dụng và danh mục hoạt động."
+    },
+    "organizations": {
+      "title": "Người quản lý đơn vị",
+      "description": "Phân công người quản lý cho câu lạc bộ, khoa và Phòng Công tác sinh viên, và kết thúc tư cách thành viên của họ."
+    },
+    "reports": {
+      "title": "Báo cáo và thống kê",
+      "description": "Tình hình tổ chức hoạt động, xu hướng đăng ký và phân bố điểm rèn luyện."
+    },
+    "users": {
+      "title": "Quản lý người dùng",
+      "description": "Tài khoản và vai trò.",
+      "import": "Nhập từ tệp",
+      "create": "Tạo tài khoản",
+      "back": "Quay lại Quản lý người dùng"
+    },
+    "importUsers": {
+      "title": "Nhập tài khoản",
+      "description": "Tạo tài khoản hoặc đổi vai trò từ tệp CSV hoặc XLSX. Kiểm tra từng dòng trước khi lưu."
+    },
+    "newUser": {
+      "title": "Tạo tài khoản",
+      "description": "Tạo một tài khoản người dùng với đúng một vai trò."
+    },
+    "account": {
+      "title": "Tài khoản",
+      "description": "Thông tin, vai trò và trạng thái của một tài khoản."
+    },
+    "changePassword": {
+      "title": "Đặt mật khẩu mới"
+    },
+    "managerActivityDiscovery": {
+      "title": "Khám phá hoạt động",
+      "description": "Xem các hoạt động mà sinh viên nhìn thấy. Mở menu của một hoạt động để chỉnh sửa trong Quản lý hoạt động.",
+      "metaTitle": "Khám phá hoạt động | myHCMUS",
+      "tabsLabel": "Các mục hoạt động"
+    },
+    "manageActivities": {
+      "title": "Quản lý hoạt động",
+      "description": "Hoạt động của các đơn vị bạn quản lý: tạo bản nháp, công bố và theo dõi đến khi hoàn thành.",
+      "import": "Nhập từ tệp",
+      "create": "Tạo hoạt động",
+      "back": "Quay lại Quản lý hoạt động"
+    },
+    "importActivities": {
+      "title": "Nhập hoạt động",
+      "description": "Tạo nhiều bản nháp hoạt động từ tệp CSV hoặc XLSX."
+    },
+    "newActivity": {
+      "title": "Tạo hoạt động",
+      "description": "Lưu bản nháp ngay; công bố khi đã hoàn chỉnh."
+    },
+    "activity": {
+      "title": "Hoạt động",
+      "description": "Thông tin, các buổi và trạng thái.",
+      "metaTitle": "Hoạt động | myHCMUS"
+    },
+    "managerReports": {
+      "title": "Báo cáo hoạt động",
+      "description": "Đăng ký, điểm danh, tham gia đã xác minh và phân bố điểm rèn luyện của hoạt động và đơn vị bạn phụ trách."
+    },
+    "activities": {
+      "title": "Hoạt động",
+      "description": "Tìm hoạt động và theo dõi những hoạt động bạn quan tâm.",
+      "metaTitle": "Hoạt động | myHCMUS"
+    },
+    "about": {
+      "metaTitle": "Giới thiệu | myHCMUS"
+    },
+    "login": {
+      "title": "Đăng nhập",
+      "subtitle": "Dùng tài khoản HCMUS của bạn để tiếp tục."
+    }
+  },
+  "calendar": {
+    "title": "Lịch",
+    "subtitle": "Các hoạt động bạn đã đăng ký và theo dõi, ở một nơi",
+    "pageTitle": "Lịch | myHCMUS",
+    "subscribe": "Đăng ký lịch (.ics)",
+    "subscribeIcon": "Tải tệp lịch (.ics)",
+    "downloaded": "Đã tải tệp lịch.",
+    "nothingToExport": "Chưa có hoạt động sắp tới đã đăng ký hoặc theo dõi để xuất.",
+    "toolbar": {
+      "label": "Điều khiển lịch",
+      "previousMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "previousWeek": "Tuần trước",
+      "nextWeek": "Tuần sau",
+      "today": "Hôm nay",
+      "views": "Chế độ xem lịch",
+      "month": "Tháng",
+      "week": "Tuần",
+      "agenda": "Danh sách",
+      "chooseDate": "Chọn ngày",
+      "pickerTitle": "Đi đến ngày",
+      "pickerLabel": "Ngày",
+      "pickerGo": "Đi"
+    },
+    "filters": {
+      "label": "Hiển thị",
+      "group": "Hiển thị trên lịch"
+    },
+    "status": {
+      "registered": "Đã đăng ký",
+      "following": "Đang theo dõi",
+      "open": "Đang mở đăng ký",
+      "past": "Đã qua"
+    },
+    "grid": {
+      "label": "{month}",
+      "dayLabel": "{date}, {count, plural, =0 {không có hoạt động} other {# hoạt động}}",
+      "more": "+{count} nữa",
+      "moreShort": "+{count}",
+      "today": "hôm nay"
+    },
+    "event": {
+      "label": "{time}, {title}, {status}",
+      "open": "Mở {title}",
+      "waitlisted": "Trong danh sách chờ",
+      "spanLabel": "{title}, từ {from} đến {to}, {status}",
+      "session": "Buổi {index} trên {count}",
+      "allDay": "Cả ngày",
+      "continuesBefore": "Tiếp tục từ tuần trước",
+      "continuesAfter": "Tiếp tục sang tuần sau"
+    },
+    "details": {
+      "label": "Chi tiết hoạt động",
+      "when": "Thời gian",
+      "where": "Địa điểm",
+      "category": "Danh mục",
+      "status": "Trạng thái",
+      "places": "Số chỗ còn lại",
+      "placesValue": "{count} chỗ",
+      "view": "Xem",
+      "register": "Đăng ký",
+      "addToCalendar": "Thêm vào lịch",
+      "close": "Đóng"
+    },
+    "day": {
+      "count": "{count} hoạt động",
+      "empty": "Không có hoạt động nào trong ngày này",
+      "emptyHint": "Bạn chưa có lịch cho ngày này.",
+      "browse": "Xem các hoạt động",
+      "title": "{date}"
+    },
+    "agenda": {
+      "empty": "Không có hoạt động nào trong tháng này",
+      "emptyHint": "Các hoạt động bạn đăng ký hoặc theo dõi sẽ hiện ở đây."
+    },
+    "weekStrip": {
+      "label": "Tuần của {date}",
+      "day": "{date}, {count, plural, =0 {không có hoạt động} other {# hoạt động}}"
+    },
+    "upNext": {
+      "title": "Sắp tới",
+      "viewRegistrations": "Xem đăng ký của tôi",
+      "empty": "Chưa có gì sắp tới.",
+      "emptyHint": "Đăng ký hoặc theo dõi một hoạt động và nó sẽ hiện ở đây.",
+      "now": "Đang diễn ra",
+      "today": "Hôm nay",
+      "tomorrow": "Ngày mai",
+      "inDays": "Sau {count} ngày"
+    },
+    "loading": "Đang tải lịch",
+    "error": {
+      "title": "Không thể hiển thị lịch",
+      "description": "Không thể tải lịch. Vui lòng thử lại.",
+      "retry": "Thử lại"
+    }
+  }
+}

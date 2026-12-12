@@ -1,3 +1,4 @@
+import { EFFECTIVE_CODES } from './effectivePermissions.ts';
 import type { Pool } from 'pg';
 
 type QueryExecutor = Pick<Pool, 'query'>;
@@ -15,6 +16,8 @@ export interface SessionContext {
 	isActive: boolean;
 	roles: string[];
 	permissions: string[];
+	/** True until the account sets its own password (accounts created or imported by an administrator). */
+	mustChangePassword: boolean;
 }
 
 /**
@@ -46,14 +49,11 @@ export class SessionRepository {
 	}
 
 	async getContext(userId: string): Promise<SessionContext | null> {
-		const { rows } = await this.pool.query<{ is_active: boolean | null; roles: string[] | null; permissions: string[] | null }>(
-			`SELECT u.is_active,
+		const { rows } = await this.pool.query<{ is_active: boolean | null; must_change_password: boolean | null; roles: string[] | null; permissions: string[] | null }>(
+			`SELECT u.is_active, u.must_change_password,
 			        ARRAY(SELECT r.code FROM "UserRole" ur JOIN "Role" r ON r.role_id = ur.role_id
 			               WHERE ur.user_id = u.user_id ORDER BY r.code) AS roles,
-			        ARRAY(SELECT DISTINCT p.code FROM "UserRole" ur
-			                 JOIN "RolePermission" rp ON rp.role_id = ur.role_id
-			                 JOIN "Permission" p ON p.permission_id = rp.permission_id
-			               WHERE ur.user_id = u.user_id ORDER BY p.code) AS permissions
+			        ARRAY(${EFFECTIVE_CODES}) AS permissions
 			   FROM "User" u
 			  WHERE u.user_id = $1`,
 			[userId]
@@ -63,7 +63,8 @@ export class SessionRepository {
 		return {
 			isActive: row.is_active !== false,
 			roles: row.roles ?? [],
-			permissions: row.permissions ?? []
+			permissions: row.permissions ?? [],
+			mustChangePassword: row.must_change_password === true
 		};
 	}
 }

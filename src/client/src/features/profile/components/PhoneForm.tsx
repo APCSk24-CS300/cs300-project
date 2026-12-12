@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -12,9 +13,11 @@ import { profileService } from "@/features/profile/services/profile.service";
 import type { Profile } from "@/features/profile/types/profile";
 import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
-import { PHONE_INVALID, isValidPhoneNumber, toPhoneNumberValue } from "@/libs/validation/phone";
+import { msg } from "@/i18n/message";
+import { useMessage } from "@/i18n/useMessage";
+import { isValidPhoneNumber, toPhoneNumberValue } from "@/libs/validation/phone";
 
-const PhoneSchema = z.object({ phoneNumber: z.string().refine(isValidPhoneNumber, PHONE_INVALID) });
+const PhoneSchema = z.object({ phoneNumber: z.string().refine(isValidPhoneNumber, msg("validation.phone")) });
 type PhoneValues = z.infer<typeof PhoneSchema>;
 
 type PhoneFormProps = {
@@ -29,9 +32,11 @@ type PhoneFormProps = {
  * on the field and the draft is kept; other failures are an alert (A9).
  */
 export function PhoneForm({ phoneNumber, onSaved }: PhoneFormProps) {
+  const t = useTranslations("profile.phone");
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const tm = useMessage();
   const form = useForm<PhoneValues>({ resolver: zodResolver(PhoneSchema), defaultValues: { phoneNumber: "" } });
   const { errors, isSubmitting } = form.formState;
 
@@ -71,39 +76,39 @@ export function PhoneForm({ phoneNumber, onSaved }: PhoneFormProps) {
       <div className="flex flex-col gap-3">
         <dl>
           <div className="rounded-2xl border border-divider bg-surface px-4 py-3">
-            <dt className="text-sm font-medium text-text-muted">Phone number</dt>
+            <dt className="text-sm font-medium text-text-muted">{t("label")}</dt>
             <dd className="mt-1 break-words text-base font-semibold text-heading">
-              {phoneNumber ?? <span className="font-normal text-text-muted">Not provided</span>}
+              {phoneNumber ?? <span className="font-normal text-text-muted">{t("notProvided")}</span>}
             </dd>
           </div>
         </dl>
         <div>
-          <Button size="sm" variant="secondary" onClick={start} aria-label="Edit phone number">
-            Edit
+          <Button size="sm" variant="secondary" onClick={start} aria-label={t("editLabel")}>
+            {t("edit")}
           </Button>
         </div>
-        {saved ? <Alert variant="success">Phone number updated successfully.</Alert> : null}
+        {saved ? <Alert variant="success">{t("updated")}</Alert> : null}
       </div>
     );
   }
 
   return (
-    <form noValidate aria-label="Phone number" className="flex flex-col gap-4" onSubmit={form.handleSubmit(save)}>
+    <form noValidate aria-label={t("label")} className="flex flex-col gap-4" onSubmit={form.handleSubmit(save)}>
       <FormField
-        label="Phone number"
+        label={t("label")}
         size="comfortable"
-        hint="0 followed by 9 digits, or +84 followed by 9 digits. Leave empty to remove it."
+        hint={t("hint")}
         error={errors.phoneNumber?.message}
       >
         <TextInput type="tel" inputMode="tel" autoComplete="tel" {...form.register("phoneNumber")} />
       </FormField>
-      {failure ? <Alert variant="error">{failure}</Alert> : null}
+      {failure ? <Alert variant="error">{tm(failure)}</Alert> : null}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" size="sm" isLoading={isSubmitting} disabled={isSubmitting}>
-          Save
+          {t("save")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={cancel} disabled={isSubmitting}>
-          Cancel
+          {t("cancel")}
         </Button>
       </div>
     </form>

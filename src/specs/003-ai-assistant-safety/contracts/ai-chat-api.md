@@ -62,6 +62,12 @@ The first step that fails sends the response (design 3.2).
         { "type": "activity", "id": "ACT-2026-014", "title": "Green Summer 2026" },
         { "type": "scoring_policy", "id": "5.2", "title": "Volunteer activities" }
       ],
+      "activities": [
+        { "activity_id": "ACT-2026-014", "title": "Green Summer 2026", "category": "Volunteering",
+          "organization": "Youth Union", "seats_left": 12, "registration_closes_at": "2026-12-05T01:00:00.000Z",
+          "starts_at": "2026-12-06T01:00:00.000Z", "location": "Main Hall",
+          "sessions": [{ "starts_at": "2026-12-06T01:00:00.000Z", "ends_at": "2026-12-06T04:00:00.000Z" }] }
+      ],
       "request_id": "6f1c…",
       "signature": "b64url…",
       "usage": {
@@ -79,7 +85,15 @@ When `blocked` is `true`, `reply` is one of the fixed texts:
 - Flagged: the off-topic text plus "This request was blocked and saved for review." and `flagged: true`.
 - Unavailable: "The assistant is temporarily unavailable. Please try again later."
 
-`sources` is empty for refusals. `signature` is present on every `200` so the client can send the turn back.
+`sources` is empty for refusals.
+
+`proposal` (implemented) is present when the model called `propose_registrations`: `{ "kind": "registration", "activities": [ …same card shape… ] }`, otherwise `null`. Nothing is registered: the client shows a confirmation card, and only the student's click registers, through the normal registration endpoint with their own session. The model may only propose activities `search_activities` returned for the same question, at most 5, with seats left; students only.
+
+After confirming, the client sends the next question with `action_result`: `{ "kind": "registration", "results": [ { "activity_id", "title", "outcome": "confirmed" | "pending_approval" | "waitlisted" | "failed", "reason"? } ] }` (1 to 5 results, text up to 200 characters). The server adds the results to that question, marked as data, so the model can summarise them and suggest alternatives for failures.
+
+`show_activities` (implemented) lets the model choose which looked-up activities appear in the checklist; when it chooses none, the server falls back to the looked-up activities the reply names.
+
+`activities` (implemented) lists the activities the reply names, in the order it names them, taken from `search_activities` rows only, so a title the model invents never becomes a link. `search_activities` leaves out activities the student is registered for or whose sessions overlap their booked sessions (same overlap rule as registration); `sessions` lets the client stop the student ticking two activities that overlap each other. The client shows them, after any proposed activities, in one checklist with a View link per row; proposed activities start ticked, the others unticked, and the student registers the ticked ones with one confirm. It is empty for refusals and when no looked-up activity is named. Times are ISO 8601 UTC; the model itself is given Vietnam time. `signature` is present on every `200` so the client can send the turn back.
 
 ### 429 response (bar full)
 

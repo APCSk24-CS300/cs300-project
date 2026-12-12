@@ -1,5 +1,8 @@
 "use client";
 
+import { useMessage } from "@/i18n/useMessage";
+import { msg } from "@/i18n/message";
+import { useTranslations } from "next-intl";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
@@ -20,19 +23,17 @@ type AccountFormProps = {
 };
 
 const ROLE_DESCRIPTION: Record<(typeof ROLE_CODES)[number], string> = {
-  student: "Discover activities & track scores",
-  manager: "Manage activities & attendance",
-  administrator: "Manage users & system settings",
+  student: msg("adminUsers.roleDescription.student"),
+  manager: msg("adminUsers.roleDescription.manager"),
+  administrator: msg("adminUsers.roleDescription.administrator"),
 };
-
-const ROLE_OPTIONS = ROLE_CODES.map((code) => ({
-  value: code,
-  label: ROLE_LABEL[code],
-  description: ROLE_DESCRIPTION[code],
-}));
 
 /** UC-29 steps 3–4: one account, exactly one role (FR-030, FR-031). */
 export function AccountForm({ form, faculties, onReview, onCancel }: AccountFormProps) {
+  const tText = useTranslations("adminUsers.form");
+  const t = useTranslations("adminUsers.form");
+  const tRoot = useTranslations();
+  const tm = useMessage();
   const { register, control, formState, clearErrors } = form;
   const errors = formState.errors;
   const role = useWatch({ control, name: "role" });
@@ -49,10 +50,10 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
       className="flex flex-col gap-5"
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormField label="Email" size="comfortable" required error={errors.email?.message}>
+        <FormField label={t("email")} size="comfortable" required error={errors.email?.message}>
           <TextInput type="email" autoComplete="off" {...register("email")} />
         </FormField>
-        <FormField label="Full name" size="comfortable" required error={errors.fullName?.message}>
+        <FormField label={t("fullName")} size="comfortable" required error={errors.fullName?.message}>
           <TextInput autoComplete="off" {...register("fullName")} />
         </FormField>
       </div>
@@ -62,10 +63,10 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
         name="role"
         render={({ field }) => (
           <RadioGroup
-            legend="Role"
+            legend={t("role")}
             name="role"
             required
-            options={ROLE_OPTIONS}
+            options={ROLE_CODES.map((code) => ({ value: code, label: tRoot(ROLE_LABEL[code]), description: tm(ROLE_DESCRIPTION[code]) }))}
             value={field.value}
             onChange={(value) => {
               field.onChange(value);
@@ -77,37 +78,37 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
         )}
       />
 
-      <FormField label="Phone number" size="comfortable" error={errors.phoneNumber?.message}>
+      <FormField label={t("phone")} size="comfortable" error={errors.phoneNumber?.message}>
         <TextInput type="tel" autoComplete="off" {...register("phoneNumber")} />
       </FormField>
 
       {isStudent ? (
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField label="Student number" size="comfortable" required error={errors.studentNumber?.message}>
+          <FormField label={t("studentNumber")} size="comfortable" required error={errors.studentNumber?.message}>
             <TextInput autoComplete="off" {...register("studentNumber")} />
           </FormField>
           {faculties.status === "loading" ? (
             <div className="flex flex-col gap-1.5" role="status" aria-busy="true">
-              <span className="text-[15px] font-semibold text-heading">Faculty</span>
+              <span className="text-[0.9375rem] font-semibold text-heading">{tText("faculty")}</span>
               <Skeleton className="h-12 w-full rounded-2xl" />
-              <span className="sr-only">Loading faculties…</span>
+              <span className="sr-only">{tText("loadingFaculties")}</span>
             </div>
           ) : faculties.status === "success" ? (
-            <FormField label="Faculty" size="comfortable" required error={errors.facultyId?.message}>
+            <FormField label={tText("faculty")} size="comfortable" required error={errors.facultyId?.message}>
               <Select
-                placeholder="Choose a faculty"
+                placeholder={t("chooseFaculty")}
                 options={(faculties.data ?? []).map((f) => ({ value: f.id, label: f.name }))}
                 {...register("facultyId")}
               />
             </FormField>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[15px] font-semibold text-heading">Faculty</span>
+              <span className="text-[0.9375rem] font-semibold text-heading">{tText("faculty")}</span>
               <p role="alert" className="text-sm text-danger">
-                The faculty list could not be loaded.
+                {tText("facultiesFailed")}
               </p>
               <Button variant="white" size="sm" onClick={faculties.retry}>
-                Retry
+                {tText("retry")}
               </Button>
             </div>
           )}
@@ -116,10 +117,10 @@ export function AccountForm({ form, faculties, onReview, onCancel }: AccountForm
 
       <div className="flex flex-wrap justify-end gap-3 border-t border-divider pt-5">
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {tText("cancel")}
         </Button>
         <Button type="submit" disabled={isStudent && !facultiesReady}>
-          Review
+          {tText("review")}
         </Button>
       </div>
     </form>

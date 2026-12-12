@@ -1,5 +1,14 @@
+import {
+  ADMINISTRATORS_MANAGE,
+  administratorsManageRequired,
+  chooseCodes,
+  holds,
+  invalidPermissionIds,
+  readPermissionIds,
+} from "@/mocks/db/permissions";
 import { http } from "msw";
 import { isRoleCode } from "@/libs/roles";
+import { pushAudit } from "@/mocks/db/admin";
 import { updateDb } from "@/mocks/db/store";
 import type { MockUser } from "@/mocks/db/types";
 import { fail, ok } from "@/mocks/utils/envelope";
@@ -56,7 +65,7 @@ export const adminUserHandlers = [
     withFailureSwitch(
       "createUser",
       withAuth(
-        async ({ request }, { db }) => {
+        async ({ request }, { db, user: actor }) => {
           await delay();
           let body: Record<string, unknown> = {};
           try {
@@ -101,6 +110,12 @@ export const adminUserHandlers = [
             return fail(400, "ROLE_POLICY_VIOLATION", "Student number and faculty are allowed only for role student.");
           }
 
+          const permissionIds = readPermissionIds(body.permissionIds);
+          if (permissionIds === null) return invalidPermissionIds();
+          if (role === "administrator" && !holds(db, actor, ADMINISTRATORS_MANAGE)) return administratorsManageRequired();
+          const chosen = chooseCodes(db, role, permissionIds, holds(db, actor, "roles.manage"));
+          if (chosen.refused) return chosen.refused;
+
           // Duplicates.
           if (db.users.some((u) => u.email.toLowerCase() === email)) {
             return fail(409, "DUPLICATE_VALUE", "Email already exists", [
@@ -131,6 +146,8 @@ export const adminUserHandlers = [
             };
             d.nextUserSeq += 1;
             d.users.push(user);
+            (d.userPermissions ??= {})[user.id] = chosen.codes;
+            pushAudit(d, { actorId: actor.id, action: "user.create", entityType: "User", entityId: user.id, after: { id: user.id, email, fullName, role, facultyId: user.facultyId, permissions: [...chosen.codes].sort() } });
             return { user, db: d };
           });
           return ok(toAdminUser(created.db, created.user, true), 201, { ETag: '"1"' });

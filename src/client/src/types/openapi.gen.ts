@@ -4,6 +4,407 @@
  */
 
 export interface paths {
+    "/manager/activities/{activityId}/participation-review/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @deprecated
+         * @description UC-21, FR-004–007, FR-017–020. Requires attendance.record and activity write scope. Verify the entire reviewed workset atomically. Preserve existing credit and audit late verification.
+         */
+        post: operations["verifyActivityParticipation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-review/verifications/{verificationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @deprecated
+         * @description UC-21, FR-006, FR-018–020. Requires attendance.record and activity write scope. Results sorted by registration ID.
+         */
+        get: operations["getActivityVerificationReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @deprecated
+         * @description UC-21, FR-008, FR-018, FR-021. Requires attendance.record and activity write scope. Supply sessionId only for attendance.
+         */
+        get: operations["exportActivityParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/faculties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009, FR-018. Requires score.submit and active explicit Student Affairs faculty assignment. */
+        get: operations["listNonActivityScoreFaculties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009, FR-018. Requires score.submit and assignment to the selected faculty. */
+        get: operations["listNonActivityScoreSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. */
+        get: operations["listNonActivityScoreCriteria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-scores/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. */
+        post: operations["createNonActivityScorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/non-activity-score-previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. */
+        get: operations["getNonActivityScorePreview"];
+        put?: never;
+        post?: never;
+        /** @description UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. */
+        delete: operations["cancelNonActivityScorePreview"];
+        options?: never;
+        head?: never;
+        /** @description UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. */
+        patch: operations["repairNonActivityScorePreview"];
+        trace?: never;
+    };
+    "/manager/non-activity-score-previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. */
+        post: operations["confirmNonActivityScorePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participation/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Sort by completion and registration ID descending. */
+        get: operations["listOwnParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participation/me/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-23, FR-015, FR-018, FR-020–021. Requires active student and participation.read_own. Unknown and unowned records return 404. */
+        get: operations["getOwnParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-23/24, FR-015–016, FR-018, FR-020. Requires active student and either participation.read_own or score.read_own. */
+        get: operations["listOwnTrainingScoreSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. */
+        get: operations["getOwnTrainingScores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/criteria/{criterionId}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. */
+        get: operations["listOwnScoreContributions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/sessions/{sessionId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @deprecated
+         * @description UC-21, FR-001, FR-003, FR-018-020. Requires attendance.record and activity write scope. Confirmed roster sorted by student number and registration ID.
+         */
+        get: operations["getAttendanceRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/sessions/{sessionId}/attendance/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @deprecated
+         * @description UC-21, FR-001-003, FR-007, FR-018-020. CSV/XLSX columns are studentNumber and attendanceState. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
+        post: operations["createAttendancePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-020. Creator-owned preview.
+         */
+        get: operations["getAttendancePreview"];
+        put?: never;
+        post?: never;
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-019. Cancel without attendance writes.
+         */
+        delete: operations["cancelAttendancePreview"];
+        options?: never;
+        head?: never;
+        /**
+         * @deprecated
+         * @description UC-21, FR-002, FR-019. Repair or exclude rows and advance revision. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
+        patch: operations["repairAttendancePreview"];
+        trace?: never;
+    };
+    "/manager/attendance-previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @deprecated
+         * @description UC-21, FR-002-004, FR-007, FR-018-020. Confirm explicit selection atomically. Identical retries return the saved receipt. At B1 cutover this legacy write returns 409 INVALID_STATE after scope checks. Use the revised attendance-list API.
+         */
+        post: operations["confirmAttendancePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/training-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication. */
+        post: operations["publishActivityTrainingPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/participation-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * @deprecated
+         * @description UC-21, FR-004-006, FR-018-020. Review a completed activity and its evidence and configuration blockers.
+         */
+        get: operations["getParticipationReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me": {
         parameters: {
             query?: never;
@@ -334,6 +735,30 @@ export interface paths {
         patch: operations["updateUserAcademicInfo"];
         trace?: never;
     };
+    "/admin/users/{userId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the permissions of one account
+         * @description UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+         */
+        get: operations["getAccountPermissions"];
+        /**
+         * Replace the permissions of one account
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+         */
+        put: operations["replaceAccountPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{userId}/role": {
         parameters: {
             query?: never;
@@ -344,7 +769,7 @@ export interface paths {
         get?: never;
         /**
          * Change a user's role
-         * @description Set the user's single role and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
+         * @description Set the user's single role, replace the account's permissions with the reviewed set of the new role, and record an audit reason. A role change that violates permission policy returns 400 `ROLE_POLICY_VIOLATION` (UC-29 A6). Updated permissions apply from the user's next request (UC-29 A10).
          */
         put: operations["updateUserRole"];
         post?: never;
@@ -374,6 +799,26 @@ export interface paths {
         patch: operations["updateUserStatus"];
         trace?: never;
     };
+    "/admin/users/{userId}/temporary-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-issue a temporary password
+         * @description Generates a new temporary password for one account, stores only its hash, marks the account as requiring a password change and returns the value once. Used to recover when an import confirmation response was lost. Audited without the password.
+         */
+        post: operations["reissueTemporaryPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/roles": {
         parameters: {
             query?: never;
@@ -381,7 +826,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List available roles */
+        /**
+         * List available roles
+         * @description Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["listRoles"];
         put?: never;
         post?: never;
@@ -398,14 +846,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get permissions assigned to a role */
+        /**
+         * Get the default and allowed permissions of a role
+         * @description `permissions` is the role default, copied to new accounts; `allowed` is the fixed allowed set (changed only by migration). Requires `users.manage` or `roles.manage` (1.8.0).
+         */
         get: operations["getRolePermissions"];
         /**
-         * Replace permissions assigned to a role
-         * @description Replace the complete permission set for a role. Changes are audited.
+         * Replace the default permissions of a role
+         * @description Replace the default set of a role. It reaches accounts created afterwards; existing accounts are not changed (see default-application). The administrator role also needs `administrators.manage`. Changes are audited.
          */
         put: operations["replaceRolePermissions"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/{roleId}/default-application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview applying a role default to existing accounts
+         * @description UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+         */
+        get: operations["previewDefaultApplication"];
+        put?: never;
+        /**
+         * Apply a role default to existing accounts
+         * @description UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+         */
+        post: operations["applyRoleDefault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -432,6 +907,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List semesters for administration selects
+         * @description Read-only lookup behind the semester selects of the reports filters and the scoring rule form. Needs the permission criteria.manage or reports.view. Newest semester first. isCurrent is true for the semester whose dates contain today (Vietnam time), if any.
+         */
+        get: operations["listAdminSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organizations": {
         parameters: {
             query?: never;
@@ -439,7 +934,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List organizations */
+        /**
+         * List organizations
+         * @description Read-only list behind the organization selects of the reports filters. Needs the permission users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the system administration feature.
+         */
         get: operations["listOrganizations"];
         put?: never;
         post?: never;
@@ -456,12 +954,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List organization memberships */
+        /**
+         * List organization memberships
+         * @description UC-29, spec 007 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
+         */
         get: operations["listOrganizationMembers"];
         put?: never;
         /**
          * Assign a manager to an organization
-         * @description The user must have the manager role; otherwise 400 `ROLE_POLICY_VIOLATION`. Audited.
+         * @description UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
          */
         post: operations["assignOrganizationMember"];
         delete?: never;
@@ -485,7 +986,7 @@ export interface paths {
         head?: never;
         /**
          * End an organization membership
-         * @description Sets endsAt. Ended memberships are kept as history and no longer grant management scope.
+         * @description UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
          */
         patch: operations["endOrganizationMembership"];
         trace?: never;
@@ -647,7 +1148,7 @@ export interface paths {
         put?: never;
         /**
          * Upload and validate an import file
-         * @description Step 1 of 2. Parses a CSV or XLSX file and validates every row without writing anything. Returns row-level results for review (UC-29 steps 4-5, UC-30 steps 4-5, NFR-COM-04). Score-criteria rows create new draft policy versions and never edit a used version (UC-30 A5).
+         * @description Step 1 of 2. Parses a CSV or XLSX file and validates every row without writing anything. Returns row-level results for review (UC-29 steps 4-5, UC-30 steps 4-5, NFR-COM-04). Score-criteria rows create new draft policy versions and never edit a used version (UC-30 A5). Files are limited to 2 MB and 5,000 rows. The first row is a header (names are lowercase and case-insensitive; unknown columns are ignored). Columns per resource - `users` (email, fullName, role required; studentNumber, facultyId, phoneNumber), `user-role` (email, role), `activity-categories` (name required; description, isActive), `score-criteria` (code, name required; description, semesterId, activationAt, weight, minPoints, maxPoints, semesterCap). Row error codes include REQUIRED, DUPLICATE_VALUE, INVALID_ROLE, UNKNOWN_FACULTY, UNKNOWN_USER, ROLE_POLICY_VIOLATION, CATEGORY_IN_USE, RANGE_CONFLICT (minimum above maximum, cap below zero, or a second version for the same criterion, semester and activation time) and POLICY_VERSION_IMMUTABLE.
          */
         post: operations["createImport"];
         delete?: never;
@@ -663,13 +1164,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an import session */
+        /**
+         * Get an import session
+         * @description Manager activity-import sessions are refused here with 403 FORBIDDEN (they belong to `/manager/imports`).
+         */
         get: operations["getImport"];
         put?: never;
         post?: never;
         /**
          * Cancel an import session
-         * @description Discards a validated session; nothing is saved (UC-29 A2/A7, UC-30 A1/A8).
+         * @description Discards a validated session; nothing is saved (UC-29 A2/A7, UC-30 A1/A8). Manager activity-import sessions are refused here with 403 FORBIDDEN.
          */
         delete: operations["cancelImport"];
         options?: never;
@@ -797,10 +1301,2150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the activities of the managers organizations
+         * @description UC-18. Requires `activity.manage`. Returns activities of every organization in the caller's scope, newest first. Scope is derived from the database on every request: an active membership with a scope level covers its organization (`club`), that organization and everything below it (`faculty`), or every organization (`office`). `canManage` is true when the caller is linked to the activity through ActivityManage or has an office scope. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        get: operations["listManagerActivities"];
+        put?: never;
+        /**
+         * Create an activity draft
+         * @description UC-18 steps 2-4. Requires `activity.manage`. Creates a Draft in an organization in the caller's scope (403 otherwise) and links the caller in ActivityManage, in one transaction, with an audit entry. The cancellation deadline is calculated by the server (BR-REG-19) and cannot be sent. Draft fields are validated (UC-18 A3); publication readiness is checked later. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        post: operations["createManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an activity
+         * @description UC-18. Requires `activity.manage`. Any manager whose scope contains the activity's organization may read it; Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        get: operations["getManagerActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an activity
+         * @description UC-18 A2, A8, A9, A14, A17. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Partial update; `sessions`, when present, replaces the whole session list and the cancellation deadline is recalculated by the server (any schedule change, including a start-only change). Lowering capacity below the confirmed count returns 409 CAPACITY_CONFIRMATION_REQUIRED unless `confirmCapacityReduction` is true; on confirmation the excess most recently registered confirmed participants are moved to the front of the waiting list (waiting list enabled) or cancelled (disabled) and notified. Completed and cancelled activities cannot be edited. Notices are queued after the change is committed and a failure is reported in `notifications`, never by undoing the change. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        patch: operations["updateManagerActivity"];
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish an activity
+         * @description UC-18 steps 5-6, A5, A6, A15, A16. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Checks publication readiness (BR-ACT-02): every required field, valid dates, at most two consecutive semesters, a scoring semester inside them, waiting list only for one session, minimum attended sessions within 1 and the session count. A failure returns 422 NOT_PUBLISHABLE with the reasons and the draft is unchanged. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        post: operations["publishManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an activity to another lifecycle state
+         * @description UC-18 A7 (BR-ACT-06). Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Allowed: Published to Ongoing, Ongoing to Completed, and Cancelled from Draft, Published or Ongoing. Publishing uses its own operation. Cancelling queues notices to registrants and followers. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        post: operations["transitionManagerActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the change history of an activity
+         * @description UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read, with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope, that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope. Organization names are those recorded at the time of the change and are null for changes recorded before this was stored. Check order: method, token, active account, permission, scope (404 outside the caller's scope), validation.
+         */
+        get: operations["listManagerActivityHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the announcements of an activity
+         * @description UC-19. Requires `activity.manage`; managers whose scope contains the organization may read. Newest first. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        get: operations["listManagerAnnouncements"];
+        put?: never;
+        /**
+         * Publish an announcement
+         * @description UC-19. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link) (BR-ACT-11). Title and message must not be blank (UC-19 A2). The activity must be Published or Ongoing (UC-19 A4). The announcement is committed with its audit entry first; one in-app notification per distinct Confirmed or Waitlisted registrant and follower is created afterwards, and a failure there is reported in `notifications` without undoing the announcement (UC-19 A6). Announcements cannot be edited. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        post: operations["createManagerAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/announcements/{announcementId}/notifications/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry the notifications of an announcement
+         * @description UC-19 A6. Requires `activity.manage` and a link through ActivityManage, or an office scope (an office manager may write without the link). Idempotent: recipients that already have the notification are skipped, so a retry never notifies twice. Check order: method, token, active account, permission, content type, scope (404 when the activity's organization is outside the caller's scope in the organization tree, 403 when it is in scope but the caller is not linked through ActivityManage and has no office scope), validation, state.
+         */
+        post: operations["retryManagerAnnouncementNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activities report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerActivitiesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registrations, attendance and participation report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerRegistrationsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/training-scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training-score distribution report for a manager
+         * @description UC-20. Requires `activity.reports.view`. Scope `activity` needs `activityId` (the activity's organization must be in the caller's scope; otherwise 404); scope `department` needs `organizationId` (in the caller's scope, else 403) and covers that organization and every organization below it that the caller's scope contains. `from` and `to` are required, `from` must not be after `to`, at most 366 days. No data returns zeros, never an estimate (UC-20 A3). Check order: method, token, active account, permission, scope, validation.
+         */
+        get: operations["getManagerTrainingScoresReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/activities/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the activities report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/activities`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerActivitiesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/registrations/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the registrations report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/registrations`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerRegistrationsReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/reports/training-scores/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the training-scores report
+         * @description UC-20 A6/A7. Requires `activity.reports.view`. Same query, filters, permission and scope checks as `GET /manager/reports/training-scores`; the figures are produced by the same query. `format=csv`: UTF-8 with a byte order mark, English column names, a final TOTAL row, cells that start with = + - or @ written as text. `format=pdf`: generated by the server with a title, the filters, the generated time, the tables and the totals. The file is built completely before it is sent: a failed query returns a JSON error, never a stale or partial file. Responses are `Cache-Control: no-store` attachments. Read only; nothing is changed.
+         */
+        get: operations["exportManagerTrainingScoresReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the manager's organizations
+         * @description UC-18, UC-20. Requires `activity.manage` or `activity.reports.view`. Every active organization in the caller's scope (own memberships with a scope level, plus the organizations below a faculty or an office membership; an office membership covers every organization); a manager with none gets an empty list.
+         */
+        get: operations["listManagerOrganizations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/faculties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List faculties for eligibility
+         * @description UC-18. Requires `activity.manage`. Read-only list of faculties for the eligibility selector.
+         */
+        get: operations["listManagerFaculties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active activity categories for the activity form
+         * @description UC-18. Requires `activity.manage`. Active categories only, by name. A manager-scoped read, because the non-admin `GET /activity-categories` of the profile group is not served by this backend.
+         */
+        get: operations["listManagerCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List semesters for the activity form
+         * @description UC-18. Requires `activity.manage`. All semesters, newest first, with `isCurrent` by Vietnam date.
+         */
+        get: operations["listManagerSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an activity as a student
+         * @description UC-18, UC-19 (BR-ACT-07, BR-ACT-15). Any signed-in account. Returns the activity only when its status is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible (faculty and enrollment year; no eligibility rows means everyone). Drafts, ineligible activities and unknown ids return 404. Published announcements are embedded, newest first. Read only; the list and landing views belong to the registration group.
+         */
+        get: operations["getStudentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the attachments of an activity
+         * @description UC-18, spec 007 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity's organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller's scope), state.
+         */
+        get: operations["listManagerAttachments"];
+        put?: never;
+        /**
+         * Upload an attachment to an activity
+         * @description UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.
+         */
+        post: operations["uploadManagerAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an attachment or inline image as a manager
+         * @description Spec 007 D-052. Requires `activity.manage` and the activity's organization in scope; any activity status (a draft's files and images are needed on the manager pages). Sends the file with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. A deleted attachment is 404.
+         */
+        get: operations["downloadManagerAttachment"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an attachment
+         * @description Spec 007 D-051, D-077, D-079. Requires `activity.manage` and the ActivityManage link (or an office scope). A soft delete: the row stays, the file is never served again. Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE`). An inline image used by the description of a Published, Ongoing or Completed activity, or by any announcement, is refused with `409 ATTACHMENT_IN_USE` naming where it is used. Audited as `activity.attachment_delete`.
+         */
+        delete: operations["deleteManagerAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an attachment or inline image as a student
+         * @description Spec 007 D-052, D-073. Any signed-in account. Serves the file only when the activity is Published, Ongoing or Completed (or Cancelled after it was published) and the caller is eligible, the same rule as the activity read; drafts, ineligible callers, deleted and unknown attachments are all 404. Inline images follow the same rule. Headers: `Content-Disposition: attachment; filename*=UTF-8'...`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+         */
+        get: operations["downloadStudentAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload and validate an activity import file
+         * @description UC-18 A11. Step 1 of 2; requires `activity.manage`. Parses a CSV or XLSX file and validates every row with the same rules as a manual create, without writing any activity. The form field `resource` must equal `activities`. Columns (lowercase, case-insensitive, unknown columns ignored; list values separated by semicolons): title, organizationId, categoryId, topic, semesterId, secondSemesterId, scoringSemesterId, registrationOpensAt, registrationClosesAt, capacity (empty is unlimited), waitlistEnabled, sessionStartsAt, sessionEndsAt, accessMode, location, accessLink, description, eligibleEnrollmentYears, eligibleFacultyIds, minAttendedSessions. Dates are ISO 8601 or `YYYY-MM-DD HH:mm` read as Vietnam time. One row is one activity with one session; imports create Drafts and never publish. Row error codes: REQUIRED, INVALID_VALUE, UNKNOWN_CATEGORY, UNKNOWN_SEMESTER, UNKNOWN_ORGANIZATION, ORGANIZATION_NOT_ALLOWED, INVALID_RANGE, RULE_VIOLATION, DUPLICATE_ROW. Files are limited to 2 MB and 5,000 rows. This family is separate from `/admin/imports`; administrators cannot use it and the admin import operations refuse these sessions with 403.
+         */
+        post: operations["createManagerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an activity import session
+         * @description UC-18 A11. Requires `activity.manage`. Visible only to the manager who created it; any other caller gets 404.
+         */
+        get: operations["getManagerImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an activity import session
+         * @description UC-18 A11. Discards a validated session; nothing is created. Creator only (404 for others).
+         */
+        delete: operations["cancelManagerImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an activity import
+         * @description UC-18 A11. Step 2 of 2; requires `activity.manage`; creator only. Re-validates, then creates every valid row as a Draft in one transaction, all or none, linking the manager in ActivityManage and writing one audit entry per created activity. Rejected rows are not created. Confirming twice returns 409 ALREADY_CONFIRMED and creates nothing.
+         */
+        post: operations["confirmManagerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/imports/templates/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the activity import template
+         * @description UC-18 A11. Requires `activity.manage`. A CSV with the header row and one example row, UTF-8 with a byte order mark. `format` is `csv` (an XLSX template is not offered).
+         */
+        get: operations["getManagerImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find visible activities
+         * @description Student and Activity Manager read. All optional filters combine with AND; text search ignores Vietnamese accents.
+         */
+        get: operations["discoverActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/me/followed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the current student's followed activities */
+        get: operations["listFollowedActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI Student Assistant
+         * @description Send one question plus the earlier turns of the conversation and get the assistant's answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.
+         */
+        post: operations["askAiAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List activities open for registration
+         * @description Published activities whose registration has not closed (open or opening soon), soonest closing first, with the caller's own active entry. Requires `registration.create` (UC-10 step 1).
+         */
+        get: operations["listOpenActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow a visible, not-closed activity */
+        post: operations["followActivity"];
+        /** Unfollow an activity */
+        delete: operations["unfollowActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{activityId}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register for an activity or join its waiting list
+         * @description UC-10 / UC-13. Confirms immediately when every rule passes. 409 codes: REGISTRATION_CLOSED, NOT_ELIGIBLE, ALREADY_REGISTERED, WAITLIST_AVAILABLE (resend with joinWaitlist), ACTIVITY_FULL, SESSION_FULL, SCHEDULE_CONFLICT (resend with acknowledgeConflicts). 400 codes: SESSION_REQUIRED, INVALID_SESSION, INVALID_TYPE.
+         */
+        post: operations["registerForActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my activity calendar
+         * @description Requires the Student role. Returns only the authenticated student's calendar entries, deriving ownership from the bearer token. Confirmed and Waitlisted registrations and currently followed activities with available schedules are included; Cancelled and unavailable entries are omitted. Conflict flags apply only to Confirmed entries. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["getMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendar/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export my activity calendar
+         * @description Exports only Confirmed sessions and participation windows as a fresh iCalendar document. DTSTART and DTEND are UTC timestamps ending in Z. With no eligible entries, returns a valid empty calendar. A generation failure returns JSON and never a partial file. Requests supplying studentId or userId query parameters are rejected with 400 VALIDATION_FAILED.
+         */
+        get: operations["exportMyCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my registrations
+         * @description The caller's registrations and waiting-list entries, newest first (UC-12).
+         */
+        get: operations["listMyRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/{registrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one of my registrations
+         * @description 403 for another student's registration (UC-12 A5).
+         */
+        get: operations["getMyRegistration"];
+        put?: never;
+        post?: never;
+        /**
+         * Leave a waiting list
+         * @description Removes the caller's Waitlisted entry without creating a Cancelled registration (UC-13 A7, BR-REG-20). 409 INVALID_STATE for other statuses.
+         */
+        delete: operations["leaveWaitlist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registrations/{registrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel my registration
+         * @description Cancels a Confirmed registration before the cancellation deadline (default 72 hours before the first session) and promotes the first eligible waiting entry (UC-11). 409 CANCELLATION_CLOSED or INVALID_STATE.
+         */
+        post: operations["cancelMyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/activities/{activityId}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List registrations of an assigned activity
+         * @description Confirmed first, then the waiting list in FIFO order, then the rest (UC-14 steps 2-4). 403 when the activity is not assigned to the caller.
+         */
+        get: operations["listActivityRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/registrations/{registrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a registration as the activity manager
+         * @description Cancels a Confirmed registration (or removes a Waitlisted entry) of an assigned activity with a reason, until the activity ends. Audited, the student is notified, released seats go to the waiting list (UC-14 A10, BR-REG-25).
+         */
+        post: operations["cancelRegistrationAsManager"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/registrations/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List activities I manage
+         * @description Activities assigned to the calling manager (ActivityManage) with registration counts. Requires `registration.review` (UC-14 step 1).
+         */
+        get: operations["listManagedActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001/005/018/020. Requires attendance.record and authorized manager activity scope. Scoped Completed activities. Apply search and filters before pagination. Sort by actual completion ascending, then activity ID. Legacy rows without reliable completion follow known rows with null timing. */
+        get: operations["listCompletedAttendanceActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001/004/005/018/020. Requires attendance.record and authorized manager activity scope. Activity result summary and actual session cards in scheduled start time and session ID order. */
+        get: operations["getAttendanceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-001–003/018/020. Requires attendance.record and authorized manager activity scope. Page registered candidates or saved attendees by student number and registration ID. Saved empty is distinct from missing. */
+        get: operations["getSessionAttendanceList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-001–003/018–020. Requires attendance.record and authorized manager activity scope. Stage a manual operation or parse a student-number CSV/XLSX upload before operation selection. */
+        post: operations["createAttendanceListPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/sessions/{sessionId}/delete-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Manually delete a saved list. If-Match binds the reviewed list. Reason is required if the deletion affects prior verification. */
+        post: operations["deleteSessionAttendanceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-002/018/020. Requires attendance.record and authorized manager activity scope. Read the owned draft and its requested input, delta or final-list page. */
+        get: operations["getAttendanceListPreview"];
+        put?: never;
+        post?: never;
+        /** @description UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Cancel the owned draft without business mutation. */
+        delete: operations["cancelAttendanceListPreview"];
+        options?: never;
+        head?: never;
+        /** @description UC-21, FR-002/018/019. Requires attendance.record and authorized manager activity scope. Select a compatible operation, repair identifiers or explicitly exclude invalid rows. Recompute the whole proposal. */
+        patch: operations["updateAttendanceListPreview"];
+        trace?: never;
+    };
+    "/manager/attendance-result/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description UC-21, FR-002/003/007/018/019. Requires attendance.record and authorized manager activity scope. Save the entire reviewed list proposal under live scope and revision. Require explicit acknowledgement of Replace and destructive changes, and a reason if removals affect verified results. */
+        post: operations["saveAttendanceListPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-004–007/018–020. Requires attendance.record and authorized manager activity scope. A single strong ETag covers all actual sessions, saved-list revisions and members, participant and registration identities, qualifying associations, completion and threshold, latest official version, policy and award inputs across all pages. Identity changes with unchanged counts still change the ETag. */
+        get: operations["getActivityParticipationProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. List official versions newest first. Include empty versions. */
+        get: operations["listParticipationListVersions"];
+        put?: never;
+        /** @description UC-21, FR-004–007/017–020/022. Requires attendance.record and authorized manager activity scope. Under lock, a new request returns 428 without If-Match, 412 for a proposal ETag mismatch, and 409 if the ETag matches but a business prerequisite is unmet. Exact authorized replay returns its original committed result even if the latest version changed. */
+        post: operations["confirmParticipationListVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. Read the immutable version and its participant page within activity scope. */
+        get: operations["getParticipationListVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-007/018/020. Requires attendance.record and authorized manager activity scope. Page committed attendance deltas and version events newest first using audit ID as tie-breaker. */
+        get: operations["listAttendanceResultOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/attendance-result/activities/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description UC-21, FR-008/018/021. Requires attendance.record and authorized manager activity scope. Export only the latest official version, including during Pending Reconfirmation. Return 409 INVALID_STATE until a version is available. */
+        get: operations["exportLatestParticipationList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notifications for the authenticated recipient
+         * @description UC-17. Returns only notifications owned by the authenticated Student or Activity Manager.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my notification preferences
+         * @description Returns the caller's notification preferences. A user with no saved row gets the defaults. Locked cells (`inApp` of registration_result, activity_change and announcement) are always true.
+         */
+        get: operations["getNotificationPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my notification preferences
+         * @description Partial update. Only the cells and fields sent change. Setting a locked cell to false is rejected with 400 LOCKED_PREFERENCE. The `inApp` and `email` cells decide whether a notification is created and whether an email delivery is queued; `push` is stored only, there is no push delivery yet.
+         */
+        patch: operations["updateNotificationPreferences"];
+        trace?: never;
+    };
+    "/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get unread notification count
+         * @description UC-17. Returns the unread count owned by the authenticated recipient.
+         */
+        get: operations["getUnreadNotificationCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark a notification as read
+         * @description UC-17. Idempotently marks one owned notification as read.
+         */
+        patch: operations["markNotificationRead"];
+        trace?: never;
+    };
+    "/notifications/{notificationId}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve an owned notification target
+         * @description UC-17. Returns a safe application path only when the authenticated Student or Activity Manager may open the target; stale or unauthorized targets return available false with no path.
+         */
+        get: operations["resolveNotificationTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/delivery/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry owned notification email delivery
+         * @description UC-17. Retries an existing email delivery row; it never creates a duplicate notification or delivery row.
+         */
+        post: operations["retryNotificationEmailDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List policy evidence input options
+         * @description Supply facultyId and semesterId for non_activity or activityId for additional_award. Requires live score.submit and authoritative faculty scope or authorized activity scope and an existing official result, respectively.
+         */
+        get: operations["listTrainingScoreEvidenceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List effective policy evidence records
+         * @description Uses the same scope as the options operation. Returns current records and revisions for reviewed correction or revocation.
+         */
+        get: operations["listTrainingScoreEvidenceRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a policy evidence preview
+         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview.
+         */
+        post: operations["createTrainingScoreEvidencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews/{previewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a policy evidence preview
+         * @description Returns the creator's scoped preview and its current ETag.
+         */
+        get: operations["getTrainingScoreEvidencePreview"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a policy evidence preview
+         * @description Close the selected revision without score effects.
+         */
+        delete: operations["cancelTrainingScoreEvidencePreview"];
+        options?: never;
+        head?: never;
+        /**
+         * Repair or exclude policy evidence rows
+         * @description Revalidate and recompute the affected effective rows.
+         */
+        patch: operations["repairTrainingScoreEvidencePreview"];
+        trace?: never;
+    };
+    "/manager/training-score-evidence/previews/{previewId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm reviewed policy evidence
+         * @description Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged.
+         */
+        post: operations["confirmTrainingScoreEvidencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/current-policy-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the owned policy score for the uniquely current semester */
+        get: operations["getOwnCurrentPolicyTrainingScoreSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/policy-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the owned semester policy score summary
+         * @description Returns six independently bounded categories when policy is available. Only a complete compatible calculation has an authoritative total. Classification is separate.
+         */
+        get: operations["getOwnPolicyTrainingScoreSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/policy-contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read owned policy score contributions
+         * @description Returns a page evaluated against the entire owned semester snapshot, with optional category, section or rule filtering. A ruleKey is resolved within the bound policy.
+         */
+        get: operations["listOwnPolicyTrainingScoreContributions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/filing-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get scoped filing options and confirmation context
+         * @description Student with effective filing authority. Return only owned choices and scoped options. Separate a verified empty result from unavailable term, category, faculty, window or historical scoring context. UC-26 requires a first official result and a numeric ordinary base-award subject. UC-33 requires an authorized historical subject provider.
+         */
+        get: operations["getRequestFilingOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/evidence-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage a private evidence file
+         * @description Student with effective filing authority. Validate one private PDF, JPEG or PNG of 1 to 10,485,760 bytes. Bind the opaque handle to the caller and the intended draft, revision or reply. Return safe metadata without a public URL. Expired or unavailable authorized staging returns 410.
+         */
+        post: operations["stageRequestEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List owned requests
+         * @description Student owner with effective read authority. List owned legacy and managed requests with explicit availability and a stable newest-first order.
+         */
+        get: operations["listMyRequests"];
+        put?: never;
+        /**
+         * Confirm a new student request
+         * @description Student with effective filing authority. Recheck the context token and consume the private stages only on commit. Return 201 and Location. Known-empty routing commits Pending Assignment. Unavailable routing returns 503 before any write. An otherwise eligible UC-26 filing may follow a published ineligible result. Approval still requires official eligibility and valid Participation.
+         */
+        post: operations["createRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an owned request and authorized history
+         * @description Student owner with effective read authority. Include authorized status, version, history, prompts and evidence metadata. Legacy detail is a read-only projection and may carry indeterminate managed fields.
+         */
+        get: operations["getMyRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an ordinary revision
+         * @description Student owner with effective edit authority. Keep the immutable subject and owner. Save an append-only revision using the current request version and applicable appeal window and context.
+         */
+        post: operations["reviseRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to an outstanding prompt on the same request
+         * @description Student owner with effective reply authority. Reply to the outstanding prompt on the same request, including while unassigned or after the filing period closes. Check the current version and preserve prior revisions.
+         */
+        post: operations["replyToRequestPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm owner withdrawal
+         * @description Student owner with effective withdrawal authority. Closing the filing window leaves withdrawal available for unresolved requests. Require explicit confirmation and the current version.
+         */
+        post: operations["withdrawRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}/evidence/{evidenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read authorized request evidence
+         * @description Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+         */
+        get: operations["getRequestEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List currently assigned and eligible review cases
+         * @description Manager with effective review permission and live eligible assignment to each returned case. Include the scoped student reference and current strong request ETag.
+         */
+        get: operations["listAssignedRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open assigned request detail and begin review when applicable
+         * @description Manager with effective review permission and a live eligible assignment. Obtain If-Match from the queue or review-context?view=open. Authorized exact retries yield a live detail, refresh-required summary, or closed summary. A lost assignment or permission yields a scoped error.
+         */
+        post: operations["openAssignedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/review-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a read-only opening precondition or authorized review context
+         * @description Manager with effective review permission and a live eligible assignment. View open returns only the authorized version and ETag. View review requires an open case and returns scoped context. An essential inaccessible comparator produces only a generic blocker. Withhold a decision token when its prerequisites cannot be verified.
+         */
+        get: operations["getAssignedRequestReviewContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeals/{requestId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request information, approve or reject the current assigned request
+         * @description Manager with effective review permission and a live eligible assignment. Approval and Already reflected require the current decision token and verified source context. UC-25 requires approved Recognition lineage and historical policy mapping. UC-26 requires official eligibility, valid Participation and a compatible base-claim and Appeal effect. UC-33 requires historical faculty authority and a caller-owned UC-22 writer. Use 409 for known conflicts or unmet prerequisites, 412 for stale sources or revisions, and 503 for unavailable authority or sources. Unsupported scoring effects leave the request unchanged.
+         */
+        post: operations["actOnAssignedRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeal-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get authorized faculty and semester options
+         * @description Student Affairs Office Manager with effective window-configuring authority for each returned faculty. Return an empty set only when scope is known. Unavailable authority or term data returns 503.
+         */
+        get: operations["getAppealWindowOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manager/appeal-windows/{facultyId}/{semesterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the scoped faculty and semester window
+         * @description Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Version 0 represents a verified unconfigured window.
+         */
+        get: operations["getFacultyAppealWindow"];
+        /**
+         * Create or update the scoped window
+         * @description Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
+         */
+        put: operations["saveFacultyAppealWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        F7PolicyEvidenceScope: {
+            /** @enum {string} */
+            kind: "non_activity";
+            facultyId: string;
+            semesterId: string;
+        } | {
+            /** @enum {string} */
+            kind: "additional_award";
+            activityId: string;
+        };
+        /** @description The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule. */
+        F7PolicyEvidenceValue: {
+            /** @enum {string} */
+            kind: "rule";
+            /** @description Published rule key from the bound policy. */
+            ruleKey: string;
+            points?: number;
+        } | {
+            /** @enum {string} */
+            kind: "points";
+            points: number;
+        } | {
+            /** @enum {string} */
+            kind: "status";
+            /** @enum {string} */
+            status: "completed" | "mandatory_not_completed" | "unknown";
+        } | {
+            /** @enum {string} */
+            kind: "unknown";
+        };
+        /** @description Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it. */
+        F7PolicyEvidenceInput: {
+            studentNumber: string;
+            /** @description Policy-defined logical group key returned by the options operation. */
+            groupKey: string;
+            occurrenceRef?: string;
+            /** @enum {string} */
+            action: "record" | "correct" | "revoke";
+            recordId?: string;
+            expectedRevision?: number;
+            value?: components["schemas"]["F7PolicyEvidenceValue"];
+            reason?: string;
+        };
+        F7PolicyEvidenceOptions: {
+            policyKey: string;
+            interpretationRevision: string;
+            semesterId: string;
+            groups: {
+                /** @description Policy-defined logical group key returned by the options operation. */
+                groupKey: string;
+                sectionKey: string;
+                category: number;
+                /** @enum {string} */
+                identity: "occurrence" | "semester_assessment" | "activity_group";
+                /** @enum {string} */
+                awardEffect: "contribution" | "replacement" | "supplementary" | "context";
+                requiresOccurrenceRef: boolean;
+                allowedStatuses: ("completed" | "mandatory_not_completed" | "unknown")[];
+                allowedPoints: number[];
+                rules: {
+                    /** @description Published rule key from the bound policy. */
+                    ruleKey: string;
+                    label: string;
+                    fixedPoints: number | null;
+                    minimumPoints: number | null;
+                    maximumPoints: number | null;
+                }[];
+            }[];
+        };
+        F7PolicyEvidenceRecord: {
+            recordId: string;
+            revision: number;
+            studentNumber: string;
+            /** @description Policy-defined logical group key returned by the options operation. */
+            groupKey: string;
+            occurrenceRef: string | null;
+            /** @enum {string} */
+            state: "confirmed" | "unknown" | "revoked";
+            value?: components["schemas"]["F7PolicyEvidenceValue"];
+            /** @description Exact signed decimal amount encoded as a string. */
+            rawPoints: string | null;
+        };
+        F7PolicyEvidenceIssue: {
+            code: string;
+            message: string;
+        };
+        F7PolicyEvidencePreview: {
+            previewId: string;
+            scope: components["schemas"]["F7PolicyEvidenceScope"];
+            policyKey: string;
+            interpretationRevision: string;
+            revision: number;
+            /** @enum {string} */
+            status: "open" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            items: {
+                rowId: string;
+                inputRows: number[];
+                input?: components["schemas"]["F7PolicyEvidenceInput"];
+                /** @enum {string} */
+                disposition: "ready" | "unchanged" | "duplicate" | "conflict" | "invalid" | "excluded";
+                before?: components["schemas"]["F7PolicyEvidenceRecord"];
+                proposedValue?: components["schemas"]["F7PolicyEvidenceValue"];
+                /** @description Exact signed decimal amount encoded as a string. */
+                proposedPoints: string | null;
+                /** @description Exact signed decimal amount encoded as a string. */
+                deltaPoints: string | null;
+                issues: components["schemas"]["F7PolicyEvidenceIssue"][];
+            }[];
+        };
+        /** @description Supply at least one edit or exclusion. Exclusions and edits are applied to the reviewed revision and issue a fresh ETag. */
+        F7PolicyEvidenceRepair: {
+            edits?: {
+                rowId: string;
+                replacement: components["schemas"]["F7PolicyEvidenceInput"];
+            }[];
+            excludedRowIds?: string[];
+        };
+        F7PolicyEvidenceConfirm: {
+            confirmedRowIds: string[];
+            acknowledgeCorrectionsAndRevocations?: boolean;
+        };
+        F7PolicyEvidenceReceipt: {
+            previewId: string;
+            items: {
+                rowId: string;
+                /** @enum {string} */
+                disposition: "recorded" | "corrected" | "revoked" | "unchanged";
+                record: components["schemas"]["F7PolicyEvidenceRecord"];
+            }[];
+        };
+        F7PolicyScoreSummary: {
+            semesterId: string;
+            policyKey: string | null;
+            interpretationRevision: string | null;
+            /** @enum {string} */
+            status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
+            total: number | null;
+            semesterCapExcess: number | null;
+            /** @enum {string} */
+            classificationStatus: "classified" | "incomplete" | "unavailable" | "requires_review" | "not_assessed";
+            /** @enum {string|null} */
+            classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
+            categories: {
+                category: number;
+                maximum: number;
+                /** @description Exact signed decimal amount encoded as a string. */
+                rawPoints: string | null;
+                /** @description Exact signed decimal amount encoded as a string. */
+                effectivePoints: string | null;
+                reasonCodes: string[];
+                sections: {
+                    sectionKey: string;
+                    /** @description Exact signed decimal amount encoded as a string. */
+                    rawPoints: string | null;
+                    /** @description Exact signed decimal amount encoded as a string. */
+                    effectivePoints: string | null;
+                    reasonCodes: string[];
+                    rules: {
+                        /** @description Published rule key from the bound policy. */
+                        ruleKey: string;
+                        /** @description Exact signed decimal amount encoded as a string. */
+                        rawPoints: string | null;
+                        /** @description Exact signed decimal amount encoded as a string. */
+                        effectivePoints: string | null;
+                        reasonCodes: string[];
+                    }[];
+                }[];
+            }[];
+            reasonCodes: string[];
+        };
+        F7PolicyScoreContribution: {
+            contributionId: string;
+            category: number;
+            sectionKey: string;
+            ruleKey: string | null;
+            groupKey: string | null;
+            /** @enum {string} */
+            state: "included" | "excluded" | "confirmed_zero" | "unknown" | "revoked" | "requires_review";
+            /** @enum {string} */
+            source: "base_award" | "additional_award" | "non_activity" | "approved_appeal" | "approved_recognition";
+            sourceLabel: string;
+            /** @description Exact signed decimal amount encoded as a string. */
+            rawPoints: string | null;
+            /** @description Exact signed decimal amount encoded as a string. */
+            effectivePoints: string | null;
+            /** @description Exact signed decimal amount encoded as a string. */
+            adjustmentPoints: string | null;
+            reasonCodes: string[];
+        };
+        Function7FacultyRef: {
+            facultyId: string;
+            name: string;
+        };
+        Function7SemesterRef: {
+            semesterId: string;
+            academicYear: string;
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+        };
+        Function7ActivityRef: {
+            activityId: string;
+            title: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            scoringSemesterId: string | null;
+        };
+        VerifyRequest: {
+            reason?: string;
+        };
+        VerifyReceipt: {
+            activityId: string;
+            verificationId: string;
+            /** Format: date-time */
+            deadlineAt: string;
+            /** Format: date-time */
+            verifiedAt: string;
+            late: boolean;
+            processedCount: number;
+            awardedCount: number;
+            requalifiedCount: number;
+            alreadyCreditedCount: number;
+            results: {
+                items: {
+                    registrationId: string;
+                    participationId: string;
+                    /** @enum {string} */
+                    creditOutcome: "awarded" | "already_credited" | "requalified";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+            auditRef?: string;
+        };
+        PolicyChoice: {
+            criterionId: string;
+            code: string;
+            label: string;
+            policyVersionId: string;
+            pointsPerOccurrence: string;
+            minimumOccurrenceCount?: number;
+            maximumOccurrenceCount?: number;
+        };
+        CountProposal: {
+            facultyId: string;
+            semesterId: string;
+            rows: {
+                studentNumber: string;
+                criterionId: string;
+                occurrenceCount: number;
+            }[];
+        };
+        CountPreviewRow: {
+            rowId: string;
+            rowNumbers: number[];
+            /** @enum {string} */
+            disposition: "ready" | "unchanged" | "invalid" | "duplicate_group" | "conflict" | "excluded";
+            issues: {
+                /** @enum {string} */
+                severity: "error" | "warning";
+                code: string;
+                field?: string;
+                message: string;
+            }[];
+            studentNumber: string | null;
+            criterionId: string | null;
+            currentCount: number | null;
+            submittedCount: number | null;
+            pointsPerOccurrence: string | null;
+            signedScoreChange: string | null;
+            /** @enum {string|null} */
+            direction: "increase" | "unchanged" | "reduction" | null;
+            requiresReductionConfirmation: boolean;
+            duplicateRowNumbers: number[];
+        };
+        CountPreview: {
+            previewId: string;
+            revision: string;
+            /** @enum {string} */
+            state: "review" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            facultyId: string;
+            semesterId: string;
+            rows: {
+                items: components["schemas"]["CountPreviewRow"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+            counts: {
+                input: number;
+                effective: number;
+                ready: number;
+                unchanged: number;
+                invalid: number;
+                duplicate: number;
+                conflicting: number;
+            };
+        };
+        CountRepair: {
+            edits?: {
+                rowId: string;
+                studentNumber: string;
+                criterionId: string;
+                occurrenceCount: number;
+            }[];
+            excludeRowIds?: string[];
+        };
+        ConfirmCountPreview: {
+            rowIds: string[];
+            reductionConfirmations: string[];
+            reason: string;
+        };
+        CountReceipt: {
+            previewId: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            resultRows: {
+                rowId: string;
+                /** @enum {string} */
+                outcome: "applied" | "unchanged";
+                beforeCount: number;
+                afterCount: number;
+                signedScoreChange: string;
+            }[];
+            auditRef?: string;
+        };
+        ParticipationHistoryItem: {
+            registrationId: string;
+            activity: components["schemas"]["Function7ActivityRef"];
+            semesterIds: string[];
+            /** @enum {string|null} */
+            outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
+            corrected: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            integrityIssue: string | null;
+            dependencyCode?: string;
+        };
+        ParticipationHistoryDetail: {
+            registrationId: string;
+            activity: components["schemas"]["Function7ActivityRef"];
+            semesterIds: string[];
+            /** @enum {string|null} */
+            outcome: "pending_verification" | "overdue" | "verified" | "not_eligible" | null;
+            corrected: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            integrityIssue: string | null;
+            dependencyCode?: string;
+            attendance: {
+                countedSessions: number | null;
+                minimumAttendedSessions: number | null;
+            };
+            dependencyExplanation?: string;
+        };
+        CriterionSummary: {
+            criterionId: string;
+            code: string;
+            label: string;
+            cap: string | null;
+            subtotal: string | null;
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+        };
+        SemesterScoreView: {
+            semester: components["schemas"]["Function7SemesterRef"];
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+            total: string | null;
+            blockers: string[];
+            integrityIssues: {
+                code: string;
+                issueRef: string;
+            }[];
+            criteria: {
+                items: components["schemas"]["CriterionSummary"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ScoreContribution: {
+            contributionId: string;
+            /** @enum {string} */
+            sourceType: "activity_participation" | "recognition" | "non_activity";
+            sourceRef: string;
+            /** Format: date-time */
+            occurredAt: string;
+            amount: string;
+            policyVersionId: string;
+            appliedAdjustments: {
+                adjustmentId: string;
+                /** Format: date-time */
+                appliedAt: string;
+                signedChange: string;
+            }[];
+            occurrenceChange?: {
+                beforeCount: number;
+                afterCount: number;
+            };
+        };
+        ContributionView: {
+            semesterId: string;
+            criterionId: string;
+            /** @enum {string} */
+            state: "authoritative" | "no_records" | "configuration_unavailable" | "integrity_exception";
+            blockers: string[];
+            integrityIssues: {
+                code: string;
+                issueRef: string;
+            }[];
+            contributions: {
+                items: components["schemas"]["ScoreContribution"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        AttendanceRoster: {
+            activityId: string;
+            sessionId: string;
+            activityState: string;
+            /** @enum {string} */
+            evidenceStatus: "supported" | "unavailable";
+            blockers: string[];
+            roster: {
+                items: {
+                    registrationId: string;
+                    studentNumber: string;
+                    studentName: string;
+                    /** @enum {string} */
+                    registrationState: "confirmed";
+                    /** @enum {string} */
+                    attendanceState: "attended" | "absent" | "no_information";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        AttendanceProposal: {
+            /** @enum {string} */
+            intent: "record" | "correct";
+            rows: {
+                registrationId: string;
+                /** @enum {string} */
+                attendanceState: "attended" | "absent";
+            }[];
+        };
+        AttendanceRepair: {
+            edits?: {
+                rowId: string;
+                registrationId?: string;
+                studentNumber?: string;
+                /** @enum {string} */
+                attendanceState: "attended" | "absent";
+            }[];
+            excludeRowIds?: string[];
+        };
+        AttendancePreview: {
+            previewId: string;
+            revision: string;
+            /** @enum {string} */
+            state: "review" | "confirmed" | "cancelled" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            intent: "record" | "correct";
+            counts: {
+                input: number;
+                effective: number;
+                ready: number;
+                unchanged: number;
+                invalid: number;
+                duplicate: number;
+                conflicting: number;
+            };
+            rows: {
+                items: {
+                    rowId: string;
+                    rowNumbers: number[];
+                    /** @enum {string} */
+                    disposition: "ready" | "unchanged" | "invalid" | "duplicate_group" | "conflict" | "excluded";
+                    issues: {
+                        /** @enum {string} */
+                        severity: "error" | "warning";
+                        code: string;
+                        message: string;
+                        field?: string;
+                    }[];
+                    registrationId?: string;
+                    /** @enum {string} */
+                    currentState?: "attended" | "absent" | "no_information";
+                    /** @enum {string} */
+                    proposedState?: "attended" | "absent";
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ConfirmAttendancePreview: {
+            rowIds: string[];
+            reason?: string;
+        };
+        AttendanceReceipt: {
+            previewId: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            resultRows: {
+                rowId: string;
+                /** @enum {string} */
+                outcome: "applied" | "unchanged";
+                /** @enum {string} */
+                resultingAttendanceState: "attended" | "absent";
+            }[];
+            auditRef?: string;
+        };
+        ParticipationReview: {
+            activityId: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            /** Format: date-time */
+            serverTime: string;
+            revision: string;
+            /** @enum {string|null} */
+            status: "pending_verification" | "overdue" | "verified" | null;
+            blockers: string[];
+            counts: {
+                confirmed: number;
+                eligible: number;
+                outstanding: number;
+                verified: number;
+                unavailable: number;
+            };
+            candidates: {
+                items: {
+                    registrationId: string;
+                    studentNumber: string;
+                    studentName: string;
+                    eligibleAttendedCount: number;
+                    minimumAttendedCount: number;
+                    /** @enum {string|null} */
+                    currentOutcome: "pending_verification" | "overdue" | null;
+                    /** @enum {string|null} */
+                    existingCredit: "none" | "valid" | "integrity_exception" | null;
+                }[];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
         /** @enum {string} */
         UserRole: "student" | "manager" | "administrator";
         /** @enum {string} */
@@ -811,7 +3455,7 @@ export interface components {
             /** @example Operation completed successfully */
             message: string;
         };
-        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED. */
+        /** @description Error envelope. `code` values used by this contract: UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VALIDATION_FAILED, CURRENT_PASSWORD_INCORRECT, INTERNAL_ERROR, UNSUPPORTED_FILE, DUPLICATE_VALUE, INVALID_STATE, ROLE_POLICY_VIOLATION, POLICY_VERSION_IMMUTABLE, IMPORT_EXPIRED, PRECONDITION_FAILED, SELF_PROTECTION, LAST_ADMINISTRATOR, CATEGORY_IN_USE, PERMISSION_NOT_ALLOWED_FOR_ROLE, ADMINISTRATORS_MANAGE_REQUIRED, LAST_PERMISSION_HOLDER, ACCOUNT_DISABLED, PASSWORD_CHANGE_REQUIRED, NOT_PUBLISHABLE, INVALID_TRANSITION, CAPACITY_CONFIRMATION_REQUIRED, ACTIVITY_CLOSED, ACTIVITY_UNAVAILABLE, ALREADY_CONFIRMED, EXPORT_FAILED, SERVICE_UNAVAILABLE. */
         ErrorResponse: {
             /** @example false */
             success: boolean;
@@ -831,7 +3475,7 @@ export interface components {
         UpdateProfileRequest: {
             /**
              * @description Approved domestic or international phone format; null clears the saved number.
-             * @example 0901234567
+             * @example 901234567
              */
             phoneNumber?: string | null;
         };
@@ -853,12 +3497,15 @@ export interface components {
             email: string;
             /** @example Nguyen Van A */
             readonly fullName: string;
-            /** @example 0901234567 */
+            /** @example 901234567 */
             phoneNumber: string | null;
             /** Format: uri-reference */
             avatarUrl?: string | null;
             readonly academicInfo: components["schemas"]["AcademicInfo"] | null;
+            /** @description Null only for an account without a valid role (UC-01 A6). */
             role?: components["schemas"]["UserRole"];
+            /** @description True until the account sets its own password (accounts created or imported by an administrator). */
+            mustChangePassword?: boolean;
             interests?: components["schemas"]["ActivityCategorySummary"][];
             status?: components["schemas"]["AccountStatus"];
         };
@@ -914,7 +3561,7 @@ export interface components {
             /** @example 1 */
             readonly version?: number;
         };
-        /** @description Create one user account with one role. Password activation/invitation is a separate flow. */
+        /** @description Create one user account with one role and a temporary password. */
         CreateUserRequest: {
             /** Format: email */
             email: string;
@@ -925,6 +3572,10 @@ export interface components {
             /** @description Required when role is student; staff-provisioned and validated. */
             facultyId?: string | null;
             phoneNumber?: string | null;
+            /** @description Temporary password chosen or generated by the administrator. Only its hash is stored. The account must change it at first sign-in (`mustChangePassword`). */
+            initialPassword: string;
+            /** @description The reviewed permission set of the new account, within the allowed set of its role (1.8.0). Absent means the role default. A set other than the default also needs `roles.manage`. */
+            permissionIds?: string[];
         };
         /** @description Staff-controlled fields. At least one of fullName or phoneNumber must be present in addition to reason. */
         AdminUpdateUserRequest: {
@@ -945,7 +3596,7 @@ export interface components {
             studentNumber?: string | null;
             faculty?: components["schemas"]["FacultySummary"] | null;
             role?: components["schemas"]["UserRole"];
-            /** @description Effective permission codes, shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
+            /** @description The permission codes of this account (1.8.0), shown before an administrator changes the role (NFR-USA-13). Included in single-user responses; may be omitted in list items. */
             readonly permissions?: string[];
             /** Format: date-time */
             readonly createdAt?: string;
@@ -994,12 +3645,51 @@ export interface components {
             code?: string;
             description?: string;
         };
+        AccountPermissionsResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                userId: string;
+                role: components["schemas"]["UserRole"];
+                /** @description The account set. */
+                permissions: components["schemas"]["Permission"][];
+                /** @description Every permission the role can hold. */
+                allowed: components["schemas"]["Permission"][];
+                roleDefault: components["schemas"]["Permission"][];
+                /** @description Account version, also sent as ETag. */
+                version: number;
+                /**
+                 * @description Why the caller may not change this account; null when they may.
+                 * @enum {string|null}
+                 */
+                readOnlyReason?: "self" | "administrators_manage_required" | "roles_manage_required" | null;
+            };
+        };
+        DefaultApplicationPreviewResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                role: components["schemas"]["Role"];
+                /** @description Role version, also sent as ETag. */
+                version: number;
+                accounts: {
+                    userId: string;
+                    fullName: string;
+                    email: string;
+                    status: components["schemas"]["AccountStatus"];
+                    added: string[];
+                    removed: string[];
+                }[];
+            };
+        };
         RolePermissionsResponse: {
             /** @example true */
             success: boolean;
             data: {
                 role?: components["schemas"]["Role"];
                 permissions?: components["schemas"]["Permission"][];
+                /** @description The fixed allowed set of the role (1.8.0). */
+                readonly allowed?: components["schemas"]["Permission"][];
                 readonly version?: number;
             };
         };
@@ -1012,6 +3702,8 @@ export interface components {
             description?: string;
             /** @example true */
             isActive?: boolean;
+            /** @description Number of activities that use this category (shown before a change; a used category cannot be deactivated). */
+            readonly activityCount?: number;
             readonly version?: number;
         };
         CreateActivityCategoryRequest: {
@@ -1036,6 +3728,8 @@ export interface components {
             description?: string;
             isActive?: boolean;
             policyVersions?: components["schemas"]["ScoringPolicyVersion"][];
+            /** @description Number of training-score awards recorded under this criterion (shown before a change). */
+            readonly awardCount?: number;
             readonly version?: number;
         };
         CreateScoreCriterionRequest: {
@@ -1082,6 +3776,75 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        RegistrationReportResponse: {
+            /** @example true */
+            success: boolean;
+            /** @description Confirmed, waitlisted and cancelled registrations are separate counts and are never summed into one total. Weeks start on Monday and only weeks inside the selected scope appear. */
+            data: {
+                totals?: {
+                    confirmed?: number;
+                    waitlisted?: number;
+                    cancelled?: number;
+                };
+                weekly?: {
+                    /** Format: date */
+                    weekStart?: string;
+                    confirmed?: number;
+                    waitlisted?: number;
+                    cancelled?: number;
+                }[];
+            };
+        };
+        ActivityReportResponse: {
+            /** @example true */
+            success: boolean;
+            /** @description Activity organization statistics. Each by* row is the breakdown opened from a chart or table row. */
+            data: {
+                totals?: {
+                    activities?: number;
+                    published?: number;
+                    completed?: number;
+                    cancelled?: number;
+                    registrationsConfirmed?: number;
+                    verifiedParticipations?: number;
+                };
+                byStatus?: {
+                    status?: string;
+                    count?: number;
+                }[];
+                byCategory?: {
+                    categoryId?: string;
+                    name?: string;
+                    count?: number;
+                }[];
+                byOrganization?: {
+                    organizationId?: string;
+                    name?: string;
+                    count?: number;
+                }[];
+            };
+        };
+        TemporaryPasswordResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                /** @description Shown once; only its hash is stored. The account must change it at first sign-in. */
+                temporaryPassword?: string;
+            };
+        };
+        ReasonRequest: {
+            /** @description Audit reason. */
+            reason: string;
+        };
+        TrainingScoreReportCoverage: {
+            scored: number;
+            /** @description Students with an authoritative total of zero within the scored cohort. */
+            confirmedZero: number;
+            incomplete: number;
+            unavailable: number;
+            noRecords: number;
+            notAssessed: number;
+        };
         TrainingScoreReportResponse: {
             /** @example true */
             success: boolean;
@@ -1089,10 +3852,15 @@ export interface components {
                 /** @example sem-2026-1 */
                 semesterId?: string;
                 /** @example 4700 */
-                totalStudents?: number;
-                /** @example 75.5 */
-                averageScore?: number;
-                distribution?: {
+                totalStudents: number;
+                /**
+                 * @description Average over scored results. Null when there are no scored results.
+                 * @example 75.5
+                 */
+                averageScore: number | null;
+                coverage: components["schemas"]["TrainingScoreReportCoverage"];
+                /** @description Five fixed bands for scores from the shared evaluator. Date or organization filters use effective contributions within scope. */
+                distribution: {
                     /** @example 0-50 */
                     range?: string;
                     /** @example 300 */
@@ -1148,14 +3916,23 @@ export interface components {
             id?: string;
             name?: string;
             /** @enum {string} */
-            type?: "club" | "faculty_unit" | "department" | "student_affairs_office";
+            type?: "club" | "faculty" | "department" | "student_affairs_office" | "faculty_unit";
             isActive?: boolean;
+            /** @description The organization above this one in the organization tree (club to faculty, faculty to the Student Affairs Office); null at the top. Read only, no operation changes it (spec 007 D-065, D-083). */
+            readonly parentOrganizationId?: string | null;
         };
         OrganizationMembership: {
             membershipId?: string;
             organization?: components["schemas"]["Organization"];
             userId?: string;
+            /** @description The member's full name (spec 007, shown on the Organization managers screen). */
+            readonly userFullName?: string;
             responsibility?: string;
+            /**
+             * @description What the membership lets a manager manage (spec 007 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
+             * @enum {string|null}
+             */
+            scopeLevel?: "club" | "faculty" | "office" | null;
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */
@@ -1248,6 +4025,27 @@ export interface components {
             /** Format: date-time */
             endsAt?: string;
         };
+        AdminSemester: {
+            /**
+             * @description The value to send as semesterId to other operations.
+             * @example 20261
+             */
+            semesterId: string;
+            /** @example 12026 */
+            code: string;
+            /** @example Semester 1, 2026-2027 */
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            isCurrent: boolean;
+        };
+        AdminSemesterListResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["AdminSemester"][];
+        };
         OrganizationListResponse: {
             /** @example true */
             success: boolean;
@@ -1322,7 +4120,19 @@ export interface components {
                 created?: number;
                 updated?: number;
                 skipped?: number;
+                /** @description Temporary passwords of the accounts created by this confirm. Present only in the response of the confirm call that created them and never returned again; only hashes are stored. */
+                credentials?: {
+                    rowNumber?: number;
+                    userId?: string;
+                    email?: string;
+                    temporaryPassword?: string;
+                }[];
             } | null;
+            /** @description Effect of confirming the valid rows, shown for review (UC-30 step 5). */
+            impact?: {
+                affectedSemesters?: string[];
+                affectedRecords?: number;
+            };
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -1343,8 +4153,1859 @@ export interface components {
             success: boolean;
             data: components["schemas"]["UniversityService"];
         };
+        /** @description One scheduled session. `sessionId` is assigned by the server. */
+        ActivitySession: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            accessMode: "online" | "offline" | "hybrid";
+            location?: string | null;
+            accessLink?: string | null;
+            capacity?: number | null;
+        };
+        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. */
+        ActivitySessionInput: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            accessMode: "online" | "offline" | "hybrid";
+            location?: string | null;
+            accessLink?: string | null;
+            capacity?: number | null;
+        };
+        /** @description Empty arrays mean every enrollment year and every faculty. `enrollmentYears` holds enrollment years such as 2024, not years of study. */
+        ActivityEligibility: {
+            enrollmentYears: number[];
+            facultyIds: string[];
+        };
+        ActivityAttachment: {
+            attachmentId: string;
+            /** @description The original name, for display only (at most 255 characters). */
+            fileName: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+            sizeBytes: number;
+            isInline: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            uploadedByName?: string | null;
+        };
+        ActivityAttachmentResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ActivityAttachment"];
+        };
+        ActivityAttachmentListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                files: components["schemas"]["ActivityAttachment"][];
+                inlineImages: components["schemas"]["ActivityAttachment"][];
+            };
+        };
+        /** @description A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep. */
+        RichDocument: {
+            /** @enum {string} */
+            type: "doc";
+            content: components["schemas"]["RichNode"][];
+        };
+        RichNode: {
+            /** @enum {string} */
+            type: "paragraph" | "heading" | "bulletList" | "orderedList" | "listItem" | "text" | "hardBreak" | "image" | "horizontalRule";
+            attrs?: {
+                /** @enum {integer} */
+                level?: 1 | 2 | 3;
+                attachmentId?: string;
+                alt?: string;
+                /** @description First number of an `orderedList` (omitted when it is 1). */
+                start?: number;
+                /**
+                 * @description Alignment of a `paragraph` or `heading` that is not inside a list (D-096), or of an `image` (D-097; `justify` is refused there). The default is left for text and center for images, and the client omits the default.
+                 * @enum {string}
+                 */
+                textAlign?: "left" | "center" | "right" | "justify";
+            };
+            content?: components["schemas"]["RichNode"][];
+            text?: string;
+            marks?: {
+                /** @enum {string} */
+                type: "bold" | "italic" | "link" | "underline" | "strike" | "textColor";
+                attrs?: {
+                    /** @description Absolute https URL. */
+                    href?: string;
+                    /**
+                     * @description Palette key of a text colour (D-091).
+                     * @enum {string}
+                     */
+                    color?: "gray" | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple";
+                };
+            }[];
+        };
+        ManagerActivitySummary: {
+            activityId: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationId: string;
+            organizationName: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            registrationOpensAt: string | null;
+            /** Format: date-time */
+            registrationClosesAt: string | null;
+            capacity: number | null;
+            confirmedCount: number;
+            canManage: boolean;
+            version: number;
+        };
+        /** @description Full activity. `cancellationDeadline` is calculated by the server (BR-REG-19) and read-only; `capacity` null means unlimited. A Draft (or an activity cancelled before it was published) may still lack the category, semesters and registration period, so those are null until they are filled in; every other status has them. */
+        ManagerActivity: {
+            activityId: string;
+            title: string;
+            description?: string | null;
+            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            /** @description The downloadable files (not the inline images). */
+            files?: components["schemas"]["ActivityAttachment"][];
+            /** @description The images used inside the description or announcements. */
+            inlineImages?: components["schemas"]["ActivityAttachment"][];
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationId: string;
+            categoryId: string | null;
+            /** @enum {string} */
+            topic: "a" | "b" | "neither";
+            semesterId: string | null;
+            secondSemesterId?: string | null;
+            scoringSemesterId: string | null;
+            eligibility: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt: string | null;
+            /** Format: date-time */
+            registrationClosesAt: string | null;
+            /** Format: date-time */
+            cancellationDeadline: string | null;
+            waitlistEnabled: boolean;
+            capacity: number | null;
+            minAttendedSessions?: number | null;
+            sessions: components["schemas"]["ActivitySession"][];
+            confirmedCount: number;
+            canManage: boolean;
+            allowedTransitions: string[];
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            notifications?: components["schemas"]["NotificationOutcome"] | null;
+        };
+        /** @description Create a draft. Only `title` and `organizationId` are required to save a draft; everything else is checked when the draft is published. There is no field for the cancellation deadline. */
+        ManagerActivityInput: {
+            title: string;
+            description?: string | null;
+            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            organizationId: string;
+            categoryId?: string;
+            /** @enum {string} */
+            topic?: "a" | "b" | "neither";
+            semesterId?: string;
+            secondSemesterId?: string | null;
+            scoringSemesterId?: string;
+            eligibility?: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt?: string;
+            /** Format: date-time */
+            registrationClosesAt?: string;
+            waitlistEnabled?: boolean;
+            capacity?: number | null;
+            minAttendedSessions?: number | null;
+            sessions?: components["schemas"]["ActivitySessionInput"][];
+        };
+        /** @description Partial update. `organizationId` cannot be changed. Send `confirmCapacityReduction: true` to confirm a capacity below the confirmed count. */
+        ManagerActivityPatch: {
+            title?: string;
+            description?: string | null;
+            /** @description The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            categoryId?: string;
+            /** @enum {string} */
+            topic?: "a" | "b" | "neither";
+            semesterId?: string;
+            secondSemesterId?: string | null;
+            scoringSemesterId?: string;
+            eligibility?: components["schemas"]["ActivityEligibility"];
+            /** Format: date-time */
+            registrationOpensAt?: string;
+            /** Format: date-time */
+            registrationClosesAt?: string;
+            waitlistEnabled?: boolean;
+            capacity?: number | null;
+            minAttendedSessions?: number | null;
+            sessions?: components["schemas"]["ActivitySessionInput"][];
+            confirmCapacityReduction?: boolean;
+        };
+        ActivityTransitionRequest: {
+            /** @enum {string} */
+            to: "ongoing" | "completed" | "cancelled";
+        };
+        /** @description Result of the notice step, which runs after the change is committed. */
+        NotificationOutcome: {
+            /** @enum {string} */
+            status: "queued" | "failed";
+            recipientCount: number;
+            failedReason?: string | null;
+        };
+        ManagerActivityResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerActivity"];
+        };
+        ManagerActivityListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerActivitySummary"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ActivityAnnouncement: {
+            announcementId: string;
+            activityId: string;
+            title: string;
+            /** @description The message as plain text, written by the server from `bodyDoc`. */
+            message: string;
+            /** @description The message as a rich document; an older plain-text message is returned as paragraphs. */
+            bodyDoc?: components["schemas"]["RichDocument"] | null;
+            /** Format: date-time */
+            publishedAt: string;
+            authorName?: string | null;
+        };
+        /** @description The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused. */
+        ActivityAnnouncementInput: {
+            title: string;
+            message?: string;
+            bodyDoc?: components["schemas"]["RichDocument"];
+        };
+        ActivityHistoryEntry: {
+            entryId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /**
+             * @description The audit action, for example `activity.update` or `announcement.publish`.
+             * @example activity.update
+             */
+            action: string;
+            reason: string;
+            actorName: string | null;
+            /** @description The organization the actor acted for, as recorded with the change. */
+            actorOrganizationName: string | null;
+            owningOrganizationName: string | null;
+            /**
+             * @description Set only for a change made from a parent scope.
+             * @enum {string|null}
+             */
+            actorScope: "faculty" | "office" | null;
+            changes: components["schemas"]["ActivityHistoryChange"][];
+        };
+        ActivityHistoryChange: {
+            /** @example title */
+            field: string;
+            /** @description The value before the change, any JSON value; null when there was none. */
+            before: unknown;
+            /** @description The value after the change, any JSON value; null when there is none. */
+            after: unknown;
+        };
+        ActivityHistoryListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ActivityHistoryEntry"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ActivityAnnouncementListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ActivityAnnouncement"][];
+                pagination: components["schemas"]["Pagination"];
+            };
+        };
+        ActivityAnnouncementCreatedResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                announcement: components["schemas"]["ActivityAnnouncement"];
+                notifications: components["schemas"]["NotificationOutcome"];
+            };
+        };
+        NotificationDelivery: {
+            deliveryId: string;
+            notificationId: string;
+            /** @enum {string} */
+            channel: "email";
+            /** @enum {string} */
+            status: "pending" | "retrying" | "sent" | "exhausted";
+            attemptCount: number;
+            lastError?: string | null;
+            /** Format: date-time */
+            sentAt?: string | null;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+        };
+        Notification: {
+            notificationId: string;
+            recipientUserId: string;
+            activityId?: string | null;
+            announcementId?: string | null;
+            appealId?: string | null;
+            targetType?: string | null;
+            targetId?: string | null;
+            type: string;
+            message: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+            delivery?: components["schemas"]["NotificationDelivery"] | null;
+        };
+        NotificationListResponse: {
+            success: boolean;
+            data: {
+                items: components["schemas"]["Notification"][];
+                pagination: components["schemas"]["Pagination"];
+                unreadCount: number;
+            };
+        };
+        NotificationResponse: {
+            success: boolean;
+            data: components["schemas"]["Notification"];
+        };
+        /** @enum {string} */
+        NotificationPreferenceType: "registration_result" | "activity_reminder" | "activity_change" | "activity_availability" | "activity_new" | "announcement";
+        NotificationChannelPreference: {
+            inApp: boolean;
+            email: boolean;
+            push: boolean;
+        };
+        NotificationPreferences: {
+            /** @description One entry for every NotificationPreferenceType. */
+            matrix: {
+                [key: string]: components["schemas"]["NotificationChannelPreference"];
+            };
+            /** @description Mark a notification as read when the user opens it. Default true. */
+            markReadOnOpen: boolean;
+        };
+        NotificationPreferencesPatch: {
+            /** @description Keys are NotificationPreferenceType; each value holds only the channels to change. */
+            matrix?: {
+                [key: string]: {
+                    inApp?: boolean;
+                    email?: boolean;
+                    push?: boolean;
+                };
+            };
+            markReadOnOpen?: boolean;
+        };
+        NotificationPreferencesResponse: {
+            success: boolean;
+            data: components["schemas"]["NotificationPreferences"];
+        };
+        UnreadNotificationCountResponse: {
+            success: boolean;
+            data: {
+                unreadCount: number;
+            };
+        };
+        NotificationTargetResponse: {
+            success: boolean;
+            data: {
+                available: boolean;
+                href: string | null;
+            };
+        };
+        NotificationDeliveryResponse: {
+            success: boolean;
+            data: components["schemas"]["NotificationDelivery"];
+        };
+        NotificationOutcomeResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["NotificationOutcome"];
+        };
+        ManagerOrganization: {
+            organizationId: string;
+            name: string;
+            /** @enum {string} */
+            type: "club" | "faculty" | "department" | "student_affairs_office";
+            /**
+             * @description The scope level of the caller's own membership in this organization; null when the organization is in scope only through a membership above it.
+             * @enum {string|null}
+             */
+            scopeLevel: "club" | "faculty" | "office" | null;
+            /** @description The organization above this one in the organization tree; null at the top. */
+            parentOrganizationId: string | null;
+            /**
+             * @description `membership` when the caller holds a membership in this organization, `descendant` when it is in scope through a faculty or office membership.
+             * @enum {string}
+             */
+            via: "membership" | "descendant";
+        };
+        ManagerScopeSummary: {
+            /** @description The scope line shown on the activity list: "Managing: Faculty of IT (includes 3 clubs)" for a faculty manager, "Managing: Chess Club (1 club)" for a club manager, "Managing: all organizations" for an office manager. Several memberships are joined with "; ". N counts the active clubs below the faculty. */
+            label: string;
+            /** @description Active organizations in scope, by type. */
+            childCounts: {
+                club: number;
+                faculty: number;
+                department: number;
+                student_affairs_office: number;
+            };
+        };
+        ManagerOrganizationListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerOrganization"][];
+                summary: components["schemas"]["ManagerScopeSummary"];
+            };
+        };
+        ManagerFaculty: {
+            facultyId: string;
+            code: string;
+            name: string;
+        };
+        ManagerFacultyListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerFaculty"][];
+            };
+        };
+        StudentActivityDetail: (components["schemas"]["ActivityRegistrationDetail"] & {
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            files?: components["schemas"]["ActivityAttachment"][];
+        }) | components["schemas"]["ManagerStudentActivityDetail"];
+        StudentActivityDetailResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["StudentActivityDetail"];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerActivitiesReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            totals: {
+                activities: number;
+                sessions: number;
+            };
+            /** @description Counts by status (draft, published, ongoing, completed, cancelled). */
+            byStatus: {
+                [key: string]: number;
+            };
+            breakdown: {
+                activityId: string;
+                title: string;
+                status: string;
+            }[];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerRegistrationsReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            /** @description Separate counts, never summed. */
+            registrations: {
+                confirmed: number;
+                waitlisted: number;
+                cancelled: number;
+                pendingApproval: number;
+                rejected: number;
+            };
+            attendance: {
+                attended: number;
+                absent: number;
+            };
+            participation: {
+                verified: number;
+            };
+            breakdown: {
+                activityId: string;
+                title: string;
+                confirmed: number;
+                waitlisted: number;
+                cancelled: number;
+                attended?: number;
+                absent?: number;
+                verified?: number;
+            }[];
+        };
+        /** @description All counts are integers; no value is estimated. */
+        ManagerTrainingScoresReport: {
+            /** @enum {string} */
+            scope: "activity" | "department";
+            activityId?: string | null;
+            organizationId?: string | null;
+            period: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+            };
+            verifiedAwards: number;
+            coverage: components["schemas"]["TrainingScoreReportCoverage"];
+            /** @description Distribution of verified effective contributions for activities within the report scope. */
+            distribution: {
+                /** @enum {string} */
+                band: "0-49" | "50-64" | "65-79" | "80-89" | "90-100";
+                students: number;
+            }[];
+        };
+        ManagerActivitiesReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerActivitiesReport"];
+        };
+        ManagerRegistrationsReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerRegistrationsReport"];
+        };
+        ManagerTrainingScoresReportResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerTrainingScoresReport"];
+        };
+        /** @description `rowNumber` is 1-based and excludes the header row, as in the admin import. */
+        ManagerImportRow: {
+            rowNumber: number;
+            /** @enum {string} */
+            status: "valid" | "invalid";
+            errors: {
+                field: string;
+                code: string;
+                message: string;
+            }[];
+            proposedValues?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Review of an activity import. Nothing is created until confirm; rejected rows are never created. */
+        ManagerImportSession: {
+            id: string;
+            /** @enum {string} */
+            status: "validated" | "confirmed" | "cancelled" | "expired";
+            fileName: string;
+            totalRows: number;
+            validRows: number;
+            invalidRows: number;
+            rows: components["schemas"]["ManagerImportRow"][];
+            /** @description Present after confirm. */
+            result?: {
+                created?: number;
+                skipped?: number;
+            } | null;
+        };
+        ManagerImportSessionResponse: {
+            /** @example true */
+            success: boolean;
+            data: components["schemas"]["ManagerImportSession"];
+        };
+        ManagerCategory: {
+            categoryId: string;
+            name: string;
+        };
+        ManagerCategoryListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerCategory"][];
+            };
+        };
+        ManagerSemester: {
+            semesterId: string;
+            code: string;
+            name: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            isCurrent: boolean;
+        };
+        ManagerSemesterListResponse: {
+            /** @example true */
+            success: boolean;
+            data: {
+                items: components["schemas"]["ManagerSemester"][];
+            };
+        };
+        /** @description One earlier turn, oldest first. */
+        AiChatTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text: string;
+            /** @description Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
+            signature?: string;
+        };
+        AiChatRequest: {
+            /**
+             * @description The question; must not be blank after trimming.
+             * @example How do I earn training points?
+             */
+            message: string;
+            history?: components["schemas"]["AiChatTurn"][];
+        };
+        AiChatReply: {
+            /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
+            reply: string;
+            /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
+            blocked: boolean;
+            /**
+             * Format: uuid
+             * @description Id of the usage log row, for support.
+             */
+            request_id?: string;
+            /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
+            signature?: string;
+        };
+        AiChatResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example Prompt answered (OK) */
+                message: string;
+                data: components["schemas"]["AiChatReply"];
+            };
+        };
+        /** @description Backend ServiceResponse error envelope used by the AI endpoint. */
+        AiServiceError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example Too many requests, please try again in 42 seconds (TOO_MANY_REQUESTS) */
+                message: string;
+                data?: {
+                    details?: string[];
+                };
+            };
+        };
+        /**
+         * @description pending_approval and rejected exist for older data only; this API never creates them.
+         * @enum {string}
+         */
+        RegistrationStatus: "confirmed" | "waitlisted" | "cancelled" | "pending_approval" | "rejected";
+        SelectedSession: {
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string;
+        };
+        ActivityRegistrationSummary: {
+            id: string;
+            title: string;
+            category: string;
+            organization: string;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            location?: string | null;
+            sessionCount: number;
+            capacity: number;
+            confirmedCount: number;
+            availableSeats: number;
+            /** @description True only for single-session activities whose manager enabled the list (BR-REG-26). */
+            waitlistEnabled: boolean;
+            waitlistCount: number;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+            /** @enum {string} */
+            registrationState: "upcoming" | "open" | "closed" | "full";
+            myRegistration: {
+                id?: string;
+                status?: components["schemas"]["RegistrationStatus"];
+                queuePosition?: number | null;
+            } | null;
+        };
+        ActivityDiscoverySummary: components["schemas"]["ActivityRegistrationSummary"] & {
+            /** @enum {string} */
+            topic?: "A" | "B" | "neither";
+            semester?: Record<string, never>;
+            score?: Record<string, never> | null;
+            isFollowed?: boolean | null;
+        };
+        ActivityRegistrationDetail: components["schemas"]["ActivityRegistrationSummary"] & {
+            description?: string | null;
+            eligibilityNotes?: string | null;
+            /** @description Empty means every faculty. */
+            eligibleFaculties: {
+                id?: string;
+                name?: string;
+            }[];
+            eligible: boolean;
+            sessions: components["schemas"]["ActivityRegistrationSession"][];
+            minSessionsRequired: number | null;
+            /** Format: date-time */
+            cancellationDeadline: string | null;
+            waitlistAvailable: boolean;
+            /** @description Associated term and ISO start/end dates. */
+            semester?: Record<string, never>;
+            /** @enum {string} */
+            topic?: "A" | "B" | "neither";
+            eligibilityYears?: {
+                from?: number | null;
+                through?: number | null;
+            };
+            /** @description Null when no score is advertised. */
+            score?: Record<string, never> | null;
+            announcements?: Record<string, never>[];
+            isFollowed?: boolean | null;
+        };
+        RegisterRequest: {
+            /** @description Required (at least one) when the activity has more than one session. */
+            sessionIds?: string[];
+            joinWaitlist?: boolean;
+            acknowledgeConflicts?: boolean;
+        };
+        CalendarEntry: {
+            /** @description Stable identity derived from the registration/session or follow/activity schedule. */
+            id: string;
+            activityId: string;
+            activityTitle: string;
+            /** @enum {string} */
+            status: "Confirmed" | "Waitlisted" | "Followed";
+            /** @enum {string} */
+            entryType: "SelectedSession" | "ParticipationWindow";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            /** @enum {string|null} */
+            accessMode: "online" | "offline" | "hybrid" | null;
+            accessLink: string | null;
+            /** @description True only when this Confirmed entry overlaps another Confirmed entry. */
+            conflict: boolean;
+        };
+        CalendarView: {
+            /**
+             * @description IANA time zone used to display the calendar.
+             * @example Asia/Ho_Chi_Minh
+             */
+            timezone: string;
+            entries: components["schemas"]["CalendarEntry"][];
+        };
+        MyRegistration: {
+            id: string;
+            activityId: string;
+            activityTitle: string;
+            /** @enum {string} */
+            activityStatus: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            status: components["schemas"]["RegistrationStatus"];
+            attemptNumber: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            /** Format: date-time */
+            waitlistedAt?: string | null;
+            queuePosition?: number | null;
+            sessions: components["schemas"]["SelectedSession"][];
+            /** Format: date-time */
+            cancellationDeadline?: string | null;
+            canCancel: boolean;
+            canLeaveWaitlist: boolean;
+        };
+        RegisterResult: {
+            registration: components["schemas"]["MyRegistration"];
+            warnings: {
+                /** @enum {string} */
+                code?: "BELOW_MIN_SESSIONS" | "SCHEDULE_CONFLICT";
+                message?: string;
+            }[];
+        };
+        ManagedActivity: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            /** Format: date-time */
+            startsAt?: string | null;
+            capacity: number;
+            confirmedCount: number;
+            waitlistedCount: number;
+            cancelledCount: number;
+            waitlistEnabled: boolean;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+        };
+        ManagerRegistration: {
+            id: string;
+            status: components["schemas"]["RegistrationStatus"];
+            attemptNumber: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            confirmedAt?: string | null;
+            queuePosition?: number | null;
+            student: {
+                id?: string;
+                fullName?: string;
+                email?: string;
+                facultyId?: string;
+                facultyName?: string;
+                enrollmentYear?: number;
+            };
+            sessions: components["schemas"]["SelectedSession"][];
+        };
+        ActivityRegistrationList: {
+            activity: components["schemas"]["ManagedActivity"];
+            items: components["schemas"]["ManagerRegistration"][];
+        };
+        ManagerCancelResult: {
+            registrationId: string;
+            /** @enum {string} */
+            outcome: "cancelled" | "removed";
+            /** @description Waiting students confirmed because of the released seat. */
+            promotedCount: number;
+        };
+        ActivityRegistrationSession: {
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string;
+            /** @description Null when only the activity capacity applies. */
+            capacity: number | null;
+            confirmedCount: number;
+            /** @enum {string} */
+            format?: "online" | "offline" | "hybrid";
+            campus?: string | null;
+            room?: string | null;
+            /** Format: uri */
+            onlineAccessUrl?: string | null;
+        };
+        /** @description What a student sees (UC-18, UC-19). No manager-only fields. */
+        ManagerStudentActivityDetail: {
+            activityId: string;
+            title: string;
+            description?: string | null;
+            /** @description The description as a rich document. Always present when `description` is; a description written as plain text is returned as paragraphs. */
+            descriptionDoc?: components["schemas"]["RichDocument"] | null;
+            /** @description The downloadable files (not the inline images). */
+            files?: components["schemas"]["ActivityAttachment"][];
+            /** @enum {string} */
+            status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+            organizationName: string;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            /** Format: date-time */
+            registrationClosesAt: string;
+            /** Format: date-time */
+            cancellationDeadline?: string | null;
+            capacity: number | null;
+            sessions: components["schemas"]["ActivitySession"][];
+            announcements: components["schemas"]["ActivityAnnouncement"][];
+        };
+        /** @enum {string} */
+        UC21ResultState: "incomplete_attendance" | "pending_verification" | "verified" | "pending_reconfirmation";
+        /** @enum {string} */
+        UC21ListState: "missing" | "saved_empty" | "saved_nonempty";
+        UC21Progress: {
+            savedSessions: number;
+            totalSessions: number;
+        };
+        /**
+         * @description COMPLETION_UNAVAILABLE is used by revised Attendance & Result routes. Deprecated participation review and existing owned participation history retain COMPLETION_ANCHOR_UNAVAILABLE.
+         * @enum {string}
+         */
+        UC21EvidenceBlocker: "COMPLETION_UNAVAILABLE" | "NO_CONFIGURED_SESSIONS" | "REGISTRATION_EVIDENCE_UNAVAILABLE" | "INCOMPLETE_ATTENDANCE" | "INVALID_THRESHOLD" | "SCORING_CONFIGURATION_REQUIRED" | "AWARD_INTEGRATION_UNAVAILABLE" | "DATA_INTEGRITY_VIOLATION";
+        UC21ActivitySummary: {
+            activityId: string;
+            title: string;
+            categoryId: string | null;
+            organizationName: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            initialDeadlineAt: string | null;
+            initialOverdue: boolean;
+            resultState: components["schemas"]["UC21ResultState"];
+            progress: components["schemas"]["UC21Progress"];
+            latestVersion: number | null;
+        };
+        UC21SessionCard: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            /** @description Null when the qualifying roster is unavailable. */
+            registeredCount: number | null;
+            /** @description Null when the list is missing. Zero denotes a saved empty list. */
+            attendedCount: number | null;
+            listState: components["schemas"]["UC21ListState"];
+            registrationEvidenceAvailable: boolean;
+        };
+        UC21Queue: {
+            items: components["schemas"]["UC21ActivitySummary"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21Activity: {
+            activity: components["schemas"]["UC21ActivitySummary"];
+            sessions: components["schemas"]["UC21SessionCard"][];
+            blockers: components["schemas"]["UC21EvidenceBlocker"][];
+        };
+        UC21Student: {
+            registrationId: string;
+            studentNumber: string;
+            studentName: string;
+        };
+        UC21SessionStudent: {
+            student: components["schemas"]["UC21Student"];
+            inList: boolean;
+            registrationEligible: boolean;
+        };
+        UC21Session: {
+            activityId: string;
+            session: components["schemas"]["UC21SessionCard"];
+            items: components["schemas"]["UC21SessionStudent"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        /** @enum {string} */
+        UC21Operation: "create" | "add" | "remove" | "replace";
+        UC21ManualDraft: {
+            operation: components["schemas"]["UC21Operation"];
+            /** @description Confirmed registrations in this session. Repeated IDs are reported and skipped. Use an explicit empty array for an empty manual Create or Replace. */
+            registrationIds: string[];
+        };
+        UC21PreviewEdit: {
+            rowId: string;
+            studentNumber: string;
+        };
+        UC21PreviewUpdate: {
+            operation?: components["schemas"]["UC21Operation"];
+            repairs?: components["schemas"]["UC21PreviewEdit"][];
+            excludeRowIds?: string[];
+        };
+        UC21InputRow: {
+            /** @enum {string} */
+            kind: "input";
+            rowId: string;
+            rowNumber: number;
+            studentNumber: string | null;
+            /** @enum {string} */
+            disposition: "accepted" | "duplicate" | "invalid" | "already_present" | "no_match" | "excluded";
+            reasonCode: string | null;
+            student?: components["schemas"]["UC21Student"];
+        };
+        UC21ChangedRow: {
+            /** @enum {string} */
+            kind: "added" | "removed" | "final";
+            student: components["schemas"]["UC21Student"];
+        };
+        UC21PreviewSummary: {
+            submitted: number;
+            duplicatesSkipped: number;
+            invalid: number;
+            alreadyPresent: number;
+            nonmatching: number;
+            excluded: number;
+            added: number;
+            removed: number;
+            finalCount: number;
+        };
+        UC21Preview: {
+            /** Format: uuid */
+            previewId: string;
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            source: "manual" | "csv" | "xlsx";
+            /** @enum {string} */
+            state: "parsed" | "review" | "applied" | "cancelled" | "expired";
+            /** @enum {string|null} */
+            operation: "create" | "add" | "remove" | "replace" | null;
+            applicableOperations: components["schemas"]["UC21Operation"][];
+            /** Format: date-time */
+            expiresAt: string;
+            summary: components["schemas"]["UC21PreviewSummary"];
+            canSave: boolean;
+            requiresDestructiveAcknowledgement: boolean;
+            requiresReason: boolean;
+            /** @enum {string} */
+            view: "input" | "added" | "removed" | "final";
+            items: (components["schemas"]["UC21InputRow"] | components["schemas"]["UC21ChangedRow"])[];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21Confirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+            acknowledgeDestructive?: boolean;
+            reason?: string;
+        };
+        UC21DestructiveConfirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+            reason?: string;
+        };
+        UC21Cancelled: {
+            /** @enum {string} */
+            status: "cancelled";
+        };
+        UC21Receipt: {
+            activityId: string;
+            sessionId: string;
+            /** @enum {string} */
+            operation: "create" | "add" | "remove" | "replace" | "delete";
+            unchanged: boolean;
+            listState: components["schemas"]["UC21ListState"];
+            listRevision: string;
+            added: number;
+            removed: number;
+            finalCount: number | null;
+            auditId: string | null;
+        };
+        UC21ProposalRow: {
+            student: components["schemas"]["UC21Student"];
+            /** @enum {string} */
+            difference: "added" | "removed" | "unchanged";
+            proposedAttendedCount: number | null;
+            confirmedAttendedCount: number | null;
+        };
+        UC21Proposal: {
+            activity: components["schemas"]["UC21ActivitySummary"];
+            hasProposal: boolean;
+            canConfirm: boolean;
+            /**
+             * @description Approved historical activity scoring mode, when resolved.
+             * @enum {string}
+             */
+            scoringMode?: "required_numeric_base" | "participation_only" | "outcome_deferred";
+            blockers: components["schemas"]["UC21EvidenceBlocker"][];
+            participantCount: number | null;
+            addedCount: number | null;
+            removedCount: number | null;
+            unchangedCount: number | null;
+            items: components["schemas"]["UC21ProposalRow"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionConfirmation: {
+            /** @enum {boolean} */
+            confirmed: true;
+        };
+        UC21VersionSummary: {
+            version: number;
+            /** Format: date-time */
+            confirmedAt: string;
+            confirmedByUserId: string;
+            confirmedByName: string;
+            participantCount: number;
+            initialLate: boolean | null;
+        };
+        UC21Versions: {
+            items: components["schemas"]["UC21VersionSummary"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionParticipant: {
+            student: components["schemas"]["UC21Student"];
+            attendedSessionIds: string[];
+            attendedCount: number;
+        };
+        UC21VersionSession: {
+            sessionId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            location: string | null;
+            registeredCount: number;
+            attendedCount: number;
+        };
+        UC21Version: {
+            activityId: string;
+            title: string;
+            /** Format: date-time */
+            completedAt: string;
+            /** Format: date-time */
+            initialDeadlineAt: string;
+            scoringSemesterId: string;
+            minimumAttendedSessions: number;
+            summary: components["schemas"]["UC21VersionSummary"];
+            sessions: components["schemas"]["UC21VersionSession"][];
+            items: components["schemas"]["UC21VersionParticipant"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        UC21VersionResult: {
+            activityId: string;
+            summary: components["schemas"]["UC21VersionSummary"];
+            previousVersion: number | null;
+            addedParticipants: number;
+            removedParticipants: number;
+            unchangedParticipants: number;
+            awardedCredits: number;
+            reactivatedCredits: number;
+            excludedDependentCredits: number;
+            retainedIndependentCredits: number;
+            auditId: string;
+        };
+        UC21AttendanceEvent: {
+            /** @enum {string} */
+            operation: "create" | "add" | "remove" | "replace" | "delete";
+            sessionId: string;
+            beforeState: components["schemas"]["UC21ListState"];
+            afterState: components["schemas"]["UC21ListState"];
+            beforeRevision: string;
+            afterRevision: string;
+            addedRegistrationIds: string[];
+            removedRegistrationIds: string[];
+        };
+        UC21ConfirmationEvent: {
+            version: number;
+            previousVersion: number | null;
+            awardedCredits: number;
+            reactivatedCredits: number;
+            excludedDependentCredits: number;
+            retainedIndependentCredits: number;
+        };
+        UC21OperationEvent: {
+            auditId: string;
+            actorUserId: string;
+            /** Format: date-time */
+            occurredAt: string;
+            reason: string | null;
+            change: components["schemas"]["UC21AttendanceEvent"] | components["schemas"]["UC21ConfirmationEvent"];
+        };
+        UC21History: {
+            items: components["schemas"]["UC21OperationEvent"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        /** @enum {string} */
+        RequestType: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal";
+        /** @enum {string} */
+        RequestStatus: "pending_assignment" | "pending_review" | "under_review" | "additional_information_required" | "approved" | "rejected" | "withdrawn";
+        Ref: {
+            id: string;
+            label: string;
+        };
+        Window: {
+            facultyId: string;
+            semesterId: string;
+            version: number;
+            /** Format: date-time */
+            opensAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+        };
+        WindowWrite: {
+            expectedVersion: number;
+            /** Format: date-time */
+            opensAt: string;
+            /** Format: date-time */
+            closesAt: string;
+        };
+        WindowOptions: {
+            faculties: components["schemas"]["Ref"][];
+            semesters: components["schemas"]["Ref"][];
+        };
+        File: {
+            fileName: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png";
+            sizeBytes: number;
+        };
+        Evidence: {
+            evidenceId: string;
+            file: components["schemas"]["File"];
+            /** @enum {string} */
+            availability: "available" | "unavailable" | "removed";
+        };
+        EvidenceSelection: {
+            keepEvidenceIds: string[];
+            uploadHandles: string[];
+        };
+        UploadStage: {
+            handle: string;
+            file: components["schemas"]["File"];
+            /** @enum {string} */
+            uploadState: "staged" | "consumed" | "expired";
+        };
+        Candidate: {
+            requestId: components["schemas"]["RequestId"];
+            type: components["schemas"]["RequestType"];
+            status: components["schemas"]["RequestStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+            subjectLabel?: string;
+            /** @enum {string} */
+            matchBasis: "category" | "activity_base_award_semester" | "policy_subject_semester" | "external_award_review";
+            hasAuthorizedDetail: boolean;
+        };
+        ActivityOption: {
+            activity: components["schemas"]["Ref"];
+            semesterId: string;
+            baseRule?: components["schemas"]["PolicyRuleRef"];
+            eligibilityCode: string;
+            /** @enum {string} */
+            officialResult: "not_published" | "eligible" | "ineligible" | "missing_participation" | "integrity_conflict" | "unavailable";
+            /** @enum {string} */
+            awardState: "missing" | "present" | "integrity_conflict" | "unavailable" | "not_applicable";
+        };
+        FilingOptions: {
+            type: components["schemas"]["RequestType"];
+            semesters?: components["schemas"]["Ref"][];
+            categories?: components["schemas"]["Ref"][];
+            ruleChoices?: components["schemas"]["HistoricalRuleOption"][];
+            activities?: components["schemas"]["ActivityOption"][];
+            selectedRecord?: components["schemas"]["EffectiveRecordContext"];
+            window?: components["schemas"]["Window"];
+            potentialMatches?: components["schemas"]["Candidate"][];
+            contextToken?: string;
+            /** @enum {string} */
+            availability: "ready" | "empty" | "closed" | "unconfigured" | "unavailable";
+            blockerCodes: string[];
+            nextCursor: string | null;
+            policySubjects?: components["schemas"]["PolicySubjectOption"][];
+        };
+        RecognitionSubmit: {
+            /** @enum {string} */
+            type: "external_recognition";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            subject: string;
+            description: string;
+            categoryCode: string;
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+        };
+        ActivityAppealSubmit: {
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            activityId: string;
+            description: string;
+            relatedReference?: string;
+        };
+        NonActivityAppealSubmit: {
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            draftKey: string;
+            contextToken: string;
+            uploadHandles: string[];
+            semesterId: string;
+            policySubjectRef: string;
+            /** @enum {string} */
+            claim: "missing" | "incorrect" | "revoke";
+            description: string;
+            disputedResultRef?: string;
+        };
+        RevisionWrite: {
+            description: string;
+            evidence: components["schemas"]["EvidenceSelection"];
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+            contextToken?: string;
+        };
+        ReplyWrite: {
+            promptId: string;
+            reply: string;
+            evidence: components["schemas"]["EvidenceSelection"];
+            description?: string;
+            proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
+        };
+        WithdrawalWrite: {
+            /** @enum {boolean} */
+            confirmed: true;
+        };
+        RequestCard: {
+            requestId: components["schemas"]["RequestId"];
+            /** @enum {string|null} */
+            type: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal" | null;
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+            semesterId: string | null;
+            activityId: string | null;
+            /** @description Historical legacy display reference only. */
+            legacyCriterionId: string | null;
+            subjectLabel: string;
+            /** @enum {string} */
+            subjectState: "known" | "unavailable" | "legacy";
+            /** @enum {string} */
+            legacyType?: "recognition" | "participation_correction" | "score_correction";
+        };
+        Revision: {
+            revisionId: string;
+            number: number;
+            /** @enum {string} */
+            kind: "initial" | "ordinary" | "reply";
+            description: string;
+            /** Format: date-time */
+            recordedAt: string;
+            proposedRule: components["schemas"]["NullablePolicyRuleRef"];
+            evidence: components["schemas"]["Evidence"][];
+        };
+        Prompt: {
+            promptId: string;
+            note: string;
+            /** Format: date-time */
+            askedAt: string;
+            reply: string | null;
+            replyRevisionId: string | null;
+            /** @enum {string} */
+            state: "outstanding" | "answered" | "closed_unanswered";
+            /** Format: date-time */
+            repliedAt?: string;
+            askedByLabel?: string;
+        };
+        Decision: {
+            decisionId: string;
+            revisionId: string;
+            /** @enum {string} */
+            outcome: "approved" | "rejected";
+            /** @enum {string} */
+            disposition: "approved" | "ordinary_rejection" | "duplicate" | "already_reflected";
+            reason: string | null;
+            note: string | null;
+            relatedResultRef: string | null;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        Detail: {
+            request: components["schemas"]["RequestCard"];
+            description: string;
+            revisions: components["schemas"]["Revision"][];
+            prompts: components["schemas"]["Prompt"][];
+            decision?: components["schemas"]["Decision"];
+            legacyResponse?: string;
+            editContextToken?: string;
+            blockerCodes: string[];
+            actions: ("edit" | "reply" | "withdraw" | "review" | "ask" | "approve" | "reject")[];
+            subjectDetails: components["schemas"]["LegacySubject"] | components["schemas"]["RecognitionSubject"] | components["schemas"]["ActivityAppealSubject"] | components["schemas"]["NonActivityAppealSubject"];
+        };
+        RequestPage: {
+            items: components["schemas"]["RequestCard"][];
+            nextCursor: string | null;
+        };
+        ReviewContext: {
+            requestVersion: number;
+            reviewRevisionId: string;
+            decisionToken?: string;
+            blockerCodes: string[];
+            potentialMatches: components["schemas"]["Candidate"][];
+            /** @enum {string} */
+            relatedSourceState: "not_applicable" | "missing" | "recorded" | "incompatible" | "unavailable" | "integrity_conflict" | "unknown" | "revoked";
+            relatedResultRef?: string;
+            effectiveRecord?: components["schemas"]["EffectiveRecordContext"];
+            nextCursor: string | null;
+            policyChoices?: components["schemas"]["HistoricalRuleOption"][];
+            officialResultVersion?: string;
+            /** @enum {string} */
+            officialParticipationState?: "not_published" | "eligible" | "ineligible" | "missing_participation" | "integrity_conflict" | "unavailable";
+            /** @enum {string} */
+            view: "review";
+            duplicateReview: components["schemas"]["DuplicateReviewContext"];
+        };
+        Ask: {
+            /** @enum {string} */
+            action: "request_information";
+            note: string;
+        };
+        /** @description Resolves one verified entitlement. The server rechecks policy prerequisites, exclusive outcomes and cross-source identity. */
+        ApproveRecognition: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "external_recognition";
+            decisionToken: string;
+            rule: components["schemas"]["PolicyRuleRef"];
+            verificationBasis: string;
+            evidenceIds: string[];
+            ruleSelectionBasis: string;
+            note?: string;
+            occurrenceVerification: components["schemas"]["VerifiedOccurrence"];
+            entitlementBasis: string;
+            /** @description Manager-entered only when the historical rule allows explicit points. Function 7 validates the allowed value. */
+            requestedPoints?: number;
+        };
+        ApproveActivity: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            decisionToken: string;
+            verificationBasis: string;
+            evidenceIds: string[];
+            note?: string;
+        };
+        ApproveNonActivity: {
+            /** @enum {string} */
+            action: "approve";
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            decisionToken: string;
+            evidenceIds: string[];
+            note?: string;
+            recordChange: components["schemas"]["UC22RecordChange"];
+            verificationBasis: string;
+        };
+        RequestResult: {
+            requestId: components["schemas"]["RequestId"];
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            revisionId?: string;
+            /** Format: date-time */
+            recordedAt: string;
+            promptId?: string;
+            decisionId?: string;
+        };
+        MutationReceipt: {
+            replayed: boolean;
+            original: components["schemas"]["RequestResult"];
+            current: components["schemas"]["RequestResult"];
+        };
+        OpenWrite: {
+            /** @enum {boolean} */
+            open: true;
+        };
+        OpenResult: components["schemas"]["OpenedDetail"] | components["schemas"]["OpeningRefreshRequired"] | components["schemas"]["OpeningClosed"];
+        WindowResult: {
+            replayed: boolean;
+            original: components["schemas"]["Window"];
+            current: components["schemas"]["Window"];
+        };
+        StageResult: {
+            replayed: boolean;
+            original: components["schemas"]["UploadStage"];
+            /** @enum {string} */
+            currentState: "staged" | "consumed" | "expired";
+        };
+        LegacySubject: {
+            /** @enum {string} */
+            source: "legacy";
+            /** @enum {string} */
+            legacyType: "recognition" | "participation_correction" | "score_correction";
+        };
+        RecognitionSubject: {
+            /** @enum {string} */
+            type: "external_recognition";
+            subject: string;
+            categoryCode: string;
+        };
+        ActivityAppealSubject: {
+            /** @enum {string} */
+            type: "activity_score_appeal";
+            activity: components["schemas"]["Ref"];
+            registrationId: string;
+            baseRule?: components["schemas"]["PolicyRuleRef"];
+        };
+        NonActivityAppealSubject: {
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            policySubject: components["schemas"]["PolicySubjectOption"];
+            /** @enum {string} */
+            claim: "missing" | "incorrect" | "revoke";
+        };
+        OrdinaryRejection: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "ordinary_rejection";
+            reason: string;
+        };
+        DuplicateRejection: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "duplicate";
+            reason: string;
+            verificationBasis: string;
+            evidenceIds: string[];
+            relatedResultRef?: string;
+        };
+        AssignedRequestCard: {
+            requestId: components["schemas"]["RequestId"];
+            /** @enum {string|null} */
+            type: "external_recognition" | "activity_score_appeal" | "non_activity_score_appeal" | null;
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+            semesterId: string | null;
+            activityId: string | null;
+            /** @description Historical legacy display reference only. */
+            legacyCriterionId: string | null;
+            subjectLabel: string;
+            /** @enum {string} */
+            subjectState: "known" | "unavailable" | "legacy";
+            /** @enum {string} */
+            legacyType?: "recognition" | "participation_correction" | "score_correction";
+            student: components["schemas"]["Ref"];
+            /** @description Strong ETag for this request. Use verbatim as If-Match. */
+            requestEtag: string;
+        };
+        AssignedRequestPage: {
+            items: components["schemas"]["AssignedRequestCard"][];
+            nextCursor: string | null;
+        };
+        ManagerAssignmentEntry: {
+            manager: components["schemas"]["Ref"];
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @enum {string} */
+            basis: "activity" | "current_faculty" | "semester_faculty";
+            scope: components["schemas"]["Ref"];
+            /** @enum {string} */
+            origin: "system" | "administrator";
+            assignedBy?: components["schemas"]["Ref"];
+            endedReason?: string;
+        };
+        ManagerPrompt: {
+            promptId: string;
+            note: string;
+            /** Format: date-time */
+            askedAt: string;
+            reply: string | null;
+            replyRevisionId: string | null;
+            /** @enum {string} */
+            state: "outstanding" | "answered" | "closed_unanswered";
+            askedBy: components["schemas"]["Ref"];
+            repliedBy?: components["schemas"]["Ref"];
+            /** Format: date-time */
+            repliedAt?: string;
+        };
+        ManagerDetail: {
+            request: components["schemas"]["AssignedRequestCard"];
+            description: string;
+            revisions: components["schemas"]["Revision"][];
+            prompts: components["schemas"]["ManagerPrompt"][];
+            decision?: components["schemas"]["Decision"];
+            legacyResponse?: string;
+            blockerCodes: string[];
+            actions: ("edit" | "reply" | "withdraw" | "review" | "ask" | "approve" | "reject")[];
+            subjectDetails: components["schemas"]["LegacySubject"] | components["schemas"]["RecognitionSubject"] | components["schemas"]["ActivityAppealSubject"] | components["schemas"]["NonActivityAppealSubject"];
+            assignmentHistory: components["schemas"]["ManagerAssignmentEntry"][];
+        };
+        OpenSnapshot: {
+            requestId: components["schemas"]["RequestId"];
+            status: components["schemas"]["RequestStatus"];
+            version: number;
+        };
+        OpenReceipt: {
+            replayed: boolean;
+            original: components["schemas"]["OpenSnapshot"];
+            current: components["schemas"]["OpenSnapshot"];
+        };
+        OpenedDetail: {
+            /** @enum {string} */
+            kind: "detail";
+            receipt: components["schemas"]["OpenReceipt"];
+            detail: components["schemas"]["ManagerDetail"];
+        };
+        OpeningRefreshRequired: {
+            /** @enum {string} */
+            kind: "refresh_required";
+            receipt: components["schemas"]["OpenReceipt"];
+        };
+        OpeningClosed: {
+            /** @enum {string} */
+            kind: "closed";
+            receipt: components["schemas"]["OpenReceipt"];
+        };
+        OpenContext: {
+            /** @enum {string} */
+            view: "open";
+            requestVersion: number;
+        };
+        PriorAwardSummary: {
+            resultRef: string;
+            subjectLabel: string;
+            semester: components["schemas"]["Ref"];
+            policyRule?: components["schemas"]["PolicyRuleRef"];
+            /** @enum {string} */
+            sourceKind: "recognition" | "participation" | "uc22_record" | "policy_evidence";
+            /** Format: date-time */
+            recordedAt?: string;
+            entitlementLabel?: string;
+        };
+        DuplicateReviewContext: {
+            priorResults: components["schemas"]["PriorAwardSummary"][];
+            /** @enum {string} */
+            comparators: "available" | "essential_unavailable";
+        };
+        VerifiedOccurrence: {
+            /**
+             * Format: date-time
+             * @description Required for legacy Recognition. Use only a supported actual instant.
+             */
+            occurredAt?: string;
+            verificationBasis: string;
+            /** @description For Manager-verified approvals, use the stable issuer and achievement reference. Reuse it in missing-score appeals for the same achievement. */
+            sourceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
+        };
+        AlreadyReflectedActivity: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "already_reflected";
+            reason: string;
+            decisionToken: string;
+            verificationBasis: string;
+            relatedResultRef: string;
+            evidenceIds: string[];
+            /** @enum {string} */
+            type: "activity_score_appeal";
+        };
+        AlreadyReflectedNonActivity: {
+            /** @enum {string} */
+            action: "reject";
+            /** @enum {string} */
+            disposition: "already_reflected";
+            reason: string;
+            decisionToken: string;
+            relatedResultRef: string;
+            evidenceIds: string[];
+            /** @enum {string} */
+            type: "non_activity_score_appeal";
+            recordChange: components["schemas"]["UC22RecordChange"];
+            verificationBasis: string;
+        };
+        /** @description Existing Appeal decimal identifier or namespaced managed request identifier. */
+        RequestId: string;
+        /** @description Proposed Requests projection of an owner-approved historical policy rule identity. */
+        PolicyRuleRef: {
+            policyKey: string;
+            ruleKey: string;
+        };
+        /** @description Proposed Requests projection of an owner-approved historical policy rule identity. */
+        NullablePolicyRuleRef: {
+            policyKey: string;
+            ruleKey: string;
+        } | null;
+        HistoricalRuleOption: {
+            rule: components["schemas"]["PolicyRuleRef"];
+            semesterId: string;
+            label: string;
+        };
+        /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
+        PolicySubjectOption: {
+            subjectRef: string;
+            label: string;
+            /** @enum {string} */
+            kind: "occurrence" | "semester_assessment" | "outcome" | "status";
+            rule?: components["schemas"]["PolicyRuleRef"];
+        };
+        EffectiveRecordContext: components["schemas"]["RecordedEffectiveResult"] | components["schemas"]["RevokedEffectiveResult"] | components["schemas"]["UnresolvedEffectiveResult"];
+        /** @description Authorized result and current revision. Numeric zero is explicit. Legacy exact point values may be fractional. */
+        RecordedEffectiveResult: {
+            /** @enum {string} */
+            state: "recorded";
+            ref: string;
+            revision: string;
+            rule?: components["schemas"]["PolicyRuleRef"];
+            effectivePoints?: string;
+            statusValueRef?: string;
+        };
+        RevokedEffectiveResult: {
+            /** @enum {string} */
+            state: "revoked";
+            ref: string;
+            revision: string;
+        };
+        UnresolvedEffectiveResult: {
+            /** @enum {string} */
+            state: "missing" | "unknown" | "unavailable" | "integrity_conflict";
+        };
+        /** @description Intent for the immutable logical subject of the request. The decision token binds the reviewed identity and effective revision. Shared owner interfaces and applicability remain gated. */
+        UC22RecordChange: components["schemas"]["UC22RecordEntry"] | components["schemas"]["UC22RecordRevocation"];
+        UC22RecordEntry: {
+            /** @enum {string} */
+            operation: "record_missing" | "correct";
+            value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"];
+            /** @description Required when resolving a distinct occurrence. Shared identity is validated by the server. */
+            occurrenceBasis?: string;
+            /** @description Stable issuer and achievement reference required when recording a first occurrence. */
+            occurrenceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
+        };
+        UC22RecordRevocation: {
+            /** @enum {string} */
+            operation: "revoke";
+        };
+        UC22RuleValue: {
+            /** @enum {string} */
+            kind: "rule";
+            rule: components["schemas"]["PolicyRuleRef"];
+            /** @description Only for owner-supported discrete or reviewed-value rules. Function 7 validates exact allowed values or range. */
+            requestedPoints?: number;
+        };
+        UC22StatusValue: {
+            /** @enum {string} */
+            kind: "status";
+            statusValueRef: string;
+        };
     };
     responses: {
+        /** @description VALIDATION_FAILED or UNSUPPORTED_FILE. */
+        Function7Error400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description UNAUTHENTICATED. */
+        Function7Error401: {
+            headers: {
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description FORBIDDEN, ACCOUNT_DISABLED or PASSWORD_CHANGE_REQUIRED. */
+        Function7Error403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description NOT_FOUND for unknown or inaccessible scoped resources. */
+        Function7Error404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description METHOD_NOT_ALLOWED. */
+        Function7Error405: {
+            headers: {
+                Allow: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description INVALID_STATE, STALE_PREVIEW, IMPORT_EXPIRED, ALREADY_CONFIRMED, ATTENDANCE_EVIDENCE_UNAVAILABLE, SCORING_CONFIGURATION_REQUIRED or DATA_INTEGRITY_VIOLATION. */
+        Function7Error409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description PRECONDITION_FAILED. Reload the current revision. */
+        Function7Error412: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error413: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error415: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error422: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description PRECONDITION_REQUIRED. Submit the reviewed ETag in If-Match. */
+        Function7Error428: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Request failed */
+        Function7Error503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Authentication is required or the access token is invalid. */
         Unauthorized: {
             headers: {
@@ -1408,8 +6069,100 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description Invalid request or field validation */
+        InvalidRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authentication required */
+        Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Required operation failed */
+        InternalError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authoritative source or service unavailable */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Authorized evidence unavailable or staging handle expired */
+        EvidenceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Stale precondition or context */
+        StalePrecondition: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description File too large */
+        FileTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Unsupported multipart or request media type */
+        UnsupportedMediaType: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Semantic validation failed */
+        InvalidSemantics: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Required mutation precondition missing */
+        MissingPrecondition: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
     };
     parameters: {
+        /** @description Notification identifier. */
+        NotificationId: string;
         /** @description User identifier. */
         UserId: string;
         /** @description University service identifier. */
@@ -1436,6 +6189,31 @@ export interface components {
         From: string;
         /** @description Inclusive end date; must not be earlier than `from`. */
         To: string;
+        /** @description Activity identifier, e.g. ACT001. */
+        ActivityId: string;
+        AttachmentId: string;
+        AnnouncementId: string;
+        ManagerActivityStatus: "draft" | "published" | "ongoing" | "completed" | "cancelled";
+        /** @description Limit the list to one of the caller's organizations. */
+        ManagerOrganizationQuery: string;
+        /** @description Case-insensitive match on the activity title. */
+        ManagerSearch: string;
+        /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+        ManagerManageableOnly: boolean;
+        /** @description Only the activities the caller created, within the caller's scope. */
+        ManagerCreatedByMe: boolean;
+        ManagerReportScope: "activity" | "department";
+        /** @description Required when `scope=activity`. */
+        ManagerReportActivityId: string;
+        /** @description Required when `scope=department`. */
+        ManagerReportOrganizationId: string;
+        ManagerFrom: string;
+        /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+        ManagerTo: string;
+        ExportFormat: "csv" | "pdf";
+        ManagerTemplateFormat: "csv";
+        /** @description Registration identifier. */
+        RegistrationId: string;
     };
     requestBodies: never;
     headers: {
@@ -1446,6 +6224,1033 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verifyActivityParticipation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["VerifyReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getActivityVerificationReceipt: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                verificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["VerifyReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    exportActivityParticipation: {
+        parameters: {
+            query: {
+                kind: "attendance" | "participation";
+                sessionId?: string;
+                language?: "vi" | "en";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped PDF attachment */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    "Content-Disposition": string;
+                    "Content-Language": "vi" | "en";
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreFaculties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7FacultyRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreSemesters: {
+        parameters: {
+            query: {
+                facultyId: string;
+                academicYear?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7SemesterRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNonActivityScoreCriteria: {
+        parameters: {
+            query: {
+                facultyId: string;
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["PolicyChoice"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountProposal"];
+                "multipart/form-data": {
+                    facultyId: string;
+                    semesterId: string;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            201: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getNonActivityScorePreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            /** @enum {string} */
+                            status: "cancelled";
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountRepair"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmNonActivityScorePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmCountPreview"];
+            };
+        };
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["CountReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnParticipation: {
+        parameters: {
+            query?: {
+                semesterId?: string;
+                activityId?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["ParticipationHistoryItem"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnParticipation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ParticipationHistoryDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnTrainingScoreSemesters: {
+        parameters: {
+            query?: {
+                academicYear?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["Function7SemesterRef"][];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnTrainingScores: {
+        parameters: {
+            query: {
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["SemesterScoreView"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnScoreContributions: {
+        parameters: {
+            query: {
+                semesterId: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful operation */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ContributionView"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceRoster: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                attendanceState?: "attended" | "absent" | "no_information";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendanceRoster"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createAttendancePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceProposal"];
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    intent: "record" | "correct";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendancePreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            /** @enum {string} */
+                            status: "cancelled";
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceRepair"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendancePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmAttendancePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAttendancePreview"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AttendanceReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    publishActivityTrainingPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    semesterId: string;
+                    policyKey: string;
+                    interpretationRevision: string;
+                    /** @enum {string} */
+                    mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                    ruleKey?: string;
+                    policyVersionId?: string;
+                    criterionId?: string;
+                    publicationRef: string;
+                    reason: string;
+                } & ({
+                    /** @enum {string} */
+                    mode?: "required_numeric_base";
+                } | {
+                    /** @enum {string} */
+                    mode?: "participation_only" | "outcome_deferred";
+                });
+            };
+        };
+        responses: {
+            /** @description Activity policy publication recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            activityId: string;
+                            publicationRef: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            422: components["responses"]["Function7Error422"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getParticipationReview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["ParticipationReview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
     getCurrentUserContext: {
         parameters: {
             query?: never;
@@ -2028,6 +7833,7 @@ export interface operations {
                     "application/json": components["schemas"]["UserListResponse"];
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -2054,11 +7860,29 @@ export interface operations {
                     "application/json": components["schemas"]["AdminUserResponse"];
                 };
             };
+            /** @description Validation failed (`VALIDATION_FAILED`) or the role assignment violates permission policy (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Email or student number already exists (`code: DUPLICATE_VALUE`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2180,6 +8004,99 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
         };
     };
+    getAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account permissions. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replaceAccountPermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The complete new set, within the allowed set of the account role. */
+                    permissionIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account permissions updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPermissionsResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     updateUserRole: {
         parameters: {
             query?: never;
@@ -2198,6 +8115,8 @@ export interface operations {
                 "application/json": {
                     role: components["schemas"]["UserRole"];
                     reason: string;
+                    /** @description The reviewed set for the new role (1.8.0). Absent means the new role default; another set also needs `roles.manage`. With an unchanged role a different set is 400. */
+                    permissionIds?: string[];
                 };
             };
         };
@@ -2214,9 +8133,35 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     updateUserStatus: {
@@ -2253,9 +8198,74 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
+            /** @description Refused to protect administration access: `code: SELF_PROTECTION` when the target is the acting administrator, `LAST_ADMINISTRATOR` when it is the only active administrator, `LAST_PERMISSION_HOLDER` when it would take away the last active holder of `administrators.manage` or of a protected permission (`errors[]` names the codes). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    reissueTemporaryPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User identifier. */
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Temporary password issued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemporaryPasswordResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The account is inactive (`code: INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listRoles: {
@@ -2349,10 +8359,125 @@ export interface operations {
                     "application/json": components["schemas"]["RolePermissionsResponse"];
                 };
             };
+            /** @description Validation failed (`VALIDATION_FAILED`), or the change would remove a permission needed for administration (`users.manage`, `roles.manage`, `criteria.manage`, `audit.read`, `reports.view`) from the administrator role (`code: ROLE_POLICY_VIOLATION`). */
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A code outside the role's allowed set, or `administrators.manage` in a role default (`code: PERMISSION_NOT_ALLOWED_FOR_ROLE`); `errors[]` names the codes on `permissionIds`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewDefaultApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts that would change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultApplicationPreviewResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyRoleDefault: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Role identifier. */
+                roleId: components["parameters"]["RoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The account ids of the preview. */
+                    userIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            updated: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Missing permission (`code: FORBIDDEN`), or the change concerns an administrator and the caller does not hold `administrators.manage` (`code: ADMINISTRATORS_MANAGE_REQUIRED`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The change would take away the last active holder of a protected permission (`code: LAST_PERMISSION_HOLDER`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
         };
     };
@@ -2376,6 +8501,28 @@ export interface operations {
                         success: boolean;
                         data: components["schemas"]["Permission"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAdminSemesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Semesters retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSemesterListResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -2406,6 +8553,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationListResponse"];
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -2441,8 +8589,10 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     assignOrganizationMember: {
@@ -2461,6 +8611,11 @@ export interface operations {
                     responsibility: string;
                     /** Format: date-time */
                     startsAt: string;
+                    /**
+                     * @description Must match the organization type (club to `club`, faculty or department to `faculty`, student_affairs_office to `office`); a mismatch is 400 `VALIDATION_FAILED` on `scopeLevel`.
+                     * @enum {string}
+                     */
+                    scopeLevel: "club" | "faculty" | "office";
                 };
             };
         };
@@ -2478,7 +8633,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The user already has an active membership in this organization. */
+            /** @description The user already has an active membership in this organization (`DUPLICATE_VALUE`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2522,6 +8677,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description The membership has already ended (`INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listActivityCategories: {
@@ -2548,6 +8712,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -2607,6 +8772,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description The category is used by existing activities (`code: CATEGORY_IN_USE`, UC-30 A6). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             412: components["responses"]["PreconditionFailed"];
         };
     };
@@ -2673,6 +8847,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -2860,6 +9035,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description A version for the same criterion, semester and activation time already exists (`code: DUPLICATE_VALUE`), or that version is already used by awards and cannot change (`code: POLICY_VERSION_IMMUTABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     activateScoringPolicyVersion: {
@@ -3135,7 +9319,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenericReportResponse"];
+                    "application/json": components["schemas"]["ActivityReportResponse"];
                 };
             };
             /** @description Invalid filter or date range, e.g. `to` earlier than `from` (UC-31 A2). */
@@ -3215,7 +9399,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenericReportResponse"];
+                    "application/json": components["schemas"]["RegistrationReportResponse"];
                 };
             };
             /** @description Invalid filter or date range, e.g. `to` earlier than `from` (UC-31 A2). */
@@ -3269,6 +9453,3736 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerActivities: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                status?: components["parameters"]["ManagerActivityStatus"];
+                /** @description Limit the list to one of the caller's organizations. */
+                organizationId?: components["parameters"]["ManagerOrganizationQuery"];
+                /** @description Case-insensitive match on the activity title. */
+                q?: components["parameters"]["ManagerSearch"];
+                /** @description Only the activities the caller may change, that is those whose `canManage` is true: linked through ActivityManage, or every activity in scope for an office manager. */
+                manageable?: components["parameters"]["ManagerManageableOnly"];
+                /** @description Only the activities the caller created, within the caller's scope. */
+                createdByMe?: components["parameters"]["ManagerCreatedByMe"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityListResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Draft created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity retrieved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerActivityPatch"];
+            };
+        };
+        responses: {
+            /** @description Activity updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), or a session that already has attendance would be removed (`INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publishManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity published. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is not a draft (`INVALID_TRANSITION`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The activity cannot be published (`NOT_PUBLISHABLE`); `errors[]` explains each reason. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transitionManagerActivity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description ETag of the version the administrator reviewed. Strongly recommended for every admin mutation; a mismatch returns 412. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description State changed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivityResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The transition is not allowed (`INVALID_TRANSITION`, with `allowed[]`) or the activity is closed (`ACTIVITY_CLOSED`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The If-Match header is required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerActivityHistory: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description History retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityHistoryListResponse"];
+                };
+            };
+            /** @description Invalid `page` or `limit` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The history could not be read (`SERVICE_UNAVAILABLE`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerAnnouncements: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Announcements retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAnnouncementListResponse"];
+                };
+            };
+            /** @description Invalid `page` or `limit` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createManagerAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityAnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description Announcement published. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAnnouncementCreatedResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is unavailable or in a state that forbids announcements (`ACTIVITY_UNAVAILABLE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retryManagerAnnouncementNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications created or already present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOutcomeResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getManagerActivitiesReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerActivitiesReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerRegistrationsReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerRegistrationsReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerTrainingScoresReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerTrainingScoresReportResponse"];
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The aggregation failed (`SERVICE_UNAVAILABLE`); the client shows an error and a retry, never stale values (UC-20 A5). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerActivitiesReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerRegistrationsReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportManagerTrainingScoresReport: {
+        parameters: {
+            query: {
+                scope: components["parameters"]["ManagerReportScope"];
+                /** @description Required when `scope=activity`. */
+                activityId?: components["parameters"]["ManagerReportActivityId"];
+                /** @description Required when `scope=department`. */
+                organizationId?: components["parameters"]["ManagerReportOrganizationId"];
+                from: components["parameters"]["ManagerFrom"];
+                /** @description Inclusive; not earlier than `from`; at most 366 days after it. */
+                to: components["parameters"]["ManagerTo"];
+                format: components["parameters"]["ExportFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The report could not be produced (`EXPORT_FAILED`); no file is sent. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listManagerOrganizations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Organizations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerOrganizationListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerFaculties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Faculties retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerFacultyListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categories retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerCategoryListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listManagerSemesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Semesters retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerSemesterListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getStudentActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentActivityDetailResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listManagerAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachments retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAttachmentListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @default false */
+                    inline?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Attachment stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAttachmentResponse"];
+                };
+            };
+            /** @description No file, an unreadable upload, or a type that is not PDF, PNG, JPEG or WEBP (`UNSUPPORTED_FILE`), an inline file that is not an image, or the declared type disagrees with the content (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is Completed or Cancelled (`INVALID_STATE`), or the cap is reached (`ATTACHMENT_LIMIT`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The file is over 10 MB (`FILE_TOO_LARGE`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteManagerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachment deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The activity is Completed or Cancelled (`INVALID_STATE`), or the inline image is in use (`ATTACHMENT_IN_USE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    downloadStudentAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    resource: "activities";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description File validated; review session created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            /** @description The file is unreadable or not CSV/XLSX (`UNSUPPORTED_FILE`), or `resource` is not `activities` (`VALIDATION_FAILED`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import session retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MessageSuccess"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The session is already confirmed (`INVALID_STATE`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirmManagerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerImportSessionResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The session was already confirmed (`ALREADY_CONFIRMED`), is cancelled or expired (`IMPORT_EXPIRED`), or the data changed since validation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getManagerImportTemplate: {
+        parameters: {
+            query?: {
+                format?: components["parameters"]["ManagerTemplateFormat"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Validation failed. `errors[]` lists each field with a path such as `sessions[1].endsAt` and a code (REQUIRED, INVALID_VALUE, INVALID_RANGE, RULE_VIOLATION). Nothing was changed and the client keeps what the user typed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    discoverActivities: {
+        parameters: {
+            query?: {
+                q?: string;
+                facultyId?: string;
+                date?: string;
+                location?: string;
+                topic?: "A" | "B" | "neither";
+                scoreCriterionId?: string;
+                registrationStatus?: "upcoming" | "open" | "full" | "closed";
+                /** @description 1-based page of the result. Each page is fetched on its own so the catalog is never returned whole. */
+                page?: number;
+                /** @description Activities per page. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of visible activities in a ServiceResponse envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        statusCode?: number;
+                        payload?: {
+                            message?: string;
+                            data?: {
+                                /** @description Accepted active query filters. */
+                                filters?: Record<string, never>;
+                                items?: components["schemas"]["ActivityDiscoverySummary"][];
+                                pagination?: {
+                                    page: number;
+                                    limit: number;
+                                    /** @description True when another page follows. No total is returned, so no COUNT query runs. */
+                                    hasMore: boolean;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listFollowedActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed activity summaries in a ServiceResponse envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    askAiAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Answered, or refused by the safety filter (`blocked`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiChatResponse"];
+                };
+            };
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only POST is allowed (`Allow: POST` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The body is over 16 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Content-Type is not `application/json`. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description More than 10 requests in a minute. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next request is allowed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
+            503: {
+                headers: {
+                    /** @description Sent (30) when the Gemini quota is used up. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+        };
+    };
+    listOpenActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ActivityRegistrationSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    followActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed or already following. No registration or seat is created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    unfollowActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unfollowed or already unfollowed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerForActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Registration (confirmed or waitlisted) created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["RegisterResult"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar entries retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["CalendarView"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportMyCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description iCalendar file generated. */
+            200: {
+                headers: {
+                    /** @description Download filename. */
+                    "Content-Disposition": string;
+                    /** @description Prevents caching of the personal calendar export. */
+                    "Cache-Control": string;
+                    /** @description Prevents MIME-type sniffing. */
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Calendar source data is unavailable or export generation failed; no partial file is returned. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listMyRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registrations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    leaveWaitlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entry removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelMyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registration cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["MyRegistration"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listActivityRegistrations: {
+        parameters: {
+            query?: {
+                status?: "confirmed" | "waitlisted" | "cancelled";
+                facultyId?: string;
+                enrollmentYear?: number;
+                /** @description Name, email or student id contains (case-insensitive). */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Activity identifier, e.g. ACT001. */
+                activityId: components["parameters"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registrations retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ActivityRegistrationList"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelRegistrationAsManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Registration identifier. */
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registration cancelled or removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ManagerCancelResult"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listManagedActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["ManagedActivity"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCompletedAttendanceActivities: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                categoryId?: string;
+                resultState?: components["schemas"]["UC21ResultState"];
+                initialOverdue?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Queue"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Activity"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getSessionAttendanceList: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                q?: string;
+                view?: "attendees" | "registered";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Session"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21ManualDraft"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview created. */
+            201: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    /** @description Canonical scoped preview GET URI. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    deleteSessionAttendanceList: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21DestructiveConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Receipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelAttendanceListPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Cancelled"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    updateAttendanceListPreview: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                view?: "input" | "added" | "removed" | "final";
+            };
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21PreviewUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Preview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    saveAttendanceListPreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Receipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getActivityParticipationProposal: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Proposal"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listParticipationListVersions: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Versions"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmParticipationListVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag of the reviewed resource. Wildcards are not accepted. */
+                "If-Match": string;
+            };
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UC21VersionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21VersionResult"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getParticipationListVersion: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21Version"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listAttendanceResultOperations: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["UC21History"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    exportLatestParticipationList: {
+        parameters: {
+            query?: {
+                language?: "vi" | "en";
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    "Content-Disposition": string;
+                    "Content-Language": "vi" | "en";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            405: components["responses"]["Function7Error405"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                unreadOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification inbox retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferences retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesPatch"];
+            };
+        };
+        responses: {
+            /** @description Preferences saved. Returns the full object. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUnreadNotificationCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unread count retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadNotificationCountResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification marked read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    resolveNotificationTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Target resolution completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTargetResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retryNotificationEmailDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notificationId: components["parameters"]["NotificationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email delivery retry accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveryResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Delivery is already sent or has reached the retry limit. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listTrainingScoreEvidenceOptions: {
+        parameters: {
+            query: {
+                kind: "non_activity" | "additional_award";
+                facultyId?: string;
+                semesterId?: string;
+                activityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized historical policy input options. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidenceOptions"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listTrainingScoreEvidenceRecords: {
+        parameters: {
+            query: {
+                kind: "non_activity" | "additional_award";
+                facultyId?: string;
+                semesterId?: string;
+                activityId?: string;
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                studentNumber?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            items: components["schemas"]["F7PolicyEvidenceRecord"][];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                totalItems: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    createTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: components["schemas"]["F7PolicyEvidenceScope"];
+                    rows: components["schemas"]["F7PolicyEvidenceInput"][];
+                };
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    kind: "non_activity" | "additional_award";
+                    facultyId?: string;
+                    semesterId?: string;
+                    activityId?: string;
+                    /**
+                     * Format: binary
+                     * @description CSV or XLSX.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created scoped expiring preview. */
+            201: {
+                headers: {
+                    ETag: string;
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            413: components["responses"]["Function7Error413"];
+            415: components["responses"]["Function7Error415"];
+            422: components["responses"]["Function7Error422"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current preview. */
+            200: {
+                headers: {
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    cancelTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    repairTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["F7PolicyEvidenceRepair"];
+            };
+        };
+        responses: {
+            /** @description Revised preview. */
+            200: {
+                headers: {
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidencePreview"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    confirmTrainingScoreEvidencePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                previewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["F7PolicyEvidenceConfirm"];
+            };
+        };
+        responses: {
+            /** @description Atomic confirmation receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyEvidenceReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            412: components["responses"]["Function7Error412"];
+            422: components["responses"]["Function7Error422"];
+            428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnCurrentPolicyTrainingScoreSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative owned score summary and evidence status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyScoreSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnPolicyTrainingScoreSummary: {
+        parameters: {
+            query: {
+                semesterId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned score summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyScoreSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    listOwnPolicyTrainingScoreContributions: {
+        parameters: {
+            query: {
+                semesterId: string;
+                category?: number;
+                sectionKey?: string;
+                ruleKey?: string;
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owned contribution page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            semesterId: string;
+                            policyKey: string | null;
+                            interpretationRevision: string | null;
+                            /** @enum {string} */
+                            status: "available" | "no_records" | "incomplete" | "unavailable" | "integrity_exception" | "not_assessed";
+                            reasonCodes: string[];
+                            items: components["schemas"]["F7PolicyScoreContribution"][];
+                            pagination: {
+                                page: number;
+                                limit: number;
+                                totalItems: number;
+                                totalPages: number;
+                            };
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getRequestFilingOptions: {
+        parameters: {
+            query: {
+                type: components["schemas"]["RequestType"];
+                semesterId?: string;
+                activityId?: string;
+                categoryCode?: string;
+                /** @description Opaque selection from the scoped historical policy subjects. */
+                policySubjectRef?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get scoped filing options and confirmation context */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["FilingOptions"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    stageRequestEvidence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    draftKey?: string;
+                    requestId?: components["schemas"]["RequestId"];
+                    /** @enum {string} */
+                    operation: "create" | "edit" | "reply";
+                    promptId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stage a private evidence file */
+            201: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["StageResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            413: components["responses"]["FileTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listMyRequests: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                type?: components["schemas"]["RequestType"];
+                status?: components["schemas"]["RequestStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List owned requests */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["RequestPage"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecognitionSubmit"] | components["schemas"]["ActivityAppealSubmit"] | components["schemas"]["NonActivityAppealSubmit"];
+            };
+        };
+        responses: {
+            /** @description Confirm a new student request */
+            201: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Relative receipt location */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getMyRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an owned request and authorized history */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Detail"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviseRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionWrite"];
+            };
+        };
+        responses: {
+            /** @description Save an ordinary revision */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    replyToRequestPrompt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyWrite"];
+            };
+        };
+        responses: {
+            /** @description Reply to an outstanding prompt on the same request */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["EvidenceUnavailable"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    withdrawRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalWrite"];
+            };
+        };
+        responses: {
+            /** @description Confirm owner withdrawal */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRequestEvidence: {
+        parameters: {
+            query?: {
+                disposition?: "inline" | "attachment" | "metadata";
+            };
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+                evidenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized private binary preview/download, or authorized metadata when requested */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Safe preview or attachment disposition */
+                    "Content-Disposition"?: string;
+                    /** @description Actual binary length */
+                    "Content-Length"?: string;
+                    /** @description nosniff */
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Evidence"];
+                    };
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            410: components["responses"]["EvidenceUnavailable"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAssignedRequests: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List currently assigned and eligible review cases */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["AssignedRequestPage"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    openAssignedRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenWrite"];
+            };
+        };
+        responses: {
+            /** @description Open assigned request detail and begin review when applicable */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["OpenResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAssignedRequestReviewContext: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Use open for the current ETag without starting review. Review is available after opening. */
+                view?: "open" | "review";
+            };
+            header?: never;
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read authorized review and scoring context */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    /** @description Strong current request version for If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["OpenContext"] | components["schemas"]["ReviewContext"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    actOnAssignedRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+                /** @description Current strong request version advertised by this API */
+                "If-Match": string;
+            };
+            path: {
+                requestId: components["schemas"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"] | components["schemas"]["ApproveRecognition"] | components["schemas"]["ApproveActivity"] | components["schemas"]["ApproveNonActivity"] | components["schemas"]["OrdinaryRejection"] | components["schemas"]["DuplicateRejection"] | components["schemas"]["AlreadyReflectedActivity"] | components["schemas"]["AlreadyReflectedNonActivity"];
+            };
+        };
+        responses: {
+            /** @description Request information, approve or reject the current assigned request */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["MutationReceipt"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAppealWindowOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get authorized faculty and semester options */
+            200: {
+                headers: {
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["WindowOptions"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getFacultyAppealWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facultyId: string;
+                semesterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get the scoped faculty and semester window */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["Window"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    saveFacultyAppealWindow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unique key for this semantic operation and exact authorized retries */
+                "Idempotency-Key": string;
+            };
+            path: {
+                facultyId: string;
+                semesterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WindowWrite"];
+            };
+        };
+        responses: {
+            /** @description Create or update the scoped window */
+            200: {
+                headers: {
+                    /** @description Current authorized resource version */
+                    ETag?: string;
+                    /** @description Private, no-store */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["WindowResult"];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["StalePrecondition"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["InvalidSemantics"];
+            428: components["responses"]["MissingPrecondition"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
 }

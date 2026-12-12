@@ -144,7 +144,8 @@ WHERE a.status IN ('published', 'ongoing');
 CREATE OR REPLACE VIEW ai_my_registration_v AS
 SELECT r.user_id, a.title AS activity_title, r.status, r.registered_at, r.confirmed_at,
        (SELECT count(*) FROM "Attendance" t WHERE t.registration_id = r.registration_id AND t.status = 'attended') AS sessions_attended,
-       (SELECT count(*) FROM "ActivitySchedule" s WHERE s.activity_id = r.activity_id) AS sessions_total
+       (SELECT count(*) FROM "ActivitySchedule" s WHERE s.activity_id = r.activity_id) AS sessions_total,
+       r.activity_id   -- last, so CREATE OR REPLACE works on databases made before it (migration 009)
 FROM "Registration" r
 JOIN "Activity" a ON a.activity_id = r.activity_id;
 

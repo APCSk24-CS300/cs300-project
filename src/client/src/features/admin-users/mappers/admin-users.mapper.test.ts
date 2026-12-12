@@ -4,7 +4,7 @@ import {
   toCreateUserRequest,
   toFaculties,
   toFaculty,
-  toRolePermissions,
+  toRolePermissionSet,
 } from "@/features/admin-users/mappers/admin-users.mapper";
 
 describe("admin-users mappers", () => {
@@ -66,9 +66,14 @@ describe("admin-users mappers", () => {
     ]);
   });
 
-  it("maps role permissions", () => {
-    expect(
-      toRolePermissions("student", { permissions: [{ code: "registration.create", description: "Register" }, { description: "x" }] }),
-    ).toEqual({ role: "student", permissions: [{ code: "registration.create", description: "Register" }] });
+  it("role permissions: default and allowed set, entries without id or code dropped, sorted by code", () => {
+    const set = toRolePermissionSet("student", "1", {
+      permissions: [{ id: "1", code: "registration.create", description: "Register" }, { description: "x" }],
+      allowed: [{ id: "2", code: "ai.chat" }, { id: "1", code: "registration.create" }],
+      version: 3,
+    });
+    expect(set.permissions).toEqual([{ id: "1", code: "registration.create", description: "Register" }]);
+    expect(set.allowed.map((p) => p.code)).toEqual(["ai.chat", "registration.create"]);
+    expect(set.version).toBe(3);
   });
 });

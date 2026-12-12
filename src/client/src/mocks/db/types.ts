@@ -1,3 +1,4 @@
+import type { MockManager } from "@/mocks/db/manager-activities";
 import type { RoleCode } from "@/libs/roles";
 
 export type AccountStatus = "active" | "inactive";
@@ -62,15 +63,115 @@ export type OperationName =
   | "listUsers"
   | "createUser"
   | "listFaculties"
+  | "getUser"
+  | "updateUser"
+  | "changeUserRole"
+  | "changeUserStatus"
+  | "listPermissions"
+  | "getAccountPermissions"
+  | "replaceAccountPermissions"
+  | "previewDefaultApplication"
+  | "applyDefault"
+  | "replaceRolePermissions"
+  | "listAuditLogs"
+  | "uploadImport"
+  | "confirmImport"
+  | "reissuePassword"
+  | "manageConfig"
+  | "viewReports"
+  | "listLookups"
+  | "manageMemberships"
+  | "manageAttachments"
+  | "listManagerActivities"
+  | "saveManagerActivity"
+  | "publishManagerActivity"
+  | "transitionManagerActivity"
+  | "listManagerHistory"
+  | "listAnnouncements"
+  | "publishAnnouncement"
+  | "viewManagerReport"
+  | "exportManagerReport"
+  | "importActivities"
   | "listRoles"
   | "listServices"
   | "manageServiceLinks"
   | "getProfile"
+  | "getCalendar"
+  | "exportCalendar"
   | "updateProfile"
   | "uploadAvatar"
-  | "removeAvatar";
+  | "removeAvatar"
+  | "aiChat";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
-export type OperationId = OperationName | `${OperationName}:network` | "uploadAvatar:conflict" | "removeAvatar:conflict";
+/** `aiChat:rate-limited` / `aiChat:unavailable` = the BE's 429 (10 per minute) and 503 (AI down or out of quota). */
+export type OperationId =
+  | OperationName
+  | `${OperationName}:network`
+  | "uploadAvatar:conflict"
+  | "removeAvatar:conflict"
+  | "aiChat:rate-limited"
+  | "aiChat:unavailable";
+
+/** One row of an import session: what validation said about one line of the uploaded file. */
+export interface MockImportRow {
+  rowNumber: number;
+  status: "valid" | "invalid";
+  action: "create" | "update" | "none" | null;
+  errors: { field: string; code: string; message: string }[];
+  proposedValues: Record<string, unknown>;
+}
+
+/** A validated upload waiting for confirm (spec FR-009..FR-014). `expired` is derived from `expiresAt`. */
+export interface MockImport {
+  id: string;
+  resource: string;
+  status: "validated" | "confirmed" | "cancelled";
+  fileName: string;
+  rows: MockImportRow[];
+  createdBy: string;
+  result: { created: number; updated: number; skipped: number } | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** Categories, criteria and scoring policy versions of System Configuration (UC-30). */
+export interface MockConfig {
+  categories: { id: string; name: string; description: string; active: boolean; version: number }[];
+  /** Activities that use each category id. */
+  activitiesByCategory: Record<string, number>;
+  criteria: { id: string; code: string; name: string; description: string; active: boolean; version: number }[];
+  versions: {
+    id: string;
+    criterionId: string;
+    semesterId: string;
+    activationAt: string;
+    /** Null while the version is a draft. */
+    activatedAt: string | null;
+    weight: number;
+    minPoints: number;
+    maxPoints: number;
+    semesterCap: number;
+    version: number;
+  }[];
+  /** Version ids that awards were made under; they never change. */
+  usedVersions: string[];
+  awardsByCriterion: Record<string, number>;
+  semesterIds: string[];
+  seq: number;
+}
+
+/** One audit entry (BR-ADM-03): who changed what, why, and the values before and after. */
+export interface MockAudit {
+  id: string;
+  occurredAt: string;
+  actorId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  reason: string | null;
+  beforeValues: Record<string, unknown> | null;
+  afterValues: Record<string, unknown> | null;
+}
 
 export interface MockDb {
   version: 1;
@@ -78,7 +179,10 @@ export interface MockDb {
   faculties: MockFaculty[];
   roles: MockRole[];
   permissions: MockPermission[];
+  /** Role defaults (specs/008-permission-model). */
   rolePermissions: Record<string, string[]>;
+  /** Account sets; see mocks/db/permissions.ts. Older stores lack it; `readDb` migrates. */
+  userPermissions?: Record<string, string[]>;
   /** Tokens issued by the mock: jti -> user id. Unknown jti = forged token. */
   issuedTokens: Record<string, string>;
   revokedTokenIds: string[];
@@ -88,4 +192,11 @@ export interface MockDb {
   /** Hub links (plan 005). Older stores lack them; `readDb` migrates (see store.ts). */
   serviceLinks: MockServiceLink[];
   nextServiceLinkId: number;
+  /** Administration (specs/006-system-admin). Older stores lack them; `readDb` migrates (see store.ts). */
+  audit?: MockAudit[];
+  imports?: MockImport[];
+  config?: MockConfig;
+  roleVersions?: Record<string, number>;
+  /** Activity Management (specs/007-activity-management). Older stores lack it; `ensureManager` adds it. */
+  manager?: MockManager;
 }

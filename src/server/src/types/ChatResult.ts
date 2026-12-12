@@ -11,7 +11,7 @@ export type ChatRequest = PromptRequest;
 
 /**
  * An activity the reply talks about, shown as a card with View and Register under the answer.
- * Built from search_activities rows (never from the model's text), so it always names a real, visible activity.
+ * Built from search_activities or recommend_activities rows (never from the model's text), so it always names a real, visible activity.
  * Times are ISO 8601 (UTC); the client shows them in Vietnam time.
  */
 export interface ActivityCard {
@@ -23,8 +23,18 @@ export interface ActivityCard {
 	registration_closes_at: string | null,
 	starts_at: string | null,
 	location: string | null,
-	sessions: { starts_at: string, ends_at: string }[]   // ISO; the client uses them to stop ticking two that overlap
+	sessions: { starts_at: string, ends_at: string }[],  // ISO; the client uses them to stop ticking two that overlap
+	recommendation?: CardRecommendation   // recommend_activities only: why it was picked, shown as a small line under the card
 }
+
+/** Why recommend_activities picked an activity. `section` is the score category (1 to 6) for missing_points. */
+export type RecommendationReason =
+	| { kind: 'missing_points', section: number }
+	| { kind: 'preference' }
+	| { kind: 'suggestion' };
+
+/** The reason plus its English line, e.g. "Based on your missing points in Section 2"; the client shows its own translation. */
+export type CardRecommendation = RecommendationReason & { text: string };
 
 /** What AIGateway.chat returns. The controller turns it into a ServiceResponse. */
 export interface ChatResult {

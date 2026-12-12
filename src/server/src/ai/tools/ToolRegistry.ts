@@ -2,9 +2,10 @@ import type { ToolCall, ToolDeclaration } from '../../clients/LLMClient.ts';
 import type { ActivityRow, BookedSessionRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
 import { overlaps } from '../../helper/scheduleOverlap.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
-import type { ActivityCard } from '../../types/ChatResult.ts';
+import type { ActivityCard, RecommendationReason } from '../../types/ChatResult.ts';
 import { toIso, toVietnamTime } from './vietnamTime.ts';
 import type { PolicySearch } from '../retrieval/Retriever.ts';
+import type { SectionGapSource } from './sectionGaps.ts';
 
 /** What happened when the server ran one tool call; becomes one AiToolCall row. */
 export interface ToolOutcome {
@@ -14,7 +15,7 @@ export interface ToolOutcome {
 	rowCount: number | null,
 	durationMs: number,
 	result: Record<string, unknown>,  // sent back to the model
-	activities?: ActivityCard[]       // search_activities only: the rows as cards the reply can link to
+	activities?: ActivityCard[]       // search_activities and recommend_activities: the rows as cards the reply can link to
 }
 
 /**
@@ -38,11 +39,18 @@ const MAX_PROPOSED = 5;
 const REGISTRATION_STATUSES = ['pending_approval', 'confirmed', 'waitlisted', 'rejected', 'cancelled'] as const;
 const MAX_TEXT = 100;
 
+/** What the lookups may use besides the read-only views. */
+interface ToolDeps {
+	policy?: PolicySearch,
+	gaps?: SectionGapSource,
+	random: () => number
+}
+
 interface ToolDef {
 	declaration: ToolDeclaration,
 	roles: AIIdentity['roles'][number][],
 	keys: string[],
-	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore, policy?: PolicySearch): Promise<unknown[]>,
+	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore, deps: ToolDeps): Promise<unknown[]>,
 	needsPolicy?: boolean,                    // offered only when a policy search is configured
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
 	cards?(rows: unknown[]): ActivityCard[]
@@ -161,9 +169,10 @@ function activityForModel(row: ActivityRow) {
 	};
 }
 
-function activityCard(row: ActivityRow): ActivityCard {
+function activityCard(row: ActivityRow & { recommendation?: RecommendationReason }): ActivityCard {
 	const first = scheduleOf(row)[0];
 	return {
+		...(row.recommendation ? { recommendation: { ...row.recommendation, text: reasonText(row.recommendation) } } : {}),
 		activity_id: row.activity_id,
 		title: row.title,
 		category: row.category,
@@ -195,6 +204,99 @@ function optLimit(args: Record<string, unknown>, max: number, fallback: number):
 	if (v === undefined || v === null) return fallback;
 	if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > max) throw new ArgumentError(`limit must be a whole number from 1 to ${max}`);
 	return v;
+}
+
+// ---- recommend_activities ----
+
+/** The reason as one English line: sent to the model as recommended_because, and on the card. */
+export function reasonText(reason: RecommendationReason): string {
+	switch (reason.kind) {
+		case 'missing_points': return `Based on your missing points in Section ${reason.section}`;
+		case 'preference': return 'Based on your preference';
+		case 'suggestion': return 'Suggested to try something new';
+	}
+}
+
+/**
+ * The usual share of a recommendation list that targets missing points; the rest follows the student's interests
+ * (or is a random pick when they have none). It is a starting split, not a quota: when either side runs out of
+ * activities (no missing points, no matching interests), the other side fills the list.
+ */
+export const GAP_SHARE = 0.7;
+const MAX_RECOMMEND_ROWS = 100;
+
+/** Score category of an activity ("Section 2" for policy section 2.3), or null when it is not classified. */
+function sectionOf(row: ActivityRow): number | null {
+	const key = row.training_section_key;
+	return typeof key === 'string' && /^[1-6][.]/.test(key) ? Number(key[0]) : null;
+}
+
+export type Recommendation = { row: ActivityRow, reason: RecommendationReason };
+
+/**
+ * Chooses up to `limit` distinct activities from `rows` (already filtered: open, eligible, not registered, no clash).
+ * 1. About GAP_SHARE of the list from the sections the student is missing points in. Sections are shared out in
+ *    proportion to their missing points (highest-averages method), so a big gap gets more activities than a small one.
+ * 2. The rest from the student's interest categories, or random activities when they have no interests.
+ * 3. Whatever is still free: back to missing points, then interests, then random, until the list is full or no
+ *    activity is left. So the list always has `limit` items when there are that many candidates.
+ */
+export function pickRecommendations(rows: readonly ActivityRow[], gaps: ReadonlyMap<number, number>,
+	interests: ReadonlySet<number>, limit: number, random: () => number): Recommendation[] {
+	const picked: Recommendation[] = [];
+	const used = new Set<string>();
+
+	const bySection = new Map<number, ActivityRow[]>();
+	for (const row of rows) {
+		const section = sectionOf(row);
+		if (section !== null && (gaps.get(section) ?? 0) > 0) bySection.set(section, [...(bySection.get(section) ?? []), row]);
+	}
+	const takenFrom = new Map<number, number>();
+	const nextGap = (): Recommendation | null => {
+		let best: number | null = null, bestScore = 0;
+		for (const section of [...bySection.keys()].sort((a, b) => a - b)) {   // ties go to the lower section
+			const list = bySection.get(section)!;
+			while (list.length > 0 && used.has(list[0].activity_id)) list.shift();
+			const score = list.length > 0 ? gaps.get(section)! / ((takenFrom.get(section) ?? 0) + 1) : 0;
+			if (score > bestScore) { best = section; bestScore = score; }
+		}
+		if (best === null) return null;
+		takenFrom.set(best, (takenFrom.get(best) ?? 0) + 1);
+		return { row: bySection.get(best)!.shift()!, reason: { kind: 'missing_points', section: best } };
+	};
+
+	const fromList = (list: ActivityRow[], reason: RecommendationReason) => (): Recommendation | null => {
+		while (list.length > 0) {
+			const row = list.shift()!;
+			if (!used.has(row.activity_id)) return { row, reason };
+		}
+		return null;
+	};
+	const nextPreference = fromList(rows.filter(r => typeof r.category_id === 'number' && interests.has(r.category_id)),
+		{ kind: 'preference' });
+	const shuffled = [...rows];
+	for (let i = shuffled.length - 1; i > 0; i--) {
+		const j = Math.floor(random() * (i + 1));
+		[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+	}
+	const nextRandom = fromList(shuffled, { kind: 'suggestion' });
+
+	const take = (next: () => Recommendation | null, count: number) => {
+		for (let k = 0; k < count && picked.length < limit; k++) {
+			const p = next();
+			if (!p) return;
+			used.add(p.row.activity_id);
+			picked.push(p);
+		}
+	};
+	// Leave at least one place for the other side when the list has room for two.
+	const gapTarget = limit >= 2 ? Math.min(Math.round(limit * GAP_SHARE), limit - 1) : limit;
+	take(nextGap, gapTarget);
+	take(interests.size > 0 ? nextPreference : nextRandom, limit - picked.length);
+	take(nextGap, limit - picked.length);
+	take(nextPreference, limit - picked.length);
+	take(nextRandom, limit - picked.length);
+	return picked;
 }
 
 const TOOLS: ToolDef[] = [
@@ -241,6 +343,42 @@ const TOOLS: ToolDef[] = [
 	},
 	{
 		declaration: {
+			name: 'recommend_activities',
+			description: 'Recommend activities for the current student when they ask what to join, for suggestions or for '
+				+ 'recommendations without naming what they want. Picks open activities they are eligible for, have not '
+				+ 'registered for and that do not clash with their booked sessions: mostly ones that give points in the score '
+				+ 'sections they are missing points in, the rest from the categories they like (or a few new ones to try). '
+				+ 'Each row has recommended_because: tell the student why in a few words if useful. For a specific topic or '
+				+ 'category, use search_activities instead.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					limit: { type: 'INTEGER', description: 'How many recommendations, 1 to 10 (default 5)' }
+				}
+			}
+		},
+		roles: ['student'],
+		keys: ['limit'],
+		async run(identity, args, data, deps) {
+			const limit = optLimit(args, 10, 5);
+			const [rows, booked, interests, gaps] = await Promise.all([
+				data.recommendationCandidates(identity.userId, identity.facultyId, MAX_RECOMMEND_ROWS),   // verified identity only
+				data.myBookedSessions(identity.userId),
+				data.myInterestCategoryIds(identity.userId),
+				deps.gaps ? deps.gaps.missingPoints(identity.userId) : Promise.resolve(new Map<number, number>())
+			]);
+			const open = rows.filter(row => !clashes(row, booked));
+			return pickRecommendations(open, gaps, new Set(interests), limit, deps.random)
+				.map(p => ({ ...p.row, recommendation: p.reason }));
+		},
+		forModel: row => {
+			const { category_id: _categoryId, recommendation, ...rest } = row as ActivityRow & { recommendation: RecommendationReason };
+			return { ...activityForModel(rest as ActivityRow), recommended_because: reasonText(recommendation) };
+		},
+		cards: rows => (rows as ActivityRow[]).map(activityCard)
+	},
+	{
+		declaration: {
 			name: 'get_my_registrations',
 			description: "List the current student's own activity registrations with status and attendance. "
 				+ 'It can only ever return the signed-in student\'s records.',
@@ -282,10 +420,10 @@ const TOOLS: ToolDef[] = [
 		roles: ['student', 'manager'],
 		keys: ['query', 'limit'],
 		needsPolicy: true,
-		async run(_identity, args, _data, policy) {
+		async run(_identity, args, _data, deps) {
 			const query = optText(args, 'query');
 			if (!query) throw new ArgumentError('query must be a non-empty text');
-			return policy!.searchPolicy(query, optLimit(args, 6, 4));
+			return deps.policy!.searchPolicy(query, optLimit(args, 6, 4));
 		},
 		forModel: row => row
 	}
@@ -305,12 +443,21 @@ export class ToolRegistry {
 	private readonly data: ToolDataStore;
 	private readonly now: () => number;
 	private readonly policy?: PolicySearch;
+	private readonly gaps?: SectionGapSource;
+	private readonly random: () => number;
 
-	/** `policy` adds the search_policy tool (specs/010); without it the tool is neither offered nor run. */
-	constructor(data: ToolDataStore, now: () => number = Date.now, policy?: PolicySearch) {
+	/**
+	 * `policy` adds the search_policy tool (specs/010); without it the tool is neither offered nor run.
+	 * `recommend.gaps` lets recommend_activities favour the score sections the student is missing points in; without it,
+	 * recommendations follow interests only. `recommend.random` picks the random suggestions (tests pass a fixed one).
+	 */
+	constructor(data: ToolDataStore, now: () => number = Date.now, policy?: PolicySearch,
+		recommend: { gaps?: SectionGapSource, random?: () => number } = {}) {
 		this.data = data;
 		this.now = now;
 		this.policy = policy;
+		this.gaps = recommend.gaps;
+		this.random = recommend.random ?? Math.random;
 	}
 
 	private available(t: AnyTool): boolean {
@@ -343,9 +490,13 @@ export class ToolRegistry {
 		}
 		try {
 			if (tool.act) return done(true, tool.act(args, session), null);
-			const rows = await tool.run(identity, args, this.data, this.policy);
+			const rows = await tool.run(identity, args, this.data, { policy: this.policy, gaps: this.gaps, random: this.random });
 			const cards = tool.cards?.(rows);
-			for (const card of cards ?? []) session.found.set(card.activity_id, card);
+			for (const card of cards ?? []) {
+				// A later plain search keeps the reason a recommendation gave the same activity.
+				const recommendation = card.recommendation ?? session.found.get(card.activity_id)?.recommendation;
+				session.found.set(card.activity_id, recommendation ? { ...card, recommendation } : card);
+			}
 			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, cards);
 		} catch (err) {
 			if (err instanceof ArgumentError) return done(false, { error: err.message }, null);

@@ -1,0 +1,152 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newToolSession, pickRecommendations, ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
+import { missingByCategory, TrainingScoreSectionGaps } from '../../../src/ai/tools/sectionGaps.ts';
+import { Function7Error } from '../../../src/services/Function7Access.ts';
+import type { ActivityRow } from '../../../src/repositories/AiToolViewsRepository.ts';
+import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
+import { FakeToolDataStore } from '../../helpers/fakes.ts';
+
+const student: AIIdentity = { userId: 'S1', roles: ['student'], facultyId: 'F1' };
+const manager: AIIdentity = { userId: 'M1', roles: ['manager'], facultyId: null };
+
+/** An open activity in policy section `section` (e.g. '2.3') and activity category `categoryId`. */
+function act(id: string, section: string | null, categoryId: number, schedule: unknown[] = []): ActivityRow {
+	return { activity_id: id, title: `Activity ${id}`, category: `Cat ${categoryId}`, organization: 'Union', description: null,
+		registration_opens_at: null, registration_closes_at: null, seats_left: 10, schedule,
+		category_id: categoryId, training_section_key: section };
+}
+
+const gapsOf = (entries: [number, number][]) => ({ async missingPoints() { return new Map(entries); } });
+const firstRandom = () => 0;   // a fixed shuffle, so the random picks are predictable
+
+function registry(data: FakeToolDataStore, gaps = gapsOf([])) {
+	return new ToolRegistry(data, Date.now, undefined, { gaps, random: firstRandom });
+}
+
+async function recommend(r: ToolRegistry, args: Record<string, unknown> = {}, session = newToolSession()) {
+	const out = await r.run(student, { name: 'recommend_activities', args }, session);
+	return { out, rows: (out.result as any).rows as any[], reasons: (out.activities ?? []).map(c => c.recommendation?.text) };
+}
+
+test('recommend_activities: about 70% from missing points (bigger gap, more activities), the rest from interests', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [
+		act('S2a', '2.2', 1), act('S2b', '2.3', 1), act('S2c', '2.4', 1), act('S2d', '2.5', 1),
+		act('S4a', '4.1', 1), act('S4b', '4.2', 1),
+		act('P1', '5.1', 7), act('P2', null, 7), act('X1', null, 3)
+	];
+	data.interests = [7];
+	const { out, rows, reasons } = await recommend(registry(data, gapsOf([[2, 15], [4, 5]])));
+	assert.equal(out.allowed, true);
+	assert.equal(out.rowCount, 5);
+	assert.deepEqual(rows.map(r => r.activity_id), ['S2a', 'S2b', 'S2c', 'S4a', 'P1']);
+	assert.deepEqual(reasons, [
+		'Based on your missing points in Section 2', 'Based on your missing points in Section 2',
+		'Based on your missing points in Section 2', 'Based on your missing points in Section 4',
+		'Based on your preference'
+	]);
+	assert.equal(rows[0].recommended_because, 'Based on your missing points in Section 2');
+	assert.deepEqual(out.activities![3].recommendation, { kind: 'missing_points', section: 4, text: 'Based on your missing points in Section 4' });
+	assert.deepEqual(out.activities![4].recommendation, { kind: 'preference', text: 'Based on your preference' });
+	assert.ok(!('category_id' in rows[0]) && !('recommendation' in rows[0]), 'the model gets only the line');
+});
+
+test('recommend_activities: a student with no missing points gets a full list from interests, then new things to try', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('P1', '2.1', 7), act('P2', '4.1', 7), act('X1', null, 3), act('X2', '1.3.4', 3), act('X3', null, 4)];
+	data.interests = [7];
+	const { rows, reasons } = await recommend(registry(data, gapsOf([])), { limit: 4 });
+	assert.equal(rows.length, 4);
+	assert.deepEqual(reasons.slice(0, 2), ['Based on your preference', 'Based on your preference']);
+	assert.deepEqual(reasons.slice(2), ['Suggested to try something new', 'Suggested to try something new']);
+	assert.equal(new Set(rows.map(r => r.activity_id)).size, 4);
+});
+
+test('recommend_activities: without interests the other 30% is random activities', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('S3a', '3.1', 1), act('S3b', '3.2', 1), act('S3c', '3.3', 1), act('S3d', '3.4', 1), act('S3e', '3.5', 1),
+		act('S3f', '3.6', 1), act('S3g', '3.1', 1), act('X1', null, 2), act('X2', null, 2), act('X3', null, 2)];
+	const { rows, reasons } = await recommend(registry(data, gapsOf([[3, 20]])), { limit: 10 });
+	assert.equal(rows.length, 10);
+	assert.deepEqual(reasons.filter(r => r?.startsWith('Based on your missing points')).length, 7);
+	assert.deepEqual(reasons.filter(r => r === 'Suggested to try something new').length, 3);
+	assert.equal(data.interestQueries[0], 'S1');
+});
+
+test('recommend_activities: when the missing-points pool runs short, interests and random fill the list to the limit', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('S2a', '2.1', 1), act('P1', null, 7), act('P2', null, 7), act('X1', null, 3), act('X2', null, 3)];
+	data.interests = [7];
+	const { rows, reasons } = await recommend(registry(data, gapsOf([[2, 10]])), { limit: 5 });
+	assert.equal(rows.length, 5);
+	assert.deepEqual(reasons, ['Based on your missing points in Section 2', 'Based on your preference', 'Based on your preference',
+		'Suggested to try something new', 'Suggested to try something new']);
+});
+
+test('recommend_activities: when interests run short, missing points fill the rest', async () => {
+	const rows = [act('S2a', '2.1', 1), act('S2b', '2.2', 1), act('S2c', '2.3', 1), act('S2d', '2.4', 1), act('S2e', '2.5', 1), act('P1', null, 7)];
+	const picks = pickRecommendations(rows, new Map([[2, 10]]), new Set([7]), 6, firstRandom);
+	assert.deepEqual(picks.map(p => p.row.activity_id), ['S2a', 'S2b', 'S2c', 'S2d', 'P1', 'S2e']);
+});
+
+test('recommend_activities: fewer candidates than asked returns each once; an activity in both pools counts once', () => {
+	const rows = [act('B1', '2.1', 7), act('B2', '2.2', 7)];
+	const picks = pickRecommendations(rows, new Map([[2, 10]]), new Set([7]), 5, firstRandom);
+	assert.deepEqual(picks.map(p => p.row.activity_id), ['B1', 'B2']);
+	assert.deepEqual(pickRecommendations([], new Map([[2, 10]]), new Set([7]), 5, firstRandom), []);
+});
+
+test('recommend_activities: only open, non-clashing candidates of the verified student; checks its arguments', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('Clash', '2.1', 1, [{ starts_at: '2026-12-20T01:00:00Z', ends_at: '2026-12-20T03:00:00Z' }]), act('Ok', '2.2', 1)];
+	data.booked = [{ activity_id: 'Mine', starts_at: new Date('2026-12-20T02:00:00Z'), ends_at: new Date('2026-12-20T04:00:00Z') }];
+	const r = registry(data, gapsOf([[2, 10]]));
+	const { rows } = await recommend(r);
+	assert.deepEqual(rows.map(x => x.activity_id), ['Ok']);
+	assert.deepEqual(data.candidateQueries, [{ userId: 'S1', facultyId: 'F1', limit: 100 }]);
+
+	assert.equal((await recommend(r, { limit: 11 })).out.allowed, false);
+	assert.equal((await recommend(r, { category: 'Volunteering' })).out.allowed, false);
+	assert.equal((await r.run(manager, { name: 'recommend_activities', args: {} })).allowed, false);
+	assert.equal(data.candidateQueries.length, 1);
+});
+
+test('recommend_activities: works without a gap source, and the cards can be shown and keep their reason', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('P1', '2.1', 7)];
+	data.interests = [7];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	const { reasons } = await recommend(r, {}, session);
+	assert.deepEqual(reasons, ['Based on your preference']);
+	await r.run(student, { name: 'search_activities', args: {} }, session);   // the same activity found again by a search
+	assert.equal(session.found.get('P1')!.recommendation?.text, 'Based on your preference');
+	assert.equal((await r.run(student, { name: 'show_activities', args: { activity_ids: ['P1'] } }, session)).allowed, true);
+});
+
+test('missingByCategory: maximum minus effective points, no score yet means the whole section is missing', () => {
+	const gaps = missingByCategory([
+		{ category: 1, maximum: 20, effectivePoints: '20' },
+		{ category: 2, maximum: 25, effectivePoints: '10' },
+		{ category: 3, maximum: 20, effectivePoints: null },
+		{ category: 4, maximum: 25, effectivePoints: '30' }
+	]);
+	assert.deepEqual([...gaps], [[2, 15], [3, 20]]);
+});
+
+test('TrainingScoreSectionGaps reads the current semester score of the verified user, and is empty when it cannot', async () => {
+	const pool = { async query() { return { rows: [{ id: '12' }] }; } } as any;
+	const read: string[][] = [];
+	const scores = { async read(actor: string, semesterId: string) {
+		read.push([actor, semesterId]);
+		return { summary: { categories: [{ category: 2, maximum: 25, effectivePoints: '5' }] } };
+	} };
+	assert.deepEqual([...await new TrainingScoreSectionGaps(pool, scores).missingPoints('S1')], [[2, 20]]);
+	assert.deepEqual(read, [['S1', '12']]);
+
+	const denied = { async read(): Promise<never> { throw new Function7Error(403, 'FORBIDDEN', 'no'); } };
+	assert.equal((await new TrainingScoreSectionGaps(pool, denied).missingPoints('S1')).size, 0);
+	const noSemester = { async query() { return { rows: [] }; } } as any;
+	assert.equal((await new TrainingScoreSectionGaps(noSemester, scores).missingPoints('S1')).size, 0);
+});

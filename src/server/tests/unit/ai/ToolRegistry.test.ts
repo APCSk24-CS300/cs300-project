@@ -14,7 +14,7 @@ function names(r: ToolRegistry, who: AIIdentity) {
 
 test('tools offered by role: student all, manager search and show, administrator none', () => {
 	const r = new ToolRegistry(new FakeToolDataStore());
-	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
+	assert.deepEqual(names(r, student), ['get_my_registrations', 'propose_registrations', 'recommend_activities', 'search_activities', 'show_activities']);
 	assert.deepEqual(names(r, manager), ['search_activities', 'show_activities']);
 	assert.deepEqual(names(r, admin), []);
 });

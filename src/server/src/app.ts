@@ -147,6 +147,7 @@ import { createAttendanceListRoute, createManagerAttendanceRoute } from './route
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
 import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
 import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
+import { TrainingScoreSectionGaps } from './ai/tools/sectionGaps.ts';
 import { readRequestScoringContext } from './services/RequestScoringContext.ts';
 import { StudentParticipationController } from './controllers/StudentParticipationController.ts';
 import { createStudentParticipationRoute } from './routes/StudentParticipationRoute.ts';
@@ -264,8 +265,9 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(
-		new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext),adminAccess));
+	// One reader of the student's own training score: their score page and the assistant's recommendations.
+	const ownScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext);
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownScores,adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	// These operations have no runtime providers in normal composition. The local harness injects them explicitly.
 	app.use('/api/v1/requests', createRequestFilingRoute(options.requests?.filing, adminAccess, options.requests?.appeals));
@@ -294,7 +296,8 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: aiSettings,
 		logger: usageLogger,
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch,
+			{ gaps: new TrainingScoreSectionGaps(DbConnection.pool, ownScores) }),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'

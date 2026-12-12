@@ -122,7 +122,7 @@ test('tools: runs the requested lookup, sends rows back, answers, and logs the t
 	assert.equal(r.reply, 'Green Summer has 4 seats left.');
 	assert.equal(contexts.length, 2);
 	assert.deepEqual(contexts[0]!.declarations.map(d => d.name).sort(),
-		['get_my_registrations', 'propose_registrations', 'search_activities', 'show_activities']);
+		['get_my_registrations', 'propose_registrations', 'recommend_activities', 'search_activities', 'show_activities']);
 	assert.equal(contexts[1]!.exchanges.length, 1);
 	assert.deepEqual(contexts[1]!.exchanges[0].modelTurn, { raw: 1 });
 	assert.equal((contexts[1]!.exchanges[0].results[0] as any).rows[0].title, 'Green Summer');

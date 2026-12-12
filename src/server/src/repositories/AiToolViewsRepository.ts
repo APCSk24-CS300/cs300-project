@@ -23,7 +23,9 @@ export interface ActivityRow {
 	registration_opens_at: string | null,
 	registration_closes_at: string | null,
 	seats_left: number | null,
-	schedule: unknown
+	schedule: unknown,
+	category_id?: number | null,           // recommendation candidates only (migration 026)
+	training_section_key?: string | null   // recommendation candidates only: policy section, e.g. '2.3'; null when unclassified
 }
 
 /** One of the user's own registrations. Contains no user id (FR-013). */
@@ -47,7 +49,14 @@ export interface BookedSessionRow {
 export interface ToolDataStore {
 	searchActivities(search: ActivitySearch): Promise<ActivityRow[]>,
 	myRegistrations(userId: string, status: string | null, limit: number): Promise<RegistrationRow[]>,
-	myBookedSessions(userId: string): Promise<BookedSessionRow[]>
+	myBookedSessions(userId: string): Promise<BookedSessionRow[]>,
+	/**
+	 * Open activities for recommend_activities: the same rules as searchActivities with openOnly and no text filter,
+	 * plus category_id and training_section_key (migration 026).
+	 */
+	recommendationCandidates(userId: string, facultyId: string | null, limit: number): Promise<ActivityRow[]>,
+	/** Category ids of the user's own "UserInterest" rows (ai_my_interest_v). */
+	myInterestCategoryIds(userId: string): Promise<number[]>
 }
 
 // Escape LIKE wildcards so the model's text is matched literally.
@@ -67,9 +76,19 @@ export class AiToolViewsRepository implements ToolDataStore {
 	}
 
 	async searchActivities(s: ActivitySearch): Promise<ActivityRow[]> {
+		return this.activities(s, '');
+	}
+
+	async recommendationCandidates(userId: string, facultyId: string | null, limit: number): Promise<ActivityRow[]> {
+		return this.activities({ userId, facultyId, query: null, category: null, openOnly: true, limit },
+			', category_id, training_section_key');
+	}
+
+	// `columns` is one of the fixed strings above, never text from the model.
+	private async activities(s: ActivitySearch, columns: string): Promise<ActivityRow[]> {
 		const { rows } = await this.pool.query(
 			`SELECT activity_id, title, category, organization, left(description, 300) AS description,
-			        registration_opens_at, registration_closes_at, seats_left, schedule
+			        registration_opens_at, registration_closes_at, seats_left, schedule${columns}
 			 FROM ai_activity_public_v
 			 WHERE (faculty_ids IS NULL OR $1::text = ANY (faculty_ids))
 			   AND ($2::text IS NULL OR title ILIKE $2 OR description ILIKE $2 OR category ILIKE $2)
@@ -87,6 +106,12 @@ export class AiToolViewsRepository implements ToolDataStore {
 			[s.facultyId, s.query ? likePattern(s.query) : null, s.category ? likePattern(s.category) : null,
 			 s.openOnly, s.limit, s.userId]);
 		return rows;
+	}
+
+	async myInterestCategoryIds(userId: string): Promise<number[]> {
+		const { rows } = await this.pool.query<{ category_id: number }>(
+			'SELECT category_id::int AS category_id FROM ai_my_interest_v WHERE user_id = $1', [userId]);
+		return rows.map(r => r.category_id);
 	}
 
 	async myBookedSessions(userId: string): Promise<BookedSessionRow[]> {

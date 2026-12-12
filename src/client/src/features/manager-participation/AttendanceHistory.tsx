@@ -28,7 +28,7 @@ export function AttendanceHistory({ activityId, locale }: { activityId: string; 
         {entries.length === 0 ? <EmptyState title={m.historyEmpty} /> : <ul className="divide-y divide-divider">
           {entries.map(({ auditId, change, actorUserId, occurredAt, reason }) => {
             if ("version" in change) return <li key={auditId} className="space-y-2 py-3">
-              <h3 className="font-medium text-heading">{locale === "vi" ? "Đã xác nhận phiên bản" : "Confirmed version"} {change.version}</h3>
+              <h3 className="font-medium text-heading">{m.confirmedVersion} {change.version}</h3>
               <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
                 <div><dt className="text-text-muted">{m.actor}</dt><dd className="break-words">{actorUserId}</dd></div>
                 <div><dt className="text-text-muted">{m.recordedAt}</dt><dd>

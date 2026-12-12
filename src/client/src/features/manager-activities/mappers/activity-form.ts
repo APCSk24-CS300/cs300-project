@@ -147,8 +147,8 @@ export const activityFormSchema = z
     const section = v as unknown as Pick<ActivityFormValues, "trainingSectionKey" | "trainingSectionReason">;
     if (section.trainingSectionKey) {
       const reason = (section.trainingSectionReason ?? "").trim();
-      if (reason === "") ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: "Say why the activity fits this section" });
-      else if (reason.length > MAX_SECTION_REASON) ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: `Use at most ${MAX_SECTION_REASON} characters` });
+      if (reason === "") ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: msg("validation.trainingSectionReason") });
+      else if (reason.length > MAX_SECTION_REASON) ctx.addIssue({ code: "custom", path: ["trainingSectionReason"], message: msg("validation.maxChars", { count: MAX_SECTION_REASON }) });
     }
   });
 

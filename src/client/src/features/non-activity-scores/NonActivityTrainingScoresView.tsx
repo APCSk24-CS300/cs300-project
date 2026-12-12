@@ -129,7 +129,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   const [receipt,setReceipt]=useState<EvidenceReceipt>(), [selected,setSelected]=useState<string[]>([]);
   const [editor,setEditor]=useState<{ rowId?:string; entry:Entry }>();
   const [confirming,setConfirming]=useState(false), [ack,setAck]=useState(false), [pending,setPending]=useState(false);
-  const [error,setError]=useState(""), [page,setPage]=useState(1);
+  const [error,setError]=useState<{ failure: unknown } | { validation: true } | null>(null), [page,setPage]=useState(1);
   const locked=useRef(false), attempt=useRef<{ intent:string; key:string }|undefined>(undefined);
   const scope: EvidenceScope=activityId ? { kind:"additional_award",activityId } : { kind:"non_activity",facultyId,semesterId };
   const scoped=Boolean(activityId || facultyId&&semesterId);
@@ -145,8 +145,8 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   const fmt=(value:string|null|undefined)=>value===null||value===undefined?"—":locale==="vi"?value.replace(".",","):value;
   const run=async (work:()=>Promise<void>)=>{
     if (locked.current) return;
-    locked.current=true; setPending(true); setError("");
-    try { await work(); } catch (failure) { setError(errorMessage(failure,m)); }
+    locked.current=true; setPending(true); setError(null);
+    try { await work(); } catch (failure) { setError({ failure }); }
     finally { locked.current=false; setPending(false); }
   };
   const accept=(next:EvidenceReview)=>{ setPreview(next);setSelected([]);setConfirming(false);setAck(false); };
@@ -155,7 +155,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   });
   const changeScope=(faculty:string,semester:string)=>{
     setFaculty(faculty);setSemester(semester);setPage(1);setPreview(undefined);setReceipt(undefined);
-    setEntry(emptyEntry);setBatch([]);setFile(undefined);setError("");
+    setEntry(emptyEntry);setBatch([]);setFile(undefined);setError(null);
   };
   const editRecord=(record:EvidenceRecord,action:"correct"|"revoke")=>{
     setEditor({ entry:fromInput({ action,studentNumber:record.studentNumber,groupKey:record.groupKey,
@@ -164,7 +164,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   const saveEdit=()=>{
     if (!editor) return;
     const value=toInput(editor.entry,groups.find(group=>group.groupKey===editor.entry.groupKey));
-    if (!value) { setError(m.validation);return; }
+    if (!value) { setError({ validation: true });return; }
     if (!editor.rowId || !preview) { void begin({ scope,rows:[value] });return; }
     const rowId=editor.rowId;
     void run(async()=>{ accept(await api.repair(preview.data.previewId,preview.etag,{ edits:[{ rowId,replacement:value }] }));setEditor(undefined); });
@@ -178,7 +178,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
     setReceipt(result);setPreview(undefined);setConfirming(false);setSelected([]);records.retry();
   });
 
-  const feedback=error && <Alert variant="error">{error}</Alert>;
+  const feedback=error && <Alert variant="error">{"validation" in error ? m.validation : errorMessage(error.failure,m)}</Alert>;
   const Container = activityId ? "section" : "main";
   return <Container lang={locale} aria-label={activityId ? m.activityTitle : undefined} className={activityId ? "space-y-6" : "space-y-6 p-4 sm:p-6"}>
     {activityId ? <h2 className="text-xl font-semibold">{m.activityTitle}</h2> : <h1 className="text-2xl font-semibold">{m.title}</h1>}
@@ -276,21 +276,21 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
             </div> },
           ]}/>
           {data.pagination.totalPages>1 && <div className="flex items-center gap-2">
-            <Button variant="secondary" aria-label={locale==="vi"?"Trang trước":"Previous page"} disabled={page<=1} onClick={()=>setPage(page-1)}>‹</Button>
+            <Button variant="secondary" aria-label={m.previousPage} disabled={page<=1} onClick={()=>setPage(page-1)}>‹</Button>
             <span>{page} / {data.pagination.totalPages}</span>
-            <Button variant="secondary" aria-label={locale==="vi"?"Trang tiếp":"Next page"} disabled={page>=data.pagination.totalPages} onClick={()=>setPage(page+1)}>›</Button>
+            <Button variant="secondary" aria-label={m.nextPage} disabled={page>=data.pagination.totalPages} onClick={()=>setPage(page+1)}>›</Button>
           </div>}
         </>}</ResourceView>
       </section>
     </>}</ResourceView>}
     <Dialog open={!!editor} title={editor?.rowId?m.repair:editor?.entry.action==="revoke"?m.revoke:m.correct}
-      onClose={()=>{ if (!pending) { setEditor(undefined);setError(""); } }}>
+      onClose={()=>{ if (!pending) { setEditor(undefined);setError(null); } }}>
       {feedback}
       {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} disabled={pending}
         set={value=>setEditor({ ...editor,entry:value })}/>
         <Button disabled={pending} onClick={saveEdit}>{m.save}</Button></div>}
     </Dialog>
-    <Dialog open={confirming} title={m.confirm} onClose={()=>{ if (!pending) { setConfirming(false);setError(""); } }}>
+    <Dialog open={confirming} title={m.confirm} onClose={()=>{ if (!pending) { setConfirming(false);setError(null); } }}>
       {feedback}
       {needsAck&&<label className="flex items-center gap-2"><input type="checkbox" checked={ack}
         onChange={event=>setAck(event.target.checked)}/>{m.acknowledge}</label>}

@@ -15,7 +15,12 @@ export function refreshTestLocale(): void {
 
 function readLocale(): Locale {
   if (typeof document === "undefined") return "en";
-  return parseLocale(document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`))?.[1]);
+
+  const cookieLocale = document.cookie.match(
+    new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`),
+  )?.[1];
+
+  return parseLocale(cookieLocale ?? "en");
 }
 
 function subscribe(listener: () => void) {

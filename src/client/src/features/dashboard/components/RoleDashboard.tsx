@@ -12,21 +12,22 @@ import { UnavailableSection } from "@/features/dashboard/components/UnavailableS
 import { StudentSemesterSummary } from "@/features/dashboard/components/StudentSemesterSummary";
 import { dashboardHref } from "@/features/dashboard/model/overview-links";
 
-const OVERVIEW_ACTIONS: Record<string, { destination: string; label: string }> = {
-  upcoming: { destination: "calendar", label: "Open calendar" },
-  registrations: { destination: "registrations", label: "View registrations" },
-  score: { destination: "activities", label: "View activities" },
-  requests: { destination: "notifications", label: "View notifications" },
-  activities: { destination: "activities", label: "Manage activities" },
-  verifications: { destination: "reports", label: "View reports" },
-  activity: { destination: "reports", label: "View reports" },
-  participation: { destination: "reports", label: "View reports" },
-  scores: { destination: "reports", label: "View reports" },
+const OVERVIEW_ACTIONS: Record<string, { destination: string; label: "calendar" | "registrations" | "activities" | "notifications" | "manageActivities" | "reports" }> = {
+  upcoming: { destination: "calendar", label: "calendar" },
+  registrations: { destination: "registrations", label: "registrations" },
+  score: { destination: "activities", label: "activities" },
+  requests: { destination: "notifications", label: "notifications" },
+  activities: { destination: "activities", label: "manageActivities" },
+  verifications: { destination: "reports", label: "reports" },
+  activity: { destination: "reports", label: "reports" },
+  participation: { destination: "reports", label: "reports" },
+  scores: { destination: "reports", label: "reports" },
 };
 
 /** Role-based university dashboard (UC-32, FR-025): tailored header, live insights, overview, shortcuts. */
 export function RoleDashboard({ user }: { user: DashboardUser }) {
   const t = useTranslations("dashboard.home");
+  const tAction = useTranslations("dashboard.actions");
   const shortcuts = flattenNav(NAVIGATION[user.role]).filter((item) => item.id !== "dashboard" && item.id !== "settings");
   const sections = DASHBOARD_SECTIONS[user.role];
   const words = useMessages().dashboard.sections[user.role] as Record<string, { title: string; description: string }>;
@@ -59,25 +60,25 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
 
       <section aria-labelledby="overview-heading">
         <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="overview-heading" className="text-xl font-semibold text-heading">Overview</h2>
+          <h2 id="overview-heading" className="text-xl font-semibold text-heading">{t("overview")}</h2>
           <span className="text-sm text-text-muted">{overviewSubtitle}</span>
         </div>
         <div className="stagger grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map((section) => {
-            const action = user.role === "manager" && section.id === "upcoming"
-              ? { destination: "activities", label: "Manage activities" }
+            const action: (typeof OVERVIEW_ACTIONS)[string] | undefined = user.role === "manager" && section.id === "upcoming"
+              ? { destination: "activities", label: "manageActivities" }
               : user.role === "administrator" && section.id === "registrations"
-                ? { destination: "reports", label: "View reports" }
+                ? { destination: "reports", label: "reports" }
                 : OVERVIEW_ACTIONS[section.id];
             const href = action ? dashboardHref(user.role, action.destination) : undefined;
             return (
               <UnavailableSection
                 key={section.id}
                 id={section.id}
-                title={section.title}
-                description={section.description}
+                title={words[section.id].title}
+                description={words[section.id].description}
                 href={href}
-                actionLabel={href ? action?.label : undefined}
+                actionLabel={href && action ? tAction(action.label) : undefined}
               />
             );
           })}

@@ -68,6 +68,28 @@ export function ActivityDiscoveryView(){
  }
  function register(){if(pending)void submitRegistration({...pending,sessionIds:[...sessionIds]});}
  const visibleItems=hideClosed?items.filter(item=>item.registrationState!=='closed'):items;
+ function filterValueLabel(
+  key: keyof DiscoveryFilters,
+  value: string,
+): string {
+  if (key === "registrationStatus") {
+    return tm(badgeText(value));
+  }
+
+  if (key === "topic") {
+    if (value === "neither") return t("neither");
+    if (value === "a") return "A";
+    if (value === "b") return "B";
+  }
+
+  if (key === "scoreCriterionId") {
+    return criteria.find(
+      option => option.value === value,
+    )?.label ?? value;
+  }
+
+  return value;
+}
  return <div className="space-y-7">
  <form onSubmit={submit} className="flex flex-col gap-4 rounded-card border border-divider bg-surface p-5 shadow-xs sm:p-6" aria-label={t('filters')}>
  <div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-0 flex-1"><FormField label={t('search')} hideRequirementBadge><input className={input} value={draft.q??''} onChange={e=>change('q',e.target.value)} /></FormField></div><div className="flex flex-wrap gap-2"><Button type="submit" size="sm" variant="activity">{t('apply')}</Button><Button type="button" size="sm" variant="activity" onClick={reset}>{t('clear')}</Button></div></div>
@@ -84,7 +106,23 @@ export function ActivityDiscoveryView(){
   <label className="inline-flex cursor-pointer items-center gap-3 text-sm font-medium leading-6 text-heading"><input type="checkbox" className="size-4 accent-primary" checked={hideClosed} onChange={event=>setHideClosed(event.target.checked)} />{t('hideClosed')}</label>
   <div role="group" aria-label={t('view')} className="flex items-center gap-2"><Button size="sm" variant={view==='grid'?'activitySelected':'activity'} aria-pressed={view==='grid'} onClick={()=>setView('grid')}>{t('grid')}</Button><Button size="sm" variant={view==='list'?'activitySelected':'activity'} aria-pressed={view==='list'} onClick={()=>setView('list')}>{t('list')}</Button></div>
  </div>
- {Object.entries(active).filter(([,value])=>Boolean(value)).length>0&&<p className="text-sm text-text-muted">{t('active',{list:Object.entries(active).filter(([,value])=>Boolean(value)).map(([key,value])=>`${t(`filterKey.${key as keyof DiscoveryFilters}`)}: ${value}`).join(" · ")})}</p>}
+{Object.entries(active).filter(([, value]) => Boolean(value)).length > 0 && (
+  <p className="text-sm text-text-muted">
+    {t("active", {
+      list: Object.entries(active)
+        .filter(([, value]) => Boolean(value))
+        .map(([key, value]) => {
+          const filterKey = key as keyof DiscoveryFilters;
+
+          return `${t(`filterKey.${filterKey}`)}: ${filterValueLabel(
+            filterKey,
+            String(value),
+          )}`;
+        })
+        .join(" · "),
+    })}
+  </p>
+)}
  <p aria-live="polite" role="status" className="text-sm text-text-muted">{tm(message)||t(hasMore?'countMore':'count',{count:String(visibleItems.length)})}</p>
  {conflict&&<Alert variant="warning" title={t('conflict')}><p>{tm(conflict.problem.message)}</p>{conflict.problem.details.length>0&&<ul className="mt-2 list-disc pl-5">{conflict.problem.details.map((detail,index)=><li key={`${index}-${detail}`}>{detail}</li>)}</ul>}<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="activity" isLoading={busyId===conflict.item.id} onClick={()=>void submitRegistration(conflict,true)}>{t('anyway')}</Button><Button size="sm" variant="activity" onClick={()=>setConflict(null)}>{t('dont')}</Button></div></Alert>}
  {status==='loading'&&<div aria-busy="true" className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-64 rounded-card" />)}</div>}

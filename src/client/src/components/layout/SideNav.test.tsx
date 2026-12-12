@@ -1,6 +1,9 @@
 import { tEnglish } from "../../../tests/english";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { act } from "@testing-library/react";
+import { refreshTestLocale } from "../../../tests/intl";
+import { LOCALE_COOKIE } from "@/i18n/config";
 import { SideNav } from "@/components/layout/SideNav";
 import { NAVIGATION, flattenNav, navigationForRole } from "@/libs/navigation";
 import { ROLE_CODES } from "@/libs/roles";
@@ -13,7 +16,7 @@ describe("SideNav (FR-024)", () => {
     const labels = Array.from(container.querySelectorAll("[data-nav-label]")).map((el) => el.textContent);
     // A group lists its own label, then its sub-items.
     expect(labels).toEqual(NAVIGATION[role].flatMap((i) => [
-      i.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(i.label),
+      tEnglish(i.label),
       ...(i.children ?? []).map((c) => tEnglish(c.label)),
     ]));
     for (const other of ROLE_CODES.filter((r) => r !== role)) {
@@ -44,50 +47,40 @@ describe("SideNav (FR-024)", () => {
     // Tab visits only the available items, in order, then leaves the nav.
     for (const item of available) {
       await userEvent.tab();
-      expect(screen.getByRole("link", { name: item.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(item.label) })).toHaveFocus();
+      expect(screen.getByRole("link", { name: tEnglish(item.label) })).toHaveFocus();
     }
     await userEvent.tab();
     expect(document.body).toHaveFocus();
   });
 
-  it("keeps the UC-23 language when navigating with the existing development preview", () => {
+  it.each([
+    ["student", "score.read_own", "/student/participation-history", "Participation History", "Lịch sử tham gia"],
+    ["manager", "score.submit", "/manager/non-activity-training-scores", "Non-Activity Training Scores", "Điểm rèn luyện ngoài hoạt động"],
+    ["student", "score.read_own", "/student/training-scores", "My Training Scores", "Điểm rèn luyện của tôi"],
+  ] as const)("localizes %s participation navigation from the global locale (%s, %s)", (role, permission, path, english, vietnamese) => {
+    const items = path === "/student/participation-history" ? NAVIGATION.student : navigationForRole(role, true, [permission]);
+    const setLanguage = (locale: "en" | "vi") => {
+      document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/`;
+      act(() => refreshTestLocale());
+    };
     vi.stubEnv("NODE_ENV", "development");
     try {
-      setMockRoute("/student/dashboard?lang=en");
-      render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" />);
-      expect(screen.getByRole("link", { name: "Participation History" })).toHaveAttribute("href", "/student/participation-history?lang=en");
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+      setMockRoute(`${path}?lang=en`);
+      setLanguage("vi");
+      render(<SideNav items={items} currentPath={path} collapsed />);
+      const link = screen.getByRole("link", { name: vietnamese });
+      expect(link).toHaveAttribute("href", path);
+      expect(link).toHaveAttribute("aria-current", "page");
+      expect(link).toHaveAttribute("aria-label", vietnamese);
 
-  it("localizes the mock UC-22 link and keeps the English development preference", () => {
-    const path = "/manager/non-activity-training-scores";
-    const items = navigationForRole("manager", true, ["score.submit"]);
-    const { unmount } = render(<SideNav items={items} currentPath={path} />);
-    expect(screen.getByRole("link", { name: "Điểm rèn luyện ngoài hoạt động" })).toHaveAttribute("aria-current", "page");
-    unmount();
-    vi.stubEnv("NODE_ENV", "development");
-    try {
-      setMockRoute("/manager/dashboard?lang=en");
-      render(<SideNav items={items} currentPath="/manager/dashboard" />);
-      expect(screen.getByRole("link", { name: "Non-Activity Training Scores" })).toHaveAttribute("href", `${path}?lang=en`);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+      setLanguage("en");
+      expect(screen.getByRole("link", { name: english })).toBe(link);
+      expect(link).toHaveAttribute("href", path);
+      expect(link).toHaveAttribute("aria-label", english);
+      expect(link).toHaveAttribute("aria-current", "page");
 
-  it("localizes the mock UC-24 link and keeps the English development preference", () => {
-    const path = "/student/training-scores";
-    const items = navigationForRole("student", true, ["score.read_own"]);
-    const { unmount } = render(<SideNav items={items} currentPath={path} />);
-    expect(screen.getByRole("link", { name: "Điểm rèn luyện của tôi" })).toHaveAttribute("aria-current", "page");
-    unmount();
-    vi.stubEnv("NODE_ENV", "development");
-    try {
-      setMockRoute("/student/dashboard?lang=en");
-      render(<SideNav items={items} currentPath="/student/dashboard" />);
-      expect(screen.getByRole("link", { name: "My Training Scores" })).toHaveAttribute("href", `${path}?lang=en`);
+      setLanguage("vi");
+      expect(screen.getByRole("link", { name: vietnamese })).toBe(link);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -97,7 +90,7 @@ describe("SideNav (FR-024)", () => {
     it("keeps every link's accessible name and the current page", () => {
       render(<SideNav items={NAVIGATION.student} currentPath="/student/dashboard" collapsed />);
       for (const item of NAVIGATION.student.filter((i) => i.status === "available")) {
-        const label = item.ucId === "UC-23" ? "Lịch sử tham gia" : tEnglish(item.label);
+        const label = tEnglish(item.label);
         expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-label", label);
       }
       expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");

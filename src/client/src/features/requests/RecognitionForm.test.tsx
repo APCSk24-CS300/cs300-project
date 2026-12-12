@@ -11,7 +11,10 @@ import { StudentRequestDetail } from "./StudentRequestDetail";
 import { StudentRequestList } from "./StudentRequestList";
 import { requestsApi } from "./requests-api";
 
-beforeEach(() => setTokenProvider(() => issueToken(readDb().users.find(user => user.id === "user-001")!).token));
+beforeEach(() => {
+  document.cookie = "locale=en; Path=/";
+  setTokenProvider(() => issueToken(readDb().users.find(user => user.id === "user-001")!).token);
+});
 afterEach(() => setTokenProvider(null));
 
 const pdf = () => new File(["%PDF-1.7\nFixture\n%%EOF"], "proof.pdf", { type: "application/pdf" });
@@ -26,7 +29,7 @@ const fill = async () => {
 it("recovers a lost response with the same request, then reloads the saved detail", async () => {
   const { filing, tracking } = createRecognitionFixtures({ loseFirstResponse: true });
   server.use(...filing, ...tracking);
-  const view = render(<RecognitionForm language="en" />);
+  const view = render(<RecognitionForm />);
   await fill();
   await userEvent.upload(screen.getByLabelText("Evidence"), pdf());
   await userEvent.click(screen.getByRole("button", { name: "Review request" }));
@@ -37,13 +40,13 @@ it("recovers a lost response with the same request, then reloads the saved detai
   expect(within(dialog).getByRole("button", { name: "Back to edit" })).toBeDisabled();
   await userEvent.click(retry);
   await screen.findByText("Request saved");
-  expect(screen.getByRole("link", { name: "View saved request" })).toHaveAttribute("href", "/student/requests/m-1?lang=en");
+  expect(screen.getByRole("link", { name: "View saved request" })).toHaveAttribute("href", "/student/requests/m-1");
   expect((await requestsApi.list()).items).toHaveLength(1);
   view.unmount();
-  const list = render(<StudentRequestList language="en" />);
+  const list = render(<StudentRequestList />);
   expect(await screen.findByRole("link", { name: "External workshop" })).toBeInTheDocument();
   list.unmount();
-  render(<StudentRequestDetail requestId="m-1" language="en" />);
+  render(<StudentRequestDetail requestId="m-1" />);
   expect(await screen.findByText("One volunteer entitlement")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Download proof.pdf" })).toBeEnabled();
   expect(await (await requestsApi.evidence("m-1", "1", "attachment")).text()).toContain("%PDF-1.7");
@@ -52,11 +55,16 @@ it("recovers a lost response with the same request, then reloads the saved detai
 it("keeps valid input on missing evidence and can cancel without writing, with a Vietnamese view", async () => {
   const { filing, tracking } = createRecognitionFixtures();
   server.use(...filing, ...tracking);
-  render(<RecognitionForm language="en" />);
+  render(<RecognitionForm />);
   await fill();
   await userEvent.click(screen.getByRole("button", { name: "Review request" }));
   expect(screen.getByText("Choose at least one evidence file.")).toBeInTheDocument();
   expect(screen.getByLabelText("External activity title")).toHaveValue("External workshop");
+  await userEvent.selectOptions(screen.getByLabelText("Language"), "vi");
+  expect(screen.getByText("Chọn ít nhất một tệp minh chứng.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Tên hoạt động bên ngoài")).toHaveValue("External workshop");
+  await userEvent.selectOptions(screen.getByLabelText("Ngôn ngữ"), "en");
+  expect(screen.getByText("Choose at least one evidence file.")).toBeInTheDocument();
   await userEvent.upload(screen.getByLabelText("Evidence"), pdf());
   await userEvent.click(screen.getByRole("button", { name: "Review request" }));
   const dialog = await screen.findByRole("dialog", { name: "Review request" });
@@ -65,14 +73,17 @@ it("keeps valid input on missing evidence and can cancel without writing, with a
   await userEvent.click(screen.getByRole("button", { name: "Discard draft" }));
   expect((await requestsApi.list()).items).toHaveLength(0);
   expect(screen.getByLabelText("External activity title")).toHaveValue("");
+  await userEvent.type(screen.getByLabelText("External activity title"), "Draft preserved");
   await userEvent.selectOptions(screen.getByLabelText("Language"), "vi");
+  expect(document.cookie).toContain("locale=vi");
   expect(screen.getByRole("heading", { name: "Đề nghị công nhận hoạt động" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Tên hoạt động bên ngoài")).toHaveValue("Draft preserved");
 });
 
 it("keeps the draft editable while required providers are unavailable", async () => {
   const { filing } = createRecognitionFixtures({ unavailable: true });
   server.use(...filing);
-  render(<RecognitionForm language="en" />);
+  render(<RecognitionForm />);
   expect(await screen.findByText("Required information is unavailable. Try again.")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("External activity title"), { target: { value: "Continue drafting" } });
   expect(screen.getByLabelText("External activity title")).toHaveValue("Continue drafting");

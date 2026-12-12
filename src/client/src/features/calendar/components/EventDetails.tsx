@@ -22,9 +22,9 @@ const SHEET =
 
 function Row({ term, children }: { term: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
       <dt className="shrink-0 text-sm font-semibold text-text-muted sm:w-24">{term}</dt>
-      <dd className="min-w-0 break-words text-text">{children}</dd>
+      <dd className="min-w-0 break-words leading-relaxed text-text">{children}</dd>
     </div>
   );
 }
@@ -37,8 +37,8 @@ export function EventDetailsDialog({ event, onClose }: { event: CalendarEvent | 
   return (
     <Dialog open={event !== null} title={event?.title ?? ""} description={t("details.label")} onClose={onClose} className={SHEET}>
       {event ? (
-        <div className="mt-4 flex flex-col gap-4">
-          <dl className="flex flex-col gap-2.5">
+        <div className="mt-4 flex flex-col gap-5">
+          <dl className="flex flex-col gap-3.5">
             <Row term={t("details.status")}>
               <span className="inline-flex flex-wrap items-center gap-2">
                 <StatusChip status={event.status} />
@@ -52,7 +52,7 @@ export function EventDetailsDialog({ event, onClose }: { event: CalendarEvent | 
             {event.category ? <Row term={t("details.category")}>{event.category}</Row> : null}
             {event.placesLeft !== null ? <Row term={t("details.places")}>{t("details.placesValue", { count: event.placesLeft })}</Row> : null}
           </dl>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse items-center justify-center gap-3 pt-1 sm:flex-row sm:justify-center">
             <Button variant="outline" onClick={() => downloadIcs([event], `${event.id}.ics`)}>{t("details.addToCalendar")}</Button>
             <Button href={event.registrationUrl}>{t(`details.${cta}`)}</Button>
           </div>
@@ -70,17 +70,17 @@ export function DayEventsDialog({ dayKey, events, onOpen, onClose }: { dayKey: s
   const label = useEventLabel();
   return (
     <Dialog open={dayKey !== null} title={dayKey ? longDayYear(dayKey, tag) : ""} description={t("day.count", { count: events.length })} onClose={onClose} className={SHEET}>
-      <ul className="mt-4 flex flex-col gap-2">
+      <ul className="mt-4 flex flex-col gap-3">
         {events.map((event) => (
           <li key={event.id}>
             <button
               type="button"
               aria-label={label(event)}
               onClick={() => onOpen(event)}
-              className="flex min-h-11 w-full flex-col gap-1 rounded-xl border border-divider bg-surface p-3 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="flex min-h-11 w-full flex-col gap-2 rounded-xl border border-divider bg-surface p-3.5 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
-              <span className="line-clamp-2 font-semibold text-heading">{event.title}</span>
-              <span className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+              <span className="line-clamp-2 font-semibold leading-snug text-heading">{event.title}</span>
+              <span className="flex flex-wrap items-center gap-2.5 text-sm text-text-muted">
                 <span className="tabular-nums">{hhmm(event.start)}–{hhmm(event.end)}</span>
                 <StatusChip status={event.status} />
               </span>

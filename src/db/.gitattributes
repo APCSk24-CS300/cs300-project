@@ -1,1 +1,2 @@
 *.sh text eol=lf
+migration-plan-v1.tsv text eol=lf

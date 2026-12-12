@@ -46,6 +46,8 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 	}
 	try {
 		const base = await dbFile('schema.sql');
+		// The base file has no numbered includes. Fixtures explicitly choose the
+		// migrations required by their scenario, independently of Docker init.
 		await pool.query(base.slice(base.indexOf('CREATE TABLE "Role"')));
 		await pool.query(await dbFile('registration_schema.sql'));
 		for (const migration of [

@@ -1,0 +1,26 @@
+# Phase D3.1 numbered database reconciliation
+
+## Implemented
+
+- Used the assessed catalogue in `019` for new numbered installs. Verified that `033` and `034` were available. Migration `033` installs or validates the Activity classification columns, checks, composite FK and index, plus the topic-credit table. It preserves compatible dev objects and data and stops on a partial or incompatible schema. [Activity reconciliation](../src/db/migrations/033_activity_policy_sections_reconciliation.sql)
+- Added the pinned `d3.1-v1` plan and a single-session runner with release serialization, baseline checks and resumable per-file transactions. Pending knowledge and AI work follows its schema dependencies. The plan preserves applied names and timestamps, records supersession and profile exclusions separately, and completes only after verifying the catalogue, Activity extension and configured AI projections. [Manifest](../src/db/migration-plan-v1.tsv) · [Runner](../src/db/migrate.sh) · [Preflight](../src/db/migration-plan-preflight.sql) · [Postconditions](../src/db/migration-plan-verify.sql)
+- Both Compose paths now start from the base schema and use the numbered plan. The fresh initializer promotes the restricted `009` placeholder to a login and provisions the AI login separately. Standard Compose connects the application and AI through their service roles. The launcher verifies pinned artifacts, actual migration names, disposition records and restricted login attributes. [Bootstrap](../src/db/docker-init/00-myhcmus.sh) · [Runtime provisioning](../src/db/local-foundation-runtime.sql) · [Standard Compose](../src/docker-compose.yml) · [Launcher](../src/local-f7-f10.ps1)
+
+| Origin | Plan outcome with AI installed |
+| --- | --- |
+| Fresh | 47 actual applications. `010` is superseded and four historical fixture or data scripts are profile-excluded. |
+| F7/F10 | 41 genuine entries retained. Adds `009_training_policy_runtime_role`, `033`, `012_ai_policy_knowledge`, dev AI `026` and `027`, and `034`. The resulting 47 entries have the same five separate dispositions as fresh. |
+| Dev | 43 genuine entries retained, including both `010` and `019`. Adds the F7/F10 authority and scoring tail from `026_manager_faculty` through `032`, then validates and secures the existing Activity schema with `033` and `034`. The resulting 52 entries have no exclusions. |
+
+## Security decisions and blockers
+
+Migration `034` retains existing RLS and restricted F7/F10 access. Catalogue and topic-credit access is read-only through the named services. Faculty projections use the limited, non-login authority owner. The AI role retains its approved projection and knowledge access and loses any legacy usage grant on the private policy-evidence sequence. The database refuses unexpected role membership, privileged runtime flags, public/browser access to reconciliation objects and unsafe protected helper ownership. [Privilege reconciliation](../src/db/migrations/034_policy_privilege_reconciliation.sql)
+
+**Dev-origin private workflows remain gated.** The `app_runtime` assessment-context upsert has no trusted database actor binding for a scoped write policy. The `phase_c_requests` evidence queries need scoped visibility for `SELECT`, row locks and `INSERT … RETURNING`, as well as a complete inventory for scoring comparisons. The shared service connection has no trusted request binding for those operations. They remain denied when dev RLS is active. The app evidence insert policy uses the existing live-review guard and requires lawful review and state visibility. A bare dev baseline does not establish all normal runtime credentials or those workflow reader permissions. Approving those interfaces and verifying end-to-end behavior are separate activation gates. [Assessment writer](../src/server/src/services/TrainingAssessmentPublisher.ts) · [Request evidence comparison](../src/server/src/services/NonActivityAppealApproval.ts) · [Scoring inventory](../src/server/src/repositories/ScoringInventory.ts)
+
+## Focused verification
+
+- Reconstructed both numbered histories in disposable PostgreSQL 18. The schema and catalogue, existing dev classifications and topic credits, evidence and context rows, academic assignments and evidence sequence state survived the upgrade. Checked effective role access, preservation of historical application timestamps, clean replay, lock contention, an invalid baseline, tampered SQL, and partial schema rejection followed by resume. [Disposable lineage checks](../src/db/migration-plan_test.sh)
+- Exercised the shared fresh bootstrap, launcher verification, runtime and AI logins, denial of raw evidence to AI, clean plan replay and the SQL constraint fixtures in disposable PostgreSQL 18. All 57 focused unit tests passed, covering plan membership and ordering, schema contracts and the dependent owned-score and AI tools. [Schema fixtures](../src/db/schema_constraints_test.sql) · [Plan tests](../src/server/tests/unit/NumberedMigrationPlan.test.ts)
+
+D3.2 and D3.4 retain the full populated-origin matrix, restore rehearsal and integrated application acceptance. Older or mixed numbered histories need explicit baseline approval. The persistent database on port `15432`, the hosted migration tree and hosted state were outside this implementation.

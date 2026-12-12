@@ -9,7 +9,7 @@ const MIGRATIONS_DIR = join(DB_DIR, 'migrations');
 
 function extractCreatedTables(sql: string): string[] {
 	const tables: string[] = [];
-	const regex = /CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:"([A-Za-z0-9_]+)"|([a-z0-9_]+))/gi;
+	const regex = /CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:(?:%I|d3_expected_activity)\.)?(?:"([A-Za-z0-9_]+)"|([a-z0-9_]+))/gi;
 	for (const match of sql.matchAll(regex)) {
 		tables.push(match[1] ?? match[2]!);
 	}
@@ -22,19 +22,14 @@ function extractExpectedTables(constraintTestSql: string): string[] {
 	return [...block[1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]!);
 }
 
-test('schema_constraints_test.sql expected_tables matches all 52 tables created by schema.sql bootstrap', async () => {
+test('schema constraint fixtures match the base schema and the numbered policy bootstrap', async () => {
 	const schemaSql = await readFile(join(DB_DIR, 'schema.sql'), 'utf8');
-	const includePaths = [...schemaSql.matchAll(/^\\ir\s+(.+)$/gm)].map((m) => m[1]!.trim());
-	assert.deepEqual(includePaths, [
-		'migrations/001_schema_migrations.sql',
-		'migrations/009_training_policy_runtime_role.sql',
-		'migrations/010_training_policy_sections.sql',
-	]);
-
-	const bootstrapParts = [schemaSql];
-	for (const rel of includePaths) {
-		bootstrapParts.push(await readFile(join(DB_DIR, rel), 'utf8'));
-	}
+	assert.doesNotMatch(schemaSql, /^\\ir\s/m);
+	const bootstrapParts = [schemaSql, ...await Promise.all([
+		'001_schema_migrations.sql',
+		'019_function7_training_policy.sql',
+		'033_activity_policy_sections_reconciliation.sql',
+	].map(file => readFile(join(MIGRATIONS_DIR, file), 'utf8')))];
 	const actualTables = [...new Set(bootstrapParts.flatMap(extractCreatedTables))].sort();
 	const constraintTestSql = await readFile(join(DB_DIR, 'schema_constraints_test.sql'), 'utf8');
 	const expectedTables = extractExpectedTables(constraintTestSql).sort();
@@ -88,6 +83,7 @@ test('schema_constraints_test.sql uses rollback isolation, non-colliding duplica
 
 test('docker-init/00-myhcmus.sh references existing DB files in the documented bootstrap sequence', async () => {
 	const initScript = await readFile(join(DB_DIR, 'docker-init/00-myhcmus.sh'), 'utf8');
+	assert.match(initScript, /MIGRATE_STAGE=base sh \/myhcmus-db\/migrate\.sh/);
 	const referencedFiles = [...initScript.matchAll(/\/myhcmus-db\/([^\s]+)/g)].map((m) => m[1]!);
 	assert.deepEqual(referencedFiles, [
 		'schema.sql',

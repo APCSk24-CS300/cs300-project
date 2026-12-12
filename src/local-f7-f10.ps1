@@ -114,16 +114,70 @@ function Confirm-Container {
 }
 
 function Confirm-Ledger {
-    $identity = Invoke-Checked docker @('exec', $container, 'psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'myHCMUS', '-c',
-        "SELECT current_database(), current_user, inet_server_addr() IS NULL, EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime' AND rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))")
-    if ($identity -cne 'myHCMUS|postgres|t|t') { throw 'Unexpected database or restricted role.' }
+    $planFile = Join-Path $PSScriptRoot 'db/migration-plan-v1.tsv'
+    $plan = @(Get-Content -LiteralPath $planFile | ForEach-Object {
+        if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
+            throw 'Invalid numbered migration artifact in the worktree.'
+        }
+        [pscustomobject]@{ Name = $Matches[1]; Phase = $Matches[2]; Origin = $Matches[3]; Hash = $Matches[4] }
+    })
+    $folder = Join-Path $PSScriptRoot 'db/migrations'
+    $files = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.sql' | Select-Object -ExpandProperty BaseName)
+    if (!$plan.Count -or (Compare-Object -CaseSensitive $plan.Name $files)) {
+        throw 'The numbered artifact inventory differs from the release plan.'
+    }
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($item in $plan) {
+            $sql = [IO.File]::ReadAllText((Join-Path $folder ($item.Name + '.sql'))).Replace("`r`n", "`n")
+            $actualHash = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($sql))).Replace('-', '').ToLowerInvariant()
+            if ($actualHash -cne $item.Hash) { throw "Numbered artifact checksum mismatch for $($item.Name)." }
+        }
+    } finally { $hash.Dispose() }
 
-    $expected = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'db/migrations') -Filter '*.sql' -File | Select-Object -ExpandProperty BaseName)
-    $applied = @(Invoke-Checked docker @('exec', $container, 'psql', '-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', 'myHCMUS', '-c',
-        'SELECT name FROM public.schema_migrations'))
-    if (!$expected.Count -or $expected.Count -ne $applied.Count -or
-        (Compare-Object -CaseSensitive $expected $applied)) { throw 'The applied ledger differs from the numbered migrations in this worktree.' }
-    Write-Output "myHCMUS at 127.0.0.1:$port has $($applied.Count) matching migration entries and a restricted app_runtime role."
+    $query = @'
+SELECT to_regclass('public.numbered_migration_plans') IS NOT NULL AS has_plan \gset
+\if :has_plan
+SELECT jsonb_build_object('origin', origin, 'completed', completed_at IS NOT NULL, 'ai', ai_enabled,
+  'dispositions', dispositions, 'applied', (SELECT jsonb_agg(name ORDER BY name) FROM public.schema_migrations),
+  'restricted', current_database() = 'myHCMUS' AND current_user = 'postgres' AND inet_server_addr() IS NULL
+    AND EXISTS (SELECT FROM pg_roles r WHERE rolname = 'app_runtime' AND rolcanlogin
+      AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR rolreplication)
+      AND NOT EXISTS (SELECT FROM pg_auth_members WHERE roleid = r.oid OR member = r.oid))
+    AND NOT has_table_privilege('app_runtime', 'public.schema_migrations', 'SELECT')
+    AND NOT has_table_privilege('app_runtime', 'public.numbered_migration_plans', 'SELECT'),
+  'private_rls', EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
+    AND relname IN ('TrainingPolicyEvidence','TrainingAssessmentContext') AND relrowsecurity))
+FROM public.numbered_migration_plans WHERE version = 'd3.1-v1';
+\endif
+'@
+    $result = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
+    if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1) {
+        throw 'No completed numbered d3.1-v1 plan was found on the selected database.'
+    }
+    $receipt = $result[0] | ConvertFrom-Json
+    if (!$receipt.completed -or !$receipt.restricted -or !$receipt.ai -or
+        $receipt.origin -cnotin @('fresh', 'f7', 'dev') -or ($Mode -eq 'Isolated' -and $receipt.origin -cne 'fresh')) {
+        throw 'Unexpected numbered plan, database or restricted runtime role.'
+    }
+    $required = @($plan | Where-Object {
+        $_.Phase -in @('base', 'core', 'ai') -or ($receipt.origin -eq 'dev' -and $_.Origin -eq 'dev')
+    } | Select-Object -ExpandProperty Name)
+    if (Compare-Object -CaseSensitive $required $receipt.applied) { throw 'The applied ledger has missing or unexpected entries.' }
+    $skipped = @($plan | Where-Object { $_.Name -cnotin $required })
+    if (@($receipt.dispositions.PSObject.Properties).Count -ne $skipped.Count) {
+        throw 'The migration dispositions do not match the plan.'
+    }
+    foreach ($item in $skipped) {
+        $status = if ($item.Phase -eq 'superseded') { 'superseded' } else { 'profile_excluded' }
+        if ($receipt.dispositions.PSObject.Properties[$item.Name].Value -cne $status) {
+            throw "Unexpected migration disposition for $($item.Name)."
+        }
+    }
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.1-v1 plan and a restricted app_runtime role."
+    if ($receipt.private_rls) {
+        Write-Warning 'Private dev RLS requires a trusted actor or request scope for the remaining evidence and assessment operations.'
+    }
 }
 
 function Invoke-Application([string]$Directory, $Settings, [string[]]$Arguments) {

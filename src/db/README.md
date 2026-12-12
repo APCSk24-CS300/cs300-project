@@ -152,11 +152,10 @@ with an incremented revision. The local publisher stores each transition and
 academic correction in `AuditLog`. A certified row with a null faculty means
 known absence. An absent student/semester row means unsupported history.
 
-For a fresh isolated volume the bootstrap applies the two migrations and then
-[installs the local authority read boundary](local-faculty-authority-access.sql).
-For a verified DB-01 database, apply only the two unapplied numbered migrations
-under the migration owner, then apply that access file. The local launcher verifies
-all 36 basenames. The restricted runtime can execute parameter-scoped projections.
+For the current numbered plan, migration 034
+[installs or retains the local authority read boundary](migrations/034_policy_privilege_reconciliation.sql)
+after both faculty migrations. The earlier DB-02B standalone access file is
+retained for the historical setup. The restricted runtime can execute parameter-scoped projections.
 The function owner has RLS-governed column reads and cannot log in. Neither the
 runtime nor the AI role can change authority facts or read their provenance.
 
@@ -294,14 +293,12 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 ## Numbered migrations (constitution 2.0.1, Principle VII)
 
-From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sql`, applied in name order by `migrate.sh`. `schema.sql`, the seed files, `ai_schema.sql` and `hub_schema.sql` are not edited to add new changes.
+Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- Every migration is idempotent, runs without error on an empty database and on an existing one, and inserts its own row into `schema_migrations(name, applied_at)` in the same transaction as its changes.
-- A migration that has been pushed is never edited: fix forward with a new file.
-- `migrate.sh` skips a migration already recorded and stops at the first error. It uses the libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) plus `MIGRATE_DB` (default `myHCMUS`) and `MIGRATE_DIR`.
-- Fresh database: `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_UNTIL=007 sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. The Docker init script (`docker-init/00-myhcmus.sh`) does exactly this when the data volume is empty.
-- Existing database (Docker or Supabase): run `sh db/migrate.sh` with the connection variables set (before 008, `activity_discovery_schema.sql` must have been applied). Applying it to the shared Supabase database is a team action: announce it before the push and record the time in the feature `pr-notes.md`.
-- Test scripts (`*_test.sql`) stay in this folder, are never run by Docker, and run on a scratch database only.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plan pins the source bytes with LF normalization, records release progress separately and validates the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check a completed plan. Hosted migrations have a separate release process.
+- A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
+- For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
+- Use `migration-plan_test.sh` only inside a disposable cluster without a network connection to other databases. The schema fixture test requires a scratch database with `schema.sql` plus migrations `001`, `019` and `033`. Neither test runs during initialization.
 - The files uploaded to activities are not in the database: the server keeps them in `ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY` (Compose volume `activity_attachments`). A database backup does not contain them.
 
 | File | Content |
@@ -333,7 +330,7 @@ From 2026-12-02 every schema change lives in `src/db/migrations/NNN_<feature>.sq
 | `017_function7_official_ai_readers.sql` | uses confirmed session evidence and excludes only proven invalidated participation credit. Retains the upstream final `activity_id` view column |
 | `018_function7_ai_registration_upgrade.sql` | restores official registration evidence when upstream 009 followed an already recorded local E2 017 |
 
-The runner orders full filenames and records each complete basename in the transaction that applies the SQL. Shared 008 and 009 prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001?007, the discovery schema and the rest of the numbered files. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
+The runner follows the versioned plan and records each complete basename in the transaction that applies the SQL. Shared numeric prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001–007, the discovery schema and the remaining planned migrations. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
 
 The hosted SQL rehearsal applied the 30 active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
 

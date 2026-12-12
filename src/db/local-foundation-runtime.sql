@@ -1,10 +1,35 @@
--- First initialization of the isolated DB-01 Compose volume only. Never apply to a reused database.
+-- Provision the restricted local logins after a newly initialized Compose volume completes the numbered plan.
 \connect "myHCMUS"
 \getenv local_runtime_password F7_F10_RUNTIME_PASSWORD
 \getenv local_ai_password F7_F10_AI_PASSWORD
 
 BEGIN;
-CREATE ROLE app_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_runtime_password';
+DO $role$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1'
+      AND origin = 'fresh' AND completed_at IS NOT NULL)
+    OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_runtime'
+      AND NOT (rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication))
+    OR EXISTS (SELECT FROM pg_auth_members WHERE roleid = 'app_runtime'::regrole OR member = 'app_runtime'::regrole) THEN
+    RAISE EXCEPTION 'Expected the fresh restricted app_runtime placeholder';
+  END IF;
+END
+$role$;
+\if :{?local_runtime_password}
+\else
+DO $$ BEGIN RAISE EXCEPTION 'F7_F10_RUNTIME_PASSWORD is required for fresh runtime provisioning'; END $$;
+\endif
+\if :{?local_ai_password}
+\else
+DO $$ BEGIN RAISE EXCEPTION 'F7_F10_AI_PASSWORD is required for fresh runtime provisioning'; END $$;
+\endif
+SELECT length(:'local_runtime_password') > 0 AND length(:'local_ai_password') > 0
+  AND :'local_runtime_password' <> :'local_ai_password' AS distinct_passwords \gset
+\if :distinct_passwords
+\else
+DO $$ BEGIN RAISE EXCEPTION 'Fresh runtime roles require distinct nonempty passwords'; END $$;
+\endif
+ALTER ROLE app_runtime LOGIN PASSWORD :'local_runtime_password';
 ALTER ROLE ai_gateway NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_ai_password';
 REVOKE CONNECT, TEMPORARY ON DATABASE "myHCMUS" FROM PUBLIC;
 GRANT CONNECT ON DATABASE "myHCMUS" TO app_runtime, ai_gateway;
@@ -96,9 +121,9 @@ GRANT USAGE ON SEQUENCE registration_queue_seq TO app_runtime;
 
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ai_gateway;
 GRANT USAGE ON SEQUENCE "AiFlag_flag_id_seq", "AiKnowledgeChunk_chunk_id_seq", "AiToolCall_tool_call_id_seq" TO ai_gateway;
+GRANT SELECT ON SEQUENCE "AiKnowledgeChunk_chunk_id_seq" TO ai_gateway;
 COMMIT;
 
-\i /myhcmus-db/local-faculty-authority-access.sql
 DO $phase_c$
 BEGIN
   IF to_regprocedure('public.phase_c_apply_local_runtime()') IS NOT NULL THEN

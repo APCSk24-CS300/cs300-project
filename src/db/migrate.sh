@@ -1,43 +1,90 @@
 #!/bin/sh
-# Applies every numbered file of src/db/migrations, in name order, to one database (constitution Principle VII, 2.0.1).
-# A migration already recorded in schema_migrations is skipped; every file is idempotent anyway, and records itself in the
-# same transaction as its changes. Stops at the first error.
-#
-# Connection: the usual libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGSSLMODE) or the Docker init defaults.
-#   MIGRATE_DB   database name (default myHCMUS)
-#   MIGRATE_DIR  folder with the NNN_*.sql files (default: migrations next to this script)
-#   MIGRATE_UNTIL  apply only files numbered up to this one, for example 007 (default: all)
-# Examples:
-#   sh db/migrate.sh                                  (local, uses PG* variables)
-#   MIGRATE_DB=postgres sh db/migrate.sh              (Supabase: set PGHOST/PGUSER/PGPASSWORD/PGSSLMODE first)
+# Numbered local releases use a pinned plan. Run from the database container or
+# via loopback PostgreSQL with the migration owner. SQL files own their transactions.
 set -eu
 
-DB="${MIGRATE_DB:-myHCMUS}"
-DIR="${MIGRATE_DIR:-$(cd "$(dirname "$0")" && pwd)/migrations}"
-PSQL="psql -v ON_ERROR_STOP=1 -X --dbname $DB"
-[ -n "${POSTGRES_USER:-}" ] && [ -z "${PGUSER:-}" ] && PSQL="$PSQL --username $POSTGRES_USER"
+root=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+db=${MIGRATE_DB:-myHCMUS}
+mode=${1:-apply}
+stage=${MIGRATE_STAGE:-all}
+case "$mode:$stage" in
+    apply:base|apply:all|verify:all) ;;
+    *) echo 'Usage: migrate.sh [apply|verify], with MIGRATE_STAGE=base for fresh initialization only' >&2; exit 2 ;;
+esac
+if [ -n "${MIGRATE_DIR:-}${MIGRATE_UNTIL:-}" ]; then
+    echo 'Use the versioned plan and MIGRATE_STAGE=base for the discovery bootstrap boundary' >&2
+    exit 2
+fi
 
-applied() {
-    # Empty answer when schema_migrations does not exist yet (before migration 001) or the name is not recorded.
-    if [ "$($PSQL -At -c "SELECT to_regclass('schema_migrations') IS NOT NULL")" = "t" ]; then
-        $PSQL -At -c "SELECT name FROM schema_migrations WHERE name = '$1'"
-    fi
+# Stage and hash the bytes that psql will execute, including already recorded
+# artifacts. Normalize newline conversion by Windows worktrees before hashing.
+umask 077
+scratch=$(mktemp -d)
+cleanup() {
+    rm -f "$scratch"/migrations/*.sql "$scratch"/*.sql "$scratch"/plan.tsv "$scratch"/planned "$scratch"/discovered
+    if [ -d "$scratch/migrations" ]; then rmdir "$scratch/migrations"; fi
+    rmdir "$scratch"
 }
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+plan="$root/migration-plan-v1.tsv"
+cd "$scratch"
+cp "$plan" plan.tsv
+mkdir migrations
+while IFS='|' read -r name phase origins digest; do
+    case "$name" in
+        [0-9][0-9][0-9]_*) ;;
+        *) echo "Invalid planned migration name: $name" >&2; exit 2 ;;
+    esac
+    case "$name" in
+        *[!a-z0-9_]*) echo "Invalid planned migration name: $name" >&2; exit 2 ;;
+    esac
+    sed 's/\r$//' "$root/migrations/$name.sql" > "migrations/$name.sql"
+    printf '%s  %s\n' "$digest" "migrations/$name.sql" | sha256sum -c --status ||
+        { echo "Migration artifact checksum mismatch: $name" >&2; exit 2; }
+    printf '%s\n' "$name" >> planned
+done < plan.tsv
+for file in "$root"/migrations/[0-9][0-9][0-9]_*.sql; do
+    basename "$file" .sql
+done > discovered
+if [ "$(LC_ALL=C sort planned)" != "$(LC_ALL=C sort discovered)" ]; then
+    echo 'Numbered migration inventory differs from the versioned plan' >&2
+    exit 2
+fi
 
-count=0
-for file in "$DIR"/[0-9][0-9][0-9]_*.sql; do
-    [ -e "$file" ] || { echo "no migration files in $DIR" >&2; exit 1; }
-    name="$(basename "$file" .sql)"
-    if [ -n "${MIGRATE_UNTIL:-}" ] && [ "$(expr "${name%%_*}" + 0)" -gt "$(expr "$MIGRATE_UNTIL" + 0)" ]; then
-        echo "later  $name (after MIGRATE_UNTIL=$MIGRATE_UNTIL)"
-        continue
+cp "$root/migration-plan-preflight.sql" "$root/migration-plan-verify.sql" .
+# 019 is the pinned source of the catalogue reference rows. Read those literals
+# into temporary tables for comparison without executing 019 on a recorded database.
+sed -n 's/^INSERT INTO "TrainingPolicy"(/INSERT INTO pg_temp.expected_policy(/p;
+        s/^INSERT INTO "TrainingPolicySection"(/INSERT INTO pg_temp.expected_section(/p;
+        s/^INSERT INTO "TrainingPolicyRule"(/INSERT INTO pg_temp.expected_rule(/p' \
+    migrations/019_function7_training_policy.sql > catalogue.sql
+{
+    printf '%s\n' '\ir migration-plan-preflight.sql'
+    while IFS='|' read -r name phase origins digest; do
+        [ "$mode" = apply ] || continue
+        case "$stage:$phase" in
+            base:base|all:base|all:core|all:ai)
+                printf '%s\n' \
+                    "SELECT pg_temp.migration_is_pending('$name') AS run_migration \\gset" \
+                    '\if :run_migration'
+                if [ "$name" = 026_ai_activity_training_section ]; then
+                    printf '%s\n' 'SELECT pg_temp.check_activity_view_replacement();'
+                fi
+                printf '%s\n' "\\echo apply $name" "\\ir migrations/$name.sql" \
+                    "SELECT pg_temp.check_migration_recorded('$name');" '\endif'
+                ;;
+        esac
+    done < plan.tsv
+    if [ "$stage" = all ]; then
+        printf '%s\n' '\ir migration-plan-verify.sql'
     fi
-    if [ -n "$(applied "$name")" ]; then
-        echo "skip   $name (recorded)"
-        continue
-    fi
-    echo "apply  $name"
-    $PSQL -q -f "$file"
-    count=$((count + 1))
-done
-echo "migrations done: $count applied on $DB"
+} > run.sql
+
+if [ -n "${POSTGRES_USER:-}" ] && [ -z "${PGUSER:-}" ]; then
+    set -- --username "$POSTGRES_USER"
+else
+    set --
+fi
+psql -q -X -v ON_ERROR_STOP=1 -v plan_mode="$mode" -v plan_stage="$stage" \
+    --dbname "$db" "$@" -f run.sql

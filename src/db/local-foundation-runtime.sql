@@ -110,5 +110,8 @@ BEGIN
   IF to_regprocedure('public.phase_d_apply_local_runtime()') IS NOT NULL THEN
     PERFORM public.phase_d_apply_local_runtime();
   END IF;
+  IF to_regprocedure('public.phase_d_allow_first_occurrence()') IS NOT NULL THEN
+    PERFORM public.phase_d_allow_first_occurrence();
+  END IF;
 END
 $phase_c$;

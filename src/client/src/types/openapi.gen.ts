@@ -5746,8 +5746,10 @@ export interface components {
              */
             occurredAt?: string;
             verificationBasis: string;
-            /** @description Optional corroborating source reference. */
+            /** @description For Manager-verified approvals, use the stable issuer and achievement reference. Reuse it in missing-score appeals for the same achievement. */
             sourceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
         };
         AlreadyReflectedActivity: {
             /** @enum {string} */
@@ -5830,6 +5832,10 @@ export interface components {
             value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"];
             /** @description Required when resolving a distinct occurrence. Shared identity is validated by the server. */
             occurrenceBasis?: string;
+            /** @description Stable issuer and achievement reference required when recording a first occurrence. */
+            occurrenceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
         };
         UC22RecordRevocation: {
             /** @enum {string} */

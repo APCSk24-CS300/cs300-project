@@ -15979,7 +15979,10 @@ components:
         sourceReference:
           type: string
           minLength: 1
-          description: Optional corroborating source reference.
+          description: For Manager-verified approvals, use the stable issuer and achievement reference. Reuse it in missing-score appeals for the same achievement.
+        requiredSessionsMet:
+          type: boolean
+          description: Manager attestation when the selected rule requires sessions.
       required:
         - verificationBasis
     AlreadyReflectedActivity:
@@ -16231,6 +16234,13 @@ components:
           type: string
           minLength: 1
           description: Required when resolving a distinct occurrence. Shared identity is validated by the server.
+        occurrenceReference:
+          type: string
+          maxLength: 200
+          description: Stable issuer and achievement reference required when recording a first occurrence.
+        requiredSessionsMet:
+          type: boolean
+          description: Manager attestation when the selected rule requires sessions.
       required:
         - operation
         - value

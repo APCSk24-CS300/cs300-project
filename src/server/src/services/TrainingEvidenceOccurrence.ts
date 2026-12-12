@@ -25,7 +25,8 @@ export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'quer
 		return new Set(rows.filter(row => row.occurrenceRef || activityId).map(row => row.rowId));
 	}
 	const recognitions = await readRecognitionClaims(db,[...occurrences.values()]);
-	const current = await readEvidenceOccurrenceClaims(db,[...occurrences.values()],!!recognitions?.length);
+	const current = await readEvidenceOccurrenceClaims(db,[...occurrences.values()],
+		!!recognitions?.length || [...occurrences.values()].some(item => item.ref.startsWith('achievement:')));
 	const bases = await readMappedBaseOccurrences(db, [...occurrences.values()]);
 	const unmapped = await readUnmappedBaseOccurrences(db,[...occurrences.values()],bases);
 	const byOccurrence = new Map<string, typeof current>();
@@ -37,7 +38,8 @@ export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'quer
 	}
 	const conflicts = new Set<string>();
 	for (const [key, { studentId, ref, changes }] of occurrences) {
-		const recognition = recognitions?.filter(row => row.studentId === studentId && (!row.ref || row.ref === ref));
+		const recognition = recognitions?.filter(row => row.studentId === studentId &&
+			(row.ref === ref || !row.ref && !ref.startsWith('achievement:')));
 		const changedGroups = new Set(changes.map(row => row.group));
 		const after = (byOccurrence.get(key) ?? []).filter(row =>
 			row.semesterId !== scope.semesterId || row.activityId !== activityId || !changedGroups.has(row.group));
@@ -58,11 +60,12 @@ export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'quer
 			const rule = policy.rules.get(row.ruleKey);
 			const group = row.group || rule?.group || '';
 			return { ...row,group,section:rule?.section ?? '',
-				entitlementRef:group && (row.activityId === ref && row.attested || recognition?.length && row.activityId === null && row.verified)
+				entitlementRef:group && (row.activityId === ref && row.attested ||
+					(recognition?.length || ref.startsWith('achievement:')) && row.activityId === null && row.verified)
 					? policyOccurrenceEntitlementRef(studentId,ref,group) : undefined };
 		});
 		if (!recognition || unmapped.has(key) || recognition.some(row => !recognitionClaim(policy,row).valid) ||
-			recognition.length && stored.some(row => !row.verified) ||
+			(recognition.length || ref.startsWith('achievement:')) && stored.some(row => !row.verified) ||
 			recognition.some(row => {
 				const requires = policy.rules.get(row.ruleKey)?.requires;
 				return requires && !claims.some(claim => claim.ruleKey === requires && claim.semesterId === row.semesterId) &&
@@ -193,11 +196,11 @@ async function readUnmappedBaseOccurrences(db: Query, requested: readonly Occurr
 }
 
 /** Recognition must compare all semesters on the same occurrence key before claiming. */
-export async function readRecognitionOccurrenceComparison(db: Query, policy: PolicyInterpretation, occurrence: Occurrence) {
+export async function readRecognitionOccurrenceComparison(db: Query, policy: PolicyInterpretation, occurrence: Occurrence, reviewed = false) {
 	if (!await hasCompleteScoringInventory(db,[occurrence.studentId],[...evidenceRelations,'ActivityAwardCandidate',...baseRelations])) return null;
 	const recognitions = await readRecognitionClaims(db,[occurrence],true);
 	if (!recognitions) return null;
-	const relevant = recognitions.filter(row => !row.ref || row.ref === occurrence.ref);
+	const relevant = recognitions.filter(row => row.ref === occurrence.ref || !row.ref && !reviewed);
 	if (relevant.some(row => !recognitionClaim(policy,row).valid)) return null;
 	const evidence = await readEvidenceOccurrenceClaims(db,[occurrence],true);
 	const bases = await readMappedBaseOccurrences(db,[occurrence]);

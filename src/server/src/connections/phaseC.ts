@@ -4,7 +4,6 @@ import { FacultyAuthority } from '../services/FacultyAuthority.ts';
 import { FacultyAuthorityPublisher } from '../services/FacultyAuthorityPublisher.ts';
 import { SemesterPolicyPublisher } from '../services/SemesterPolicyPublisher.ts';
 import { normalRequests } from '../services/NormalRequests.ts';
-import type { RecognitionApprovalAuthority } from '../services/RecognitionApproval.ts';
 import DbConnection from './db.ts';
 
 const officeId = process.env.STUDENT_AFFAIRS_OFFICE_ID?.trim();
@@ -35,34 +34,6 @@ function approvedPolicies(): Approvals {
 	return approvals as Approvals;
 }
 
-type VerifiedOccurrence = NonNullable<Awaited<ReturnType<RecognitionApprovalAuthority>>> & {
-	requestId:string; requestRevision:number; studentId:string;
-};
-
-/** Read the issuer-verified facts for an exact submitted revision from trusted backend configuration. */
-function configuredRecognition(): RecognitionApprovalAuthority | undefined {
-	const source = process.env.PHASE_D_VERIFIED_RECOGNITIONS;
-	if (!source) return undefined;
-	const entries: unknown = JSON.parse(source);
-	const nonempty = (value: unknown) => typeof value === 'string' && value.trim() === value && value.length > 0;
-	if (!Array.isArray(entries) || !entries.every(entry => entry &&
-		['requestId','studentId','occurrenceRef','occurredAt','revision'].every(key => nonempty(entry[key])) &&
-		Number.isSafeInteger(entry.requestRevision) && entry.requestRevision > 0 &&
-		(entry.legacyCategory === undefined || ['volunteering','academic','other'].includes(entry.legacyCategory)) &&
-		Array.isArray(entry.choices) && entry.choices.length && entry.choices.every((choice: VerifiedOccurrence['choices'][number]) =>
-			choice && nonempty(choice.ruleKey) && nonempty(choice.criterionId) && nonempty(choice.policyVersionId) &&
-			(choice.requiredSessionsMet === undefined || typeof choice.requiredSessionsMet === 'boolean')))) {
-		throw new Error('Invalid configured verified Recognition occurrences');
-	}
-	const byRevision = new Map<string,VerifiedOccurrence>();
-	for (const entry of entries as VerifiedOccurrence[]) {
-		const key = JSON.stringify([entry.requestId,entry.requestRevision,entry.studentId]);
-		if (byRevision.has(key)) throw new Error('Duplicate configured Recognition revision');
-		byRevision.set(key,entry);
-	}
-	return async (_db,{ head }) => byRevision.get(JSON.stringify([head.id,head.revision,head.ownerId])) ?? null;
-}
-
 const approvals = publisherPool ? approvedPolicies() : null;
 export const trainingAdministration = publisherPool && officeId ? {
 	faculty:new FacultyAuthorityPublisher(publisherPool, { managerAssignments:null, academicFacts:null }, officeId),
@@ -70,6 +41,6 @@ export const trainingAdministration = publisherPool && officeId ? {
 } : undefined;
 
 export const requestRuntime = requestsPool && facultyAuthority
-	? normalRequests(requestsPool,DbConnection.pool,facultyAuthority,config.jwt.secret,configuredRecognition()) : undefined;
+	? normalRequests(requestsPool,DbConnection.pool,facultyAuthority,config.jwt.secret) : undefined;
 
 export const closePhaseCConnections = () => Promise.all([publisherPool?.end(),requestsPool?.end()]);

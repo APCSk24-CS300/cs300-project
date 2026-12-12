@@ -178,7 +178,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 		}
 	}
 	const recognitionRefs = new Set(normalized.flatMap(row => row.kind === 'approved_recognition' && row.input.occurrenceRef ? [row.input.occurrenceRef] : []));
-	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row.revision]));
+	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row]));
 	const heldEvidence = new Set(snapshot.approved.heldNative?.evidence.map(row => `${row.recordId}:${row.revision}`));
 	for (const row of snapshot.evidence) {
 		const occurrenceRef = row.occurrenceRef ?? row.activityId ?? undefined;
@@ -203,17 +203,19 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			add('integrity_exception','invalid_activity_award_identity'); continue;
 		}
 		const eligible = !official || activityAwardEligible(accepted.rule!,row.studentId,official.snapshot);
-		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || recognitionRefs.has(occurrenceRef))
+		const approval = requestEvidence.get(row.recordId);
+		const approvedRevision = approval?.revision === row.revision ? approval : undefined;
+		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || approvedRevision || recognitionRefs.has(occurrenceRef))
 			? policyOccurrenceEntitlementRef(row.studentId,occurrenceRef,accepted.rule.group) : undefined;
 		const base = eligible && row.activityId && accepted.rule ? normalized.find(item =>
 			item.activityBase && item.input.occurrenceRef === row.activityId &&
 			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
 			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
-		normalized.push({ kind:row.activityId ? 'additional_award' : requestEvidence.get(row.recordId) === row.revision ? 'approved_appeal' : 'non_activity',
+		normalized.push({ kind:row.activityId ? 'additional_award' : approvedRevision ? 'approved_appeal' : 'non_activity',
 			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
 				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
 				occurrenceRef,entitlementRef,
-				...(row.activityId && { requiredSessionsMet:eligible }),
+				requiredSessionsMet:row.activityId ? eligible : approvedRevision?.requiredSessionsMet,
 				...(base && { replacesId:base.input.id }),
 			} });
 	}

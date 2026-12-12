@@ -91,6 +91,8 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
   const [statusValueRef,setStatusValue]=useState("");
   const [occurredAt,setOccurredAt]=useState("");
   const [occurrenceBasis,setOccurrenceBasis]=useState("");
+  const [occurrenceReference,setOccurrenceReference]=useState("");
+  const [requiredSessionsMet,setRequiredSessionsMet]=useState(false);
   const [ruleBasis,setRuleBasis]=useState("");
   const [entitlementBasis,setEntitlementBasis]=useState("");
   const [checked,setChecked]=useState<string[]>([]);
@@ -115,6 +117,7 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
   const validPoints=requestedPoints===undefined || Number.isSafeInteger(requestedPoints);
   const statusSubject=nonActivity && subject.policySubject.kind==="status";
   const occurrenceSubject=nonActivity && subject.policySubject.kind==="occurrence";
+  const firstOccurrence=occurrenceSubject && subject.policySubject.subjectRef.startsWith("achievement:");
   const decisionOptions:{value:Decision;label:string}[]=[
     {value:"reject",label:d.reject},{value:"duplicate",label:d.duplicate},
     ...(detail.actions.includes("ask") ? [{value:"ask" as const,label:d.ask}] : []),
@@ -133,17 +136,19 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
       if (mode==="approve" && canApprove) return {...approval,type:subject.type};
       if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type};
     }
-    if (recognition && mode==="approve" && canApprove && rule && validPoints && occurrenceBasis.trim() &&
+    if (recognition && mode==="approve" && canApprove && rule && validPoints && occurrenceBasis.trim() && occurrenceReference.trim() &&
         ruleBasis.trim() && entitlementBasis.trim() && Number.isFinite(Date.parse(occurredAt)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(occurredAt)) {
       return {...approval,type:subject.type,rule,requestedPoints,ruleSelectionBasis:ruleBasis,entitlementBasis,
-        occurrenceVerification:{occurredAt,verificationBasis:occurrenceBasis}};
+        occurrenceVerification:{occurredAt,verificationBasis:occurrenceBasis,sourceReference:occurrenceReference,requiredSessionsMet}};
     }
     if (!nonActivity) return;
     const value:RequestSchemas["UC22RuleValue"]|RequestSchemas["UC22StatusValue"]|undefined =
       statusSubject && statusValueRef ? {kind:"status",statusValueRef} : rule && validPoints ? {kind:"rule",rule,requestedPoints} : undefined;
     const recordChange:RequestSchemas["UC22RecordChange"]|undefined = subject.claim==="revoke" ? {operation:"revoke"}
-      : value && (!occurrenceSubject || occurrenceBasis.trim()) ? {operation:subject.claim==="missing"?"record_missing":"correct",value,
-        occurrenceBasis:occurrenceSubject ? occurrenceBasis : undefined} : undefined;
+      : value && (!occurrenceSubject || occurrenceBasis.trim()) && (!firstOccurrence || occurrenceReference.trim())
+        ? {operation:subject.claim==="missing"?"record_missing":"correct",value,occurrenceBasis:occurrenceSubject ? occurrenceBasis : undefined,
+          occurrenceReference:firstOccurrence ? occurrenceReference : undefined,
+          requiredSessionsMet:occurrenceSubject ? requiredSessionsMet : undefined} : undefined;
     if (!recordChange) return;
     if (mode==="approve" && canApprove) return {...approval,type:subject.type,recordChange};
     if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type,recordChange};
@@ -230,6 +235,9 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
         {scored && (recognition || occurrenceSubject && subject.claim!=="revoke") && <FormField label={d.occurrenceBasis} required hideRequirementBadge>
           <TextInput value={occurrenceBasis} onChange={event=>setOccurrenceBasis(event.target.value)} />
         </FormField>}
+        {scored && (recognition || firstOccurrence) && <FormField label={d.occurrenceReference} hint={d.occurrenceReferenceHint} required hideRequirementBadge>
+          <TextInput value={occurrenceReference} maxLength={200} onChange={event=>setOccurrenceReference(event.target.value)} />
+        </FormField>}
         {scored && recognition && <>
           <FormField label={d.occurrenceTime} required hideRequirementBadge>
             <TextInput value={occurredAt} onChange={event=>setOccurredAt(event.target.value)} placeholder="2026-09-14T09:00:00+07:00" />
@@ -239,6 +247,10 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
             <TextInput value={entitlementBasis} onChange={event=>setEntitlementBasis(event.target.value)} />
           </FormField>
         </>}
+        {scored && (recognition || occurrenceSubject && subject.claim!=="revoke") && <label className="flex gap-2">
+          <input type="checkbox" checked={requiredSessionsMet} onChange={event=>setRequiredSessionsMet(event.target.checked)} />
+          {d.requiredSessionsMet}
+        </label>}
         <Button type="submit" disabled={!action}>{m.confirm}</Button>
       </fieldset>
       {command.result && <Alert variant="success">{d.saved} · {requestStatus[locale][command.result.current.status]}</Alert>}

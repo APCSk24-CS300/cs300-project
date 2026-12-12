@@ -34,11 +34,14 @@ async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
 	const assessment = subjectRef.startsWith('assessment:') ? subjectRef.slice('assessment:'.length) : undefined;
 	const record = subjectRef.startsWith('occurrence:') ? (await readTrainingEvidenceForStudents(db,semesterId,[studentId]))
 		.find(row => row.occurrenceRef && row.recordId === subjectRef.slice('occurrence:'.length)) : undefined;
-	const group = record?.group ?? assessment;
-	if (!group || (!record && !policy.policy.assessments.has(group))) return null;
+	const achievement = subjectRef.startsWith('achievement:') ? subjectRef.slice('achievement:'.length) : undefined;
+	const group = record?.group ?? assessment ?? achievement;
+	if (!group || (assessment && !policy.policy.assessments.has(group))) return null;
 	const ruleKeys = [...policy.policy.rules.values()].filter(rule => rule.group === group &&
-		rule.scope === (record ? 'occurrence' : 'semester') && !rule.override).map(rule => rule.key);
+		rule.scope === (record || achievement ? 'occurrence' : 'semester') && !rule.override).map(rule => rule.key);
+	if (achievement && !ruleKeys.length) return null;
 	return { facultyId:fact.facultyId,group,occurrenceRef:record?.occurrenceRef ?? undefined,ruleKeys,
+		newOccurrence:!!achievement,
 		revision:JSON.stringify([fact.revision,subjectRef,record?.revision ?? null]),
 		...(group === 'orientation' && { statusValues:{ completed:'completed',mandatory_not_completed:'mandatory_not_completed' } as const }),
 	};
@@ -79,6 +82,12 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 				{ state:'recorded',ref:nonActivityResultRef(record.recordId),revision:String(record.revision),
 					...(record.points !== null && { effectivePoints:String(record.points) }) } });
 	}
+	const occurrenceGroups = new Map([...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override)
+		.map(rule => [rule.group,rule.applicability]));
+	for (const [group,label] of occurrenceGroups) {
+		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${label}`, kind:'occurrence' },
+			record:{ state:'missing' } });
+	}
 	return result;
 }
 
@@ -91,8 +100,7 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 	const evidence = new RequestEvidenceService(pool,undefined,true);
 	const filing = new RecognitionFilingService(pool,{
 		references:recognitionReferencesFromCurrentPolicy,
-		verifySubject:async (db,_actor,{ subject }) =>
-			(await db.query('SELECT 1 FROM "Activity" WHERE activity_id=$1',[subject])).rowCount ? 'internal' : 'eligible',
+		verifySubject:async () => 'eligible',
 	},signingKey,routeInitial);
 	const appeals = new AppealFilingService(pool,windows,{
 		activityResult:readActivityAppealResult,
@@ -117,10 +125,12 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 		subject:async (db,input) => await scoringAvailable(db) ? nonActivitySubject(faculty,db,input) : null,
 		...reviewedEvidencePublication(),
 	},signingKey);
-	const recognitionApproval = verifiedRecognition && new RecognitionApproval(async (db,input) =>
-		input.assignment.scope.kind === 'faculty' && await scoringAvailable(db) &&
-		(await faculty.facultyGrant(db,input.assignment.managerId,input.assignment.scope.id,'score.submit')).kind === 'allowed'
-			? verifiedRecognition(db,input) : null,signingKey);
+	const mayVerifyRecognition = async (db:PoolClient,_head:Parameters<RecognitionApprovalAuthority>[1]['head'],
+		assignment:Parameters<RecognitionApprovalAuthority>[1]['assignment']) => assignment.scope.kind === 'faculty' &&
+		await scoringAvailable(db) &&
+		(await faculty.facultyGrant(db,assignment.managerId,assignment.scope.id,'score.submit')).kind === 'allowed';
+	const recognitionApproval = new RecognitionApproval(verifiedRecognition && (async (db,input) =>
+		await mayVerifyRecognition(db,input.head,input.assignment) ? verifiedRecognition(db,input) : null),signingKey,mayVerifyRecognition);
 	const review = new RequestReviewService(pool,faculty.reviewScope,ownerReads,
 		activityAppealApproval,nonActivityAppealApproval,recognitionApproval);
 	const workflow = new RequestWorkflowService(pool,{

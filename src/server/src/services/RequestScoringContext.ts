@@ -211,5 +211,5 @@ async function checkEvidenceEffect(db: PoolClient, studentId: string, row: Decis
 			AND r.receipt->'rows' @> jsonb_build_array(jsonb_build_object('recordId',s.record_id::text,'revision',e.revision,'changed',true))
 			AND $5='training-evidence:'||s.record_id::text||':'||e.revision::text
 	`,[studentId,row.semesterId,row.reviewer,JSON.stringify(row.basis),row.effectRef]);
-	return event;
+	return event && { ...event, ...(row.basis?.requiredSessionsMet === true && { requiredSessionsMet:true }) };
 }

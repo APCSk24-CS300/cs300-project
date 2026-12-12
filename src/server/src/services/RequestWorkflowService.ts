@@ -133,9 +133,9 @@ export class RequestWorkflowService {
 					if (current?.managerId === actorId) {
 						if (activityScoring && subject.kind === 'activity_score_appeal') scoringLocked = await activityScoring.lock(db,subject);
 						if (nonActivityScoring && subject.kind === 'non_activity_score_appeal') {
-							evidenceLock = await nonActivityScoring.lock(db,subject,current);
+							evidenceLock = await nonActivityScoring.lock(db,subject,current,'recordChange' in action ? action : undefined);
 						}
-						if (recognition && subject.kind === 'external_recognition') evidenceLock = await recognition.lock(db,subject,current);
+						if (recognition && subject.kind === 'external_recognition' && 'recognition' in action) evidenceLock = await recognition.lock(db,subject,current,action);
 					}
 				}
 			}

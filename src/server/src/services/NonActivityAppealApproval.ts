@@ -12,8 +12,9 @@ import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
 import { invalidRequest, type RequestSchemas } from './RequestInputs.ts';
 import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
-import { findEvidenceOccurrenceConflicts, lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from './TrainingEvidenceOccurrence.ts';
+import { findEvidenceOccurrenceConflicts, lockTrainingPolicyOccurrences, readRecognitionOccurrenceComparison, trainingEvidenceLockKey } from './TrainingEvidenceOccurrence.ts';
 import { validateTrainingPolicyEntry, type PolicyEntry } from './TrainingPolicyEvaluator.ts';
+import { reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
 
 type Submission = {
 	decisionToken: string; verificationBasis: string; evidenceIds: string[]; recordChange: RequestSchemas['UC22RecordChange'];
@@ -24,7 +25,7 @@ export type NonActivityAppealCommand = Submission & (
 );
 type Status = 'completed' | 'mandatory_not_completed';
 type Subject = {
-	facultyId: string; group: string; occurrenceRef?: string; revision: string;
+	facultyId: string; group: string; occurrenceRef?: string; newOccurrence?: boolean; revision: string;
 	ruleKeys: readonly string[]; statusValues?: Readonly<Record<string, Status>>;
 };
 type SubjectRequest = { actor: string; studentId: string; semesterId: string; subjectRef: string };
@@ -82,7 +83,7 @@ export class NonActivityAppealApproval {
 		this.lifecycle = new TrainingEvidenceLifecycle(pool,authority);
 	}
 
-	private async target(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<Target | undefined> {
+	private async target(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command?: NonActivityAppealCommand): Promise<Target | undefined> {
 		if (head.kind !== 'non_activity_score_appeal' || head.appealId !== null || assignment.scope.kind !== 'faculty') return;
 		const { rows:[filed] } = await db.query<FiledSubject>(`SELECT policy_subject AS "subjectRef",claim,disputed_result_ref AS "disputedRef"
 			FROM "ManagedRequest" WHERE request_id=$1`,[head.id]);
@@ -93,19 +94,29 @@ export class NonActivityAppealApproval {
 			subject.occurrenceRef !== undefined && (!subject.occurrenceRef.trim() ||
 				subject.occurrenceRef.trim() !== subject.occurrenceRef || subject.occurrenceRef.length > 200)) return;
 		const scope = { kind:'faculty' as const,facultyId:subject.facultyId,semesterId };
-		const identity = { studentId:head.ownerId,group:subject.group,occurrenceRef:subject.occurrenceRef };
+		let occurrenceRef = subject.occurrenceRef;
+		if (subject.newOccurrence) {
+			if (filed.claim !== 'missing') return;
+			if (command) {
+				if (command.recordChange.operation !== 'record_missing') return invalidRequest('Record the missing achievement');
+				occurrenceRef = reviewedOccurrenceRef(command.recordChange.occurrenceReference);
+				if (!occurrenceRef) return invalidRequest('Provide the verified issuer and achievement reference');
+			}
+		}
+		const identity = { studentId:head.ownerId,group:subject.group,occurrenceRef };
 		return { subject,filed,scope,identity,lockKey:trainingEvidenceLockKey(scope,identity) };
 	}
 
-	async lock(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment) {
-		const target = await this.target(db,head,assignment);
+	async lock(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command?: NonActivityAppealCommand) {
+		const target = await this.target(db,head,assignment,command);
 		if (target) await lockTrainingPolicyOccurrences(db,[target.lockKey]);
 		return target?.lockKey;
 	}
 
-	private async compare(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, heldKey?: string): Promise<Comparison> {
+	private async compare(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, heldKey?: string,
+		command?: NonActivityAppealCommand): Promise<Comparison> {
 		if (head.status !== 'under_review' && head.status !== 'additional_information_required') return unavailable();
-		const target = await this.target(db,head,assignment);
+		const target = await this.target(db,head,assignment,command);
 		if (!target) return unavailable();
 		if (heldKey !== undefined && target.lockKey !== heldKey) throw stale();
 		const { scope,identity,subject,filed } = target;
@@ -123,10 +134,12 @@ export class NonActivityAppealApproval {
 		const historical = await readHistoricalTrainingPolicy(db,scope.semesterId);
 		if (historical.kind !== 'resolved') return unavailable();
 		const { policy,binding } = historical;
-		if (identity.occurrenceRef === undefined ? !policy.assessments.has(identity.group)
-			: ![...policy.rules.values()].some(rule => rule.scope === 'occurrence' && rule.group === identity.group)) return unavailable();
+		const occurrenceSubject = subject.newOccurrence || identity.occurrenceRef !== undefined;
+		if (occurrenceSubject ? ![...policy.rules.values()].some(rule => rule.scope === 'occurrence' && rule.group === identity.group)
+			: !policy.assessments.has(identity.group)) return unavailable();
 
-		const current = await readTrainingEvidenceIdentity(db,scope,identity,heldKey !== undefined);
+		const current = subject.newOccurrence && !identity.occurrenceRef ? undefined :
+			await readTrainingEvidenceIdentity(db,scope,identity,heldKey !== undefined);
 		const ref = current && nonActivityResultRef(current.recordId);
 		if (filed.disputedRef && filed.disputedRef !== ref && filed.disputedRef !== current?.recordId) return unavailable();
 		let proof: Proof | undefined;
@@ -154,7 +167,9 @@ export class NonActivityAppealApproval {
 			}
 		}
 		if (record.state === 'revoked' && filed.claim !== 'revoke' || record.state === 'missing' && filed.claim !== 'missing') return { record };
-		const fingerprint = requestFingerprint([head.id,head.version,head.revision,assignment,target,binding,fence,current,proof]);
+		const fingerprint = requestFingerprint(subject.newOccurrence
+			? [head.id,head.version,head.revision,assignment,subject,filed,binding,fence]
+			: [head.id,head.version,head.revision,assignment,target,binding,fence,current,proof]);
 		const token = createHmac('sha256',this.signingKey).update('non-activity-appeal-decision:'+fingerprint).digest('base64url');
 		return { record,ready:{ token,target,historical,fence,current,proof } };
 	}
@@ -179,7 +194,7 @@ export class NonActivityAppealApproval {
 	}
 
 	async decide(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command: NonActivityAppealCommand, heldKey: string) {
-		const { ready,record } = await this.compare(db,head,assignment,heldKey);
+		const { ready,record } = await this.compare(db,head,assignment,heldKey,command);
 		const supplied = Buffer.from(command.decisionToken);
 		if (!ready || supplied.length !== ready.token.length || !timingSafeEqual(supplied,Buffer.from(ready.token))) throw stale();
 		const { target,historical,current } = ready;
@@ -191,6 +206,7 @@ export class NonActivityAppealApproval {
 		const base = { ...identity,rowId:'1',inputRows:[1],expectedRevision:current?.revision ?? 0,reason:command.verificationBasis };
 		let row: EvidenceReviewRow;
 		let matching: boolean;
+		let requiredSessionsMet: boolean | undefined;
 		if (change.operation === 'revoke') {
 			row = { ...base,operation:'revoke' };
 			matching = current?.status === 'revoked';
@@ -214,6 +230,17 @@ export class NonActivityAppealApproval {
 				(applied.rule?.scope === 'occurrence') !== (identity.occurrenceRef !== undefined)) {
 				return invalidRequest('Use a permitted result for this shared identity');
 			}
+			if (applied.rule?.requiresSessions) {
+				if (change.requiredSessionsMet !== true) return invalidRequest('Verify the required sessions');
+				requiredSessionsMet = true;
+			}
+			if (identity.occurrenceRef && (subject.newOccurrence || applied.rule?.requires)) {
+				const claims = await readRecognitionOccurrenceComparison(db,policy,{ studentId:head.ownerId,ref:identity.occurrenceRef },true);
+				if (!claims || claims.some(claim => !claim.group || !claim.section) ||
+					change.occurrenceReference?.startsWith('existing:') && !claims.length ||
+					applied.rule?.requires && !claims.some(
+					claim => claim.semesterId === scope.semesterId && claim.ruleKey === applied.rule?.requires)) throw blocked();
+			}
 			row = { ...base,operation:change.operation === 'record_missing' ? 'confirm' : 'correct',entry };
 			matching = current?.status === 'confirmed' && current.ruleKey === (applied.rule?.key ?? null) &&
 				current.points === applied.points && (entry.kind !== 'orientation' ||
@@ -222,7 +249,7 @@ export class NonActivityAppealApproval {
 				(await findEvidenceOccurrenceConflicts(db,policy,scope,[row],false)).size) throw blocked();
 		}
 		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
-		const basis = { verificationBasis:command.verificationBasis,evidenceIds:command.evidenceIds,recordChange:change,
+		const basis = { verificationBasis:command.verificationBasis,evidenceIds:command.evidenceIds,recordChange:change,requiredSessionsMet,
 			subjectRef:filed.subjectRef,scope,identity,authorityFence:ready.fence,subjectRevision:subject.revision,
 			policyKey:binding.policyKey,interpretationRevision:binding.interpretationRevision,policyApprovalRef:binding.approvalRef,
 			before:current ?? null,beforeProof:ready.proof ?? null };

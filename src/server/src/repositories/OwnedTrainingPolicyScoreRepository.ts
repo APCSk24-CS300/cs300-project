@@ -28,7 +28,7 @@ export interface ApprovedPolicyEffect {
 export interface ApprovedPolicySources {
 	effects: readonly ApprovedPolicyEffect[];
 	/** Attribution of a native UC-22 revision. The current record remains its only scoring input. */
-	evidenceProvenance?: readonly { recordId: string; revision: number }[];
+	evidenceProvenance?: readonly { recordId: string; revision: number; requiredSessionsMet?: boolean }[];
 	heldNative?: {
 		scoreIds: readonly string[];
 		evidence: readonly { recordId: string; revision: number }[];

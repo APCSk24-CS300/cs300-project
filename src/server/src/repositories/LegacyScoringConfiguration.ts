@@ -25,3 +25,14 @@ export async function hasCompatibleLegacyAward(db: PoolClient, tuple: {
 		FOR SHARE OF v,s`, [tuple.policyVersionId, tuple.criterionId, tuple.semesterId, tuple.points]);
 	return rowCount === 1;
 }
+
+export async function readRecognitionScoreTuple(db: PoolClient, semesterId: string, points: number) {
+	const { rows:[tuple] } = await db.query<{ policyVersionId:string; criterionId:string }>(`
+		SELECT v.policy_version_id::text AS "policyVersionId",v.criterion_id::text AS "criterionId"
+		FROM "ScoringPolicyVersion" v JOIN "Semester" s USING (semester_id)
+		WHERE v.semester_id=$1 AND v.weight=1 AND $2::numeric BETWEEN v.min_points AND v.max_points
+			AND ${legacyVersionEffectiveAtSemesterStart}
+		ORDER BY v.criterion_id,v.version DESC,v.policy_version_id LIMIT 1 FOR SHARE OF v,s
+	`,[semesterId,points]);
+	return tuple;
+}

@@ -12,7 +12,7 @@ import { authorizeTrainingEvidenceFaculty, trainingEvidenceFacultyMemberships } 
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput, type PolicyEntry } from './TrainingPolicyEvaluator.ts';
 import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
-import { reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
+import { isCanonicalAchievement, isOccurrenceDisplayCode, reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
 import type { PolicyInterpretation, Rule } from './TrainingPolicyInterpretation.ts';
 import { parseUpload } from './import/parsers.ts';
 import type { TrainingAssessmentPublisher } from './TrainingAssessmentPublisher.ts';
@@ -34,6 +34,7 @@ export interface Input {
 }
 
 interface DraftInput { rowId: string; inputRows: number[]; raw: unknown; excluded?: boolean }
+type ParsedInput = Omit<Input, 'groupKey'> & { groupKey?: string };
 interface ReviewItem {
 	rowId: string;
 	inputRows: number[];
@@ -89,7 +90,7 @@ export async function parseEvidenceUpload(name: string, bytes: Buffer) {
 	});
 }
 
-function normalize(raw: unknown, policy: PolicyInterpretation): Input | null {
+function normalize(raw: unknown, policy: PolicyInterpretation): ParsedInput | null {
 	const value = object(raw);
 	if (!value || !isText(value.studentNumber) ||
 		Object.keys(value).some(key => !['studentNumber','groupKey','action','occurrenceRef','sourceReference','recordId','expectedRevision','reason','value'].includes(key))) return null;
@@ -98,13 +99,14 @@ function normalize(raw: unknown, policy: PolicyInterpretation): Input | null {
 	const entry = object(value.value);
 	const inferred = entry?.kind === 'rule' && isText(entry.ruleKey) ? policy.rules.get(entry.ruleKey.trim())?.group :
 		entry?.kind === 'status' ? 'orientation' : undefined;
-	const group = value.groupKey === undefined && action === 'record' ? inferred : value.groupKey;
-	if (!isText(group)) return null;
+	const group = value.groupKey === undefined ? action === 'record' ? inferred : undefined : value.groupKey;
+	if ((value.groupKey !== undefined || action === 'record') && !isText(group)) return null;
 	const occurrenceRef = value.occurrenceRef;
 	if (occurrenceRef !== undefined && (!isText(occurrenceRef) || occurrenceRef.trim().length > 200)) return null;
 	const sourceReference = value.sourceReference;
 	if (sourceReference !== undefined && (!isText(sourceReference) || action !== 'record' || occurrenceRef !== undefined)) return null;
-	const result: Input = { studentNumber: value.studentNumber.trim(), groupKey: group.trim(), action,
+	const result: ParsedInput = { studentNumber: value.studentNumber.trim(), action,
+		...(typeof group === 'string' && { groupKey:group.trim() }),
 		...(typeof sourceReference === 'string' && { sourceReference: sourceReference.trim() }),
 		...(typeof occurrenceRef === 'string' && { occurrenceRef: occurrenceRef.trim() }) };
 	if (action === 'record' && (value.recordId !== undefined || value.expectedRevision !== undefined)) return null;
@@ -156,10 +158,8 @@ const wireValue = (entry: PolicyEntry): Value => entry.kind === 'orientation' ? 
 const policyEntry = (value: Value, group: string): PolicyEntry => value.kind === 'status' ? { kind:'orientation',status:value.status }
 	: value.kind === 'rule' ? value : { ...value, group };
 const stringPoints = (points: number | null) => points === null ? null : String(points);
-const canonicalAchievement = /^achievement:[0-9a-f]{64}$/;
-const displayCode = /^NONACT-\d+-[A-Z0-9-]+-[0-9A-F]{12}$/i;
 function occurrenceCode(semester: string, student: string, group: string, ref?: string | null) {
-	if (ref && !canonicalAchievement.test(ref)) return ref;
+	if (ref && !isCanonicalAchievement(ref)) return ref;
 	const label = group.toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 	const suffix = createHash('sha256').update(JSON.stringify([semester,student,group,ref ?? null])).digest('hex').slice(0,12).toUpperCase();
 	return `NONACT-${semester}-${label}-${suffix}`;
@@ -185,14 +185,17 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 	const before = new Map(current.map(row => [identity(row.studentId,row.group,row.occurrenceRef),row]));
 	const byRecord = new Map(current.map(row => [row.recordId,row]));
 	const sourcesInDraft = new Set(normalized.flatMap(({ item,input })=>
-		!item.excluded && input?.sourceReference ? [identity(input.studentNumber,input.groupKey,reviewedOccurrenceRef(input.sourceReference))] : []));
+		!item.excluded && input?.sourceReference && input.groupKey
+			? [identity(input.studentNumber,input.groupKey,reviewedOccurrenceRef(input.sourceReference))] : []));
 	const legacySources = new Set(current.flatMap(row => {
 		const ref = row.occurrenceRef;
-		return ref && !canonicalAchievement.test(ref) ? [identity(row.studentId,row.group,reviewedOccurrenceRef(ref))] : [];
+		return ref && !isCanonicalAchievement(ref) ? [identity(row.studentId,row.group,reviewedOccurrenceRef(ref))] : [];
 	}));
 	const items: ReviewItem[] = [];
 	const candidates = new Map<string, { item:ReviewItem; row:EvidenceReviewRow; canonical:string }[]>();
-	for (const { item:source,input } of normalized) {
+	for (const { item:source,input:parsed } of normalized) {
+		const previousRevision = parsed?.recordId ? byRecord.get(parsed.recordId) : undefined;
+		const input = parsed && { ...parsed,groupKey:parsed.groupKey ?? previousRevision?.group ?? '' };
 		const item: ReviewItem = { rowId:source.rowId,inputRows:source.inputRows,disposition:'ready',
 			...(input && { input }), proposedPoints:null,deltaPoints:null,issues:[] };
 		items.push(item);
@@ -205,7 +208,6 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 			(input.action !== 'revoke' && (input.value?.kind !== 'rule' || !input.reason)))) {
 			issueItem(item,'invalid','INVALID_INPUT','Select a rule and attest eligibility for this activity'); continue;
 		}
-		const previousRevision = input.recordId ? byRecord.get(input.recordId) : undefined;
 		if (input.action !== 'record' && (!previousRevision || previousRevision.studentId !== input.studentNumber ||
 			previousRevision.group !== input.groupKey || previousRevision.revision !== input.expectedRevision ||
 			(scope.kind === 'faculty' && input.occurrenceRef !== undefined && previousRevision.occurrenceRef !== input.occurrenceRef))) {
@@ -213,7 +215,7 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 		}
 		const generatedRef = input.sourceReference && reviewedOccurrenceRef(input.sourceReference);
 		const verifiedSource = input.sourceReference?.normalize('NFKC').trim();
-		if (verifiedSource && (!generatedRef || verifiedSource.toLowerCase().startsWith('existing:') || displayCode.test(verifiedSource) || !input.reason)) {
+		if (verifiedSource && (!generatedRef || verifiedSource.toLowerCase().startsWith('existing:') || !input.reason)) {
 			issueItem(item,'invalid','VERIFIED_SOURCE_REQUIRED','Enter the verified issuer reference and how it was checked'); continue;
 		}
 		const ref = scope.kind === 'activity' ? undefined : previousRevision?.occurrenceRef ?? generatedRef ?? input.occurrenceRef;
@@ -223,10 +225,10 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 		if (!previous && generatedRef && legacySources.has(key)) {
 			issueItem(item,'conflict','EXISTING_EVIDENCE','Review the existing record with the legacy reference'); continue;
 		}
-		if (scope.kind === 'faculty' && !previous && input.occurrenceRef && displayCode.test(input.occurrenceRef)) {
+		if (scope.kind === 'faculty' && !previous && input.occurrenceRef && isOccurrenceDisplayCode(input.occurrenceRef)) {
 			issueItem(item,'invalid','VERIFIED_SOURCE_REQUIRED','Use the issuer reference instead of the display code'); continue;
 		}
-		if (scope.kind === 'faculty' && !previous && input.occurrenceRef && !canonicalAchievement.test(input.occurrenceRef)) {
+		if (scope.kind === 'faculty' && !previous && input.occurrenceRef && !isCanonicalAchievement(input.occurrenceRef)) {
 			const alias = identity(input.studentNumber,input.groupKey,reviewedOccurrenceRef(input.occurrenceRef));
 			if (before.has(alias) || sourcesInDraft.has(alias)) {
 				issueItem(item,'conflict','EXISTING_EVIDENCE','Use the verified issuer reference for this occurrence'); continue;
@@ -249,6 +251,10 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 					: (result.rule?.scope === 'occurrence') !== !!ref)) {
 				issueItem(item,'invalid','INVALID_POLICY_VALUE','Select a permitted value and occurrence identity'); continue;
 			}
+			if (policy.config && (!input.reason || scope.kind === 'faculty' && result.rule?.scope === 'occurrence' &&
+				input.action === 'record' && !generatedRef && !previous)) {
+				issueItem(item,'invalid','VERIFIED_SOURCE_REQUIRED','Record the verified source, semester and eligibility basis'); continue;
+			}
 			const resolved: PolicyEntry = result.rule && entry.kind !== 'measurement'
 				? { kind:'rule',ruleKey:result.rule.key,points:result.points! } : entry;
 			item.proposedValue=wireValue(resolved);
@@ -259,7 +265,8 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 			}
 			if (same) item.disposition='unchanged';
 			row=input.action === 'record' ? { ...base,operation:'confirm',entry:resolved,
-				...(input.sourceReference ? { reason:`${input.sourceReference} | ${input.reason}` } : scope.kind === 'activity' && { reason:input.reason }) }
+				...(input.sourceReference ? { reason:`${input.sourceReference} | ${input.reason}` } :
+					(scope.kind === 'activity' || policy.config) && { reason:input.reason }) }
 				: { ...base,operation:'correct',reason:input.reason!,entry:resolved };
 		}
 		if (scope.kind === 'faculty') item.occurrenceCode=occurrenceCode(scope.semesterId,input.studentNumber,input.groupKey,ref);
@@ -362,6 +369,7 @@ export class TrainingEvidenceReviewService {
 			if (result.kind !== 'resolved') throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
 			const groups=new Map<string,Rule[]>();
 			for (const rule of result.policy.rules.values()) {
+				if (rule.config?.eligibility === 'review_required') continue;
 				if (scope.kind === 'faculty' || activityAwardRule(rule) && rule.key !== activity?.config.binding.baseRuleKey) groups.set(rule.group,[...(groups.get(rule.group) ?? []),rule]);
 			}
 			return { policyKey:result.policy.policyKey,interpretationRevision:result.policy.revision,semesterId:scope.semesterId,
@@ -372,6 +380,8 @@ export class TrainingEvidenceReviewService {
 						awardEffect:rule.override ? 'context' : rule.requires ? 'supplementary' : rules.length > 1 ? 'replacement' : 'contribution',
 						requiresOccurrenceRef:scope.kind === 'faculty' && rule.scope === 'occurrence',
 						allowedStatuses:rule.override ? ['completed','mandatory_not_completed','unknown'] : [],
+						...(rule.config && { frequency:rule.config.frequency, requiresVerificationBasis:true,
+							measurement:result.policy.assessments.get(groupKey)?.domain }),
 						allowedPoints:rule.scope === 'semester' && !rule.override ? [...new Set([
 							...rules.flatMap(option => option.points === null ? [] : [option.points]),
 							...(result.policy.assessments.get(groupKey)?.zero ? [0] : []),

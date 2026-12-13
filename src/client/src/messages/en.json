@@ -3102,6 +3102,7 @@
     "choice": "Entry type",
     "rule": "Policy rule",
     "points": "Points",
+    "measurement": "Verified measurement",
     "status": "Status",
     "occurrence": "Occurrence code",
     "sourceReference": "Issuer and official occurrence reference",

@@ -1,196 +1,250 @@
-# Student Training Score (Điểm rèn luyện): Calculation Guide
+# HCMUS Student Training Score (Điểm rèn luyện) — Official Policy Implementation Reference
+
+**Status:** Project reference derived from the official student handbook; supersedes the numerical framework in sections 1–9 of the previous `training-score-policy.md` for new implementation work. This document is not a new institutional decision or a database activation record.
+
+**Primary source:** `STSV 2024-ONLINE.pdf`, pp. 116–135 (PDF pages 1–20), *Quy chế đánh giá kết quả rèn luyện sinh viên hệ chính quy Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM*, issued with Decision **1028/QĐ-KHTN-CTSV, 04 September 2020**. SHA-256: `6779a5f072e719c33dd373cab965270630f9ba6bef88f081b1ec486bdea2023f`.
+
+**Implementation scope:** Standard full-time program (**chương trình đại trà**) only. The regulation itself also covers full-time university/college students and project-based programs. The three-semester calendar for chương trình đào tạo theo đề án is explicitly out of scope for this release. No change to an existing published policy or historical score is authorized by replacing this Markdown file.
+
+Sections 1–9 summarize the regulation and appendix. Sections 10–11 retain supplementary operational material from the previous guide (not independent authority for numerical awards). Section 12 records the institutional assessment process; sections 13–15 specify project implementation boundaries, unresolved interpretations and reference tests. Official appendix numbers are source identifiers, not aliases for old rule IDs.
 
 ## 1. Scoring framework
 
-| Category | Permitted score |
-|---|---:|
-| 1. Academic engagement | 0–20 |
-| 2. Compliance with university regulations | 0–25 |
-| 3. Political, social, cultural, sporting and crime-prevention activities | 0–20 |
-| 4. Citizenship and community engagement | 0–25 |
-| 5. Leadership, organizational and class contributions | 0–10 |
-| 6. Additional incentives | 0–20 |
+Source: Articles 1–5, pp. 116–119; appendix pp. 126–135.
 
-The five core categories have a combined maximum of 100. The overall assessment uses a 100-point scale. Article 10 defines the semester score as the sum of the five core categories, whereas Articles 3 and 9 also provide additional incentives. The regulation does not explicitly specify the arithmetic procedure for incorporating those incentives into the semester total. Do not assume that a score above 100 is permitted.
-
-For each core category, add eligible awards and subtract applicable penalties, respecting the category's stated minimum and maximum and any activity-specific limits. Where a row has no frequency unit, the regulation does not explicitly specify one. Do not assume that different awards for the same activity are cumulative unless expressly stated.
-
-## 2. Category 1: Academic engagement (0–20 points)
-
-### 1.1 Academic regulations
-
-| Condition | Points |
-|---|---:|
-| No breach of academic regulations governing study, assessments or examinations | +5 |
-| Reported or formally recorded breach | −10 per violation |
-
-Additional disciplinary sanctions may apply according to severity.
-
-### 1.2 Academic performance
-
-| Semester cumulative GPA (10-point scale) | Points |
-|---|---:|
-| 5.0 to below 6.5 | +5 |
-| 6.5 to below 8.0 | +7 |
-| 8.0 to 10.0 | +10 |
-
-| GPA increase relative to the preceding semester | Points |
-|---|---:|
-| Above 0 to below 0.2 | +2 |
-| 0.2 to below 0.4 | +4 |
-| 0.4 to below 0.6 | +6 |
-| 0.6 to below 0.8 | +8 |
-| 0.8 or greater | +10 |
-
-No award is specified for GPA below 5.0 or for no positive improvement.
-
-### 1.3 Academic activities and research
-
-#### 1.3.1 Student research, S-Ideas and comparable programs
-
-| Achievement | Points |
-|---|---:|
-| Participate in an eligible program | +5 per program |
-| University-level first prize | +10 per program |
-| University-level second prize | +9 per program |
-| University-level third prize | +8 per program |
-| University-level consolation prize | +7 per program |
-| Prize at city, VNU-HCM or higher level | +15 |
-
-The source does not explicitly state whether participation and prize scores in this subsection can be combined.
-
-#### 1.3.2 Academic competitions organized by Youth Union units or equivalent organizers
-
-For contestants, select one applicable outcome per competition.
-
-| Role or outcome | Points |
-|---|---:|
-| Participate in qualifying round | +5 |
-| First prize | +10 per program |
-| Second prize | +9 per program |
-| Third prize | +8 per program |
-| Consolation prize | +7 per program |
-| Prize at city level or higher | +15 |
-| Organizing committee member who performs duties well | +10 |
-| Organizing committee collaborator | +5 |
-
-#### 1.3.3–1.3.5 Other academic contributions
-
-| Activity | Points | Limit or condition |
-|---|---:|---|
-| Regular involvement in academic clubs or laboratories | +5 per semester | — |
-| Attend and/or organize university-unit research meetings, seminars or specialist sessions | +5 per activity | 2 activities per semester (10 points) |
-| Author a scientific paper published in peer-reviewed conference proceedings or a domestic/international scientific journal | +10 per paper | — |
-
-## 3. Category 2: University regulations (0–25 points)
-
-| Ref. | Activity or condition | Points |
+| Category | Official Vietnamese label | Maximum contribution |
 |---|---|---:|
-| 2.1 | Comply with university rules without violations | +15 |
-| 2.1 | University violation resulting in a reprimand | −5 per occurrence |
-| 2.1 | Repeated university violations or discipline at warning level or higher | −15 per occurrence |
-| 2.2 | Promote regulatory compliance, environmental care, public-property protection or resource conservation on campus | +5 per occurrence |
-| 2.2 | Receive an award for the preceding activities | Additional +5 |
-| 2.3 | Contribute to campus security, public order or social safety | +5 |
-| 2.3 | Receive an award for those security or safety activities | Additional +10 |
-| 2.3 | Participate effectively in the campus civility team (VMHĐ), Youth Route Self-Management Team or equivalent | +5 |
-| 2.3 | Serve as a team/group leader with a commendation certificate | Additional +10 |
-| 2.4 | Participate in student feedback surveys on courses or programs | Up to +10 per semester |
-| 2.5 | Fail to attend required student civic orientation sessions at the start of the year, start of the program or end of the program | Entire category set to 0 |
+| 1 | Tham gia học tập và nghiên cứu khoa học | +30 |
+| 2 | Chấp hành nội quy, quy chế và các quy định được áp dụng trong Nhà trường | +20 |
+| 3 | Tham gia các hoạt động chính trị - xã hội, văn hóa - văn nghệ, thể dục - thể thao; phòng chống tội phạm và các tệ nạn xã hội | +25 |
+| 4 | Hành động hướng đến xây dựng và phát triển cộng đồng | +25 |
+| 5 | Các nội dung khuyến khích | +30 |
+| 6 | Điểm trừ | No deduction limit specified |
 
-For 2.2 and the campus security/safety activities in 2.3, submit certificates from the organizing units to the Student Affairs Office. The source gives no individual survey point rate under 2.4. The zero-score rule in 2.5 overrides other points in this category.
+The five positive categories have a combined maximum of 130. Article 4 sets the semester maximum at 100 and leaves category 6 deductions uncapped. The project applies a semester floor of 0 under D01. Cap each positive category, add all eligible signed deductions, then clamp the final total to [0, 100]. Preserve the signed deduction amounts in the breakdown.
 
-## 4. Category 3: Political, social, cultural, sporting and related activities (0–20 points)
+```text
+C[i] = min(sum(eligible positive contributions for category i), cap[i])
+cap = [30, 20, 25, 25, 30]
+D = sum(eligible category-6 signed contributions)   # D <= 0
+raw = sum(C[1..5]) + D
+semester = max(0, min(100, raw))                   # before special-case decisions
+```
 
-### 3.1 Competitions at university level or above
+This expression combines Article 4 and the approved project floor. Article 8 exceptions are handled separately. Positive compliance awards require verified compliance evidence. Missing evidence, verified zero, pending review, and not assessed are distinct.
 
-For contestants, use one applicable outcome. Competitions requiring multiple sessions count only if all required sessions are attended.
+### 1.1 Assessment period (standard program only)
 
-| Role or outcome | Points |
-|---|---:|
-| Participate in preliminary or qualifying round | +3 per competition |
-| Reach semifinals | +5 per competition |
-| First prize | +10 per competition |
-| Second prize | +9 per competition |
-| Third prize | +8 per competition |
-| Consolation prize | +7 per competition |
-| Organizing committee member who performs duties well | +5 |
-| Organizing committee collaborator | +3 |
+Article 4.5(a): each assessment corresponds to one official semester, from the beginning of that semester to the beginning of the following semester, **excluding the summer-semester period**. Use the authoritative academic calendar and standard-program enrollment; the release targets the ordinary two-main-semester academic year. A boundary instant belongs to the new applicable interval, not both. The source does not state how a summer achievement is reassigned; do not automatically carry it to an adjacent semester. Article 4.5(b)'s three-semester program is out of scope.
 
-### 3.2–3.6 Other activities
+### 1.2 Reading the rule tables
 
-| Ref. | Activity or achievement | Points | Limit or condition |
+- `Per semester`, `per activity`, `per project`, `per competition`, `per award`, `per round/campaign` and similar units follow the stated source. When the source says `Unspecified`, the project permits one reviewed assessment per student, criterion group and semester (D06).
+- An outcome table describes alternative bands or variants of one criterion where the source defines them. Apply the configured highest-outcome and exclusion rules. Hold other overlapping claims for the same achievement for review (D10).
+- Evidence suggestions in section 13 are implementation safeguards. A certificate or confirmation expressly required by the appendix is identified in the tables.
+
+## 2. Category 1 — Academic engagement and research (maximum 30)
+
+Source: appendix pp. 126–127.
+
+### Criterion 1 — Academic and examination regulations
+
+| Ref. | Eligibility | Points | Frequency |
 |---|---|---:|---|
-| 3.2 | Obtain the Healthy Youth (Thanh niên khỏe) certification | +3 per occurrence | — |
-| 3.3 | Attend political, social, cultural, artistic or sporting educational activities | +5 per occurrence | 2 per semester (10 points); organized by university, faculty, dormitory, or Youth Union/Student Association at faculty level or above |
-| 3.4 | Participate effectively in a major volunteer campaign, such as Green Summer or Exam Support | +7 per activity | — |
-| 3.4 | Earn an outstanding team leader title or receive a commendation at any level | +10 | — |
-| 3.4 | Earn the distinguished volunteer title (chiến sĩ giỏi) | +9 | — |
-| 3.5 | Participate in activities or organized mobilizations at faculty level or above | +3 per occurrence | 4 per semester (12 points) |
-| 3.6 | Be a member of a hobby or interest club | +5 per semester | — |
+| 1.1 | No violation of training regulations or the regulations on responsibilities of staff and learners in university examinations | +15 | Per semester |
 
-The source does not explicitly establish whether the three volunteer campaign awards in 3.4 are cumulative.
+### Criterion 2 — Academic results and progress
 
-## 5. Category 4: Citizenship and community engagement (0–25 points)
-
-| Ref. | Activity or condition | Points | Limit or evidence |
-|---|---|---:|---|
-| 4.1 | Donate blood voluntarily | +5 per donation | — |
-| 4.2 | Participate in volunteer activities during the semester | +5 per occurrence | — |
-| 4.2 | Actively serve on a volunteer activity organizing committee | +2 per occurrence | — |
-| 4.3 | Participate in lawful community activities run locally or by social organizations | +5 per occurrence | Participation certificate |
-| 4.3 | Receive recognition for those community activities | +5 | Commendation certificate |
-| 4.4 | Join social or community activities organized by the faculty, Youth Union, Student Association or their faculty-level units | +5 per occurrence | 2 per semester (10 points) |
-| 4.5 | Help maintain security, public order or social safety in one's residential community | +5 | — |
-| 4.5 | Receive an award for the preceding security or safety activities | Additional +10 | — |
-| 4.6 | No violation of Party guidelines, state policies or laws | +10 | — |
-| 4.6 | Violate Party guidelines, state policies or laws | −15 | — |
-
-Submit the certificates for 4.3 to the Student Affairs Office. The regulation does not specify a per-violation frequency for the −15 deduction in 4.6.
-
-## 6. Category 5: Leadership and class contributions (0–10 points)
-
-### 5.1 Class officers and Youth Union/Student Association officers
-
-| Performance | Points |
-|---|---:|
-| Outstanding completion of duties, supported by a commendation certificate | +5 |
-| Good completion of duties | +4 |
-| Satisfactory completion of duties | +2 |
-| Failure to complete duties | −2 |
-
-### 5.2 All students
-
-| Activity | Points |
-|---|---:|
-| Attend all class, Youth Union branch and Student Association branch activities | +5 |
-| Be an active contributor to the class, excluding officers covered by 5.1 | +5 |
-| Participate in peer-to-peer student assistance | +1 |
-
-Points under 5.1 and 5.2 are determined through class voting. The faculty works with the Youth Union and Student Association to conduct secret ballots on individual contributions and assigns scores using the voting records.
-
-## 7. Category 6: Additional incentives (0–20 points)
+| Ref. | Cumulative GPA in the semester (10-point scale) | Points |
+|---|---|---:|
+| 1.2 | 5.0 to below 6.5 | +5 |
+| 1.2 | 6.5 to below 8.0 | +7 |
+| 1.2 | 8.0 to below 9.0 | +10 |
+| 1.2 | 9.0 through 10.0 | +15 |
 
 | Ref. | Eligibility | Points |
 |---|---|---:|
-| 6.1 | University-level commendation for exceptional academic or personal-development achievements | +5 |
-| 6.1 | Commendation at city, VNU-HCM or higher level | +10 |
-| 6.2 | Student who has lost both parents, with supporting certification | +20 per semester |
-| 6.3 | Student experiencing exceptional family financial hardship, certified as a poor or near-poor household | +20 per semester |
+| 1.3 | Maintain Excellent classification (Xuất sắc) compared with the preceding semester | +5 |
 
-The additional-incentive category has a maximum of 20 points, even though individual eligibility awards may reach that amount. See Section 1 for the ambiguity in the overall calculation.
+| Ref. | Increase in cumulative GPA compared with the preceding semester | Points |
+|---|---|---:|
+| 1.4 | 0.1 to below 0.2 | +2 |
+| 1.4 | 0.2 to below 0.4 | +4 |
+| 1.4 | 0.4 to below 0.6 | +6 |
+| 1.4 | 0.6 to below 0.8 | +8 |
+| 1.4 | 0.8 or greater | +10 |
+
+The source provides no award band below GPA 5.0 or below an improvement of 0.1. With verified measurements, those facts produce no award; unavailable measurements are not verified zero. Use cumulative GPA, not a substituted semester-only GPA. The applicable meaning of Excellent in 1.3 and interaction of 1.3 with 1.4 require review if academic data does not make them unambiguous (D05). The assessment context for 1.2–1.4 is the semester.
+
+### Criterion 3 — Research and extracurricular academic participation
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 1.5 | Author of a research project (graduation thesis/essay, research program or research competition at faculty level or above, as described in the appendix) | +15 | Per project |
+| 1.6 | Participate in an academic competition at faculty level or above and complete its first round | +5 | Per competition |
+| 1.7 | Organizing committee member of an academic competition at faculty level or above; certified by the standing organizing committee | +10 | Per activity |
+| 1.7 | Collaborator of such an academic competition; same confirmation requirement | +5 | Per activity |
+| 1.8 | Regular participation in academic clubs, laboratories or libraries, at least three times per month, confirmed by the relevant units | +5 | Per semester |
+| 1.9 | Participate in or organize academic, skills, research or career-guidance meetings/seminars | +5 | Per activity |
+
+No separate two-activity limit for 1.9 appears in this appendix. The overall category cap still applies. Do not infer a distinct 1.9 award for each role in the same activity from the wording "participate in or organize".
+
+## 3. Category 2 — University regulations (maximum 20)
+
+Source: appendix pp. 127–128. Criterion 4: compliance with university rules and regulations.
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 2.1 | No violation of university rules and regulations, excluding matters already covered by 1.1 | +15 | Unspecified |
+| 2.2 | Evaluate more than 50% of courses registered in the assessed semester (all students) and evaluate the program/course of study where applicable (final-year students) | +5 | Unspecified; tied to assessed semester |
+| 2.3 | Participate in social surveys or investigations, excluding 2.2 | +5 | Per round |
+
+Exactly 50% does not satisfy the explicit `over 50%` requirement. Do not substitute the old reviewed survey total of up to 10 points. Required civic-orientation failures are deductions under 6.4, not automatic zeroing of category 2.
+
+## 4. Category 3 — Political, social, cultural, sporting and prevention activities (maximum 25)
+
+Source: appendix pp. 128–130. Criteria 5 and 6 cover active participation and prevention of crime/social evils; criterion 7 covers building, contributing to and promoting HCMUS and VNU-HCM.
+
+### Criteria 5 and 6
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 3.1 | Political science, Marxism-Leninism, Ho Chi Minh thought, history, arts/culture or sporting competition; complete first round; university level or above | +10 | Per competition |
+| 3.1 | Same competition type and first-round requirement; faculty level | +5 | Per competition |
+| 3.2 | Receive a physical-health title certificate in sporting events (running races, health challenges, Thanh niên khỏe, etc.) | +5 | Unspecified |
+| 3.3 | Participate in university- or faculty-level mobilization activities | +5 | Per activity |
+| 3.4 | Active, regular member of a hobby club at faculty level or above, or assigned team/group member maintaining security, order and compliance awareness at university; management confirmation required | +5 | Unspecified |
+| 3.5 | Participate in class-level activities, certified by class officers or the Youth Union/Student Association branch executive committee | +5 | Per activity |
+| 3.6 | Member of a university-level or higher representative team in a competition/program with at least four teams participating | +15 | Unspecified |
+| 3.7 | No involvement in or concealment of social evils | +10 | Unspecified |
+
+### Criterion 7
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 3.8 | Participate in admissions counseling or a career/job fair at faculty level or above | +5 | Per activity round |
+| 3.9 | Participate in competitions/programs about the history and development of the university, its associations or VNU-HCM | +5 | Per activity |
+| 3.10 | Contribute to consultations on legal or internal documents, or dialogue programs with leadership to develop HCMUS and VNU-HCM | +5 | Per round |
+| 3.11 | Author/co-author of a communications product/project promoting HCMUS or VNU-HCM, published/shared on official university channels | +15 | Per project |
+| 3.12 | Official delegate selected by HCMUS or VNU-HCM for regional/international cultural or academic exchange | +15 | Per activity |
+| 3.13 | Delegate to an international cultural/academic exchange or scientific conference through individual application | +10 | Per activity |
+| 3.14 | Organizing committee member of an activity under 3.1–3.13, university level or above | +10 | Per activity |
+| 3.14 | Collaborator of such activity, university level or above | +5 | Per activity |
+| 3.14 | Organizing committee member of such activity, class or faculty level | +5 | Per activity |
+| 3.14 | Collaborator of such activity, faculty level | +3 | Per activity |
+
+All 3.14 roles require confirmation from the standing organizing committee. The source lists faculty-level (not class-level) collaborators for the +3 variant. Do not carry forward the old competition semifinal/prize ladder or old activity-count limits into this policy.
+
+## 5. Category 4 — Community development (maximum 25)
+
+Source: appendix pp. 130–132.
+
+### Criterion 8 — Legal compliance
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 4.1 | No violation of law | +10 | Unspecified |
+
+### Criterion 9 — Volunteering and community contribution
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 4.2 | Voluntary blood donation with certificate | +10 | Unspecified |
+| 4.3 | Eligible community volunteer activity with actual service time below 24 hours | +5 | Per activity |
+| 4.3 | Same, actual service time from 24 hours to below one week | +10 | Per activity |
+| 4.3 | Same, actual service time of one week or more | +15 | Per activity |
+| 4.4 | Organizing committee member of volunteer activity at university level or above | +10 | Per activity |
+| 4.4 | Collaborator of volunteer activity at university level or above | +5 | Per activity |
+| 4.4 | Organizing committee member of volunteer activity at class or faculty level | +5 | Per activity |
+| 4.4 | Collaborator of volunteer activity at faculty level | +3 | Per activity |
+| 4.5 | Participate in donation drives launched by organizations/units inside or outside the university | +3 | Per round |
+
+For 4.3, internal activities must be at class level or above; external activities must be organized by a legally recognized entity operating within the law. Service time means actual work with the beneficiary community, not the elapsed dates of a campaign or registration duration. Preserve the one-week boundary as stated until its precise measurement is approved (D06).
+
+### Criterion 10 — Public education and related contributions
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 4.6 | Participate in competitions/programs promoting the Constitution and laws, preventing social evils or epidemics, at applicable levels or organized/launched by local authorities or associations | +10 | Per activity |
+| 4.7 | Class officer assessed as having completed duties well or better during the academic year | +10 | In the assessment semester |
+| 4.8 | Rated either an outstanding Youth Union member or a Party member completing duties well | +10 | In the assessment semester |
+
+The 4.8 wording is one of two qualifying titles, not a separate +10 for each title automatically.
+
+## 6. Category 5 — Additional incentives (maximum 30)
+
+Source: appendix pp. 132–134. Incentives are included in the ordinary semester total under Article 4.
+
+### Criterion 11 — Outstanding achievement
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 5.1 | Gold, silver or bronze medal in an international Olympic, academic or research competition | +20 | Per award occurrence |
+| 5.1 | Gold, silver or bronze medal in a national Olympic, academic or research competition | +15 | Per award occurrence |
+| 5.1 | Commendation (Bằng khen) from VNU Director or provincial/centrally governed city People's Committee Chair | +15 | Per award occurrence |
+| 5.1 | Commendation (Bằng khen) from an association/union organization | +10 | Per award occurrence |
+| 5.1 | Certificate of merit (Giấy khen) from university Rector | +10 | Per award occurrence |
+| 5.1 | Certificate of merit from an association/union or local authority at commune level or above | +5 | Per award occurrence |
+| 5.2 | Championship, special prize or first prize in competition/playground at faculty level or above | +5 | Per award occurrence |
+| 5.2 | Second, third, consolation or supplementary prize in such competition | +3 | Per award occurrence |
+| 5.3 | Member of an Olympic/academic competition team at city level or above; group member or individual winning an academic, research product, creative, applied or startup award at city level or above | +15 | Unspecified |
+| 5.4 | Author/co-author of scientific paper published in reputable international journal or international scientific conference | +25 | Per paper, in publication semester |
+| 5.5 | Author/co-author of scientific paper published in reputable domestic journal or national scientific conference | +15 | Per paper, in publication semester |
+| 5.6 | Award from governmental, non-governmental or multinational organizations (licensed to operate in Vietnam) | +10 | Per award |
+
+**Explicit exclusion:** 5.1 counts only the highest commendation form for the same commendation subject. 5.2 counts only the highest prize and does not apply to cases under 5.1. The implementation must identify the underlying achievement/competition, not simply count uploaded certificates or apply MAX over all unrelated achievements. Where rank or overlap across other criteria is uncertain, retain verified facts and request a reviewed determination.
+
+### Criterion 12 — Overcoming difficulties
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 5.7 | Scholarship from a legally recognized organization awarded for overcoming difficulties in learning/life, or a non-scholarship case unanimously recommended by the faculty council | +10 | In the semester of scholarship award; timing of non-scholarship cases requires reviewed assignment |
+
+### Criterion 13 — Special circumstances
+
+| Ref. | Eligibility | Points | Frequency |
+|---|---|---:|---|
+| 5.8 | Both parents deceased | +20 | Per semester |
+| 5.9 | Student with disability causing difficulty in mobility and daily activities | +10 | Per semester |
+| 5.10 | Poor or near-poor household benefiting from the policy specified by the Ministry of Education and Training | +10 | Per semester |
+| 5.11 | Tuition fee exemption/reduction, excluding the cases under 5.8–5.10 | +10 | Per semester |
+
+Article 8.9 also provides priority, encouragement and additional points for eligible disabled students, students with one or both parents deceased, and students with locally certified exceptional family difficulty who cannot participate or meet general requirements. It does not specify a blanket classification floor or a numerical award for every such case. Use the appendix and an authorized special-case decision where necessary.
+
+## 7. Category 6 — Deductions (no cap)
+
+Source: appendix pp. 134–135.
+
+| Ref. | Trigger | Signed points | Frequency |
+|---|---|---:|---|
+| 6.1 | Failure to participate in required university declarations/social investigations, or inaccurate information supplied | -5 | Per round |
+| 6.2 | Failure to declare or confirm off-campus residence as required | -15 | Per semester |
+| 6.3 | Failure to fulfill duties as class officer or Youth Union/Student Association officer at any level | -5 | Per occurrence |
+| 6.4 | Required start-of-program, start-of-year or end-of-program civic orientation content not fully attended/completed as required | -20 | Per round |
+| 6.4 | Full attendance but no submitted reflection/assessment, or unsuccessful reflection/assessment | -10 | Per round |
+| 6.5 | Disciplinary reprimand (Khiển trách) | -10 | In semester of receipt of disciplinary decision |
+| 6.6 | Disciplinary warning (Cảnh cáo) | -20 | In semester of receipt of disciplinary decision |
+
+The 6.4 variants distinguish attendance failure from full attendance with assessment failure; do not sum both for the same orientation round. Apply disciplinary classification ceilings separately from the deductions, as Articles 8.1–2 and appendix 6.5–6.6 describe different effects. Do not invent deductions for other violations or infer them from missing/unverified records. Frequency for multiple disciplinary decisions within a semester requires an approved interpretation (D07).
 
 ## 8. Semester, academic-year and degree-program scores
 
-- Semester: sum the five core category scores, subject to the additional-incentive ambiguity described above.
-- Academic year: arithmetic mean of the semester training scores belonging to that academic year.
-- Entire degree program: arithmetic mean of all semester training scores in the program.
+Source: Article 6, p. 120; Articles 8.10–11, p. 122.
 
-The regulation does not specify credit weighting or a rounding method.
+- Semester: ordinary formula in section 1, subject to special cases in section 9.
+- Academic year: arithmetic mean of assessed official semester scores in that academic year.
+- Entire degree program: arithmetic mean of assessed official semester scores across the program, subject to the two whole-program adjustments below.
+- Do not include unassessed semesters as zero. If no assessed semesters exist, the mean is undefined/unavailable. No credit weighting is specified.
+- Article 8.10: top graduating student of a major (thủ khoa đầu ra toàn khóa) receives +10 to the degree-program training score if no disciplinary violation throughout the program.
+- Article 8.11: student winning an award in a national-level or higher competition receives +5 to the degree-program training score if no violation of rules/regulations or disciplinary action throughout the program.
 
-## 9. Classification
+The whole-program awards are applied at degree level. Preserve the precision of the assessed-semester mean under D03. Repeated degree awards, interaction between bonuses and any post-adjustment maximum remain under D08.
 
-| Score (as stated in the regulation) | Classification | Vietnamese |
+## 9. Classification and special cases
+
+Source: Articles 7–8, pp. 120–122.
+
+| Score stated in Article 7 | Classification | Vietnamese |
 |---|---|---|
 | 90–100 | Excellent | Xuất sắc |
 | 80–89 | Good | Tốt |
@@ -199,18 +253,28 @@ The regulation does not specify credit weighting or a rounding method.
 | 35–49 | Weak | Yếu |
 | Below 35 | Poor | Kém |
 
-### Classification restrictions and special cases
+For the handbook version, classify the unrounded value using continuous thresholds (D03). An eligible score in [90, 100] is Excellent, [80, 90) is Good, [65, 80) is Fairly good, [50, 65) is Average, [35, 50) is Weak and [0, 35) is Poor. Apply any verified classification ceiling after choosing the band.
 
-- During a disciplinary reprimand, classification cannot exceed Fairly good.
-- During a disciplinary warning, classification cannot exceed Average.
-- Students suspended from study are not assessed during suspension; expelled students are not assessed.
-- Students graduating late remain subject to assessment while completing their program.
-- Students with disabilities receive a classification of Fairly good or higher.
-- Students on temporary leave with preserved results resume assessment when they return.
-- Students enrolled in two programs are assessed by the first program's managing unit, with input from the second; after completing the first, the second unit takes over.
-- Students transferring with both rectors' approval retain their prior training results and continue assessment in subsequent semesters.
+| Source | Special case | Required result or treatment |
+|---|---|---|
+| Art. 8.1 | During reprimand | Classification cannot exceed Khá |
+| Art. 8.2 | During warning | Classification cannot exceed Trung bình |
+| Art. 8.3 | During academic suspension | Not assessed during suspension |
+| Art. 8.4 | Expelled student | Not assessed |
+| Art. 8.5 | Temporary leave, or still within training period but not registered for courses | 50 points, Trung bình for the semester |
+| Art. 8.6 | Two simultaneous programs | First program's managing unit assesses, consulting second; after completion of first, second unit takes over |
+| Art. 8.7 | Transfer approved by both rectors | Retain previous institution's results and continue assessment in subsequent semesters |
+| Art. 8.8 | Delayed graduation | Exemption from deductions in delayed semester under stated condition; source wording needs clarification (D09) |
+| Art. 8.8 | Completed program but not yet eligible for graduation | Not assessed |
+| Art. 8.9 | Eligible disability, orphanhood or exceptional family circumstances | Priority, encouragement and additional points; see section 6; no automatic Khá floor stated |
+| Art. 8.10–11 | Eligible top graduate or national/higher award | Degree-program adjustment; see section 8 |
+| Art. 8.12 | Other exceptional cases | University assessment council reviews and decides |
+
+A classification ceiling is not expressly a numeric score cap. Preserve numeric score and effective classification separately unless an approved interpretation requires another treatment. Preserve facts, dates and provenance; resolve overlapping exceptions before activation (D04).
 
 ## 10. Civic orientation topics A and B (2026–2027)
+
+> Supplementary material retained from the previous project guide, assembled on 4 December 2026. The linked notices have not been independently rechecked in this revision. Verify applicability, current dates and institutional assessment before operational use. Numerical penalties are governed by official appendix 6.4 and applicable verified notices, never by the former category-2 zeroing rule.
 
 The following requirements concern HCMUS **Sinh hoạt công dân – sinh viên**. A/B topic completion is separate from the training-score categories above. An activity credited toward a topic does not, by itself, establish a numeric training-score award. The 2026–2027 rules apply to the specified cohorts and program stage; do not use a topic letter without its cohort context.
 
@@ -233,6 +297,8 @@ The following requirements concern HCMUS **Sinh hoạt công dân – sinh viên
 - The Topic A and B information was assembled on **4 December 2026** from the dated notices linked above; when notices conflict, use the later notice for the same cohort and program.
 
 ## 11. Documented HCMUS activity examples
+
+> Retained as operational examples, not as policy seeds or approved scoring assignments. Local IDs, inferred mappings, date availability, and eligibility must be verified against the current database and notice.
 
 The [source JSON](hcmus-training-score-policy.json) contains 14 activity records. This section carries their descriptions and operational details into the guide. The `id` values are example keys rather than HCMUS activity IDs. A/B topic credit and numeric training-score points are separate facts; a proposed criterion mapping does not establish a point award.
 
@@ -472,20 +538,135 @@ The [source JSON](hcmus-training-score-policy.json) contains 14 activity records
 
 ### 11.2 Interpretation and import limits
 
-- JSON criterion groups are inferred example groupings: 1 = academic/research, 2 = rules/compliance, 3 = social/cultural/sport/prevention, 4 = community, and 5 = achievements/incentives. They are not official activity assignments or point awards. JSON group 5 is distinct from this guide’s Category 5 (leadership); additional incentives are described in Category 6.
+- JSON criterion groups are inferred example groupings: 1 = academic/research, 2 = rules/compliance, 3 = social/cultural/sport/prevention, 4 = community, and 5 = achievements/incentives. They are not official activity assignments or point awards. Under the handbook framework, group 5 corresponds broadly to additional incentives; group 6 is deductions. All proposed mappings must be reviewed against the new appendix numbers and eligibility requirements; do not reuse former rule IDs or treat these group suggestions as approved awards.
 - Local organization ID 13 denotes Student Affairs Office. IDs 14 (Student Union) and 15 (Student Volunteer Network) are broader umbrella lookups for named association or volunteer units; verify ownership before import. All activity-to-category and organizer mappings are proposed, not IDs from the notices.
-- The seven 2025–2026 examples have `null` semester and scoring-semester IDs because the repository has no matching seeded semester. They cannot be imported as published activities until that lookup exists. Among these seven, only `unlock_rules_2026` has documented B credit for cohorts 2024/2025.
+- The seven 2025–2026 examples have `null` semester and scoring-semester IDs because the previous guide did not have a matching seeded semester at the time. They cannot be imported as published activities until that lookup exists. Among these seven, only `unlock_rules_2026` has documented B credit for cohorts 2024/2025.
 - One `Activity.topic` value cannot represent B credit for cohorts 2024/2025 and final-year A credit for cohort 2023 on the same event. Preserve the cohort-specific evidence in addition to the example topic field.
 - A missing event end time, registration closing clock time, venue, capacity, or eligibility is left as unknown. Do not invent agendas, attendance requirements, registration windows, or numeric points from sparse listings.
 - Scoreable achievement requires person-level evidence. ZERO+ incentives concern documented prize winners; the Sinh viên 5 tốt example concerns named awardees rather than everyone at the ceremony. Volunteer-team membership alone does not prove a specific scoreable service action.
 
+## 12. Institutional assessment, publication and appeals
 
-## 12. Application scoring and section classification
+Source: Articles 1–3 and 9–12, pp. 116–117, 122–125. Assessment supports ethics, lifestyle, knowledge, skills, attitudes and social responsibility. It must be objective, accurate, fair, transparent, equitable and student-centered; protect student rights, support development planning, use information technology and coordinate responsible units.
 
-The versioned [structured scoring rules](training-score-rules.json) transcribe Sections 1–9 into 29 normalized sections and 74 rule variants. The source regulation and this guide retain authority; the structured rules do not resolve missing policy details. The older JSON example `criterion_mappings` are broad suggested groupings, including a legacy group 5 for achievements/incentives; they are not normalized policy category numbers. Each example now has a separate proposed `training_section` key. The university commendation proposal is section 6.1, whereas leadership contributions remain category 5.
+### 12.1 Assessment lifecycle (Article 9)
 
-An activity's section describes a proposed policy relationship, not an award. A section can include participation, organizer, prize, penalty or override rules with different evidence requirements. The database stores a policy-version/section foreign key on Activity, rule metadata separately, and reviewed person/semester/occurrence evidence. A/B credit has its own cohort, orientation stage and academic-year relation and never supplies points.
+1. At the beginning of the academic year, Student Affairs (Phòng Công tác Sinh viên) develops and communicates the assessment plan to faculties, Youth Union and Student Association.
+2. Students self-assess each semester using the appendix criteria.
+3. At the end of each month and semester, faculties and student organizations update student achievements and participation lists for their activities according to the agreed Student Affairs method.
+4. Student Affairs publishes provisional semester results by student email, receives feedback, supplementary evidence and correction requests for **15 days from publication**, and sends before/after adjustment results to the faculty assessment council.
+5. Student Affairs corrects and supplements results under the regulation and submits them to the university assessment council for consideration and agreement.
+6. Student Affairs publishes official results by student email and records them in student-management records and the training-score tracking system.
 
-The application exposes a read-only assessment preview from verified evidence. It clamps categories to their floors/caps, limits explicitly capped occurrences, applies the category-2 zero override, and keeps incentives separate from the core total. It does not rewrite historical TrainingScore awards or claim that incomplete evidence is a final assessment. Unspecified frequency is handled as one reviewed assessment pending clarification; this is a conservative implementation boundary, not a new authoritative frequency rule. Unsupported combinations for the same occurrence are rejected rather than silently summed. Survey points require a reviewed semester total, at most 10, because no per-survey rate is given. Fractional classification gaps and conflicting disability/discipline restrictions remain subject to official review. Documented orientation deduction amounts are not automatically applied from an A/B label.
+### 12.2 Assessment authority (Article 10)
 
-See [implementation decisions and validation](../analysis-and-design/training-policy-implementation.md) for the schema, remote synchronization, fixture scope and remaining policy questions.
+- University council: chaired by the Rector or authorized Vice Rector; standing member is the Head of Student Affairs; other members include faculty-council representatives, training-office leadership and standing representatives of the university Youth Union and Student Association. It advises the Rector on recognition of results, considers faculty proposals, and recommends recognition.
+- Faculty council: chaired by the Dean or authorized Vice Dean; includes student assistants, academic advisers/class teachers, faculty Youth Union and Student Association representatives and class officer representatives. It ensures fair assessment, agrees on faculty results, recommends provisional-score changes and authorizes a representative to present the faculty's recommendations at university council.
+
+### 12.3 Use of results and appeal (Articles 11–12)
+
+- Store semester and academic-year results in the student record. The university uses them for quality assurance/accreditation, scholarship and commendation decisions, discipline, continuation of study, residence, student employment, fee/service concessions and other priorities.
+- Record the degree-program result in the graduation academic record and student file. Excellent results may lead to university commendation and recommendation for VNU Director commendation.
+- Article 11.4 states that weak/poor ratings for two consecutive main semesters for the first occurrence lead to consideration of a warning; a second occurrence of two consecutive weak-rated main semesters leads to expulsion. Preserve the source wording; disciplinary workflow and interpretation of the second condition are outside scoring automation. Do not issue sanctions solely from calculated scores.
+- Students may appeal according to applicable law and university appeal procedure. For academic-year/degree-score discrepancies caused by semester results being recorded differently from officially published scores, students contact Student Affairs directly or by email for checking and correction.
+
+**Project scope boundary:** The regulation is recorded in full at the level of substantive requirements. F7/F10 currently manage participation, evidence, authorized decisions and score calculation; these are not themselves institutional publication or council approval of final semester scores. Full self-assessment/council/final-publication workflow, degree-wide adjustments and disciplinary enforcement require an explicit project scope decision before implementation. A computed authoritative-for-system result must not be described as institutionally final without that provenance. If the product implements Article 9 feedback windows, anchor them to provisional publication; existing per-request windows or organizer-specific complaint periods are separate controls, not automatic substitutes for the 15-day period.
+
+## 13. Implementation contract (project design, not additional institutional rules)
+
+### 13.1 Policy identity and configuration
+
+Use a new immutable policy identity for this handbook-based catalogue; proposed key `hcmus-1028-2020-handbook-v1`. The key is an internal version label, not a new Decision number or official effective date. Keep the previous `hcmus-1028-2020-v1` data and interpretation available for existing references and reconciliation. Do not reuse its section/rule keys by numerical resemblance, alter the old seed/migrations, or silently recompute historical results.
+
+Retain the `TrainingPolicy` / `TrainingPolicySection` / `TrainingPolicyRule` versioned catalogue, `SemesterTrainingPolicy` publication and approved historical bindings. Store structured, validated configuration in existing JSONB fields or a minimal compatible extension. A configuration is executable only when validated against a supported evaluator version and an approved interpretation. A published policy is immutable; new policy parameters use a new version. Exact catalogue and interpretation fingerprint must be verified. A local testing binding is not institutional approval for hosted deployment.
+
+The desired configuration model describes the following without hardcoding each appendix rule in application code:
+
+| Configuration aspect | Required information |
+|---|---|
+| Policy | Source, immutable version, supported evaluator revision, applicability, publication/approval, official semester rule |
+| Category | Stable identity, label, polarity (award/deduction), optional cap, order |
+| Rule | Policy-scoped ID, official appendix reference, description, contribution type, amount/outcome/band, eligibility and evidence requirements |
+| Frequency | Versioned frequency and group determine whether the identity is a semester assessment or a repeatable occurrence. Unspecified frequency uses one reviewed assessment per semester. |
+| Eligibility | Verified inputs and predicates (role, level, first round, attendance, certification, academic facts, duration) |
+| Entitlement | Stable verified occurrence/achievement identity; independence/exclusion, outcome selection and explicit limits |
+| Assessment | Total floor and cap, continuous classification thresholds, special-case predicates, classification ceilings, not-assessed outcomes and permitted overrides |
+| Aggregation | Assessed semester population, arithmetic mean, applicable degree adjustments |
+
+Use a bounded set of typed operations (fixed, ranges, deltas, reviewed outcomes, role/level selection, signed contribution, explicit maximum/exclusion and override). Do not execute arbitrary code from policy JSON. Reject unsupported configuration, invalid bands, unresolved required inputs and inconsistent policy references. Adding a criterion within existing supported operations should require only versioned configuration; new operations may still require code and schema support.
+
+### 13.2 Evidence, awards and historical integrity
+
+- Preserve existing evidence review, revisions, revocations, actor/faculty scope, audit, transaction atomicity, idempotency, and entitlement comparison across UC-21/22/25/26/33. Distinguish a real occurrence from an internal readable occurrence code. Repeated imports and retries must not mint additional credit. An approved correction preserves the identity and changes the effective revision only.
+- Derive occurrence scope, entitlement grouping and repeatability from the bound policy configuration. Managers supply the verified issuer or achievement reference for repeatable entries. The evidence workflow generates the canonical reference and display code and reuses that identity for corrections and revocations.
+- Authorized Managers may enter verified non-activity facts and outcomes through the existing review workflow. The handbook release uses this workflow for academic and administrative inputs without an academic-system integration (D14).
+- Ordinary activity base awards remain nonnegative; deductions are signed policy contributions backed by reviewed evidence, not negative Participation awards or arbitrary negative Recognition entries. Verify existing writer/reader constraints and add a dedicated typed representation only if the existing evidence model cannot express it safely.
+- A source fact can be verified zero, verified positive/negative, unknown, pending, revoked or not applicable. Keep assessment result status separate from amount; absence of a row does not prove compliance, non-compliance, or zero.
+- Activity categories and orientation A/B credit are classification/eligibility information only. An organizer must select a compatible approved rule and scoring mode. A proposed topic or catalogue mapping is not award authority. The historical policy and designated semester govern actual scoring.
+- Preserve official Participation snapshots and confirmation eligibility. An ordinary rule can depend on completion of the first round (1.6, 3.1); do not automatically reinterpret this as every session for every criterion. Keep the existing activity-level minimum/mandatory-session checks and establish any additional policy-specific eligibility with appropriate evidence.
+- For UC-22 and UC-33, accept only verified term/occurrence facts and approved correction authority. For UC-25, validate the reviewed external occurrence, legal/organizational qualifications and compatible rule. UC-26 missing-base-award remedy remains attached to eligible existing Participation; do not fabricate attendance or change award identity to accommodate the new policy.
+- For any already-bound semester, obtain a reviewed transition/correction strategy before replacing an erroneous binding. Preserve prior policy/evidence lineage, never bypass immutability triggers, and never bulk-rebind existing records solely by new source numbering. Existing local demo data may be superseded only through a deliberately approved test-data procedure. Historical institutional data require their own approved provenance.
+
+### 13.3 Cross-function contracts and migration
+
+Use one authoritative scoring engine for UC-24, Dashboard, Reports and the AI owned-score tool. Expose the correct versioned category labels, signed deductions, assessment status, total and effective classification. Do not reinterpret legacy category 6 as deductions for old-policy results. Keep separate populations and measures in Reports. AI policy search should retrieve the applicable version of the official handbook-derived content; embeddings or retrieved text cannot authorize a numerical award.
+
+Check all consumers for nonnegative-only amount validation, fixed category caps/labels, assumptions that all six categories are positive, hardcoded rule keys/groups, and immutable interpretation fingerprints. Keep Activity classification distinct from awarding. Prefer backward-compatible response extensions; version any incompatible response. Review Admin publication and role restrictions, including the hosted RLS model.
+
+Add new forward-only migrations as needed, using the existing pinned numbered migration plans and separate hosted migration reconciliation. Existing migrations 033–036 and history must remain unchanged. Do not reset the persistent database or deploy hosted changes as part of documentation replacement. Prove fresh, F7/F10-origin and dev-origin compatibility for impacted schema changes; do not repeat unrelated regression suites solely because this document changed.
+
+## 14. Interpretation register — approved project decisions and open gates
+
+These are deliberate gaps in the source or decisions about project scope, not missing transcriptions. No row below is an assertion that the university has adopted a particular interpretation. Implement the unambiguous cases first. Gate affected authoritative results until the applicable decision or source fact is established; do not silently apply the old guide to fill gaps.
+
+| ID | Issue | Source and project treatment |
+|---|---|---|
+| D01 | Semester lower bound | Approved project decision. Clamp the final total to [0, 100] after category caps and signed deductions. Article 4 supplies the ceiling and uncapped deductions. |
+| D02 | Summer occurrence attribution | Art. 4.5(a) excludes summer-semester time for standard programs. Do not assign to an adjacent official semester without authoritative guidance. |
+| D03 | Fractions and rounding | Approved project decision. Apply the continuous thresholds 90, 80, 65, 50 and 35 to the unrounded score. Preserve the precision of assessed-semester means. |
+| D04 | Multiple special cases | Art. 8 gives ceilings, exact 50 and non-assessment but not precedence for every overlap. Do not invent a numeric ceiling from a classification ceiling; review conflicting statuses. |
+| D05 | Academic bands | 1.3 says maintain Excellent classification; confirm the academic metric and interaction with 1.4. Do not assume previous training-score classification is the academic metric. |
+| D06 | Frequency and duration | Approved project default for unspecified frequency is one reviewed assessment per criterion group per semester, including 4.2. For 4.3, the measurement and proof of one week of actual service still require review. |
+| D07 | Disciplinary events | 6.5–6.6 specify semester of receipt; establish treatment of multiple decisions, changed sanctions, overlapping disciplinary periods and retractions. |
+| D08 | Degree awards | Arts. 8.10–11 give +10/+5; confirm combination, repeated awards and final cap after these adjustments, as well as full-program proof. Degree workflow can be out of MVP scope. |
+| D09 | Delayed graduation | Art. 8.8 literally says `nếu không vi phạm pháp luật và bị kỷ luật`; the relationship between absence of legal violation and disciplinary status is textually ambiguous. Do not silently insert a missing negation or implement automatic deduction exemption without clarification. |
+| D10 | Cross-criterion stacking | Approved project decision. Claims for the same achievement never stack automatically. Apply the explicit highest-outcome and exclusion rules for 5.1, 5.2, 5.11 and 2.3. Hold other overlaps, such as participant and organizer on the same activity, for a reviewed determination. |
+| D11 | Institutional finality | Art. 9 official publication requires council workflow and Student Affairs publication. Determine what is in the project scope; distinguish calculated results from institutionally published results. |
+| D12 | Policy transition | Decide authority, applicable semesters and handling of prior local/demo bindings and real historical scores. A source correction is not itself permission to mutate a published binding. |
+| D13 | Additional special circumstances | Art. 8.9 includes one-parent orphanhood and exceptional family circumstances more broadly than the explicit appendix amounts. Obtain authorized special-case decisions rather than inventing additional values. |
+| D14 | Evaluation inputs | Approved project decision. Use authorized Manager-reviewed evidence for non-activity inputs, including academic, feedback and disciplinary facts. Academic-system integration is outside the scope of this release. |
+| D15 | Provisional feedback dates | Art. 9 specifies 15 days from publication. Confirm exact time-of-day, inclusive/exclusive closing boundary, extensions and how this interacts with current request windows and routing. |
+
+## 15. Reference verification cases
+
+These cases test the handbook rules and ordinary arithmetic, not completeness of a real student's assessment. Unless explicitly stated, assume verified inputs, applicable policy, no competing entitlement or exceptional context, and authorized eligibility. Do not treat illustrative contributions as institutional test approvals.
+
+| Test | Input | Expected |
+|---|---|---|
+| T01 | GPA 5.0, 6.5, 8.0, 9.0 and 10.0, evaluated independently | 5, 7, 10, 15 and 15 points |
+| T02 | GPA improvements 0.05, 0.1, 0.2, 0.4, 0.6 and 0.8 | 0, 2, 4, 6, 8 and 10 points |
+| T03 | 1.1 +15, GPA 9.2 +15, one eligible 1.9 seminar +5 | Raw 35; category 1 contribution 30 |
+| T04 | Capped category contributions [30, 20, 25, 25, 30], deductions -25 | Raw 105; semester 100, not 75 |
+| T05 | Capped category contributions [30, 20, 25, 25, 20], deductions -45 | Semester 75; deduction is not limited to 20 |
+| T06 | Course-feedback ratio exactly 50%; then >50% with other applicable 2.2 facts satisfied | No award at 50%; +5 when eligible |
+| T07 | 4.3 verified actual service 23 hours; then 24 hours below one week | +5; +10 respectively |
+| T08 | 6.4 incomplete required attendance; full attendance with failed/missing assessment, independently | -20; -10 respectively; never both for the same round |
+| T09 | 5.1 eligible international medal and lower national medal for same commendation subject | Highest form only, +20; 5.2 cannot also award same case |
+| T10 | Two distinct independently verified eligible 5.4 papers in publication semester | Raw 50, category 5 capped at 30 |
+| T11 | Two verified eligible blood donation certificates in the same semester | A single reviewed 4.2 assessment awards +10 |
+| T12 | Numeric ordinary result 92 during reprimand | Effective classification no higher than Khá; separate -10 if 6.5 applies in that semester; do not subtract twice or invent a numeric ceiling |
+| T13 | Temporary leave/no course registration per Art. 8.5, no conflicting special case | 50, Trung bình |
+| T14 | Suspended semester or expelled student | Not assessed, not numeric zero |
+| T15 | Assessed main semesters 80 and 90, one unassessed semester | Mean 85; exclude unassessed semester |
+| T16 | Repeat exact manual/import/request operation with same verified occurrence | Same effective entitlement, no additional award |
+| T17 | Unknown compliance or missing input | Incomplete/unavailable affected result, not an assumed +15 or penalty |
+| T18 | 20261 bound to legacy policy; new term bound to new handbook policy | Each uses its own immutable rules and category meanings; no reinterpretation of old history |
+| T19 | A/B topic credit only, no approved numeric rule/evidence | Topic credit only; no inferred numerical award |
+| T20 | Standard-program occurrence during summer or at calendar boundary | Summer attribution review-gated; boundary resolves at most one applicable official interval |
+| T21 | Capped category total 15 and signed deductions -25 | Semester total 0, with -25 preserved in the deduction category |
+| T22 | Verified scores 89.99 and 90, without disciplinary ceilings | Good and Excellent respectively |
+| T23 | Two otherwise eligible role claims for the same achievement without configured precedence | Hold for review before scoring either claim |
+
+## Source handling and change control
+
+This handbook-derived document is the source reference for the next policy implementation, not an instruction to activate an unverified rule. Retain source page/appendix references when translating the tables to machine-readable configuration. Keep the historical Markdown and policy metadata available through Git for provenance. The retained 2026–2027 notices and examples in sections 10–11 do not replace the official numerical framework in sections 1–9. Any decision resolving section 14 must record who approved it, supporting source, applicability and effective interpretation version, with corresponding tests. No deployment or data migration was performed in preparing this file.

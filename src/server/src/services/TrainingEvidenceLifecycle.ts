@@ -5,7 +5,7 @@ import {
 	lockTrainingEvidenceReview, readTrainingEvidenceIdentity,
 	type CurrentTrainingEvidence, type EvidenceReceipt, type EvidenceReviewRow, type EvidenceScope, type ReviewedEvidenceRow, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { Function7Error, missing } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, matchesFacultyFence, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
@@ -84,7 +84,9 @@ function prepare(policy: PolicyInterpretation, row: EvidenceReviewRow, scope: Ev
 	if (scope.kind === 'faculty' && (entry.rule?.scope === 'occurrence') !== (row.occurrenceRef !== undefined)) {
 		return invalid('Occurrence reference does not match the policy identity');
 	}
-	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence')) {
+	if (policy.config && !row.reason?.trim()) return invalid('Record the verified source, semester and eligibility basis');
+	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence' ||
+		entry.rule.config && (entry.rule.config.activityAward !== true || (entry.points ?? -1) < 0))) {
 		return invalid('Activity evidence requires an activity occurrence rule');
 	}
 	const status = row.entry.kind === 'unknown' || entry.orientation === 'unknown' ? 'unknown' : 'confirmed';
@@ -292,6 +294,9 @@ export class TrainingEvidenceLifecycle {
 		const result = await readHistoricalTrainingPolicy(db, semesterId);
 		if (result.kind !== 'resolved') {
 			throw new Function7Error(503, 'SCORING_CONFIGURATION_REQUIRED', 'The approved historical policy is unavailable');
+		}
+		if (await trainingPolicyRetiredForWrites(db, result.binding.policyKey)) {
+			throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The bound policy is retired for new evidence decisions');
 		}
 		return result.policy;
 	}

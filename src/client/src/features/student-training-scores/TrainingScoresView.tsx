@@ -141,14 +141,14 @@ export function TrainingScoresView({ language }: { language?: string }) {
               aria-controls={expanded===item.category?detailId:undefined}
               onClick={event=>{trigger.current=event.currentTarget;setExpanded(expanded===item.category?null:item.category);}}>
               <ChevronDownIcon aria-hidden="true" className={expanded===item.category?"size-4 rotate-180":"size-4"}/>
-              {copy.categoryNames[item.category-1]}
+              {item.label??copy.categoryNames[item.category-1]}
             </Button> },
             { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
             { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
-            { key:"maximum",header:m.cap,cell:item=>item.maximum },
+            { key:"maximum",header:m.cap,cell:item=>points(item.maximum,locale) },
             { key:"reasons",header:copy.explanation,cell:item=><Reasons codes={item.reasonCodes} locale={locale}/> },
           ]}
-          expandedContent={category=>expanded===category.category?<section id={detailId} aria-label={copy.categoryNames[category.category-1]}>
+          expandedContent={category=>expanded===category.category?<section id={detailId} aria-label={category.label??copy.categoryNames[category.category-1]}>
             <Contributions key={semesterId+":"+category.category} semesterId={semesterId} category={category} locale={locale}/>
           </section>:null}/>}
       </div>

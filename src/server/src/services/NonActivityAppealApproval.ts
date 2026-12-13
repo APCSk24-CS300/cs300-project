@@ -234,6 +234,9 @@ export class NonActivityAppealApproval {
 				if (change.requiredSessionsMet !== true) return invalidRequest('Verify the required sessions');
 				requiredSessionsMet = true;
 			}
+			if (applied.rule?.config?.eligibility === 'first_round' && change.firstRoundCompleted !== true) {
+				return invalidRequest('Verify first-round completion');
+			}
 			if (identity.occurrenceRef && (subject.newOccurrence || applied.rule?.requires)) {
 				const claims = await readRecognitionOccurrenceComparison(db,policy,{ studentId:head.ownerId,ref:identity.occurrenceRef },true);
 				if (!claims || claims.some(claim => !claim.group || !claim.section) ||
@@ -250,6 +253,7 @@ export class NonActivityAppealApproval {
 		}
 		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
 		const basis = { verificationBasis:command.verificationBasis,evidenceIds:command.evidenceIds,recordChange:change,requiredSessionsMet,
+			...(change.operation !== 'revoke' && { firstRoundCompleted:change.firstRoundCompleted }),
 			subjectRef:filed.subjectRef,scope,identity,authorityFence:ready.fence,subjectRevision:subject.revision,
 			policyKey:binding.policyKey,interpretationRevision:binding.interpretationRevision,policyApprovalRef:binding.approvalRef,
 			before:current ?? null,beforeProof:ready.proof ?? null };

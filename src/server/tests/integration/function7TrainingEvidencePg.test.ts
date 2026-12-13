@@ -5,7 +5,9 @@ import { setTimeout } from 'node:timers/promises';
 import { test } from 'node:test';
 import pg from 'pg';
 import { hostedPolicySql } from '../helpers/trainingPolicySeed.ts';
-import { interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { configuredPolicyRevision, handbookPolicyKey, interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { readHistoricalTrainingPolicy } from '../../src/repositories/TrainingPolicyRepository.ts';
+import { verifiedPolicyOccurrenceInSemester } from '../../src/repositories/SemesterRepository.ts';
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
 import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
@@ -439,5 +441,76 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.equal(corrected.occurrenceRef,record.occurrenceRef);
 		assert.equal(corrected.occurrenceCode,code);
 		assert.equal(corrected.recordId,record.recordId);
+	});
+	await t.test('the additive handbook catalogue preserves old bindings and persists signed reviewed revisions', async () => {
+		const historicalDraft = await service.createReview(owner,scope,[donation('pre-handbook-replay')]);
+		const historicalReceipt = await service.confirm(owner,command(historicalDraft));
+		const oldBindings = (await pool.query('SELECT * FROM "SemesterTrainingPolicy" ORDER BY semester_id')).rows;
+		await pool.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests')
+			THEN CREATE ROLE phase_c_requests; END IF; END $$`);
+		const handbook = sql('db/migrations/037_handbook_training_policy.sql');
+		await pool.query(handbook);
+		await pool.query(handbook);
+		assert.deepEqual((await pool.query('SELECT * FROM "SemesterTrainingPolicy" ORDER BY semester_id')).rows,oldBindings);
+		assert.equal((await readHistoricalTrainingPolicy(pool,'1')).kind,'resolved');
+		await assert.rejects(service.createReview(owner,scope,[donation('post-handbook-legacy-write')]),{
+			status:409,code:'SCORING_CONFIGURATION_REQUIRED',
+		});
+		assert.deepEqual(await service.confirm(owner,command(historicalDraft)),historicalReceipt);
+		await pool.query(`INSERT INTO "Semester" VALUES (3,'Q22627','2027-01-01','2027-04-30');
+			INSERT INTO "SemesterTrainingPolicy" VALUES
+				(3,'${handbookPolicyKey}','${configuredPolicyRevision}','manager','test approval','test publication','2026-06-01','2026-07-01')`);
+		const bound = await readHistoricalTrainingPolicy(pool,'3');
+		assert.equal(bound.kind,'resolved');
+		assert.equal(bound.policy.rules.size,75);
+		assert.equal(await verifiedPolicyOccurrenceInSemester(pool,'3','2027-01-01T00:00:00+07:00'),true);
+		assert.equal(await verifiedPolicyOccurrenceInSemester(pool,'1','2027-01-01T00:00:00+07:00'),false);
+		assert.equal(await verifiedPolicyOccurrenceInSemester(pool,'3','2027-07-01T00:00:00+07:00'),false);
+		await assert.rejects(pool.query(`UPDATE "TrainingPolicy" SET definition='{}' WHERE policy_key=$1`,[handbookPolicyKey]),
+			/immutable/);
+		const verifiedFaculty = controlledTrainingEvidenceFaculty(() => ({ assigned:true, currentSemesterId:'3',
+			historicalFaculty:new Map(),revision:'handbook-test' }));
+		const selection = { ...scope,semesterId:'3' };
+		const review = new TrainingEvidenceReviewService(pool,{ faculty:verifiedFaculty,...reviewedEvidencePublication() });
+		const options = await review.listOptions(owner,selection);
+		const orientation = options.groups.find(group => group.groupKey === '6.4')!;
+		assert.equal(orientation.identity,'occurrence');
+		assert.equal(orientation.frequency,'round');
+		assert.deepEqual(orientation.rules.map(rule => rule.fixedPoints).sort((a,b) => a!-b!),[-20,-10]);
+		const donationGroup = options.groups.find(group => group.groupKey === '4.2')!;
+		assert.equal(donationGroup.identity,'semester_assessment');
+		assert.equal(donationGroup.frequency,'reviewed_semester');
+		const row = { studentNumber:studentId,sourceReference:'Student Affairs / orientation round-1',
+			reason:'Verified file places the outcome in term 3',value:{ kind:'rule',ruleKey:'6.4.incomplete-attendance' } };
+		const draft = await review.create(owner,selection,[row]);
+		assert.equal(draft.items[0].proposedPoints,'-20');
+		const confirm = (item: typeof draft) => review.confirm(owner,item.previewId,item.revision,item.previewId,['1'],true);
+		const receipt = await confirm(draft);
+		assert.deepEqual(await confirm(draft),receipt);
+		const record = receipt.items[0].record;
+		assert.equal(record.rawPoints,'-20');
+		assert.match(record.occurrenceCode!,/^NONACT-3-6-4-/);
+		const repeated = await review.create(owner,selection,[{ ...row,sourceReference:'student affairs  /  ORIENTATION ROUND-1' }]);
+		assert.equal(repeated.items[0].disposition,'unchanged');
+		const displayCode = await review.create(owner,selection,[{ ...row,sourceReference:record.occurrenceCode }]);
+		assert.equal(displayCode.items[0].issues[0].code,'VERIFIED_SOURCE_REQUIRED');
+		const correction = await review.create(owner,selection,[{ studentNumber:studentId,action:'correct',
+			recordId:record.recordId,expectedRevision:record.revision,reason:'Verified full attendance and unsuccessful assessment',
+			value:{ kind:'rule',ruleKey:'6.4.failed-assessment' } }]);
+		const corrected = (await confirm(correction)).items[0].record;
+		assert.equal(corrected.rawPoints,'-10');
+		assert.equal(corrected.occurrenceRef,record.occurrenceRef);
+		assert.equal(corrected.occurrenceCode,record.occurrenceCode);
+		assert.deepEqual((await pool.query('SELECT reviewed_points FROM "TrainingPolicyEvidence" WHERE policy_key=$1 ORDER BY evidence_id',
+			[handbookPolicyKey])).rows.map(row => row.reviewed_points),['-20','-10']);
+		const publication = new TrainingAssessmentPublisher(pool,verifiedFaculty);
+		const assessment = await publication.publish({ actor:owner,studentId,semesterId:'3',facultyId:'A',
+			reason:'Verified temporary leave in the assessment term',expectedVerifiedAt:null,
+			facts:{ discipline:'none',disability:false,suspended:false,expelled:false,handbookStatus:'temporary_leave' } });
+		assert.equal(assessment.handbookStatus,'temporary_leave');
+		await assert.rejects(pool.query(`INSERT INTO "TrainingPolicyEvidence"
+			(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,reviewed_points,status,verified_by_user_id,verified_at)
+			VALUES ($1,3,$2,'6.4.incomplete-attendance','bad','bad',20,'verified',$3,now())`,
+			[studentId,handbookPolicyKey,owner]),{code:'23514'});
 	});
 });

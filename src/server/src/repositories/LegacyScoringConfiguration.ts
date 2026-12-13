@@ -11,6 +11,7 @@ export function fixedActivityBaseRule(policy: PolicyInterpretation, ruleKey: str
 	const entry = validateTrainingPolicyEntry(policy, { kind: 'rule', ruleKey });
 	const rule = entry.kind === 'accepted' ? entry.rule : undefined;
 	return rule?.scope === 'occurrence' && rule.points !== null && rule.points >= 0 &&
+		(!rule.config || rule.config.baseAward === true) &&
 		!rule.requiresSessions && !rule.requires && !rule.override ? rule : null;
 }
 

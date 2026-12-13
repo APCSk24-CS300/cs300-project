@@ -7007,6 +7007,10 @@ paths:
                     disability: { type: boolean }
                     suspended: { type: boolean }
                     expelled: { type: boolean }
+                    handbookStatus:
+                      type: string
+                      nullable: true
+                      enum: [temporary_leave, within_training_period_no_registered_courses, completed_program_awaiting_graduation_eligibility, requires_review, null]
                 reason: { type: string }
                 expectedVerifiedAt: { type: string, nullable: true }
       responses:
@@ -8977,7 +8981,7 @@ components:
           minLength: 1
         groupKey:
           type: "string"
-          description: "Policy-defined group. New rule entries derive it from the rule key, and new orientation status entries derive it automatically."
+          description: "Policy-defined group. A new rule entry derives it from the bound policy. Corrections and revocations can derive it from the stored record."
         occurrenceRef:
           type: "string"
           minLength: 1
@@ -9048,6 +9052,18 @@ components:
                 type: "array"
                 items:
                   type: "integer"
+              frequency:
+                type: "string"
+                enum: ["semester","assessed_semester","reviewed_semester","activity","competition","project","paper","round","award","occurrence","decision_semester"]
+              requiresVerificationBasis:
+                type: "boolean"
+                description: "The reviewer supplies the verified evidence and eligibility basis in reason."
+              measurement:
+                type: "object"
+                required: ["minimum","maximum"]
+                properties:
+                  minimum: { type: number }
+                  maximum: { type: number }
               rules:
                 type: "array"
                 items:
@@ -9270,6 +9286,12 @@ components:
               category: { type: integer, minimum: 1, maximum: 6 }
               maximum:
                 type: "integer"
+                nullable: true
+              label:
+                type: "string"
+              polarity:
+                type: "string"
+                enum: ["award","deduction"]
               rawPoints:
                 type: "string"
                 description: "Exact signed decimal amount encoded as a string."
@@ -16409,6 +16431,9 @@ components:
         requiredSessionsMet:
           type: boolean
           description: Manager attestation when the selected rule requires sessions.
+        firstRoundCompleted:
+          type: boolean
+          description: Verified first-round completion for a handbook competition rule.
       required:
         - verificationBasis
     AlreadyReflectedActivity:
@@ -16667,6 +16692,9 @@ components:
         requiredSessionsMet:
           type: boolean
           description: Manager attestation when the selected rule requires sessions.
+        firstRoundCompleted:
+          type: boolean
+          description: Verified first-round completion for a handbook competition rule.
       required:
         - operation
         - value

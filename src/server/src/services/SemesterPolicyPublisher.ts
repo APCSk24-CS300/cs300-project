@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requireRequestActor, RequestError } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { currentSemesterCandidates, vietnamSemesterStart } from '../repositories/SemesterRepository.ts';
-import { readTrainingPolicyMetadata } from '../repositories/TrainingPolicyRepository.ts';
+import { readTrainingPolicyMetadata, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { loadTrainingPolicy } from './TrainingPolicyInterpretation.ts';
 
 type Publication = {
@@ -55,6 +55,9 @@ export class SemesterPolicyPublisher {
 				throw new RequestError(409, 'INVALID_STATE', 'The latest applicable verified policy approval cannot be determined');
 			}
 			const { policyKey, interpretationRevision, approvalRef, approvedBy, approvedAt } = rows[0].approval;
+			if (await trainingPolicyRetiredForWrites(db, policyKey)) {
+				throw new RequestError(409, 'INVALID_STATE', 'New semester assignments require an approved handbook policy');
+			}
 			const metadata = await readTrainingPolicyMetadata(db, policyKey);
 			if (!metadata || !loadTrainingPolicy(policyKey, interpretationRevision, metadata)) {
 				throw new RequestError(422, 'VALIDATION_FAILED', 'The reference policy and executable interpretation are incompatible');

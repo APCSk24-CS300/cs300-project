@@ -39,7 +39,9 @@ async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
 	const group = record?.group ?? assessment ?? achievement;
 	if (!group || (assessment && !policy.policy.assessments.has(group))) return null;
 	const ruleKeys = [...policy.policy.rules.values()].filter(rule => rule.group === group &&
-		rule.scope === (record || achievement ? 'occurrence' : 'semester') && !rule.override).map(rule => rule.key);
+		rule.scope === (record || achievement ? 'occurrence' : 'semester') && !rule.override &&
+		rule.config?.eligibility !== 'review_required').map(rule => rule.key);
+	if (policy.policy.config && !ruleKeys.length) return null;
 	if (achievement && !ruleKeys.length) return null;
 	return { facultyId:fact.facultyId,group,occurrenceRef:record?.occurrenceRef ?? undefined,ruleKeys,
 		newOccurrence:!!achievement,
@@ -64,7 +66,8 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 	const result: NonNullable<Awaited<ReturnType<AppealAuthority['subjects']>>> = [];
 	for (const group of policy.policy.assessments.keys()) {
 		const known = records.find(record => record.group === group && record.occurrenceRef === null);
-		const rule = [...policy.policy.rules.values()].find(rule => rule.group === group);
+		const rule = [...policy.policy.rules.values()].find(rule => rule.group === group && rule.config?.eligibility !== 'review_required');
+		if (policy.policy.config && !rule) continue;
 		result.push({
 			subject:{ subjectRef:`assessment:${group}`, label:rule?.applicability ?? group,
 				kind:group === 'orientation' ? 'status' : 'semester_assessment' },
@@ -83,7 +86,8 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 				{ state:'recorded',ref:nonActivityResultRef(record.recordId),revision:String(record.revision),
 					...(record.points !== null && { effectivePoints:String(record.points) }) } });
 	}
-	const occurrenceGroups = new Map([...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override)
+	const occurrenceGroups = new Map([...policy.policy.rules.values()].filter(rule =>
+		rule.scope === 'occurrence' && !rule.override && rule.config?.eligibility !== 'review_required')
 		.map(rule => [rule.group,rule.applicability]));
 	for (const [group,label] of occurrenceGroups) {
 		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${label}`, kind:'occurrence' },

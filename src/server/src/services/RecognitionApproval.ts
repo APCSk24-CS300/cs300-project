@@ -3,7 +3,8 @@ import type { PoolClient } from 'pg';
 import { RequestError } from '../middleware/RequireRequestAccess.ts';
 import { hasCompatibleLegacyAward, readRecognitionScoreTuple } from '../repositories/LegacyScoringConfiguration.ts';
 import { hasCompleteScoringInventory } from '../repositories/ScoringInventory.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
+import { verifiedPolicyOccurrenceInSemester } from '../repositories/SemesterRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
 import { invalidRequest, type RequestSchemas } from './RequestInputs.ts';
@@ -18,7 +19,7 @@ type Authorization = {
 	occurrenceRef:string; occurredAt:string; revision:string;
 	/** Compatibility projection only; the filed category is the shared ActivityCategory ID. */
 	legacyCategory?:'volunteering'|'academic'|'other';
-	choices:readonly { ruleKey:string; criterionId:string; policyVersionId:string; requiredSessionsMet?:boolean }[];
+	choices:readonly { ruleKey:string; criterionId:string; policyVersionId:string; requiredSessionsMet?:boolean; firstRoundCompleted?:boolean }[];
 };
 type FiledRecognition = {
 	subject:string; description:string;
@@ -88,11 +89,12 @@ export class RecognitionApproval {
 		if (target.key && heldKey !== undefined && heldKey !== target.key) throw stale();
 		const semesterId = String(head.semesterId);
 		const historical = await readHistoricalTrainingPolicy(db,semesterId);
-		if (historical.kind !== 'resolved') return;
+		if (historical.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db, historical.binding.policyKey)) return;
 		const { policy,binding } = historical;
 		if (!target.source) {
 			if (!await hasCompleteScoringInventory(db,[head.ownerId],['RecognitionEntitlement','TrainingEvidenceState','TrainingScoreRuleLink'])) return;
 			const choices = [...policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override &&
+				rule.config?.eligibility !== 'review_required' &&
 				(rule.points === null || rule.points >= 0)).map(rule => ({ ruleKey:rule.key }));
 			const fingerprint = requestFingerprint([head.id,head.version,head.revision,head.ownerId,assignment,target.filed,binding]);
 			const token = createHmac('sha256',this.signingKey).update('recognition-approval:'+fingerprint).digest('base64url');
@@ -103,8 +105,10 @@ export class RecognitionApproval {
 		const choices = target.source.choices.filter(choice => {
 			const rule = policy.rules.get(choice.ruleKey);
 			return rule?.scope === 'occurrence' && !rule.override &&
+				(!rule.config || rule.config.eligibility !== 'review_required' && rule.points! >= 0) &&
 				decimalId(choice.criterionId) && decimalId(choice.policyVersionId) &&
-				(!rule.requiresSessions || choice.requiredSessionsMet === true);
+				(!rule.requiresSessions || choice.requiredSessionsMet === true) &&
+				(rule.config?.eligibility !== 'first_round' || choice.firstRoundCompleted === true);
 		});
 		if (!choices.length || new Set(choices.map(choice => choice.ruleKey)).size !== choices.length) return;
 		const fingerprint = requestFingerprint([head.id,head.version,head.revision,head.ownerId,assignment,target,binding,claims]);
@@ -133,6 +137,9 @@ export class RecognitionApproval {
 		const ruleKey = command.rule.ruleKey;
 		const occurrence = actualInstant(command.occurrenceVerification.occurredAt);
 		if (!occurrence || source && occurrence !== actualInstant(source.occurredAt)) return invalidRequest('Verify the actual occurrence instant');
+		if (policy.config && !await verifiedPolicyOccurrenceInSemester(db,semesterId,occurrence)) {
+			return invalidRequest('Verify the occurrence in the designated assessment semester');
+		}
 		if (!ready.choices.some(item => item.ruleKey === ruleKey) || command.rule.policyKey !== binding.policyKey) return invalidRequest('Select an applicable historical rule');
 		const entry = validateTrainingPolicyEntry(policy,{ kind:'rule',ruleKey,points:command.requestedPoints });
 		if (entry.kind !== 'accepted' || !entry.rule || entry.points === null || entry.points < 0) {
@@ -144,13 +151,15 @@ export class RecognitionApproval {
 		const selected = source?.choices.find(item => item.ruleKey === ruleKey);
 		const requiredSessionsMet = selected?.requiredSessionsMet ?? command.occurrenceVerification.requiredSessionsMet;
 		if (entry.rule.requiresSessions && requiredSessionsMet !== true) return invalidRequest('Verify the required sessions');
+		const firstRoundCompleted = selected?.firstRoundCompleted ?? command.occurrenceVerification.firstRoundCompleted;
+		if (entry.rule.config?.eligibility === 'first_round' && firstRoundCompleted !== true) return invalidRequest('Verify first-round completion');
 		const claims = ready.claims ?? await readRecognitionOccurrenceComparison(db,policy,{ studentId:head.ownerId,ref:occurrenceRef },true);
 		if (!claims || claims.some(row => !row.group || !row.section)) throw blocked();
 		if (!source && command.occurrenceVerification.sourceReference?.startsWith('existing:') && !claims.length) throw blocked();
 		const entitlementRef = policyOccurrenceEntitlementRef(head.ownerId,occurrenceRef,group);
 		const proposed = { semesterId,ruleKey,group,section,entitlementRef };
 		if (claims.some(claim => claim.entitlementRef === entitlementRef) ||
-			conflictsOnPolicyOccurrence([...claims,proposed],policy.revision) ||
+			conflictsOnPolicyOccurrence([...claims,proposed],policy) ||
 			requires && !claims.some(claim => claim.ruleKey === requires && claim.semesterId === semesterId)) {
 			throw new RequestError(409,'ENTITLEMENT_CONFLICT','The verified scoring entitlement conflicts with an existing result or prerequisite');
 		}
@@ -184,7 +193,7 @@ export class RecognitionApproval {
 			effectRef:'recognition:'+effect.recognitionId,basis:{ ...effect,semesterId,occurrenceRef,
 				entitlementRef,occurrenceVerification:command.occurrenceVerification,authorityRevision:source?.revision ?? String(head.revision),
 				interpretationRevision:binding.interpretationRevision,policyApprovalRef:binding.approvalRef,rule:command.rule,
-				requiredSessionsMet,
+				requiredSessionsMet, firstRoundCompleted,
 				originalProposal:filed.originalProposal,proposal:filed.proposal,requestedPoints:command.requestedPoints,points:entry.points,
 				evidenceIds:command.evidenceIds,verificationBasis:command.verificationBasis,
 				entitlementBasis:command.entitlementBasis,ruleSelectionBasis:command.ruleSelectionBasis } };

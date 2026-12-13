@@ -4,6 +4,41 @@ export const policyKey = 'hcmus-1028-2020-v1';
 export const interpretationRevision = 'function7-v2.1';
 export const distinctEntitlementRevision = 'function7-v2.2';
 export const categoryCaps = [20, 25, 20, 25, 10, 20] as const;
+export const handbookPolicyKey = 'hcmus-1028-2020-handbook-v1';
+export const configuredPolicyRevision = 'training-policy-config-v1';
+const configuredFingerprints = new Map([
+	[handbookPolicyKey, '7b7d4605cc0034b307c97149a0405d8c93c3c6a77b5c2e1c1ef5290b584bdb68'],
+]);
+
+export interface PolicyCategory {
+	category: number;
+	label: string;
+	polarity: 'award' | 'deduction';
+	cap: number | null;
+}
+
+export interface ConfiguredAssessment {
+	minimum: number;
+	maximum: number;
+	classificationMode: 'continuous';
+	thresholds: [number, number, number, number, number];
+	ceilings: { reprimand: number; warning: number };
+	fixedSemesterPoints: number;
+	aggregation: 'assessed_semester_mean';
+}
+
+type Frequency = 'semester' | 'assessed_semester' | 'reviewed_semester' | 'activity' | 'competition'
+	| 'project' | 'paper' | 'round' | 'award' | 'occurrence' | 'decision_semester';
+
+interface ConfiguredRule {
+	frequency: Frequency;
+	outcome: 'single' | 'highest';
+	eligibility: 'reviewed' | 'first_round' | 'review_required';
+	excludes?: { scope: 'semester' | 'occurrence'; sections: string[] };
+	reviewGroup?: string;
+	activityAward?: boolean;
+	baseAward?: boolean;
+}
 
 export interface PolicyMetadata {
 	definition: Record<string, unknown>;
@@ -24,13 +59,15 @@ export interface Rule {
 	excludesSection?: string;
 	applicability: string;
 	requiresSessions: boolean;
-	measurement?: { minimum: number; maximumExclusive: number; strictMinimum: boolean };
+	measurement?: { minimum: number; maximumExclusive: number; strictMinimum: boolean; inclusiveMaximum?: boolean };
 	override?: 'orientation';
+	config?: ConfiguredRule;
 }
 
 export interface AssessmentGroup {
 	section: string;
 	zero: boolean;
+	domain?: { minimum: number; maximum: number };
 }
 
 export interface PolicyInterpretation {
@@ -38,6 +75,7 @@ export interface PolicyInterpretation {
 	revision: string;
 	rules: ReadonlyMap<string, Rule>;
 	assessments: ReadonlyMap<string, AssessmentGroup>;
+	config?: { categories: PolicyCategory[]; assessment: ConfiguredAssessment };
 }
 
 function normalize(value: unknown): unknown {
@@ -81,6 +119,16 @@ function identity(key: string, section: string) {
 
 /** Resolution V2 interpretation pinned to the complete immutable upstream snapshot. */
 export function loadTrainingPolicy(key: string, revision: string, metadata: PolicyMetadata): PolicyInterpretation | undefined {
+	if (revision === configuredPolicyRevision) {
+		const fingerprint = configuredFingerprints.get(key);
+		if (fingerprint && Array.isArray(metadata.sections) && Array.isArray(metadata.rules) &&
+			metadata.sections.every(row => row && typeof row.sectionKey === 'string') &&
+			metadata.rules.every(row => row && typeof row.ruleKey === 'string') &&
+			fingerprint === metadataFingerprint(metadata)) {
+			return loadConfiguredPolicy(key, revision, metadata);
+		}
+		return;
+	}
 	if (key !== policyKey || ![interpretationRevision, distinctEntitlementRevision].includes(revision) || metadataFingerprint(metadata) !== '0bbda1fa35b9a59175ce2dc4112bfb95327b0b301683db5b002113c4bc67b944') return;
 	const rules = new Map<string, Rule>();
 	const assessments = new Map<string, AssessmentGroup>();
@@ -113,4 +161,31 @@ export function loadTrainingPolicy(key: string, revision: string, metadata: Poli
 		});
 	}
 	return { policyKey: key, revision, rules, assessments };
+}
+
+// The fingerprint validates the entire approved definition, including allowed operations,
+// band boundaries, category polarity and referential integrity. The adapter compiles those
+// approved values into the same rule model used by the historic evaluator.
+function loadConfiguredPolicy(key: string, revision: string, metadata: PolicyMetadata): PolicyInterpretation {
+	const { categories, assessment, assessmentGroups } = metadata.definition as unknown as {
+		categories: PolicyCategory[];
+		assessment: ConfiguredAssessment;
+		assessmentGroups: Record<string, AssessmentGroup>;
+	};
+	const rules = new Map<string, Rule>();
+	const sectionCategories = new Map(metadata.sections.map(section => [section.sectionKey, section.category]));
+	for (const { ruleKey, sectionKey, metadata: value } of metadata.rules) {
+		const { group, frequency, measurement, ...config } = value.scoring as ConfiguredRule & {
+			group: string;
+			measurement?: Rule['measurement'];
+		};
+		const scope = ['semester', 'assessed_semester', 'reviewed_semester'].includes(frequency) ? 'semester' : 'occurrence';
+		rules.set(ruleKey, {
+			key: ruleKey, section: sectionKey, category: sectionCategories.get(sectionKey)!,
+			group, scope, points: value.points as number, applicability: String(value.description),
+			requiresSessions: false, measurement, config: { ...config, frequency },
+		});
+	}
+	return { policyKey: key, revision, rules, assessments: new Map(Object.entries(assessmentGroups)),
+		config: { categories, assessment } };
 }

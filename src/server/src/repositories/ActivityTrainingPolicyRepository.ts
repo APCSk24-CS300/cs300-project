@@ -3,6 +3,7 @@ import { readActivityPolicy, type PublishedActivityPolicy } from '../services/Fu
 import { fixedActivityBaseRule } from './LegacyScoringConfiguration.ts';
 import type { PolicyInterpretation, Rule } from '../services/TrainingPolicyInterpretation.ts';
 import { readHistoricalTrainingPolicy } from './TrainingPolicyRepository.ts';
+import { verifiedPolicyActivityInSemester } from './SemesterRepository.ts';
 
 export type ActivityScoringMode = 'required_numeric_base' | 'participation_only' | 'outcome_deferred';
 
@@ -57,6 +58,7 @@ export async function readApprovedActivityBaseConfiguration(db: PoolClient, acti
 	if (historical.kind !== 'resolved' || binding.policyKey !== historical.binding.policyKey ||
 		binding.interpretationRevision !== historical.binding.interpretationRevision) return null;
 	if (binding.mode !== 'required_numeric_base') return { binding, semesterId, mode:binding.mode } satisfies ActivityBaseConfiguration;
+	if (historical.policy.config && !await verifiedPolicyActivityInSemester(db,semesterId,activity.activityId)) return null;
 
 	if (!binding.baseRuleKey || !binding.criterionId || !binding.policyVersionId ||
 		!await hasActivityPolicyAccess(db, ['ActivityScore', 'ScoringPolicyVersion', 'TrainingEvidenceState', 'TrainingEvidenceEvent'])) return null;

@@ -28,7 +28,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 cd "$scratch"
-cat "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" > plan.tsv
+sed 's/\r$//' "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" \
+    "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" > plan.tsv
 mkdir migrations
 while IFS='|' read -r name phase origins digest; do
     case "$name" in

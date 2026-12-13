@@ -15,16 +15,18 @@ import type { bindRequestScoringScope } from '../repositories/PrivateScoringScop
 type OpenSnapshot = RequestSchemas['OpenSnapshot'];
 
 function readRecordChange(payload: unknown): RequestSchemas['UC22RecordChange'] {
-	const body = requestBody(payload,['operation','value','occurrenceBasis','occurrenceReference','requiredSessionsMet']);
+	const body = requestBody(payload,['operation','value','occurrenceBasis','occurrenceReference','requiredSessionsMet','firstRoundCompleted']);
 	if (body.operation === 'revoke') {
 		requestBody(payload,['operation']);
 		return { operation:'revoke' };
 	}
 	if (body.operation !== 'record_missing' && body.operation !== 'correct') return invalidRequest('Choose a record change');
 	if (body.requiredSessionsMet !== undefined && typeof body.requiredSessionsMet !== 'boolean') return invalidRequest();
+	if (body.firstRoundCompleted !== undefined && typeof body.firstRoundCompleted !== 'boolean') return invalidRequest();
 	const value = requestBody(body.value,['kind','rule','requestedPoints','statusValueRef']);
 	const result = { operation:body.operation,occurrenceBasis:optionalRequestText(body.occurrenceBasis,16_000),
-		occurrenceReference:optionalRequestText(body.occurrenceReference,200),requiredSessionsMet:body.requiredSessionsMet } as const;
+		occurrenceReference:optionalRequestText(body.occurrenceReference,200),requiredSessionsMet:body.requiredSessionsMet,
+		firstRoundCompleted:body.firstRoundCompleted } as const;
 	if (value.kind === 'status') {
 		requestBody(body.value,['kind','statusValueRef']);
 		return { ...result,value:{ kind:'status',statusValueRef:requestText(value.statusValueRef,256) } };
@@ -44,8 +46,9 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 	const body = requestBody(payload,['action','type','decisionToken','verificationBasis','evidenceIds','rule','ruleSelectionBasis',
 		'occurrenceVerification','entitlementBasis','requestedPoints','note']);
 	const rule = requestBody(body.rule,['policyKey','ruleKey']);
-	const occurrence = requestBody(body.occurrenceVerification,['occurredAt','verificationBasis','sourceReference','requiredSessionsMet']);
+	const occurrence = requestBody(body.occurrenceVerification,['occurredAt','verificationBasis','sourceReference','requiredSessionsMet','firstRoundCompleted']);
 	if (occurrence.requiredSessionsMet !== undefined && typeof occurrence.requiredSessionsMet !== 'boolean') return invalidRequest();
+	if (occurrence.firstRoundCompleted !== undefined && typeof occurrence.firstRoundCompleted !== 'boolean') return invalidRequest();
 	const evidenceIds = requestIdList(body.evidenceIds,'numeric');
 	if (!evidenceIds.length) return invalidRequest('Select evidence from the reviewed revision');
 	const points = body.requestedPoints;
@@ -57,7 +60,7 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 		rule:{ policyKey:requestText(rule.policyKey,256),ruleKey:requestText(rule.ruleKey,256) },
 		occurrenceVerification:{ occurredAt:optionalRequestText(occurrence.occurredAt),
 			verificationBasis:requestText(occurrence.verificationBasis),sourceReference:optionalRequestText(occurrence.sourceReference),
-			requiredSessionsMet:occurrence.requiredSessionsMet },
+			requiredSessionsMet:occurrence.requiredSessionsMet,firstRoundCompleted:occurrence.firstRoundCompleted },
 	};
 }
 

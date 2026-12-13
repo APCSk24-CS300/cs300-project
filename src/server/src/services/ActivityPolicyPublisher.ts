@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { fenceFacultyAuthority } from '../repositories/FacultyAuthorityRepository.ts';
 import { fixedActivityBaseRule, hasCompatibleLegacyAward } from '../repositories/LegacyScoringConfiguration.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { attendanceAccess, Function7Error } from './Function7Access.ts';
 
@@ -51,7 +51,8 @@ export class ActivityPolicyPublisher {
 			await db.query('SELECT 1 FROM "Semester" WHERE semester_id=$1 FOR SHARE', [input.semesterId]);
 			const policy = await readHistoricalTrainingPolicy(db, input.semesterId);
 			if (policy.kind !== 'resolved' || policy.binding.policyKey !== input.policyKey ||
-				policy.binding.interpretationRevision !== input.interpretationRevision) {
+				policy.binding.interpretationRevision !== input.interpretationRevision ||
+				await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) {
 				throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The designated semester policy is unavailable or changed');
 			}
 			let numeric = [null, null, null] as [string | null, string | null, string | null];

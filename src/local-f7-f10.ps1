@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Reuse', 'Isolated')]
+    [ValidateSet('Reuse', 'Isolated', 'HandbookDemo')]
     [string]$Mode,
 
     [Parameter(Mandatory)]
@@ -12,23 +12,34 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$handbookDemo = $Mode -eq 'HandbookDemo'
 $project = 'myhcmus-f7-f10-local'
 $port = '15432'
-if ($Mode -eq 'Isolated') {
+$backendPort = '18080'
+$clientPort = '13000'
+$dbEnvName = 'db/.env.db01-bootstrap'
+if ($handbookDemo) {
+    $project = 'myhcmus-f7-f10-d35-demo'
+    $port = '15436'
+    $backendPort = '18086'
+    $clientPort = '13006'
+    $dbEnvName = 'db/.env.d35-handbook'
+} elseif ($Mode -eq 'Isolated') {
     $project = 'myhcmus-f7-f10-db01-bootstrap'
     $port = '15433'
 }
 $container = "$project-db-1"
 $volume = "${project}_postgres"
-$dbEnv = Join-Path $PSScriptRoot 'db/.env.db01-bootstrap'
+$dbEnv = Join-Path $PSScriptRoot $dbEnvName
 $serverEnv = Join-Path $PSScriptRoot 'server/.env'
-if ($Mode -eq 'Isolated') { $serverEnv = Join-Path $PSScriptRoot 'server/.env.db01-bootstrap' }
+if ($handbookDemo) { $serverEnv = Join-Path $PSScriptRoot 'server/.env.d35-handbook' }
+elseif ($Mode -eq 'Isolated') { $serverEnv = Join-Path $PSScriptRoot 'server/.env.db01-bootstrap' }
 $clientEnv = Join-Path $PSScriptRoot 'client/.env.local'
 
 $serverSettings = [ordered]@{
     DB_HOST = '127.0.0.1'; DB_PORT = $port; DB_NAME = 'myHCMUS'; DB_USER = 'app_runtime'; DB_SSL = 'false'
     AI_DB_HOST = '127.0.0.1'; AI_DB_PORT = $port; AI_DB_NAME = 'myHCMUS'; AI_DB_USER = 'ai_gateway'; AI_DB_SSL = 'false'
-    PORT = '18080'
+    PORT = $backendPort
 }
 $clientSettings = [ordered]@{
     NEXT_PUBLIC_API_MODE = 'real'; NEXT_PUBLIC_API_BASE_URL = '/api/backend'
@@ -114,7 +125,7 @@ function Confirm-Container {
 }
 
 function Confirm-Ledger {
-    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv', 'db/migration-plan-v3.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
+    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv', 'db/migration-plan-v3.tsv', 'db/migration-plan-v4.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
     $plan = @(Get-Content -LiteralPath $planFiles | ForEach-Object {
         if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile|extension)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
             throw 'Invalid numbered migration artifact in the worktree.'
@@ -148,16 +159,16 @@ SELECT jsonb_build_object('origin', origin, 'completed', completed_at IS NOT NUL
     AND NOT has_table_privilege('app_runtime', 'public.numbered_migration_plans', 'SELECT'),
   'private_rls', EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
     AND relname IN ('TrainingPolicyEvidence','TrainingAssessmentContext') AND relrowsecurity))
-FROM public.numbered_migration_plans WHERE version = 'd3.2-v3';
+FROM public.numbered_migration_plans WHERE version = 'd3.2-v4';
 \endif
 '@
     $result = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
     if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1) {
-        throw 'No completed numbered d3.2-v3 plan was found on the selected database.'
+        throw 'No completed numbered d3.2-v4 plan was found on the selected database.'
     }
     $receipt = $result[0] | ConvertFrom-Json
     if (!$receipt.completed -or !$receipt.restricted -or !$receipt.ai -or
-        $receipt.origin -cnotin @('fresh', 'f7', 'dev') -or ($Mode -eq 'Isolated' -and $receipt.origin -cne 'fresh')) {
+        $receipt.origin -cnotin @('fresh', 'f7', 'dev') -or ($Mode -ne 'Reuse' -and $receipt.origin -cne 'fresh')) {
         throw 'Unexpected numbered plan, database or restricted runtime role.'
     }
     $required = @($plan | Where-Object {
@@ -174,7 +185,7 @@ FROM public.numbered_migration_plans WHERE version = 'd3.2-v3';
             throw "Unexpected migration disposition for $($item.Name)."
         }
     }
-    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v3 plan and a restricted app_runtime role."
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v4 plan and a restricted app_runtime role."
     if ($receipt.private_rls) {
         Write-Warning 'Private dev scoring requires the separately provisioned database and Express scope key.'
     }
@@ -196,7 +207,59 @@ function Invoke-Application([string]$Directory, $Settings, [string[]]$Arguments)
     }
 }
 
+function Confirm-HandbookDemoBinding {
+    $query = @'
+SELECT count(*) = 1 FROM public."SemesterTrainingPolicy" p JOIN public."Semester" s USING (semester_id)
+WHERE semester_id=20261 AND policy_key='hcmus-1028-2020-handbook-v1'
+  AND interpretation_revision='training-policy-config-v1' AND initialized_current
+  AND (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN s.starts_at AND s.ends_at;
+'@
+    $binding = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
+    if ($LASTEXITCODE -ne 0 -or $binding.Count -ne 1 -or $binding[0] -cne 't') {
+        throw 'The handbook demo requires an approved current binding for semester 20261.'
+    }
+    Write-Output 'Semester 20261 has the approved handbook binding.'
+}
+
+function Initialize-HandbookDemoServer {
+    $credentials = Read-LocalEnv $dbEnv
+    $settings = @{} + $serverSettings
+    $settings.DB_PASSWORD = $credentials.F7_F10_RUNTIME_PASSWORD
+    $settings.AI_DB_PASSWORD = $credentials.F7_F10_AI_PASSWORD
+    $settings.PHASE_C_PUBLISHER_PASSWORD = $credentials.F7_F10_PHASE_C_PUBLISHER_PASSWORD
+    $settings.PHASE_C_REQUESTS_PASSWORD = $credentials.F7_F10_PHASE_C_REQUESTS_PASSWORD
+    foreach ($key in @('DB_PASSWORD','AI_DB_PASSWORD','PHASE_C_PUBLISHER_PASSWORD','PHASE_C_REQUESTS_PASSWORD')) {
+        if ($settings[$key] -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid handbook demo setting $key." }
+    }
+    $query = @'
+SELECT organization_id FROM public."Organization" WHERE type='student_affairs_office' AND is_active;
+'@
+    $office = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
+    if ($LASTEXITCODE -ne 0 -or $office.Count -ne 1 -or $office[0] -cnotmatch '^[1-9][0-9]*$') {
+        throw 'Expected one active Student Affairs Office.'
+    }
+    $settings.STUDENT_AFFAIRS_OFFICE_ID = $office[0]
+    if (Test-Path -LiteralPath $serverEnv) {
+        $existingSettings = Read-LocalEnv $serverEnv
+        Confirm-ServerSettings $existingSettings
+        Confirm-Settings $existingSettings $settings
+    } else {
+        $settings.JWT_SECRET = New-Secret
+        $settings.AI_HISTORY_SECRET = New-Secret
+        Write-LocalEnv $serverEnv $settings
+    }
+}
+
 if ($Action -eq 'Configure') {
+    if ($handbookDemo) {
+        if ($ConfigurationSource) { throw 'Use the handbook demo credentials created by Bootstrap.' }
+        Confirm-LocalDocker
+        Confirm-Container
+        Confirm-Ledger
+        Initialize-HandbookDemoServer
+        Initialize-ClientEnv
+        return
+    }
     if ($Mode -ne 'Reuse') { throw 'Isolated mode creates its configuration during Bootstrap.' }
     if ($ConfigurationSource) {
         $source = Read-LocalEnv $ConfigurationSource
@@ -214,37 +277,70 @@ if ($Action -eq 'Server') {
     $settings = Read-LocalEnv $serverEnv
     Confirm-ServerSettings $settings
     $settings.DOTENV_CONFIG_PATH = $serverEnv
-    Invoke-Application 'server' $settings @('start')
+    $arguments = if ($handbookDemo) { @('run', 'start:handbook-demo') } else { @('start') }
+    Invoke-Application 'server' $settings $arguments
     return
 }
 if ($Action -eq 'Client') {
     $settings = Read-LocalEnv $clientEnv
     Confirm-Settings $settings $clientSettings
-    Invoke-Application 'client' $settings @('run', 'dev', '--', '--hostname', '127.0.0.1', '--port', '13000')
+    if ($handbookDemo) { $settings.BACKEND_API_URL = "http://127.0.0.1:$backendPort/api/v1" }
+    Invoke-Application 'client' $settings @('run', 'dev', '--', '--hostname', '127.0.0.1', '--port', $clientPort)
     return
 }
 
 Confirm-LocalDocker
 if ($Action -eq 'Bootstrap') {
-    if ($Mode -ne 'Isolated') { throw 'Bootstrap requires Isolated mode.' }
+    if ($Mode -eq 'Reuse') { throw 'Bootstrap requires Isolated or HandbookDemo mode.' }
     $volumes = @(Invoke-Checked docker @('volume', 'ls', '--format', '{{.Name}}'))
     $projects = @(Invoke-Checked docker @('ps', '-a', '--filter', "label=com.docker.compose.project=$project", '--format', '{{.Names}}'))
-    if ($volume -in $volumes -or $projects.Count) { throw 'The isolated project already exists. Use Isolated Start or Verify.' }
+    if ($volume -in $volumes -or $projects.Count) { throw 'The isolated project already exists. Use Start or Verify for that mode.' }
     Initialize-ClientEnv
     if (!(Test-Path -LiteralPath $dbEnv)) {
-        Write-LocalEnv $dbEnv ([ordered]@{
+        $newCredentials = [ordered]@{
             POSTGRES_USER = 'postgres'; POSTGRES_PASSWORD = New-Secret
             F7_F10_RUNTIME_PASSWORD = New-Secret; F7_F10_AI_PASSWORD = New-Secret
-        })
+        }
+        if ($handbookDemo) {
+            $newCredentials.F7_F10_PHASE_C_PUBLISHER_PASSWORD = New-Secret
+            $newCredentials.F7_F10_PHASE_C_REQUESTS_PASSWORD = New-Secret
+        }
+        Write-LocalEnv $dbEnv $newCredentials
     }
     $credentials = Read-LocalEnv $dbEnv
     Confirm-Settings $credentials @{ POSTGRES_USER = 'postgres' }
-    foreach ($key in @('POSTGRES_PASSWORD', 'F7_F10_RUNTIME_PASSWORD', 'F7_F10_AI_PASSWORD')) {
+    $passwordKeys = @('POSTGRES_PASSWORD', 'F7_F10_RUNTIME_PASSWORD', 'F7_F10_AI_PASSWORD')
+    if ($handbookDemo) { $passwordKeys += @('F7_F10_PHASE_C_PUBLISHER_PASSWORD', 'F7_F10_PHASE_C_REQUESTS_PASSWORD') }
+    foreach ($key in $passwordKeys) {
         if ($credentials[$key] -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid isolated setting $key" }
     }
     $settings = @{} + $serverSettings
     $settings.DB_PASSWORD = $credentials.F7_F10_RUNTIME_PASSWORD
     $settings.AI_DB_PASSWORD = $credentials.F7_F10_AI_PASSWORD
+    $composeEnvironment = @{
+        F7_F10_DB_ENV_FILE = $dbEnvName
+        F7_F10_DB_PORT = $port
+        F7_F10_WITHOUT_LEGACY_SCORE_FIXTURES = ([string]$handbookDemo).ToLowerInvariant()
+    }
+    $previousComposeEnvironment = @{}
+    try {
+        foreach ($key in $composeEnvironment.Keys) {
+            $previousComposeEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+            [Environment]::SetEnvironmentVariable($key, $composeEnvironment[$key], 'Process')
+        }
+        Invoke-Checked docker @('compose', '--project-name', $project, '--project-directory', $PSScriptRoot,
+            '--env-file', $dbEnv, '-f', (Join-Path $PSScriptRoot 'docker-compose.f7-f10-local.yml'), 'up', '-d', '--no-recreate', '--wait', 'db')
+    } finally {
+        foreach ($key in $previousComposeEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previousComposeEnvironment[$key], 'Process')
+        }
+    }
+    Confirm-Container
+    Confirm-Ledger
+    if ($handbookDemo) {
+        Initialize-HandbookDemoServer
+        return
+    }
     if (Test-Path -LiteralPath $serverEnv) {
         $existingSettings = Read-LocalEnv $serverEnv
         Confirm-ServerSettings $existingSettings
@@ -254,10 +350,6 @@ if ($Action -eq 'Bootstrap') {
         $settings.AI_HISTORY_SECRET = New-Secret
         Write-LocalEnv $serverEnv $settings
     }
-    Invoke-Checked docker @('compose', '--project-name', $project, '--project-directory', $PSScriptRoot,
-        '--env-file', $dbEnv, '-f', (Join-Path $PSScriptRoot 'docker-compose.f7-f10-local.yml'), 'up', '-d', '--no-recreate', '--wait', 'db')
-    Confirm-Container
-    Confirm-Ledger
     return
 }
 
@@ -266,5 +358,8 @@ switch ($Action) {
     'Start' { Invoke-Checked docker @('start', $container) }
     'Stop' { Invoke-Checked docker @('stop', $container) }
     'Status' { Invoke-Checked docker @('ps', '-a', '--filter', "name=^/$container$", '--format', '{{.Names}} {{.Status}} {{.Ports}}') }
-    'Verify' { Confirm-Ledger }
+    'Verify' {
+        Confirm-Ledger
+        if ($handbookDemo) { Confirm-HandbookDemoBinding }
+    }
 }

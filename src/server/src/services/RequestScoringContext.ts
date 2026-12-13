@@ -12,7 +12,7 @@ type DecisionRow = {
 	effectRef: string | null; complete: boolean; basis: {
 		appealId?: string; recognitionId?: string; scoreId?: string; semesterId?: string; occurrenceRef?: string;
 		entitlementRef?: string; interpretationRevision?: string; policyApprovalRef?: string; policyKey?: string; ruleKey?: string;
-		rule?: { policyKey: string; ruleKey: string }; points?: number; requiredSessionsMet?: boolean;
+		rule?: { policyKey: string; ruleKey: string }; points?: number; requiredSessionsMet?: boolean; firstRoundCompleted?: boolean;
 		officialVersion?: number; officialAuditId?: string; participationId?: string; registrationId?: string;
 		after?: { recordId: string; revision: number };
 	} | null;
@@ -147,7 +147,8 @@ async function recognitionEffect(db: PoolClient, studentId: string, decision: De
 		basis.rule?.policyKey !== binding.policyKey || basis.interpretationRevision !== binding.interpretationRevision ||
 		basis.policyApprovalRef !== binding.approvalRef ||
 		basis.entitlementRef !== policyOccurrenceEntitlementRef(studentId,basis.occurrenceRef,rule.group) ||
-		(rule.requiresSessions && basis.requiredSessionsMet !== true)) return 'invalid_request_effect';
+		basis.points! < 0 || (rule.requiresSessions && basis.requiredSessionsMet !== true) ||
+		(rule.config?.eligibility === 'first_round' && basis.firstRoundCompleted !== true)) return 'invalid_request_effect';
 	const linked = await db.query(`SELECT FROM "RecognitionEntitlement" m JOIN "TrainingScore" t USING (score_id)
 		JOIN "Recognition" r USING (recognition_id) JOIN "Appeal" a USING (appeal_id)
 		JOIN "RecognitionRequestDetail" detail USING (appeal_id)
@@ -167,6 +168,7 @@ async function recognitionEffect(db: PoolClient, studentId: string, decision: De
 		kind:'approved_recognition',rawPoints:award.rawPoints,effectivePoints:award.awardedPoints,adjustments:award.adjustments,
 		legacyScoreId:award.id,input:{ id:decision.effectRef!,studentId,semesterId:decision.semesterId,state:'confirmed',
 			provenance:'verified',eligibility:'verified',occurrenceRef:basis.occurrenceRef,requiredSessionsMet:basis.requiredSessionsMet,
+			firstRoundCompleted:basis.firstRoundCompleted,
 			entry:{ kind:'rule',ruleKey:rule.key,points:rule.points === null ? basis.points : undefined } } };
 }
 
@@ -215,5 +217,6 @@ async function checkEvidenceEffect(db: PoolClient, studentId: string, row: Decis
 			AND r.receipt->'rows' @> jsonb_build_array(jsonb_build_object('recordId',s.record_id::text,'revision',e.revision,'changed',true))
 			AND $5='training-evidence:'||s.record_id::text||':'||e.revision::text
 	`,[studentId,row.semesterId,row.reviewer,JSON.stringify(row.basis),row.effectRef]);
-	return event && { ...event, ...(row.basis?.requiredSessionsMet === true && { requiredSessionsMet:true }) };
+	return event && { ...event, ...(row.basis?.requiredSessionsMet === true && { requiredSessionsMet:true }),
+		...(row.basis?.firstRoundCompleted === true && { firstRoundCompleted:true }) };
 }

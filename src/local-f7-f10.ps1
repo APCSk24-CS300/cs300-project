@@ -114,7 +114,7 @@ function Confirm-Container {
 }
 
 function Confirm-Ledger {
-    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
+    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv', 'db/migration-plan-v3.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
     $plan = @(Get-Content -LiteralPath $planFiles | ForEach-Object {
         if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile|extension)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
             throw 'Invalid numbered migration artifact in the worktree.'
@@ -148,12 +148,12 @@ SELECT jsonb_build_object('origin', origin, 'completed', completed_at IS NOT NUL
     AND NOT has_table_privilege('app_runtime', 'public.numbered_migration_plans', 'SELECT'),
   'private_rls', EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
     AND relname IN ('TrainingPolicyEvidence','TrainingAssessmentContext') AND relrowsecurity))
-FROM public.numbered_migration_plans WHERE version = 'd3.2-v2';
+FROM public.numbered_migration_plans WHERE version = 'd3.2-v3';
 \endif
 '@
     $result = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
     if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1) {
-        throw 'No completed numbered d3.2-v2 plan was found on the selected database.'
+        throw 'No completed numbered d3.2-v3 plan was found on the selected database.'
     }
     $receipt = $result[0] | ConvertFrom-Json
     if (!$receipt.completed -or !$receipt.restricted -or !$receipt.ai -or
@@ -174,7 +174,7 @@ FROM public.numbered_migration_plans WHERE version = 'd3.2-v2';
             throw "Unexpected migration disposition for $($item.Name)."
         }
     }
-    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v2 plan and a restricted app_runtime role."
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v3 plan and a restricted app_runtime role."
     if ($receipt.private_rls) {
         Write-Warning 'Private dev scoring requires the separately provisioned database and Express scope key.'
     }

@@ -30,5 +30,30 @@ BEGIN
 END
 $verified$;
 
+DO $session_eligibility$
+BEGIN
+  IF position('required.mandatory' IN pg_get_functiondef('public.function7_valid_participation_snapshot(jsonb,text)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Participation snapshot session eligibility postcondition failed';
+  END IF;
+END
+$session_eligibility$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v3',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v2' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $session_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v2'
+    WHERE current_plan.version = 'd3.2-v3' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The session eligibility plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$session_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v2';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v3';

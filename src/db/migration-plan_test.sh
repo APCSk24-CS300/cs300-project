@@ -146,7 +146,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$tampered/migrations"
-cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$tampered/"
+cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$tampered/"
 cp "$root"/migrations/*.sql "$tampered/migrations/"
 printf '\n-- tampered test artifact\n' >> "$tampered/migrations/033_activity_policy_sections_reconciliation.sql"
 if MIGRATE_DB="$test_db" sh "$tampered/migrate.sh" > "$failure_log" 2>&1; then

@@ -1,5 +1,5 @@
-import { DetailPageSkeleton } from "@/components/ui/skeletons/PageSkeletons";
+import { ActivityDetailSkeleton } from "@/components/ui/skeletons/PageSkeletons";
 
 export default function Loading() {
-  return <DetailPageSkeleton />;
+  return <ActivityDetailSkeleton />;
 }

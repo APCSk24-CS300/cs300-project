@@ -1,0 +1,4 @@
+studentNumber,groupKey,sourceReference,kind,ruleKey,measurement,reason
+SEED-STUDENT-1,gpa,,measurement,,6.8,D35 synthetic verified mock transcript GPA 6.8
+SEED-STUDENT-1,4.2,,rule,4.2.blood-donation,,D35 synthetic reviewed mock voluntary blood donation certificate
+SEED-STUDENT-1,6.4,D35 Synthetic Student Affairs / D35-ORIENTATION-001,rule,6.4.failed-assessment,,D35 synthetic verified full attendance but unsuccessful assessment

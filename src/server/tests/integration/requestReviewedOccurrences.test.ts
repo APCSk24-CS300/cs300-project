@@ -250,6 +250,13 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	assert.equal((await call(manager,recognition.path+'/actions',200,approved,recognitionHeaders)).data.replayed,true);
 	assert.equal((await owner.query('SELECT FROM "Recognition" WHERE student_user_id=$1',[student])).rowCount,1);
 	assert.equal((await owner.query('SELECT FROM "TrainingEvidenceState" WHERE student_user_id=$1',[student])).rowCount,1);
+	const equivalentEntry = await call(manager,'/manager/training-score-evidence/previews',201,{
+		scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },
+		rows:[{ studentNumber:student,sourceReference:'FIXTURE UNIVERSITY  /  RESEARCH AWARD 2026-002',
+			reason:'Matched the verified issuer letter',value:{ kind:'rule',ruleKey:rule.ruleKey } }],
+	});
+	assert.equal(equivalentEntry.data.items[0].disposition,'conflict',JSON.stringify(equivalentEntry.data.items));
+	assert.equal(equivalentEntry.data.items[0].issues[0].code,'CONFLICTING_EVIDENCE');
 
 	const competingAppeal = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+policySubjectRef,
 		{ semesterId:'20261',policySubjectRef,claim:'missing' });

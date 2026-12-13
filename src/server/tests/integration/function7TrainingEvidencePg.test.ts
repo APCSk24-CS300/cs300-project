@@ -9,6 +9,7 @@ import { interpretationRevision, policyKey } from '../../src/services/TrainingPo
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
 import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
+import { reviewedOccurrenceRef } from '../../src/services/TrainingPolicyOccurrence.ts';
 import { withTransaction } from '../../src/repositories/AdminAudit.ts';
 import { reviewedEvidencePublication, TrainingAssessmentPublisher } from '../../src/services/TrainingAssessmentPublisher.ts';
 import { parseEvidenceUpload, TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
@@ -378,7 +379,11 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.deepEqual(preview.items.map(row => [row.disposition,row.proposedPoints]),[
 			['ready','7'],['ready',null],['invalid',null],
 		]);
-		await manual.confirm(owner,preview.previewId,preview.revision,'manual-test',['1','2'],true);
+		assert.equal(preview.items[0].occurrenceCode,preview.items[0].before?.occurrenceCode);
+		assert.match(preview.items[1].occurrenceCode!,/^NONACT-2-ORIENTATION-/);
+		const manualReceipt = await manual.confirm(owner,preview.previewId,preview.revision,'manual-test',['1','2'],true);
+		assert.equal(manualReceipt.items[1].record.occurrenceRef,null);
+		assert.equal(manualReceipt.items[1].record.occurrenceCode,preview.items[1].occurrenceCode);
 		assert.equal((await pool.query('SELECT measurement::text FROM "TrainingPolicyEvidence" WHERE semester_id=2 AND rule_key=$1',
 			['1.2.gpa-good'])).rows[0]?.measurement,'6.5');
 		const rows = await parseEvidenceUpload('manual.csv',Buffer.from(
@@ -388,5 +393,51 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		await manual.confirm(owner,batch.previewId,batch.revision,'batch-test',['1'],false);
 		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog"
 			WHERE after_values->>'publicationRef' LIKE 'manual-review:%'`)).rows[0].n,3);
+	});
+
+	await t.test('UC-22 resolves verified source references across manual, CSV and XLSX reviews', async () => {
+		const review = new TrainingEvidenceReviewService(pool,{ faculty, ...reviewedEvidencePublication() });
+		const sourceReference = 'Local Blood Bank / Donation-001';
+		const row = { studentNumber:studentId,groupKey:'4.1.blood',sourceReference,reason:'Matched issuer receipt',
+			value:{ kind:'rule',ruleKey:'4.1.blood' } };
+		const confirm = (draft:Awaited<ReturnType<typeof review.create>>, rows=['1']) =>
+			review.confirm(owner,draft.previewId,draft.revision,draft.previewId,rows,true);
+		const missingSource = await review.create(owner,scope,[{ ...row,sourceReference:undefined }]);
+		assert.equal(missingSource.items[0].issues[0].code,'VERIFIED_SOURCE_REQUIRED');
+		const manual = await review.create(owner,scope,[row]);
+		const code = manual.items[0].occurrenceCode;
+		assert.match(code!,/^NONACT-1-4-1-BLOOD-[0-9A-F]{12}$/);
+		assert.equal((await review.get(owner,manual.previewId)).items[0].occurrenceCode,code);
+		const original = await confirm(manual);
+		assert.deepEqual(await confirm(manual),original);
+		const record = original.items[0].record;
+		assert.equal(record.occurrenceRef,reviewedOccurrenceRef(sourceReference));
+		assert.equal(record.occurrenceCode,code);
+		const legacyAlias = await review.create(owner,scope,[{ ...row,sourceReference:undefined,occurrenceRef:sourceReference }]);
+		assert.equal(legacyAlias.items[0].issues[0].code,'EXISTING_EVIDENCE');
+		const csv = await parseEvidenceUpload('evidence.csv',Buffer.from(
+			'studentNumber,groupKey,source_reference,kind,ruleKey,reason\nstudent,4.1.blood,Local Blood Bank  /  donation-001,rule,4.1.blood,Matched issuer receipt\n'));
+		const repeated = await review.create(owner,scope,csv);
+		assert.equal(repeated.items[0].disposition,'unchanged');
+		assert.equal((await confirm(repeated)).items[0].record.recordId,record.recordId);
+		const workbook = readFileSync(new URL('../fixtures/uc22-source-references.xlsx',import.meta.url));
+		const batch = await review.create(owner,scope,await parseEvidenceUpload('evidence.xlsx',workbook));
+		assert.deepEqual(batch.items.map(item=>item.disposition),['unchanged','ready']);
+		const batchReceipt = await confirm(batch,['1','2']);
+		assert.equal(batchReceipt.items.find(item=>item.rowId==='1')?.record.recordId,record.recordId);
+		assert.notEqual(batchReceipt.items.find(item=>item.rowId==='2')?.record.occurrenceCode,code);
+		const duplicate = await review.create(owner,historical,[row]);
+		assert.equal(duplicate.items[0].issues[0].code,'CONFLICTING_EVIDENCE');
+		const { sourceReference: _reference, value: _value, ...revoke } = row;
+		const revocation = await review.create(owner,scope,[{ ...revoke,action:'revoke',recordId:record.recordId,expectedRevision:record.revision }]);
+		const revoked = (await confirm(revocation)).items[0].record;
+		assert.equal(revoked.state,'revoked');
+		assert.equal(revoked.occurrenceCode,code);
+		const restore = await review.create(owner,scope,[{ ...revoke,value:row.value,action:'correct',recordId:record.recordId,expectedRevision:revoked.revision }]);
+		const corrected = (await confirm(restore)).items[0].record;
+		assert.equal(corrected.state,'confirmed');
+		assert.equal(corrected.occurrenceRef,record.occurrenceRef);
+		assert.equal(corrected.occurrenceCode,code);
+		assert.equal(corrected.recordId,record.recordId);
 	});
 });

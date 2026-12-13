@@ -7061,7 +7061,7 @@ paths:
                   minLength: 1
                 file:
                   type: "string"
-                  description: "CSV or XLSX."
+                  description: "CSV or XLSX. The occurrenceRef (occurrence_ref) column is optional and accepted for legacy inputs. Use sourceReference and reason for new repeatable non-activity records. Semester assessments omit both reference columns."
                   format: "binary"
       responses:
         "201":
@@ -8969,7 +8969,7 @@ components:
       description: "The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule."
     F7PolicyEvidenceInput:
       type: "object"
-      description: "Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it."
+      description: "Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it."
       required: ["studentNumber"]
       properties:
         studentNumber:
@@ -8981,6 +8981,13 @@ components:
         occurrenceRef:
           type: "string"
           minLength: 1
+          maxLength: 200
+          description: "Optional legacy canonical occurrence identity. Omit when using sourceReference. Do not supply the generated display code here."
+        sourceReference:
+          type: "string"
+          minLength: 1
+          maxLength: 200
+          description: "The verified issuer and official occurrence identifier. Use the same factual reference in Requests for the same occurrence. Available for recording a repeatable non-activity entry."
         action:
           type: "string"
           enum: ["record","correct","revoke"]
@@ -9030,6 +9037,8 @@ components:
                 enum: ["contribution","replacement","supplementary","context"]
               requiresOccurrenceRef:
                 type: "boolean"
+                deprecated: true
+                description: "Legacy indicator of a repeatable occurrence group. New clients use identity and supply sourceReference."
               allowedStatuses:
                 type: "array"
                 items:
@@ -9079,6 +9088,10 @@ components:
         occurrenceRef:
           type: "string"
           nullable: true
+        occurrenceCode:
+          type: "string"
+          readOnly: true
+          description: "Stable display code for non-activity evidence. Existing legacy codes are preserved."
         state:
           type: "string"
           enum: ["confirmed","unknown","revoked"]
@@ -9137,6 +9150,10 @@ components:
                   minimum: 1
                 minItems: 1
               input: { $ref: "#/components/schemas/F7PolicyEvidenceInput" }
+              occurrenceCode:
+                type: "string"
+                readOnly: true
+                description: "Display code computed from the resolved non-activity identity."
               disposition:
                 type: "string"
                 enum: ["ready","unchanged","duplicate","conflict","invalid","excluded"]

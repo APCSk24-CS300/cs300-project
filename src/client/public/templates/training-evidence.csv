@@ -1,1 +1,1 @@
-studentNumber,groupKey,occurrenceRef,action,recordId,expectedRevision,kind,ruleKey,points,status,reason
+studentNumber,groupKey,sourceReference,action,recordId,expectedRevision,kind,ruleKey,points,measurement,status,reason

@@ -2962,13 +2962,19 @@ export interface components {
             /** @enum {string} */
             kind: "unknown";
         };
-        /** @description Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it. */
+        /** @description Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it. */
         F7PolicyEvidenceInput: {
             studentNumber: string;
-            /** @description Policy-defined logical group key returned by the options operation. */
-            groupKey: string;
+            /** @description Policy-defined group. New rule entries derive it from the rule key, and new orientation status entries derive it automatically. */
+            groupKey?: string;
+            /** @description Optional legacy canonical occurrence identity. Omit when using sourceReference. Do not supply the generated display code here. */
             occurrenceRef?: string;
-            /** @enum {string} */
+            /** @description The verified issuer and official occurrence identifier. Use the same factual reference in Requests for the same occurrence. Available for recording a repeatable non-activity entry. */
+            sourceReference?: string;
+            /**
+             * @default record
+             * @enum {string}
+             */
             action: "record" | "correct" | "revoke";
             recordId?: string;
             expectedRevision?: number;
@@ -2988,6 +2994,10 @@ export interface components {
                 identity: "occurrence" | "semester_assessment" | "activity_group";
                 /** @enum {string} */
                 awardEffect: "contribution" | "replacement" | "supplementary" | "context";
+                /**
+                 * @deprecated
+                 * @description Legacy indicator of a repeatable occurrence group. New clients use identity and supply sourceReference.
+                 */
                 requiresOccurrenceRef: boolean;
                 allowedStatuses: ("completed" | "mandatory_not_completed" | "unknown")[];
                 allowedPoints: number[];
@@ -3008,6 +3018,8 @@ export interface components {
             /** @description Policy-defined logical group key returned by the options operation. */
             groupKey: string;
             occurrenceRef: string | null;
+            /** @description Stable display code for non-activity evidence. Existing legacy codes are preserved. */
+            readonly occurrenceCode?: string;
             /** @enum {string} */
             state: "confirmed" | "unknown" | "revoked";
             value?: components["schemas"]["F7PolicyEvidenceValue"];
@@ -3032,6 +3044,8 @@ export interface components {
                 rowId: string;
                 inputRows: number[];
                 input?: components["schemas"]["F7PolicyEvidenceInput"];
+                /** @description Display code computed from the resolved non-activity identity. */
+                readonly occurrenceCode?: string;
                 /** @enum {string} */
                 disposition: "ready" | "unchanged" | "duplicate" | "conflict" | "invalid" | "excluded";
                 before?: components["schemas"]["F7PolicyEvidenceRecord"];
@@ -12426,7 +12440,7 @@ export interface operations {
                     activityId?: string;
                     /**
                      * Format: binary
-                     * @description CSV or XLSX.
+                     * @description CSV or XLSX. The occurrenceRef (occurrence_ref) column is optional and accepted for legacy inputs. Use sourceReference and reason for new repeatable non-activity records. Semester assessments omit both reference columns.
                      */
                     file: string;
                 };

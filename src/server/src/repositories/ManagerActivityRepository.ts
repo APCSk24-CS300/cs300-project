@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { TrainingPolicyTextRepository } from './TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { canTransition, allowedTransitions } from '../helper/activityRules.ts';
 import type {
@@ -265,8 +266,14 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		};
 	}
 
-	find(activityId: string, viewerId: string): Promise<Activity | null> {
-		return this.load(this.pool, activityId, viewerId);
+	async find(activityId: string, viewerId: string): Promise<Activity | null> {
+		const activity = await this.load(this.pool, activityId, viewerId);
+		if (activity?.trainingSection) {
+			const section = activity.trainingSection;
+			const text = await new TrainingPolicyTextRepository(this.pool).load(section.policyKey);
+			section.display = text.display('section',section.sectionKey);
+		}
+		return activity;
 	}
 
 	private async writeSessions(client: Queryable, activityId: string, incoming: SessionInput[] & { sessionId?: string }[]): Promise<'ok' | 'in_use'> {

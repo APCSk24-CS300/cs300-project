@@ -7,6 +7,7 @@ import type { TrainingEvidenceReviewService } from '../../src/services/TrainingE
 import type { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import type { ActivityPolicySource } from '../../src/services/Function7Policy.ts';
 import type { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
+import { TrainingPolicyTextRepository } from '../../src/repositories/TrainingPolicyTextRepository.ts';
 
 process.env.JWT_SECRET ??= 'function7-local-contract-test';
 const { AdminAccessRepository } = await import('../../src/repositories/AdminAccessRepository.ts');
@@ -30,7 +31,7 @@ export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, 
 	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService) {
 	const access = createRequireAccess(new AdminAccessRepository(pool));
 	if (evidence) app.use('/api/v1/manager',createTrainingEvidenceRoute(evidence,access));
-	if (owned) app.use('/api/v1',createStudentTrainingPolicyScoreRoute(owned,access));
+	if (owned) app.use('/api/v1',createStudentTrainingPolicyScoreRoute(owned,access,new TrainingPolicyTextRepository(pool)));
 	const limits = { maxBytes: 2_097_152, maxRows: 5000, maxColumns: 20 };
 	const attendance = new ManagerAttendanceController(new AttendanceService(pool, 30));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, access));

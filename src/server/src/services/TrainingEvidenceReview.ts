@@ -1,3 +1,4 @@
+import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { withTransaction } from '../repositories/AdminAudit.ts';
@@ -367,6 +368,7 @@ export class TrainingEvidenceReviewService {
 			if (scope.kind === 'faculty') await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
 			const result=await readHistoricalTrainingPolicy(db,scope.semesterId);
 			if (result.kind !== 'resolved') throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
+			const text = await new TrainingPolicyTextRepository(db).load(result.binding.policyKey);
 			const groups=new Map<string,Rule[]>();
 			for (const rule of result.policy.rules.values()) {
 				if (rule.config?.eligibility === 'review_required') continue;
@@ -376,6 +378,7 @@ export class TrainingEvidenceReviewService {
 				groups:[...groups.entries()].map(([groupKey,rules]) => {
 					const rule=rules[0];
 					return { groupKey,sectionKey:rule.section,category:rule.category,
+						display: text.display('scoring_group',groupKey),
 						identity:scope.kind === 'activity' ? 'activity_group' : rule.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',
 						awardEffect:rule.override ? 'context' : rule.requires ? 'supplementary' : rules.length > 1 ? 'replacement' : 'contribution',
 						requiresOccurrenceRef:scope.kind === 'faculty' && rule.scope === 'occurrence',
@@ -386,7 +389,7 @@ export class TrainingEvidenceReviewService {
 							...rules.flatMap(option => option.points === null ? [] : [option.points]),
 							...(result.policy.assessments.get(groupKey)?.zero ? [0] : []),
 						])].sort((a,b)=>a-b) : [],
-						rules:rule.override ? [] : rules.map(option => ({ ruleKey:option.key,label:option.applicability,
+						rules:rule.override ? [] : rules.map(option => ({ ruleKey:option.key,label:option.applicability,display:text.display('rule',option.key),
 							fixedPoints:option.points, minimumPoints:option.maxPoints === undefined ? null : 0, maximumPoints:option.maxPoints ?? null })),
 					};
 				}) };

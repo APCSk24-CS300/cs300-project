@@ -1,3 +1,4 @@
+import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { RequestError, requestNotFound } from '../middleware/RequireRequestAccess.ts';
@@ -174,8 +175,9 @@ export class NonActivityAppealApproval {
 		return { record,ready:{ token,target,historical,fence,current,proof } };
 	}
 
-	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment) {
+	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, includeDisplay = true) {
 		const { record,ready } = await this.compare(db,head,assignment);
+		const text = ready && includeDisplay ? await new TrainingPolicyTextRepository(db).load(ready.historical.binding.policyKey) : undefined;
 		const context: Pick<RequestSchemas['ReviewContext'], 'relatedSourceState' | 'relatedResultRef' | 'effectiveRecord' |
 			'decisionToken' | 'blockerCodes' | 'duplicateReview' | 'policyChoices'> = {
 			effectiveRecord:record,relatedSourceState:record.state,
@@ -184,7 +186,7 @@ export class NonActivityAppealApproval {
 			...(ready && { decisionToken:ready.token,policyChoices:ready.target.subject.ruleKeys.flatMap(ruleKey => {
 				const rule = ready.historical.policy.rules.get(ruleKey);
 				return rule && rule.group === ready.target.identity.group && !rule.override ? [{
-					rule:{ policyKey:ready.historical.binding.policyKey,ruleKey },semesterId:ready.target.scope.semesterId,label:rule.applicability,
+					rule:{ policyKey:ready.historical.binding.policyKey,ruleKey },semesterId:ready.target.scope.semesterId,label:rule.applicability,display:text?.display('rule',ruleKey),
 				}] : [];
 			}) }),
 			...('ref' in record && { relatedResultRef:record.ref }),

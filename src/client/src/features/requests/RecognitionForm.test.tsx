@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setTokenProvider } from "@/libs/api-client";
 import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
@@ -88,4 +88,39 @@ it("keeps the draft editable while required providers are unavailable", async ()
   fireEvent.change(screen.getByLabelText("External activity title"), { target: { value: "Continue drafting" } });
   expect(screen.getByLabelText("External activity title")).toHaveValue("Continue drafting");
   expect(screen.getByRole("button", { name: "Review request" })).toBeDisabled();
+});
+
+it("switches Handbook rule text in a prepared Recognition confirmation without changing the submission", async () => {
+  const { filing } = createRecognitionFixtures();
+  server.use(...filing);
+  const rule={policyKey:"hcmus-1028-2020-handbook-v1",ruleKey:"3.5.participation"};
+  const options=vi.spyOn(requestsApi,"options").mockResolvedValue({
+    type:"external_recognition",availability:"ready",blockerCodes:[],nextCursor:null,contextToken:"fixture-context",
+    semesters:[{id:"20261",label:"Term"}],categories:[{id:"community",label:"Community service"}],
+    ruleChoices:[{rule,semesterId:"20261",label:"Fallback",display:{
+      en:{label:"Community event",description:null},vi:{label:"Hoạt động cộng đồng",description:null},
+    }}],
+  });
+  const submit=vi.spyOn(requestsApi,"submit").mockImplementation(async () => {
+    throw new Error("Submission captured");
+  });
+  try {
+    render(<RecognitionForm />);
+    await fill();
+    const choice=await screen.findByRole("option",{name:"Community event"});
+    await userEvent.selectOptions(choice.closest("select")!,rule.ruleKey);
+    await userEvent.upload(screen.getByLabelText("Evidence"),pdf());
+    await userEvent.click(screen.getByRole("button",{name:"Review request"}));
+    const dialog=await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Community event")).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("Language"),"vi");
+    expect(within(dialog).getByText("Hoạt động cộng đồng")).toBeVisible();
+    await userEvent.selectOptions(screen.getByLabelText("Ngôn ngữ"),"en");
+    await userEvent.click(within(dialog).getByRole("button",{name:"Confirm submission"}));
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({proposedRule:rule,
+      subject:"External workshop",contextToken:"fixture-context"}),expect.any(String));
+  } finally {
+    options.mockRestore();
+    submit.mockRestore();
+  }
 });

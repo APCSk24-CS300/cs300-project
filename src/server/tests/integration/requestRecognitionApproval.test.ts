@@ -95,6 +95,7 @@ test('handbook UC-25 and UC-28 verify the bound semester and commit a nonnegativ
 		IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
 	END $$`);
 	await pool.query(readFileSync(new URL('../../../db/migrations/037_handbook_training_policy.sql',import.meta.url),'utf8'));
+	await pool.query(readFileSync(new URL('../../../db/migrations/038_handbook_policy_localization.sql',import.meta.url),'utf8'));
 	await pool.query(`INSERT INTO "Semester" VALUES (3,'Q12728','2027-09-01','2027-12-31');
 		INSERT INTO "SemesterTrainingPolicy" VALUES
 			(3,'${handbookPolicyKey}','${configuredPolicyRevision}','f7-manager','fixture approval','fixture publication','2027-05-01','2027-06-01');
@@ -111,6 +112,7 @@ test('handbook UC-25 and UC-28 verify the bound semester and commit a nonnegativ
 	http.setReferences({ ...defaultReferences,semester:{ id:'3',label:'Handbook term' },
 		rules:[{ rule:proposal,label:'First round' }] });
 	const { data: filing } = await http.json('/requests/filing-options?type=external_recognition&categoryCode=academic',200);
+	assert.ok(filing.ruleChoices[0].display.vi.label);
 	const draftKey = randomUUID();
 	const { data: filed } = await http.json('/requests',201,put({ type:'external_recognition',draftKey,contextToken:filing.contextToken,
 		proposedRule:proposal,categoryCode:'academic',subject:'Handbook external competition',description:'Verified external competition',
@@ -120,6 +122,7 @@ test('handbook UC-25 and UC-28 verify the bound semester and commit a nonnegativ
 	const { data: opened } = await http.json(path+'/open',200,put({ open:true },opening.response.headers.get('etag')),manager);
 	const review = await http.json(path+'/review-context',200,{},manager);
 	assert.deepEqual(review.data.policyChoices.map((choice: { rule: object }) => choice.rule),[proposal]);
+	assert.deepEqual(review.data.policyChoices[0].display,filing.ruleChoices[0].display);
 	const action = { action:'approve',type:'external_recognition',decisionToken:review.data.decisionToken,
 		evidenceIds:[opened.detail.revisions[0].evidence[0].evidenceId],rule:proposal,verificationBasis:'Issuer evidence reviewed',
 		ruleSelectionBasis:'First round completed',entitlementBasis:'Stable reviewed competition',

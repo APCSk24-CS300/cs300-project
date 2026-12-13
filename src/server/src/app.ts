@@ -148,6 +148,7 @@ import { AttendanceListController } from './controllers/AttendanceListController
 import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
 import { createManagerParticipationReviewRoute } from './routes/ManagerParticipationReviewRoute.ts';
 import { createStudentTrainingPolicyScoreRoute } from './routes/StudentTrainingPolicyScoreRoute.ts';
+import { TrainingPolicyTextRepository } from './repositories/TrainingPolicyTextRepository.ts';
 import { OwnedTrainingPolicyScoreService } from './services/OwnedTrainingPolicyScore.ts';
 import { TrainingScoreSectionGaps } from './ai/tools/sectionGaps.ts';
 import { readRequestScoringContext } from './services/RequestScoringContext.ts';
@@ -292,7 +293,8 @@ export function createApp(options: AppOptions = {}) {
 	const requests = options.requests ?? requestRuntime;
 	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,
 		readRequestScoringContext,requests?.ownedScorePool);
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess));
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess,
+		new TrainingPolicyTextRepository(DbConnection.pool)));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
 	app.use('/api/v1/requests', createRequestFilingRoute(requests?.filing, adminAccess, requests?.appeals));
 	app.use('/api/v1/requests', createRequestEvidenceRoute(requests?.evidence, adminAccess, !requests?.mutations));

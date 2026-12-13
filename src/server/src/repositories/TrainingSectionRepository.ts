@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { TrainingPolicyTextRepository, type PolicyDisplayText } from './TrainingPolicyTextRepository.ts';
 import { readCurrentTrainingPolicy } from './TrainingPolicyRepository.ts';
 
 /** One section as the activity form lists it (openapi `TrainingSection`). */
@@ -7,7 +8,8 @@ export interface TrainingSection {
 	sectionKey: string,
 	category: number,
 	title: string,
-	summary: string
+	summary: string,
+	display?: PolicyDisplayText
 }
 
 /** The section catalog of the current training policy (specs/010 FR-001). */
@@ -30,17 +32,19 @@ export class TrainingSectionRepository implements TrainingSectionStore {
 		if (policy?.kind !== 'resolved') return { policyKey: null, items: [] };
 		const { policyKey } = policy.binding;
 		if (policy.policy.config) {
+			const text = await new TrainingPolicyTextRepository(this.pool).load(policyKey);
 			const bySection = new Map<string, TrainingSection>();
 			for (const rule of policy.policy.rules.values()) {
 				if (!rule.config?.activityAward || rule.config.eligibility === 'review_required') continue;
 				const existing = bySection.get(rule.section);
 				if (existing) existing.summary += ' / ' + rule.applicability;
 				else bySection.set(rule.section, { policyKey, sectionKey:rule.section,category:rule.category,
-					title:rule.section + ' ' + rule.applicability, summary:rule.applicability });
+					title:rule.section + ' ' + rule.applicability, summary:rule.applicability, display:text.display('section',rule.section) });
 			}
 			return { policyKey, items:[...bySection.values()].sort((a,b) => a.sectionKey.localeCompare(b.sectionKey,undefined,{ numeric:true })) };
 		}
-		const { rows } = await this.pool.query<{ section_key: string, category: number, title: string, summary: string }>(
+		const { rows } = await this.pool.query<{ section_key: string, category: number, title: string, summary: string,
+	display?: PolicyDisplayText }>(
 			`SELECT s.section_key, s.category::int AS category, t.title, t.summary
 			 FROM "TrainingPolicySection" s
 			 JOIN "TrainingPolicySectionText" t USING (policy_key, section_key)

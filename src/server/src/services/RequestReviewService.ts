@@ -163,9 +163,9 @@ export class RequestReviewService {
 		const scoring = scoped && head.kind === 'activity_score_appeal' && this.activityApproval
 			? await this.activityApproval.review(db,head,assignment) : undefined;
 		const nonActivity = scoped && head.kind === 'non_activity_score_appeal' && this.nonActivityApproval
-			? await this.nonActivityApproval.review(db,head,assignment) : undefined;
+			? await this.nonActivityApproval.review(db,head,assignment,false) : undefined;
 		const recognition = scoped && head.kind === 'external_recognition' && this.recognition
-			? await this.recognition.review(db,head,assignment) : undefined;
+			? await this.recognition.review(db,head,assignment,false) : undefined;
 		const actions: RequestSchemas['ManagerDetail']['actions'] = head.status === 'under_review' ? ['ask','reject']
 			: head.status === 'additional_information_required' ? ['reject'] : [];
 		if (scoring?.decisionToken && scoring.relatedSourceState === 'missing' || nonActivity?.canApprove || recognition?.decisionToken) actions.push('approve');

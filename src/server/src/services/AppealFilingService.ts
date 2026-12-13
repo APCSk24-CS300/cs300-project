@@ -21,7 +21,7 @@ type PolicySubjectRead = { subject: SubjectOption; record: EffectiveRecord };
 export type AppealAuthority = {
 	activityResult(db: PoolClient, actor: string, activity: Registration): Promise<ActivityRead | null>;
 	semesters(db: PoolClient, actor: string): Promise<RequestSchemas['Ref'][] | null>;
-	subjects(db: PoolClient, student: string, semester: string, ownerRead?: boolean): Promise<PolicySubjectRead[] | null>;
+	subjects(db: PoolClient, student: string, semester: string, ownerRead?: boolean, includeDisplay?: boolean): Promise<PolicySubjectRead[] | null>;
 };
 type Context = { kind: AppealType; semester: string; selected: string; fence: string };
 type Selection = { subject: Subject; options: RequestSchemas['FilingOptions']; window: Awaited<ReturnType<FacultyAppealWindowService['student']>>;
@@ -88,7 +88,7 @@ export class AppealFilingService {
 			if (!base.semesters.length) base.availability = 'empty';
 			if (term) {
 				if (!base.semesters.some(semester => semester.id === term)) requestNotFound();
-				base.policySubjects = (await this.authority.subjects(db, actor, term) ?? requestUnavailable()).map(item => item.subject);
+				base.policySubjects = (await this.authority.subjects(db, actor, term, true, true) ?? requestUnavailable()).map(item => item.subject);
 				if (!base.policySubjects.length) base.availability = 'empty';
 			}
 			return base;
@@ -165,12 +165,14 @@ export class AppealFilingService {
 			if (!term) return invalidRequest('Choose a scoring semester');
 			const terms = await this.authority.semesters(db, actor) ?? requestUnavailable();
 			if (!terms.some(item => item.id === term)) return requestNotFound();
-			const available = await this.authority.subjects(db, actor, term) ?? requestUnavailable();
+			const available = await this.authority.subjects(db, actor, term, true, !lock) ?? requestUnavailable();
 			const found = available.find(item => item.subject.subjectRef === id) ?? requestNotFound();
 			options.semesters = terms;
 			options.policySubjects = available.map(item => item.subject);
 			options.selectedRecord = found.record;
-			snapshot = found;
+			// Keep display text outside the signed selection snapshot.
+			const { subjectRef, label, kind: subjectKind } = found.subject;
+			snapshot = { ...found, subject:{ subjectRef, label, kind:subjectKind } };
 			matches = !['unknown','unavailable','integrity_conflict'].includes(found.record.state);
 			if (!matches) options.blockerCodes = [`RECORD_${found.record.state.toUpperCase()}`];
 			subject = { kind, policySubject:id, claim:'missing' };
@@ -225,7 +227,7 @@ export class AppealFilingService {
 	}
 
 	async subjectOption(db: PoolClient, student: string, term: string, ref: string, ownerRead: boolean) {
-		const entries = await this.authority.subjects(db, student, term, ownerRead);
+		const entries = await this.authority.subjects(db, student, term, ownerRead, true);
 		return entries?.find(entry => entry.subject.subjectRef === ref)?.subject;
 	}
 }

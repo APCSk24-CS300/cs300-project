@@ -1,5 +1,6 @@
 "use client";
 
+import { policyDisplay, type PolicyDisplayText } from "@/features/participation-shared/policy-display";
 import { msg } from "@/i18n/message";
 import { useLocale } from "next-intl";
 import { parseLocale } from "@/i18n/config";
@@ -15,15 +16,15 @@ import { TextInput } from "@/components/ui/TextInput";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice, requestsHref } from "./RequestLayout";
-import { requestsApi, type FilingDraft, type RequestReceipt } from "./requests-api";
+import { requestsApi, type FilingDraft, type RequestReceipt, type RequestSchemas } from "./requests-api";
 import { requestMessages, requestStatus } from "./messages";
-import { workflowCopy } from "./workflow-copy";
+import { appealSubjectLabel, workflowCopy } from "./workflow-copy";
 import { participationInstant } from "@/features/participation-shared/locale";
 
 type SelectedFile = { file: File; key: string; handle?: string; error?: "invalidFile" | "staleFile" | "error" };
-type Confirmation = { input: FilingDraft; key: string; semester: string; category: string; subject: string; ruleLabel?: string };
+type Confirmation = { input: FilingDraft; key: string; semester: string; category: string; subject: string; ruleLabel?: string; ruleDisplay?: PolicyDisplayText; appealSubject?: RequestSchemas["PolicySubjectOption"] };
 const maxFile = 10 * 1024 * 1024;
-const emptyFields = { subject: "", description: "", categoryCode: "", ruleIndex: "" };
+const emptyFields = { subject: "", description: "", categoryCode: "", ruleKey: "" };
 
 export function RecognitionForm({ kind = "external_recognition" }: { kind?: FilingDraft["type"] }) {
   const locale = parseLocale(useLocale());
@@ -121,7 +122,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
         }
       }
       if (handles.length !== files.length) return;
-      const rule = fields.ruleIndex === "" ? undefined : ruleChoices[Number(fields.ruleIndex)];
+      const rule = ruleChoices.find(option => option.rule.ruleKey === fields.ruleKey);
       const base = { draftKey:draft,contextToken:options.contextToken,uploadHandles:handles,description:fields.description.trim() };
       const input: FilingDraft = kind === "external_recognition" ? { ...base,type:kind,subject:fields.subject.trim(),
         categoryCode:fields.categoryCode,...(rule ? {proposedRule:rule.rule} : {}) } : kind === "activity_score_appeal" ?
@@ -129,7 +130,8 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
           ...(claim !== "missing" && record?.state === "recorded" ? { disputedResultRef:record.ref } : {}) };
       setConfirmation({ input, key:crypto.randomUUID(), semester:options.semesters?.find(item => !semesterId || item.id === semesterId)?.label ??
         activity?.semesterId ?? m.unavailable, subject:isRecognition ? fields.subject.trim() : activity?.activity.label ?? selectedSubject?.label ?? selected,
-        category:categories.find(category => category.id === fields.categoryCode)?.label ?? fields.categoryCode, ruleLabel:rule?.label });
+        category:categories.find(category => category.id === fields.categoryCode)?.label ?? fields.categoryCode,
+        ruleLabel:rule?.label, ruleDisplay:rule?.display, appealSubject:isRecognition ? undefined : selectedSubject });
     } finally {
       active.current = false;
       setBusy(null);
@@ -155,7 +157,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
         setConfirmation(null);
         if (status === 412) {
           setNotice("contextChanged");
-          setFields(previous => ({ ...previous, ruleIndex: "" }));
+          setFields(previous => ({ ...previous, ruleKey: "" }));
           catalogue.retry();
           scoped.retry();
         } else if (status === 409 && !isRecognition) {
@@ -211,7 +213,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
             {!!semesterId && <RequestResourceNotice resource={subjects} locale={locale} />}
             {!!semesterId && <FormField label={d.subject} required hideRequirementBadge>
               <Select value={selected} onChange={event => {setSelected(event.target.value);setClaim("missing");}}
-                options={[{value:"",label:d.select},...(subjects.data?.policySubjects ?? []).map(item => ({value:item.subjectRef,label:item.label}))]} />
+                options={[{value:"",label:d.select},...(subjects.data?.policySubjects ?? []).map(item => ({value:item.subjectRef,label:appealSubjectLabel(locale,item,item.label)}))]} />
             </FormField>}
             {record?.state === "recorded" && <FormField label={d.claim} required hideRequirementBadge>
               <Select value={claim === "missing" ? "" : claim} onChange={event => setClaim(event.target.value === "revoke" ? "revoke" :
@@ -228,12 +230,12 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
           </FormField>
           {isRecognition && <div className="grid gap-4 sm:grid-cols-2">
             <FormField label={m.category} required hideRequirementBadge error={fieldProblem("categoryCode")}>
-              <Select value={fields.categoryCode} onChange={event => setFields({ ...fields, categoryCode: event.target.value, ruleIndex: "" })}
+              <Select value={fields.categoryCode} onChange={event => setFields({ ...fields, categoryCode: event.target.value, ruleKey: "" })}
                 options={[{ value: "", label: m.selectCategory }, ...categories.map(item => ({ value: item.id, label: item.label }))]} />
             </FormField>
             <FormField label={m.rule} hideRequirementBadge error={fieldProblem("proposedRule")}>
-              <Select disabled={!ruleChoices.length} value={fields.ruleIndex} onChange={event => setFields({ ...fields, ruleIndex: event.target.value })}
-                options={[{ value: "", label: m.noRule }, ...ruleChoices.map((option, i) => ({ value: String(i), label: option.label }))]} />
+              <Select disabled={!ruleChoices.length} value={fields.ruleKey} onChange={event => setFields({ ...fields, ruleKey: event.target.value })}
+                options={[{ value: "", label: m.noRule }, ...ruleChoices.map(option => ({ value: option.rule.ruleKey, label: policyDisplay(locale,option.display,"label",option.label) }))]} />
             </FormField>
           </div>}
           {selection && <RequestResourceNotice resource={scoped} locale={locale} />}
@@ -279,10 +281,10 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
       <Dialog open={!!confirmation} title={m.review} onClose={() => { if (!busy && !uncertain) setConfirmation(null); }}>
         {confirmation && <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-2 break-words text-sm">
-            <dt>{isRecognition ? m.subject : d.subject}</dt><dd>{confirmation.subject}</dd>
+            <dt>{isRecognition ? m.subject : d.subject}</dt><dd>{appealSubjectLabel(locale,confirmation.appealSubject,confirmation.subject)}</dd>
             {isRecognition && <><dt>{m.category}</dt><dd>{confirmation.category}</dd></>}
             <dt>{m.term}</dt><dd>{confirmation.semester}</dd>
-            {isRecognition && <><dt>{m.rule}</dt><dd>{confirmation.ruleLabel ?? m.noRule}</dd></>}
+            {isRecognition && <><dt>{m.rule}</dt><dd>{policyDisplay(locale,confirmation.ruleDisplay,"label",confirmation.ruleLabel ?? m.noRule)}</dd></>}
             {confirmation.input.type === "non_activity_score_appeal" && <><dt>{d.claim}</dt><dd>{d[confirmation.input.claim]}</dd></>}
             <dt>{m.description}</dt><dd>{confirmation.input.description}</dd>
             <dt>{m.file}</dt><dd>{files.map(file => file.file.name).join(", ")}</dd>

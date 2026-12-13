@@ -1,3 +1,4 @@
+import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import jwt from 'jsonwebtoken';
 import { RequestError, readRequestActor, requireRequestActor, requestUnavailable } from '../middleware/RequireRequestAccess.ts';
@@ -141,8 +142,11 @@ export class RecognitionFilingService {
 				[actor, category, cursor?.id, pageSize + 1])).rows : [];
 			const page = rows.slice(0, pageSize);
 			const empty = refs.categories.length === 0;
+			const reader = new TrainingPolicyTextRepository(db);
+			const catalogues = new Map(await Promise.all([...new Set(refs.rules.map(({ rule }) => rule.policyKey))]
+				.map(async policyKey => [policyKey,await reader.load(policyKey)] as const)));
 			return { type: 'external_recognition', semesters: [refs.semester], categories: refs.categories,
-				ruleChoices: refs.rules.map(({ rule, label }) => ({ rule, label, semesterId: refs.semester.id })),
+				ruleChoices: refs.rules.map(({ rule, label }) => ({ rule, label, semesterId: refs.semester.id, display:catalogues.get(rule.policyKey)?.display('rule',rule.ruleKey) })),
 				availability: empty ? 'empty' : 'ready', blockerCodes: [],
 				...(empty ? {} : { contextToken: jwt.sign({ semester: refs.semester.id, revision: refs.revision },
 					this.tokenKey, { algorithm: 'HS256', subject: actor, audience: tokenAudience, expiresIn: '15m' }) }),

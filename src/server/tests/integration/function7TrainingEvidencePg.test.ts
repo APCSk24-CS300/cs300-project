@@ -451,6 +451,7 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		const handbook = sql('db/migrations/037_handbook_training_policy.sql');
 		await pool.query(handbook);
 		await pool.query(handbook);
+		await pool.query(sql('db/migrations/038_handbook_policy_localization.sql'));
 		assert.deepEqual((await pool.query('SELECT * FROM "SemesterTrainingPolicy" ORDER BY semester_id')).rows,oldBindings);
 		assert.equal((await readHistoricalTrainingPolicy(pool,'1')).kind,'resolved');
 		await assert.rejects(service.createReview(owner,scope,[donation('post-handbook-legacy-write')]),{
@@ -475,6 +476,8 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		const options = await review.listOptions(owner,selection);
 		const orientation = options.groups.find(group => group.groupKey === '6.4')!;
 		assert.equal(orientation.identity,'occurrence');
+		assert.ok(orientation.display?.vi.label);
+		assert.ok(orientation.rules.every(rule => rule.display?.en.description && rule.display.vi.label));
 		assert.equal(orientation.frequency,'round');
 		assert.deepEqual(orientation.rules.map(rule => rule.fixedPoints).sort((a,b) => a!-b!),[-20,-10]);
 		const donationGroup = options.groups.find(group => group.groupKey === '4.2')!;

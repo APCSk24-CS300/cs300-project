@@ -1,3 +1,4 @@
+import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requestUnavailable, requireRequestActor } from '../middleware/RequireRequestAccess.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
@@ -50,7 +51,7 @@ async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
 	};
 }
 
-async function subjects(db: PoolClient, actor: string, semester: string): ReturnType<AppealAuthority['subjects']> {
+async function subjects(db: PoolClient, actor: string, semester: string, includeDisplay: boolean): ReturnType<AppealAuthority['subjects']> {
 	const policy = await readHistoricalTrainingPolicy(db,semester);
 	if (policy.kind !== 'resolved') return null;
 	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
@@ -63,6 +64,7 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 		WHERE s.student_user_id=$1 AND e.effect_status<>'revoked'`,[actor]);
 	if (visible.count !== proof.evidence_count) return null;
 	const records = await readTrainingEvidenceForStudents(db,semester,[actor]);
+	const text = includeDisplay ? await new TrainingPolicyTextRepository(db).load(policy.binding.policyKey) : undefined;
 	const result: NonNullable<Awaited<ReturnType<AppealAuthority['subjects']>>> = [];
 	for (const group of policy.policy.assessments.keys()) {
 		const known = records.find(record => record.group === group && record.occurrenceRef === null);
@@ -70,7 +72,7 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 		if (policy.policy.config && !rule) continue;
 		result.push({
 			subject:{ subjectRef:`assessment:${group}`, label:rule?.applicability ?? group,
-				kind:group === 'orientation' ? 'status' : 'semester_assessment' },
+				kind:group === 'orientation' ? 'status' : 'semester_assessment', display:text?.display('assessment_group',group) },
 			record:!known ? { state:'missing' } : known.status === 'unknown' ? { state:'unavailable' } :
 				known.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(known.recordId),revision:String(known.revision) } :
 				{ state:'recorded',ref:nonActivityResultRef(known.recordId),revision:String(known.revision),
@@ -81,7 +83,8 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 		if (!record.occurrenceRef || record.status === 'unknown') continue;
 		const rule = policy.policy.rules.get(record.ruleKey ?? '');
 		const label = rule?.applicability ?? record.group;
-		result.push({ subject:{ subjectRef:`occurrence:${record.recordId}`, label, kind:'occurrence' },
+		result.push({ subject:{ subjectRef:`occurrence:${record.recordId}`, label, kind:'occurrence',
+			display:(rule ? text?.display('rule',rule.key) : undefined) ?? text?.display('scoring_group',record.group) },
 			record:record.status === 'revoked' ? { state:'revoked',ref:nonActivityResultRef(record.recordId),revision:String(record.revision) } :
 				{ state:'recorded',ref:nonActivityResultRef(record.recordId),revision:String(record.revision),
 					...(record.points !== null && { effectivePoints:String(record.points) }) } });
@@ -90,7 +93,7 @@ async function subjects(db: PoolClient, actor: string, semester: string): Return
 		rule.scope === 'occurrence' && !rule.override && rule.config?.eligibility !== 'review_required')
 		.map(rule => [rule.group,rule.applicability]));
 	for (const [group,label] of occurrenceGroups) {
-		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${label}`, kind:'occurrence' },
+		result.push({ subject:{ subjectRef:`achievement:${group}`, label:`Missing achievement · ${label}`, kind:'occurrence', display:text?.display('scoring_group',group) },
 			record:{ state:'missing' } });
 	}
 	return result;
@@ -112,13 +115,13 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 		semesters:async db => (await db.query<{ id:string; code:string }>(
 			'SELECT semester_id::text AS id,btrim(quarter_academic_year) AS code FROM "Semester" ORDER BY starts_at DESC'
 		)).rows.map(({ id,code }) => ({ id,label:semesterName(code) })),
-		subjects:async (db,student,term,ownerRead = true) => {
+		subjects:async (db,student,term,ownerRead = true,includeDisplay = false) => {
 			if ((await faculty.semesterFaculty(db,student,term)).kind !== 'verified') return null;
 			if (ownerRead) {
 				requireRequestActor(await readRequestActor(db,student),'student','appeal.submit');
 				if (!await bindPrivateScoringScope(db,{ operation:'student_subject',actor:student,student,semester:term })) return null;
 			}
-			return subjects(db,student,term);
+			return subjects(db,student,term,includeDisplay);
 		},
 	},signingKey,routeInitial);
 	const edit = new RequestEditContext(windows,signingKey);

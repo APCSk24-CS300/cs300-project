@@ -1,3 +1,4 @@
+import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { RequestError } from '../middleware/RequireRequestAccess.ts';
@@ -116,14 +117,16 @@ export class RecognitionApproval {
 		return { ...target,token,historical,claims,choices,semesterId };
 	}
 
-	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment) {
+	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, includeDisplay = true) {
 		const context = await this.compare(db,head,assignment);
+		const text = context && includeDisplay ? await new TrainingPolicyTextRepository(db).load(context.historical.binding.policyKey) : undefined;
 		return {
 			blockerCodes:context ? [] : ['SCORING_CONFIGURATION_REQUIRED'],
 			duplicateReview:{ priorResults:[],comparators:context ? 'available' as const : 'essential_unavailable' as const },
 			...(context && { decisionToken:context.token,policyChoices:context.choices.map(choice => ({
 				rule:{ policyKey:context.historical.binding.policyKey,ruleKey:choice.ruleKey },
 				semesterId:context.semesterId,label:context.historical.policy.rules.get(choice.ruleKey)!.applicability,
+				display:text?.display('rule',choice.ruleKey),
 			})) }),
 		};
 	}

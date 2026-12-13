@@ -79,3 +79,36 @@ it("new MSW detail filters preserve owned policy attribution and legacy paths",a
   expect(detail.interpretationRevision).toBe("function7-v2.2");
   expect((await trainingScoresApi.summary("20261",1)).total).toBe("36.50");
 });
+
+it("switches handbook category, section and contribution labels while keeping the selected rule and score", async () => {
+  signIn();
+  const display = (en: string, vi: string) => ({ en:{label:en,description:null},vi:{label:vi,description:null} });
+  const ruleDisplay = display("Handbook rule","Quy tắc sổ tay");
+  const rule = {ruleKey:"1.1.compliance",rawPoints:"15",effectivePoints:"15",reasonCodes:[],display:ruleDisplay};
+  const policy = {semesterId:"20261",policyKey:"hcmus-1028-2020-handbook-v1",
+    interpretationRevision:"training-policy-config-v1",status:"available",reasonCodes:[]};
+  server.use(
+    http.get(endpoint+"/policy-summary",()=>ok({...policy,total:15,semesterCapExcess:0,
+      classificationStatus:"classified",classification:"poor",categories:[{category:1,maximum:30,
+        label:"Academic",display:display("Academic","Học tập"),rawPoints:"15",effectivePoints:"15",
+        reasonCodes:[],sections:[{sectionKey:"1.1",display:display("Examination rules","Quy chế khảo thí"),
+          rawPoints:"15",effectivePoints:"15",reasonCodes:[],rules:[rule]}]}]})),
+    http.get(endpoint+"/policy-contributions",()=>ok({...policy,items:[{...rule,contributionId:"1",
+      category:1,sectionKey:"1.1",groupKey:"1.1",state:"included",source:"non_activity",
+      sourceLabel:"Evidence fixture",adjustmentPoints:null}],pagination:{page:1,limit:10,totalItems:1,totalPages:1}})),
+  );
+  const view=render(<TrainingScoresView language="en"/>);
+  await selectTerm("en","20261");
+  fireEvent.click(await screen.findByRole("button",{name:"Academic"}));
+  expect(await screen.findByRole("option",{name:"Examination rules"})).toBeVisible();
+  fireEvent.change(screen.getByRole("combobox",{name:en.rule}),{target:{value:rule.ruleKey}});
+  view.rerender(<TrainingScoresView language="vi"/>);
+  expect(screen.getByRole("combobox",{name:viCopy.rule})).toHaveValue(rule.ruleKey);
+  expect(screen.getByRole("combobox",{name:scoreMessages.vi.semester})).toHaveValue("20261");
+  expect(screen.getByRole("region",{name:"Học tập"})).toBeVisible();
+  expect(screen.getByRole("option",{name:"Quy chế khảo thí"})).toBeVisible();
+  const rows=within(await screen.findByRole("table",{name:viCopy.contributions}));
+  expect(rows.getByText("Quy tắc sổ tay")).toBeVisible();
+  expect(rows.getByText("Evidence fixture")).toBeVisible();
+  expect(screen.getByText("15 / 100")).toBeVisible();
+});

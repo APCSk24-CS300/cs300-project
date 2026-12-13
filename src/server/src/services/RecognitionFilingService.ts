@@ -6,7 +6,7 @@ import { parseRequestId, type ManagedRequest, type RequestStatus } from '../repo
 import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowService.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
 import { activeActivityCategories } from '../repositories/ManagerLookupRepository.ts';
-import { readCurrentTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readCurrentTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 
 type Ref = { id: string; label: string };
 type Rule = { policyKey: string; ruleKey: string };
@@ -26,7 +26,8 @@ export type RecognitionAuthority = {
 /** Filing uses the shared category catalogue and the published policy independently. */
 export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['references'] = async db => {
 	const { term, policy } = await readCurrentTrainingPolicy(db);
-	if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
+	if (term.kind !== 'resolved' || policy?.kind !== 'resolved' ||
+		await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) return null;
 	const { id, code } = term.semester;
 	const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
 	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override &&

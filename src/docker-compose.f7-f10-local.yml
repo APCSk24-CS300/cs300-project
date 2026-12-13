@@ -2,12 +2,13 @@ name: myhcmus-f7-f10-db01-bootstrap
 services:
   db:
     image: pgvector/pgvector:pg18-trixie
-    env_file: db/.env.db01-bootstrap
+    env_file: ${F7_F10_DB_ENV_FILE:-db/.env.db01-bootstrap}
     environment:
       POSTGRES_DB: postgres
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      F7_F10_WITHOUT_LEGACY_SCORE_FIXTURES: ${F7_F10_WITHOUT_LEGACY_SCORE_FIXTURES:-false}
     ports:
-      - "127.0.0.1:15433:5432"
+      - "127.0.0.1:${F7_F10_DB_PORT:-15433}:5432"
     volumes:
       - postgres:/var/lib/postgresql
       - ./db:/myhcmus-db:ro

@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import { readActivityTrainingEvidence } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { activityAwardEligible } from './ActivityAwardEligibility.ts';
 import { attendanceSessionCards } from '../repositories/AttendanceListRepository.ts';
 import { applyParticipationReconciliation, lockParticipationCredits, planParticipationReconciliation } from '../repositories/ParticipationRepository.ts';
@@ -63,7 +63,8 @@ export async function readOfficialParticipationReview(db: PoolClient, activityId
 	const revision = fingerprint(['uc21-proposal-v1', fullKey,
 		latest && [latest.version, latest.auditId, latest.evidenceKey, latest.reviewToken]]);
 	const legacy = ownerPolicy && ownerPolicy.resolution.kind === 'resolved' ? ownerPolicy.resolution.policy : null;
-	const policy = base ?? (legacy && { mode:'legacy_numeric' as const, semesterId:legacy.semesterId, legacy });
+	const candidate = base ?? (legacy && { mode:'legacy_numeric' as const, semesterId:legacy.semesterId, legacy });
+	const policy = candidate && !await trainingPolicyRetiredForWrites(db, base?.binding.policyKey) ? candidate : null;
 	const awards = evidence.awards.sharedEvidence;
 	const knownConflict = awards && (awards.conflicts.length > 0 || awards.claims.some(claim => claim.state === 'quarantined'));
 	const unknownVersion = awardIntegration && latest && !latest.snapshot.confirmation;

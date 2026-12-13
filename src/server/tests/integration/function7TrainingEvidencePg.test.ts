@@ -443,6 +443,8 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.equal(corrected.recordId,record.recordId);
 	});
 	await t.test('the additive handbook catalogue preserves old bindings and persists signed reviewed revisions', async () => {
+		const historicalDraft = await service.createReview(owner,scope,[donation('pre-handbook-replay')]);
+		const historicalReceipt = await service.confirm(owner,command(historicalDraft));
 		const oldBindings = (await pool.query('SELECT * FROM "SemesterTrainingPolicy" ORDER BY semester_id')).rows;
 		await pool.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests')
 			THEN CREATE ROLE phase_c_requests; END IF; END $$`);
@@ -451,6 +453,10 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		await pool.query(handbook);
 		assert.deepEqual((await pool.query('SELECT * FROM "SemesterTrainingPolicy" ORDER BY semester_id')).rows,oldBindings);
 		assert.equal((await readHistoricalTrainingPolicy(pool,'1')).kind,'resolved');
+		await assert.rejects(service.createReview(owner,scope,[donation('post-handbook-legacy-write')]),{
+			status:409,code:'SCORING_CONFIGURATION_REQUIRED',
+		});
+		assert.deepEqual(await service.confirm(owner,command(historicalDraft)),historicalReceipt);
 		await pool.query(`INSERT INTO "Semester" VALUES (3,'Q22627','2027-01-01','2027-04-30');
 			INSERT INTO "SemesterTrainingPolicy" VALUES
 				(3,'${handbookPolicyKey}','${configuredPolicyRevision}','manager','test approval','test publication','2026-06-01','2026-07-01')`);
@@ -471,9 +477,9 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.equal(orientation.identity,'occurrence');
 		assert.equal(orientation.frequency,'round');
 		assert.deepEqual(orientation.rules.map(rule => rule.fixedPoints).sort((a,b) => a!-b!),[-20,-10]);
-		const donation = options.groups.find(group => group.groupKey === '4.2')!;
-		assert.equal(donation.identity,'semester_assessment');
-		assert.equal(donation.frequency,'reviewed_semester');
+		const donationGroup = options.groups.find(group => group.groupKey === '4.2')!;
+		assert.equal(donationGroup.identity,'semester_assessment');
+		assert.equal(donationGroup.frequency,'reviewed_semester');
 		const row = { studentNumber:studentId,sourceReference:'Student Affairs / orientation round-1',
 			reason:'Verified file places the outcome in term 3',value:{ kind:'rule',ruleKey:'6.4.incomplete-attendance' } };
 		const draft = await review.create(owner,selection,[row]);

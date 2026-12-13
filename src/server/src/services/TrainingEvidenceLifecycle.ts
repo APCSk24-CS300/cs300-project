@@ -5,7 +5,7 @@ import {
 	lockTrainingEvidenceReview, readTrainingEvidenceIdentity,
 	type CurrentTrainingEvidence, type EvidenceReceipt, type EvidenceReviewRow, type EvidenceScope, type ReviewedEvidenceRow, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { Function7Error, missing } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, matchesFacultyFence, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
@@ -294,6 +294,9 @@ export class TrainingEvidenceLifecycle {
 		const result = await readHistoricalTrainingPolicy(db, semesterId);
 		if (result.kind !== 'resolved') {
 			throw new Function7Error(503, 'SCORING_CONFIGURATION_REQUIRED', 'The approved historical policy is unavailable');
+		}
+		if (await trainingPolicyRetiredForWrites(db, result.binding.policyKey)) {
+			throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The bound policy is retired for new evidence decisions');
 		}
 		return result.policy;
 	}

@@ -1,13 +1,21 @@
 import type { Pool, PoolClient } from 'pg';
 import { scoreTrainingPolicy } from '../services/TrainingPolicyScorer.ts';
 import type { TrainingPolicy, AssessmentContext, VerifiedEvidence } from '../services/TrainingPolicyScorer.ts';
-import { loadTrainingPolicy, type PolicyInterpretation, type PolicyMetadata } from '../services/TrainingPolicyInterpretation.ts';
+import { loadTrainingPolicy, policyKey as legacyPolicyKey, type PolicyInterpretation, type PolicyMetadata } from '../services/TrainingPolicyInterpretation.ts';
 import { currentSemesterCandidates, resolveCurrentSemester, semesterSourceUnavailable, vietnamSemesterStart } from './SemesterRepository.ts';
 import { readOwnedTrainingPolicySnapshot } from './OwnedTrainingPolicyScoreRepository.ts';
 import { evaluateOwnedTrainingPolicy } from '../services/OwnedTrainingPolicyScore.ts';
 import { readRequestScoringContext } from '../services/RequestScoringContext.ts';
 
-export const TRAINING_POLICY_KEY = 'hcmus-1028-2020-v1';
+export const TRAINING_POLICY_KEY = legacyPolicyKey;
+
+/** Migration 037 installs the handbook catalogue and its evidence guard together. */
+export async function trainingPolicyRetiredForWrites(db: Pick<PoolClient, 'query'>, key = legacyPolicyKey) {
+	if (key !== legacyPolicyKey) return false;
+	const { rows: [release] } = await db.query<{ installed: boolean }>(
+		"SELECT to_regprocedure('public.handbook_verified_evidence_amount()') IS NOT NULL AS installed");
+	return release.installed;
+}
 /** Only reviewed policy evidence is scored. Activity section proposals never create evidence. */
 export class TrainingPolicyRepository {
  private readonly pool: Pool;

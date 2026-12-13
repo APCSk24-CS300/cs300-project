@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { bindPrivateScoringScope, privateScoringScopeRequired } from '../repositories/PrivateScoringScope.ts';
 import { Function7Error } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
@@ -35,6 +35,9 @@ export class TrainingAssessmentPublisher {
 			await db.query('SELECT 1 FROM "Semester" WHERE semester_id=$1 FOR SHARE', [input.semesterId]);
 			const policy = await readHistoricalTrainingPolicy(db, input.semesterId);
 			if (policy.kind !== 'resolved') throw unavailable();
+			if (await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) {
+				throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The bound policy is retired for new assessment decisions');
+			}
 			const configured = !!policy.policy.config;
 			if (!configured && fact.handbookStatus !== undefined) {
 				throw new Function7Error(422, 'VALIDATION_FAILED', 'Use the assessment facts for the bound semester policy');

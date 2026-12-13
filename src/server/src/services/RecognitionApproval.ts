@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { RequestError } from '../middleware/RequireRequestAccess.ts';
 import { hasCompatibleLegacyAward, readRecognitionScoreTuple } from '../repositories/LegacyScoringConfiguration.ts';
 import { hasCompleteScoringInventory } from '../repositories/ScoringInventory.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { verifiedPolicyOccurrenceInSemester } from '../repositories/SemesterRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
@@ -89,7 +89,7 @@ export class RecognitionApproval {
 		if (target.key && heldKey !== undefined && heldKey !== target.key) throw stale();
 		const semesterId = String(head.semesterId);
 		const historical = await readHistoricalTrainingPolicy(db,semesterId);
-		if (historical.kind !== 'resolved') return;
+		if (historical.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db, historical.binding.policyKey)) return;
 		const { policy,binding } = historical;
 		if (!target.source) {
 			if (!await hasCompleteScoringInventory(db,[head.ownerId],['RecognitionEntitlement','TrainingEvidenceState','TrainingScoreRuleLink'])) return;

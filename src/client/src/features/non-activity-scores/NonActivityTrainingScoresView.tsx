@@ -1,5 +1,6 @@
 "use client";
 
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -96,15 +97,15 @@ function Picker({ label,value,options,onChange,placeholder,disabled }: {
     disabled={disabled} onChange={event=>onChange(event.target.value)}/></FormField>;
 }
 
-function EntryFields({ entry, groups, m, set, disabled }: {
-  entry:Entry;groups:EvidenceGroup[];m:Copy;set:(entry:Entry)=>void;disabled:boolean;
+function EntryFields({ entry, groups, m, locale, set, disabled }: {
+  entry:Entry;groups:EvidenceGroup[];m:Copy;locale:string;set:(entry:Entry)=>void;disabled:boolean;
 }) {
   const group=groups.find(item=>item.groupKey===entry.groupKey);
   const rule=group?.rules.find(item=>"rule:"+item.ruleKey===entry.choice);
   const change=(patch:Partial<Entry>)=>set({ ...entry,...patch });
   const existing=entry.action!=="record";
   const choices=group ? [
-    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:item.label+" ("+item.ruleKey+")" })),
+    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:policyDisplay(locale,item.display,"label",item.label)+" ("+item.ruleKey+")" })),
     ...(group.allowedPoints.length ? [{ value:"points",label:m.points }] : []),
     ...(group.measurement ? [{ value:"measurement",label:m.measurement }] : []),
     ...(group.allowedStatuses.length ? [{ value:"status",label:m.status }] : []),
@@ -114,7 +115,7 @@ function EntryFields({ entry, groups, m, set, disabled }: {
     <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing}
       onChange={event=>change({ studentNumber:event.target.value })}/></FormField>
     <Picker label={m.group} value={entry.groupKey} placeholder={m.choose} disabled={disabled||existing}
-      options={groups.map(item=>({ value:item.groupKey,label:item.awardEffect==="context"?m.status:item.groupKey }))}
+      options={groups.map(item=>({ value:item.groupKey,label:policyDisplay(locale,item.display,"label",item.awardEffect==="context"?m.status:item.groupKey) }))}
       onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"" })}/>
     {group?.identity==="occurrence" && !existing && !entry.occurrenceRef && <FormField label={m.sourceReference} hint={m.sourceHint} hideRequirementBadge>
       <TextInput value={entry.sourceReference} maxLength={200} disabled={disabled}
@@ -160,6 +161,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   const records=useAsyncResource(()=>api.records(scope,page),[activityId,facultyId,semesterId,page],scoped&&options.status==="success");
   const groups=options.data?.groups ?? [];
   const current=toInput(entry,groups.find(group=>group.groupKey===entry.groupKey));
+  const groupLabel=(key: string) => policyDisplay(locale,groups.find(group=>group.groupKey===key)?.display,"label",key);
   const open=preview?.data.status==="open";
   const selectedRows=preview?.data.items.filter(row=>selected.includes(row.rowId)) ?? [];
   const needsAck=selectedRows.some(row=>row.input?.action!=="record");
@@ -217,7 +219,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
       <Alert variant="success">{m.receipt}</Alert>
       <DataTable caption={m.receipt} rows={receipt.items} rowKey={item=>item.rowId} columns={[
         { key:"student",header:m.student,cell:item=>item.record.studentNumber },
-        { key:"group",header:m.group,cell:item=>item.record.groupKey },
+        { key:"group",header:m.group,cell:item=>groupLabel(item.record.groupKey) },
         { key:"points",header:m.points,cell:item=>fmt(item.record.rawPoints) },
         { key:"result",header:m.status,cell:item=>m[item.disposition] },
       ]}/>
@@ -226,9 +228,9 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
       {!preview && <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label={m.manual} className="space-y-3 rounded-xl border border-divider bg-surface p-4">
           <h2 className="text-lg font-semibold">{m.manual}</h2>
-          <EntryFields entry={entry} groups={groups} m={m} set={setEntry} disabled={pending}/>
+          <EntryFields entry={entry} groups={groups} m={m} locale={locale} set={setEntry} disabled={pending}/>
           {batch.length>0 && <ul className="space-y-1">{batch.map((item,index)=><li key={index} className="flex items-center justify-between gap-2">
-            <span>{item.studentNumber} · {item.groupKey}</span>
+            <span>{item.studentNumber} · {item.groupKey ? groupLabel(item.groupKey) : "—"}</span>
             <Button variant="secondary" disabled={pending} onClick={()=>setBatch(rows=>rows.filter((_,i)=>i!==index))}>{m.remove}</Button>
           </li>)}</ul>}
           <div className="flex flex-wrap gap-2">
@@ -262,7 +264,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
             onChange={event=>setSelected(ids=>event.target.checked?[...ids,row.rowId]:ids.filter(id=>id!==row.rowId))}/> },
           { key:"row",header:m.row,cell:row=>row.inputRows.join(", ") },
           { key:"student",header:m.student,cell:row=>row.input?.studentNumber ?? "—" },
-          { key:"group",header:m.group,cell:row=>row.input?.groupKey ?? "—" },
+          { key:"group",header:m.group,cell:row=>row.input?.groupKey ? groupLabel(row.input.groupKey) : "—" },
           ...(!activityId ? [{ key:"occurrence",header:m.occurrence,cell:(row:Row)=>row.occurrenceCode ?? row.input?.occurrenceRef ?? "—" }] : []),
           { key:"before",header:m.before,cell:row=>fmt(row.before?.rawPoints) },
           { key:"proposed",header:m.proposed,cell:row=>row.proposedValue?.kind==="status" ? m[row.proposedValue.status]
@@ -289,7 +291,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
         <ResourceView resource={records} m={m}>{data=><>
           <DataTable caption={m.records} rows={data.items} rowKey={item=>item.recordId} empty={<EmptyState title={m.empty}/>} columns={[
             { key:"student",header:m.student,cell:item=>item.studentNumber },
-            { key:"group",header:m.group,cell:item=>item.groupKey },
+            { key:"group",header:m.group,cell:item=>groupLabel(item.groupKey) },
             { key:"occurrence",header:m.occurrence,cell:item=>item.occurrenceCode ?? item.occurrenceRef ?? "—" },
             { key:"points",header:m.points,cell:item=>fmt(item.rawPoints) },
             { key:"state",header:m.status,cell:item=>m[item.state] },
@@ -309,7 +311,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
     <Dialog open={!!editor} title={editor?.rowId?m.repair:editor?.entry.action==="revoke"?m.revoke:m.correct}
       onClose={()=>{ if (!pending) { setEditor(undefined);setError(null); } }}>
       {feedback}
-      {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} disabled={pending}
+      {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} locale={locale} disabled={pending}
         set={value=>setEditor({ ...editor,entry:value })}/>
         <Button disabled={pending} onClick={saveEdit}>{m.save}</Button></div>}
     </Dialog>

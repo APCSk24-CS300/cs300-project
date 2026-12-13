@@ -5,6 +5,7 @@ import { setTokenProvider } from "@/libs/api-client";
 import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { issueToken } from "@/mocks/utils/token";
+import { ok } from "@/mocks/utils/envelope";
 import { NonActivityTrainingScoresView } from "./NonActivityTrainingScoresView";
 import { nonActivityScoreApi as api } from "./non-activity-score-api";
 import { evidenceMessages } from "./messages";
@@ -199,4 +200,33 @@ it("H08/H10 reviews and confirms a bilingual activity award through the shared M
   const receipt=await screen.findByRole("table",{name:vi.receipt});
   expect(within(receipt).getByText("10")).toBeVisible();
   expect(within(await screen.findByRole("table",{name:vi.records})).getByText("23127999")).toBeVisible();
+});
+
+it.each([false,true])("localizes both evidence scopes without resetting group, rule or draft (activity=%s)",async activity=>{
+  token();
+  const display=(en: string, vi: string)=>({en:{label:en,description:null},vi:{label:vi,description:null}});
+  const scopes: string[]=[];
+  server.use(http.get(url+"/training-score-evidence/options",({request})=>{
+    scopes.push(new URL(request.url).searchParams.get("kind") ?? "");
+    return ok({policyKey:"hcmus-1028-2020-handbook-v1",interpretationRevision:"training-policy-config-v1",
+      semesterId:"20261",groups:[{groupKey:"1.9",sectionKey:"1.9",category:1,
+        identity:activity?"activity_group":"occurrence",awardEffect:"contribution",requiresOccurrenceRef:!activity,
+        allowedStatuses:[],allowedPoints:[],display:display("Academic activities","Hoạt động học thuật"),
+        rules:[{ruleKey:"1.9.seminar",label:"Legacy fallback",fixedPoints:5,minimumPoints:null,maximumPoints:null,
+          display:display("Seminar","Hội thảo")}]}]});
+  }));
+  const props=activity?{activityId:"UC21-B3-VERIFIED"}:{};
+  const view=render(<NonActivityTrainingScoresView {...props} language="en"/>);
+  if(!activity) await selectScope();
+  expect(await screen.findByRole("option",{name:"Academic activities"})).toBeVisible();
+  await choose(en.group,"1.9");
+  await choose(en.choice,"rule:1.9.seminar");
+  type(en.student,"23127999");
+  view.rerender(<NonActivityTrainingScoresView {...props} language="vi"/>);
+  expect(screen.getByRole("option",{name:"Hoạt động học thuật"})).toBeVisible();
+  expect(screen.getByRole("option",{name:"Hội thảo (1.9.seminar)"})).toBeVisible();
+  expect(screen.getByRole("combobox",{name:vi.group})).toHaveValue("1.9");
+  expect(screen.getByRole("combobox",{name:vi.choice})).toHaveValue("rule:1.9.seminar");
+  expect(screen.getByLabelText(vi.student)).toHaveValue("23127999");
+  expect(scopes).toEqual([activity?"additional_award":"non_activity"]);
 });

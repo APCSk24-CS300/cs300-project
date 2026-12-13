@@ -3010,6 +3010,7 @@ export interface components {
             interpretationRevision: string;
             semesterId: string;
             groups: {
+                display?: components["schemas"]["PolicyDisplayText"];
                 /** @description Policy-defined logical group key returned by the options operation. */
                 groupKey: string;
                 sectionKey: string;
@@ -3034,6 +3035,7 @@ export interface components {
                     maximum: number;
                 };
                 rules: {
+                    display?: components["schemas"]["PolicyDisplayText"];
                     /** @description Published rule key from the bound policy. */
                     ruleKey: string;
                     label: string;
@@ -3110,6 +3112,15 @@ export interface components {
                 record: components["schemas"]["F7PolicyEvidenceRecord"];
             }[];
         };
+        /** @description Optional Handbook display text for the bound or recorded policy. Existing labels and identifiers remain valid fallbacks. */
+        PolicyDisplayText: {
+            vi: components["schemas"]["PolicyDisplayEntry"];
+            en: components["schemas"]["PolicyDisplayEntry"];
+        };
+        PolicyDisplayEntry: {
+            label: string;
+            description: string | null;
+        };
         F7PolicyScoreSummary: {
             semesterId: string;
             policyKey: string | null;
@@ -3123,6 +3134,7 @@ export interface components {
             /** @enum {string|null} */
             classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
             categories: {
+                display?: components["schemas"]["PolicyDisplayText"];
                 category: number;
                 maximum: number | null;
                 label?: string;
@@ -3134,6 +3146,7 @@ export interface components {
                 effectivePoints: string | null;
                 reasonCodes: string[];
                 sections: {
+                    display?: components["schemas"]["PolicyDisplayText"];
                     sectionKey: string;
                     /** @description Exact signed decimal amount encoded as a string. */
                     rawPoints: string | null;
@@ -3141,6 +3154,7 @@ export interface components {
                     effectivePoints: string | null;
                     reasonCodes: string[];
                     rules: {
+                        display?: components["schemas"]["PolicyDisplayText"];
                         /** @description Published rule key from the bound policy. */
                         ruleKey: string;
                         /** @description Exact signed decimal amount encoded as a string. */
@@ -3154,6 +3168,7 @@ export interface components {
             reasonCodes: string[];
         };
         F7PolicyScoreContribution: {
+            display?: components["schemas"]["PolicyDisplayText"];
             contributionId: string;
             category: number;
             sectionKey: string;
@@ -4402,6 +4417,7 @@ export interface components {
             policyKey: string;
             /** @example 1.3.4 */
             sectionKey: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             /** @example Research meetings, seminars and specialist sessions */
             title?: string | null;
             /** @enum {string} */
@@ -4420,6 +4436,7 @@ export interface components {
             /** @example 3.3 */
             sectionKey: string;
             category: number;
+            display?: components["schemas"]["PolicyDisplayText"];
             /** @example Political, social, cultural and sports education activities */
             title: string;
             summary: string;
@@ -6044,11 +6061,13 @@ export interface components {
         HistoricalRuleOption: {
             rule: components["schemas"]["PolicyRuleRef"];
             semesterId: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             label: string;
         };
         /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
         PolicySubjectOption: {
             subjectRef: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             label: string;
             /** @enum {string} */
             kind: "occurrence" | "semester_assessment" | "outcome" | "status";

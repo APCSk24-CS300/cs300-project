@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { policyDisplay } from "@/features/participation-shared/policy-display";
+import { useLocale, useTranslations } from "next-intl";
 import { msg } from "@/i18n/message";
 import { useMessage } from "@/i18n/useMessage";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -77,6 +78,7 @@ const ITEM = "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-
 export function TrainingSectionField({ control, setValue, readOnly, saved, sectionError, reasonError, className }: Props) {
   const t = useTranslations("managerActivities.trainingSection");
   const tm = useMessage();
+  const locale = useLocale();
   const [list, setList] = useState<ListState>({ kind: "idle" });
   const [suggest, setSuggest] = useState<SuggestState>({ kind: "idle" });
   const [now, setNow] = useState(() => Date.now());
@@ -86,6 +88,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const sectionKey = useWatch({ control, name: "trainingSectionKey" }) ?? "";
+  const selectedPolicy = useWatch({ control, name: "trainingPolicyKey" }) ?? "";
   const title = useWatch({ control, name: "title" }) ?? "";
   const descriptionDoc = useWatch({ control, name: "descriptionDoc" }) as RichDoc | null;
   const description = plainTextOf(descriptionDoc).trim();
@@ -110,11 +113,11 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
     setList({ kind: "loading" });
     fetchList();
   }, [fetchList]);
-  const needsTitle = Boolean(sectionKey) && !(saved?.sectionKey === sectionKey && saved.title);
+  const savedMatches = saved?.sectionKey === sectionKey && saved.policyKey === selectedPolicy;
   useEffect(() => {
     // the state is only set when the request settles, never synchronously inside the effect
-    if (needsTitle && !requested.current) fetchList();
-  }, [needsTitle, fetchList]);
+    if (sectionKey && !(savedMatches && (saved.title || saved.display)) && !requested.current) fetchList();
+  }, [sectionKey, savedMatches, saved, fetchList]);
   const retryList = () => {
     setList({ kind: "loading" });
     fetchList();
@@ -143,11 +146,11 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
 
   const policyKey = list.kind === "ready" ? list.list.policyKey : null;
   const items = list.kind === "ready" ? list.list.items : [];
-  const chosen = items.find((s) => s.sectionKey === sectionKey);
+  const chosen = items.find((s) => s.sectionKey === sectionKey && s.policyKey === selectedPolicy);
   const triggerLabel = !sectionKey
     ? t("choose")
-    : chosen ? `${chosen.sectionKey} · ${chosen.title}`
-      : saved?.sectionKey === sectionKey && saved.title ? `${saved.sectionKey} · ${saved.title}` : sectionKey;
+    : chosen ? `${chosen.sectionKey} · ${policyDisplay(locale,chosen.display,"label",chosen.title)}`
+      : savedMatches && (saved.title || saved.display) ? `${saved.sectionKey} · ${policyDisplay(locale,saved.display,"label",saved.title ?? sectionKey)}` : sectionKey;
 
   function choose(key: string, policy: string | null, reason: string) {
     setValue("trainingSectionKey", key, { shouldDirty: true });
@@ -159,7 +162,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
 
   function chooseFromList(key: string) {
     // the saved section keeps its saved reason; any other pick from the list gets the fixed one
-    const reason = saved && saved.sectionKey === key ? saved.reason : MANUAL_SECTION_REASON;
+    const reason = saved && saved.sectionKey === key && saved.policyKey === policyKey ? saved.reason : MANUAL_SECTION_REASON;
     choose(key, policyKey ?? saved?.policyKey ?? null, reason);
   }
 
@@ -202,7 +205,7 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   }
 
   const tooShort = description.length < MIN_SUGGEST_CHARS;
-  const hint = chosen?.summary ?? t("hint");
+  const hint = policyDisplay(locale,chosen?.display ?? (savedMatches ? saved.display : undefined),"description",chosen?.summary ?? t("hint"));
   const showAiButton = suggest.kind !== "done";
 
   return (
@@ -255,7 +258,8 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
               {suggest.kind === "error" ? <p role="alert" className="px-3 pb-1 text-xs text-danger">{tm(suggest.text)}</p> : null}
             </>
           ) : (
-            <Suggestions result={suggest.result} chosenKey={sectionKey} onChoose={(s) => choose(s.sectionKey, s.policyKey, s.reason)} />
+            <Suggestions result={suggest.result} chosen={chosen} sections={items}
+              onChoose={(s) => choose(s.sectionKey, s.policyKey, s.reason)} />
           )}
 
           <hr className="my-1.5 border-divider" />
@@ -276,10 +280,10 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
                   <span className="flex-1">{t("none")}</span>
                 </button>
                 {items.map((s) => (
-                  <button key={s.sectionKey} type="button" className={ITEM} aria-pressed={s.sectionKey === sectionKey} onClick={() => chooseFromList(s.sectionKey)}>
-                    <span aria-hidden="true" className="w-3 text-primary">{s.sectionKey === sectionKey ? "✓" : ""}</span>
+                  <button key={s.sectionKey} type="button" className={ITEM} aria-pressed={s === chosen} onClick={() => chooseFromList(s.sectionKey)}>
+                    <span aria-hidden="true" className="w-3 text-primary">{s === chosen ? "✓" : ""}</span>
                     <span className="flex-1">
-                      <span className="font-semibold text-heading">{s.sectionKey}</span> · {s.title}
+                      <span className="font-semibold text-heading">{s.sectionKey}</span> · {policyDisplay(locale,s.display,"label",s.title)}
                     </span>
                   </button>
                 ))}
@@ -292,8 +296,14 @@ export function TrainingSectionField({ control, setValue, readOnly, saved, secti
   );
 }
 
-function Suggestions({ result, chosenKey, onChoose }: { result: TrainingSectionSuggestionResult; chosenKey: string; onChoose: (s: TrainingSectionSuggestion) => void }) {
+function Suggestions({ result, chosen, sections, onChoose }: {
+  result: TrainingSectionSuggestionResult;
+  chosen?: TrainingSectionList["items"][number];
+  sections: TrainingSectionList["items"];
+  onChoose: (s: TrainingSectionSuggestion) => void;
+}) {
   const t = useTranslations("managerActivities.trainingSection");
+  const locale = useLocale();
   if (result.status === "index_not_ready") {
     return <p className="px-3 py-2 text-sm text-text-muted">{t("indexNotReady")}</p>;
   }
@@ -309,12 +319,14 @@ function Suggestions({ result, chosenKey, onChoose }: { result: TrainingSectionS
       {result.status === "no_match" ? <p className="px-3 pt-1 text-xs text-warning">{t("closest")}</p> : null}
       {result.suggestions.map((s) => {
         const tone = CONFIDENCE[s.confidence];
+        const section = sections.find(item => item.policyKey === s.policyKey && item.sectionKey === s.sectionKey);
+        const selected = section !== undefined && section === chosen;
         return (
-          <button key={s.sectionKey} type="button" className={ITEM} aria-pressed={s.sectionKey === chosenKey} onClick={() => onChoose(s)}>
-            <span aria-hidden="true" className="w-3 text-primary">{s.sectionKey === chosenKey ? "✓" : ""}</span>
+          <button key={s.sectionKey} type="button" className={ITEM} aria-pressed={selected} onClick={() => onChoose(s)}>
+            <span aria-hidden="true" className="w-3 text-primary">{selected ? "✓" : ""}</span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span>
-                <span className="font-semibold text-heading">{s.sectionKey}</span> · {s.title}
+                <span className="font-semibold text-heading">{s.sectionKey}</span> · {policyDisplay(locale,section?.display,"label",s.title)}
               </span>
               <Badge tone={tone.tone} withDot>{t(tone.label)}</Badge>
               <span className="line-clamp-2 text-xs text-text-muted">{s.reason}</span>

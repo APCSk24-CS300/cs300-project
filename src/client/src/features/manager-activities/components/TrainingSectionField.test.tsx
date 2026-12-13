@@ -73,6 +73,45 @@ describe("training policy section drop-down on the activity form (spec 010)", { 
     expect(toPayload(values!).trainingSection).toEqual({ policyKey: "hcmus-1028-2020-v1", sectionKey: "3.3", reason: MANUAL_SECTION_REASON });
   });
 
+  it("switches a Handbook selection's text without changing the saved policy, section or reason", async () => {
+    const policyKey="hcmus-1028-2020-handbook-v1";
+    const display={en:{label:"Seminar",description:"Academic seminar"},vi:{label:"Hội thảo",description:"Hội thảo học thuật"}};
+    const list=vi.spyOn(trainingSectionService,"list").mockResolvedValue({policyKey,items:[
+      {policyKey,sectionKey:"1.9",category:1,title:"English fallback",summary:"English summary",display},
+    ]});
+    let values: ActivityFormValues | null = null;
+    try {
+      renderWithProviders(<Harness description={BLOOD} onValues={v=>{ values=v; }} />);
+      const panel=await openList();
+      await userEvent.click(await within(panel).findByRole("button",{name:/1\.9 · Seminar/}));
+      act(()=>{ document.cookie="locale=vi; Path=/"; refreshTestLocale(); });
+      expect(screen.getByText("1.9 · Hội thảo")).toBeVisible();
+      expect(screen.getByText("Hội thảo học thuật")).toBeVisible();
+      await userEvent.click(screen.getByRole("button",{name:"Read values"}));
+      expect(toPayload(values!).trainingSection).toEqual({policyKey,sectionKey:"1.9",reason:MANUAL_SECTION_REASON});
+      expect(list).toHaveBeenCalledTimes(1);
+    } finally {
+      list.mockRestore();
+    }
+  });
+
+  it("keeps a saved historical caption when the current policy reuses its section identifier", async () => {
+    const policyKey="hcmus-1028-2020-handbook-v1";
+    const list=vi.spyOn(trainingSectionService,"list").mockResolvedValue({policyKey,items:[
+      {policyKey,sectionKey:"1.9",category:1,title:"Current section",summary:"Current summary"},
+    ]});
+    try {
+      renderWithProviders(<Harness description={BLOOD} saved={{policyKey:"hcmus-1028-2020-v1",
+        sectionKey:"1.9",title:"Saved section",classification:"confirmed",reason:"Original reason"}} />);
+      const panel=await openList();
+      const current=await within(panel).findByRole("button",{name:/Current section/});
+      expect(current).toHaveAttribute("aria-pressed","false");
+      expect(trigger()).toHaveTextContent("1.9 · Saved section");
+    } finally {
+      list.mockRestore();
+    }
+  });
+
   it("Suggestion by AI puts up to three sections above the line and goes away; picking one keeps the AI reason", async () => {
     signInAs("manager1@example.invalid");
     let values: ActivityFormValues | null = null;

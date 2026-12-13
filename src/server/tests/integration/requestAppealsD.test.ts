@@ -13,11 +13,11 @@ const write = (data: object, options: { method?:string; key?:string; etag?:strin
 		'Idempotency-Key':options.key ?? randomUUID(),...(options.etag ? {'If-Match':options.etag} : {})},
 });
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, options?: Parameters<typeof requestRecognitionHttp>[1]) {
 	const db = await requestsFixture();
 	t.after(db.close);
 	await applyRequestsMigration(db.pool);
-	const http = await requestRecognitionHttp(db.pool,{ lifecycle:true });
+	const http = await requestRecognitionHttp(db.pool,{ lifecycle:true,...options });
 	t.after(http.close);
 	return { ...db,http };
 }
@@ -52,7 +52,17 @@ test('UC-26 distinguishes first publication, unavailability and a published inel
 });
 
 test('UC-33 files missing, correction and revocation claims with owned logical subjects', {skip:!requestsDatabaseUrl}, async t => {
-	const { pool,http } = await fixture(t);
+	const display={en:{label:'Seminar',description:null},vi:{label:'Hội thảo',description:null}};
+	const { pool,http } = await fixture(t,{ filingSubjects:async (_db,actor,term,_ownerRead,includeDisplay) =>
+		actor !== 'f7-s1' || term !== '1' ? [] : [
+			{ subject:{ subjectRef:'fixture:occurrence',label:'External seminar occurrence',kind:'occurrence',
+				...(includeDisplay && { display }) },record:{ state:'missing' } },
+			{ subject:{ subjectRef:'fixture:assessment',label:'Semester assessment',kind:'semester_assessment' },
+				record:{ state:'recorded',ref:'fixture:assessment-result',revision:'1',effectivePoints:'0' } },
+			{ subject:{ subjectRef:'fixture:outcome',label:'Outcome',kind:'outcome' },
+				record:{ state:'revoked',ref:'fixture:revoked-outcome',revision:'2' } },
+			{ subject:{ subjectRef:'fixture:status',label:'Applicable status',kind:'status' },record:{ state:'unavailable' } },
+		] });
 	assert.equal((await http.json(policyOptions('assessment'),200)).data.selectedRecord.effectivePoints,'0');
 	assert.equal((await http.json(policyOptions('outcome'),200)).data.selectedRecord.state,'revoked');
 	assert.equal((await http.json(policyOptions('status'),200)).data.availability,'unavailable');
@@ -60,6 +70,7 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 	const filedIds = new Set<string>();
 	for (const [subject,claim] of [['occurrence','missing'],['assessment','incorrect'],['assessment','revoke']]) {
 		const context=(await http.json(policyOptions(subject),200)).data;
+		if (subject === 'occurrence') assert.deepEqual(context.policySubjects.find(item=>item.subjectRef==='fixture:occurrence').display,display);
 		const draftKey='draft-'+claim;
 		const input={type:'non_activity_score_appeal',semesterId:'1',policySubjectRef:'fixture:'+subject,claim,
 			draftKey,contextToken:context.contextToken,description:'One policy subject',uploadHandles:[await http.stage(draftKey)]};

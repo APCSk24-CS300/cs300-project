@@ -83,5 +83,36 @@ BEGIN
 END
 $handbook_receipt$;
 
+DO $localization$
+BEGIN
+  IF (SELECT count(*) FROM public."TrainingPolicyLocalizedText"
+      WHERE policy_key = 'hcmus-1028-2020-handbook-v1') <> 410
+    OR NOT (SELECT relrowsecurity FROM pg_class
+      WHERE oid = 'public."TrainingPolicyLocalizedText"'::regclass)
+    OR EXISTS (SELECT FROM pg_roles r WHERE rolname IN ('app_runtime','phase_c_requests')
+      AND (NOT has_table_privilege(r.oid,'public."TrainingPolicyLocalizedText"','SELECT')
+        OR has_table_privilege(r.oid,'public."TrainingPolicyLocalizedText"','INSERT,UPDATE,DELETE,TRUNCATE'))) THEN
+    RAISE EXCEPTION 'Handbook localization postconditions failed';
+  END IF;
+END
+$localization$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v5',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v4' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $localization_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v4'
+    WHERE current_plan.version = 'd3.2-v5' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The localization plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$localization_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v4';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v5';

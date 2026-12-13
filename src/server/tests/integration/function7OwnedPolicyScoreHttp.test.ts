@@ -15,6 +15,7 @@ import { TrainingEvidenceReviewService } from '../../src/services/TrainingEviden
 import { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import { policyKey, interpretationRevision, distinctEntitlementRevision, handbookPolicyKey, configuredPolicyRevision } from '../../src/services/TrainingPolicyInterpretation.ts';
 import { reviewedEvidencePublication } from '../../src/services/TrainingAssessmentPublisher.ts';
+import { TrainingPolicyTextRepository } from '../../src/repositories/TrainingPolicyTextRepository.ts';
 import { assertMatchesContract } from '../helpers/openapiContract.ts';
 
 const env = process.env.FUNCTION7_EVIDENCE_TEST_DATABASE_URL;
@@ -110,7 +111,14 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 		}] : [],
 	}));
 	const app=express();
-	app.use('/api/v1',createStudentTrainingPolicyScoreRoute(service,createRequireAdminAccess(new AdminAccessRepository(pool))));
+	let handbookLoads = 0;
+	const text = new TrainingPolicyTextRepository(pool);
+	app.use('/api/v1',createStudentTrainingPolicyScoreRoute(service,createRequireAdminAccess(new AdminAccessRepository(pool)), {
+		load(policy) {
+			if (policy === handbookPolicyKey) handbookLoads++;
+			return text.load(policy);
+		},
+	}));
 	const listener=app.listen(0,'127.0.0.1'); await once(listener,'listening');
 	t.after(()=>new Promise<void>((resolve,reject)=>listener.close(error=>error?reject(error):resolve())));
 	const address=listener.address(); assert(address&&typeof address==='object');
@@ -260,6 +268,7 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
 		END $$`);
 		await pool.query(read('db/migrations/037_handbook_training_policy.sql'));
+		await pool.query(read('db/migrations/038_handbook_policy_localization.sql'));
 		await pool.query(`INSERT INTO "Semester" VALUES (4,'Q12728','2027-09-01','2027-12-31')`);
 		await pool.query(`INSERT INTO "SemesterTrainingPolicy" VALUES
 				(4,$1,$2,'owner','fixture','fixture','2027-04-01','2027-05-01')`,[handbookPolicyKey,configuredPolicyRevision]);
@@ -281,8 +290,18 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 		assert.deepEqual(score.categories.map(category=>category.maximum),[30,20,25,25,30,null]);
 		assert.equal(score.categories[5].polarity,'deduction');
 		assert.equal(score.categories[5].effectivePoints,'-10');
+		assert.equal(score.categories[5].display.en.label,'Deductions');
+		assert.notEqual(score.categories[5].display.en.label,score.categories[5].display.vi.label);
+		const section = score.categories[5].sections.find(section => section.sectionKey === '6.4');
+		assert.ok(section.display.vi.label);
+		assert.ok(section.rules.find(rule => rule.ruleKey === '6.4.failed-assessment').display.en.description);
+		assert.equal(handbookLoads,1);
 		const contributions = await get(detail+'?semesterId=4&category=6',200,'other');
 		assert.deepEqual(contributions.items.map(item=>item.effectivePoints),['-10']);
+		assert.deepEqual(contributions.items[0].display,section.rules.find(rule => rule.ruleKey === '6.4.failed-assessment').display);
+		assert.equal(handbookLoads,2);
+		assert.ok((await get(summary+'?semesterId=1',200,'other')).categories.every(category=>!category.display));
+		assert.equal(handbookLoads,2);
 
 		const additional = await reviews.create('owner',{ kind:'faculty',facultyId:'A',semesterId:'4' },[
 			{ studentNumber:'other',groupKey:'gpa',reason:'Verified the transcript provided for this semester',

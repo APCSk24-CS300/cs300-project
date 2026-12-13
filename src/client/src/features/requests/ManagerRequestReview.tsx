@@ -1,5 +1,6 @@
 "use client";
 
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { useLocale } from "next-intl";
 import { parseLocale } from "@/i18n/config";
 
@@ -15,7 +16,7 @@ import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice } from "./RequestLayout";
 import { requestsApi, type RequestReceipt, type RequestSchemas, type ReviewAction } from "./requests-api";
 import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
-import { workflowCopy } from "./workflow-copy";
+import { appealSubjectLabel, workflowCopy } from "./workflow-copy";
 import { useRequestCommand } from "./useRequestCommand";
 import { TextInput } from "@/components/ui/TextInput";
 
@@ -179,7 +180,7 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
 
   return <div className="space-y-4">
     <article className="space-y-2 rounded-card border border-divider bg-surface p-4">
-      <h2 className="text-xl font-semibold">{detail.request.subjectLabel}</h2>
+      <h2 className="text-xl font-semibold">{appealSubjectLabel(locale,nonActivity ? subject.policySubject : undefined,detail.request.subjectLabel)}</h2>
       <p className="text-sm">{detail.request.student.label} · {detail.request.requestId}</p>
       <p className="whitespace-pre-wrap">{detail.description}</p>
     </article>
@@ -229,7 +230,7 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
         </FormField>}
         {scored && (recognition || nonActivity && !statusSubject && subject.claim!=="revoke") && <>
           <FormField label={d.policyRule} required hideRequirementBadge><Select value={ruleKey} onChange={event=>setRuleKey(event.target.value)}
-            options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>({value:choice.rule.ruleKey,label:choice.label}))]} /></FormField>
+            options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>({value:choice.rule.ruleKey,label:policyDisplay(locale,choice.display,"label",choice.label)}))]} /></FormField>
           <FormField label={d.reviewedPoints} hideRequirementBadge>
             <TextInput type="number" step={1} value={points} onChange={event=>setPoints(event.target.value)} />
           </FormField>

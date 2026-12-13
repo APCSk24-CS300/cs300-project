@@ -180,3 +180,31 @@ test('search_policy is offered to students and managers only when a policy searc
 	assert.equal((await r.run(student, { name: 'search_policy', args: { query: 'x', limit: 7 } })).allowed, false);
 	assert.equal((await new ToolRegistry(new FakeToolDataStore()).run(student, { name: 'search_policy', args: { query: 'x' } })).allowed, false);
 });
+
+
+test('score and policy providers combine without widening role or identity access', async () => {
+ const data = new FakeToolDataStore();
+ const calls: unknown[] = [];
+ const scores = { ...data, searchActivities: data.searchActivities.bind(data),
+  myRegistrations: data.myRegistrations.bind(data), myBookedSessions: data.myBookedSessions.bind(data),
+  myInterestCategoryIds: data.myInterestCategoryIds.bind(data),
+  myTrainingScore: async (userId: string, semesterId?: string) => {
+   calls.push([userId, semesterId]);
+   return { semester_id: semesterId ?? '20261', status: 'available', total: 0 };
+  } };
+ const registry = new ToolRegistry(scores, Date.now, { searchPolicy: async () => [] });
+ assert.ok(names(registry, student).includes('get_my_training_score'));
+ assert.ok(names(registry, student).includes('search_policy'));
+ assert.ok(names(registry, manager).includes('search_policy'));
+ assert.ok(!names(registry, manager).includes('get_my_training_score'));
+ assert.deepEqual(names(registry, admin), []);
+ assert.equal((await registry.run(student, { name: 'get_my_training_score', args: { semester_id: '20261' } })).allowed, true);
+ assert.deepEqual(calls, [['S1', '20261']]);
+ for (const [who, args] of [[manager, {}], [admin, {}], [student, { userId: 'S2' }],
+  [student, { semester_id: '0' }], [student, { semester_id: '2147483648' }]] as const) {
+  assert.equal((await registry.run(who, { name: 'get_my_training_score', args })).allowed, false);
+ }
+ assert.equal(calls.length, 1);
+ assert.equal((await new ToolRegistry(data).run(student, { name: 'get_my_training_score' })).allowed, false);
+ assert.equal((await new ToolRegistry(scores).run(student, { name: 'search_policy' })).allowed, false);
+});

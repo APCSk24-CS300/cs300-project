@@ -149,7 +149,7 @@ describe("overview projections", () => {
     });
   });
 
-  it("projects administrator report totals and sets null average only when totalStudents is zero", () => {
+  it("projects administrator report totals and preserves the reported average and returns null without scored students", () => {
     const activities: ActivityReport = {
       totals: { activities: 2, published: 1, completed: 1, cancelled: 0, registrationsConfirmed: 4, verifiedParticipations: 3 },
       byStatus: [],
@@ -157,12 +157,20 @@ describe("overview projections", () => {
       byOrganization: [],
     };
     const registrations: RegistrationReport = { totals: { confirmed: 4, waitlisted: 2, cancelled: 1 }, weekly: [] };
-    const zeroScores: TrainingScoreReport = { semesterId: null, totalStudents: 0, averageScore: 0, distribution: [] };
-    const populatedScores: TrainingScoreReport = { semesterId: "20261", totalStudents: 12, averageScore: 78.5, distribution: [] };
+    const zeroScores: TrainingScoreReport = {
+      semesterId: null, totalStudents: 0, averageScore: null, distribution: [],
+      coverage: { scored: 0, confirmedZero: 0, incomplete: 3, unavailable: 2, noRecords: 0, notAssessed: 0 },
+    };
+    const populatedScores: TrainingScoreReport = {
+      semesterId: "20261", totalStudents: 12, averageScore: 78.5,
+      distribution: [{ range: "65-79", studentCount: 12 }],
+      coverage: { ...zeroScores.coverage, scored: 12 },
+    };
 
     expect(projectAdminActivities(activities)).toEqual({ activities: 2, verified: 3 });
     expect(projectAdminRegistrations(registrations)).toEqual({ confirmed: 4, waitlisted: 2, cancelled: 1 });
     expect(projectAdminTrainingScores(zeroScores)).toEqual({ averageScore: null, totalStudents: 0 });
+    expect(projectAdminTrainingScores({ ...zeroScores, averageScore: 0 })).toEqual({ averageScore: null, totalStudents: 0 });
     expect(projectAdminTrainingScores(populatedScores)).toEqual({ averageScore: 78.5, totalStudents: 12 });
     expect(projectAdminOverview(activities, registrations, zeroScores)).toMatchObject({
       activities: 2,

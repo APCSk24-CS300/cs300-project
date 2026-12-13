@@ -5,25 +5,39 @@ import { ManagerActivityRepository } from '../../src/repositories/ManagerActivit
 // A recording stand-in for the pool: it keeps every statement in order and answers just enough for update() to run (D-019).
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: RegExp) {
+function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: RegExp, auditChanges = false) {
 	const log: string[] = [];
 	const activityRow = {
 		activity_id: 'ACT-1', organization_id: '1', organization_name: 'Org', title: 'T', description: 'd', status: 'published', category_id: '1', topic: 'neither',
 		semester_id: '20261', second_semester_id: null, scoring_semester_id: '20261', registration_opens_at: new Date(0), registration_closes_at: new Date(1000), cancellation_deadline: null,
 		waitlist_enabled: waitlistEnabled, capacity: 10, min_attended_sessions: null, version: 1, created_at: new Date(0), updated_at: new Date(0), confirmed_count: String(confirmed), can_manage: true
 	};
-	const query = async (text: string) => {
+	let loaded = 0;
+ const audits: unknown[][] = [];
+ const query = async (text: string, params: unknown[] = []) => {
 		const sql = squash(text);
 		log.push(sql);
 		if (failOn && failOn.test(sql)) throw new Error('boom');
-		if (/FROM "Activity" a JOIN "Organization"/.test(sql)) return { rows: [activityRow], rowCount: 1 };
+		if (/FROM "Activity" a JOIN "Organization"/.test(sql)) {
+   loaded++;
+   return { rows: [{ ...activityRow, ...(auditChanges ? {
+    training_policy_key: 'policy', training_section_key: '4.1',
+    section_classification: loaded === 1 ? 'proposed' : 'confirmed',
+    section_classification_reason: 'Reviewed section'
+   } : {}) }], rowCount: 1 };
+  }
+  if (auditChanges && /FROM "ActivitySchedule" WHERE/.test(sql)) return { rows: [{
+   schedule_id: '1', starts_at: new Date(0), ends_at: new Date(1000), location: 'Room',
+   access_mode: 'onsite', access_link: null, capacity: null, is_mandatory: loaded > 1
+  }], rowCount: 1 };
+  if (/INSERT INTO "AuditLog"/.test(sql)) audits.push(params);
 		if (/COUNT\(\*\) AS n FROM "Registration"/.test(sql)) return { rows: [{ n: String(confirmed) }], rowCount: 1 };
 		if (/FROM "Registration" WHERE activity_id = \$1 AND status = 'confirmed' ORDER BY/.test(sql)) return { rows: [{ registration_id: '3', user_id: 'S3' }, { registration_id: '2', user_id: 'S2' }], rowCount: 2 };
 		if (/MIN\(queue_sequence\)/.test(sql)) return { rows: [{ m: '5' }], rowCount: 1 };
 		return { rows: [], rowCount: 0 };
 	};
 	const client = { query, release: () => { log.push('RELEASE'); } };
-	return { log, pool: { connect: async () => client, query } as never };
+	return { log, audits, pool: { connect: async () => client, query } as never };
 }
 
 const input = { activityId: 'ACT-1', expectedVersion: 1, actorUserId: 'M1', next: { capacity: 1 }, deadline: null, confirmCapacityReduction: true };
@@ -69,4 +83,20 @@ test('a failure inside the transaction rolls back and still releases the connect
 	const { log, pool } = recordingPool(3, true, /^UPDATE "Activity" SET/);
 	await assert.rejects(new ManagerActivityRepository(pool).update(input), /boom/);
 	assert.ok(log.includes('ROLLBACK') && log.includes('RELEASE') && !log.includes('COMMIT'));
+});
+
+
+test('audit detects mandatory-session and section-classification changes together', async () => {
+ const { pool, audits } = recordingPool(0, true, undefined, true);
+ const result = await new ManagerActivityRepository(pool).update({ ...input, next: {} });
+ assert.equal(result.kind, 'ok');
+ if (result.kind !== 'ok') return;
+ assert.ok(result.changed.includes('sessions'));
+ assert.ok(result.changed.includes('trainingSection'));
+ const audit = audits.find(params => params[3] === 'activity.update')!;
+ const before = JSON.parse(audit[5] as string), after = JSON.parse(audit[6] as string);
+ assert.equal(before.sessions[0].mandatory, false);
+ assert.equal(after.sessions[0].mandatory, true);
+ assert.equal(before.trainingSection.classification, 'proposed');
+ assert.equal(after.trainingSection.classification, 'confirmed');
 });

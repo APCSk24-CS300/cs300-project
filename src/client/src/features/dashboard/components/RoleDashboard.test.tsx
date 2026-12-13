@@ -11,6 +11,7 @@ import { NAVIGATION, flattenNav } from "@/libs/navigation";
 import { ROLE_CODES, ROLE_LABEL, type RoleCode } from "@/libs/roles";
 import { LOCALE_COOKIE } from "@/i18n/config";
 import { registrationService } from "@/features/registrations/services/registration.service";
+import { trainingScoresApi, type PolicySummary } from "@/features/student-training-scores/training-scores-api";
 import { expectNoA11yViolations, render, screen, within } from "../../../../tests/test-utils";
 
 afterEach(() => vi.restoreAllMocks());
@@ -40,7 +41,10 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     expect(screen.queryByText("Registered activities this semester")).not.toBeInTheDocument();
   });
   it.each(ROLE_CODES)("shows greeting, account details, shortcuts and a role overview for %s", async (role) => {
-    if (role === "student") vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+    if (role === "student") {
+      vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+      vi.spyOn(trainingScoresApi,"currentPolicySummary").mockResolvedValue(score("available",0));
+    }
     const { container } = render(<RoleDashboard user={user(role)} />);
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText(`Welcome, Test ${role}`)).toBeInTheDocument();
@@ -76,13 +80,13 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
       student: [
         ["Open calendar", "/student/calendar", "upcoming"],
         ["View registrations", "/student/registrations", "registrations"],
-        ["View activities", "/student/activities", "score"],
         ["View notifications", "/notifications", "requests"],
       ],
       manager: [
         ["Manage activities", "/manager/activities", "activities"],
         ["View registrations", "/manager/registrations", "registrations"],
         ["Manage activities", "/manager/activities", "upcoming"],
+        ["View reports", "/manager/reports", "verifications"],
       ],
       administrator: [
         ["View reports", "/admin/reports", "activity"],
@@ -96,18 +100,24 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
       const card = within(overview).getByRole("heading", { name: section.title }).parentElement!.parentElement!.parentElement!;
       expect(within(card).getByRole("link", { name: label })).toHaveAttribute("href", href);
     }
-    if (role === "manager") {
-      // On current dev, dashboardHref("manager", "reports") returns undefined after reports moved into activities.children (docs/tests/fg13-homepage-overview.md).
-      const verificationsCard = within(overview).getByRole("heading", { name: "Pending verifications" }).parentElement!.parentElement!.parentElement!;
-      expect(within(verificationsCard).getByText("Not yet available")).toBeInTheDocument();
-      expect(within(verificationsCard).queryByRole("link")).not.toBeInTheDocument();
-    }
     if (role === "student") {
       await within(overview).findByText("Registered activities this semester");
-      expect(within(overview).getByText("Expected accumulated training score")).toBeInTheDocument();
-      expect(within(overview).getByText(/Mock estimate/)).toBeInTheDocument();
+      expect(await within(overview).findByText("0 / 100")).toBeInTheDocument();
+      expect(within(overview).getByText("Confirmed zero")).toBeInTheDocument();
+      expect(within(overview).getByRole("link",{ name:"View training scores" })).toHaveAttribute("href","/student/training-scores");
     }
     await expectNoA11yViolations(container);
+  });
+
+  it.each([
+    ["incomplete","The assessment is incomplete."],
+    ["unavailable","Some approved score sources are unavailable."],
+  ] as const)("shows %s evidence without a numeric total",async (status,label) => {
+    vi.spyOn(registrationService,"listMyRegistrations").mockResolvedValue([]);
+    vi.spyOn(trainingScoresApi,"currentPolicySummary").mockResolvedValue(score(status,null));
+    render(<RoleDashboard user={user("student")} />);
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.queryByText("0 / 100")).not.toBeInTheDocument();
   });
 
   it("renders translated Vietnamese shell, account details, and shortcut labels when locale is vi", () => {
@@ -140,3 +150,8 @@ describe("RoleDashboard (UC-32, FR-025)", () => {
     expect(screen.getByRole("link", { name: "View details" })).toHaveAttribute("href", "/student/registrations");
   });
 });
+
+function score(status: PolicySummary["status"],total: number | null): PolicySummary {
+  return { semesterId:"20261",policyKey:null,interpretationRevision:null,status,total,
+    semesterCapExcess:null,classificationStatus:"incomplete",classification:null,categories:[],reasonCodes:[] };
+}

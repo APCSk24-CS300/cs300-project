@@ -92,22 +92,24 @@ test('no matching records is a zero-data answer, not an error (UC-31 A3)', async
 	assert.equal(res.status, 200);
 	assert.deepEqual(res.body.data, { totals: { confirmed: 0, waitlisted: 0, cancelled: 0 }, weekly: [] });
 	const scores = await get('/admin/reports/training-scores?from=2030-01-01', 'admin');
-	assert.equal(scores.body.data.averageScore, 0);
-	assert.deepEqual(scores.body.data.distribution.map((b: any) => b.studentCount), [3, 0, 0, 0, 0]);
+	assert.equal(scores.body.data.averageScore, null);
+	assert.equal(scores.body.data.coverage.noRecords,3);
+	assert.deepEqual(scores.body.data.distribution.map((b: any) => b.studentCount), [0, 0, 0, 0, 0]);
 });
 
-test('training scores: five fixed bands, students without awards in the first band, awarded points only', async () => {
+test('training scores: five bands for scored students and separate coverage', async () => {
 	const res = await get('/admin/reports/training-scores?semesterId=20261', 'admin');
 	assert.equal(res.status, 200);
 	assert.equal(res.body.data.semesterId, '20261');
 	assert.equal(res.body.data.totalStudents, 3);
-	assert.equal(res.body.data.averageScore, 51.67);
+	assert.equal(res.body.data.averageScore, 77.5);
+	assert.equal(res.body.data.coverage.noRecords,1);
 	assert.deepEqual(res.body.data.distribution, [
-		{ range: '0-49', studentCount: 1 }, { range: '50-64', studentCount: 0 }, { range: '65-79', studentCount: 1 },
+		{ range: '0-49', studentCount: 0 }, { range: '50-64', studentCount: 0 }, { range: '65-79', studentCount: 1 },
 		{ range: '80-89', studentCount: 1 }, { range: '90-100', studentCount: 0 }
 	]);
 	const org = await get('/admin/reports/training-scores?organizationId=1', 'admin');
-	assert.deepEqual(org.body.data.distribution.map((b: any) => b.studentCount), [2, 1, 0, 0, 0], 'only awards of activities of that organization count');
+	assert.deepEqual(org.body.data.distribution.map((b: any) => b.studentCount), [0, 1, 0, 0, 0], 'only awards of activities of that organization count');
 });
 
 test('activities and overview', async () => {

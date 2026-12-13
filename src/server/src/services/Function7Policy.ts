@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { legacyVersionEffectiveAtSemesterStart } from '../repositories/LegacyScoringConfiguration.ts';
 
 type Activity = { activityId: string; scoringSemesterId: string | null };
 type PolicyVersion = { criterionId: string; semesterId: string; policyVersionId: string };
@@ -40,8 +41,7 @@ export async function readActivityPolicy(db: PoolClient, activity: Activity, sou
 		v.activation_at::text AS "activationAt", v.activated_at::text AS "activatedAt", v.version
 		FROM "ScoringPolicyVersion" v JOIN "Semester" s USING (semester_id)
 		WHERE v.semester_id = $1 AND v.policy_version_id::text = ANY($2::text[])
-			AND isfinite(v.activated_at) AND isfinite(v.activation_at)
-			AND greatest(v.activation_at, v.activated_at) <= s.starts_at::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'
+			AND ${legacyVersionEffectiveAtSemesterStart}
 		ORDER BY v.policy_version_id ${lock ? 'FOR SHARE OF s, v' : ''}`, [semesterId, applicable.map(row => row.policyVersionId)]);
 	const resolution = resolveActivityPolicy(activity, applicable, versions.rows);
 	return { resolution, evidence: {

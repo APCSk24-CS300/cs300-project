@@ -38,6 +38,20 @@ const initial: ProposalEvidence = {
 	awards: { authority: 'unavailable', participations: [], scores: [], changes: [], adjustments: [], appeals: [], recognitions: [] },
 };
 
+test('participation requires the minimum and every mandatory session, with optional attendance counted', () => {
+	const student = initial.registrations[0];
+	const [first, second] = initial.sessions;
+	const mandatory = { ...first, mandatory:true };
+	const optional = { ...second, mandatory:false };
+	const eligible = (sessions: ProposalEvidence['sessions']) =>
+		evaluateSavedParticipation({ ...initial, sessions, registrations:[student] }).evaluated[0]?.eligible;
+	assert.equal(eligible([mandatory,optional]),true);
+	assert.equal(eligible([mandatory,{ ...optional,members:[] }]),false);
+	const thresholdMet = { ...initial, activity:{ ...initial.activity, minimum:1 } };
+	assert.equal(evaluateSavedParticipation({ ...thresholdMet, sessions:[{ ...mandatory,members:[] },optional] }).evaluated[0]?.eligible,false);
+	assert.equal(evaluateSavedParticipation({ ...thresholdMet, sessions:[{ ...mandatory,mandatory:false,members:[] },optional] }).evaluated[0]?.eligible,true);
+});
+
 test('qualifying threshold counts distinct sessions and invalid evidence yields no classification', () => {
 	const result = evaluateSavedParticipation(initial);
 	assert.equal(result.hasProposal, true);

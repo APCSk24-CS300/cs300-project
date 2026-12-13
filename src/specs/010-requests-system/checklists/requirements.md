@@ -66,9 +66,10 @@ These prompts are retained as review history. The accepted decisions and current
 **Context.** S5.2 says “An omitted proposed criterion requires authoritative resolution before scoring.”\
 **What we need to know.** Who resolves an omitted or inapplicable external scoring criterion and on what authority?
 
+**Resolved by R26.** The authorized reviewing Manager selects the applicable rule using submitted evidence and the published semester policy. Activity category is independent of scoring. Option B describes the authority.
+
 | Option | Answer | Implication |
 | --- | --- | --- |
-| A | An approved category-to-criterion policy determines it where the mapping is unambiguous. | The Manager verifies the historical mapping. Missing or ambiguous mappings leave the affected approval pending. |
 | B | The authorized faculty reviewer selects from historically applicable criteria using documented evidence rules. | The decision records who selected the criterion and the evidence and policy supporting it. |
 | C | A designated policy owner determines the applicable criterion case by case. | Students can submit without a proposal. Scoring awaits the owner's determination. |
 | Custom | Identify the authority and resolution rule, including invalid proposals. | The rule can then be tested independently of the external event and semester decisions. |

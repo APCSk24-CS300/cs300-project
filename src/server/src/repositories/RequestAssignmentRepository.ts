@@ -18,12 +18,11 @@ export async function leastLoadedRequestManager(db: PoolClient, managers: readon
 }
 
 export async function addRequestAssignment(db: PoolClient, requestId: string, managerId: string, scope: RequestScope,
-	origin: { cause: string } | { administratorId: string }) {
+	cause: string) {
 	await db.query(`INSERT INTO "ManagedRequestAssignment"
-		(request_id,manager_id,activity_id,faculty_id,origin,actor_id,system_cause) VALUES($1,$2,$3,$4,$5,$6,$7)`,
+		(request_id,manager_id,activity_id,faculty_id,origin,actor_id,system_cause) VALUES($1,$2,$3,$4,'automatic',NULL,$5)`,
 	[requestId, managerId, scope.kind === 'activity' ? scope.id : null, scope.kind === 'faculty' ? scope.id : null,
-		'cause' in origin ? 'automatic' : 'manual', 'administratorId' in origin ? origin.administratorId : null,
-		'cause' in origin ? origin.cause : null]);
+		cause]);
 }
 
 export async function closeRequestAssignment(db: PoolClient, id: string, reason: string) {

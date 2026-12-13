@@ -21,7 +21,7 @@ type PolicySubjectRead = { subject: SubjectOption; record: EffectiveRecord };
 export type AppealAuthority = {
 	activityResult(db: PoolClient, actor: string, activity: Registration): Promise<ActivityRead | null>;
 	semesters(db: PoolClient, actor: string): Promise<RequestSchemas['Ref'][] | null>;
-	subjects(db: PoolClient, actor: string, semester: string): Promise<PolicySubjectRead[] | null>;
+	subjects(db: PoolClient, student: string, semester: string, ownerRead?: boolean): Promise<PolicySubjectRead[] | null>;
 };
 type Context = { kind: AppealType; semester: string; selected: string; fence: string };
 type Selection = { subject: Subject; options: RequestSchemas['FilingOptions']; window: Awaited<ReturnType<FacultyAppealWindowService['student']>>;
@@ -175,7 +175,7 @@ export class AppealFilingService {
 			if (!matches) options.blockerCodes = [`RECORD_${found.record.state.toUpperCase()}`];
 			subject = { kind, policySubject:id, claim:'missing' };
 		}
-		const window = await this.windows.student(db, actor, term, lock);
+		const window = await this.windows.student(db, actor, term, kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current', lock);
 		options.window = window.window;
 		if (matches) {
 			options.availability = window.state;
@@ -224,8 +224,8 @@ export class AppealFilingService {
 		return supplied;
 	}
 
-	async subjectOption(db: PoolClient, actor: string, term: string, ref: string) {
-		const entries = await this.authority.subjects(db, actor, term);
+	async subjectOption(db: PoolClient, student: string, term: string, ref: string, ownerRead: boolean) {
+		const entries = await this.authority.subjects(db, student, term, ownerRead);
 		return entries?.find(entry => entry.subject.subjectRef === ref)?.subject;
 	}
 }

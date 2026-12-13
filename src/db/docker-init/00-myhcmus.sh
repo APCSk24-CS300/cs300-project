@@ -14,7 +14,7 @@ $PSQL --dbname myHCMUS -f /myhcmus-db/ai_schema.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/seed.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/hub_schema.sql
 $PSQL --dbname myHCMUS -f /myhcmus-db/registration_schema.sql
-MIGRATE_DB=myHCMUS MIGRATE_UNTIL=007 sh /myhcmus-db/migrate.sh
+MIGRATE_DB=myHCMUS MIGRATE_STAGE=base sh /myhcmus-db/migrate.sh
 $PSQL --dbname myHCMUS -f /myhcmus-db/activity_discovery_schema.sql
 MIGRATE_DB=myHCMUS sh /myhcmus-db/migrate.sh
 

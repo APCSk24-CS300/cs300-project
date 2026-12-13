@@ -9,7 +9,10 @@ import { interpretationRevision, policyKey } from '../../src/services/TrainingPo
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
 import { lockTrainingPolicyOccurrences, trainingEvidenceLockKey } from '../../src/services/TrainingEvidenceOccurrence.ts';
+import { reviewedOccurrenceRef } from '../../src/services/TrainingPolicyOccurrence.ts';
 import { withTransaction } from '../../src/repositories/AdminAudit.ts';
+import { reviewedEvidencePublication, TrainingAssessmentPublisher } from '../../src/services/TrainingAssessmentPublisher.ts';
+import { parseEvidenceUpload, TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
 import { readEffectiveTrainingEvidence, readTrainingEvidenceIdentity,
 	type EvidenceReviewRow, type EvidenceScope } from '../../src/repositories/TrainingEvidenceRepository.ts';
 
@@ -118,16 +121,44 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 	const faculty = controlledTrainingEvidenceFaculty(() => ({
 		assigned, currentSemesterId: '1', historicalFaculty, revision,
 	}));
-	const service = new TrainingEvidenceLifecycle(pool, { faculty, insertRuleEvidence });
+	let certifiedPublication = true;
+	const service = new TrainingEvidenceLifecycle(pool, { faculty, ...reviewedEvidencePublication(async () =>
+		certifiedPublication ? 'isolated-approved-source' : null) });
 	const read = (semesterId = '1') => readEffectiveTrainingEvidence(pool, studentId, semesterId);
 	const review = (rows: EvidenceReviewRow[], selection: EvidenceScope = scope, actor = owner) =>
 		service.createReview(actor, selection, rows);
-	const command = (draft: Awaited<ReturnType<typeof review>>, key = draft.reviewId) => ({
+	const command = (draft: Awaited<ReturnType<typeof review>>, key: string = draft.reviewId) => ({
 		reviewId: draft.reviewId, revision: draft.revision, confirmationKey: key, rowIds: draft.rows.map(item => item.row.rowId),
 		acknowledgeChanges: true,
 	});
 	const confirm = (draft: Awaited<ReturnType<typeof review>>) => service.confirm(owner, command(draft));
 	const count = async (table: string) => Number((await pool.query('SELECT count(*) FROM "' + table + '"')).rows[0].count);
+
+	await t.test('academic context and reviewed status require certified historical authority and audit changes', async () => {
+		const facts = { discipline:'none', disability:false, suspended:false, expelled:false } as const;
+		const publisher = new TrainingAssessmentPublisher(pool,faculty);
+		const input = { actor:owner, studentId, semesterId:'2', facultyId:'B', facts,
+			reason:'Reviewed status',expectedVerifiedAt:null };
+		await assert.rejects(publisher.publish({ ...input,reason:'' }),{status:422});
+		assert.equal(await count('TrainingAssessmentContext'),0);
+		await assert.rejects(publisher.publish({ ...input,facultyId:'A' }),{status:403});
+		await assert.rejects(publisher.publish({ ...input,actor:'no-such-manager' }),{status:401});
+		const results = await Promise.allSettled([publisher.publish(input),publisher.publish(input)]);
+		const result = results.find(item => item.status === 'fulfilled');
+		assert.ok(result);
+		assert.equal(results.find(item => item.status === 'rejected')?.reason.status,412);
+		assert.equal(result.value.discipline,'none');
+		assert.match(result.value.sourceRef,/^manual-context:/);
+		const corrected = await publisher.publish({ ...input,facts:{ ...facts,discipline:'warning' },expectedVerifiedAt:result.value.verifiedAt });
+		assert.equal(corrected.discipline,'warning');
+		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog" WHERE entity_type='TrainingAssessmentContext'`)).rows[0].n,2);
+		const draft = await review([gpa(0)],historical);
+		certifiedPublication = false;
+		try {
+			await assert.rejects(confirm(draft),{status:503});
+			assert.equal((await read('2')).length,0);
+		} finally { certifiedPublication = true; }
+	});
 
 	await t.test('local numbered/pending parity, preserved bindings, and RLS without runtime grants', async () => {
 		assert.equal(migration, pending);
@@ -149,6 +180,8 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		assert.equal(draft.rows.length,2);
 		await confirm(draft);
 		assert.deepEqual((await read()).map(row => row.points),[5,5]);
+		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog"
+			WHERE after_values->>'publicationRef'='isolated-approved-source'`)).rows[0].n,2);
 		const conflicting = { ...donation('other','D1',[2]), operation:'revoke', expectedRevision:1, reason:'disputed' } as const;
 		await assert.rejects(review([donation('D1'),conflicting]), /conflicting rows/);
 		assert.equal(await count('TrainingEvidenceEvent'),2);
@@ -206,16 +239,19 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 			await publicWrite;
 		}
 		const zero = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.ok(zero);
 		assert.deepEqual([zero.status,zero.points,zero.revision],['confirmed',0,1]);
 		await withTransaction(pool,async db => {
 			const correction = await review([gpa(5,1)],selection);
 			await service.confirmInTransaction(db,owner,command(correction));
 			const current = await readTrainingEvidenceIdentity(db,selection,row,true);
+			assert.ok(current);
 			assert.deepEqual([current.recordId,current.status,current.points,current.revision],[zero.recordId,'confirmed',5,2]);
 		});
 		const revokeDraft = await review([revoke(row,2)],selection);
 		await withTransaction(pool,db => service.confirmInTransaction(db,owner,command(revokeDraft)));
 		const revoked = await readTrainingEvidenceIdentity(pool,selection,row);
+		assert.ok(revoked);
 		assert.deepEqual([revoked.recordId,revoked.status,revoked.points,revoked.revision],[zero.recordId,'revoked',null,3]);
 	});
 
@@ -236,7 +272,7 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		await confirm(await review([revoke(violation)]));
 		assert.deepEqual((await read()).map(row => row.points).sort(),[10,5]);
 		const revoked = await readTrainingEvidenceIdentity(pool,scope,donation('D1'));
-		assert.equal(revoked.status,'revoked');
+		assert.equal(revoked?.status,'revoked');
 		await pool.query(`INSERT INTO "TrainingPolicyEvidence"
 			(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref,status)
 			VALUES ('student',1,$1,'4.1.blood','pending-source','fixture','pending'),
@@ -328,5 +364,80 @@ test('F2a evidence lifecycle on disposable PostgreSQL', { skip: !configured }, a
 		const draft = await noWriter.createReview(owner,scope,[donation('no-writer')]);
 		await assert.rejects(noWriter.confirm(owner,command(draft)), /write boundary is unavailable/);
 		assert.equal((await read()).some(row => row.occurrenceRef === 'no-writer'),false);
+	});
+
+	await t.test('UC-22 confirms manual and batch measurements and outcomes without an external source', async () => {
+		const manual = new TrainingEvidenceReviewService(pool,{ faculty, ...reviewedEvidencePublication() });
+		const previous = await readTrainingEvidenceIdentity(pool,historical,gpa(0));
+		assert.ok(previous);
+		const preview = await manual.create(owner,historical,[
+			{ studentNumber:studentId,groupKey:'gpa',action:'correct',reason:'Reviewed GPA',recordId:previous.recordId,
+				expectedRevision:previous.revision,value:{ kind:'measurement',measurement:6.5 } },
+			{ studentNumber:studentId,value:{ kind:'status',status:'completed' } },
+			{ studentNumber:studentId,groupKey:'gpa-improvement',value:{ kind:'measurement',measurement:10.1 } },
+		]);
+		assert.deepEqual(preview.items.map(row => [row.disposition,row.proposedPoints]),[
+			['ready','7'],['ready',null],['invalid',null],
+		]);
+		assert.equal(preview.items[0].occurrenceCode,preview.items[0].before?.occurrenceCode);
+		assert.match(preview.items[1].occurrenceCode!,/^NONACT-2-ORIENTATION-/);
+		const manualReceipt = await manual.confirm(owner,preview.previewId,preview.revision,'manual-test',['1','2'],true);
+		assert.equal(manualReceipt.items[1].record.occurrenceRef,null);
+		assert.equal(manualReceipt.items[1].record.occurrenceCode,preview.items[1].occurrenceCode);
+		assert.equal((await pool.query('SELECT measurement::text FROM "TrainingPolicyEvidence" WHERE semester_id=2 AND rule_key=$1',
+			['1.2.gpa-good'])).rows[0]?.measurement,'6.5');
+		const rows = await parseEvidenceUpload('manual.csv',Buffer.from(
+			'studentNumber,groupKey,measurement\nstudent,gpa-improvement,0.4\n'));
+		const batch = await manual.create(owner,historical,rows);
+		assert.equal(batch.items[0]?.proposedPoints,'6');
+		await manual.confirm(owner,batch.previewId,batch.revision,'batch-test',['1'],false);
+		assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "AuditLog"
+			WHERE after_values->>'publicationRef' LIKE 'manual-review:%'`)).rows[0].n,3);
+	});
+
+	await t.test('UC-22 resolves verified source references across manual, CSV and XLSX reviews', async () => {
+		const review = new TrainingEvidenceReviewService(pool,{ faculty, ...reviewedEvidencePublication() });
+		const sourceReference = 'Local Blood Bank / Donation-001';
+		const row = { studentNumber:studentId,groupKey:'4.1.blood',sourceReference,reason:'Matched issuer receipt',
+			value:{ kind:'rule',ruleKey:'4.1.blood' } };
+		const confirm = (draft:Awaited<ReturnType<typeof review.create>>, rows=['1']) =>
+			review.confirm(owner,draft.previewId,draft.revision,draft.previewId,rows,true);
+		const missingSource = await review.create(owner,scope,[{ ...row,sourceReference:undefined }]);
+		assert.equal(missingSource.items[0].issues[0].code,'VERIFIED_SOURCE_REQUIRED');
+		const manual = await review.create(owner,scope,[row]);
+		const code = manual.items[0].occurrenceCode;
+		assert.match(code!,/^NONACT-1-4-1-BLOOD-[0-9A-F]{12}$/);
+		assert.equal((await review.get(owner,manual.previewId)).items[0].occurrenceCode,code);
+		const original = await confirm(manual);
+		assert.deepEqual(await confirm(manual),original);
+		const record = original.items[0].record;
+		assert.equal(record.occurrenceRef,reviewedOccurrenceRef(sourceReference));
+		assert.equal(record.occurrenceCode,code);
+		const legacyAlias = await review.create(owner,scope,[{ ...row,sourceReference:undefined,occurrenceRef:sourceReference }]);
+		assert.equal(legacyAlias.items[0].issues[0].code,'EXISTING_EVIDENCE');
+		const csv = await parseEvidenceUpload('evidence.csv',Buffer.from(
+			'studentNumber,groupKey,source_reference,kind,ruleKey,reason\nstudent,4.1.blood,Local Blood Bank  /  donation-001,rule,4.1.blood,Matched issuer receipt\n'));
+		const repeated = await review.create(owner,scope,csv);
+		assert.equal(repeated.items[0].disposition,'unchanged');
+		assert.equal((await confirm(repeated)).items[0].record.recordId,record.recordId);
+		const workbook = readFileSync(new URL('../fixtures/uc22-source-references.xlsx',import.meta.url));
+		const batch = await review.create(owner,scope,await parseEvidenceUpload('evidence.xlsx',workbook));
+		assert.deepEqual(batch.items.map(item=>item.disposition),['unchanged','ready']);
+		const batchReceipt = await confirm(batch,['1','2']);
+		assert.equal(batchReceipt.items.find(item=>item.rowId==='1')?.record.recordId,record.recordId);
+		assert.notEqual(batchReceipt.items.find(item=>item.rowId==='2')?.record.occurrenceCode,code);
+		const duplicate = await review.create(owner,historical,[row]);
+		assert.equal(duplicate.items[0].issues[0].code,'CONFLICTING_EVIDENCE');
+		const { sourceReference: _reference, value: _value, ...revoke } = row;
+		const revocation = await review.create(owner,scope,[{ ...revoke,action:'revoke',recordId:record.recordId,expectedRevision:record.revision }]);
+		const revoked = (await confirm(revocation)).items[0].record;
+		assert.equal(revoked.state,'revoked');
+		assert.equal(revoked.occurrenceCode,code);
+		const restore = await review.create(owner,scope,[{ ...revoke,value:row.value,action:'correct',recordId:record.recordId,expectedRevision:revoked.revision }]);
+		const corrected = (await confirm(restore)).items[0].record;
+		assert.equal(corrected.state,'confirmed');
+		assert.equal(corrected.occurrenceRef,record.occurrenceRef);
+		assert.equal(corrected.occurrenceCode,code);
+		assert.equal(corrected.recordId,record.recordId);
 	});
 });

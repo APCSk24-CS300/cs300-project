@@ -14,6 +14,7 @@ export interface FieldError {
 }
 
 export interface SessionInput {
+	mandatory?: boolean
 	startsAt: string,
 	endsAt: string,
 	accessMode: AccessMode,

@@ -12,6 +12,8 @@ describe("dashboard summary destinations", () => {
     ["manager", "activities", "/manager/activities"],
     ["manager", "registrations", "/manager/registrations"],
     ["manager", "attendance", "/manager/attendance-result"],
+    ["manager", "reports", "/manager/reports"],
+    ["manager", "activity-reports", "/manager/reports"],
     ["manager", "appeals", "/manager/appeals"],
     ["manager", "notifications", "/notifications"],
     ["administrator", "users", "/admin/users"],
@@ -31,11 +33,5 @@ describe("dashboard summary destinations", () => {
     ["student", "nonexistent"],
   ] as const)("omits coming-soon, cross-role, or unknown destination %s/%s", (role, id) => {
     expect(dashboardHref(role, id)).toBeUndefined();
-  });
-
-  it("documents current dev limitation: nested manager children (activity-reports) and missing top-level reports return undefined", () => {
-    // dashboardHref inspects only top-level NAVIGATION[role] without flattenNav (see docs/tests/fg13-homepage-overview.md).
-    expect(dashboardHref("manager", "reports")).toBeUndefined();
-    expect(dashboardHref("manager", "activity-reports")).toBeUndefined();
   });
 });

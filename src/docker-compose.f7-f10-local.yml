@@ -1,0 +1,22 @@
+name: myhcmus-f7-f10-db01-bootstrap
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie
+    env_file: db/.env.db01-bootstrap
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./db:/myhcmus-db:ro
+      - ./db/docker-init/00-myhcmus.sh:/docker-entrypoint-initdb.d/00-myhcmus.sh:ro
+      - ./db/local-foundation-runtime.sql:/docker-entrypoint-initdb.d/01-local-runtime.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "myHCMUS"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+volumes:
+  postgres:

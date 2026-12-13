@@ -46,6 +46,8 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 	}
 	try {
 		const base = await dbFile('schema.sql');
+		// The base file has no numbered includes. Fixtures explicitly choose the
+		// migrations required by their scenario, independently of Docker init.
 		await pool.query(base.slice(base.indexOf('CREATE TABLE "Role"')));
 		await pool.query(await dbFile('registration_schema.sql'));
 		for (const migration of [
@@ -93,6 +95,9 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 		for (const name of ['009_account_function7_access', '009_function7_previews', '010_function7_attendance', '011_function7_verification']) {
 			await pool.query(await dbFile(`migrations/${name}.sql`));
 		}
+		// Legacy attendance fixtures have no declared session obligations.
+		await pool.query(`ALTER TABLE "ActivitySchedule" ADD COLUMN IF NOT EXISTS is_mandatory boolean;
+			ALTER TABLE "ScoringPolicyVersion" ADD COLUMN IF NOT EXISTS activated_at timestamptz`);
 		if (applyListMigration) await applyAttendanceListMigration(pool);
 		if (applyVersionMigration) await applyParticipationVersionMigration(pool);
 		return { pool, schema, close };

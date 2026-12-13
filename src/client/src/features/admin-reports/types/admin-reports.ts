@@ -1,4 +1,5 @@
 import { msg } from "@/i18n/message";
+import type { components } from "@/types/openapi.gen";
 /** System Reports (UC-31): three areas, read-only. Confirmed, waitlisted and cancelled registrations are never summed. */
 
 export type ReportArea = "activities" | "registrations" | "training-scores";
@@ -34,7 +35,8 @@ export interface RegistrationReport {
 export interface TrainingScoreReport {
   semesterId: string | null;
   totalStudents: number;
-  averageScore: number;
+  averageScore: number | null;
+  coverage: components["schemas"]["TrainingScoreReportCoverage"];
   distribution: { range: string; studentCount: number }[];
 }
 

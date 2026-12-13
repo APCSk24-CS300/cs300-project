@@ -140,7 +140,9 @@ import { ParticipationReviewService } from './services/ParticipationReviewServic
 import { ManagerAttendanceController } from './controllers/ManagerAttendanceController.ts';
 import { ParticipationReviewController } from './controllers/ParticipationReviewController.ts';
 import { createTrainingEvidenceRoute } from './routes/TrainingEvidenceRoute.ts';
+import type { FacultyAuthority } from './services/FacultyAuthority.ts';
 import { TrainingEvidenceReviewService } from './services/TrainingEvidenceReview.ts';
+import { reviewedEvidencePublication, TrainingAssessmentPublisher } from './services/TrainingAssessmentPublisher.ts';
 import { AttendanceListService } from './services/AttendanceListService.ts';
 import { AttendanceListController } from './controllers/AttendanceListController.ts';
 import { createAttendanceListRoute, createManagerAttendanceRoute } from './routes/ManagerAttendanceRoute.ts';
@@ -203,6 +205,12 @@ import { NotificationPreferenceRepository } from './repositories/NotificationPre
 import { NotificationRepository } from './repositories/NotificationRepository.ts';
 import { NotificationService } from './services/NotificationService.ts';
 import type { RequestNoticeAccess } from './services/RequestNotificationAccess.ts';
+import { facultyAuthority, requestRuntime, trainingAdministration } from './connections/phaseC.ts';
+import { createAdminTrainingAuthorityRoute, type TrainingAdministration } from './routes/AdminTrainingAuthorityRoute.ts';
+import { FacultyAppealWindowService } from './services/FacultyAppealWindowService.ts';
+import { ParticipationVerificationService } from './services/ParticipationVerificationService.ts';
+import { ActivityPolicyPublisher } from './services/ActivityPolicyPublisher.ts';
+import { normalActivityEligibility } from './services/ActivityEligibilityEvidence.ts';
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
@@ -242,8 +250,13 @@ export interface AppOptions {
 	notificationStore?: NotificationStore,
 	requestNoticeAccess?: RequestNoticeAccess,
 	ownedTrainingPolicyPool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[0],
+	trainingEvidenceAuthority?: Pick<FacultyAuthority, 'scoreEvidence' | 'listScoringFaculties'>,
+	trainingAdministration?: TrainingAdministration,
+	/** Explicit controlled UC-22 connection. Absent in normal startup. */
+	manualTrainingEvidencePool?: ConstructorParameters<typeof TrainingEvidenceReviewService>[0],
 	requests?: { filing: RecognitionFilingService; ownerReads: StudentRequestReadService; evidence: RequestEvidenceService;
-		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff },
+		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff;
+		ownedScorePool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[2] },
 	notificationPreferenceStore?: NotificationPreferenceStore,
 	quiet?: boolean               // tests turn off request logging
 }
@@ -259,24 +272,37 @@ export function createApp(options: AppOptions = {}) {
 	const adminAccess = createRequireAdminAccess(options.adminAccessStore ?? new AdminAccessRepository(DbConnection.pool));
 	const attendanceLimits = { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT };
 	const attendance = new ManagerAttendanceController(new AttendanceService(DbConnection.pool, config.admin.import.ttlMinutes));
-	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool));
-	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(DbConnection.pool), adminAccess));
+	const verification = config.db.dbUser === 'app_runtime'
+		? new ParticipationVerificationService(DbConnection.pool,'approved_binding',normalActivityEligibility) : undefined;
+	const review = new ParticipationReviewController(new ParticipationReviewService(DbConnection.pool,undefined,undefined,verification));
+	const liveFaculty = options.trainingEvidenceAuthority ?? facultyAuthority;
+	const scoringFaculty = liveFaculty?.scoreEvidence;
+	const manualPool = options.manualTrainingEvidencePool ?? (facultyAuthority && DbConnection.pool);
+	app.use('/api/v1/manager', createTrainingEvidenceRoute(new TrainingEvidenceReviewService(manualPool ?? DbConnection.pool, {
+		faculty: scoringFaculty,
+		listFacultyIds: liveFaculty?.listScoringFaculties,
+		...(manualPool && scoringFaculty && { ...reviewedEvidencePublication(),
+			assessment: new TrainingAssessmentPublisher(manualPool, scoringFaculty) }),
+	}), adminAccess));
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, adminAccess));
 	app.use('/api/v1/manager', createAttendanceListRoute(
 		new AttendanceListController(new AttendanceListService(DbConnection.pool, config.admin.import.ttlMinutes), attendanceLimits), adminAccess));
-	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess));
-	// One reader of the student's own training score: their score page and the assistant's recommendations.
-	const ownScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,readRequestScoringContext);
-	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownScores,adminAccess));
+	app.use('/api/v1/manager', createManagerParticipationReviewRoute(review, adminAccess, verification,
+		verification && new ActivityPolicyPublisher(DbConnection.pool)));
+	const requests = options.requests ?? requestRuntime;
+	const ownedTrainingScores = new OwnedTrainingPolicyScoreService(options.ownedTrainingPolicyPool ?? DbConnection.pool,
+		readRequestScoringContext,requests?.ownedScorePool);
+	app.use('/api/v1', createStudentTrainingPolicyScoreRoute(ownedTrainingScores,adminAccess));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(DbConnection.pool), adminAccess));
-	// These operations have no runtime providers in normal composition. The local harness injects them explicitly.
-	app.use('/api/v1/requests', createRequestFilingRoute(options.requests?.filing, adminAccess, options.requests?.appeals));
-	app.use('/api/v1/requests', createRequestEvidenceRoute(options.requests?.evidence, adminAccess, !options.requests?.mutations));
-	app.use('/api/v1/requests', createStudentRequestRoute(options.requests?.ownerReads, adminAccess, options.requests?.mutations));
-	const staffRequests = createRequestStaffRoutes(adminAccess, options.requests?.staff);
+	app.use('/api/v1/requests', createRequestFilingRoute(requests?.filing, adminAccess, requests?.appeals));
+	app.use('/api/v1/requests', createRequestEvidenceRoute(requests?.evidence, adminAccess, !requests?.mutations));
+	app.use('/api/v1/requests', createStudentRequestRoute(requests?.ownerReads, adminAccess, requests?.mutations));
+	const windows = facultyAuthority && new FacultyAppealWindowService(DbConnection.pool,facultyAuthority.windows);
+	const staffRequests = createRequestStaffRoutes(adminAccess, { windows, ...requests?.staff });
 	app.use('/api/v1/manager/appeals', staffRequests.review);
 	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
-	app.use('/api/v1/admin/request-assignments', staffRequests.routing);
+	app.use('/api/v1/admin/training-authority',createAdminTrainingAuthorityRoute(adminAccess,
+		options.trainingAdministration ?? trainingAdministration));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 
@@ -296,8 +322,8 @@ export function createApp(options: AppOptions = {}) {
 		llm,
 		settings: aiSettings,
 		logger: usageLogger,
-		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool()), Date.now, policySearch,
-			{ gaps: new TrainingScoreSectionGaps(DbConnection.pool, ownScores) }),
+		tools: new ToolRegistry(options.toolDataStore ?? new AiToolViewsRepository(getAiPool(), ownedTrainingScores), Date.now, policySearch,
+			{ gaps: new TrainingScoreSectionGaps(DbConnection.pool, ownedTrainingScores) }),
 		// Tests that pass a fake model get no classifier unless they pass one too.
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
@@ -372,7 +398,7 @@ export function createApp(options: AppOptions = {}) {
 			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
 			new ExternalEmailClient(),
 			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
-			options.requestNoticeAccess
+			options.requestNoticeAccess ?? requestRuntime?.noticeAccess
 		)
 	);
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));

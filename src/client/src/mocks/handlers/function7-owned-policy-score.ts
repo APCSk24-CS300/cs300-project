@@ -34,13 +34,13 @@ const category=(category:number,maximum:number,active:boolean): Summary["categor
       ? [{ruleKey,rawPoints,effectivePoints:effect,reasonCodes}] : [] },
   ] };
 };
-function read(detail:boolean):HttpResponseResolver {
+function read(detail:boolean,current=false):HttpResponseResolver {
   return withAuth(({request},{db,user})=>{
     if (!permissionsOf(db,user).includes("score.read_own")) return problem(403,"FORBIDDEN");
     const query=new URL(request.url).searchParams;
-    const supported=detail?["semesterId","category","sectionKey","ruleKey","page","limit"]:["semesterId"];
+    const supported=current?[]:detail?["semesterId","category","sectionKey","ruleKey","page","limit"]:["semesterId"];
     if ([...query.keys()].some(key=>!supported.includes(key)||query.getAll(key).length!==1)) return problem(400,"VALIDATION_FAILED");
-    const semesterId=query.get("semesterId"), categoryId=query.get("category"), section=query.get("sectionKey"), ruleKey=query.get("ruleKey");
+    const semesterId=current?"20261":query.get("semesterId"), categoryId=query.get("category"), section=query.get("sectionKey"), ruleKey=query.get("ruleKey");
     const page=Number(query.get("page")??"1"),limit=Number(query.get("limit")??"10");
     if (!semesterId||!/^\d+$/.test(semesterId)||categoryId&&!/^[1-6]$/.test(categoryId)||
       !Number.isSafeInteger(page)||page<1||!Number.isInteger(limit)||limit<1||limit>100) return problem(400,"VALIDATION_FAILED");
@@ -62,8 +62,10 @@ function read(detail:boolean):HttpResponseResolver {
 }
 
 const summaryPath=apiUrl("/training-scores/me/policy-summary"), detailPath=apiUrl("/training-scores/me/policy-contributions");
+const currentPath=apiUrl("/training-scores/me/current-policy-summary");
 export const function7OwnedPolicyScoreHandlers=[
-  http.get(summaryPath,read(false)),http.get(detailPath,read(true)),
+  http.get(summaryPath,read(false)),http.get(detailPath,read(true)),http.get(currentPath,read(false,true)),
   http.all(summaryPath,()=>fail(405,"METHOD_NOT_ALLOWED","Use GET",undefined,{...headers,Allow:"GET"})),
   http.all(detailPath,()=>fail(405,"METHOD_NOT_ALLOWED","Use GET",undefined,{...headers,Allow:"GET"})),
+  http.all(currentPath,()=>fail(405,"METHOD_NOT_ALLOWED","Use GET",undefined,{...headers,Allow:"GET"})),
 ];

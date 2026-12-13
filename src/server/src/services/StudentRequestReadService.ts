@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireRequestActor, requireRequestOwner, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireRequestActor, requireRequestOwner, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { parseRequestId, readManagedRequest, requestIsTerminal, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
 import type { RequestEvidenceService } from './RequestEvidenceService.ts';
@@ -60,12 +60,12 @@ export class StudentRequestReadService {
 	private readonly pool: Pick<Pool, 'connect'>;
 	private readonly evidence: RequestEvidenceService;
 	private readonly edit?: RequestEditContext;
-	private readonly subjectOption?: (db: PoolClient, actor: string, semester: string, ref: string) =>
+	private readonly subjectOption?: (db: PoolClient, student: string, semester: string, ref: string, ownerRead: boolean) =>
 		Promise<RequestSchemas['PolicySubjectOption'] | undefined>;
-	private readonly reviewScope?: RequestScopeProvider;
+	private readonly reviewScope?: RequestReviewScopeProvider;
 
 	constructor(pool: Pick<Pool, 'connect'>, evidence: RequestEvidenceService, options?: {
-		edit?: RequestEditContext; subjectOption?: StudentRequestReadService['subjectOption']; reviewScope?: RequestScopeProvider;
+		edit?: RequestEditContext; subjectOption?: StudentRequestReadService['subjectOption']; reviewScope?: RequestReviewScopeProvider;
 	}) {
 		this.pool = pool;
 		this.evidence = evidence;
@@ -122,7 +122,7 @@ export class StudentRequestReadService {
 			else if (head.kind === 'activity_score_appeal' && head.activityId) {
 				subjectDetails = { type:head.kind, activity:{ id:head.activityId,label:row.subjectLabel }, registrationId };
 			} else {
-				const option = await this.subjectOption?.(db,head.ownerId,String(head.semesterId),policySubject) ?? requestUnavailable();
+				const option = await this.subjectOption?.(db,head.ownerId,String(head.semesterId),policySubject,ownerActions) ?? requestUnavailable();
 				subjectDetails = { type:'non_activity_score_appeal', policySubject:option, claim };
 			}
 			const { rows } = await db.query<{ revision: number; kind: RequestSchemas['Revision']['kind']; description: string; recordedAt: Date; proposedRule: RequestSchemas['Revision']['proposedRule'] }>(
@@ -207,7 +207,7 @@ export class StudentRequestReadService {
 			...(response ? { legacyResponse: response } : {}), subjectDetails: { source: 'legacy', legacyType: row.legacyType } };
 	}
 
-	async file(actor: string, requestId: string, evidenceId: string, bytes: boolean) {
+	async file(actor: string, requestId: string, evidenceId: string, bytes: boolean, revision?: number) {
 		const identity = parseRequestId(requestId);
 		if (!identity) return requestNotFound();
 		const managed = identity.namespace === 'managed' || await withTransaction(this.pool, async db => {
@@ -218,9 +218,10 @@ export class StudentRequestReadService {
 			requireRequestOwner(user, actor, head.ownerId);
 			return true;
 		});
-		if (managed) return this.evidence.readManaged(actor, { requestId, evidenceId, bytes },
-			(db, _head, assignment, _association, historical) => !historical && assignment && this.reviewScope
-				? this.reviewScope(db,actor,assignment.scope) : Promise.resolve('denied'));
+		if (managed) return this.evidence.readManaged(actor, { requestId, evidenceId, bytes, revision },
+			(db, head, assignment, _association, historical) => !historical && assignment && this.reviewScope
+				? this.reviewScope(db,actor,assignment.scope,head) : Promise.resolve('denied'));
+		if (revision !== undefined) return requestNotFound();
 		const legacy = await this.evidence.readLegacyOwner(actor, requestId, evidenceId, bytes);
 		return { fileName: unavailableEvidenceName, mimeType: legacy.mimeType, sizeBytes: legacy.sizeBytes, available: false, payload: null };
 	}

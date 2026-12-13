@@ -1,4 +1,16 @@
 import { distinctEntitlementRevision, type PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
+import { createHash } from 'node:crypto';
+
+/** A reviewer supplies one stable issuer and achievement reference across both Request types. */
+export function reviewedOccurrenceRef(reference: string | undefined) {
+	const value = reference?.normalize('NFKC').trim();
+	if (!value || value.length > 200 || /\p{Cc}/u.test(value)) return;
+	if (value.startsWith('existing:')) {
+		const existing = value.slice('existing:'.length);
+		return existing && existing.trim() === existing ? existing : undefined;
+	}
+	return 'achievement:' + createHash('sha256').update(value.replace(/\s+/gu,' ').toLowerCase()).digest('hex');
+}
 
 export function policyOccurrenceKey(studentId: string, occurrenceRef: string) {
 	return JSON.stringify([studentId, occurrenceRef]);

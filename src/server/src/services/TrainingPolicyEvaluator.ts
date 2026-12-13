@@ -4,6 +4,7 @@ import { conflictsOnPolicyOccurrence } from './TrainingPolicyOccurrence.ts';
 export type PolicyEntry =
 	| { kind: 'rule'; ruleKey: string; points?: number }
 	| { kind: 'points'; group: string; points: number }
+	| { kind: 'measurement'; group: string; measurement: number }
 	| { kind: 'unknown'; group: string }
 	| { kind: 'orientation'; status: 'completed' | 'mandatory_not_completed' | 'unknown' };
 
@@ -19,6 +20,22 @@ export function validateTrainingPolicyEntry(policy: PolicyInterpretation, entry:
 	if (entry.kind === 'unknown') {
 		return policy.assessments.has(entry.group) ? { kind: 'accepted', group: entry.group, points: null }
 			: { kind: 'unsupported', reason: 'assessment_group' };
+	}
+	if (entry.kind === 'measurement') {
+		const rules = [...policy.rules.values()].filter(rule => rule.group === entry.group && rule.measurement);
+		const { measurement } = entry;
+		const minimum = entry.group === 'gpa-improvement' ? -10 : 0;
+		if (!rules.length || !Number.isFinite(measurement) || measurement < minimum || measurement > 10) {
+			return { kind: 'invalid', reason: 'measurement_outside_rule' };
+		}
+		const matches = rules.filter(({ measurement: band }) => band && measurement < band.maximumExclusive &&
+			(band.strictMinimum ? measurement > band.minimum : measurement >= band.minimum));
+		if (matches.length === 1) return validateTrainingPolicyEntry(policy, { kind: 'rule', ruleKey: matches[0].key });
+		if (!matches.length && measurement <= Math.min(...rules.map(rule => rule.measurement!.minimum)) &&
+			policy.assessments.get(entry.group)?.zero) {
+			return { kind: 'accepted', group: entry.group, points: 0 };
+		}
+		return { kind: 'invalid', reason: 'measurement_outside_rule' };
 	}
 	if (entry.kind === 'points') {
 		if (!Number.isSafeInteger(entry.points)) return { kind: 'invalid', reason: 'integer_required' };

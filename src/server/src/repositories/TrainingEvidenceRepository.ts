@@ -78,8 +78,8 @@ type Queryable = Pick<PoolClient, 'query'>;
 
 /** Student ID comes from the authorized subject or staff scope. The caller owns the read snapshot. */
 export async function readEffectiveTrainingEvidence(db: Queryable, studentId: string, semesterId: string) {
-	const { rows } = await db.query<CurrentTrainingEvidence>(`
-		SELECT ${currentFields}
+	const { rows } = await db.query<CurrentTrainingEvidence & { recordedOn: string }>(`
+		SELECT ${currentFields}, to_char(e.recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS "recordedOn"
 		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
 		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
 		WHERE s.student_user_id = $1 AND s.semester_id = $2 AND e.effect_status <> 'revoked'

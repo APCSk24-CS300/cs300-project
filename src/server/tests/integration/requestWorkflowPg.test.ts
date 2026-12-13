@@ -106,21 +106,15 @@ test('same-load concurrent assignments serialize and a required notice failure r
 	assert.equal((await workflow.act('f7-s1', committed.current.requestId, 'withdraw', committed.current.version, { kind: 'withdraw' })).replayed, true);
 });
 
-test('manual routing requires explicit Administrator scope, retains the prompt and safely replays',
+test('automatic reassignment retains the outstanding prompt and records the change',
 	{ skip: !requestsDatabaseUrl }, async t => {
 		const { pool, close } = await requestsFixture();
 		t.after(close);
 		await applyRequestsMigration(pool);
 		const { file, workflow, assignments, setRouting } = requestsServices(pool);
-		await pool.query(`
-			INSERT INTO "Role"(role_id,code,name) VALUES (43,'administrator','Fixture Administrator');
-			INSERT INTO "User"(user_id,email,password_hash,full_name)
-			VALUES ('fixture-admin','routing@example.invalid','unused','Routing fixture');
-			INSERT INTO "Administrator"(user_id) VALUES ('fixture-admin');
-			INSERT INTO "UserRole"(user_id,role_id,granted_by_user_id) VALUES ('fixture-admin',43,'fixture-admin')`);
 		const scope = { kind: 'faculty' as const, id: 'F7' };
 		setRouting({ scope, managerIds: ['f7-manager'] });
-		const filed = (await file('manual')).current;
+		const filed = (await file('automatic')).current;
 		const id = filed.requestId;
 		const opened = (await workflow.act('f7-manager', id, 'open', filed.version, { kind: 'open' })).current;
 		const prompted = (await workflow.act('f7-manager', id, 'prompt', opened.version, { kind: 'prompt', note: 'More details' })).current;
@@ -128,18 +122,11 @@ test('manual routing requires explicit Administrator scope, retains the prompt a
 		const edited = (await workflow.act('f7-s1', id, 'edit', prompted.version, { kind: 'edit',
 			revision: { description: 'Ordinary edit', handles: [], keep: [evidenceId] } })).current;
 		assert.equal(edited.status, 'additional_information_required');
-		const route = { expectedVersion: edited.version, managerId: 'f7-other', reason: 'Fixture transfer' };
-		setRouting({ scope, managerIds: ['f7-manager', 'f7-other'] });
-		await assert.rejects(assignments.manuallyAssign('f7-manager', id, 'route', route, async () => 'allowed'),
-			{ code: 'FORBIDDEN' });
-		await assert.rejects(assignments.manuallyAssign('fixture-admin', id, 'route', route, async () => 'denied'),
-			{ code: 'NOT_FOUND' });
-		const saved = await assignments.manuallyAssign('fixture-admin', id, 'route', route, async () => 'allowed');
-		assert.equal(saved.original.managerId, 'f7-other');
-		assert.equal(saved.version, edited.version + 1);
-		assert.equal((await assignments.manuallyAssign('fixture-admin', id, 'route', route, async () => 'allowed')).replayed, true);
-		await assert.rejects(assignments.manuallyAssign('fixture-admin', id, 'route', route, async () => 'denied'),
-			{ code: 'NOT_FOUND' });
+		setRouting({ scope, managerIds: ['f7-other'] });
+		await pool.query('UPDATE "ManagedRequest" SET next_routing_at=now()');
+		await assignments.retryDue(10);
+		assert.deepEqual((await pool.query('SELECT version, (SELECT manager_id FROM "ManagedRequestAssignment" WHERE ended_at IS NULL) AS manager FROM "ManagedRequest"')).rows,
+			[{ version: edited.version + 1, manager: 'f7-other' }]);
 		assert.equal((await pool.query('SELECT status FROM "ManagedRequest"')).rows[0].status, 'additional_information_required');
 		assert.deepEqual((await pool.query('SELECT manager_id, closure FROM "RequestInformationPrompt"')).rows,
 			[{ manager_id: 'f7-manager', closure: null }]);

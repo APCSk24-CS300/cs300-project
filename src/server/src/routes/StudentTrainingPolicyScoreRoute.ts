@@ -17,6 +17,12 @@ function semester(req: Request, optional: readonly string[] = []) {
 export function createStudentTrainingPolicyScoreRoute(service: OwnedTrainingPolicyScoreService, access: AdminAccess) {
 	const router = Router();
 	const read = [privateFunction7Response, access.method(['GET']), ...access.authenticated];
+	router.all('/training-scores/me/current-policy-summary', ...read, function7Handler(async (req,res,actor) => {
+		if (Object.keys(req.query).length) return invalid();
+		const summary = await service.current(actor);
+		if (!summary) return missing();
+		ok(res,summary);
+	}));
 	router.all('/training-scores/me/policy-summary', ...read, function7Handler(async (req,res,actor) => {
 		ok(res,(await service.read(actor,semester(req))).summary);
 	}));

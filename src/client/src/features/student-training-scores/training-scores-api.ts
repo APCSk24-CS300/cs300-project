@@ -10,6 +10,9 @@ type OwnedDetail = operations["listOwnPolicyTrainingScoreContributions"]["respon
 export type PolicySummary = OwnedSummary["data"];
 
 export const trainingScoresApi = {
+  async currentPolicySummary() {
+    return unwrap(await api.get<OwnedSummary>("/training-scores/me/current-policy-summary"));
+  },
   async policySummary(semesterId: string) {
     return unwrap(await api.get<OwnedSummary>("/training-scores/me/policy-summary?" + new URLSearchParams({ semesterId })));
   },

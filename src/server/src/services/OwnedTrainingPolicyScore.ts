@@ -1,16 +1,19 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import {
 	readOwnedTrainingPolicySnapshot, type ApprovedPolicyEffect, type ApprovedPolicySourceReader,
 	type LegacyAward, type OwnedTrainingPolicySnapshot, type PolicyContributionSource,
 } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
-import { function7StudentIdentity, missing } from './Function7Access.ts';
+import { Function7Error, function7StudentIdentity, missing } from './Function7Access.ts';
+import { bindPrivateScoringScope, privateScoringScopeRequired } from '../repositories/PrivateScoringScope.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
 import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
 import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
+import { readCurrentSemester } from '../repositories/SemesterRepository.ts';
 
-type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null; activityBase?: boolean };
+type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null;
+	activityBase?: boolean; activityId?: string | null; recordedOn?: string };
 type Finding = { status: 'unavailable' | 'integrity_exception'; reason: string };
 type Amounts = { raw: string; effective: string | null };
 
@@ -160,6 +163,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 		}
 		if (inactiveBase) continue;
 		normalized.push({ kind:effect.kind,raw:effect.rawPoints,adjustment:amount.adjustment,
+			activityId:award?.activityId,recordedOn:award?.recordedOn,
 			activityBase:effect.kind === 'base_award' || effect.kind === 'approved_appeal' && !!award?.activityId, input:{
 			...effect.input,id:'approved:'+effect.sourceId, entitlementRef:effect.entitlementRef,
 			effectivePoints:integer(effect.effectivePoints),
@@ -178,7 +182,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 		}
 	}
 	const recognitionRefs = new Set(normalized.flatMap(row => row.kind === 'approved_recognition' && row.input.occurrenceRef ? [row.input.occurrenceRef] : []));
-	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row.revision]));
+	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row]));
 	const heldEvidence = new Set(snapshot.approved.heldNative?.evidence.map(row => `${row.recordId}:${row.revision}`));
 	for (const row of snapshot.evidence) {
 		const occurrenceRef = row.occurrenceRef ?? row.activityId ?? undefined;
@@ -203,17 +207,19 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			add('integrity_exception','invalid_activity_award_identity'); continue;
 		}
 		const eligible = !official || activityAwardEligible(accepted.rule!,row.studentId,official.snapshot);
-		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || recognitionRefs.has(occurrenceRef))
+		const approval = requestEvidence.get(row.recordId);
+		const approvedRevision = approval?.revision === row.revision ? approval : undefined;
+		const entitlementRef = accepted.rule && occurrenceRef && (row.activityId || approvedRevision || recognitionRefs.has(occurrenceRef))
 			? policyOccurrenceEntitlementRef(row.studentId,occurrenceRef,accepted.rule.group) : undefined;
 		const base = eligible && row.activityId && accepted.rule ? normalized.find(item =>
 			item.activityBase && item.input.occurrenceRef === row.activityId &&
 			item.input.entitlementRef === entitlementRef && item.input.entry.kind === 'rule' &&
 			isActivityBaseReplacement(policy,item.input.entry.ruleKey,accepted.rule!.key)) : undefined;
-		normalized.push({ kind:row.activityId ? 'additional_award' : requestEvidence.get(row.recordId) === row.revision ? 'approved_appeal' : 'non_activity',
-			raw:row.points === null ? null : String(row.points),adjustment:null,input:{
+		normalized.push({ kind:row.activityId ? 'additional_award' : approvedRevision ? 'approved_appeal' : 'non_activity',
+			raw:row.points === null ? null : String(row.points),adjustment:null,activityId:row.activityId,recordedOn:row.recordedOn,input:{
 				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
 				occurrenceRef,entitlementRef,
-				...(row.activityId && { requiredSessionsMet:eligible }),
+				requiredSessionsMet:row.activityId ? eligible : approvedRevision?.requiredSessionsMet,
 				...(base && { replacesId:base.input.id }),
 			} });
 	}
@@ -289,7 +295,10 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 				}) };
 		}) : [],
 	};
-	return { summary,items,policy };
+	// Report filters apply to verified source metadata without exposing it on the student API.
+	const reportItems = new Map(normalized.map(row => [fingerprint([row.input.id]),
+		{ activityId:row.activityId ?? null,recordedOn:row.recordedOn }]));
+	return { summary,items,policy,reportItems };
 }
 
 function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot: OwnedTrainingPolicySnapshot) {
@@ -304,16 +313,44 @@ function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot
 }
 
 export class OwnedTrainingPolicyScoreService {
-	constructor(private readonly pool: Pick<Pool,'connect'>, private readonly sources?: ApprovedPolicySourceReader) {}
+	constructor(private readonly pool: Pick<Pool,'connect'>, private readonly sources?: ApprovedPolicySourceReader,
+		private readonly scopedPool?: Pick<Pool,'connect'>) {}
 
 	async read(actor: string, semesterId: string) {
-		return withTransaction(this.pool,async db=>{
-			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
+		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
 			const exists = await db.query('SELECT semester_id FROM "Semester" WHERE semester_id=$1',[semesterId]);
 			if (!exists.rowCount) return missing();
-			const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
-			return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+			return this.evaluate(db,studentId,semesterId);
 		});
+	}
+
+	async current(actor: string) {
+		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
+			const term = await readCurrentSemester(db);
+			return term.kind === 'resolved' ? (await this.evaluate(db,studentId,term.semester.id)).summary : null;
+		});
+	}
+
+	private withOwnedSnapshot<T>(actor: string, read: (db: PoolClient, studentId: string) => Promise<T>) {
+		return withTransaction(this.pool,async db=>{
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+			if (this.scopedPool && await privateScoringScopeRequired(db)) {
+				return withTransaction(this.scopedPool,async scoped=>{
+					await scoped.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+					const studentId = await function7StudentIdentity(scoped,actor,['score.read_own']);
+					if (!await bindPrivateScoringScope(scoped,{ operation:'owned_score',actor,student:studentId,semester:null })) {
+						throw new Function7Error(503,'SCORE_UNAVAILABLE','The authorized score source is unavailable');
+					}
+					return read(scoped,studentId);
+				});
+			}
+			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
+			return read(db,studentId);
+		});
+	}
+
+	private async evaluate(db: PoolClient,studentId: string,semesterId: string) {
+		const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
+		return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
 	}
 }

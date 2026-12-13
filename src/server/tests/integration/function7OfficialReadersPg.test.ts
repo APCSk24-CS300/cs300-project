@@ -156,9 +156,9 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	assert.equal(first.history.attendance.countedSessions, 1);
 	assert.equal(first.manager.participation.verified, 2);
 	assert.equal(first.admin.totals.verifiedParticipations, 2);
-	assert.equal(first.managerCredit.verifiedAwards, 2);
-	assert.equal(first.adminCredit.averageScore, 10.92);
-	assert.equal((await admin.trainingScores({ semesterId: '1', organizationId: '1' })).averageScore, 8.92);
+	assert.equal(first.managerCredit.coverage.unavailable,3);
+	assert.equal(first.adminCredit.averageScore,null);
+	assert.equal((await admin.trainingScores({ semesterId: '1', organizationId: '1' })).averageScore,null);
 	assert.equal(first.ai[0].sessions_attended, 1);
 	assert.equal(first.personal.total, '10.00');
 	assert.equal(first.personal.criteria[0].contributions.find(row => row.sourceType === 'activity_participation')?.amount, '12.75');
@@ -224,8 +224,8 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	assert.equal((await history(4)).outcome, 'not_eligible');
 	assert.equal(second.manager.participation.verified, 0);
 	assert.equal(second.admin.totals.verifiedParticipations, 0);
-	assert.equal(second.managerCredit.verifiedAwards, 1);
-	assert.equal(second.adminCredit.averageScore, 5);
+	assert.equal(second.managerCredit.verifiedAwards,0);
+	assert.equal(second.adminCredit.averageScore,null);
 	assert.deepEqual(second.aiScores, [{ user_id: 'f7-s2', points_awarded: '14.00' }]);
 	assert.equal(second.ai[0].sessions_attended, 0);
 	assert.equal(second.personal.total, '6.00');
@@ -246,7 +246,7 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	assert.equal((await history(1)).outcome, 'verified');
 	assert.equal((await history(1)).corrected, true);
 	assert.deepEqual(await aiScores(), first.aiScores);
-	assert.equal((await manager.trainingScores(managerScope)).verifiedAwards, 2);
+	assert.equal((await manager.trainingScores(managerScope)).verifiedAwards,0);
 	assert.equal((await admin.activities({ semesterId: '1' })).totals.verifiedParticipations, 1);
 });
 
@@ -285,8 +285,8 @@ test('E1 keeps legacy staff and AI scope while unresolved or duplicate awards bl
 	assert.equal(unresolved.total, null);
 	assert.equal(unresolved.integrityIssues[0].code, 'INVALID_AWARD_SOURCE');
 	assert.equal((await manager.registrations(managerScope)).participation.verified, 0);
-	assert.equal((await manager.trainingScores(managerScope)).verifiedAwards, 1);
-	assert.equal((await admin.trainingScores({ semesterId: '1' })).averageScore, 4.25);
+	assert.equal((await manager.trainingScores(managerScope)).verifiedAwards,0);
+	assert.equal((await admin.trainingScores({ semesterId: '1' })).averageScore,null);
 	assert.equal((await ai.myRegistrations('f7-s1', 'confirmed', 1))[0].sessions_attended, 1);
 	assert.equal((await ai.myRegistrations('f7-s2', 'confirmed', 1))[0].sessions_attended, 0);
 	assert.deepEqual((await db.pool.query(`SELECT user_id,points_awarded FROM ai_my_score_v`)).rows,

@@ -57,6 +57,7 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 	assert.equal((await http.json(policyOptions('outcome'),200)).data.selectedRecord.state,'revoked');
 	assert.equal((await http.json(policyOptions('status'),200)).data.availability,'unavailable');
 	await http.json(policyOptions('assessment'),404,{},'f7-s2');
+	const filedIds = new Set<string>();
 	for (const [subject,claim] of [['occurrence','missing'],['assessment','incorrect'],['assessment','revoke']]) {
 		const context=(await http.json(policyOptions(subject),200)).data;
 		const draftKey='draft-'+claim;
@@ -65,10 +66,12 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 		await http.json('/requests',412,write({...input,semesterId:'2'}));
 		await http.json('/requests',404,write({...input,disputedResultRef:'foreign-result'}));
 		const filed=(await http.json('/requests',201,write(input))).data;
+		filedIds.add(filed.original.requestId);
 		const detail=(await http.json('/requests/'+filed.original.requestId,200)).data;
 		assert.equal(detail.subjectDetails.claim,claim);
 		assert.equal(detail.request.activityId,null);
 	}
+	assert.equal(filedIds.size,3);
 	assert.equal((await pool.query('SELECT count(*) FROM "Appeal"')).rows[0].count,'0');
 	assert.equal((await pool.query('SELECT count(*) FROM "TrainingScore"')).rows[0].count,'0');
 });
@@ -126,9 +129,10 @@ test('window, queue, opening, prompt, pending reply, routing and duplicate rejec
 		await http.json(student+'/replies',200,reply);
 		assert.equal((await http.json(student+'/replies',200,reply)).data.replayed,true);
 		http.setManagers([other]);
-		const routing=await http.json(route,200,{},admin);
-		assert.equal(routing.data.assignedManagerId,null);
-		await http.json(route,200,write({managerId:other,reason:'Local reassignment'},{method:'PUT',etag:routing.response.headers.get('etag')!}),admin);
+		assert.equal((await http.request(route,{},admin)).status,404);
+		assert.equal((await http.request(route,write({managerId:other,reason:'Removed operation'},{method:'PUT'}),admin)).status,404);
+		await pool.query('UPDATE "ManagedRequest" SET next_routing_at=now()');
+		await http.retryAssignments();
 		await http.json(student+'/evidence/'+evidenceId+'?disposition=metadata',404,{},manager);
 		const newContext=await http.json(review+'/review-context?view=open',200,{},other);
 		const reviewTwo=await http.json(review+'/open',200,write({open:true},{etag:newContext.response.headers.get('etag')!}),other);
@@ -192,7 +196,7 @@ test('normal server composition fails closed on appeal options, staff writes and
 		await http.json(policyOptions('occurrence'),503);
 		await http.json('/manager/appeals/m-1/actions',503,write({action:'approve'},{etag:'"1"'}),'f7-manager');
 	await http.json('/manager/appeal-windows',503,{},'f7-manager');
-		await http.json('/admin/request-assignments/m-1',503,{},'fixture-admin');
+		assert.equal((await http.request('/admin/request-assignments/m-1',{},'fixture-admin')).status,404);
 	});
 
 test('faculty window is unconfigured until initial save, rejects a future filing, and rechecks its close at submit',

@@ -46,14 +46,26 @@ const activityGroups:EvidenceGroup[]=[
 const viewGroups=(scope:EvidenceScope)=>scope.kind==="additional_award"?activityGroups:groups;
 const scopeKey=(scope:EvidenceScope)=>scope.kind==="additional_award"?scope.activityId:scope.semesterId;
 type View=EvidenceReview["data"];
-type Row=View["items"][number];
+type Row=Omit<View["items"][number],"occurrenceCode"> & { occurrenceCode?:string };
 type Draft={ actor:string; view:View; rows:EvidenceInput[]; excluded:Set<string> };
 type Lookup=(actor:string,facultyId:string|null,semesterId?:string|null)=>Response|undefined;
 const previews=new Map<string,Draft>();
 const records=new Map<string,EvidenceRecord>();
 const receipts=new Map<string,{ fingerprint:string; receipt:EvidenceReceipt }>();
-const key=(scope:EvidenceScope,input:Pick<EvidenceInput,"studentNumber"|"groupKey"|"occurrenceRef">)=>JSON.stringify(
-  [scope.kind,scopeKey(scope),input.studentNumber,input.groupKey,scope.kind==="additional_award"?null:input.occurrenceRef||null]);
+function reference(scope:EvidenceScope,input:EvidenceInput) {
+  if (scope.kind==="additional_award") return null;
+  const current=[...records.values()].find(row=>row.recordId===input.recordId);
+  return current?.occurrenceRef ?? input.occurrenceRef ?? (input.sourceReference
+    ? "mock-achievement:"+input.sourceReference.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase() : null);
+}
+const key=(scope:EvidenceScope,input:EvidenceInput)=>JSON.stringify(
+  [scope.kind,scopeKey(scope),input.studentNumber,input.groupKey,reference(scope,input)]);
+function code(scope:EvidenceScope,input:EvidenceInput) {
+  const ref=reference(scope,input);
+  if (ref && !ref.startsWith("mock-achievement:")) return ref;
+  const suffix=Array.from(key(scope,input)).reduce((hash,char)=>Math.imul(hash^char.charCodeAt(0),16777619)>>>0,2166136261);
+  return `NONACT-${scopeKey(scope)}-${input.groupKey?.toUpperCase().replace(/[^A-Z0-9]+/g,"-")}-${suffix.toString(16).padStart(12,"0").toUpperCase()}`;
+}
 const tag=(draft:Draft)=>'"'+draft.view.previewId+':'+draft.view.revision+'"';
 const result=(draft:Draft,status=200)=>ok(draft.view,status,{ ...cache,ETag:tag(draft),
   ...(status===201 && { Location:"/api/v1"+root+"/previews/"+draft.view.previewId }) });
@@ -74,15 +86,16 @@ async function importRows(file:File) {
     if (!table?.length) return null;
     const [header,...rows]=table;
     const names=header.map(cell=>cell.trim().toLowerCase());
-    if (new Set(names).size!==names.length || !["studentnumber","groupkey","action"].every(name=>names.includes(name))) return null;
+    if (new Set(names).size!==names.length || !["studentnumber","groupkey"].every(name=>names.includes(name))) return null;
     return rows.filter(row=>row.some(Boolean)).map(cells=>{
       const values=Object.fromEntries(names.map((name,index)=>[name,cells[index]??""]));
       const number=(cell:string)=>/^-?\d+$/.test(cell)?Number(cell):NaN;
       const value=values.kind==="rule" ? { kind:"rule",ruleKey:values.rulekey,...(values.points && { points:number(values.points) }) }
         : values.kind==="points" ? { kind:"points",points:number(values.points) }
           : values.kind==="status" ? { kind:"status",status:values.status } : values.kind==="unknown" ? { kind:"unknown" } : undefined;
-      return { studentNumber:values.studentnumber,groupKey:values.groupkey,action:values.action,
-        occurrenceRef:values.occurrenceref||undefined,recordId:values.recordid||undefined,
+      return { studentNumber:values.studentnumber,groupKey:values.groupkey,action:values.action||"record",
+        occurrenceRef:values.occurrenceref||values.occurrence_ref||undefined,
+        sourceReference:values.sourcereference||values.source_reference||undefined,recordId:values.recordid||undefined,
         expectedRevision:values.expectedrevision ? number(values.expectedrevision):undefined,reason:values.reason||undefined,value } as EvidenceInput;
     });
   } catch { return null; }
@@ -110,14 +123,13 @@ function effect(input:EvidenceInput,group:EvidenceGroup):{ value?:EvidenceInput[
 // The mock's repeatable rules belong to distinct sections. It has no trusted cross-section identity provider.
 function occurrenceConflicts(scope: EvidenceScope, rows: readonly Row[]) {
   if (scope.kind==="additional_award") return new Set<EvidenceInput>();
-  const inputs=rows.flatMap(row=>row.input?.occurrenceRef?[row.input]:[]);
+  const inputs=rows.flatMap(row=>row.input&&reference(scope,row.input)?[row.input]:[]);
   const changed=new Set(inputs.map(input=>key(scope,input)));
   const candidates=inputs.filter(input=>input.action!=="revoke");
-  const same=(a:EvidenceInput,b:Pick<EvidenceInput,"studentNumber"|"occurrenceRef">)=>a.studentNumber===b.studentNumber&&
-    a.occurrenceRef===b.occurrenceRef;
+  const same=(a:EvidenceInput,b:EvidenceInput)=>a.studentNumber===b.studentNumber&&reference(scope,a)===reference(scope,b);
   return new Set(candidates.filter(candidate=>candidates.some(other=>other!==candidate&&same(candidate,other))||
     [...records].some(([identity,record])=>JSON.parse(identity)[0]===scope.kind&&!changed.has(identity)&&record.state==="confirmed"&&
-      same(candidate,{ studentNumber:record.studentNumber,occurrenceRef:record.occurrenceRef??undefined }))));
+      candidate.studentNumber===record.studentNumber&&reference(scope,candidate)===record.occurrenceRef)));
 }
 
 export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:string,student:string,faculty:string)=>boolean) {
@@ -132,10 +144,15 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
         !["record","correct","revoke"].includes(input.action)) return error("INVALID_INPUT");
       const group=viewGroups(scope).find(group=>group.groupKey===input.groupKey);
       const next=group&&effect(input,group);
+      if (scope.kind==="non_activity" && input.action==="record" && group?.identity==="occurrence" &&
+        (!reference(scope,input) || input.sourceReference && !input.reason?.trim())) {
+        return { ...error("VERIFIED_SOURCE_REQUIRED"),input };
+      }
       // Invalid raw input is left out of the wire row shape.
       if (!group || !next || (scope.kind==="additional_award"
-        ? !!input.occurrenceRef && input.occurrenceRef!==scope.activityId : group.requiresOccurrenceRef!==!!input.occurrenceRef)) return error("INVALID_POLICY_VALUE");
+        ? !!input.occurrenceRef && input.occurrenceRef!==scope.activityId : group.requiresOccurrenceRef!==!!reference(scope,input))) return error("INVALID_POLICY_VALUE");
       row.input=input;
+      if (scope.kind==="non_activity") row.occurrenceCode=code(scope,input);
       if (scope.kind==="additional_award" && !input.reason?.trim()) return error("INVALID_ACTIVITY_AWARD");
       if (scope.kind==="non_activity" && !member(scope.semesterId,input.studentNumber,scope.facultyId)) return error("FACULTY_EVIDENCE_UNAVAILABLE");
       const id=key(scope,input), before=records.get(id);
@@ -275,7 +292,7 @@ export function policyEvidenceHandlers(scopeError:Lookup, member:(semester:strin
         const state=input.action==="revoke"?"revoked":row.proposedValue?.kind==="unknown"||
           (row.proposedValue?.kind==="status"&&row.proposedValue.status==="unknown")?"unknown":"confirmed";
         const record:EvidenceRecord={ recordId:previous?.recordId??crypto.randomUUID(),revision:(previous?.revision??0)+1,
-          studentNumber:input.studentNumber,groupKey:input.groupKey,occurrenceRef:input.occurrenceRef??null,
+          studentNumber:input.studentNumber,groupKey:input.groupKey!,occurrenceRef:reference(scope,input),occurrenceCode:row.occurrenceCode,
           state,value:row.proposedValue,rawPoints:row.proposedPoints };
         records.set(key(scope,input),record);
         return { rowId:row.rowId,disposition:state==="revoked"?"revoked":input.action==="correct"?"corrected":"recorded",record };

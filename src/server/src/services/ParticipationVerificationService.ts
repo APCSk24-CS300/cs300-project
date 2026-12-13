@@ -14,25 +14,43 @@ import { readActivityPolicy, type ActivityPolicySource } from './Function7Policy
 import { findActivityBaseOccurrenceConflicts, hasLegacyActivityRecognitionConflict } from './TrainingEvidenceOccurrence.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { evaluateSavedParticipation, participationEvidenceKey } from './ParticipationProposal.ts';
+import { readActivityEligibility, type ActivityEligibilitySource } from './ActivityEligibilityEvidence.ts';
 
 type ConfirmationPolicySource = ActivityPolicySource | 'approved_binding';
 
 async function confirmationStorage(db: PoolClient) {
 	const { rows: [storage] } = await db.query<{ available: boolean }>(`SELECT
-		to_regclass('"ParticipationConfirmationReplay"') IS NOT NULL AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationConfirmationReplay"'),'SELECT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationConfirmationReplay"'),'INSERT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"ParticipationListVersion"'),'INSERT'),false) AND
+		coalesce(has_table_privilege(to_regclass('"Participation"'),'INSERT'),false) AND
 		to_regclass('"ActivityScoreAwardClaim"') IS NOT NULL AND to_regclass('"ActivityAwardCandidate"') IS NOT NULL AS available`);
 	return storage.available;
 }
 
+async function numericConfirmationStorage(db: PoolClient) {
+	const { rows:[storage] } = await db.query<{ available:boolean }>(`
+		SELECT bool_and(coalesce(has_table_privilege(to_regclass(format('%I',name)),'INSERT'),false)) AS available
+		FROM unnest(ARRAY['TrainingScore','ActivityScoreAwardClaim','TrainingScoreRuleLink']) AS name`);
+	return storage.available;
+}
+
 export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ConfirmationPolicySource,
-	awardIntegration = false, lockPolicy = false) {
+	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource, unscoredOnly = false) {
 	let evidence = await savedParticipationEvidence(db, activityId);
-	const base = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db, evidence.activity, lockPolicy) : null;
+	const configured = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db,evidence.activity) : null;
+	const base = configured?.mode === 'required_numeric_base'
+		? !unscoredOnly && await numericConfirmationStorage(db)
+			? lockPolicy ? await readApprovedActivityBaseConfiguration(db,evidence.activity,true) : configured
+			: null
+		: configured;
 	const ownerPolicy = typeof policySource === 'function' && await readActivityPolicy(db, evidence.activity, policySource, lockPolicy);
 	const storage = awardIntegration && await confirmationStorage(db);
-	if (lockPolicy && storage) await lockParticipationCredits(db, activityId);
+	if (lockPolicy && storage && (!unscoredOnly || base)) await lockParticipationCredits(db, activityId);
 	if (lockPolicy) evidence = await savedParticipationEvidence(db, activityId);
 	const storageKey = participationEvidenceKey(evidence);
+	const eligibility = eligibilitySource ? await readActivityEligibility(db, evidence, eligibilitySource) : null;
+	if (eligibility) evidence.ownerEligibility = eligibility;
 	if (ownerPolicy) evidence.policy.ownerEvidence = ownerPolicy.evidence;
 	if (base) evidence.policy.activityBinding = base.binding;
 	const latest = await readParticipationListVersion(db, activityId);
@@ -49,7 +67,9 @@ export async function readOfficialParticipationReview(db: PoolClient, activityId
 	const awards = evidence.awards.sharedEvidence;
 	const knownConflict = awards && (awards.conflicts.length > 0 || awards.claims.some(claim => claim.state === 'quarantined'));
 	const unknownVersion = awardIntegration && latest && !latest.snapshot.confirmation;
-	const canPlan = evaluation.hasProposal && completedAt && policy && storage && !knownConflict && !unknownVersion;
+	const eligibilityRequired = eligibilitySource || (base && evidence.sessions.some(session => session.mandatory !== undefined));
+	const eligibilityMissing = Boolean(eligibilityRequired && !eligibility);
+	const canPlan = evaluation.hasProposal && !eligibilityMissing && completedAt && policy && storage && !knownConflict && !unknownVersion;
 	const students = participants.map(row => row.student.studentNumber);
 	const occupied = canPlan && (policy.mode === 'required_numeric_base'
 		? await findActivityBaseOccurrenceConflicts(db, policy, students,
@@ -58,6 +78,8 @@ export async function readOfficialParticipationReview(db: PoolClient, activityId
 	const plan = canPlan && !occupied ? await planParticipationReconciliation(db, activityId, policy, participants, latest?.snapshot.participants ?? []) : null;
 	const issues = knownConflict || unknownVersion || (canPlan && !plan);
 	const blockers = [...evaluation.blockers,
+		...(eligibilityMissing && !evaluation.blockers.includes('REGISTRATION_EVIDENCE_UNAVAILABLE')
+			? ['REGISTRATION_EVIDENCE_UNAVAILABLE'] as const : []),
 		...(!completedAt ? ['COMPLETION_UNAVAILABLE'] as const : []),
 		...(!policy ? ['SCORING_CONFIGURATION_REQUIRED'] as const : []),
 		...(!storage ? ['AWARD_INTEGRATION_UNAVAILABLE'] as const : []),
@@ -74,9 +96,10 @@ function unmetPrerequisite(blockers: Awaited<ReturnType<typeof readOfficialParti
 
 const staleReview = () => new Function7Error(412, 'PRECONDITION_FAILED', 'Review the current participation proposal');
 
-/** Construct only with authoritative owner dependencies. The normal app does not supply this writer. */
+/** Construct with the authoritative eligibility source for the target environment. */
 export class ParticipationVerificationService {
-	constructor(private readonly pool: Pool, readonly policySource: ConfirmationPolicySource) {}
+	constructor(private readonly pool: Pool, readonly policySource: ConfirmationPolicySource,
+		readonly eligibilitySource?: ActivityEligibilitySource, readonly unscoredOnly = false) {}
 
 	confirm(actor: string, activityId: string, ifMatch: string | undefined, confirmed: true) {
 		return withTransaction(this.pool, async db => {
@@ -95,7 +118,8 @@ export class ParticipationVerificationService {
 				return confirmationReceipt(original, replay.unchanged);
 			}
 			if (head.status !== 'completed') throw staleReview();
-			const review = await readOfficialParticipationReview(db, activityId, this.policySource, true, true);
+			const review = await readOfficialParticipationReview(db, activityId, this.policySource, true, true,
+				this.eligibilitySource,this.unscoredOnly);
 			if (review.revision !== token) throw staleReview();
 			if (review.blockers.length || !review.policy || !review.plan || !review.completedAt || review.evidence.activity.minimum === null) {
 				return unmetPrerequisite(review.blockers);
@@ -117,6 +141,7 @@ export class ParticipationVerificationService {
 			const evidenceKey = participationEvidenceKey(committed);
 			committed.policy.ownerEvidence = review.evidence.policy.ownerEvidence;
 			if (review.evidence.policy.activityBinding) committed.policy.activityBinding = review.evidence.policy.activityBinding;
+			if (review.evidence.ownerEligibility) committed.ownerEligibility = review.evidence.ownerEligibility;
 			const version = (review.latest?.version ?? 0) + 1;
 			const correctedRegistrationIds = new Set(review.latest?.snapshot.confirmation?.correctedRegistrationIds);
 			if (review.latest) for (const row of review.plan) {

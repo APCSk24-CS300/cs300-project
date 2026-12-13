@@ -20,7 +20,7 @@ type Reconciliation = {
 	credit: ReturnType<typeof participationCreditEffect>;
 };
 
-export async function hasConsistentAdjustments(db: PoolClient, awardId: string, activityId: string | null, studentId: string, fixedPoints?: string) {
+export async function hasConsistentAdjustments(db: Pick<PoolClient,'query'>, awardId: string, activityId: string | null, studentId: string, fixedPoints?: string) {
 	const { rows: [result] } = await db.query<{ valid: boolean }>(`WITH chain AS (
 		SELECT c.*, lag(c.new_points, 1, coalesce($4::numeric, (SELECT base_points FROM "TrainingScore" WHERE score_id=$1))) OVER (ORDER BY c.changed_at,c.change_id) AS prior_points
 		FROM "ScoreChange" c WHERE c.score_id=$1

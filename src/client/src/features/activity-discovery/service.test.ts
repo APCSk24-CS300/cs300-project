@@ -31,7 +31,10 @@ function summary(id: string): DiscoverySummary {
 }
 
 describe('activity-discovery service', () => {
-  it('serializes only defined filters, applies default paging, forwards AbortSignal, and maps hasMore', async () => {
+  it.each([
+    { topic: ['a'], encoded: 'a' },
+    { topic: ['a', 'b'], encoded: 'a%2Cb' },
+  ] as const)('serializes topic $encoded with paging and forwards AbortSignal', async ({ topic, encoded }) => {
     const controller = new AbortController();
     const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
       success: true,
@@ -40,21 +43,21 @@ describe('activity-discovery service', () => {
         message: 'ok',
         data: {
           items: [summary('ACT-1')],
-          filters: { q: 'clean' },
+          filters: { q: 'clean', topic: [...topic] },
           pagination: { page: 2, limit: DISCOVERY_PAGE_SIZE, hasMore: true },
         } satisfies DiscoveryCatalog,
       },
     });
 
     const page = await listActivities(
-      { q: 'clean', facultyId: undefined, topic: ['a'], location: '' },
+      { q: 'clean', facultyId: undefined, topic: [...topic], location: '' },
       controller.signal,
       2,
     );
 
     expect(getSpy).toHaveBeenCalledTimes(1);
     const [url, options] = getSpy.mock.calls[0]!;
-    expect(url).toBe(`/activities?q=clean&topic=a&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
+    expect(url).toBe(`/activities?q=clean&topic=${encoded}&page=2&limit=${DISCOVERY_PAGE_SIZE}`);
     expect(options).toEqual({ signal: controller.signal });
     expect(page).toEqual({ items: [summary('ACT-1')], hasMore: true });
   });

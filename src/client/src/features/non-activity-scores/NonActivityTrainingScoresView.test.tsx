@@ -58,6 +58,7 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   type(en.points,"0");
   click(en.review);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
+  const code=screen.getByText(/^NONACT-20261-GPA-/).textContent;
   click(en.selectAll);
   click(en.confirm);
   let dialog=within(await screen.findByRole("dialog"));
@@ -67,6 +68,8 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   const records=await screen.findByRole("table",{ name:en.records });
   click(en.correct,within(records));
   dialog=within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveValue(code);
+  expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveAttribute("readonly");
   type(en.reason,"Checked semester assessment",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"points"} });
   type(en.points,"10",dialog);
@@ -97,7 +100,8 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   const dialog=within(await screen.findByRole("dialog"));
   type(en.student,"23127001",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.group }),{ target:{value:"4.1.blood"} });
-  type(en.occurrence,ref+"-repair",dialog);
+  type(en.sourceReference,"Blood Bank / "+ref+"-repair",dialog);
+  type(en.sourceVerification,"Verified the issuer receipt",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"rule:4.1.blood"} });
   click(en.save,dialog);
   await screen.findByRole("checkbox",{ name:en.select+" 3" });
@@ -108,6 +112,21 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   click(en.confirm);
   click(en.confirm,within(await screen.findByRole("dialog")));
   expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.recorded)).toBeVisible();
+});
+
+it("collects the verified source for a repeatable manual entry and displays its generated code",async()=>{
+  open();
+  await selectScope();
+  await choose(en.group,"4.1.blood");
+  type(en.student,"23127001");
+  await choose(en.choice,"rule:4.1.blood");
+  expect(screen.queryByRole("textbox",{ name:en.occurrence })).toBeNull();
+  expect(screen.getByRole("button",{ name:en.review })).toBeDisabled();
+  type(en.sourceReference,"Blood Bank / UI-"+crypto.randomUUID());
+  type(en.sourceVerification,"Matched the issuer receipt");
+  click(en.review);
+  const preview=within(await screen.findByRole("table",{ name:en.preview }));
+  expect(preview.getByText(/^NONACT-20261-4-1-BLOOD-/)).toBeVisible();
 });
 
 it("L11 MSW returns the original receipt on exact replay with conditional headers",async()=>{

@@ -1,0 +1,210 @@
+-- One session holds this release lock across the files' individual commits.
+-- The historical files create unqualified objects in public. By omitting
+-- pg_catalog explicitly, PostgreSQL still searches it first for lookups.
+SET search_path = public;
+SET lock_timeout = '10s';
+DO $target$
+BEGIN
+  IF (inet_server_addr() IS NOT NULL AND NOT (inet_server_addr() <<= '127.0.0.0/8'::inet
+      OR inet_server_addr() = '::1'::inet))
+    OR to_regnamespace('supabase_migrations') IS NOT NULL
+    OR EXISTS (SELECT FROM pg_event_trigger WHERE evtname = 'ensure_rls') THEN
+    RAISE EXCEPTION 'The numbered release plan requires a local non-hosted database';
+  END IF;
+  IF NOT pg_try_advisory_lock(417300, 1) THEN
+    RAISE EXCEPTION 'Another numbered release session holds the migration lock';
+  END IF;
+  IF to_regclass('public."Activity"') IS NULL OR to_regclass('public."Student"') IS NULL
+    OR to_regclass('public."RegistrationSession"') IS NULL THEN
+    RAISE EXCEPTION 'Unsupported numbered database baseline: missing base schema';
+  END IF;
+END
+$target$;
+
+CREATE TEMP TABLE release_plan (
+  step integer GENERATED ALWAYS AS IDENTITY,
+  name text PRIMARY KEY,
+  phase text NOT NULL CHECK (phase IN ('base','core','ai','superseded','profile','extension')),
+  origins text NOT NULL CHECK (origins IN ('both','f7','dev','new')),
+  digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$')
+);
+\copy release_plan(name,phase,origins,digest) FROM 'plan.tsv' WITH (FORMAT text, DELIMITER '|')
+CREATE TEMP TABLE release_ledger (name text PRIMARY KEY);
+CREATE TEMP TABLE release_context (stage text NOT NULL, origin text, ai_enabled boolean);
+INSERT INTO release_context VALUES (:'plan_stage');
+
+SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existing_ledger,
+  to_regclass('public.numbered_migration_plans') IS NOT NULL AS existing_release,
+  :'plan_mode' = 'apply' AND :'plan_stage' = 'all' AS save_release \gset
+\if :existing_ledger
+INSERT INTO release_ledger SELECT name FROM public.schema_migrations;
+\endif
+\if :existing_release
+DO $receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
+    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version NOT IN ('d3.1-v1','d3.2-v2','d3.2-v3')) THEN
+    RAISE EXCEPTION 'Unsupported numbered migration plan history';
+  END IF;
+END
+$receipt$;
+UPDATE release_context c SET origin = r.origin, ai_enabled = r.ai_enabled
+  FROM public.numbered_migration_plans r WHERE r.version = 'd3.1-v1';
+\endif
+
+DO $baseline$
+DECLARE
+  context record;
+  actual text[];
+  base text[];
+  f7 text[];
+  dev text[];
+  missing_base boolean;
+  gap boolean;
+  ai_present boolean := to_regclass('public.ai_activity_public_v') IS NOT NULL;
+BEGIN
+  SELECT * INTO context FROM release_context;
+  SELECT ARRAY(SELECT name FROM release_ledger ORDER BY name),
+    ARRAY(SELECT name FROM release_plan WHERE phase = 'base' ORDER BY name),
+    ARRAY(SELECT name FROM release_plan WHERE origins IN ('both','f7') ORDER BY name),
+    ARRAY(SELECT name FROM release_plan WHERE origins IN ('both','dev') ORDER BY name)
+    INTO actual, base, f7, dev;
+  IF EXISTS (SELECT FROM release_ledger l LEFT JOIN release_plan p USING (name) WHERE p.name IS NULL) THEN
+    RAISE EXCEPTION 'Unsupported numbered database baseline: unrecognized applied migration';
+  END IF;
+
+  IF context.stage = 'base' THEN
+    IF context.origin IS NOT NULL OR EXISTS (SELECT FROM release_plan p JOIN release_ledger l USING (name)
+      WHERE p.phase <> 'base') OR actual <> base[1:cardinality(actual)] THEN
+      RAISE EXCEPTION 'Unsupported numbered database baseline for the fresh discovery boundary';
+    END IF;
+    UPDATE release_context SET origin = 'fresh', ai_enabled = false;
+    RETURN;
+  END IF;
+
+  IF NOT base <@ actual OR NOT EXISTS (SELECT FROM public."Permission" WHERE code = 'activity.discovery.read') THEN
+    RAISE EXCEPTION 'Unsupported numbered database baseline: finish the discovery bootstrap first';
+  END IF;
+  IF NOT ('012_ai_policy_knowledge' = ANY(actual))
+    AND (to_regclass('public."TrainingPolicySectionText"') IS NOT NULL
+      OR to_regclass('public.ai_training_section_v') IS NOT NULL) THEN
+    RAISE EXCEPTION 'Policy knowledge exists without the numbered 012 record. Review existing section text before upgrade.';
+  END IF;
+  IF ai_present <> (to_regrole('ai_gateway') IS NOT NULL)
+    OR (ai_present AND (to_regclass('public."AiKnowledgeChunk"') IS NULL OR
+      to_regclass('public.ai_my_registration_v') IS NULL OR to_regclass('public.ai_my_score_v') IS NULL)) THEN
+    RAISE EXCEPTION 'Unsupported partial local AI baseline';
+  END IF;
+
+  IF context.origin IS NULL THEN
+    UPDATE release_context SET origin = CASE actual
+      WHEN base THEN 'fresh' WHEN f7 THEN 'f7' WHEN dev THEN 'dev' END, ai_enabled = ai_present;
+    IF NOT FOUND OR (SELECT origin IS NULL FROM release_context) THEN
+      RAISE EXCEPTION 'Unsupported numbered database baseline: expected fresh, 41-entry F7/F10, or 43-entry dev';
+    END IF;
+    SELECT * INTO context FROM release_context;
+  ELSIF context.ai_enabled <> ai_present THEN
+    RAISE EXCEPTION 'The local AI baseline changed during this release';
+  END IF;
+
+  SELECT CASE context.origin WHEN 'fresh' THEN NOT (base <@ actual)
+    WHEN 'f7' THEN NOT (f7 <@ actual) WHEN 'dev' THEN NOT (dev <@ actual)
+    ELSE true END INTO missing_base;
+  IF missing_base OR EXISTS (
+    SELECT FROM release_plan p JOIN release_ledger l USING (name)
+    WHERE p.phase IN ('superseded','profile') AND context.origin <> 'dev'
+      OR p.phase = 'ai' AND NOT context.ai_enabled AND context.origin <> 'dev'
+  ) THEN
+    RAISE EXCEPTION 'The applied ledger does not match its recorded numbered baseline';
+  END IF;
+
+  WITH pending_steps AS (
+    SELECT p.step, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
+    WHERE (p.phase IN ('core','extension') OR (p.phase = 'ai' AND context.ai_enabled))
+      AND NOT (context.origin <> 'fresh' AND p.origins IN ('both', context.origin))
+  )
+  SELECT EXISTS (SELECT FROM pending_steps later JOIN pending_steps earlier ON earlier.step < later.step
+    WHERE later.applied AND NOT earlier.applied) INTO gap;
+  IF gap THEN
+    RAISE EXCEPTION 'Numbered release history has a gap in the planned execution order';
+  END IF;
+END
+$baseline$;
+
+CREATE FUNCTION pg_temp.migration_is_pending(migration_name text) RETURNS boolean
+LANGUAGE sql AS $$
+  SELECT NOT EXISTS (SELECT FROM release_ledger WHERE name = migration_name)
+    AND EXISTS (SELECT FROM release_plan p CROSS JOIN release_context c
+      WHERE p.name = migration_name AND (p.phase <> 'ai' OR c.ai_enabled));
+$$;
+
+CREATE FUNCTION pg_temp.check_migration_recorded(migration_name text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.schema_migrations WHERE name = migration_name) THEN
+    RAISE EXCEPTION 'Executed migration did not record its ledger entry: %', migration_name;
+  END IF;
+  INSERT INTO release_ledger(name) VALUES (migration_name);
+END
+$$;
+
+-- 026 legitimately recreates this view. Protect customized ownership, security
+-- options and grants, and let PostgreSQL's non-cascading DROP enforce dependents.
+CREATE FUNCTION pg_temp.check_activity_view_replacement() RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_class c WHERE oid = 'public.ai_activity_public_v'::regclass
+    AND relkind = 'v' AND relowner = current_user::regrole AND reloptions IS NULL
+    AND NOT EXISTS (SELECT FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+      WHERE a.grantee <> c.relowner AND (a.grantee <> 'ai_gateway'::regrole
+        OR a.privilege_type <> 'SELECT' OR a.is_grantable))
+    AND NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = c.oid AND attacl IS NOT NULL)) THEN
+    RAISE EXCEPTION 'Unsupported Activity AI view ownership, options or grants for numbered 026';
+  END IF;
+END
+$$;
+
+CREATE TEMP TABLE expected_policy (policy_key text, definition jsonb);
+CREATE TEMP TABLE expected_section (policy_key text, section_key text, category smallint);
+CREATE TEMP TABLE expected_rule (policy_key text, rule_key text, section_key text, metadata jsonb);
+\ir catalogue.sql
+
+CREATE FUNCTION pg_temp.check_policy_catalogue() RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  key constant text := 'hcmus-1028-2020-v1';
+BEGIN
+  IF (SELECT count(*) FROM expected_policy) <> 1 OR (SELECT count(*) FROM expected_section) <> 29
+    OR (SELECT count(*) FROM expected_rule) <> 74 THEN
+    RAISE EXCEPTION 'The pinned catalogue reference is incomplete';
+  END IF;
+  IF (SELECT definition FROM public."TrainingPolicy" WHERE policy_key = key) IS DISTINCT FROM
+    (SELECT definition FROM expected_policy WHERE policy_key = key)
+    OR EXISTS ((SELECT * FROM expected_section EXCEPT SELECT * FROM public."TrainingPolicySection" WHERE policy_key = key)
+      UNION ALL (SELECT * FROM public."TrainingPolicySection" WHERE policy_key = key EXCEPT SELECT * FROM expected_section))
+    OR EXISTS ((SELECT * FROM expected_rule EXCEPT SELECT * FROM public."TrainingPolicyRule" WHERE policy_key = key)
+      UNION ALL (SELECT * FROM public."TrainingPolicyRule" WHERE policy_key = key EXCEPT SELECT * FROM expected_rule)) THEN
+    RAISE EXCEPTION 'The existing immutable 019 policy catalogue differs from its pinned reference';
+  END IF;
+END
+$$;
+
+SELECT EXISTS (SELECT FROM release_ledger WHERE name = '019_function7_training_policy') AS existing_catalogue \gset
+\if :existing_catalogue
+DO $$ BEGIN PERFORM pg_temp.check_policy_catalogue(); END $$;
+\endif
+
+\if :save_release
+BEGIN;
+CREATE TABLE IF NOT EXISTS public.numbered_migration_plans (
+  version text PRIMARY KEY,
+  origin text NOT NULL CHECK (origin IN ('fresh','f7','dev')),
+  ai_enabled boolean NOT NULL,
+  completed_at timestamptz,
+  dispositions jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+REVOKE ALL ON public.numbered_migration_plans FROM PUBLIC;
+INSERT INTO public.numbered_migration_plans(version, origin, ai_enabled)
+  SELECT 'd3.1-v1', origin, ai_enabled FROM release_context ON CONFLICT (version) DO NOTHING;
+COMMIT;
+\endif

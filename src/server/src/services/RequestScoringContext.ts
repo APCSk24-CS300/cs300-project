@@ -1,8 +1,9 @@
 import type { PoolClient } from 'pg';
-import type { ApprovedPolicySourceReader, ApprovedPolicySources } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
+import { readOwnedScoreProof, type ApprovedPolicySourceReader, type ApprovedPolicySources } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
 import { hasConsistentAdjustments } from '../repositories/ParticipationRepository.ts';
 import type { ManagedRequest } from '../repositories/RequestWorkflowRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { hasCompleteScoringInventory, hasScoringRoutine } from '../repositories/ScoringInventory.ts';
 import { fingerprint } from './Function7PreviewService.ts';
 import { policyOccurrenceEntitlementRef } from './TrainingPolicyOccurrence.ts';
 
@@ -46,10 +47,16 @@ export const readRequestScoringContext: ApprovedPolicySourceReader = async (db,s
 		SELECT to_regclass('"ManagedRequest"') IS NOT NULL AS head,
 			to_regclass('"ManagedRequestDecision"') IS NOT NULL AS decision`);
 	if (!storage.head && !storage.decision) return { effects:[] };
-	if (!await mayRead(db,['ManagedRequest','ManagedRequestDecision','ManagedRequestAssignment','AuditLog'])) {
+	const routine = await hasScoringRoutine(db,'public.phase_d_approved_request_effects(text,integer)')
+		? 'phase_d_approved_request_effects'
+		: await hasScoringRoutine(db,'public.phase_d_owned_scoped_effects(text,integer)') ? 'phase_d_owned_scoped_effects' : null;
+	if (!routine && !await mayRead(db,['ManagedRequest','ManagedRequestDecision','ManagedRequestAssignment','AuditLog'])) {
+		const proof = await readOwnedScoreProof(db,studentId);
+		if (proof?.approved_request_exists === false) return { effects:[] };
 		return { effects:[],findings:unavailable };
 	}
-	const { rows: decisions } = await db.query<DecisionRow>(`
+	const { rows: decisions } = await db.query<DecisionRow>(routine
+		? `SELECT * FROM public.${routine}($1,$2)` : `
 		SELECT h.kind,h.semester_id::text AS "semesterId",h.activity_id AS "activityId",
 			d.reviewer_id AS reviewer,d.effect_ref AS "effectRef",d.basis,
 			coalesce(h.status='approved' AND d.outcome='approved' AND d.disposition='approved'
@@ -70,13 +77,15 @@ export const readRequestScoringContext: ApprovedPolicySourceReader = async (db,s
 		if (effectRef) uses.set(effectRef,(uses.get(effectRef) ?? 0)+1);
 	}
 	const heldNative = { scoreIds:[] as string[],evidence:[] as { recordId:string; revision:number }[] };
+	// Recognition resolves each exact historical binding below. The interpreter
+	// checks the complete metadata fingerprint even when catalogue RLS is on.
 	const recognitionAccess = !decisions.some(row => row.kind === 'external_recognition') ||
-		await mayRead(db,['RecognitionEntitlement','Recognition','RecognitionRequestDetail','Appeal','TrainingScore','ScoreChange','ScoreAdjustment',
-			'SemesterTrainingPolicy','TrainingPolicy','TrainingPolicySection','TrainingPolicyRule']);
+		await hasCompleteScoringInventory(db,[studentId],['RecognitionEntitlement','Recognition','RecognitionRequestDetail','Appeal','TrainingScore','ScoreChange','ScoreAdjustment',
+			'SemesterTrainingPolicy']);
 	const activityAccess = !decisions.some(row => row.kind === 'activity_score_appeal') ||
-		await mayRead(db,['ActivityScoreAwardClaim','TrainingScore','Participation','Registration','ParticipationListVersion','Appeal']);
+		await hasCompleteScoringInventory(db,[studentId],['ActivityScoreAwardClaim','TrainingScore','Participation','Registration','ParticipationListVersion','Appeal']);
 	const evidenceAccess = !decisions.some(row => row.kind === 'non_activity_score_appeal') ||
-		await mayRead(db,['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview']);
+		await hasCompleteScoringInventory(db,[studentId],['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview']);
 	const bindings = new Map([[semesterId,snapshot.binding]]);
 
 	for (const row of decisions) {
@@ -206,5 +215,5 @@ async function checkEvidenceEffect(db: PoolClient, studentId: string, row: Decis
 			AND r.receipt->'rows' @> jsonb_build_array(jsonb_build_object('recordId',s.record_id::text,'revision',e.revision,'changed',true))
 			AND $5='training-evidence:'||s.record_id::text||':'||e.revision::text
 	`,[studentId,row.semesterId,row.reviewer,JSON.stringify(row.basis),row.effectRef]);
-	return event;
+	return event && { ...event, ...(row.basis?.requiredSessionsMet === true && { requiredSessionsMet:true }) };
 }

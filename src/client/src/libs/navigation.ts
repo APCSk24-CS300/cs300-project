@@ -68,7 +68,6 @@ export const NAVIGATION: Record<RoleCode, NavItem[]> = {
   administrator: [
     { id: "dashboard", label: "nav.dashboard", href: "/admin/dashboard", status: "available", ucId: "UC-32" },
     { id: "users", label: "nav.userManagement", href: "/admin/users", status: "available", ucId: "UC-29" },
-    { id: "request-assignment", label: "nav.requestAssignment", href: "/admin/request-assignments", status: "available", ucId: "UC-33" },
     { id: "organizations", label: "nav.organizationManagers", href: "/admin/organizations", status: "available", ucId: "UC-29" },
     { id: "categories", label: "nav.activityCategories", href: "/admin/categories", status: "coming-soon", ucId: "UC-30" },
     { id: "configuration", label: "nav.configuration", href: "/admin/configuration", status: "available", ucId: "UC-30" },
@@ -87,9 +86,9 @@ export function getDashboardPath(role?: RoleCode | null): string {
   return NAVIGATION[role].find((item) => item.id === "dashboard")?.href ?? "/login";
 }
 
-export function navigationForRole(role: RoleCode, mockMode: boolean, permissions: string[]): NavItem[] {
+export function navigationForRole(role: RoleCode, _mockMode: boolean, permissions: string[]): NavItem[] {
   const items = NAVIGATION[role];
-  if (mockMode && role === "student" && permissions.includes("score.read_own")) {
+  if (role === "student" && permissions.includes("score.read_own")) {
     return items.map(item => item.ucId === "UC-24" ? {
       ...item, label: "nav.myTrainingScores", href: "/student/training-scores", status: "available",
     } : item);

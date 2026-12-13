@@ -46,7 +46,8 @@ const fromInput = (input?: EvidenceInput, occurrenceCode?: string): Entry => {
   const value=input?.value;
   return input ? { ...emptyEntry,...input,groupKey:input.groupKey ?? "",occurrenceCode,reason:input.reason ?? "",
     choice:value?.kind === "rule" ? "rule:"+value.ruleKey : value?.kind ?? "",
-    points:value && "points" in value && value.points !== undefined ? String(value.points) : "",
+    points:value?.kind === "measurement" ? String(value.measurement)
+      : value && "points" in value && value.points !== undefined ? String(value.points) : "",
     status:value?.kind === "status" ? value.status : "",
   } : { ...emptyEntry };
 };
@@ -54,9 +55,9 @@ const fromInput = (input?: EvidenceInput, occurrenceCode?: string): Entry => {
 function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined {
   const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,sourceReference,choice,points,status }=entry;
   const needsSource=group?.identity==="occurrence" && action==="record" && !occurrenceRef;
-  if (!studentNumber.trim() || !group || (needsSource && (!sourceReference.trim() || !reason.trim())) ||
-    (action !== "record" && (!recordId || !expectedRevision || !reason.trim())) ||
-    (group.identity === "activity_group" && !reason.trim())) return;
+  const needsReason=action!=="record" || needsSource || group?.identity==="activity_group" || group?.requiresVerificationBasis;
+  if (!studentNumber.trim() || !group || needsSource && !sourceReference.trim() || needsReason && !reason.trim() ||
+    action!=="record" && (!recordId || !expectedRevision)) return;
   let value: EvidenceValue | undefined;
   const whole = /^-?\d+$/.test(points.trim()) && Number.isSafeInteger(Number(points));
   if (choice.startsWith("rule:")) {
@@ -64,6 +65,11 @@ function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined
     if (!rule || rule.fixedPoints === null && !whole) return;
     value={ kind:"rule",ruleKey:rule.ruleKey,...(rule.fixedPoints === null && { points:Number(points) }) };
   } else if (choice === "points" && whole) value={ kind:"points",points:Number(points) };
+  else if (choice === "measurement" && group.measurement && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(points.trim())) {
+    const measurement=Number(points);
+    if (measurement<group.measurement.minimum || measurement>group.measurement.maximum) return;
+    value={ kind:"measurement",measurement };
+  }
   else if (choice === "unknown") value={ kind:"unknown" };
   else if (choice === "status" && status) value={ kind:"status",status };
   if (action !== "revoke" && !value) return;
@@ -71,7 +77,7 @@ function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined
     ...(needsSource && { sourceReference:sourceReference.trim() }),
     ...(action==="record" && group.identity==="occurrence" && occurrenceRef && { occurrenceRef }),
     ...(action !== "record" && { recordId,expectedRevision }),
-    ...((action !== "record" || needsSource || group.identity === "activity_group") && { reason:reason.trim() }),
+    ...(needsReason && { reason:reason.trim() }),
     ...(action !== "revoke" && { value }) };
 }
 
@@ -100,6 +106,7 @@ function EntryFields({ entry, groups, m, set, disabled }: {
   const choices=group ? [
     ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:item.label+" ("+item.ruleKey+")" })),
     ...(group.allowedPoints.length ? [{ value:"points",label:m.points }] : []),
+    ...(group.measurement ? [{ value:"measurement",label:m.measurement }] : []),
     ...(group.allowedStatuses.length ? [{ value:"status",label:m.status }] : []),
     ...(group.identity==="semester_assessment" && !group.allowedStatuses.length ? [{ value:"unknown",label:m.unknown }] : []),
   ] : [];
@@ -107,7 +114,7 @@ function EntryFields({ entry, groups, m, set, disabled }: {
     <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing}
       onChange={event=>change({ studentNumber:event.target.value })}/></FormField>
     <Picker label={m.group} value={entry.groupKey} placeholder={m.choose} disabled={disabled||existing}
-      options={groups.map(item=>({ value:item.groupKey,label:item.groupKey==="orientation"?m.status:item.groupKey }))}
+      options={groups.map(item=>({ value:item.groupKey,label:item.awardEffect==="context"?m.status:item.groupKey }))}
       onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"" })}/>
     {group?.identity==="occurrence" && !existing && !entry.occurrenceRef && <FormField label={m.sourceReference} hint={m.sourceHint} hideRequirementBadge>
       <TextInput value={entry.sourceReference} maxLength={200} disabled={disabled}
@@ -120,10 +127,15 @@ function EntryFields({ entry, groups, m, set, disabled }: {
       <FormField label={m.points} hint={entry.choice==="points" ? group?.allowedPoints.join(", ") : rule?.minimumPoints+"–"+rule?.maximumPoints}
         hideRequirementBadge><TextInput value={entry.points} inputMode="numeric" disabled={disabled}
           onChange={event=>change({ points:event.target.value })}/></FormField>}
+    {entry.action!=="revoke" && entry.choice==="measurement" && group?.measurement &&
+      <FormField label={m.measurement} hint={group.measurement.minimum+"–"+group.measurement.maximum} hideRequirementBadge>
+        <TextInput value={entry.points} inputMode="decimal" disabled={disabled} onChange={event=>change({ points:event.target.value })}/>
+      </FormField>}
     {entry.action!=="revoke" && entry.choice==="status" && <Picker label={m.status} value={entry.status} placeholder={m.choose}
       disabled={disabled} options={(group?.allowedStatuses ?? []).map(status=>({ value:status,label:m[status] }))}
       onChange={status=>change({ status:status as Entry["status"] })}/>}
-    {(existing || group?.identity === "activity_group" || group?.identity === "occurrence" && !entry.occurrenceRef) &&
+    {(existing || group?.identity === "activity_group" || group?.requiresVerificationBasis ||
+      group?.identity === "occurrence" && !entry.occurrenceRef) &&
       <FormField label={existing ? m.reason : group?.identity === "occurrence" ? m.sourceVerification : m.attestation}
         hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
       onChange={event=>change({ reason:event.target.value })}/></FormField>}

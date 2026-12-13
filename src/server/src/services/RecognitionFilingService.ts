@@ -29,7 +29,8 @@ export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['refer
 	if (term.kind !== 'resolved' || policy?.kind !== 'resolved') return null;
 	const { id, code } = term.semester;
 	const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
-	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override)
+	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override &&
+		(!rule.config || rule.config.eligibility !== 'review_required' && rule.points! >= 0))
 		.sort((a, b) => a.key.localeCompare(b.key))
 		.map(rule => ({ rule: { policyKey: policy.binding.policyKey, ruleKey: rule.key }, label: rule.applicability }));
 	return { categories, rules, semester: { id, label: semesterName(code) },

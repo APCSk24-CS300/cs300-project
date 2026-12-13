@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { readCurrentTrainingPolicy } from './TrainingPolicyRepository.ts';
 
 /** One section as the activity form lists it (openapi `TrainingSection`). */
 export interface TrainingSection {
@@ -25,10 +26,20 @@ export class TrainingSectionRepository implements TrainingSectionStore {
 	}
 
 	async listCurrent(): Promise<{ policyKey: string | null, items: TrainingSection[] }> {
-		const policy = await this.pool.query<{ policy_key: string }>(
-			'SELECT policy_key FROM "TrainingPolicy" ORDER BY created_at DESC, policy_key DESC LIMIT 1');
-		const policyKey = policy.rows[0]?.policy_key ?? null;
-		if (!policyKey) return { policyKey: null, items: [] };
+		const { policy } = await readCurrentTrainingPolicy(this.pool);
+		if (policy?.kind !== 'resolved') return { policyKey: null, items: [] };
+		const { policyKey } = policy.binding;
+		if (policy.policy.config) {
+			const bySection = new Map<string, TrainingSection>();
+			for (const rule of policy.policy.rules.values()) {
+				if (!rule.config?.activityAward || rule.config.eligibility === 'review_required') continue;
+				const existing = bySection.get(rule.section);
+				if (existing) existing.summary += ' / ' + rule.applicability;
+				else bySection.set(rule.section, { policyKey, sectionKey:rule.section,category:rule.category,
+					title:rule.section + ' ' + rule.applicability, summary:rule.applicability });
+			}
+			return { policyKey, items:[...bySection.values()].sort((a,b) => a.sectionKey.localeCompare(b.sectionKey,undefined,{ numeric:true })) };
+		}
 		const { rows } = await this.pool.query<{ section_key: string, category: number, title: string, summary: string }>(
 			`SELECT s.section_key, s.category::int AS category, t.title, t.summary
 			 FROM "TrainingPolicySection" s

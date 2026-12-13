@@ -4,6 +4,7 @@ import { NON_ACTIVITY_UPLOAD_FIELDS, readImportUpload } from '../middleware/Impo
 import { ok } from '../helper/adminResponses.ts';
 import { fields, function7Handler, invalid, pagination, previewParam } from '../controllers/ManagerAttendanceController.ts';
 import { Function7Error } from '../services/Function7Access.ts';
+import { isHandbookAssessmentStatus } from '../services/TrainingAssessmentPublisher.ts';
 import { evidenceUploadLimits, parseEvidenceUpload, type TrainingEvidenceReviewService } from '../services/TrainingEvidenceReview.ts';
 import { badFunction7Json, privateFunction7Response } from './ManagerAttendanceRoute.ts';
 
@@ -63,13 +64,15 @@ export function createTrainingEvidenceRoute(service:TrainingEvidenceReviewServic
 			const body=fields(req.body,['scope','studentNumber','facts','reason','expectedVerifiedAt']);
 			const selected=await scope(service,actor,body.scope);
 			if (selected.kind !== 'faculty') return invalid('Choose a non-activity scope');
-			const { discipline, disability, suspended, expelled }=fields(body.facts,['discipline','disability','suspended','expelled']);
+			const { discipline, disability, suspended, expelled, handbookStatus }=fields(body.facts,
+				['discipline','disability','suspended','expelled','handbookStatus']);
 			if ((discipline !== 'none' && discipline !== 'reprimand' && discipline !== 'warning') ||
-				typeof disability !== 'boolean' || typeof suspended !== 'boolean' || typeof expelled !== 'boolean') return invalid();
+				typeof disability !== 'boolean' || typeof suspended !== 'boolean' || typeof expelled !== 'boolean' ||
+				!isHandbookAssessmentStatus(handbookStatus)) return invalid();
 			ok(res,await service.publishAssessment({ actor, facultyId:selected.facultyId, semesterId:selected.semesterId,
 				studentId:text(body.studentNumber), reason:text(body.reason),
 				expectedVerifiedAt:body.expectedVerifiedAt === null ? null : text(body.expectedVerifiedAt),
-				facts:{ discipline, disability, suspended, expelled } }));
+				facts:{ discipline, disability, suspended, expelled, handbookStatus } }));
 		}),badFunction7Json);
 	router.all(base+'/previews',access.method(['POST']),...guard,parse,function7Handler(async (req,res,actor)=>{
 		let selection:Awaited<ReturnType<typeof scope>>;

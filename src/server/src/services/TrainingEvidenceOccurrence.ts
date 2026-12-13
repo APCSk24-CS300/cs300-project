@@ -71,7 +71,7 @@ export async function findEvidenceOccurrenceConflicts(db: Pick<PoolClient, 'quer
 				return requires && !claims.some(claim => claim.ruleKey === requires && claim.semesterId === row.semesterId) &&
 					!recognition.some(claim => claim.ruleKey === requires && claim.semesterId === row.semesterId);
 			}) ||
-			conflictsOnPolicyOccurrence([...claims,...recognition.map(row => recognitionClaim(policy,row))], policy.revision)) {
+			conflictsOnPolicyOccurrence([...claims,...recognition.map(row => recognitionClaim(policy,row))], policy)) {
 			for (const row of changes) conflicts.add(row.rowId);
 		}
 	}
@@ -258,6 +258,6 @@ export async function findActivityBaseOccurrenceConflicts(db: Query,
 				entitlementRef:row.activityId === ref && row.attested || recognition.length && row.activityId === null && row.verified
 					? policyOccurrenceEntitlementRef(studentId,ref,row.group) : undefined })),
 			...recognition.map(row => recognitionClaim(config.interpretation,row)),
-		], config.interpretation.revision);
+		], config.interpretation);
 	});
 }

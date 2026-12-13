@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { test, type TestContext } from 'node:test';
 import type { PoolClient } from 'pg';
@@ -9,7 +10,7 @@ import type { EvidenceReviewRow } from '../../src/repositories/TrainingEvidenceR
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type RuleEvidenceWrite } from '../../src/services/TrainingEvidenceLifecycle.ts';
 import { findEvidenceOccurrenceConflicts, lockTrainingPolicyOccurrences } from '../../src/services/TrainingEvidenceOccurrence.ts';
-import { distinctEntitlementRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { configuredPolicyRevision, distinctEntitlementRevision, handbookPolicyKey, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
 import { conflictsOnPolicyOccurrence, policyOccurrenceEntitlementRef, policyOccurrenceKey } from '../../src/services/TrainingPolicyOccurrence.ts';
 import { readApprovedActivityBaseConfiguration } from '../../src/repositories/ActivityTrainingPolicyRepository.ts';
 import { findActivityBaseOccurrenceConflicts } from '../../src/services/TrainingEvidenceOccurrence.ts';
@@ -86,6 +87,53 @@ async function waitOnOccurrence(db: PoolClient) {
 	}
 	assert.fail('the competing writer did not wait on the shared occurrence lock');
 }
+
+test('handbook UC-25 and UC-28 verify the bound semester and commit a nonnegative award once', { skip:!requestsDatabaseUrl }, async t => {
+	const pool = await fixture(t);
+	await pool.query(`DO $$ BEGIN
+		IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime') THEN CREATE ROLE app_runtime; END IF;
+		IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
+	END $$`);
+	await pool.query(readFileSync(new URL('../../../db/migrations/037_handbook_training_policy.sql',import.meta.url),'utf8'));
+	await pool.query(`INSERT INTO "Semester" VALUES (3,'Q12728','2027-09-01','2027-12-31');
+		INSERT INTO "SemesterTrainingPolicy" VALUES
+			(3,'${handbookPolicyKey}','${configuredPolicyRevision}','f7-manager','fixture approval','fixture publication','2027-05-01','2027-06-01');
+		INSERT INTO "ScoringPolicyVersion" (criterion_id,semester_id,activation_at,activated_at,weight,min_points,max_points,semester_cap)
+			VALUES (1,3,'2027-08-31T17:00Z','2027-08-01T00:00Z',1,0,20,20)`);
+	const proposal = { policyKey:handbookPolicyKey,ruleKey:'1.6.first-round' };
+	const occurredAt = '2027-09-14T09:00:00+07:00';
+	const http = await requestRecognitionHttp(pool,{ lifecycle:true,recognitionApproval:async () => ({
+		occurrenceRef:'issuer:handbook-competition',occurredAt,legacyCategory:'academic',revision:'handbook-fixture',
+		choices:[{ ruleKey:proposal.ruleKey,criterionId:'1',policyVersionId:'2',firstRoundCompleted:true },
+			{ ruleKey:'6.4.failed-assessment',criterionId:'1',policyVersionId:'2' }],
+	}) });
+	t.after(http.close);
+	http.setReferences({ ...defaultReferences,semester:{ id:'3',label:'Handbook term' },
+		rules:[{ rule:proposal,label:'First round' }] });
+	const { data: filing } = await http.json('/requests/filing-options?type=external_recognition&categoryCode=academic',200);
+	const draftKey = randomUUID();
+	const { data: filed } = await http.json('/requests',201,put({ type:'external_recognition',draftKey,contextToken:filing.contextToken,
+		proposedRule:proposal,categoryCode:'academic',subject:'Handbook external competition',description:'Verified external competition',
+		uploadHandles:[await http.stage(draftKey)] }));
+	const path = '/manager/appeals/'+filed.original.requestId;
+	const opening = await http.json(path+'/review-context?view=open',200,{},manager);
+	const { data: opened } = await http.json(path+'/open',200,put({ open:true },opening.response.headers.get('etag')),manager);
+	const review = await http.json(path+'/review-context',200,{},manager);
+	assert.deepEqual(review.data.policyChoices.map((choice: { rule: object }) => choice.rule),[proposal]);
+	const action = { action:'approve',type:'external_recognition',decisionToken:review.data.decisionToken,
+		evidenceIds:[opened.detail.revisions[0].evidence[0].evidenceId],rule:proposal,verificationBasis:'Issuer evidence reviewed',
+		ruleSelectionBasis:'First round completed',entitlementBasis:'Stable reviewed competition',
+		occurrenceVerification:{ occurredAt,verificationBasis:'Issuer confirms date and first round',firstRoundCompleted:true } };
+	const etag = review.response.headers.get('etag');
+	await http.json(path+'/actions',422,put({ ...action,occurrenceVerification:{...action.occurrenceVerification,
+		occurredAt:'2027-07-14T09:00:00+07:00'} },etag),manager);
+	const command = put(action,etag);
+	await http.json(path+'/actions',200,command,manager);
+	assert.equal((await http.json(path+'/actions',200,command,manager)).data.replayed,true);
+	assert.deepEqual((await pool.query(`SELECT m.policy_key,t.points_awarded::text,t.semester_id
+		FROM "RecognitionEntitlement" m JOIN "TrainingScore" t USING (score_id)`)).rows,
+		[{ policy_key:handbookPolicyKey,points_awarded:'5.00',semester_id:3 }]);
+});
 
 test('the shared comparator sees Recognition after waiting, including an equivalent later-term outcome', { skip:!requestsDatabaseUrl }, async t => {
 	const pool = await fixture(t);

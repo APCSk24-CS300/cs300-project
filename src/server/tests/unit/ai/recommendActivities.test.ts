@@ -209,15 +209,14 @@ test('preferences: chosen interests plus categories joined at least the threshol
 	assert.deepEqual(result, [3]);
 });
 
-test('TrainingScoreSectionGaps: a semester with no policy linked counts every section of the newest policy as missing', async () => {
+test('TrainingScoreSectionGaps: an unbound semester has no verified category gaps', async () => {
 	const pool = { async query(text: string) {
-		return text.includes('categoryCaps') ? { rows: [{ caps: [20, 25, 20, 25, 10, 20] }] } : { rows: [{ id: '20261' }] };
+		assert.doesNotMatch(text,/categoryCaps/);
+		return { rows: [{ id: '20261' }] };
 	} } as any;
 	// What OwnedTrainingPolicyScoreService returns without a SemesterTrainingPolicy row.
 	const unlinked = { async read() { return { summary: { categories: [] } }; } };
 	const { result, logs } = await captureErrors(() => new TrainingScoreSectionGaps(pool, unlinked).missingPoints('S1'));
-	assert.deepEqual([...result], [[1, 20], [2, 25], [3, 20], [4, 25], [5, 10], [6, 20]]);
-	assert.match(logs[0], /no training policy linked/);
-	const noPolicy = { async query(text: string) { return text.includes('categoryCaps') ? { rows: [] } : { rows: [{ id: '1' }] }; } } as any;
-	assert.equal((await captureErrors(() => new TrainingScoreSectionGaps(noPolicy, unlinked).missingPoints('S1'))).result.size, 0);
+	assert.equal(result.size, 0);
+	assert.deepEqual(logs, []);
 });

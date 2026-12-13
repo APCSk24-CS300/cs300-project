@@ -28,7 +28,7 @@ async function scoreSubject(db: PoolClient, subject: ReportScoreSubject, dates?:
 	const { studentId,semesterId,activityIds } = subject;
 	if (!semesterId) return { ...empty,status:'unavailable' };
 	const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,readRequestScoringContext);
-	const { summary,items,reportItems } = evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+	const { summary,items,reportItems,policy } = evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
 	if (summary.total === null) {
 		const status = summary.status === 'no_records' ? 'noRecords' : summary.status === 'not_assessed' ? 'notAssessed'
 			: summary.status === 'incomplete' ? 'incomplete' : 'unavailable';
@@ -52,7 +52,8 @@ async function scoreSubject(db: PoolClient, subject: ReportScoreSubject, dates?:
 		const index = item.category-1;
 		subtotals[index] = (subtotals[index] ?? 0n)+BigInt(item.effectivePoints);
 	}
-	return { status:'scored',total:boundPolicyCategories(subtotals,'not_applicable').total,contributions:selected.length };
+	const total = boundPolicyCategories(subtotals,'not_applicable',policy).total;
+	return { status:'scored',total,contributions:selected.length };
 }
 
 /** Existing report authorization selects the cohort and activity scope before this read. */

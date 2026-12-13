@@ -2515,6 +2515,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/training-score-evidence/assessment-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish reviewed classification facts
+         * @description UC-22. Requires live score.submit and certified scope for the student's scoring semester. Send null expectedVerifiedAt for initialization or the current stamp for a correction. The authorized Manager, database time and internal audit supply the provenance.
+         */
+        post: operations["publishTrainingAssessmentContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/training-score-evidence/previews": {
         parameters: {
             query?: never;
@@ -2955,6 +2975,10 @@ export interface components {
             points: number;
         } | {
             /** @enum {string} */
+            kind: "measurement";
+            measurement: number;
+        } | {
+            /** @enum {string} */
             kind: "status";
             /** @enum {string} */
             status: "completed" | "mandatory_not_completed" | "unknown";
@@ -2965,7 +2989,7 @@ export interface components {
         /** @description Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it. */
         F7PolicyEvidenceInput: {
             studentNumber: string;
-            /** @description Policy-defined group. New rule entries derive it from the rule key, and new orientation status entries derive it automatically. */
+            /** @description Policy-defined group. A new rule entry derives it from the bound policy. Corrections and revocations can derive it from the stored record. */
             groupKey?: string;
             /** @description Optional legacy canonical occurrence identity. Omit when using sourceReference. Do not supply the generated display code here. */
             occurrenceRef?: string;
@@ -3001,6 +3025,14 @@ export interface components {
                 requiresOccurrenceRef: boolean;
                 allowedStatuses: ("completed" | "mandatory_not_completed" | "unknown")[];
                 allowedPoints: number[];
+                /** @enum {string} */
+                frequency?: "semester" | "assessed_semester" | "reviewed_semester" | "activity" | "competition" | "project" | "paper" | "round" | "award" | "occurrence" | "decision_semester";
+                /** @description The reviewer supplies the verified evidence and eligibility basis in reason. */
+                requiresVerificationBasis?: boolean;
+                measurement?: {
+                    minimum: number;
+                    maximum: number;
+                };
                 rules: {
                     /** @description Published rule key from the bound policy. */
                     ruleKey: string;
@@ -3092,7 +3124,10 @@ export interface components {
             classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
             categories: {
                 category: number;
-                maximum: number;
+                maximum: number | null;
+                label?: string;
+                /** @enum {string} */
+                polarity?: "award" | "deduction";
                 /** @description Exact signed decimal amount encoded as a string. */
                 rawPoints: string | null;
                 /** @description Exact signed decimal amount encoded as a string. */
@@ -5964,6 +5999,8 @@ export interface components {
             sourceReference?: string;
             /** @description Manager attestation when the selected rule requires sessions. */
             requiredSessionsMet?: boolean;
+            /** @description Verified first-round completion for a handbook competition rule. */
+            firstRoundCompleted?: boolean;
         };
         AlreadyReflectedActivity: {
             /** @enum {string} */
@@ -6050,6 +6087,8 @@ export interface components {
             occurrenceReference?: string;
             /** @description Manager attestation when the selected rule requires sessions. */
             requiredSessionsMet?: boolean;
+            /** @description Verified first-round completion for a handbook competition rule. */
+            firstRoundCompleted?: boolean;
         };
         UC22RecordRevocation: {
             /** @enum {string} */
@@ -12416,6 +12455,50 @@ export interface operations {
             404: components["responses"]["Function7Error404"];
             409: components["responses"]["Function7Error409"];
             500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    publishTrainingAssessmentContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: {
+                        /** @enum {string} */
+                        kind: "non_activity";
+                        facultyId: string;
+                        semesterId: string;
+                    };
+                    studentNumber: string;
+                    facts: {
+                        /** @enum {string} */
+                        discipline: "none" | "reprimand" | "warning";
+                        disability: boolean;
+                        suspended: boolean;
+                        expelled: boolean;
+                        /** @enum {string|null} */
+                        handbookStatus?: "temporary_leave" | "within_training_period_no_registered_courses" | "completed_program_awaiting_graduation_eligibility" | "requires_review" | null;
+                    };
+                    reason: string;
+                    expectedVerifiedAt: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Audited facts with a new verifiedAt stamp. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Function7Error403"];
+            412: components["responses"]["Function7Error412"];
             503: components["responses"]["Function7Error503"];
         };
     };

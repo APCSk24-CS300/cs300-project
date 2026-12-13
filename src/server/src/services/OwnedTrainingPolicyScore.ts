@@ -193,8 +193,10 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 		}
 		if (!row.entry || !validLink(row,snapshot)) { add('integrity_exception','invalid_evidence_link'); continue; }
 		const accepted = validateTrainingPolicyEntry(policy,row.entry);
+		const attestation = row.evidenceId && snapshot.links.get(row.evidenceId)?.attestation?.trim();
 		if (accepted.kind !== 'accepted' || accepted.group !== row.group || (accepted.rule?.key ?? null) !== row.ruleKey ||
-			accepted.points !== row.points || (accepted.rule?.scope === 'occurrence' && !row.occurrenceRef && !row.activityId)) {
+			accepted.points !== row.points || (accepted.rule?.scope === 'occurrence' && !row.occurrenceRef && !row.activityId) ||
+			(policy.config && row.evidenceId && !attestation)) {
 			add('integrity_exception','invalid_evidence_link'); continue;
 		}
 		const official = row.activityId ? snapshot.activityVersions?.get(row.activityId) : undefined;
@@ -220,6 +222,8 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 				id:'evidence:'+row.recordId,studentId,semesterId,state:row.status,entry:row.entry,provenance:'verified',eligibility:eligible ? 'verified' : 'ineligible',
 				occurrenceRef,entitlementRef,
 				requiredSessionsMet:row.activityId ? eligible : approvedRevision?.requiredSessionsMet,
+				firstRoundCompleted:accepted.rule?.config?.eligibility === 'first_round'
+					? approvedRevision ? approvedRevision.firstRoundCompleted : !!attestation : undefined,
 				...(base && { replacesId:base.input.id }),
 			} });
 	}
@@ -281,9 +285,11 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			const sum = (values: readonly (string|null)[]) => values.some(value=>value === null) ? null
 				: String(values.reduce<bigint>((total,value)=>total+BigInt(value!),0n));
 			const hasRows = items.some(item=>item.category === index+1 && item.rawPoints !== null);
-			return { category:index+1,maximum:category.maximum,rawPoints:hasRows ? category.raw : null,
+			const semantics = policy.config?.categories[index];
+			return { category:index+1,maximum:category.maximum,
+				...(semantics && { label:semantics.label, polarity:semantics.polarity }),rawPoints:hasRows ? category.raw : null,
 				effectivePoints:hasRows || category.overridden ? String(category.effective) : null,
-				reasonCodes:category.overridden ? ['orientation_override'] : BigInt(category.raw)>BigInt(category.maximum) ? ['category_limit']
+				reasonCodes:category.maximum === null ? [] : category.overridden ? ['orientation_override'] : BigInt(category.raw)>BigInt(category.maximum) ? ['category_limit']
 					: BigInt(category.raw)<0n ? ['category_floor'] : [],
 				sections:[...sections].sort(([a],[b])=>a.localeCompare(b)).map(([sectionKey,rules])=>{
 					const groupItems=items.filter(item=>item.sectionKey===sectionKey);

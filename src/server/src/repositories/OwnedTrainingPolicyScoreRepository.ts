@@ -28,7 +28,7 @@ export interface ApprovedPolicyEffect {
 export interface ApprovedPolicySources {
 	effects: readonly ApprovedPolicyEffect[];
 	/** Attribution of a native UC-22 revision. The current record remains its only scoring input. */
-	evidenceProvenance?: readonly { recordId: string; revision: number; requiredSessionsMet?: boolean }[];
+	evidenceProvenance?: readonly { recordId: string; revision: number; requiredSessionsMet?: boolean; firstRoundCompleted?: boolean }[];
 	heldNative?: {
 		scoreIds: readonly string[];
 		evidence: readonly { recordId: string; revision: number }[];
@@ -181,7 +181,9 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		? await readMappedActivityAwards(db,studentId,semesterId,binding.policy,awards) : [];
 	const owner = approvedReader ? await approvedReader(db,studentId,semesterId,{ binding,evidence,awards,mappedActivityAwards:mapped }) : { effects:[] };
 	const { rows: [context] } = can('TrainingAssessmentContext') ? await db.query<ClassificationContext>(`
-		SELECT discipline,disability,suspended,expelled FROM "TrainingAssessmentContext"
+		SELECT discipline,disability,suspended,expelled
+			${binding.kind === 'resolved' && binding.policy.config ? ',handbook_status AS "handbookStatus"' : ''}
+		FROM "TrainingAssessmentContext"
 		WHERE student_user_id=$1 AND semester_id=$2 AND isfinite(verified_at)
 	`, [studentId,semesterId]) : { rows: [] };
 	const activities = [...new Set(evidence.flatMap(row => row.activityId ? [row.activityId] : []))];

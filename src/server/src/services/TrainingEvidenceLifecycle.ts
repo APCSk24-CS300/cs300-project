@@ -84,7 +84,9 @@ function prepare(policy: PolicyInterpretation, row: EvidenceReviewRow, scope: Ev
 	if (scope.kind === 'faculty' && (entry.rule?.scope === 'occurrence') !== (row.occurrenceRef !== undefined)) {
 		return invalid('Occurrence reference does not match the policy identity');
 	}
-	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence')) {
+	if (policy.config && !row.reason?.trim()) return invalid('Record the verified source, semester and eligibility basis');
+	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence' ||
+		entry.rule.config && (entry.rule.config.activityAward !== true || (entry.points ?? -1) < 0))) {
 		return invalid('Activity evidence requires an activity occurrence rule');
 	}
 	const status = row.entry.kind === 'unknown' || entry.orientation === 'unknown' ? 'unknown' : 'confirmed';

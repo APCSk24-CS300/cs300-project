@@ -55,5 +55,33 @@ BEGIN
 END
 $session_receipt$;
 
+DO $handbook$
+BEGIN
+  IF (SELECT count(*) FROM public."TrainingPolicySection" WHERE policy_key = 'hcmus-1028-2020-handbook-v1') <> 51
+    OR (SELECT count(*) FROM public."TrainingPolicyRule" WHERE policy_key = 'hcmus-1028-2020-handbook-v1') <> 75
+    OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."TrainingPolicyEvidence"'::regclass
+      AND tgname = 'handbook_verified_evidence_amount' AND tgenabled IN ('O','A')) THEN
+    RAISE EXCEPTION 'Handbook catalogue or evidence guard postcondition failed';
+  END IF;
+END
+$handbook$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v4',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v3' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $handbook_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v3'
+    WHERE current_plan.version = 'd3.2-v4' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The handbook plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$handbook_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v3';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v4';

@@ -46,11 +46,11 @@ history() {
 
 snapshot() {
     sql -c 'SELECT md5(concat(
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key) FROM "TrainingPolicy" p),
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, section_key) FROM "TrainingPolicySection" p),
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, rule_key) FROM "TrainingPolicyRule" p),
+      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key) FROM "TrainingPolicy" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
+      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, section_key) FROM "TrainingPolicySection" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
+      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, rule_key) FROM "TrainingPolicyRule" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY evidence_id) FROM "TrainingPolicyEvidence" p),
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY student_user_id, semester_id) FROM "TrainingAssessmentContext" p),
+      (SELECT jsonb_agg(to_jsonb(p) - '\''handbook_status'\'' ORDER BY student_user_id, semester_id) FROM "TrainingAssessmentContext" p),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY user_id) FROM "Student" p),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY score_id) FROM "TrainingScore" p),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY request_id) FROM "ManagedRequest" p),
@@ -102,11 +102,11 @@ sql <<'SQL'
 BEGIN;
 SET LOCAL ROLE phase_c_publisher;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM "TrainingPolicySection") <> 29 THEN RAISE EXCEPTION 'Publisher catalogue is hidden'; END IF;
+  IF (SELECT count(*) FROM "TrainingPolicySection") <> 80 THEN RAISE EXCEPTION 'Publisher catalogue is hidden'; END IF;
 END $$;
 SET LOCAL ROLE phase_c_requests;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM "TrainingPolicyRule") <> 74 OR EXISTS (SELECT FROM "TrainingPolicyEvidence") THEN
+  IF (SELECT count(*) FROM "TrainingPolicyRule") <> 149 OR EXISTS (SELECT FROM "TrainingPolicyEvidence") THEN
     RAISE EXCEPTION 'Unexpected Request service visibility';
   END IF;
 END $$;
@@ -146,7 +146,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$tampered/migrations"
-cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$tampered/"
+cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" "$tampered/"
 cp "$root"/migrations/*.sql "$tampered/migrations/"
 printf '\n-- tampered test artifact\n' >> "$tampered/migrations/033_activity_policy_sections_reconciliation.sql"
 if MIGRATE_DB="$test_db" sh "$tampered/migrate.sh" > "$failure_log" 2>&1; then

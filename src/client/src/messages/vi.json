@@ -3102,6 +3102,7 @@
     "choice": "Loại dữ liệu",
     "rule": "Quy tắc",
     "points": "Điểm",
+    "measurement": "Số liệu đã xác minh",
     "status": "Trạng thái",
     "occurrence": "Mã lần phát sinh",
     "sourceReference": "Đơn vị cấp và mã tham chiếu chính thức",

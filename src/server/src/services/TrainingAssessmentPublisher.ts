@@ -10,6 +10,11 @@ import type { EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
 
 type Assessment = { actor: string; studentId: string; semesterId: string; facultyId: string;
 	facts: ClassificationContext; reason: string; expectedVerifiedAt: string | null };
+export function isHandbookAssessmentStatus(value: unknown): value is ClassificationContext['handbookStatus'] {
+	return value === undefined || value === null || value === 'temporary_leave' ||
+		value === 'within_training_period_no_registered_courses' ||
+		value === 'completed_program_awaiting_graduation_eligibility' || value === 'requires_review';
+}
 const unavailable = () => new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'Verified publication authority is unavailable');
 
 /** Publishes the Manager's reviewed classification facts within certified historical faculty scope. */
@@ -19,7 +24,8 @@ export class TrainingAssessmentPublisher {
 	async publish(input: Assessment) {
 		const fact = input.facts;
 		if (!input.reason.trim() || !fact || !['none', 'reprimand', 'warning'].includes(fact.discipline) ||
-			![fact.disability, fact.suspended, fact.expelled].every(value => typeof value === 'boolean')) {
+			![fact.disability, fact.suspended, fact.expelled].every(value => typeof value === 'boolean') ||
+			!isHandbookAssessmentStatus(fact.handbookStatus)) {
 			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply the reviewed assessment facts and a reason');
 		}
 		return withTransaction(this.pool, async db => {
@@ -29,10 +35,15 @@ export class TrainingAssessmentPublisher {
 			await db.query('SELECT 1 FROM "Semester" WHERE semester_id=$1 FOR SHARE', [input.semesterId]);
 			const policy = await readHistoricalTrainingPolicy(db, input.semesterId);
 			if (policy.kind !== 'resolved') throw unavailable();
+			const configured = !!policy.policy.config;
+			if (!configured && fact.handbookStatus !== undefined) {
+				throw new Function7Error(422, 'VALIDATION_FAILED', 'Use the assessment facts for the bound semester policy');
+			}
 			const scoped = await privateScoringScopeRequired(db,true);
 			if (!await bindPrivateScoringScope(db, { operation:'assessment', actor:input.actor,
 				student:input.studentId, faculty:input.facultyId, semester:input.semesterId })) throw unavailable();
 			const { rows: [before] } = await db.query(`SELECT discipline,disability,suspended,expelled,
+				${configured ? 'handbook_status AS "handbookStatus",' : ''}
 				evidence_ref AS "sourceRef",verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"
 				FROM "TrainingAssessmentContext" WHERE student_user_id=$1 AND semester_id=$2 FOR UPDATE`,
 				[input.studentId, input.semesterId]);
@@ -40,15 +51,20 @@ export class TrainingAssessmentPublisher {
 				throw new Function7Error(412, 'PRECONDITION_FAILED', 'Reload the current assessment context');
 			}
 			const { rows: [after] } = await db.query(`INSERT INTO "TrainingAssessmentContext"
-				(student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id,verified_at)
-				VALUES ($1,$2,$3,$4,$5,$6,'manual-context:'||gen_random_uuid()::text,$7,clock_timestamp())
+				(student_user_id,semester_id,discipline,disability,suspended,expelled,evidence_ref,verified_by_user_id,verified_at
+					${configured ? ',handbook_status' : ''})
+				VALUES ($1,$2,$3,$4,$5,$6,'manual-context:'||gen_random_uuid()::text,$7,clock_timestamp()
+					${configured ? ',$8' : ''})
 				ON CONFLICT (student_user_id,semester_id) DO UPDATE SET discipline=excluded.discipline,
 					disability=excluded.disability,suspended=excluded.suspended,expelled=excluded.expelled,
 					evidence_ref=excluded.evidence_ref,verified_by_user_id=excluded.verified_by_user_id,
 					verified_at=greatest(excluded.verified_at,"TrainingAssessmentContext".verified_at+interval '1 microsecond')
+					${configured ? ',handbook_status=excluded.handbook_status' : ''}
 				RETURNING discipline,disability,suspended,expelled,evidence_ref AS "sourceRef",
-					verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"`,
-				[input.studentId, input.semesterId, fact.discipline, fact.disability, fact.suspended, fact.expelled, input.actor]);
+					verified_by_user_id AS "verifiedBy",verified_at::text AS "verifiedAt"
+					${configured ? ',handbook_status AS "handbookStatus"' : ''}`,
+				[input.studentId, input.semesterId, fact.discipline, fact.disability, fact.suspended, fact.expelled, input.actor,
+					...(configured ? [fact.handbookStatus === undefined ? before?.handbookStatus ?? null : fact.handbookStatus] : [])]);
 			const audited = { ...after, facultyId:input.facultyId, interpretationRevision:policy.binding.interpretationRevision };
 			if (scoped) {
 				await db.query('SELECT public.phase_d_record_assessment_audit($1,$2,$3,$4::jsonb,$5::jsonb)',

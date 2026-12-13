@@ -1,6 +1,7 @@
 import { reviewedEvidencePublication } from '../../src/services/TrainingAssessmentPublisher.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { test, type TestContext } from 'node:test';
 import type { Pool } from 'pg';
@@ -9,7 +10,7 @@ import { nonActivityResultRef, type NonActivityAppealAuthority } from '../../src
 import type { AppealAuthority } from '../../src/services/AppealFilingService.ts';
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { evidenceHeaders, TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
-import { interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { configuredPolicyRevision, handbookPolicyKey, interpretationRevision, policyKey } from '../../src/services/TrainingPolicyInterpretation.ts';
 import type { RequestSchemas } from '../../src/services/RequestInputs.ts';
 import { function7Http } from '../helpers/function7Http.ts';
 import { requestRecognitionHttp } from '../helpers/requestRecognitionHttp.ts';
@@ -36,7 +37,7 @@ const write = (body: object, etag?: string | null, key = randomUUID()) => ({
 	},
 });
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, handbook = false) {
 	const { pool,close } = await requestsFixture();
 	t.after(close);
 	await applyRequestsMigration(pool);
@@ -44,8 +45,19 @@ async function fixture(t: TestContext) {
 		INSERT INTO "Semester" VALUES (2,'Q22627','2027-01-01','2027-04-30');
 		INSERT INTO "RoleAllowedPermission" (role_id,permission_code) VALUES (41,'score.submit') ON CONFLICT DO NOTHING;
 		INSERT INTO "UserPermission"(user_id,permission_id) VALUES ('f7-manager',53) ON CONFLICT DO NOTHING`);
+	if (handbook) {
+		await pool.query(`DO $$ BEGIN
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime') THEN CREATE ROLE app_runtime; END IF;
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
+		END $$`);
+		await pool.query(readFileSync(new URL('../../../db/migrations/037_handbook_training_policy.sql',import.meta.url),'utf8'));
+	}
 	await pool.query(`INSERT INTO "SemesterTrainingPolicy" VALUES
-		(1,$1,$2,'f7-manager','historical','historical','2026-04-01','2026-05-01')`,[policyKey,interpretationRevision]);
+		(1,$1,$2,'f7-manager','historical','historical','2026-04-01','2026-05-01')`,
+		handbook ? [handbookPolicyKey,configuredPolicyRevision] : [policyKey,interpretationRevision]);
+	const availableSubjects = handbook ? {
+		donation:{ group:'6.4',ruleKeys:['6.4.failed-assessment','6.4.incomplete-attendance'],occurrenceRef:'verified-orientation-1' },
+	} : subjects;
 	let historyAvailable = true;
 	const faculty = controlledTrainingEvidenceFaculty(({ actor,facultyId }) =>
 		historyAvailable ? { assigned:actor === manager && facultyId === scope.facultyId,currentSemesterId:'2',
@@ -58,14 +70,14 @@ async function fixture(t: TestContext) {
 			faculty,...publication,
 			subject:async (_db,input) => {
 				if (input.actor !== manager || input.studentId !== student || input.semesterId !== '1' ||
-					!Object.hasOwn(subjects,input.subjectRef)) return null;
-				return { ...subjects[input.subjectRef as keyof typeof subjects],facultyId:scope.facultyId,revision:'controlled-subject-v1' };
+					!Object.hasOwn(availableSubjects,input.subjectRef)) return null;
+				return { ...availableSubjects[input.subjectRef as keyof typeof availableSubjects],facultyId:scope.facultyId,revision:'controlled-subject-v1' };
 			},
 		},
 		filingSubjects:async (db,actor,term) => {
 			if (actor !== student || term !== '1') return [];
 			const options: NonNullable<Awaited<ReturnType<AppealAuthority['subjects']>>> = [];
-			for (const [subjectRef,identity] of Object.entries(subjects)) {
+			for (const [subjectRef,identity] of Object.entries(availableSubjects)) {
 				const existing = await readTrainingEvidenceIdentity(db,scope,{ studentId:student,...identity });
 				const record: RequestSchemas['EffectiveRecordContext'] = existing?.status === 'confirmed' ? {
 					state:'recorded',ref:nonActivityResultRef(existing.recordId),revision:String(existing.revision),
@@ -141,6 +153,24 @@ const approve = (context: { decisionToken: string }, evidenceId: string, recordC
 });
 const reflected = (command: ReturnType<typeof approve>, relatedResultRef: string) => ({
 	...command,action:'reject',disposition:'already_reflected',reason:'Already reflected',relatedResultRef,
+});
+
+test('handbook UC-33 approves a signed deduction in the existing evidence ledger', { skip:!requestsDatabaseUrl }, async t => {
+	const { pool,file } = await fixture(t,true);
+	const request = await file('donation');
+	const review = await request.context();
+	const etag = review.response.headers.get('etag');
+	const change = { operation:'record_missing',occurrenceBasis:'Verified the orientation round and failed assessment in semester 1',
+		value:{ kind:'rule',rule:{ policyKey:handbookPolicyKey,ruleKey:'6.4.failed-assessment' },requestedPoints:-10 },
+	} as const;
+	const command = write(approve(review.data,request.evidenceId,change),etag);
+	await request.act(200,command);
+	assert.equal((await request.act(200,command)).data.replayed,true);
+	const persisted = await readEffectiveTrainingEvidence(pool,student,'1');
+	assert.equal(persisted.length,1);
+	assert.equal(persisted[0].points,-10);
+	assert.equal(persisted[0].ruleKey,change.value.rule.ruleKey);
+	assert.equal((await pool.query('SELECT FROM "TrainingScore"')).rowCount,0);
 });
 
 async function race<T,U>(pool: Pool, table: 'TrainingEvidenceEvent'|'RequestNoticeCorrelation',

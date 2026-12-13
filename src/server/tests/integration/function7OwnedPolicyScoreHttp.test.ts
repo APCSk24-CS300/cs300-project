@@ -13,7 +13,8 @@ import { AdminAccessRepository } from '../../src/repositories/AdminAccessReposit
 import { controlledTrainingEvidenceFaculty } from '../../src/services/TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceReviewService } from '../../src/services/TrainingEvidenceReview.ts';
 import { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
-import { policyKey, interpretationRevision, distinctEntitlementRevision } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { policyKey, interpretationRevision, distinctEntitlementRevision, handbookPolicyKey, configuredPolicyRevision } from '../../src/services/TrainingPolicyInterpretation.ts';
+import { reviewedEvidencePublication } from '../../src/services/TrainingAssessmentPublisher.ts';
 import { assertMatchesContract } from '../helpers/openapiContract.ts';
 
 const env = process.env.FUNCTION7_EVIDENCE_TEST_DATABASE_URL;
@@ -252,5 +253,49 @@ test('G owned policy summary and detail use real PostgreSQL and canonical respon
 		const violation=await draft([row('2.1.reprimand','one-violation'),row('2.1.warning','one-violation')]);
 		assert.deepEqual(violation.items.map(item=>item.disposition),['conflict','conflict']);
 		assert.equal((await get(summary+'?semesterId=1',200,'other')).total,32);
+	});
+	await t.test('UC-24 exposes the bound handbook meanings and signed reviewed contributions',async()=>{
+		await pool.query(`DO $$ BEGIN
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime') THEN CREATE ROLE app_runtime; END IF;
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
+		END $$`);
+		await pool.query(read('db/migrations/037_handbook_training_policy.sql'));
+		await pool.query(`INSERT INTO "Semester" VALUES (4,'Q12728','2027-09-01','2027-12-31')`);
+		await pool.query(`INSERT INTO "SemesterTrainingPolicy" VALUES
+				(4,$1,$2,'owner','fixture','fixture','2027-04-01','2027-05-01')`,[handbookPolicyKey,configuredPolicyRevision]);
+		const reviews = new TrainingEvidenceReviewService(pool,{
+			faculty:controlledTrainingEvidenceFaculty(() => ({
+				assigned:true,currentSemesterId:'4',historicalFaculty:new Map(),revision:'handbook-fixture',
+			})),...reviewedEvidencePublication(),
+		});
+		const reviewed = await reviews.create('owner',{ kind:'faculty',facultyId:'A',semesterId:'4' },[
+			{ studentNumber:'other',reason:'Verified compliance records',value:{ kind:'rule',ruleKey:'1.1.compliance' } },
+			{ studentNumber:'other',sourceReference:'Student Affairs / test assessment',reason:'Verified required orientation assessment',
+				value:{ kind:'rule',ruleKey:'6.4.failed-assessment' } },
+		]);
+		assert.deepEqual(reviewed.items.map(item=>item.disposition),['ready','ready']);
+		await reviews.confirm('owner',reviewed.previewId,reviewed.revision,randomUUID(),['1','2'],true);
+		const score = await get(summary+'?semesterId=4',200,'other');
+		assert.equal(score.total,5);
+		assert.equal(score.policyKey,handbookPolicyKey);
+		assert.deepEqual(score.categories.map(category=>category.maximum),[30,20,25,25,30,null]);
+		assert.equal(score.categories[5].polarity,'deduction');
+		assert.equal(score.categories[5].effectivePoints,'-10');
+		const contributions = await get(detail+'?semesterId=4&category=6',200,'other');
+		assert.deepEqual(contributions.items.map(item=>item.effectivePoints),['-10']);
+
+		const additional = await reviews.create('owner',{ kind:'faculty',facultyId:'A',semesterId:'4' },[
+			{ studentNumber:'other',groupKey:'gpa',reason:'Verified the transcript provided for this semester',
+				value:{ kind:'measurement',measurement:6.5 } },
+			{ studentNumber:'other',reason:'Verified the residence declaration failure',
+				value:{ kind:'rule',ruleKey:'6.2.residence-failure' } },
+		]);
+		assert.deepEqual(additional.items.map(item=>item.proposedPoints),['7','-15']);
+		await reviews.confirm('owner',additional.previewId,additional.revision,randomUUID(),['1','2'],true);
+		const clamped = await get(summary+'?semesterId=4',200,'other');
+		assert.equal(clamped.status,'available');
+		assert.equal(clamped.total,0);
+		assert.equal(clamped.categories[0].effectivePoints,'22');
+		assert.equal(clamped.categories[5].effectivePoints,'-25');
 	});
 });

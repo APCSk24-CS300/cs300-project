@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -16,7 +17,7 @@ export default function ManagerActivityDiscoveryPage() {
     <>
       <PageHeader title={t("title")} description={t("description")} />
       <ManagerActivityTabs current="/manager/activity-discovery" />
-      <ActivityDiscoveryView />
+      <Suspense><ActivityDiscoveryView /></Suspense>
     </>
   );
 }

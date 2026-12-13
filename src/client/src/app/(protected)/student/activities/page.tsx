@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -10,5 +11,5 @@ export async function generateMetadata() {
 
 export default function StudentActivitiesPage() {
   const t = useTranslations("pages.activities");
-  return <><PageHeader title={t("title")} description={t("description")} /><ActivityDiscoveryView /></>;
+  return <><PageHeader title={t("title")} description={t("description")} /><Suspense><ActivityDiscoveryView /></Suspense></>;
 }

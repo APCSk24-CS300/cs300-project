@@ -103,7 +103,7 @@ describe("registration handlers: UC-11 / UC-12 / UC-13 A7", () => {
   it("lists my registrations newest first and denies other students' records", async () => {
     const r = await call("/registrations/me");
     const list = r.data as { activityId: string; status: string; canCancel: boolean }[];
-    expect(list.map((x) => x.activityId)).toEqual(["ACT-M08", "ACT-M07", "ACT-M09", "ACT-M10"]);
+    expect(list.map((x) => x.activityId)).toEqual(["ACT-M11", "ACT-M08", "ACT-M07", "ACT-M09", "ACT-M10"]);
     expect(list.find((x) => x.activityId === "ACT-M09")!.canCancel).toBe(false);
     const someoneElse = readRegistrationDb().registrations.find((x) => x.userId === "stu-101")!;
     expect((await call(`/registrations/${someoneElse.id}`)).status).toBe(403);

@@ -227,7 +227,8 @@ const MAX_RANKED_ROWS = 100;
 
 /**
  * Score category of an activity ("Section 2" for policy section 2.3), or null when it has none. The view gives the
- * section of the organizer's published scoring rule, else the section Student Affairs confirmed (migration 039).
+ * section of the organizer's published scoring rule, else the section Student Affairs confirmed under the policy
+ * published for the activity's semester (migrations 039, 042).
  */
 function sectionOf(row: ActivityRow): number | null {
 	const key = row.training_section_key;

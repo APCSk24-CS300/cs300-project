@@ -29,7 +29,7 @@ export interface ActivityRow {
 	schedule: unknown,
 	category_id?: number | null,           // ranked searches only (migration 026)
 	training_section_key?: string | null   // ranked searches only: section of the published scoring rule, else the
-	                                       // confirmed section, e.g. '2.3'; null when neither (migrations 026, 039)
+	                                       // confirmed section, e.g. '2.3'; null when neither (migrations 026, 039, 042)
 }
 
 /** One of the user's own registrations. Contains no user id (FR-013). */

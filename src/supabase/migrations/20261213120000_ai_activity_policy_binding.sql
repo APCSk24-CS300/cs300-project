@@ -1,8 +1,9 @@
--- Mirror db/migrations/039_ai_activity_policy_binding.sql for hosted databases, and bring the hosted preference view
+-- Mirror db/migrations/039_ai_activity_policy_binding.sql and 042_ai_confirmed_section_policy.sql for hosted databases, and bring the hosted preference view
 -- in line with numbered 027 once participation invalidation exists.
 -- ai_activity_public_v:
 --   base_points           the fixed points of the activity's published numeric scoring binding; NULL without one.
---   training_section_key  the section of the published scoring rule, else the section confirmed by Student Affairs.
+--   training_section_key  the section of the published scoring rule, else the section confirmed by Student Affairs
+--                         when it belongs to the policy published for the activity's semester (numbered 042).
 --   Hosted databases without the pending Function 7 binding table ("ActivityTrainingPolicy") get NULL points and
 --   confirmed sections only. Re-run this file after the binding table is deployed there.
 -- ai_my_participated_category_v: counts only participation that has not been invalidated, when the column exists.
@@ -28,7 +29,7 @@ BEGIN
               FROM public."ActivitySchedule" s
              WHERE s.activity_id = a.activity_id) AS schedule,
            a.category_id,
-           COALESCE(%s, CASE WHEN a.section_classification = 'confirmed' THEN a.training_section_key END) AS training_section_key
+           COALESCE(%s, %s) AS training_section_key
     FROM public."Activity" a
     JOIN public."ActivityCategory" c ON c.category_id = a.category_id
     JOIN public."Organization" o ON o.organization_id = a.organization_id
@@ -43,6 +44,11 @@ BEGIN
       FROM public."ActivityTrainingPolicy" b
       JOIN public."TrainingPolicyRule" r ON r.policy_key = b.policy_key AND r.rule_key = b.base_rule_key
       WHERE b.activity_id = a.activity_id)$sql$
+    ELSE 'NULL::text' END,
+  CASE WHEN to_regclass('public."SemesterTrainingPolicy"') IS NOT NULL THEN $sql$CASE WHEN a.section_classification = 'confirmed'
+      AND a.training_policy_key = (SELECT p.policy_key FROM public."SemesterTrainingPolicy" p
+                                   WHERE p.semester_id = COALESCE(a.scoring_semester_id, a.semester_id))
+      THEN a.training_section_key END$sql$
     ELSE 'NULL::text' END);
 
   IF EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."Participation"'::regclass

@@ -32,6 +32,15 @@ test('sectionDocument is deterministic, official, public, keyed by policy and se
 	assert.equal(parseSectionSourceId('activity:ACT-1'), null);
 });
 
+test('sectionDocument uses the policy\'s own category label when the view gives one (handbook policy, migration 041)', () => {
+	const handbook = { ...structuredClone(SECTIONS[0]!), policy_key: 'hcmus-1028-2020-handbook-v1', section_key: '5.10', category: 5,
+		category_title: 'Additional incentives' };
+	const doc = sectionDocument(handbook);
+	assert.match(doc.content, /\nCategory 5: Additional incentives\n/);
+	assert.deepEqual(parseSectionSourceId(doc.sourceId), { policyKey: 'hcmus-1028-2020-handbook-v1', sectionKey: '5.10' });
+	assert.match(sectionDocument(SECTIONS[0]!).content, /\nCategory 1: Academic engagement\n/, 'older views keep the old labels');
+});
+
 test('indexer: first run embeds every section in one batch; a rerun embeds nothing', async () => {
 	const store = new FakeKnowledgeStore();
 	const emb = new FakeEmbeddingClient();

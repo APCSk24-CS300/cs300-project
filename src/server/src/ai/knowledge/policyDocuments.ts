@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-/** One row of ai_training_section_v (migration 012). */
+/** One row of ai_training_section_v (migration 012; the handbook policy's text since migration 041). */
 export interface PolicySectionRow {
 	policy_key: string,
 	section_key: string,
@@ -8,7 +8,8 @@ export interface PolicySectionRow {
 	title: string,
 	summary: string,
 	keywords: string,
-	rules: { rule_key: string, description: string | null, points: number | null, unit: string | null }[]
+	rules: { rule_key: string, description: string | null, points: number | null, unit: string | null }[],
+	category_title?: string | null   // the policy's own category label (migration 041); older views have none
 }
 
 /** A chunk ready to embed and store in AiKnowledgeChunk (one per policy section, research R3). */
@@ -23,6 +24,7 @@ export interface KnowledgeDocument {
 	trust: 'official'
 }
 
+/** Category labels of the older policy (hcmus-1028-2020-v1), used only when the view gives no category_title. */
 const CATEGORY_NAMES: Record<number, string> = {
 	1: 'Academic engagement',
 	2: 'Compliance with university regulations',
@@ -58,7 +60,7 @@ export function sectionDocument(row: PolicySectionRow): KnowledgeDocument {
 		.map(r => `- ${r.description}${points(r.points)}${r.unit ? `, per ${r.unit}` : ''}`);
 	const content = [
 		`Training policy section ${row.section_key}: ${row.title}`,
-		`Category ${row.category}: ${CATEGORY_NAMES[row.category] ?? ''}`.trim(),
+		`Category ${row.category}: ${row.category_title?.trim() || (CATEGORY_NAMES[row.category] ?? '')}`.trim(),
 		row.summary,
 		...(rules.length > 0 ? ['Rules:', ...rules] : []),
 		...(row.keywords?.trim() ? [`Keywords: ${row.keywords.trim()}`] : [])

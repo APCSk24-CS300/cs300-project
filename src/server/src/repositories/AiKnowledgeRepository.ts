@@ -54,8 +54,9 @@ export class AiKnowledgeRepository implements KnowledgeStore {
 
 	async policySections(): Promise<PolicySectionRow[]> {
 		const { rows } = await this.pool.query<PolicySectionRow>(
-			`SELECT policy_key, section_key, category::int AS category, title, summary, keywords, rules
-			 FROM ai_training_section_v
+			`SELECT policy_key, section_key, category::int AS category, title, summary, keywords, rules,
+			        to_jsonb(v)->>'category_title' AS category_title   -- migration 041; NULL on older views
+			 FROM ai_training_section_v v
 			 ORDER BY policy_key, string_to_array(section_key, '.')::int[]`);
 		return rows;
 	}

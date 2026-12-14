@@ -12,10 +12,10 @@ export interface PolicySectionRow {
 	category_title?: string | null   // the policy's own category label (migration 041); older views have none
 }
 
-/** A chunk ready to embed and store in AiKnowledgeChunk (one per policy section, research R3). */
+/** A chunk ready to embed and store in AiKnowledgeChunk: one per policy section (research R3), or a handbook piece. */
 export interface KnowledgeDocument {
-	sourceType: 'scoring_policy',
-	sourceId: string,            // `<policy_key>:<section_key>`
+	sourceType: 'scoring_policy' | 'procedure',
+	sourceId: string,            // `<policy_key>:<section_key>`, or `stsv-2025:<unit>` for the handbook
 	chunkIndex: number,
 	title: string,
 	content: string,

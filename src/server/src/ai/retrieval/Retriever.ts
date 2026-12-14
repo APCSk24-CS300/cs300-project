@@ -79,9 +79,19 @@ export interface PolicyPassage {
 	content: string
 }
 
-/** Policy search for the chat: chunks within the 0.35 threshold, closest first. */
+/** One piece of the student handbook as the chat model sees it (search_handbook tool). */
+export interface HandbookPassage {
+	source: string,          // edition and piece, e.g. stsv-2025:042
+	trust: 'official' | 'staff_written',
+	distance: number,
+	content: string          // starts with where it comes from: part, chapter, article and printed pages
+}
+
+/** Knowledge search for the chat: chunks within the 0.35 threshold, closest first. */
 export interface PolicySearch {
-	searchPolicy(query: string, limit: number): Promise<PolicyPassage[]>
+	searchPolicy(query: string, limit: number): Promise<PolicyPassage[]>,
+	/** Optional so older fakes still work; the search_handbook tool is offered only when it exists. */
+	searchHandbook?(query: string, limit: number): Promise<HandbookPassage[]>
 }
 
 /** PolicySearch over the Retriever. Content is escaped so a passage cannot pose as a prompt tag (design 5.1). */
@@ -99,5 +109,11 @@ export class RetrieverPolicySearch implements PolicySearch {
 			return { policy_key: h.sourceId.slice(0, i), section_key: h.sourceId.slice(i + 1), trust: h.trust,
 				distance: Math.round(h.distance * 1000) / 1000, content: escapeTags(h.content) };
 		});
+	}
+
+	async searchHandbook(query: string, limit: number): Promise<HandbookPassage[]> {
+		const out = await this.retriever.search({ text: query, sourceTypes: ['procedure'], audiences: ['public'], limit, threshold: MATCH_THRESHOLD });
+		return out.hits.map(h => ({ source: `${h.sourceId}#${h.chunkIndex}`, trust: h.trust,
+			distance: Math.round(h.distance * 1000) / 1000, content: escapeTags(h.content) }));
 	}
 }

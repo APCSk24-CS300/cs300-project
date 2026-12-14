@@ -66,7 +66,7 @@ export class FakeKnowledgeStore implements KnowledgeStore {
 	}
 	async deactivateOthers(sourceType: string, keep: string[]) {
 		let n = 0;
-		for (const c of this.chunks.values()) if (c.sourceType === sourceType && c.isActive && !keep.includes(c.sourceId)) { c.isActive = false; n++; }
+		for (const c of this.chunks.values()) if (c.sourceType === sourceType && c.isActive && !keep.includes(`${c.sourceId}#${c.chunkIndex}`)) { c.isActive = false; n++; }
 		return n;
 	}
 	async countActive(sourceType: string) { return [...this.chunks.values()].filter(c => c.sourceType === sourceType && c.isActive).length; }

@@ -33,6 +33,7 @@ export interface KnowledgeStore {
 	chunkHashes(sourceType: string): Promise<StoredChunkHash[]>,
 	upsertChunks(chunks: (KnowledgeDocument & { embedding: number[] })[]): Promise<void>,
 	/** Marks every active chunk of the type whose source is not in `keep` inactive; returns how many. */
+	/** Deactivates the source's active chunks not listed in `keep`, as `<source_id>#<chunk_index>` keys. */
 	deactivateOthers(sourceType: string, keep: string[]): Promise<number>,
 	countActive(sourceType: string): Promise<number>,
 	search(query: ChunkSearch): Promise<ChunkHit[]>
@@ -93,7 +94,7 @@ export class AiKnowledgeRepository implements KnowledgeStore {
 	async deactivateOthers(sourceType: string, keep: string[]): Promise<number> {
 		const res = await this.pool.query(
 			`UPDATE "AiKnowledgeChunk" SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
-			 WHERE source_type = $1 AND is_active AND NOT (source_id = ANY ($2::text[]))`, [sourceType, keep]);
+			 WHERE source_type = $1 AND is_active AND NOT ((source_id || '#' || chunk_index) = ANY ($2::text[]))`, [sourceType, keep]);
 		return res.rowCount ?? 0;
 	}
 

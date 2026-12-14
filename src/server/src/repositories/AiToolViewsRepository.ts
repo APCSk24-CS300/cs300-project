@@ -28,7 +28,8 @@ export interface ActivityRow {
 	seats_left: number | null,
 	schedule: unknown,
 	category_id?: number | null,           // ranked searches only (migration 026)
-	training_section_key?: string | null   // ranked searches only: policy section, e.g. '2.3'; null when unclassified
+	training_section_key?: string | null   // ranked searches only: section of the published scoring rule, else the
+	                                       // confirmed section, e.g. '2.3'; null when neither (migrations 026, 039)
 }
 
 /** One of the user's own registrations. Contains no user id (FR-013). */

@@ -29,9 +29,9 @@ const BASE_SELECT = `
    mine.queue_sequence AS queue_position,
    CASE WHEN viewer.user_id IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM "ActivityFollow" af WHERE af.activity_id = a.activity_id AND af.user_id = $1) END AS is_followed,
    sem.semester_id, sem.quarter_academic_year AS semester_name, sem2.semester_id AS second_semester_id, sem2.quarter_academic_year AS second_semester_name, a.status AS activity_status, a.topic,
-   (SELECT sc.base_points FROM "ActivityScore" sc WHERE sc.activity_id=a.activity_id ORDER BY sc.policy_version_id DESC LIMIT 1) AS score_points,
-   (SELECT cr.criterion_id::text FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id JOIN "ScoreCriterion" cr ON cr.criterion_id=pv.criterion_id WHERE sc.activity_id=a.activity_id ORDER BY sc.policy_version_id DESC LIMIT 1) AS criterion_id,
-   (SELECT cr.name FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id JOIN "ScoreCriterion" cr ON cr.criterion_id=pv.criterion_id WHERE sc.activity_id=a.activity_id ORDER BY sc.policy_version_id DESC LIMIT 1) AS criterion_name
+   (SELECT pts.base_points FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id) AS score_points,
+   (SELECT pts.criterion_id FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id) AS criterion_id,
+   (SELECT pts.criterion_name FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id) AS criterion_name
  FROM "Activity" a
  LEFT JOIN "Student" viewer ON viewer.user_id=$1
  JOIN "Organization" o ON o.organization_id = a.organization_id
@@ -87,7 +87,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
         if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
-        if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM "ActivityScore" sc JOIN "ScoringPolicyVersion" pv ON pv.policy_version_id=sc.policy_version_id WHERE sc.activity_id=a.activity_id AND pv.criterion_id::text = ANY($${n}::text[]))`);
+        if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
         const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
         const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);

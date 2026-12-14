@@ -171,5 +171,31 @@ BEGIN
 END
 $published_points_receipt$;
 
+DO $confirmed_section$
+BEGIN
+  IF to_regclass('public.ai_activity_public_v') IS NOT NULL
+    AND position('"SemesterTrainingPolicy"' IN pg_get_viewdef('public.ai_activity_public_v'::regclass)) = 0 THEN
+    RAISE EXCEPTION 'AI confirmed section policy postcondition failed';
+  END IF;
+END
+$confirmed_section$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v8',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v7' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $confirmed_section_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v7'
+    WHERE current_plan.version = 'd3.2-v8' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The confirmed section plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$confirmed_section_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v7';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v8';

@@ -114,5 +114,115 @@ BEGIN
 END
 $localization_receipt$;
 
+DO $private_scoring_rls$
+DECLARE item record;
+BEGIN
+  -- A valid evidence lock must also be able to read its policy dependencies.
+  FOR item IN SELECT * FROM (VALUES
+      ('TrainingEvidenceState', ARRAY['record_id','student_user_id','semester_id','policy_key','activity_id','interpretation_revision']),
+      ('TrainingEvidenceReview', ARRAY['review_id','actor_user_id','semester_id','policy_key','activity_id','interpretation_revision','receipt','expires_at'])
+    ) AS dependencies(relation_name,column_names) LOOP
+    IF NOT EXISTS (SELECT FROM pg_class WHERE oid=format('public.%I',item.relation_name)::regclass AND relrowsecurity)
+      OR NOT EXISTS (SELECT FROM pg_policy WHERE polrelid=format('public.%I',item.relation_name)::regclass
+        AND polname='reconciled_scoring_evidence_read' AND polcmd='r' AND polpermissive
+        AND polroles=ARRAY['app_runtime'::regrole::oid] AND pg_get_expr(polqual,polrelid)='true')
+      OR EXISTS (SELECT FROM unnest(item.column_names) AS c(name)
+        WHERE NOT has_column_privilege('app_runtime',format('public.%I',item.relation_name),c.name,'SELECT')) THEN
+      RAISE EXCEPTION 'Missing private scoring policy dependency access on %',item.relation_name;
+    END IF;
+  END LOOP;
+  IF (SELECT count(*) FROM pg_class WHERE oid IN ('public."TrainingPolicyEvidence"'::regclass,
+      'public."TrainingAssessmentContext"'::regclass) AND relrowsecurity) <> 2 THEN
+    RAISE EXCEPTION 'Private scoring RLS is not enabled';
+  END IF;
+  IF (SELECT count(*) FROM pg_policy WHERE polrelid IN ('public."TrainingPolicyEvidence"'::regclass,
+      'public."TrainingAssessmentContext"'::regclass)) <> 10 THEN
+    RAISE EXCEPTION 'Unexpected private scoring policy inventory';
+  END IF;
+  FOR item IN SELECT * FROM (VALUES
+      ('TrainingPolicyEvidence','phase_d_scoped_request_evidence_read','r','phase_c_requests'),
+      ('TrainingPolicyEvidence','phase_d_scoped_request_evidence_lock','w','phase_c_requests'),
+      ('TrainingPolicyEvidence','phase_d_scoped_request_evidence_insert','a','phase_c_requests'),
+      ('TrainingAssessmentContext','phase_d_scoped_assessment_insert','a','app_runtime'),
+      ('TrainingAssessmentContext','phase_d_scoped_assessment_update','w','app_runtime'),
+      ('TrainingAssessmentContext','phase_d_owned_assessment_read','r','phase_c_requests'),
+      ('TrainingPolicyEvidence','app_runtime_read','r','app_runtime'),
+      ('TrainingAssessmentContext','app_runtime_read','r','app_runtime'),
+      ('TrainingPolicyEvidence','reconciled_reviewed_evidence_insert','a','app_runtime'),
+      ('TrainingPolicyEvidence','reconciled_reviewed_evidence_lock','w','app_runtime')
+    ) AS expected(relation_name, policy_name, command, role_name) LOOP
+    IF NOT EXISTS (SELECT FROM pg_policy WHERE polrelid=format('public.%I',item.relation_name)::regclass
+        AND polname=item.policy_name AND polcmd::text=item.command AND polpermissive
+        AND polroles=ARRAY[item.role_name::regrole::oid]
+        AND (item.policy_name NOT IN ('reconciled_reviewed_evidence_lock','phase_d_scoped_request_evidence_lock')
+          OR pg_get_expr(polwithcheck,polrelid)='false')) THEN
+      RAISE EXCEPTION 'Unexpected private scoring policy % on %',item.policy_name,item.relation_name;
+    END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."TrainingPolicyEvidence"'::regclass
+      AND tgname='phase_c_manual_evidence_insert' AND tgtype=7 AND tgenabled IN ('O','A')
+      AND tgfoid='public.phase_d_policy_evidence_guard()'::regprocedure)
+    OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."TrainingPolicyEvidence"'::regclass
+      AND tgname='phase_c_manual_evidence_lock_only' AND tgtype=18 AND tgenabled IN ('O','A')
+      AND tgfoid='public.phase_d_policy_evidence_guard()'::regprocedure)
+    OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."TrainingPolicyEvidence"'::regclass
+      AND tgname='phase_d_scoped_evidence_lineage' AND tgenabled IN ('O','A') AND tginitdeferred
+      AND tgfoid='public.phase_d_require_scoped_evidence_lineage()'::regprocedure) THEN
+    RAISE EXCEPTION 'Missing private scoring evidence guard';
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles r CROSS JOIN pg_class c
+      WHERE r.rolname IN ('app_runtime','phase_c_requests','phase_c_publisher','ai_gateway')
+      AND c.oid IN ('public."TrainingPolicyEvidence"'::regclass,'public."TrainingAssessmentContext"'::regclass)
+      AND (r.rolsuper OR r.rolbypassrls OR c.relowner=r.oid
+        OR has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER')
+        OR (r.rolname IN ('phase_c_publisher','ai_gateway')
+          AND has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))) THEN
+    RAISE EXCEPTION 'Unexpected private scoring service privilege';
+  END IF;
+  IF NOT has_table_privilege('app_runtime','public."TrainingPolicyEvidence"','SELECT')
+    OR NOT has_table_privilege('app_runtime','public."TrainingAssessmentContext"','SELECT')
+    OR NOT has_column_privilege('phase_c_requests','public."TrainingAssessmentContext"','verified_at','SELECT')
+    OR has_any_column_privilege('phase_c_requests','public."TrainingAssessmentContext"','INSERT,UPDATE')
+    OR has_column_privilege('phase_c_requests','public."TrainingAssessmentContext"','evidence_ref','SELECT')
+    OR has_column_privilege('phase_c_requests','public."TrainingAssessmentContext"','verified_by_user_id','SELECT')
+    OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."TrainingPolicyEvidence"'::regclass
+      AND attnum>0 AND NOT attisdropped AND attname<>'evidence_id'
+      AND (has_column_privilege('app_runtime',attrelid,attnum,'UPDATE')
+        OR has_column_privilege('phase_c_requests',attrelid,attnum,'UPDATE'))) THEN
+    RAISE EXCEPTION 'Private scoring column privilege contract failed';
+  END IF;
+  FOR item IN SELECT * FROM (VALUES ('User','user_id'), ('UserRole','role_id'), ('Role','role_id'),
+      ('UserPermission','permission_id'), ('Permission','permission_id'),
+      ('RoleAllowedPermission','permission_code')) AS keys(relation_name,column_name) LOOP
+    IF NOT EXISTS (SELECT FROM pg_trigger t JOIN pg_attribute a ON a.attrelid=t.tgrelid
+      WHERE t.tgrelid=format('public.%I',item.relation_name)::regclass
+        AND a.attname=item.column_name AND t.tgattr::text=a.attnum::text
+        AND t.tgname='phase_d_dev_authority_lock_only' AND t.tgtype=18 AND t.tgenabled IN ('O','A')
+        AND t.tgqual IS NULL AND t.tgnargs=0
+        AND t.tgfoid='public.phase_d_dev_authority_lock_only()'::regprocedure)
+      OR NOT has_column_privilege('app_runtime',format('public.%I',item.relation_name),item.column_name,'UPDATE') THEN
+      RAISE EXCEPTION 'Missing protected authority lock on %.%',item.relation_name,item.column_name;
+    END IF;
+  END LOOP;
+END
+$private_scoring_rls$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v6',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v5' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $private_scoring_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v5'
+    WHERE current_plan.version = 'd3.2-v6' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The private scoring RLS plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$private_scoring_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v5';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v6';

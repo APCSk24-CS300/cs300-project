@@ -104,6 +104,38 @@ BEGIN
   IF has_column_privilege(current_user, 'public."ScoreCriterion"', 'code', 'UPDATE') THEN
     RAISE EXCEPTION 'Existing criterion code unexpectedly writable';
   END IF;
+  -- Profile row creation and member assignment: check the actual SQL column sets
+  -- without inserting records or consuming non-transactional sequence values.
+  INSERT INTO public."Manager" (user_id)
+    SELECT user_id FROM public."User" WHERE false ON CONFLICT DO NOTHING;
+  INSERT INTO public."Manager" (user_id, position_title)
+    SELECT user_id, position_title FROM public."Manager" WHERE false;
+  INSERT INTO public."Administrator" (user_id)
+    SELECT user_id FROM public."User" WHERE false ON CONFLICT DO NOTHING;
+  INSERT INTO public."Administrator" (user_id, office_name, position_title)
+    SELECT user_id, office_name, position_title FROM public."Administrator" WHERE false;
+  INSERT INTO public."OrganizationMember" (organization_id, user_id, responsibility, starts_at, scope_level)
+    SELECT organization_id, user_id, responsibility, starts_at, scope_level
+    FROM public."OrganizationMember" WHERE false RETURNING membership_id INTO mid;
+  IF NOT coalesce(has_sequence_privilege(current_user,
+      pg_get_serial_sequence('public."OrganizationMember"','membership_id'), 'USAGE'), false)
+    OR has_column_privilege(current_user,'public."OrganizationMember"','membership_id','INSERT')
+    OR has_column_privilege(current_user,'public."OrganizationMember"','ends_at','INSERT') THEN
+    RAISE EXCEPTION 'Unexpected member creation privileges';
+  END IF;
+  FOR item IN SELECT * FROM (VALUES ('Manager'), ('Administrator'), ('OrganizationMember')) AS contract(relation_name) LOOP
+    IF has_table_privilege(current_user,format('public.%I',item.relation_name),'DELETE,TRUNCATE,TRIGGER') THEN
+      RAISE EXCEPTION 'Unexpected destructive privileges on %', item.relation_name;
+    END IF;
+  END LOOP;
+  IF has_any_column_privilege(current_user,'public."Manager"','UPDATE')
+    OR has_any_column_privilege(current_user,'public."Administrator"','UPDATE') THEN
+    RAISE EXCEPTION 'Unexpected profile UPDATE privileges';
+  END IF;
+  UPDATE public."User" SET avatar_url=avatar_url WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one avatar update'; END IF;
+  RAISE NOTICE 'PASS: Manager/Admin profile INSERT statements, membership INSERT statement and sequence access, avatar UPDATE';
   RAISE NOTICE 'PASS: Admin status/profile/member updates and protected writes';
 END
 $admin_regression$;

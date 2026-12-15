@@ -157,7 +157,8 @@ BEGIN
   END IF;
   IF EXISTS (SELECT FROM pg_class WHERE oid IN ('public."User"'::regclass,
       'public."OrganizationMember"'::regclass, 'public."ActivityCategory"'::regclass,
-      'public."ScoreCriterion"'::regclass, 'public."ServiceLink"'::regclass) AND relrowsecurity) THEN
+      'public."ScoreCriterion"'::regclass, 'public."ServiceLink"'::regclass,
+      'public."Manager"'::regclass, 'public."Administrator"'::regclass) AND relrowsecurity) THEN
     RAISE EXCEPTION 'Unexpected local Admin table RLS; review policies first';
   END IF;
   SELECT string_agg(a.attnum::text, ' ' ORDER BY c.ordinality) INTO expected_attributes
@@ -210,6 +211,15 @@ GRANT INSERT (name, url, description, display_order, is_active),
 -- The general sequence loop above checks table-level INSERT, not column grants.
 GRANT USAGE ON SEQUENCE public."ActivityCategory_category_id_seq",
   public."ScoreCriterion_criterion_id_seq", public."ServiceLink_service_id_seq" TO app_runtime;
+-- Restore ordinary profile and organization membership writes used by existing repositories.
+-- Account creation still requires the separate role/default-permission contract.
+-- The shared runtime relies on the existing application RBAC for these operations.
+GRANT UPDATE (avatar_url) ON public."User" TO app_runtime;
+GRANT INSERT (user_id, position_title) ON public."Manager" TO app_runtime;
+GRANT INSERT (user_id, office_name, position_title) ON public."Administrator" TO app_runtime;
+GRANT INSERT (organization_id, user_id, responsibility, starts_at, scope_level)
+  ON public."OrganizationMember" TO app_runtime;
+GRANT USAGE ON SEQUENCE public."OrganizationMember_membership_id_seq" TO app_runtime;
 -- END DB-01 ADMIN REGRESSION ACCESS
 COMMIT;
 

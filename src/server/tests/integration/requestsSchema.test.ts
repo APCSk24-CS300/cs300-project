@@ -135,7 +135,11 @@ test('023–025 follow the numbered ledger and existing hosted packaging convent
 	const hosted = await directory('supabase/migrations');
 	const pending = await directory('supabase/pending');
 	for (const name of numberedNames) {
-		assert(!(hosted.concat(pending)).some(file => file.endsWith('_'+name+'.sql')));
+		const matches = hosted.filter(file => file.endsWith('_'+name+'.sql'));
+		assert.equal(matches.length, 1, name);
+		assert(!pending.some(file => file.endsWith('_'+name+'.sql')));
+		const hostedSql = await readFile(new URL(`supabase/migrations/${matches[0]}`,project),'utf8');
+		assert.equal(hostedSql,await migrationSql(name));
 	}
 	for (const [stamp,name] of [
 		['20261207092000','020_function7_semester_training_policy'],

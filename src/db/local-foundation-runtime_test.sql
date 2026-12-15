@@ -1,3 +1,117 @@
+-- Default: original DB-01 baseline-only contract test (before Phase C/D grants).
+-- For a populated fully provisioned local database, use psql -X -v ON_ERROR_STOP=1
+-- -v db01_admin_regression=1 -f local-foundation-runtime_test.sql.
+-- Presence of db01_admin_regression selects the current Admin regression mode.
+\if :{?db01_admin_regression}
+-- BEGIN DB-01 ADMIN REGRESSION TEST
+-- Run on an isolated, populated local database as the migration owner.
+-- All changes are rolled back. Zero-row INSERT probes consume no sequence values.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '15s';
+SET LOCAL search_path = pg_catalog, public;
+SET LOCAL ROLE app_runtime;
+DO $admin_regression$
+DECLARE
+  uid text;
+  mid bigint;
+  n integer;
+  item record;
+BEGIN
+  IF NOT has_column_privilege(current_user,'public."User"','is_active','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."User"','phone_number','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."User"','version','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."OrganizationMember"','ends_at','UPDATE') THEN
+    RAISE EXCEPTION 'Missing Admin update grants';
+  END IF;
+  SELECT u.user_id INTO STRICT uid FROM public."User" u JOIN public."UserRole" ur USING (user_id)
+    JOIN public."Role" r USING (role_id) WHERE r.code='student' ORDER BY u.user_id LIMIT 1 FOR UPDATE OF u;
+  UPDATE public."User" SET is_active=NOT COALESCE(is_active,true),version=version+1 WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one student status update'; END IF;
+  UPDATE public."User" SET phone_number=phone_number,version=version+1 WHERE user_id=uid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one student profile update'; END IF;
+  SELECT membership_id INTO STRICT mid FROM public."OrganizationMember"
+    WHERE ends_at IS NULL ORDER BY membership_id LIMIT 1 FOR UPDATE;
+  UPDATE public."OrganizationMember" SET ends_at=starts_at+interval '1 second' WHERE membership_id=mid;
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 THEN RAISE EXCEPTION 'Expected one membership end update'; END IF;
+  -- These SQL statements must fail even with no matching rows. Statement-level
+  -- lock-only protection must survive the legitimate ends_at update.
+  BEGIN
+    UPDATE public."OrganizationMember" SET membership_id=DEFAULT WHERE false;
+    RAISE EXCEPTION 'Membership identity unexpectedly writable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."UserRole" SET role_id=DEFAULT WHERE false;
+    RAISE EXCEPTION 'Role lock-only protection unexpectedly removed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."ScoringPolicyVersion" SET policy_version_id=DEFAULT WHERE false;
+    RAISE EXCEPTION 'Scoring policy identity unexpectedly writable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM public."AuditLog" WHERE false;
+    RAISE EXCEPTION 'AuditLog unexpectedly deletable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- Exact create statement shapes, with zero rows to avoid consuming sequence values.
+  INSERT INTO public."ActivityCategory" (name, description)
+    SELECT 'db01-regression', NULL::text WHERE false;
+  INSERT INTO public."ScoreCriterion" (code, name, description)
+    SELECT 'db01-regression', 'db01-regression', NULL::text WHERE false;
+  INSERT INTO public."ServiceLink" (name, url, description, display_order, is_active)
+    SELECT 'db01-regression', 'https://example.invalid', NULL::text, 0, true WHERE false;
+
+  FOR item IN SELECT * FROM (VALUES
+    ('ActivityCategory','category_id','name=name, description=description, is_active=is_active, version=version+1'),
+    ('ScoreCriterion','criterion_id','name=name, description=description, is_active=is_active, version=version+1'),
+    ('ServiceLink','service_id','name=name, url=url, description=description, display_order=display_order, is_active=is_active, version=version+1')
+  ) AS contract(relation_name, id_column, assignments) LOOP
+    IF NOT coalesce(has_sequence_privilege(current_user,
+        pg_get_serial_sequence(format('public.%I', item.relation_name), item.id_column), 'USAGE'), false)
+      OR has_column_privilege(current_user, format('public.%I', item.relation_name), item.id_column, 'INSERT')
+      OR has_column_privilege(current_user, format('public.%I', item.relation_name), item.id_column, 'UPDATE')
+      OR has_table_privilege(current_user, format('public.%I', item.relation_name), 'DELETE, TRUNCATE, TRIGGER') THEN
+      RAISE EXCEPTION 'Unexpected Admin access contract on %', item.relation_name;
+    END IF;
+    EXECUTE format('UPDATE public.%1$I SET %2$s WHERE %3$I =
+      (SELECT %3$I FROM public.%1$I ORDER BY %3$I LIMIT 1 FOR UPDATE)',
+      item.relation_name, item.assignments, item.id_column);
+    GET DIAGNOSTICS n=ROW_COUNT;
+    IF n=1 THEN
+      RAISE NOTICE 'PASS: % update and create statement permissions', item.relation_name;
+    ELSIF n=0 THEN
+      RAISE NOTICE 'SKIP populated % update: empty table; statement permissions checked', item.relation_name;
+    ELSE
+      RAISE EXCEPTION 'Unexpected update count on %', item.relation_name;
+    END IF;
+    BEGIN
+      EXECUTE format('UPDATE public.%I SET %I=DEFAULT WHERE false', item.relation_name, item.id_column);
+      RAISE EXCEPTION 'Identifier unexpectedly writable on %', item.relation_name;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      EXECUTE format('DELETE FROM public.%I WHERE false', item.relation_name);
+      RAISE EXCEPTION 'Unexpected DELETE on %', item.relation_name;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  IF has_column_privilege(current_user, 'public."ScoreCriterion"', 'code', 'UPDATE') THEN
+    RAISE EXCEPTION 'Existing criterion code unexpectedly writable';
+  END IF;
+  RAISE NOTICE 'PASS: Admin status/profile/member updates and protected writes';
+END
+$admin_regression$;
+SET CONSTRAINTS ALL IMMEDIATE;
+RESET ROLE;
+ROLLBACK;
+-- END DB-01 ADMIN REGRESSION TEST
+\else
 -- Run as the local migration owner with psql -X -v ON_ERROR_STOP=1.
 -- All fixture rows and role changes are transaction-local.
 BEGIN ISOLATION LEVEL REPEATABLE READ;
@@ -183,3 +297,4 @@ BEGIN
 END
 $ai$;
 ROLLBACK;
+\endif

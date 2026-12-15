@@ -326,7 +326,26 @@ export class OwnedTrainingPolicyScoreService {
 		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
 			const exists = await db.query('SELECT semester_id FROM "Semester" WHERE semester_id=$1',[semesterId]);
 			if (!exists.rowCount) return missing();
-			return this.evaluate(db,studentId,semesterId);
+			const evaluated = await this.evaluate(db,studentId,semesterId);
+			// Only resolve titles for contributions already admitted by the owned evaluator.
+			// Keep internal activity IDs and report metadata off the student response.
+			const activityIds = [...new Set(evaluated.items.flatMap(item => {
+				const id = evaluated.reportItems.get(item.contributionId)?.activityId;
+				return id ? [id] : [];
+			}))];
+			if (!activityIds.length) return evaluated;
+			const { rows: [access] } = await db.query<{ readable: boolean }>(`
+				SELECT coalesce(has_column_privilege(to_regclass('public."Activity"'),'activity_id','SELECT')
+					AND has_column_privilege(to_regclass('public."Activity"'),'title','SELECT'),false) AS readable`);
+			if (!access?.readable) return evaluated;
+			const { rows } = await db.query<{ activityId: string; title: string }>(`
+				SELECT activity_id AS "activityId", title FROM "Activity" WHERE activity_id=ANY($1::text[])`, [activityIds]);
+			const titles = new Map(rows.map(row => [row.activityId,row.title?.trim()]));
+			return { ...evaluated, items:evaluated.items.map(item => {
+				const id = evaluated.reportItems.get(item.contributionId)?.activityId;
+				const title = id ? titles.get(id) : undefined;
+				return title ? { ...item, sourceLabel:title } : item;
+			}) };
 		});
 	}
 

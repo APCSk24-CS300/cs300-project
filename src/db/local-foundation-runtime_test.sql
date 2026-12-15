@@ -139,6 +139,46 @@ BEGIN
   RAISE NOTICE 'PASS: Admin status/profile/member updates and protected writes';
 END
 $admin_regression$;
+-- Actual draft creation through the original repository column contract.
+-- The disposable row rolls back; the identity sequence can advance.
+DO $draft_regression$
+DECLARE
+  cid bigint;
+  sid integer;
+  pid bigint;
+  activated timestamptz;
+  existing jsonb;
+BEGIN
+  SELECT criterion_id INTO STRICT cid FROM public."ScoreCriterion" ORDER BY criterion_id LIMIT 1;
+  SELECT semester_id INTO STRICT sid FROM public."Semester" ORDER BY semester_id LIMIT 1;
+  SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.policy_version_id),'[]'::jsonb) INTO existing
+    FROM public."ScoringPolicyVersion" v;
+  INSERT INTO public."ScoringPolicyVersion"(criterion_id,semester_id,activation_at,weight,min_points,max_points,semester_cap)
+    VALUES(cid,sid,clock_timestamp()+interval '20 years',1,0,10,30)
+    RETURNING policy_version_id,activated_at INTO pid,activated;
+  IF pid IS NULL OR activated IS NOT NULL THEN
+    RAISE EXCEPTION 'Expected new unactivated scoring policy draft';
+  END IF;
+  IF NOT has_sequence_privilege(current_user,'public."ScoringPolicyVersion_policy_version_id_seq"','USAGE')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','INSERT')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','UPDATE')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','version','UPDATE')
+     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','weight','UPDATE')
+     OR has_table_privilege(current_user,'public."ScoringPolicyVersion"','DELETE,TRUNCATE,TRIGGER') THEN
+    RAISE EXCEPTION 'Unexpected scoring policy draft access contract';
+  END IF;
+  BEGIN
+    UPDATE public."ScoringPolicyVersion" SET activated_at=CURRENT_TIMESTAMP,version=version+1 WHERE policy_version_id=pid;
+    RAISE EXCEPTION 'Direct activation unexpectedly permitted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF existing IS DISTINCT FROM (SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.policy_version_id),'[]'::jsonb)
+    FROM public."ScoringPolicyVersion" v WHERE v.policy_version_id<>pid) THEN
+    RAISE EXCEPTION 'Existing scoring versions changed during draft creation';
+  END IF;
+  RAISE NOTICE 'PASS: scoring policy draft INSERT, sequence access, protected activation and unchanged existing versions';
+END
+$draft_regression$;
 SET CONSTRAINTS ALL IMMEDIATE;
 RESET ROLE;
 ROLLBACK;

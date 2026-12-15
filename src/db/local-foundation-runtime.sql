@@ -220,6 +220,28 @@ GRANT INSERT (user_id, office_name, position_title) ON public."Administrator" TO
 GRANT INSERT (organization_id, user_id, responsibility, starts_at, scope_level)
   ON public."OrganizationMember" TO app_runtime;
 GRANT USAGE ON SEQUENCE public."OrganizationMember_membership_id_seq" TO app_runtime;
+-- Restore the existing AdminConfigRepository draft INSERT, not activation.
+-- Keep Phase C/D UPDATE guards and all scoring-history protections unchanged.
+DO $draft_access$
+BEGIN
+  IF EXISTS (SELECT FROM pg_class WHERE oid='public."ScoringPolicyVersion"'::regclass AND relrowsecurity)
+     OR pg_get_serial_sequence('public."ScoringPolicyVersion"','policy_version_id')::regclass
+        IS DISTINCT FROM 'public."ScoringPolicyVersion_policy_version_id_seq"'::regclass
+     OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."ScoringPolicyVersion"'::regclass
+       AND attnum>0 AND NOT attisdropped AND attname<>'policy_version_id'
+       AND has_column_privilege('app_runtime',attrelid,attnum,'UPDATE'))
+     OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."ScoringPolicyVersion"'::regclass
+       AND attnum>0 AND NOT attisdropped
+       AND attname NOT IN ('criterion_id','semester_id','activation_at','weight','min_points','max_points','semester_cap')
+       AND has_column_privilege('app_runtime',attrelid,attnum,'INSERT'))
+     OR has_table_privilege('app_runtime','public."ScoringPolicyVersion"','DELETE,TRUNCATE,TRIGGER') THEN
+    RAISE EXCEPTION 'Unexpected scoring policy access contract; review before applying';
+  END IF;
+END
+$draft_access$;
+GRANT INSERT (criterion_id, semester_id, activation_at, weight, min_points, max_points, semester_cap)
+  ON public."ScoringPolicyVersion" TO app_runtime;
+GRANT USAGE ON SEQUENCE public."ScoringPolicyVersion_policy_version_id_seq" TO app_runtime;
 -- END DB-01 ADMIN REGRESSION ACCESS
 COMMIT;
 

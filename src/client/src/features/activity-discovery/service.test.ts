@@ -47,7 +47,7 @@ describe('activity-discovery service', () => {
     });
 
     const page = await listActivities(
-      { q: 'clean', facultyId: undefined, topic: 'a', location: '' },
+      { q: 'clean', facultyId: undefined, topic: ['a'], location: '' },
       controller.signal,
       2,
     );

@@ -76,8 +76,10 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '039_private_scoring_rls_reconciliation',
     '043_backend_rbac_authority',
     '044_scoring_policy_activation',
+    '045_shared_publisher_runtime',
 	]);
 
+	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
 	assert.deepEqual(
 		plan.filter(row => [
 			'035_scoped_private_scoring',

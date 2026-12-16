@@ -18,7 +18,6 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	t.after(() => admin.end());
 	const password = 'isolated-phase-c-only';
 	await admin.query(`
-		ALTER ROLE phase_c_publisher LOGIN PASSWORD '${password}';
 		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
 		UPDATE "Semester" SET starts_at=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-2,
 			ends_at=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+15 WHERE semester_id=20261;
@@ -34,12 +33,13 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	Object.assign(process.env,{
 		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:database,DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_C_TEST_RUNTIME_PASSWORD,
 		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
-		PHASE_C_PUBLISHER_PASSWORD:password,PHASE_C_REQUESTS_PASSWORD:password,
+		PHASE_C_PUBLISHER_ENABLED:'true',PHASE_C_REQUESTS_PASSWORD:password,
 		PHASE_C_APPROVED_POLICIES:JSON.stringify([{
 			policyKey:'hcmus-1028-2020-handbook-v1',interpretationRevision:'training-policy-config-v1',approvalRef:'synthetic-approval',
 			approvedBy:'SEED-ADMIN',approvedAt:'2025-01-01T00:00:00Z',applicableFromSemesterId:'20261',
 		}]),
 	});
+	delete process.env.PHASE_C_PUBLISHER_PASSWORD;
 	// Scoped scoring is enabled by the full numbered fixture.
 	await admin.query('INSERT INTO phase_d_scope.signing_key(secret) VALUES ($1) ON CONFLICT (singleton) DO NOTHING',[randomBytes(32)]);
 	const { rows:[scope] } = await admin.query<{ secret:Buffer }>('SELECT secret FROM phase_d_scope.signing_key WHERE singleton');
@@ -48,6 +48,9 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	const { createApp } = await import('../../src/app.ts');
 	const { closePhaseCConnections,requestRuntime } = await import('../../src/connections/phaseC.ts');
 	const { default: runtime } = await import('../../src/connections/db.ts');
+	assert.equal((await runtime.pool.query('SELECT session_user AS role')).rows[0].role,'app_runtime');
+	assert.equal((await admin.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_publisher'")).rows[0].rolcanlogin,false);
+	assert.equal(process.env.PHASE_C_PUBLISHER_PASSWORD,undefined);
 	const server = createApp({ quiet:true }).listen(0,'127.0.0.1');
 	await once(server,'listening');
 	t.after(async () => {
@@ -72,11 +75,26 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	const policy = '/admin/training-authority/semesters/20261/policy';
 	const window = '/manager/appeal-windows/'+faculty+'/20261';
 	await json(manager,roster,403,'POST',{ reason:'Unauthorized' });
+	await json(manager,assignment,403,'PUT',{ action:'grant',expectedRevision:0,reason:'Unauthorized' });
+	await json(manager,policy,403,'POST',{ reason:'Unauthorized',publicationRef:'unauthorized' });
+	await json(student,roster,403,'POST',{ reason:'Unauthorized' });
 	await json(administrator,assignment,200,'PUT',{ action:'grant',expectedRevision:0,reason:'Roster role' });
 	assert.equal((await json(administrator,roster,200,'POST',{ reason:'Certify current roster' })).data.certifiedCount,3);
 	await json(administrator,roster,409,'POST',{ reason:'Second bulk attempt' });
+	await json(administrator,assignment,412,'PUT',{ action:'revoke',expectedRevision:0,reason:'Stale revision' });
 	await json(administrator,policy,200,'POST',{ reason:'Publish verified policy',publicationRef:'synthetic-publication' });
 	await json(administrator,policy,409,'POST',{ reason:'Rebinding prohibited',publicationRef:'repeat' });
+	const audit = await admin.query(`SELECT action,count(*)::int AS n FROM "AuditLog"
+		WHERE actor_user_id=$1 AND action IN ('faculty.assignment.grant','faculty.membership.certify','training_policy.publish')
+		GROUP BY action ORDER BY action`,[administrator]);
+	assert.deepEqual(audit.rows,[{ action:'faculty.assignment.grant',n:1 },{ action:'faculty.membership.certify',n:3 },
+		{ action:'training_policy.publish',n:1 }]);
+	// Normal runtime must not gain destructive or policy history writes.
+	for (const table of ['ManagerFaculty','StudentSemesterFaculty','SemesterTrainingPolicy']) {
+		await assert.rejects(runtime.pool.query(`DELETE FROM "${table}" WHERE false`),{ code:'42501' });
+	}
+	await assert.rejects(runtime.pool.query('UPDATE "SemesterTrainingPolicy" SET publication_ref=publication_ref WHERE false'),{ code:'42501' });
+	await assert.rejects(runtime.pool.query('UPDATE "Semester" SET semester_id=semester_id WHERE false'),{ code:'42501' });
 	const activity = 'MOCK-a_orientation_2026';
 	const { rows:[session] } = await admin.query<{ id:string }>(`
 		UPDATE "ActivitySchedule" SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',is_mandatory=true

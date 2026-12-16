@@ -12,13 +12,14 @@ export const facultyAuthority = officeId ? new FacultyAuthority(officeId) : unde
 type VerifyApproval = ConstructorParameters<typeof SemesterPolicyPublisher>[2];
 type Approvals = Awaited<ReturnType<VerifyApproval>>;
 
-function phasePool(user: 'phase_c_publisher' | 'phase_c_requests', password: string | undefined) {
+function phasePool(user: 'phase_c_requests', password: string | undefined) {
 	if (!officeId || !password) return undefined;
 	const pool = new Pool({ host:config.db.dbHost,port:config.db.dbPort,database:config.db.dbName,ssl:config.db.ssl,user,password });
 	pool.on('error', () => console.error('Phase C database connection disconnected'));
 	return pool;
 }
-const publisherPool = phasePool('phase_c_publisher',process.env.PHASE_C_PUBLISHER_PASSWORD);
+// Explicit opt-in preserves a separately disabled publication feature without a second DB login.
+const publisherEnabled = !!officeId && process.env.PHASE_C_PUBLISHER_ENABLED === 'true';
 const requestsPool = phasePool('phase_c_requests',process.env.PHASE_C_REQUESTS_PASSWORD);
 
 function approvedPolicies(): Approvals {
@@ -34,13 +35,13 @@ function approvedPolicies(): Approvals {
 	return approvals as Approvals;
 }
 
-const approvals = publisherPool ? approvedPolicies() : null;
-export const trainingAdministration = publisherPool && officeId ? {
-	faculty:new FacultyAuthorityPublisher(publisherPool, { managerAssignments:null, academicFacts:null }, officeId),
-	policy:new SemesterPolicyPublisher(publisherPool,null,async () => approvals),
+const approvals = publisherEnabled ? approvedPolicies() : null;
+export const trainingAdministration = publisherEnabled && officeId ? {
+	faculty:new FacultyAuthorityPublisher(DbConnection.pool, { managerAssignments:null, academicFacts:null }, officeId),
+	policy:new SemesterPolicyPublisher(DbConnection.pool,null,async () => approvals),
 } : undefined;
 
 export const requestRuntime = requestsPool && facultyAuthority
 	? normalRequests(requestsPool,DbConnection.pool,facultyAuthority,config.jwt.secret) : undefined;
 
-export const closePhaseCConnections = () => Promise.all([publisherPool?.end(),requestsPool?.end()]);
+export const closePhaseCConnections = () => Promise.all([requestsPool?.end()]);

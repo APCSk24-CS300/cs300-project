@@ -2,7 +2,6 @@
 \connect "myHCMUS"
 \getenv local_runtime_password F7_F10_RUNTIME_PASSWORD
 \getenv local_ai_password F7_F10_AI_PASSWORD
-\getenv local_publisher_password F7_F10_PHASE_C_PUBLISHER_PASSWORD
 \getenv local_requests_password F7_F10_PHASE_C_REQUESTS_PASSWORD
 
 BEGIN;
@@ -33,9 +32,7 @@ DO $$ BEGIN RAISE EXCEPTION 'Fresh runtime roles require distinct nonempty passw
 \endif
 ALTER ROLE app_runtime LOGIN PASSWORD :'local_runtime_password';
 ALTER ROLE ai_gateway NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_ai_password';
-\if :{?local_publisher_password}
-ALTER ROLE phase_c_publisher LOGIN PASSWORD :'local_publisher_password';
-\endif
+-- Publication uses app_runtime. Do not enable a separate Publisher login.
 \if :{?local_requests_password}
 ALTER ROLE phase_c_requests LOGIN PASSWORD :'local_requests_password';
 \endif

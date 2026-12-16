@@ -301,5 +301,66 @@ BEGIN
 END
 $scoring_activation_receipt$;
 
+DO $shared_publisher$
+DECLARE item record;
+BEGIN
+  FOR item IN SELECT * FROM (VALUES
+    ('ManagerFaculty', ARRAY['manager_user_id','faculty_id','assigned_by_user_id','source_ref'],
+      ARRAY['assigned_at','assigned_by_user_id','source_ref','revoked_at','revoked_by_user_id','revision']),
+    ('StudentSemesterFaculty', ARRAY['student_user_id','semester_id','faculty_id','source_ref','certified_by_user_id'],
+      ARRAY['faculty_id','source_ref','certified_by_user_id','certified_at','revision']),
+    ('SemesterTrainingPolicy', ARRAY['semester_id','policy_key','interpretation_revision','approved_by_user_id',
+      'approval_ref','publication_ref','approved_at','published_at','initialized_current'], ARRAY[]::text[])
+  ) AS contract(relation_name, insert_columns, update_columns) LOOP
+    IF NOT has_table_privilege('app_runtime',format('public.%I',item.relation_name),'SELECT')
+      OR has_table_privilege('app_runtime',format('public.%I',item.relation_name),'DELETE,TRUNCATE,TRIGGER')
+      OR EXISTS (SELECT FROM pg_attribute a
+        WHERE a.attrelid=format('public.%I',item.relation_name)::regclass AND a.attnum>0 AND NOT a.attisdropped
+          AND (has_column_privilege('app_runtime',a.attrelid,a.attnum,'INSERT') IS DISTINCT FROM
+            (a.attname::text=ANY(item.insert_columns))
+          OR has_column_privilege('app_runtime',a.attrelid,a.attnum,'UPDATE') IS DISTINCT FROM
+            (a.attname::text=ANY(item.update_columns))))
+      OR EXISTS (SELECT FROM unnest(item.insert_columns || item.update_columns) AS required(column_name)
+        WHERE NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=format('public.%I',item.relation_name)::regclass
+          AND a.attnum>0 AND NOT a.attisdropped AND a.attname::text=required.column_name)) THEN
+      RAISE EXCEPTION 'Unexpected shared Publisher privilege on %',item.relation_name;
+    END IF;
+    IF item.relation_name <> 'SemesterTrainingPolicy' AND NOT EXISTS (
+      SELECT FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid
+      WHERE c.oid=format('public.%I',item.relation_name)::regclass AND c.relrowsecurity
+        AND p.polname='phase_c_publish' AND p.polcmd='*' AND p.polpermissive
+        AND p.polroles @> ARRAY['app_runtime'::regrole::oid,'phase_c_publisher'::regrole::oid]
+        AND cardinality(p.polroles)=2
+        AND pg_get_expr(p.polqual,p.polrelid)='true'
+        AND pg_get_expr(p.polwithcheck,p.polrelid)='true') THEN
+      RAISE EXCEPTION 'Missing shared Publisher RLS policy on %',item.relation_name;
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime' AND (rolsuper OR rolbypassrls))
+    OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."Semester"'::regclass
+      AND tgname='phase_c_publisher_term_lock_only' AND tgtype=18 AND tgenabled IN ('O','A')
+      AND tgfoid='public.phase_c_deny_semester_update()'::regprocedure) THEN
+    RAISE EXCEPTION 'Missing restricted shared Publisher runtime boundary';
+  END IF;
+END
+$shared_publisher$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v9',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v8' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $shared_publisher_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v8'
+    WHERE current_plan.version = 'd3.2-v9' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The shared Publisher plan receipt is missing or incompatible with D3.2-v8';
+  END IF;
+END
+$shared_publisher_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v8';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v9';

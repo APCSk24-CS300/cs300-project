@@ -4,6 +4,26 @@ BEGIN;
 DO $links$
 DECLARE office_id bigint;
 BEGIN
+  IF (NOT EXISTS (SELECT 1 FROM "User" WHERE user_id='DEMO-STUDENT')
+      OR EXISTS (SELECT 1 FROM "Student" WHERE user_id='DEMO-STUDENT'
+                 AND faculty_id='SEED-FAC-IT' AND major_id IS NULL)
+      OR EXISTS (
+        SELECT 1 FROM "Student" s JOIN "Major" m USING (major_id)
+        WHERE s.user_id='DEMO-STUDENT' AND s.faculty_id='SEED-FAC-IT'
+          AND m.faculty_id='SEED-FAC-IT'
+          AND m.name='Advanced Program in Computer Science'
+      ))
+     AND (NOT EXISTS (SELECT 1 FROM "User" WHERE user_id='DEMO-MANAGER')
+      OR EXISTS (
+        SELECT 1 FROM "OrganizationMember" om
+        JOIN "Organization" o USING (organization_id)
+        WHERE om.user_id='DEMO-MANAGER' AND o.name='Student Affairs Office'
+          AND o.is_active AND om.ends_at IS NULL
+      )) THEN
+    RAISE NOTICE 'Demo account organization links are already applied; skipping';
+    RETURN;
+  END IF;
+
   IF EXISTS (SELECT 1 FROM "User" WHERE user_id='DEMO-STUDENT') THEN
     IF NOT EXISTS (
       SELECT 1 FROM "UserRole" ur JOIN "Role" r ON r.role_id=ur.role_id
@@ -16,6 +36,11 @@ BEGIN
     WHERE user_id='DEMO-STUDENT' AND faculty_id='BOOTSTRAP-FACULTY' AND major_id='BOOTSTRAP-MAJOR';
     IF NOT FOUND AND NOT EXISTS (
       SELECT 1 FROM "Student" WHERE user_id='DEMO-STUDENT' AND faculty_id='SEED-FAC-IT' AND major_id IS NULL
+    ) AND NOT EXISTS (
+      SELECT 1 FROM "Student" s JOIN "Major" m USING (major_id)
+      WHERE s.user_id='DEMO-STUDENT' AND s.faculty_id='SEED-FAC-IT'
+        AND m.faculty_id='SEED-FAC-IT'
+        AND m.name='Advanced Program in Computer Science'
     ) THEN RAISE EXCEPTION 'DEMO-STUDENT has an unexpected academic profile'; END IF;
   END IF;
 

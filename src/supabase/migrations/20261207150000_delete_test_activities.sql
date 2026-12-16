@@ -1,4 +1,4 @@
--- Delete two test activities and every database row transitively owned by them.
+-- Delete two test activities and every database row transitively owned by them, if they exist lol.
 -- Foreign keys are temporarily made cascading within this transaction, then
 -- restored to their original definitions before commit.
 BEGIN;
@@ -8,14 +8,9 @@ CREATE TEMP TABLE _activity_delete_targets (
 ) ON COMMIT DROP;
 
 INSERT INTO _activity_delete_targets(activity_id)
-VALUES ('ACT-146D914F'), ('ACT-DC327066');
-
-DO $check$
-BEGIN
-  IF (SELECT count(*) FROM public."Activity" a JOIN _activity_delete_targets t USING (activity_id)) <> 2 THEN
-    RAISE EXCEPTION 'Expected both target activities ACT-146D914F and ACT-DC327066 to exist';
-  END IF;
-END $check$;
+SELECT a.activity_id
+FROM public."Activity" a
+WHERE a.activity_id IN ('ACT-146D914F', 'ACT-DC327066');
 
 CREATE TEMP TABLE _activity_fk_definitions (
   schema_name text NOT NULL,
@@ -30,6 +25,12 @@ CREATE TEMP TABLE _activity_fk_definitions (
 DO $cascade$
 DECLARE ref record; definition text; rewritten text;
 BEGIN
+  -- This migration may be replayed after either or both targets were removed.
+  -- Avoid changing foreign keys when there is nothing left to delete.
+  IF NOT EXISTS (SELECT 1 FROM _activity_delete_targets) THEN
+    RETURN;
+  END IF;
+
   FOR ref IN
     WITH RECURSIVE fk_edges AS (
       SELECT fk.oid AS constraint_oid, fk.conrelid AS child_oid, fk.confrelid AS parent_oid

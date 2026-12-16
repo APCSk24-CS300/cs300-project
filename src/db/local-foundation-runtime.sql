@@ -113,7 +113,7 @@ DECLARE item record;
 BEGIN
   FOR item IN SELECT * FROM (VALUES
     ('Organization','organization_id'), ('OrganizationMember','membership_id'),
-    ('UserRole','role_id'), ('UserPermission','permission_id'), ('Role','role_id'),
+    ('UserPermission','permission_id'),
     ('Permission','permission_id'), ('RoleAllowedPermission','permission_code'),
     ('ActivityManage','user_id')
   ) AS scope(relation, column_name)
@@ -123,6 +123,9 @@ BEGIN
   END LOOP;
 END;
 $locks$;
+-- Role.version is writable; the role identity remains lock-only.
+CREATE TRIGGER local_foundation_lock_only BEFORE UPDATE OF role_id ON public."Role"
+  FOR EACH STATEMENT EXECUTE FUNCTION public.local_foundation_deny_update();
 
 DO $permissions$
 DECLARE relation text;
@@ -230,7 +233,6 @@ GRANT INSERT (name, url, description, display_order, is_active),
 GRANT USAGE ON SEQUENCE public."ActivityCategory_category_id_seq",
   public."ScoreCriterion_criterion_id_seq", public."ServiceLink_service_id_seq" TO app_runtime;
 -- Restore ordinary profile and organization membership writes used by existing repositories.
--- Admin creation uses the restricted initialization routine below.
 -- The shared runtime relies on the existing application RBAC for these operations.
 GRANT UPDATE (avatar_url) ON public."User" TO app_runtime;
 GRANT INSERT (user_id, position_title) ON public."Manager" TO app_runtime;
@@ -238,102 +240,6 @@ GRANT INSERT (user_id, office_name, position_title) ON public."Administrator" TO
 GRANT INSERT (organization_id, user_id, responsibility, starts_at, scope_level)
   ON public."OrganizationMember" TO app_runtime;
 GRANT USAGE ON SEQUENCE public."OrganizationMember_membership_id_seq" TO app_runtime;
--- Initial role assignment must run the 008 default trigger with its required
--- rights. Do not grant direct UserPermission writes or remove authority locks.
--- Like the 030 editor, this trusts the actor ID supplied by the authenticated
--- application, and rechecks the current actor, ceiling and target in SQL.
-CREATE OR REPLACE FUNCTION public.local_admin_initialize_account(
-  actor_id text, target_id text, requested_role text, permission_ids integer[], change_reason text
-) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $initialize$
-DECLARE
-  actor_codes text[];
-  target_role integer;
-  defaults integer[];
-  requested integer[];
-  target_user public."User"%ROWTYPE;
-  target_faculty text;
-  after_codes jsonb;
-BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext('myhcmus.administrators'));
-  IF actor_id IS NULL OR target_id IS NULL OR actor_id = target_id
-     OR permission_ids IS NULL OR array_position(permission_ids, NULL) IS NOT NULL
-     OR (SELECT count(*) FROM public."UserRole" WHERE user_id=actor_id) <> 1 THEN
-    RAISE EXCEPTION 'Initial account role is unauthorized' USING ERRCODE='42501';
-  END IF;
-  SELECT coalesce(array_agg(p.code), ARRAY[]::text[]) INTO actor_codes
-  FROM public."User" u JOIN public."UserRole" ur USING (user_id)
-  JOIN public."Role" r USING (role_id) JOIN public."UserPermission" up USING (user_id)
-  JOIN public."Permission" p USING (permission_id)
-  JOIN public."RoleAllowedPermission" a ON a.role_id=r.role_id AND a.permission_code=p.code
-  WHERE u.user_id=actor_id AND u.is_active IS NOT FALSE AND NOT u.must_change_password
-    AND r.code='administrator';
-  IF NOT ('users.manage'=ANY(actor_codes)) OR
-     (requested_role='administrator' AND NOT ('administrators.manage'=ANY(actor_codes))) THEN
-    RAISE EXCEPTION 'Initial account role is unauthorized' USING ERRCODE='42501';
-  END IF;
-  SELECT role_id INTO target_role FROM public."Role" WHERE code=requested_role FOR SHARE;
-  IF NOT FOUND OR NOT EXISTS (SELECT FROM public."RoleAllowedPermission" WHERE role_id=target_role) THEN
-    RAISE EXCEPTION 'Initial account role is not configured' USING ERRCODE='42501';
-  END IF;
-  SELECT * INTO target_user FROM public."User" WHERE user_id=target_id FOR UPDATE;
-  IF NOT FOUND OR target_user.permissions_initialized OR NOT target_user.must_change_password
-     OR target_user.is_active IS FALSE
-     OR EXISTS (SELECT FROM public."UserRole" WHERE user_id=target_id)
-     OR EXISTS (SELECT FROM public."UserPermission" WHERE user_id=target_id) THEN
-    RAISE EXCEPTION 'Initial account target is not an uninitialized account' USING ERRCODE='42501';
-  END IF;
-  IF requested_role='student' THEN
-    SELECT faculty_id INTO target_faculty FROM public."Student" WHERE user_id=target_id;
-    IF NOT FOUND THEN RAISE EXCEPTION 'Student profile missing' USING ERRCODE='42501'; END IF;
-  ELSIF requested_role='manager' THEN
-    IF NOT EXISTS (SELECT FROM public."Manager" WHERE user_id=target_id) THEN
-      RAISE EXCEPTION 'Manager profile missing' USING ERRCODE='42501';
-    END IF;
-  ELSIF requested_role='administrator' THEN
-    IF NOT EXISTS (SELECT FROM public."Administrator" WHERE user_id=target_id) THEN
-      RAISE EXCEPTION 'Administrator profile missing' USING ERRCODE='42501';
-    END IF;
-  ELSE RAISE EXCEPTION 'Unknown role' USING ERRCODE='42501';
-  END IF;
-  SELECT coalesce(array_agg(permission_id ORDER BY permission_id), ARRAY[]::integer[]) INTO defaults
-    FROM public."RolePermission" WHERE role_id=target_role;
-  SELECT coalesce(array_agg(DISTINCT id ORDER BY id), ARRAY[]::integer[]) INTO requested
-    FROM unnest(permission_ids) AS ids(id);
-  IF cardinality(requested) <> cardinality(permission_ids)
-     OR (requested IS DISTINCT FROM defaults AND NOT ('roles.manage'=ANY(actor_codes)))
-     OR EXISTS (SELECT FROM unnest(requested) AS ids(id) WHERE NOT EXISTS (
-       SELECT FROM public."Permission" p JOIN public."RoleAllowedPermission" a ON a.permission_code=p.code
-       WHERE p.permission_id=ids.id AND a.role_id=target_role)) THEN
-    RAISE EXCEPTION 'Initial account permission set is unauthorized' USING ERRCODE='42501';
-  END IF;
-  INSERT INTO public."UserRole"(user_id,role_id,granted_by_user_id)
-    VALUES (target_id,target_role,actor_id);
-  -- The existing 008 trigger initializes the default. Only replace it when
-  -- the reviewed set differs. All existing ceiling triggers still execute.
-  IF NOT (SELECT permissions_initialized FROM public."User" WHERE user_id=target_id) THEN
-    RAISE EXCEPTION 'Initial account default trigger did not run';
-  END IF;
-  IF requested IS DISTINCT FROM defaults THEN
-    DELETE FROM public."UserPermission" WHERE user_id=target_id;
-    INSERT INTO public."UserPermission"(user_id,permission_id,granted_by_user_id)
-      SELECT target_id,id,actor_id FROM unnest(requested) AS ids(id);
-  END IF;
-  IF requested IS DISTINCT FROM (SELECT coalesce(array_agg(permission_id ORDER BY permission_id), ARRAY[]::integer[])
-      FROM public."UserPermission" WHERE user_id=target_id) THEN
-    RAISE EXCEPTION 'Initial account permission set mismatch';
-  END IF;
-  SELECT coalesce(jsonb_agg(p.code ORDER BY p.code),'[]'::jsonb) INTO after_codes
-    FROM public."UserPermission" up JOIN public."Permission" p USING (permission_id) WHERE up.user_id=target_id;
-  INSERT INTO public."AuditLog"(actor_user_id,entity_type,entity_id,action,reason,after_values)
-    VALUES (actor_id,'User',target_id,'user.create',
-      coalesce(nullif(btrim(change_reason),''),'Account created with the reviewed permissions'),
-      jsonb_build_object('id',target_id,'email',target_user.email,'fullName',target_user.full_name,
-        'role',requested_role,'facultyId',target_faculty,'permissions',after_codes));
-END
-$initialize$;
-REVOKE ALL ON FUNCTION public.local_admin_initialize_account(text,text,text,integer[],text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.local_admin_initialize_account(text,text,text,integer[],text) TO app_runtime;
 -- Restore the existing AdminConfigRepository draft INSERT, not activation.
 -- Keep Phase C/D UPDATE guards and all scoring-history protections unchanged.
 DO $draft_access$
@@ -363,9 +269,6 @@ DO $phase_c$
 BEGIN
   IF to_regprocedure('public.phase_c_apply_local_runtime()') IS NOT NULL THEN
     PERFORM public.phase_c_apply_local_runtime();
-  END IF;
-  IF to_regprocedure('public.phase_c_replace_manager_permissions(text,text,integer[],integer,text)') IS NOT NULL THEN
-    GRANT EXECUTE ON FUNCTION public.phase_c_replace_manager_permissions(text,text,integer[],integer,text) TO app_runtime;
   END IF;
   IF to_regprocedure('public.phase_d_apply_local_runtime()') IS NOT NULL THEN
     PERFORM public.phase_d_apply_local_runtime();

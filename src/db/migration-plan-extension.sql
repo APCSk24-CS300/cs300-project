@@ -191,7 +191,7 @@ BEGIN
         OR has_column_privilege('phase_c_requests',attrelid,attnum,'UPDATE'))) THEN
     RAISE EXCEPTION 'Private scoring column privilege contract failed';
   END IF;
-  FOR item IN SELECT * FROM (VALUES ('User','user_id'), ('UserRole','role_id'), ('Role','role_id'),
+  FOR item IN SELECT * FROM (VALUES ('User','user_id'), ('Role','role_id'),
       ('UserPermission','permission_id'), ('Permission','permission_id'),
       ('RoleAllowedPermission','permission_code')) AS keys(relation_name,column_name) LOOP
     IF NOT EXISTS (SELECT FROM pg_trigger t JOIN pg_attribute a ON a.attrelid=t.tgrelid
@@ -224,5 +224,54 @@ BEGIN
 END
 $private_scoring_receipt$;
 
+DO $backend_rbac$
+DECLARE item record;
+BEGIN
+  FOR item IN SELECT * FROM (VALUES
+      ('UserPermission','user_id','INSERT'), ('UserPermission','permission_id','INSERT'),
+      ('UserPermission','granted_by_user_id','INSERT'), ('RolePermission','role_id','INSERT'),
+      ('RolePermission','permission_id','INSERT'), ('User','permissions_initialized','UPDATE'),
+      ('UserRole','role_id','UPDATE'), ('UserRole','granted_by_user_id','UPDATE'),
+      ('UserRole','granted_at','UPDATE'), ('Role','version','UPDATE')) AS grants(relation_name,column_name,privilege_name) LOOP
+    IF NOT has_column_privilege('app_runtime',format('public.%I',item.relation_name),item.column_name,item.privilege_name) THEN
+      RAISE EXCEPTION 'Missing Backend RBAC grant on %.%',item.relation_name,item.column_name;
+    END IF;
+  END LOOP;
+  IF NOT has_table_privilege('app_runtime','public."UserPermission"','DELETE')
+     OR NOT has_table_privilege('app_runtime','public."RolePermission"','DELETE')
+     OR EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."UserRole"'::regclass
+        AND tgname IN ('local_foundation_lock_only','phase_d_dev_authority_lock_only'))
+     OR to_regprocedure('public.phase_c_replace_manager_permissions(text,text,integer[],integer,text)') IS NOT NULL
+     OR to_regprocedure('public.local_admin_initialize_account(text,text,text,integer[],text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'Backend RBAC authority postconditions failed';
+  END IF;
+  -- The Phase C service roles still have only lock privileges on authority rows.
+  FOR item IN SELECT * FROM (VALUES ('UserRole'),('Role'),('UserPermission')) AS relations(name) LOOP
+    IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid=format('public.%I',item.name)::regclass
+      AND tgname='phase_c_publisher_lock_only' AND tgtype=18 AND tgenabled IN ('O','A')
+      AND tgfoid='public.phase_c_publisher_lock_only()'::regprocedure) THEN
+      RAISE EXCEPTION 'Missing specialized runtime authority guard on %',item.name;
+    END IF;
+  END LOOP;
+END
+$backend_rbac$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v7',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v6' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $backend_rbac_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v6'
+    WHERE current_plan.version = 'd3.2-v7' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The Backend RBAC plan receipt is missing or incompatible with D3.2-v6';
+  END IF;
+END
+$backend_rbac_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v6';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v7';

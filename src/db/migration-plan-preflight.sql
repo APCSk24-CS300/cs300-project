@@ -43,7 +43,7 @@ INSERT INTO release_ledger SELECT name FROM public.schema_migrations;
 DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
-    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version NOT IN ('d3.1-v1','d3.2-v2','d3.2-v3','d3.2-v4','d3.2-v5','d3.2-v6')) THEN
+    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version NOT IN ('d3.1-v1','d3.2-v2','d3.2-v3','d3.2-v4','d3.2-v5','d3.2-v6','d3.2-v7')) THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
 END

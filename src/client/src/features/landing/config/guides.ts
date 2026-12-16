@@ -11,7 +11,12 @@ export type GuideEntry = {
 const GUIDE_IDS = ["getting-started", "activities", "training-score", "faq"] as const;
 
 export function buildGuides({ help }: Messages["landing"]): GuideEntry[] {
-  return GUIDE_IDS.map((id) => ({ id, ...help.guides[id], href: null, available: false }));
+  return GUIDE_IDS.map((id) => ({
+    id,
+    ...help.guides[id],
+    href: `/help/${id}`,
+    available: true,
+  }));
 }
 
 export const HELP_CONTENT = en.landing.help;

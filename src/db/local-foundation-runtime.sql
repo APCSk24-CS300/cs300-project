@@ -76,6 +76,24 @@ GRANT INSERT ON "ActivityAnnouncement" TO app_runtime;
 GRANT INSERT, DELETE ON "RegistrationSession", "RegistrationParticipationWindow", "ActivityManage",
   "ActivityEligibility", "ActivityEligibleYear", "AttendanceListMember" TO app_runtime;
 GRANT DELETE ON "ActivitySchedule", "ActivityAttachment", "ImportSession" TO app_runtime;
+-- BEGIN DB-01 WAITLIST REGRESSION ACCESS
+-- RegistrationRepository.remove() deletes waiting entries, not confirmed history.
+CREATE FUNCTION public.local_foundation_waitlist_delete_only() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $guard$
+BEGIN
+  IF current_user = 'app_runtime' AND OLD.status IS DISTINCT FROM 'waitlisted' THEN
+    RAISE EXCEPTION 'Only waitlisted registrations may be deleted by app_runtime'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN OLD;
+END;
+$guard$;
+REVOKE ALL ON FUNCTION public.local_foundation_waitlist_delete_only() FROM PUBLIC;
+CREATE TRIGGER local_foundation_waitlist_delete_only
+  BEFORE DELETE ON public."Registration" FOR EACH ROW
+  EXECUTE FUNCTION public.local_foundation_waitlist_delete_only();
+GRANT DELETE ON public."Registration" TO app_runtime;
+-- END DB-01 WAITLIST REGRESSION ACCESS
 -- FOR SHARE in access checks requires UPDATE privilege on at least one column.
 -- These lock columns must remain unwritable; the Admin block below narrows
 -- the OrganizationMember trigger to allow its normal ends_at update.

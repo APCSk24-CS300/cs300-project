@@ -2,7 +2,107 @@
 -- For a populated fully provisioned local database, use psql -X -v ON_ERROR_STOP=1
 -- -v db01_admin_regression=1 -f local-foundation-runtime_test.sql.
 -- Presence of db01_admin_regression selects the current Admin regression mode.
-\if :{?db01_admin_regression}
+\if :{?db01_waitlist_regression}
+-- BEGIN DB-01 WAITLIST REGRESSION TEST
+-- Disposable, freshly provisioned local database only. Fixture rows roll back;
+-- identity and queue sequence values can advance.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '30s';
+SET LOCAL search_path = pg_catalog, public;
+DO $guard$
+BEGIN
+  IF current_database() <> 'myHCMUS' OR current_user <> 'postgres'
+     OR inet_server_addr() IS NOT NULL
+     OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime'
+       AND rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))
+     OR EXISTS (SELECT FROM pg_auth_members WHERE member='app_runtime'::regrole)
+     OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."Registration"'::regclass
+       AND tgname='local_foundation_waitlist_delete_only' AND tgtype=11 AND tgenabled='O') THEN
+    RAISE EXCEPTION 'Unexpected waitlist test target or missing DELETE guard';
+  END IF;
+END
+$guard$;
+CREATE TEMP TABLE db01_waitlist_ids (status text PRIMARY KEY, id bigint NOT NULL);
+GRANT SELECT ON db01_waitlist_ids TO app_runtime;
+DO $fixture$
+DECLARE
+  pair record;
+  state text;
+  rid bigint;
+  i integer := 0;
+  fixture_at timestamptz := clock_timestamp();
+BEGIN
+  FOR pair IN
+    SELECT a.activity_id, s.user_id, sc.schedule_id
+    FROM public."Activity" a CROSS JOIN public."Student" s
+    CROSS JOIN LATERAL (SELECT schedule_id FROM public."ActivitySchedule"
+      WHERE activity_id=a.activity_id ORDER BY schedule_id LIMIT 1) sc
+    WHERE NOT EXISTS (SELECT FROM public."Registration" r
+      WHERE r.activity_id=a.activity_id AND r.user_id=s.user_id)
+    ORDER BY a.activity_id,s.user_id LIMIT 3
+  LOOP
+    i := i+1;
+    state := (ARRAY['waitlisted','confirmed','cancelled'])[i];
+    INSERT INTO public."Registration"(activity_id,user_id,attempt_number,status,registered_at,
+      waitlisted_at,queue_sequence,confirmed_at)
+    VALUES(pair.activity_id,pair.user_id,1,
+      CASE WHEN state='waitlisted' THEN 'waitlisted' ELSE 'confirmed' END,fixture_at,
+      CASE WHEN state='waitlisted' THEN fixture_at END,
+      CASE WHEN state='waitlisted' THEN nextval('public.registration_queue_seq') END,
+      CASE WHEN state<>'waitlisted' THEN fixture_at END)
+    RETURNING registration_id INTO rid;
+    IF state='cancelled' THEN
+      UPDATE public."Registration" SET status='cancelled' WHERE registration_id=rid;
+    END IF;
+    INSERT INTO db01_waitlist_ids VALUES(state,rid);
+    IF state='waitlisted' THEN
+      INSERT INTO public."RegistrationSession"(registration_id,activity_id,schedule_id)
+      VALUES(rid,pair.activity_id,pair.schedule_id);
+    END IF;
+  END LOOP;
+  IF i<>3 THEN RAISE EXCEPTION 'Expected three unused registration fixture pairs'; END IF;
+END
+$fixture$;
+SET LOCAL ROLE app_runtime;
+DO $waitlist$
+DECLARE
+  fixture record;
+  n integer;
+  waiting_id bigint;
+BEGIN
+  IF NOT has_table_privilege(current_user,'public."Registration"','DELETE')
+     OR has_table_privilege(current_user,'public."Registration"','TRUNCATE,TRIGGER') THEN
+    RAISE EXCEPTION 'Unexpected registration privileges';
+  END IF;
+  FOR fixture IN SELECT * FROM db01_waitlist_ids WHERE status IN ('confirmed','cancelled') LOOP
+    BEGIN
+      DELETE FROM public."Registration" WHERE registration_id=fixture.id;
+      RAISE EXCEPTION 'Protected registration DELETE unexpectedly succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN
+      IF SQLERRM <> 'Only waitlisted registrations may be deleted by app_runtime' THEN RAISE; END IF;
+    END;
+  END LOOP;
+  SELECT id INTO STRICT waiting_id FROM db01_waitlist_ids WHERE status='waitlisted';
+  IF NOT EXISTS (SELECT FROM public."RegistrationSession" WHERE registration_id=waiting_id) THEN
+    RAISE EXCEPTION 'Missing waitlist session fixture';
+  END IF;
+  DELETE FROM public."Registration" WHERE registration_id=waiting_id AND status='waitlisted';
+  GET DIAGNOSTICS n=ROW_COUNT;
+  IF n<>1 OR EXISTS (SELECT FROM public."Registration" WHERE registration_id=waiting_id)
+     OR EXISTS (SELECT FROM public."RegistrationSession" WHERE registration_id=waiting_id)
+     OR (SELECT count(*) FROM public."Registration" r JOIN db01_waitlist_ids f ON r.registration_id=f.id
+         WHERE r.status=f.status AND f.status IN ('confirmed','cancelled'))<>2 THEN
+    RAISE EXCEPTION 'Waitlist removal, cascade or protected history mismatch';
+  END IF;
+  RAISE NOTICE 'PASS: waitlist DELETE, session cascade, confirmed/cancelled DELETE denied';
+END
+$waitlist$;
+SET CONSTRAINTS ALL IMMEDIATE;
+RESET ROLE;
+ROLLBACK;
+-- END DB-01 WAITLIST REGRESSION TEST
+\elif :{?db01_admin_regression}
 -- BEGIN DB-01 ADMIN REGRESSION TEST
 -- Run on an isolated, populated local database as the migration owner.
 -- All changes are rolled back. Zero-row INSERT probes consume no sequence values.

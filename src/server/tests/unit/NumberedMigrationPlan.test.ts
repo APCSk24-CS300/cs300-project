@@ -75,6 +75,7 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '038_handbook_policy_localization',
     '039_private_scoring_rls_reconciliation',
     '043_backend_rbac_authority',
+    '044_scoring_policy_activation',
 	]);
 
 	assert.deepEqual(

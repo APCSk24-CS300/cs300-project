@@ -240,15 +240,14 @@ GRANT INSERT (user_id, office_name, position_title) ON public."Administrator" TO
 GRANT INSERT (organization_id, user_id, responsibility, starts_at, scope_level)
   ON public."OrganizationMember" TO app_runtime;
 GRANT USAGE ON SEQUENCE public."OrganizationMember_membership_id_seq" TO app_runtime;
--- Restore the existing AdminConfigRepository draft INSERT, not activation.
--- Keep Phase C/D UPDATE guards and all scoring-history protections unchanged.
+-- Restore the existing AdminConfigRepository draft INSERT and activation access.
 DO $draft_access$
 BEGIN
   IF EXISTS (SELECT FROM pg_class WHERE oid='public."ScoringPolicyVersion"'::regclass AND relrowsecurity)
      OR pg_get_serial_sequence('public."ScoringPolicyVersion"','policy_version_id')::regclass
         IS DISTINCT FROM 'public."ScoringPolicyVersion_policy_version_id_seq"'::regclass
      OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."ScoringPolicyVersion"'::regclass
-       AND attnum>0 AND NOT attisdropped AND attname<>'policy_version_id'
+       AND attnum>0 AND NOT attisdropped AND attname NOT IN ('policy_version_id','activated_at','version')
        AND has_column_privilege('app_runtime',attrelid,attnum,'UPDATE'))
      OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."ScoringPolicyVersion"'::regclass
        AND attnum>0 AND NOT attisdropped
@@ -276,5 +275,10 @@ BEGIN
   IF to_regprocedure('public.phase_d_allow_first_occurrence()') IS NOT NULL THEN
     PERFORM public.phase_d_allow_first_occurrence();
   END IF;
+  -- The historical Phase D helper above reinstalls its old lock-only grant.
+  -- Preserve the numbered 044 activation contract after local provisioning.
+  GRANT UPDATE (activated_at, version) ON public."ScoringPolicyVersion" TO app_runtime;
+  REVOKE UPDATE (policy_version_id) ON public."ScoringPolicyVersion" FROM app_runtime;
+  DROP TRIGGER IF EXISTS phase_d_runtime_lock_only ON public."ScoringPolicyVersion";
 END
 $phase_c$;

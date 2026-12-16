@@ -131,8 +131,9 @@ END
 $$;
 ROLLBACK;
 SQL
-assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v7' AND completed_at IS NOT NULL) = 1"
+assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v8' AND completed_at IS NOT NULL) = 1"
 assert_sql "(SELECT count(*) FROM schema_migrations WHERE name='039_private_scoring_rls_reconciliation') = 1"
+assert_sql "(SELECT count(*) FROM schema_migrations WHERE name='044_scoring_policy_activation') = 1"
 sql -f "$root/private-scoring-rls-reconciliation_test.sql"
 assert_replay
 
@@ -149,7 +150,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$tampered/migrations"
-cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" "$root/migration-plan-v5.tsv" "$root/migration-plan-v6.tsv" "$root/migration-plan-v7.tsv" "$tampered/"
+cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" "$root/migration-plan-v5.tsv" "$root/migration-plan-v6.tsv" "$root/migration-plan-v7.tsv" "$root/migration-plan-v8.tsv" "$tampered/"
 cp "$root"/migrations/*.sql "$tampered/migrations/"
 printf '\n-- tampered test artifact\n' >> "$tampered/migrations/033_activity_policy_sections_reconciliation.sql"
 if MIGRATE_DB="$test_db" sh "$tampered/migrate.sh" > "$failure_log" 2>&1; then
@@ -194,14 +195,15 @@ plan
 [ "$f7_before" = "$(snapshot)" ]
 assert_sql "(SELECT dispositions->>'010_training_policy_sections' = 'superseded'
   AND dispositions->>'014_replace_bootstrap_academic_data' = 'profile_excluded'
-  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v7')"
+  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v8')"
 assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name IN ('010_training_policy_sections',
   '011_policy_activity_dataset','012_hcmus_organization_dataset','013_demo_account_organization_links',
   '014_replace_bootstrap_academic_data'))"
 assert_sql "(SELECT count(*) FROM pg_class WHERE oid IN ('public.\"TrainingPolicyEvidence\"'::regclass,
     'public.\"TrainingAssessmentContext\"'::regclass) AND relrowsecurity) = 2"
-assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v7' AND completed_at IS NOT NULL) = 1"
+assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v8' AND completed_at IS NOT NULL) = 1"
 assert_sql "(SELECT count(*) FROM schema_migrations WHERE name='039_private_scoring_rls_reconciliation') = 1"
+assert_sql "(SELECT count(*) FROM schema_migrations WHERE name='044_scoring_policy_activation') = 1"
 sql -f "$root/private-scoring-rls-reconciliation_test.sql"
 assert_replay
 echo 'Disposable dev and F7/F10 reconciliation checks passed'

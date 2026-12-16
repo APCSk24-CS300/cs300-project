@@ -263,22 +263,22 @@ BEGIN
   END IF;
   IF NOT has_sequence_privilege(current_user,'public."ScoringPolicyVersion_policy_version_id_seq"','USAGE')
      OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','INSERT')
-     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','UPDATE')
-     OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','version','UPDATE')
+     OR NOT has_column_privilege(current_user,'public."ScoringPolicyVersion"','activated_at','UPDATE')
+     OR NOT has_column_privilege(current_user,'public."ScoringPolicyVersion"','version','UPDATE')
      OR has_column_privilege(current_user,'public."ScoringPolicyVersion"','weight','UPDATE')
      OR has_table_privilege(current_user,'public."ScoringPolicyVersion"','DELETE,TRUNCATE,TRIGGER') THEN
     RAISE EXCEPTION 'Unexpected scoring policy draft access contract';
   END IF;
-  BEGIN
-    UPDATE public."ScoringPolicyVersion" SET activated_at=CURRENT_TIMESTAMP,version=version+1 WHERE policy_version_id=pid;
-    RAISE EXCEPTION 'Direct activation unexpectedly permitted';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
+  UPDATE public."ScoringPolicyVersion" SET activated_at=CURRENT_TIMESTAMP,version=version+1 WHERE policy_version_id=pid;
+  IF NOT EXISTS (SELECT FROM public."ScoringPolicyVersion"
+      WHERE policy_version_id=pid AND activated_at IS NOT NULL AND version=2) THEN
+    RAISE EXCEPTION 'Expected draft activation and version bump';
+  END IF;
   IF existing IS DISTINCT FROM (SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.policy_version_id),'[]'::jsonb)
     FROM public."ScoringPolicyVersion" v WHERE v.policy_version_id<>pid) THEN
-    RAISE EXCEPTION 'Existing scoring versions changed during draft creation';
+    RAISE EXCEPTION 'Existing scoring versions changed during draft creation or activation';
   END IF;
-  RAISE NOTICE 'PASS: scoring policy draft INSERT, sequence access, protected activation and unchanged existing versions';
+  RAISE NOTICE 'PASS: scoring policy draft INSERT, sequence access, activation and unchanged existing versions';
 END
 $draft_regression$;
 SET CONSTRAINTS ALL IMMEDIATE;

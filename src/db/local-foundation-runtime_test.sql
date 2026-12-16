@@ -279,6 +279,80 @@ BEGIN
   RAISE NOTICE 'PASS: scoring policy draft INSERT, sequence access, protected activation and unchanged existing versions';
 END
 $draft_regression$;
+-- Real initial role assignment on disposable rows, including its 008 trigger.
+-- Unlike the earlier zero-row probes, AuditLog inserts advance its sequence
+-- even after rollback. No existing accounts or permission sets are changed here.
+DO $initial_accounts$
+DECLARE
+  actor text;
+  target text;
+  target_role text;
+  rid integer;
+  ids integer[];
+  faculty text;
+  outsider text;
+  forbidden_id integer;
+BEGIN
+  SELECT u.user_id INTO STRICT actor FROM public."User" u JOIN public."UserRole" ur USING (user_id)
+    JOIN public."Role" r USING (role_id)
+    WHERE r.code='administrator' AND u.is_active IS NOT FALSE AND NOT u.must_change_password
+      AND (SELECT count(*) FROM public."UserRole" WHERE user_id=u.user_id)=1
+      AND (SELECT count(DISTINCT p.code) FROM public."UserPermission" up JOIN public."Permission" p USING (permission_id)
+        JOIN public."RoleAllowedPermission" a ON a.role_id=r.role_id AND a.permission_code=p.code
+        WHERE up.user_id=u.user_id AND p.code IN ('users.manage','roles.manage','administrators.manage'))=3
+    ORDER BY u.user_id LIMIT 1;
+  SELECT faculty_id INTO STRICT faculty FROM public."Faculty" ORDER BY faculty_id LIMIT 1;
+  SELECT ur.user_id INTO STRICT outsider FROM public."UserRole" ur JOIN public."Role" r USING (role_id)
+    WHERE r.code='student' ORDER BY ur.user_id LIMIT 1;
+  SELECT permission_id INTO STRICT forbidden_id FROM public."Permission" WHERE code='administrators.manage';
+  FOREACH target_role IN ARRAY ARRAY['student','manager','administrator'] LOOP
+    target := 'DB01-INIT-'||target_role||'-'||pg_backend_pid()::text||'-'||txid_current()::text;
+    SELECT role_id INTO STRICT rid FROM public."Role" WHERE code=target_role;
+    SELECT coalesce(array_agg(permission_id ORDER BY permission_id),ARRAY[]::integer[]) INTO ids
+      FROM public."RolePermission" WHERE role_id=rid;
+    INSERT INTO public."User"(user_id,is_active,email,password_hash,full_name,must_change_password)
+      VALUES (target,true,target||'@example.invalid','not-a-login-hash','DB01 disposable test',true);
+    IF target_role='student' THEN
+      INSERT INTO public."Student"(user_id,faculty_id,enrollment_year) VALUES (target,faculty,2026);
+    ELSIF target_role='manager' THEN
+      INSERT INTO public."Manager"(user_id) VALUES (target);
+    ELSE INSERT INTO public."Administrator"(user_id) VALUES (target);
+    END IF;
+    BEGIN
+      PERFORM public.local_admin_initialize_account(outsider,target,target_role,ids,'denied');
+      RAISE EXCEPTION 'Student actor unexpectedly initialized an account';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    IF target_role='manager' THEN
+      BEGIN
+        PERFORM public.local_admin_initialize_account(actor,target,target_role,ARRAY[forbidden_id],'denied');
+        RAISE EXCEPTION 'Manager received a forbidden permission';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+      -- Exercise the custom-set path as well as the two default-set paths.
+      ids := ARRAY[]::integer[];
+    END IF;
+    PERFORM public.local_admin_initialize_account(actor,target,target_role,ids,'DB01 rollback test');
+    IF NOT EXISTS (SELECT FROM public."UserRole" WHERE user_id=target AND role_id=rid)
+       OR NOT (SELECT permissions_initialized FROM public."User" WHERE user_id=target)
+       OR ids IS DISTINCT FROM (SELECT coalesce(array_agg(permission_id ORDER BY permission_id),ARRAY[]::integer[])
+         FROM public."UserPermission" WHERE user_id=target)
+       OR (SELECT count(*) FROM public."AuditLog" WHERE entity_id=target AND action='user.create' AND actor_user_id=actor)<>1 THEN
+      RAISE EXCEPTION 'Initial role, permission or audit mismatch for %',target_role;
+    END IF;
+    BEGIN
+      PERFORM public.local_admin_initialize_account(actor,target,target_role,ids,'denied');
+      RAISE EXCEPTION 'Existing account unexpectedly initialized again';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  IF has_any_column_privilege(current_user,'public."UserPermission"','INSERT')
+     OR has_table_privilege(current_user,'public."UserPermission"','DELETE') THEN
+    RAISE EXCEPTION 'Unexpected direct permission writes';
+  END IF;
+  RAISE NOTICE 'PASS: initial Student/Manager/Admin roles, permission sets, audited creation and negative probes';
+END
+$initial_accounts$;
 SET CONSTRAINTS ALL IMMEDIATE;
 RESET ROLE;
 ROLLBACK;

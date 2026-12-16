@@ -169,6 +169,18 @@ export class AdminUserRepository implements AdminUserStore {
 			`INSERT INTO "User" (user_id, is_active, email, phone_number, password_hash, full_name, must_change_password)
 			 VALUES ($1, TRUE, $2, $3, $4, $5, TRUE)`,
 			[input.id, input.email, input.phoneNumber, input.passwordHash, input.fullName]);
+		// Local restricted runtime: keep raw permission writes closed. The routine
+		// checks the actor and initializes the role and audit in this transaction.
+		const { rows: [runtime] } = await client.query<{ restricted: boolean }>(
+			"SELECT current_user = 'app_runtime' AND to_regprocedure('public.local_admin_initialize_account(text,text,text,integer[],text)') IS NOT NULL AS restricted");
+		if (runtime?.restricted) {
+			if (!await this.ensureProfileRow(client, input.id, input.role, input.facultyId, input.studentNumber)) {
+				throw new Error('Cannot initialize account without its profile');
+			}
+			await client.query('SELECT public.local_admin_initialize_account($1,$2,$3,$4::int[],$5)',
+				[ctx.actorUserId, input.id, input.role, chosen.permissions.map(p => p.id), ctx.reason ?? 'Account created with the reviewed permissions']);
+			return { kind: 'ok', user: (await this.load(client, input.id))! };
+		}
 		await client.query(
 			`INSERT INTO "UserRole" (user_id, role_id, granted_by_user_id)
 			 SELECT $1, role_id, $3 FROM "Role" WHERE code = $2`, [input.id, input.role, ctx.actorUserId]);

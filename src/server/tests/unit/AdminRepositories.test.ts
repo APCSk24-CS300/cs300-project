@@ -113,6 +113,22 @@ test('create stores the password hash and never the plain password, and marks th
 	assert.equal(student.params![2], 2023);
 });
 
+test('restricted local create uses the audited initialization routine and no direct permission writes', async () => {
+	const { pool, calls, sqls } = scriptedPool([
+		[/to_regprocedure\('public.local_admin_initialize_account/, { rows: [{ restricted: true }] }],
+		[/SELECT 1 FROM "Faculty"/, { rows: [{}] }],
+		[/FROM "User" u/, { rows: [userRow({ user_id: '23127001' })] }]
+	]);
+	const result = await new AdminUserRepository(pool).create({ id: '23127001', email: 'a@b.c', fullName: 'A', role: 'student', studentNumber: '23127001', facultyId: 'F1', phoneNumber: null, passwordHash: 'hash' }, { actorUserId: 'a1' });
+	assert.equal(result.kind, 'ok');
+	const all = sqls();
+	const init = calls.find(c => c.sql.startsWith('SELECT public.local_admin_initialize_account'))!;
+	assert.deepEqual(init.params, ['a1', '23127001', 'student', [], 'Account created with the reviewed permissions']);
+	assert.ok(all.findIndex(s => s.startsWith('INSERT INTO "Student"')) < all.findIndex(s => s.startsWith('SELECT public.local_admin_initialize_account')));
+	assert.ok(!all.some(s => /^(INSERT INTO "UserRole"|DELETE FROM "UserPermission"|INSERT INTO "UserPermission"|INSERT INTO "AuditLog")/.test(s)));
+	assert.equal(all.at(-1), 'COMMIT');
+});
+
 test('role permissions: protected administrator permissions cannot be dropped, nothing is deleted', async () => {
 	const { pool, sqls } = scriptedPool([
 		[/ORDER BY u\.user_id FOR UPDATE OF u/, { rows: [{ id: 'a1', active: true, codes: ['administrators.manage'] }] }],

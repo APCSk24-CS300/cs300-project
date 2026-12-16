@@ -21,16 +21,17 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	assert.equal(migration.rowCount,1);
 	const manager = 'SEED-MANAGER', student = 'SEED-STUDENT-3', faculty = 'SEED-FAC-MCS';
 	const outsideStudent = 'SEED-STUDENT-2', otherManager = 'D32-OTHER-MANAGER';
-	const policyKey = 'hcmus-1028-2020-v1', interpretationRevision = 'function7-v2.2';
+	const policyKey = 'hcmus-1028-2020-handbook-v1', interpretationRevision = 'training-policy-config-v1';
 	const secret = 'isolated-phase-d-test-signing-key';
 	const password = 'isolated-phase-d-test-requests';
 	const today = "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
 	const { rows:[origin] } = await owner.query<{ scoped:boolean }>(
 		`SELECT relrowsecurity AS scoped FROM pg_class WHERE oid='"TrainingPolicyEvidence"'::regclass`);
 	if (origin.scoped) {
-		const scopeKey = randomBytes(32);
-		process.env.D3_SCORING_SCOPE_KEY = scopeKey.toString('hex');
-		await owner.query('INSERT INTO phase_d_scope.signing_key(secret) VALUES ($1)',[scopeKey]);
+		await owner.query('INSERT INTO phase_d_scope.signing_key(secret) VALUES ($1) ON CONFLICT (singleton) DO NOTHING',[randomBytes(32)]);
+		const { rows:[scope] } = await owner.query<{ secret:Buffer }>('SELECT secret FROM phase_d_scope.signing_key WHERE singleton');
+		assert.ok(Buffer.isBuffer(scope?.secret) && scope.secret.length === 32,'Expected disposable scoring signing key');
+		process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 		await owner.query(`
 			UPDATE "Student" SET faculty_id='${faculty}',major_id=NULL WHERE user_id='${student}';
 			INSERT INTO "User"(user_id,email,password_hash,full_name)
@@ -44,8 +45,8 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 			INSERT INTO "StudentSemesterFaculty"(student_user_id,semester_id,faculty_id,source_ref,certified_by_user_id)
 				VALUES ('${outsideStudent}',20261,'SEED-FAC-IT','D3.2 outside faculty fixture','SEED-ADMIN');
 			INSERT INTO "TrainingPolicyEvidence"(student_user_id,semester_id,policy_key,rule_key,occurrence_key,evidence_ref)
-				VALUES ('${student}',20261,'${policyKey}','1.3.1.participation','d32-fixture-own','d32-own'),
-				       ('${outsideStudent}',20261,'${policyKey}','1.3.1.participation','d32-fixture-outside','d32-outside');
+				VALUES ('${student}',20261,'${policyKey}','1.9.seminar','d32-fixture-own','d32-own'),
+				       ('${outsideStudent}',20261,'${policyKey}','1.9.seminar','d32-fixture-outside','d32-outside');
 		`);
 	}
 	await owner.query(`
@@ -183,7 +184,7 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 		const opened = await call(manager,path+'/open',200,{ open:true },writing(opening.etag));
 		return { requestId,path,evidenceId:opened.data.detail.revisions[0].evidence[0].evidenceId as string };
 	}
-	const policySubjectRef = 'achievement:1.3.1.participation';
+	const policySubjectRef = 'achievement:1.9';
 	const appeal = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+policySubjectRef,
 		{ semesterId:'20261',policySubjectRef,claim:'missing' });
 	if (origin.scoped) {
@@ -211,10 +212,10 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	}
 	const appealContext = await call(manager,appeal.path+'/review-context',200);
 	assert.equal(appealContext.data.effectiveRecord.state,'missing');
-	const rule = { policyKey,ruleKey:'1.3.1.participation' };
-	const reference = 'Fixture university / research award 2026-001';
+	const rule = { policyKey,ruleKey:'1.9.seminar' };
+	const reference = 'Fixture university / seminar attendance 2026-001';
 	const approval = { action:'approve',type:'non_activity_score_appeal',decisionToken:appealContext.data.decisionToken,
-		verificationBasis:'Issuer letter establishes a first award',evidenceIds:[appeal.evidenceId],
+		verificationBasis:'Issuer letter establishes a first occurrence',evidenceIds:[appeal.evidenceId],
 		recordChange:{ operation:'record_missing',value:{ kind:'rule',rule },
 			occurrenceBasis:'Verified issuer letter',occurrenceReference:reference } };
 	assert.equal((await owner.query('SELECT FROM "TrainingEvidenceState" WHERE student_user_id=$1',[student])).rowCount,0);
@@ -237,13 +238,13 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	assert.ok(context.data.decisionToken);
 	const recognitionApproval = { action:'approve',type:'external_recognition',decisionToken:context.data.decisionToken,
 		verificationBasis:'Verified the submitted issuer letter',evidenceIds:[recognition.evidenceId],rule,
-		ruleSelectionBasis:'The letter verifies research participation',entitlementBasis:'One issuer reference per achievement',
+		ruleSelectionBasis:'The letter verifies seminar participation',entitlementBasis:'One issuer reference per achievement',
 		occurrenceVerification:{ occurredAt:new Date(Date.now()-3600000).toISOString(),verificationBasis:'Issuer date and reference',
 			sourceReference:reference.toUpperCase().replace('university'.toUpperCase(),'UNIVERSITY  ') } };
 	await call(manager,recognition.path+'/actions',409,recognitionApproval,writing(context.etag));
 	assert.equal((await owner.query('SELECT FROM "Recognition" WHERE student_user_id=$1',[student])).rowCount,0);
 	const approved = { ...recognitionApproval,occurrenceVerification:{
-		...recognitionApproval.occurrenceVerification,sourceReference:'Fixture university / research award 2026-002',
+		...recognitionApproval.occurrenceVerification,sourceReference:'Fixture university / seminar attendance 2026-002',
 	} };
 	const recognitionHeaders = writing(context.etag);
 	assert.equal((await call(manager,recognition.path+'/actions',200,approved,recognitionHeaders)).data.current.status,'approved');
@@ -252,7 +253,7 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	assert.equal((await owner.query('SELECT FROM "TrainingEvidenceState" WHERE student_user_id=$1',[student])).rowCount,1);
 	const equivalentEntry = await call(manager,'/manager/training-score-evidence/previews',201,{
 		scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },
-		rows:[{ studentNumber:student,sourceReference:'FIXTURE UNIVERSITY  /  RESEARCH AWARD 2026-002',
+		rows:[{ studentNumber:student,groupKey:'1.9',sourceReference:'FIXTURE UNIVERSITY  /  SEMINAR ATTENDANCE 2026-002',
 			reason:'Matched the verified issuer letter',value:{ kind:'rule',ruleKey:rule.ruleKey } }],
 	});
 	assert.equal(equivalentEntry.data.items[0].disposition,'conflict',JSON.stringify(equivalentEntry.data.items));
@@ -263,7 +264,7 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	const competingRecognition = await file('external_recognition','',{ subject:'Another external achievement' });
 	const competingAppealContext = await call(manager,competingAppeal.path+'/review-context',200);
 	const competingRecognitionContext = await call(manager,competingRecognition.path+'/review-context',200);
-	const sharedReference = 'Fixture university / research award 2026-003';
+	const sharedReference = 'Fixture university / seminar attendance 2026-003';
 	const race = await Promise.all([
 		call(manager,competingAppeal.path+'/actions',[200,409],{ ...approval,
 			decisionToken:competingAppealContext.data.decisionToken,evidenceIds:[competingAppeal.evidenceId],
@@ -283,15 +284,15 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 		}),manager]);
 	assert.equal(decisions.rowCount,3);
 	if (origin.scoped) {
-		const orientationRef = 'assessment:orientation';
-		const orientation = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+orientationRef,
-			{ semesterId:'20261',policySubjectRef:orientationRef,claim:'missing' });
-		const orientationContext = await call(manager,orientation.path+'/review-context',200);
-		await call(manager,orientation.path+'/actions',200,{ ...approval,decisionToken:orientationContext.data.decisionToken,
-			evidenceIds:[orientation.evidenceId],recordChange:{ operation:'record_missing',
-				value:{ kind:'status',statusValueRef:'completed' } } },writing(orientationContext.etag));
+		const gpaRef = 'assessment:gpa';
+		const gpa = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+gpaRef,
+			{ semesterId:'20261',policySubjectRef:gpaRef,claim:'missing' });
+		const gpaContext = await call(manager,gpa.path+'/review-context',200);
+		await call(manager,gpa.path+'/actions',200,{ ...approval,decisionToken:gpaContext.data.decisionToken,
+			evidenceIds:[gpa.evidenceId],recordChange:{ operation:'record_missing',
+				value:{ kind:'rule',rule:{ policyKey,ruleKey:'1.2.gpa-6.5' },requestedPoints:7 } } },writing(gpaContext.etag));
 		const score = await call(student,'/training-scores/me/policy-summary?semesterId=20261',200);
-		assert.equal(score.data.total,15,JSON.stringify(score.data));
+		assert.equal(score.data.total,22,JSON.stringify(score.data));
 		assert.equal(score.data.reasonCodes.includes('evidence_reader_incomplete'),false);
 		const { rows:[record] } = await owner.query(`SELECT record_id FROM "TrainingEvidenceState"
 			WHERE student_user_id=$1 AND occurrence_ref=$2`,[student,

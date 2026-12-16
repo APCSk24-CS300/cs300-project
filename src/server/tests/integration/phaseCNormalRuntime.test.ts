@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
@@ -35,10 +36,15 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
 		PHASE_C_PUBLISHER_PASSWORD:password,PHASE_C_REQUESTS_PASSWORD:password,
 		PHASE_C_APPROVED_POLICIES:JSON.stringify([{
-			policyKey:'hcmus-1028-2020-v1',interpretationRevision:'function7-v2.2',approvalRef:'synthetic-approval',
+			policyKey:'hcmus-1028-2020-handbook-v1',interpretationRevision:'training-policy-config-v1',approvalRef:'synthetic-approval',
 			approvedBy:'SEED-ADMIN',approvedAt:'2025-01-01T00:00:00Z',applicableFromSemesterId:'20261',
 		}]),
 	});
+	// Scoped scoring is enabled by the full numbered fixture.
+	await admin.query('INSERT INTO phase_d_scope.signing_key(secret) VALUES ($1) ON CONFLICT (singleton) DO NOTHING',[randomBytes(32)]);
+	const { rows:[scope] } = await admin.query<{ secret:Buffer }>('SELECT secret FROM phase_d_scope.signing_key WHERE singleton');
+	assert.ok(Buffer.isBuffer(scope?.secret) && scope.secret.length === 32,'Expected disposable scoring signing key');
+	process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 	const { createApp } = await import('../../src/app.ts');
 	const { closePhaseCConnections,requestRuntime } = await import('../../src/connections/phaseC.ts');
 	const { default: runtime } = await import('../../src/connections/db.ts');
@@ -112,7 +118,7 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 
 	const preview = await json(manager,'/manager/training-score-evidence/previews',201,'POST',{
 		scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },
-		rows:[{ studentNumber:student,groupKey:'gpa',value:{ kind:'measurement',measurement:6.5 } }],
+		rows:[{ studentNumber:student,groupKey:'gpa',reason:'Verified semester GPA fixture',value:{ kind:'measurement',measurement:6.5 } }],
 	});
 	assert.equal(preview.data.items[0].disposition,'ready');
 	const recorded = await json(manager,'/manager/training-score-evidence/previews/'+preview.data.previewId+'/confirm',200,'POST',

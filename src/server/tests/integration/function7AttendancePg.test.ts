@@ -4,7 +4,7 @@ import { function7StudentIdentity } from '../../src/services/Function7Access.ts'
 import { AttendanceListService } from '../../src/services/AttendanceListService.ts';
 import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import { AttendanceService } from '../../src/services/AttendanceService.ts';
-import { databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
+import { databaseUrl, disposableFunction7Database, disposableFunction7ActivityDatabase } from '../helpers/function7Postgres.ts';
 
 const context = { activityId: 'F7-ACT', sessionId: '1', intent: 'record' } as const;
 const actor = 'f7-manager';
@@ -106,7 +106,7 @@ test('attendance normalization refuses ambiguous identifiers at the service boun
 });
 
 test('B1 serializes competing list creation and protects tombstones and failed audit writes', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, actor);
 	const lists = new AttendanceListService(db.pool, 20);
@@ -145,7 +145,7 @@ test('B1 serializes competing list creation and protects tombstones and failed a
 });
 
 test('B1 revalidates the current registration association and write scope under lock', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, actor);
 	const lists = new AttendanceListService(db.pool, 20);

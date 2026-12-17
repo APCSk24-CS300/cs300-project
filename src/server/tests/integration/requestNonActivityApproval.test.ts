@@ -51,6 +51,7 @@ async function fixture(t: TestContext, handbook = false) {
 			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='phase_c_requests') THEN CREATE ROLE phase_c_requests; END IF;
 		END $$`);
 		await pool.query(readFileSync(new URL('../../../db/migrations/037_handbook_training_policy.sql',import.meta.url),'utf8'));
+		await pool.query(readFileSync(new URL('../../../db/migrations/038_handbook_policy_localization.sql',import.meta.url),'utf8'));
 	}
 	await pool.query(`INSERT INTO "SemesterTrainingPolicy" VALUES
 		(1,$1,$2,'f7-manager','historical','historical','2026-04-01','2026-05-01')`,

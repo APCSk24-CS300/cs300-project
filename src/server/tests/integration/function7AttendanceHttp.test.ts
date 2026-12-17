@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
-import { applyAttendanceListMigration, databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
+import { applyAttendanceListMigration, databaseUrl, disposableFunction7ActivityDatabase } from '../helpers/function7Postgres.ts';
 import { function7Http } from '../helpers/function7Http.ts';
 import { ManagerActivityRepository } from '../../src/repositories/ManagerActivityRepository.ts';
 import { AttendanceService } from '../../src/services/AttendanceService.ts';
@@ -24,7 +24,7 @@ function confirm(http: Http, draft: Awaited<ReturnType<typeof manual>>, status =
 }
 
 test('B1 scopes and filters the Completed queue before paging and uses only reliable actual completion evidence', options, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	const now = new Date();
 	const http = await function7Http(db.pool, () => now);
@@ -96,7 +96,7 @@ test('B1 scopes and filters the Completed queue before paging and uses only reli
 });
 
 test('B1 manual revisions, roster validation, destructive review, and exact retries preserve state', options, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, 'f7-manager');
 	const http = await function7Http(db.pool);
@@ -166,7 +166,7 @@ test('B1 manual revisions, roster validation, destructive review, and exact retr
 });
 
 test('B1 CSV and XLSX backend use staged review, all file operations, and safe repair and exclusion', options, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, 'f7-manager');
 	const http = await function7Http(db.pool);
@@ -216,7 +216,7 @@ test('B1 CSV and XLSX backend use staged review, all file operations, and safe r
 });
 
 test('B1 populated migration and cutover retain historical attendance, participation, and credit', options, async t => {
-	const db = await disposableFunction7Database(databaseUrl!, false);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!, false);
 	t.after(() => db.close());
 	const old = new AttendanceService(db.pool, 30);
 	const oldDraft = await old.create('f7-manager', { activityId: 'F7-ACT', sessionId: '1', intent: 'record' },
@@ -264,7 +264,7 @@ test('B1 populated migration and cutover retain historical attendance, participa
 
 
 test('the public CSV and XLSX templates stage an exact student number without writing attendance', options, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7ActivityDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await new ManagerActivityRepository(db.pool).transition('F7-ACT', 'completed', null, 'f7-manager');
 	const http = await function7Http(db.pool);

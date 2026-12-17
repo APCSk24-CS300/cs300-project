@@ -226,26 +226,19 @@ share the caller's transaction, including in UC-33.
 
 ## Phase C local configuration
 
-Use `app_runtime` for the normal API. Migration 029 installs the scoped access
-for nonnumeric UC-21 confirmation, manual semester assessments, owned score
-completeness checks, appeal windows and temporary-evidence cleanup.
-
-Set `STUDENT_AFFAIRS_OFFICE_ID` to the verified active organization ID. The API
-checks the organization type, live Manager permission and faculty assignments.
-Configure the optional local database accounts as follows.
+From numbered release d3.2-v10 (046), normal F7/F10 uses app_runtime. The AI pool remains ai_gateway. No separate Publisher or Requests password is consumed.
 
 | Setting | Purpose |
 | --- | --- |
-| `PHASE_C_PUBLISHER_PASSWORD` | Password for the restricted `phase_c_publisher` login. Enables the training authority controls in System Configuration. |
-| `PHASE_C_APPROVED_POLICIES` | Verified approval set as a JSON array. Each entry includes `policyKey`, `interpretationRevision`, `approvalRef`, `approvedBy`, `approvedAt` and `applicableFromSemesterId`. An exact designation uses `designatedSemesterId`. |
-| `PHASE_C_REQUESTS_PASSWORD` | Password for the restricted `phase_c_requests` login. Enables normal filing, tracking, review and the routing worker. |
-Recognition uses the shared Activity category catalogue. Optional rule suggestions come from the published semester policy and are independent of category.
+| PHASE_C_PUBLISHER_ENABLED | Explicit true to enable publication controls. |
+| PHASE_C_REQUESTS_ENABLED | Explicit true to enable normal filing, review and routing. |
+| STUDENT_AFFAIRS_OFFICE_ID | Verified active Student Affairs organization. |
+| PHASE_C_APPROVED_POLICIES | Verified institutional approval JSON array; never invent approval facts. |
+| D3_SCORING_SCOPE_KEY | Independently generated 32-byte hex key, identical in the database and Express environment. |
 
-The roles start with `NOLOGIN`. Provision their passwords through the local
-database owner and enable login only for the roles in use. Keep passwords in
-the local server environment. The listed configuration does not create policy
-approvals, faculty facts or Requests. Owned totals report unavailable protected
-effects when the Phase D source checks cannot establish completeness.
+Fresh isolated launcher bootstrap generates and installs the key, and never overwrites an existing profile. Existing local/hosted deployments must use their already-provisioned key or coordinate provisioning before activating the new server. Never send key values in reports.
+
+Hosted deployment requires Database owner review of the actual ledger/ACLs, backup, stopping old Requests/Publisher workers, applying the 043/044/045/046 hosted migrations in order, verifying private scope and then starting the new Backend. Do not run local numbered SQL or local foundation SQL on Supabase. Retire old logins only after confirming that no other database or application needs them; role retirement is cluster-wide. Rollback requires a coordinated database restore or separately reviewed forward fix, not merely restarting the old Backend.
 
 ## Administrator login
 
@@ -306,7 +299,7 @@ On a dev-origin database with private policy RLS, provision a dedicated
 [`configure-scoring-scope.sql`](configure-scoring-scope.sql) as the local migration
 owner with the key supplied through its environment. Configure the same key
 in the authenticated Express process alongside the restricted runtime and
-Requests login settings. Keep the key separate from JWT and login secrets.
+shared runtime settings. Keep the key separate from JWT and login secrets.
 The numbered release records schema readiness before these deployment
 credentials are installed. The scoped workflows require the matching key.
 

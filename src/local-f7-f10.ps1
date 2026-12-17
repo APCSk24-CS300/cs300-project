@@ -88,6 +88,7 @@ function Confirm-Settings($Values, $Expected) {
 
 function Confirm-ServerSettings($Values) {
     Confirm-Settings $Values $serverSettings
+    if ($Values.D3_SCORING_SCOPE_KEY -cnotmatch '^[a-fA-F0-9]{64}$') { throw 'Missing or invalid D3_SCORING_SCOPE_KEY; use the key already provisioned for this database.' }
     foreach ($key in @('DB_PASSWORD', 'AI_DB_PASSWORD', 'JWT_SECRET', 'AI_HISTORY_SECRET')) {
         if ($Values[$key] -cnotmatch '^[A-Za-z0-9._~+/-]+={0,2}$') { throw "Missing or unsupported local setting $key" }
     }
@@ -125,7 +126,7 @@ function Confirm-Container {
 }
 
 function Confirm-Ledger {
-    $planFiles = @('db/migration-plan-v1.tsv', 'db/migration-plan-v2.tsv', 'db/migration-plan-v3.tsv', 'db/migration-plan-v4.tsv', 'db/migration-plan-v5.tsv' | ForEach-Object { Join-Path $PSScriptRoot $_ })
+    $planFiles = @(1..10 | ForEach-Object { Join-Path $PSScriptRoot "db/migration-plan-v$_.tsv" })
     $plan = @(Get-Content -LiteralPath $planFiles | ForEach-Object {
         if ($_ -cnotmatch '^([0-9]{3}_[a-z0-9_]+)\|(base|core|ai|superseded|profile|extension)\|(both|f7|dev|new)\|([0-9a-f]{64})$') {
             throw 'Invalid numbered migration artifact in the worktree.'
@@ -157,14 +158,14 @@ SELECT jsonb_build_object('origin', origin, 'completed', completed_at IS NOT NUL
       AND NOT EXISTS (SELECT FROM pg_auth_members WHERE roleid = r.oid OR member = r.oid))
     AND NOT has_table_privilege('app_runtime', 'public.schema_migrations', 'SELECT')
     AND NOT has_table_privilege('app_runtime', 'public.numbered_migration_plans', 'SELECT'),
-  'private_rls', EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace
+  'private_rls', (SELECT count(*)=2 FROM pg_class WHERE relnamespace = 'public'::regnamespace
     AND relname IN ('TrainingPolicyEvidence','TrainingAssessmentContext') AND relrowsecurity))
-FROM public.numbered_migration_plans WHERE version = 'd3.2-v5';
+FROM public.numbered_migration_plans WHERE version = 'd3.2-v10';
 \endif
 '@
     $result = @($query | docker exec -i $container psql -XAt -v ON_ERROR_STOP=1 -U postgres -d myHCMUS)
     if ($LASTEXITCODE -ne 0 -or $result.Count -ne 1) {
-        throw 'No completed numbered d3.2-v5 plan was found on the selected database.'
+        throw 'No completed numbered d3.2-v10 plan was found on the selected database.'
     }
     $receipt = $result[0] | ConvertFrom-Json
     if (!$receipt.completed -or !$receipt.restricted -or !$receipt.ai -or
@@ -185,10 +186,8 @@ FROM public.numbered_migration_plans WHERE version = 'd3.2-v5';
             throw "Unexpected migration disposition for $($item.Name)."
         }
     }
-    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v5 plan and a restricted app_runtime role."
-    if ($receipt.private_rls) {
-        Write-Warning 'Private dev scoring requires the separately provisioned database and Express scope key.'
-    }
+    Write-Output "myHCMUS at 127.0.0.1:$port has $($required.Count) applied entries under the $($receipt.origin) d3.2-v10 plan and a restricted app_runtime role."
+    if (!$receipt.private_rls) { throw 'Private scoring RLS is required by v10.' }
 }
 
 function Invoke-Application([string]$Directory, $Settings, [string[]]$Arguments) {
@@ -226,9 +225,10 @@ function Initialize-HandbookDemoServer {
     $settings = @{} + $serverSettings
     $settings.DB_PASSWORD = $credentials.F7_F10_RUNTIME_PASSWORD
     $settings.AI_DB_PASSWORD = $credentials.F7_F10_AI_PASSWORD
-    $settings.PHASE_C_PUBLISHER_PASSWORD = $credentials.F7_F10_PHASE_C_PUBLISHER_PASSWORD
-    $settings.PHASE_C_REQUESTS_PASSWORD = $credentials.F7_F10_PHASE_C_REQUESTS_PASSWORD
-    foreach ($key in @('DB_PASSWORD','AI_DB_PASSWORD','PHASE_C_PUBLISHER_PASSWORD','PHASE_C_REQUESTS_PASSWORD')) {
+    $settings.PHASE_C_PUBLISHER_ENABLED = 'true'
+    $settings.PHASE_C_REQUESTS_ENABLED = 'true'
+    $settings.D3_SCORING_SCOPE_KEY = $credentials.D3_SCORING_SCOPE_KEY
+    foreach ($key in @('DB_PASSWORD','AI_DB_PASSWORD','D3_SCORING_SCOPE_KEY')) {
         if ($settings[$key] -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid handbook demo setting $key." }
     }
     $query = @'
@@ -265,7 +265,10 @@ if ($Action -eq 'Configure') {
         $source = Read-LocalEnv $ConfigurationSource
         Confirm-ServerSettings $source
         $settings = @{} + $serverSettings
-        foreach ($key in @('DB_PASSWORD', 'AI_DB_PASSWORD', 'JWT_SECRET', 'AI_HISTORY_SECRET')) { $settings[$key] = $source[$key] }
+        foreach ($key in @('DB_PASSWORD', 'AI_DB_PASSWORD', 'JWT_SECRET', 'AI_HISTORY_SECRET', 'D3_SCORING_SCOPE_KEY')) { $settings[$key] = $source[$key] }
+        foreach ($key in @('STUDENT_AFFAIRS_OFFICE_ID','PHASE_C_PUBLISHER_ENABLED','PHASE_C_REQUESTS_ENABLED','PHASE_C_APPROVED_POLICIES')) {
+            if ($source.ContainsKey($key)) { $settings[$key] = $source[$key] }
+        }
         Write-LocalEnv $serverEnv $settings
     } else { Confirm-ServerSettings (Read-LocalEnv $serverEnv) }
     Initialize-ClientEnv
@@ -300,23 +303,20 @@ if ($Action -eq 'Bootstrap') {
         $newCredentials = [ordered]@{
             POSTGRES_USER = 'postgres'; POSTGRES_PASSWORD = New-Secret
             F7_F10_RUNTIME_PASSWORD = New-Secret; F7_F10_AI_PASSWORD = New-Secret
-        }
-        if ($handbookDemo) {
-            $newCredentials.F7_F10_PHASE_C_PUBLISHER_PASSWORD = New-Secret
-            $newCredentials.F7_F10_PHASE_C_REQUESTS_PASSWORD = New-Secret
+            D3_SCORING_SCOPE_KEY = New-Secret
         }
         Write-LocalEnv $dbEnv $newCredentials
     }
     $credentials = Read-LocalEnv $dbEnv
     Confirm-Settings $credentials @{ POSTGRES_USER = 'postgres' }
-    $passwordKeys = @('POSTGRES_PASSWORD', 'F7_F10_RUNTIME_PASSWORD', 'F7_F10_AI_PASSWORD')
-    if ($handbookDemo) { $passwordKeys += @('F7_F10_PHASE_C_PUBLISHER_PASSWORD', 'F7_F10_PHASE_C_REQUESTS_PASSWORD') }
+    $passwordKeys = @('POSTGRES_PASSWORD', 'F7_F10_RUNTIME_PASSWORD', 'F7_F10_AI_PASSWORD', 'D3_SCORING_SCOPE_KEY')
     foreach ($key in $passwordKeys) {
         if ($credentials[$key] -cnotmatch '^[a-f0-9]{64}$') { throw "Invalid isolated setting $key" }
     }
     $settings = @{} + $serverSettings
     $settings.DB_PASSWORD = $credentials.F7_F10_RUNTIME_PASSWORD
     $settings.AI_DB_PASSWORD = $credentials.F7_F10_AI_PASSWORD
+    $settings.D3_SCORING_SCOPE_KEY = $credentials.D3_SCORING_SCOPE_KEY
     $composeEnvironment = @{
         F7_F10_DB_ENV_FILE = $dbEnvName
         F7_F10_DB_PORT = $port
@@ -337,6 +337,8 @@ if ($Action -eq 'Bootstrap') {
     }
     Confirm-Container
     Confirm-Ledger
+    # Fresh owned volume only. Never rotate an existing database key.
+    Invoke-Checked docker @('exec','-e',"D3_SCORING_SCOPE_KEY=$($credentials.D3_SCORING_SCOPE_KEY)",$container,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','myHCMUS','-f','/myhcmus-db/configure-scoring-scope.sql')
     if ($handbookDemo) {
         Initialize-HandbookDemoServer
         return

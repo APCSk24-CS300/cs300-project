@@ -1,3 +1,4 @@
+import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { PoolClient } from 'pg';
 import { distributionOf } from '../helper/reportBands.ts';
 import { readOwnedTrainingPolicySnapshot } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
@@ -27,7 +28,8 @@ async function scoreSubject(db: PoolClient, subject: ReportScoreSubject, dates?:
 	const empty = { total:0,contributions:0 };
 	const { studentId,semesterId,activityIds } = subject;
 	if (!semesterId) return { ...empty,status:'unavailable' };
-	const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,readRequestScoringContext);
+	await bindF7ScoringSubjects(db,[studentId],'staff_report');
+ const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,readRequestScoringContext);
 	const { summary,items,reportItems,policy } = evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
 	if (summary.total === null) {
 		const status = summary.status === 'no_records' ? 'noRecords' : summary.status === 'not_assessed' ? 'notAssessed'

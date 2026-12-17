@@ -136,7 +136,7 @@ BEGIN
     RAISE EXCEPTION 'Private scoring RLS is not enabled';
   END IF;
   IF (SELECT count(*) FROM pg_policy WHERE polrelid IN ('public."TrainingPolicyEvidence"'::regclass,
-      'public."TrainingAssessmentContext"'::regclass)) <> 10 THEN
+      'public."TrainingAssessmentContext"'::regclass)) <> 11 THEN
     RAISE EXCEPTION 'Unexpected private scoring policy inventory';
   END IF;
   FOR item IN SELECT * FROM (VALUES
@@ -362,5 +362,37 @@ BEGIN
 END
 $shared_publisher_receipt$;
 
+DO $shared_requests$
+BEGIN
+ IF to_regprocedure('public.phase_d_read_subjects()') IS NULL
+ OR has_column_privilege('app_runtime','public."ManagedRequestEvidencePayload"','payload','SELECT')
+ OR has_any_column_privilege('app_runtime','public."ManagedRequestDecision"','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."ManagedRequestDecision"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."ManagedRequestDecision"','INSERT')
+ OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public."Manager"'::regclass
+    AND tgname='shared_requests_manager_key_lock_only' AND tgenabled IN ('O','A'))
+ OR NOT EXISTS (SELECT FROM pg_policy WHERE polrelid='public."TrainingPolicyEvidence"'::regclass
+    AND polname='shared_requests_scoped_evidence_lock' AND polcmd='w' AND pg_get_expr(polwithcheck,polrelid)='false')
+ OR EXISTS (SELECT FROM pg_policy WHERE polrelid IN ('public."TrainingPolicyEvidence"'::regclass,'public."TrainingAssessmentContext"'::regclass)
+    AND polname='app_runtime_read' AND pg_get_expr(polqual,polrelid)='true') THEN
+  RAISE EXCEPTION 'Shared Requests runtime postconditions failed';
+ END IF;
+END $shared_requests$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v10',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v9' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $shared_requests_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v9'
+  WHERE current_plan.version='d3.2-v10' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'Shared Requests release receipt is missing or incompatible';
+ END IF;
+END $shared_requests_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v9';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v10';

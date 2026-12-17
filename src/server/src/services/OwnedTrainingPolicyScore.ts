@@ -359,7 +359,7 @@ export class OwnedTrainingPolicyScoreService {
 	private withOwnedSnapshot<T>(actor: string, read: (db: PoolClient, studentId: string) => Promise<T>) {
 		return withTransaction(this.pool,async db=>{
 			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-			if (this.scopedPool && await privateScoringScopeRequired(db)) {
+			if (this.scopedPool && this.scopedPool !== this.pool && await privateScoringScopeRequired(db)) {
 				return withTransaction(this.scopedPool,async scoped=>{
 					await scoped.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
 					const studentId = await function7StudentIdentity(scoped,actor,['score.read_own']);
@@ -370,7 +370,11 @@ export class OwnedTrainingPolicyScoreService {
 				});
 			}
 			const studentId = await function7StudentIdentity(db,actor,['score.read_own']);
-			return read(db,studentId);
+   if (await privateScoringScopeRequired(db) &&
+       !await bindPrivateScoringScope(db,{operation:'owned_score',actor,student:studentId,semester:null})) {
+    throw new Function7Error(503,'SCORE_UNAVAILABLE','The authorized score source is unavailable');
+   }
+   return read(db,studentId);
 		});
 	}
 

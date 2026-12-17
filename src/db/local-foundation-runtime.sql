@@ -2,7 +2,6 @@
 \connect "myHCMUS"
 \getenv local_runtime_password F7_F10_RUNTIME_PASSWORD
 \getenv local_ai_password F7_F10_AI_PASSWORD
-\getenv local_requests_password F7_F10_PHASE_C_REQUESTS_PASSWORD
 
 BEGIN;
 DO $role$
@@ -33,9 +32,7 @@ DO $$ BEGIN RAISE EXCEPTION 'Fresh runtime roles require distinct nonempty passw
 ALTER ROLE app_runtime LOGIN PASSWORD :'local_runtime_password';
 ALTER ROLE ai_gateway NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'local_ai_password';
 -- Publication uses app_runtime. Do not enable a separate Publisher login.
-\if :{?local_requests_password}
-ALTER ROLE phase_c_requests LOGIN PASSWORD :'local_requests_password';
-\endif
+-- Requests uses app_runtime; do not enable a dedicated login.
 REVOKE CONNECT, TEMPORARY ON DATABASE "myHCMUS" FROM PUBLIC;
 GRANT CONNECT ON DATABASE "myHCMUS" TO app_runtime, ai_gateway;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;

@@ -1,3 +1,4 @@
+import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import { TrainingPolicyTextRepository } from '../repositories/TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
@@ -180,7 +181,8 @@ async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy:
 	const normalized = inputs.map(item => ({ item, input:normalize(item.raw,policy) }));
 	const studentIds = [...new Set(normalized.flatMap(({ item,input }) => input && !item.excluded ? [input.studentNumber] : []))].sort();
 	const faculty = scope.kind === 'faculty' ? await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds },provider) : undefined;
-	const fence = faculty?.fence ?? (scope.kind === 'activity' ? await authorizeActivityAwards(db,actor,scope) : '');
+	const fence = faculty?.fence ?? (scope.kind === 'activity' ? await authorizeActivityAwards(db,actor,scope,[],studentIds) : '');
+ if (scope.kind==='faculty') await bindF7ScoringSubjects(db,studentIds.filter(id=>faculty?.memberships.get(id)===scope.facultyId),'staff_scoring',actor);
 	const current = scope.kind === 'activity' ? await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId)
 		: await readTrainingEvidenceForStudents(db,scope.semesterId,studentIds.filter(id => faculty?.memberships.get(id) === scope.facultyId));
 	const before = new Map(current.map(row => [identity(row.studentId,row.group,row.occurrenceRef),row]));
@@ -412,7 +414,9 @@ export class TrainingEvidenceReviewService {
 				WHERE semester_id=$1 AND activity_id IS NULL AND ($2::text IS NULL OR student_user_id=$2) ORDER BY 1`,[scope.semesterId,studentNumber ?? null]);
 			const ids=candidate.rows.map(row=>row.studentId);
 			const { memberships }=await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds:ids },this.options.faculty);
-			const result=await readTrainingEvidenceForStudents(db,scope.semesterId,ids.filter(id=>memberships.get(id)===scope.facultyId));
+			const authorized=ids.filter(id=>memberships.get(id)===scope.facultyId);
+            await bindF7ScoringSubjects(db,authorized,'staff_scoring',actor);
+            const result=await readTrainingEvidenceForStudents(db,scope.semesterId,authorized);
 			return { items:result.slice((page-1)*limit,page*limit).map(evidenceRecord),
 				pagination:{ page,limit,totalItems:result.length,totalPages:Math.max(1,Math.ceil(result.length/limit)) } };
 		});

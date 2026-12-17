@@ -30,7 +30,6 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const password = 'isolated-phase-d-test-requests';
 	const today = "(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date";
 	await owner.query(`
-		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
 		INSERT INTO "User" (user_id,email,password_hash,full_name)
 			SELECT '${zeroStudent}','phase-d2-zero@example.invalid',password_hash,'Phase D2 zero fixture'
 			FROM "User" WHERE user_id='${student}';
@@ -88,9 +87,10 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const { normalRequests } = await import('../../src/services/NormalRequests.ts');
 	const { hasCompleteScoringInventory } = await import('../../src/repositories/ScoringInventory.ts');
 	const requestUrl = new URL(url);
-	requestUrl.username = 'phase_c_requests';
-	requestUrl.password = password;
-	const requestsPool = new Pool({ connectionString:requestUrl.href });
+	requestUrl.username = 'app_runtime';
+ requestUrl.password = process.env.DB_PASSWORD!;
+ const requestsPool = runtime.pool;
+ assert.equal((await owner.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_requests'")).rows[0].rolcanlogin,false);
 	const verified = new Map<string,NonNullable<Awaited<ReturnType<RecognitionApprovalAuthority>>>>();
 	const requests = normalRequests(requestsPool,runtime.pool,new FacultyAuthority(office.id),secret,async (_db,{ head }) =>
 		verified.get(head.id) ?? null);
@@ -106,7 +106,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	await once(server,'listening');
 	t.after(async () => {
 		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
-		await Promise.all([requestsPool.end(),runtime.pool.end()]);
+		await runtime.pool.end();
 	});
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Missing HTTP address');
@@ -321,6 +321,23 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 			snapshot:{ schemaVersion:1,evidence:reviewed.evidence,participants:reviewed.participants,sessions } });
 		await db.query('INSERT INTO "Participation" (registration_id,verified_by_user_id) VALUES ($1,$2)',[historicalRegistration.id,manager]);
 	});
+	// Neither real runtime login may invent points without an award claim and approved lineage.
+	const {rows:[uncredited]}=await owner.query('SELECT participation_id::text AS id FROM "Participation" WHERE registration_id=$1',[historicalRegistration.id]);
+	assert.ok(uncredited?.id);
+	const scoreBefore=await score();
+	for (const [login,pool] of [['app_runtime',runtime.pool]] as const) {
+		const db=await pool.connect();
+		try {
+			assert.equal((await db.query('SELECT session_user AS role')).rows[0].role,login);
+			await db.query('BEGIN');
+			const created=await db.query('INSERT INTO "TrainingScore" (participation_id,policy_version_id,criterion_id,semester_id,base_points,weighted_points,points_awarded,awarded_by_user_id,awarded_at) VALUES ($1,1,1,20261,5,5,5,$2,clock_timestamp()) RETURNING score_id',[uncredited.id,manager]);
+			assert.equal(created.rowCount,1);
+			await assert.rejects(db.query('COMMIT'),{code:'42501',message:/Restricted scoring requires approved effect lineage/});
+		} finally { await db.query('ROLLBACK'); db.release(); }
+		assert.equal((await owner.query('SELECT FROM "TrainingScore" WHERE participation_id=$1',[uncredited.id])).rowCount,0);
+		assert.equal(await score(),scoreBefore);
+		console.log('PASS: '+login+' cannot commit numeric score without lineage; score unchanged');
+	}
 	const missing = await file('activity_score_appeal','&semesterId=20261&activityId='+historical,{ activityId:historical });
 	const missingContext = await call(manager,missing.path+'/review-context',200);
 	assert.equal(missingContext.data.relatedSourceState,'missing',JSON.stringify(missingContext.data));
@@ -393,7 +410,9 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	await call(manager,'/manager/training-score-evidence/options?kind=additional_award&activityId='+activity,409);
 
 	await assert.rejects(runtime.pool.query('SELECT payload FROM "ManagedRequestEvidencePayload"'),{ code:'42501' });
-	await assert.rejects(runtime.pool.query('SELECT FROM "ManagedRequestDecision"'),{ code:'42501' });
+	// The merged workflow needs Decision reads; do not mistake this for the old role boundary.
+ await runtime.pool.query('SELECT FROM "ManagedRequestDecision"');
+ await assert.rejects(runtime.pool.query('UPDATE "ManagedRequestDecision" SET note=note WHERE false'),{code:'42501'});
 	await assert.rejects(requestsPool.query('SELECT payload FROM "ManagedRequestEvidencePayload"'),{ code:'42501' });
 	const probe = await owner.connect();
 	try {

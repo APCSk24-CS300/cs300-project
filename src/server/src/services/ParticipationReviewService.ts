@@ -73,7 +73,7 @@ export class ParticipationReviewService {
 		return this.scopedRead(actor, activityId, async db => {
 			const { latest, evaluation, matchesVersion, revision, blockers, plan, policy } = await readOfficialParticipationReview(db, activityId,
 				this.verification?.policySource ?? this.policySource, Boolean(this.verification), false,
-				this.verification?.eligibilitySource,this.verification?.unscoredOnly);
+				this.verification?.eligibilitySource,this.verification?.unscoredOnly,actor);
 			const activity = toAttendanceSummary(await completedActivitySummary(db, activityId, this.clock(), matchesVersion));
 			const { items, ...counts } = evaluation.hasProposal ? proposalDifferences(evaluation.evaluated, latest?.snapshot.participants ?? [])
 				: { items: [], participantCount: null, addedCount: null, removedCount: null, unchangedCount: null };

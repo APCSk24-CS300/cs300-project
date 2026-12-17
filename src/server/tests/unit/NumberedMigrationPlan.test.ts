@@ -77,6 +77,7 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '043_backend_rbac_authority',
     '044_scoring_policy_activation',
     '045_shared_publisher_runtime',
+    '046_shared_requests_runtime',
 	]);
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');

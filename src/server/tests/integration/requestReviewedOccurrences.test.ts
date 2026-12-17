@@ -50,7 +50,6 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 		`);
 	}
 	await owner.query(`
-		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
 		UPDATE "Semester" SET starts_at=${today}-2,ends_at=${today}+5 WHERE semester_id=20261;
 		UPDATE "ScoringPolicyVersion" SET activation_at=now()-interval '30 days',activated_at=now()-interval '30 days' WHERE policy_version_id=1;
 		UPDATE "OrganizationMember" SET starts_at=now()-interval '1 day' WHERE user_id='${manager}';
@@ -75,15 +74,16 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 	const { FacultyAuthority } = await import('../../src/services/FacultyAuthority.ts');
 	const { normalRequests } = await import('../../src/services/NormalRequests.ts');
 	const requestUrl = new URL(url);
-	requestUrl.username = 'phase_c_requests';
-	requestUrl.password = password;
-	const requestsPool = new Pool({ connectionString:requestUrl.href });
+	requestUrl.username = 'app_runtime';
+ requestUrl.password = process.env.DB_PASSWORD!;
+ const requestsPool = runtime.pool;
+ assert.equal((await owner.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_requests'")).rows[0].rolcanlogin,false);
 	const requests = normalRequests(requestsPool,runtime.pool,new FacultyAuthority(office.id),secret);
 	const server = createApp({ quiet:true,requests }).listen(0,'127.0.0.1');
 	await once(server,'listening');
 	t.after(async () => {
 		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
-		await Promise.all([requestsPool.end(),runtime.pool.end()]);
+		await runtime.pool.end();
 	});
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Missing HTTP address');
@@ -135,6 +135,24 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 			await firstConnection.query("SELECT set_config('myhcmus.scoring_scope',$1,true)",[substituted]);
 			assert.deepEqual((await firstConnection.query(visibility)).rows,[]);
 			assert.equal((await firstConnection.query('SELECT phase_d_score_inventory_reference($1) AS proof',[outsideStudent])).rows[0].proof,null);
+   await firstConnection.query("SELECT set_config('myhcmus.scoring_scope','',true),set_config('myhcmus.scoring_scope_mac','',true)");
+   assert.deepEqual((await firstConnection.query(visibility)).rows,[]);
+   assert.equal((await firstConnection.query('SELECT phase_d_score_inventory_reference($1) AS proof',[student])).rows[0].proof,null);
+   assert.equal((await firstConnection.query('SELECT * FROM public.phase_c_owned_score_proof($1)',[student])).rowCount,0);
+   assert.equal((await firstConnection.query('SELECT * FROM public.phase_d_approved_request_effects($1,20261)',[student])).rowCount,0);
+   assert.equal((await firstConnection.query('SELECT FROM "TrainingAssessmentContext"')).rowCount,0);
+   const {bindF7ScoringSubjects}=await import('../../src/repositories/PrivateScoringScope.ts');
+   await bindF7ScoringSubjects(firstConnection,[student],'staff_report');
+   assert.deepEqual((await firstConnection.query(visibility)).rows,[{evidence_ref:'d32-own'}]);
+   assert.equal((await firstConnection.query('SELECT phase_d_score_inventory_reference($1) AS proof',[outsideStudent])).rows[0].proof,null);
+   assert.equal((await firstConnection.query('SELECT * FROM public.phase_c_owned_score_proof($1)',[outsideStudent])).rowCount,0);
+   assert.equal((await firstConnection.query('SELECT FROM "TrainingAssessmentContext" WHERE student_user_id=$1',[student])).rowCount,1);
+   await bindF7ScoringSubjects(firstConnection,[student,outsideStudent],'staff_scoring');
+   assert.deepEqual((await firstConnection.query(visibility)).rows,[{evidence_ref:'d32-outside'},{evidence_ref:'d32-own'}]);
+   assert.equal((await firstConnection.query('SELECT FROM "TrainingAssessmentContext"')).rowCount,0);
+   await firstConnection.query("SELECT set_config('myhcmus.scoring_scope','',true),set_config('myhcmus.scoring_scope_mac','',true)");
+   assert.deepEqual((await firstConnection.query(visibility)).rows,[]);
+   console.log('PASS: private unsigned, cleared and staff subject scope probes');
 			const parallel = await requestsPool.connect();
 			try {
 				await parallel.query('BEGIN');
@@ -205,7 +223,7 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 			assert.equal(await bindPrivateScoringScope(client,scoped),true);
 		} finally { await client.query('ROLLBACK'); client.release(); }
 		await owner.query(`CREATE POLICY d32_hide_proof ON "TrainingPolicyEvidence" AS RESTRICTIVE
-			FOR SELECT TO phase_c_requests USING (evidence_ref <> 'd32-own')`);
+			FOR SELECT TO app_runtime USING (evidence_ref <> 'd32-own')`);
 		const hidden = await call(manager,appeal.path+'/review-context',200);
 		assert.equal(hidden.data.decisionToken,undefined);
 		await owner.query('DROP POLICY d32_hide_proof ON "TrainingPolicyEvidence"');
@@ -283,6 +301,29 @@ test('restricted Managers approve first occurrences and block equivalent cross-s
 			return requestId.slice(2);
 		}),manager]);
 	assert.equal(decisions.rowCount,3);
+ if (origin.scoped) {
+  const { bindF7ScoringSubjects }=await import('../../src/repositories/PrivateScoringScope.ts');
+  const db=await requestsPool.connect();
+  try {
+   await db.query('BEGIN');
+   assert.equal((await db.query('SELECT * FROM public.phase_d_approved_request_effects($1,20261)',[student])).rowCount,0);
+   await bindF7ScoringSubjects(db,[outsideStudent],'staff_report');
+   assert.equal((await db.query('SELECT * FROM public.phase_d_approved_request_effects($1,20261)',[student])).rowCount,0);
+   await bindF7ScoringSubjects(db,[student],'staff_report');
+   assert.equal((await db.query('SELECT * FROM public.phase_d_approved_request_effects($1,20261)',[student])).rowCount,3);
+   // Synthetic authorized IDs only exercise the bounded batch claim format, not authorization or bulk import throughput.
+   const batch=[student,...Array.from({length:200},(_,i)=>'s5-synthetic-scope-id-'+i)];
+   await bindF7ScoringSubjects(db,batch,'staff_scoring');
+   assert.ok((await db.query("SELECT octet_length(current_setting('myhcmus.scoring_scope')) AS size")).rows[0].size>2048);
+   assert.equal((await db.query('SELECT $1=ANY(public.phase_d_read_subjects()) AS allowed',[student])).rows[0].allowed,true);
+   assert.equal((await db.query('SELECT $1=ANY(public.phase_d_read_subjects()) AS allowed',[outsideStudent])).rows[0].allowed,false);
+   const {rows:[signed]}=await db.query("SELECT current_setting('myhcmus.scoring_scope') AS message");
+   const altered=JSON.stringify({...JSON.parse(signed.message),students:[outsideStudent]});
+   await db.query("SELECT set_config('myhcmus.scoring_scope',$1,true)",[altered]);
+   assert.equal((await db.query('SELECT cardinality(public.phase_d_read_subjects()) AS n')).rows[0].n,0);
+   console.log('PASS: populated approved-effect projection and signed batch subject checks');
+  } finally { await db.query('ROLLBACK'); db.release(); }
+ }
 	if (origin.scoped) {
 		const gpaRef = 'assessment:gpa';
 		const gpa = await file('non_activity_score_appeal','&semesterId=20261&policySubjectRef='+gpaRef,

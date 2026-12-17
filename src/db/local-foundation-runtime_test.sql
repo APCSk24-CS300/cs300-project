@@ -230,10 +230,40 @@ BEGIN
       RAISE EXCEPTION 'Unexpected destructive privileges on %', item.relation_name;
     END IF;
   END LOOP;
-  IF has_any_column_privilege(current_user,'public."Manager"','UPDATE')
+  -- Migration 046: Manager identity UPDATE ACL is lock-only, never a profile write.
+  IF has_table_privilege(current_user,'public."Manager"','UPDATE')
+    OR NOT has_column_privilege(current_user,'public."Manager"','user_id','UPDATE')
+    OR EXISTS (SELECT FROM pg_attribute a
+      WHERE a.attrelid='public."Manager"'::regclass AND a.attnum>0 AND NOT a.attisdropped
+        AND a.attname<>'user_id' AND has_column_privilege(current_user,a.attrelid,a.attnum,'UPDATE'))
     OR has_any_column_privilege(current_user,'public."Administrator"','UPDATE') THEN
-    RAISE EXCEPTION 'Unexpected profile UPDATE privileges';
+    RAISE EXCEPTION 'Unexpected profile UPDATE privileges outside Manager lock-only key';
   END IF;
+  IF NOT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public."Manager"'::regclass
+        AND tgname='shared_requests_manager_key_lock_only'
+        AND tgenabled IN ('O','A')) THEN
+    RAISE EXCEPTION 'Missing Manager lock-only protection';
+  END IF;
+  PERFORM user_id FROM public."Manager" ORDER BY user_id LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Expected populated Manager row for lock test'; END IF;
+  BEGIN
+    UPDATE public."Manager" SET user_id=user_id WHERE false;
+    RAISE EXCEPTION 'Manager key UPDATE statement unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."Manager" SET user_id=user_id
+      WHERE user_id=(SELECT user_id FROM public."Manager" ORDER BY user_id LIMIT 1);
+    RAISE EXCEPTION 'Manager key UPDATE on populated row unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE public."Manager" SET position_title=position_title WHERE false;
+    RAISE EXCEPTION 'Manager profile UPDATE unexpectedly allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RAISE NOTICE 'PASS: Manager key lock-only ACL, populated row lock and denied UPDATE; Administrator UPDATE denied';
   UPDATE public."User" SET avatar_url=avatar_url WHERE user_id=uid;
   GET DIAGNOSTICS n=ROW_COUNT;
   IF n<>1 THEN RAISE EXCEPTION 'Expected one avatar update'; END IF;

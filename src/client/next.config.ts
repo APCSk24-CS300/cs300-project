@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -14,4 +15,5 @@ const nextConfig: NextConfig = {
 
 
 
-export default nextConfig;
+/** Locale without routing: the request config is `src/i18n/request.ts` (specs/009-i18n). */
+export default createNextIntlPlugin()(nextConfig);

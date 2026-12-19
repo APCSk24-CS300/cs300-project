@@ -206,6 +206,8 @@ VALUES
  ('SEED-ACT-COMPLETED', 'SEED-STUDENT-2', 1, 'confirmed', '2026-11-03 09:00+07', '2026-11-03 09:00+07'),
  ('ACT001', 'SEED-STUDENT-1', 1, 'confirmed', '2026-11-21 09:00+07', '2026-11-21 09:00+07'),
  ('ACT008', 'SEED-STUDENT-3', 1, 'pending_approval', '2026-11-22 09:00+07', NULL);
+\if :without_legacy_score_fixtures
+\else
 INSERT INTO "Participation" (registration_id, verified_by_user_id, verified_at, verification_reason)
 SELECT registration_id, 'SEED-MANAGER', '2026-11-11 12:00+07', 'Full session attendance confirmed.'
 FROM "Registration" WHERE activity_id = 'SEED-ACT-COMPLETED' AND user_id = 'SEED-STUDENT-1';
@@ -297,6 +299,8 @@ BEGIN
  VALUES ('SEED-MANAGER', 'ScoreAdjustment', score_adjustment::text, 'score.adjust',
  'Approved score correction.', '{"points":5}', '{"points":6}', '2026-11-18 10:00+07');
 END $$;
+
+\endif
 
 INSERT INTO "ActivityAnnouncement" (activity_id, author_user_id, title, body, published_at)
 VALUES ('ACT001', 'SEED-MANAGER', 'Prepare for the research bootcamp',

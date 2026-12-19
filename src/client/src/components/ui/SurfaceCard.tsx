@@ -15,7 +15,7 @@ export function SurfaceCard({
   return (
     <div
       className={cn(
-        "rounded-card bg-surface shadow-card",
+        "rounded-card border border-divider/70 bg-surface shadow-card",
         gradient &&
           "bg-gradient-to-b from-guide-gradient-from to-guide-gradient-to",
         className,

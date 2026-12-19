@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { LinkPending } from "@/components/ui/progress/LinkPending";
 import { cn } from "@/libs/cn";
 
 type LogoProps = {
@@ -14,11 +16,12 @@ export function Logo({
   className,
   onClick,
 }: LogoProps) {
+  const t = useTranslations("shell");
   return (
     <Link
       href={href}
       onClick={onClick}
-      aria-label="myHCMUS home"
+      aria-label={t("home")}
       className={cn(
         "inline-flex items-baseline text-xl font-extrabold tracking-tight",
         className,
@@ -28,6 +31,7 @@ export function Logo({
       <span className={variant === "light" ? "text-on-primary" : "text-primary"}>
         HCMUS
       </span>
+      <LinkPending />
     </Link>
   );
 }

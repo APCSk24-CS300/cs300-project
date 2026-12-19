@@ -1,5 +1,3 @@
-import type { NavigationLink } from "@/types/navigation";
-
 export type FooterContent = {
   brandDescription: string;
   contactHeading: string;
@@ -7,6 +5,7 @@ export type FooterContent = {
   phones: string[];
   email: string;
   quickLinksHeading: string;
-  quickLinks: NavigationLink[];
+  /** Footer links may leave the page (/about, /#activities), unlike the header section links. */
+  quickLinks: { id: string; label: string; href: string }[];
   copyrightLabel: string;
 };

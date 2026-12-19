@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, INTL_TAG, type Locale } from "@/i18n/config";
+
 const LANDING_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
 type DateParts = {
@@ -8,12 +10,12 @@ type DateParts = {
   minute: string;
 };
 
-function getParts(value: Date): DateParts | null {
+function getParts(value: Date, locale: Locale): DateParts | null {
   if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
     return null;
   }
 
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const parts = new Intl.DateTimeFormat(INTL_TAG[locale], {
     timeZone: LANDING_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
@@ -43,12 +45,23 @@ function toTime(parts: DateParts): string {
   return `${Number(parts.hour)}:${parts.minute}`;
 }
 
-export function formatActivityTime(start: Date, end: Date): string {
-  const startParts = getParts(start);
-  const endParts = getParts(end);
+export function formatVietnamDateTime(instant: Date, locale: string): string {
+  if (Number.isNaN(instant.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: LANDING_TIME_ZONE,
+  }).format(instant);
+}
+
+export function formatActivityTime(
+  start: Date,
+  end: Date,
+  { locale = DEFAULT_LOCALE, invalid = "Invalid date" }: { locale?: Locale; invalid?: string } = {},
+): string {
+  const startParts = getParts(start, locale);
+  const endParts = getParts(end, locale);
 
   if (!startParts || !endParts) {
-    return "Invalid date";
+    return invalid;
   }
 
   const sameDay =

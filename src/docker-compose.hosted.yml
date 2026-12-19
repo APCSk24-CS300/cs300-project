@@ -1,0 +1,27 @@
+# Backend connected to a hosted database, using DB_* and AI_DB_* from server/.env.
+# Run: docker compose -f docker-compose.hosted.yml up -d --build
+name: myHCMUS
+services:
+  server:
+    container_name: myHCMUS-server
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    env_file:
+      - server/.env
+    environment:
+      # PORT may be set to Render's 10000 in server/.env; match the container mapping.
+      PORT: '8080'
+      BACKEND_PORT: '8080'
+      AVATAR_STORAGE_DIRECTORY: /app/data/avatars
+      ACTIVITY_ATTACHMENT_STORAGE_DIRECTORY: /app/data/activity-attachments
+    volumes:
+      - avatars:/app/data/avatars
+      - activity_attachments:/app/data/activity-attachments
+    restart: unless-stopped
+
+volumes:
+  avatars:
+  activity_attachments:

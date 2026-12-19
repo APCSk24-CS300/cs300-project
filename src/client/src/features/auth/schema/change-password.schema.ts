@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { PASSWORD_TOO_SHORT, isLongEnoughPassword } from "@/libs/validation/password";
+import { msg } from "@/i18n/message";
+import { PASSWORD_MIN_LENGTH, isLongEnoughPassword } from "@/libs/validation/password";
 
 export type ChangePasswordVariant = "first-sign-in" | "profile";
 
@@ -11,9 +12,9 @@ export type ChangePasswordVariant = "first-sign-in" | "profile";
 export function createChangePasswordSchema(variant: ChangePasswordVariant = "first-sign-in") {
   return z
     .object({
-      currentPassword: z.string().min(1, "Current password is required"),
-      newPassword: z.string().refine(isLongEnoughPassword, PASSWORD_TOO_SHORT),
-      confirmPassword: z.string().min(1, "Confirm the new password"),
+      currentPassword: z.string().min(1, msg("validation.currentPasswordRequired")),
+      newPassword: z.string().refine(isLongEnoughPassword, msg("validation.passwordShort", { count: PASSWORD_MIN_LENGTH })),
+      confirmPassword: z.string().min(1, msg("validation.confirmRequired")),
     })
     .superRefine((value, ctx) => {
       if (value.newPassword && value.newPassword === value.currentPassword) {
@@ -22,12 +23,12 @@ export function createChangePasswordSchema(variant: ChangePasswordVariant = "fir
           path: ["newPassword"],
           message:
             variant === "first-sign-in"
-              ? "Choose a password different from the temporary one"
-              : "Choose a password different from your current one",
+              ? msg("validation.differentTemporary")
+              : msg("validation.differentCurrent"),
         });
       }
       if (value.confirmPassword && value.confirmPassword !== value.newPassword) {
-        ctx.addIssue({ code: "custom", path: ["confirmPassword"], message: "Passwords do not match" });
+        ctx.addIssue({ code: "custom", path: ["confirmPassword"], message: msg("validation.mismatch") });
       }
     });
 }

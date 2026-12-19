@@ -8,20 +8,22 @@
 // warning is logged each time. Off by default, so permission bugs are not hidden by everyone acting
 // as one seeded user. Without any token the request is forwarded as is and the backend answers 401.
 import type { NextRequest } from "next/server";
-import { MAX_FORWARDED_BODY_BYTES, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { MAX_FORWARDED_BODY_BYTES, forwardTimeoutMs, isAllowedBackendPath, isAuthPath, isRequestApiPath, requestForwardMethods } from "@/libs/backend-path";
 
 /** Request headers passed on to the backend. `content-type` is kept whole (the multipart boundary). */
-const FORWARD_REQUEST_HEADERS = ["content-type", "if-match", "accept"];
+const FORWARD_REQUEST_HEADERS = ["content-type", "if-match", "idempotency-key", "accept"];
 /** Response headers passed back to the browser (incl. the avatar file read). */
 const FORWARD_RESPONSE_HEADERS = [
   "content-type",
   "content-length",
   "etag",
   "location",
+  "content-language",
   "allow",
   "retry-after",
   "www-authenticate",
   "cache-control",
+  "content-disposition",
   "x-content-type-options",
 ];
 
@@ -60,6 +62,11 @@ function envelope(status: number, message: string) {
   return Response.json({ success: false, statusCode: status, payload: { message } }, { status });
 }
 
+function requestError(status: number, code: string, message: string, allow?: string) {
+  return Response.json({ success: false, code, message }, { status,
+    headers: { "Cache-Control": "private, no-store", ...(allow ? { Allow: allow } : {}) } });
+}
+
 /** DEV ONLY opt-in fallback token (see the header comment). */
 function devFallbackToken(path: string, method: string): string | undefined {
   if (process.env.NODE_ENV === "production") return undefined;
@@ -74,20 +81,26 @@ function devFallbackToken(path: string, method: string): string | undefined {
 async function forward(request: NextRequest, context: Context): Promise<Response> {
   const segments = (await context.params).path ?? [];
   const path = segments.map((s) => encodeURIComponent(s)).join("/");
+  const isRequests = isRequestApiPath(path);
   if (!isAllowedBackendPath(path)) {
-    return envelope(404, "Not found");
+    return isRequests ? requestError(404, "NOT_FOUND", "Not found") : envelope(404, "Not found");
+  }
+  const methods = isRequests ? requestForwardMethods(path) : [];
+  if (isRequests && !methods.includes(request.method)) {
+    return requestError(405, "METHOD_NOT_ALLOWED", "Method not allowed", methods.join(", "));
   }
 
   const base = process.env.BACKEND_API_URL;
   if (!base) {
-    return envelope(500, "BACKEND_API_URL is not set");
+    return isRequests ? requestError(503, "SERVICE_UNAVAILABLE", "Requests are temporarily unavailable") :
+      envelope(500, "BACKEND_API_URL is not set");
   }
 
   const headers = new Headers();
   const authorization = request.headers.get("authorization");
   if (authorization) {
     headers.set("Authorization", authorization);
-  } else {
+  } else if (!isRequests) {
     const fallback = devFallbackToken(path, request.method);
     if (fallback) headers.set("Authorization", `Bearer ${fallback}`);
   }
@@ -103,9 +116,11 @@ async function forward(request: NextRequest, context: Context): Promise<Response
       body = await readBoundedBody(request);
     } catch (error) {
       if (error instanceof BodyTooLarge) {
+        if (isRequests) return requestError(413, "FILE_TOO_LARGE", "The evidence file can be up to 10 MB.");
         return envelope(413, "The request is too large. A profile picture can be up to 10 MB.");
       }
-      return envelope(400, "The request body could not be read");
+      return isRequests ? requestError(400, "VALIDATION_FAILED", "The request body could not be read") :
+        envelope(400, "The request body could not be read");
     }
   }
 
@@ -116,10 +131,11 @@ async function forward(request: NextRequest, context: Context): Promise<Response
       headers,
       body: body && body.byteLength > 0 ? (body as BodyInit) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(forwardTimeoutMs(path)),
     });
   } catch {
-    return envelope(502, "The backend could not be reached, please try again");
+    return isRequests ? requestError(503, "SERVICE_UNAVAILABLE", "The backend could not be reached, please try again") :
+      envelope(502, "The backend could not be reached, please try again");
   }
 
   const responseHeaders = new Headers();
@@ -127,6 +143,7 @@ async function forward(request: NextRequest, context: Context): Promise<Response
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
+  if (isRequests) responseHeaders.set("Cache-Control", "private, no-store");
   // Streamed through unchanged (bytes, not text): image responses must stay byte-exact.
   return new Response(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,

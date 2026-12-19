@@ -1,0 +1,7 @@
+email,fullName,role,studentNumber,facultyId,phoneNumber
+mixed.ok1@example.com,Mixed Valid One,student,23127201,SEED-FAC-IT,
+mixed.ok2@example.com,Mixed Valid Two,manager,,,
+mixed.ok1@example.com,Duplicate Email,student,23127202,SEED-FAC-IT,
+mixed.badfaculty@example.com,Unknown Faculty,student,23127203,NO-SUCH-FACULTY,
+mixed.badrole@example.com,Invalid Role,organizer,,,
+mixed.nostudentno@example.com,Student Without Number,student,,SEED-FAC-IT,

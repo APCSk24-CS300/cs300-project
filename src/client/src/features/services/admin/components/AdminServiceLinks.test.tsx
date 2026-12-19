@@ -1,3 +1,4 @@
+import { english } from "../../../../../tests/english";
 import { describe, expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { ADMIN_CONTENT, AdminServiceLinks } from "@/features/services/admin/components/AdminServiceLinks";
@@ -111,7 +112,7 @@ describe("AdminServiceLinks", () => {
       moodle.version = 2;
     });
     await user.click(within(screen.getByRole("dialog", { name: "Deactivate Moodle?" })).getByRole("button", { name: "Deactivate" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(ADMIN_CONTENT.stale);
+    expect(await screen.findByRole("alert")).toHaveTextContent(english(ADMIN_CONTENT.stale));
     expect(screen.getByRole("button", { name: ADMIN_CONTENT.reload })).toBeInTheDocument();
     expect(stored("Moodle")).toMatchObject({ isActive: true, version: 2 }); // not applied
   });

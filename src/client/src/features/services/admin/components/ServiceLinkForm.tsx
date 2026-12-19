@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import { useMessage } from "@/i18n/useMessage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/ui/Alert";
@@ -32,6 +34,8 @@ const FIELDS = ["name", "url", "description", "displayOrder", "isActive"] as con
  * field errors the backend still returns (400 details, 409 name) are shown on their fields.
  */
 export function ServiceLinkForm({ initial, submitLabel, onSubmit, onCancel }: ServiceLinkFormProps) {
+  const t = useTranslations("services.form");
+  const tm = useMessage();
   const {
     register,
     handleSubmit,
@@ -60,37 +64,37 @@ export function ServiceLinkForm({ initial, submitLabel, onSubmit, onCancel }: Se
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2" aria-label={submitLabel}>
-      <FormField label="Name" required size="comfortable" error={errors.name?.message}>
+      <FormField label={t("name")} required size="comfortable" error={errors.name?.message}>
         <TextInput autoComplete="off" {...register("name")} />
       </FormField>
-      <FormField label="Address (URL)" required size="comfortable" error={errors.url?.message}>
+      <FormField label={t("address")} required size="comfortable" error={errors.url?.message}>
         <TextInput type="url" inputMode="url" placeholder="https://" {...register("url")} />
       </FormField>
-      <FormField label="Description" size="comfortable" className="sm:col-span-2" error={errors.description?.message}>
+      <FormField label={t("description")} size="comfortable" className="sm:col-span-2" error={errors.description?.message}>
         <textarea rows={2} className={cn(inputClasses, "h-auto py-3")} {...register("description")} />
       </FormField>
       <FormField
-        label="Order"
+        label={t("order")}
         size="comfortable"
-        hint="Lower comes first. Leave empty to add it last."
+        hint={t("orderHint")}
         error={errors.displayOrder?.message}
       >
         <TextInput inputMode="numeric" {...register("displayOrder")} />
       </FormField>
       <div className="flex items-end">
-        <label className="inline-flex min-h-12 items-center gap-2 text-[15px] text-heading">
+        <label className="inline-flex min-h-12 items-center gap-2 text-[0.9375rem] text-heading">
           <input type="checkbox" className="size-4 accent-primary" {...register("isActive")} />
-          Show in the hub
+          {t("showInHub")}
         </label>
       </div>
       {errors.root?.message ? (
         <Alert variant="error" className="sm:col-span-2">
-          {errors.root.message}
+          {tm(errors.root.message)}
         </Alert>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
+      <div className="flex flex-wrap justify-end gap-3 border-t border-divider pt-4 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t("cancel")}
         </Button>
         <Button type="submit" isLoading={isSubmitting} disabled={isSubmitting}>
           {submitLabel}

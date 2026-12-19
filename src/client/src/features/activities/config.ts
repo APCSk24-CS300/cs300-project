@@ -1,26 +1,6 @@
-export const ACTIVITIES_SECTION = {
-  eyebrow: "ACTIVITY DISCOVERY",
-  title: "Featured & Upcoming Activities",
-  loadingAnnouncement: "Loading activities.",
-  successAnnouncement: "Activities loaded.",
-  emptyAnnouncement: "No activities are available right now.",
-  errorAnnouncement: "Activities could not be loaded.",
-  empty: {
-    title: "No activities available right now",
-    description:
-      "New activities will appear here as soon as they are announced. Please check back soon.",
-  },
-  error: {
-    title: "We couldn't load activities",
-    description: "Please check your connection and try again.",
-    retryLabel: "Try again",
-  },
-} as const;
+import en from "@/messages/en.json";
 
-export const REGISTRATION_STATUS_LABELS = {
-  open: "Registration Open",
-  upcoming: "Registration Upcoming",
-  closed: "Registration Closed",
-} as const;
-
-export const ACTIVITY_VIEW_LABEL = "View";
+/** English wording, for tests and other code outside rendering; screens read the `activities` catalogue. */
+export const ACTIVITIES_SECTION = en.activities.section;
+export const REGISTRATION_STATUS_LABELS = en.activities.registrationStatus;
+export const ACTIVITY_VIEW_LABEL = en.activities.view;

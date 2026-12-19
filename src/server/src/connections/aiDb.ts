@@ -4,7 +4,7 @@ import config from '../config/config.ts';
 let pool: Pool | undefined;
 
 /**
- * Returns the connection pool of the AI module, creating it on first use so the server starts even when the AI database settings are missing. It logs in as the least-privilege <code>ai_gateway</code> role (<code>db/ai_schema.sql</code>), which can read only the <code>ai_*_v</code> views and a few settings tables and write only the <code>Ai*</code> tables, so a bug in AI code cannot reach other data (specs/003 research R1). Each new connection sets <code>hnsw.iterative_scan = relaxed_order</code> for filtered vector search.
+ * Returns the connection pool of the AI module, creating it on first use so the server starts even when the AI database settings are missing. It logs in as the least-privilege <code>ai_gateway</code> role (<code>db/ai_schema.sql</code>), which can read only the <code>ai_*_v</code> views and a few settings tables and write only the <code>Ai*</code> tables, so a bug in AI code cannot reach other data (specs/003 research R1).
  * @returns {Pool}
  *
  * @example <caption>Usage</caption>
@@ -21,12 +21,12 @@ export function getAiPool(): Pool {
 			password: config.ai.db.dbPassword,
 			port: Number(config.ai.db.dbPort ?? 5432),
 			database: config.ai.db.dbName,
+			ssl: config.ai.db.ssl,
 			max: 5
 		});
-		// keep filtered vector searches returning enough rows (pgvector 0.8+, research R2)
-		pool.on('connect', client => {
-			client.query('SET hnsw.iterative_scan = relaxed_order').catch(() => { /* older pgvector: ignore */ });
-		});
+		// No per-connection SET here: a query sent from the 'connect' event runs alongside the caller's first query on the
+		// same client, which pg deprecates (warning, an error in pg 9). The future vector search (research R2) should run
+		// SET LOCAL hnsw.iterative_scan = relaxed_order inside its own transaction instead.
 	}
 	return pool;
 }

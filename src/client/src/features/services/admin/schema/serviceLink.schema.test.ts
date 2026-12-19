@@ -1,3 +1,4 @@
+import { english } from "../../../../../tests/english";
 import { describe, expect, it } from "vitest";
 import { ServiceLinkFormSchema, toServiceLinkPayload } from "@/features/services/admin/schema/serviceLink.schema";
 
@@ -5,7 +6,7 @@ const valid = { name: " Moodle ", url: " https://moodle.hcmus.edu.vn/ ", descrip
 
 function messages(values: Record<string, unknown>) {
   const r = ServiceLinkFormSchema.safeParse(values);
-  return r.success ? {} : Object.fromEntries(r.error.issues.map((i) => [i.path[0], i.message]));
+  return r.success ? {} : Object.fromEntries(r.error.issues.map((i) => [i.path[0], english(i.message)]));
 }
 
 describe("ServiceLinkFormSchema", () => {

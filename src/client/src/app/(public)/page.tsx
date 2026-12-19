@@ -1,8 +1,11 @@
+import { getMessages } from "next-intl/server";
 import type { Metadata } from "next";
 import { LandingPage } from "@/features/landing";
-import { LANDING_METADATA } from "@/features/landing/metadata";
+import { buildLandingMetadata } from "@/features/landing/metadata";
 
-export const metadata: Metadata = LANDING_METADATA;
+export async function generateMetadata(): Promise<Metadata> {
+  return buildLandingMetadata((await getMessages()).landing);
+}
 
 export default function PublicHomePage() {
   return <LandingPage />;

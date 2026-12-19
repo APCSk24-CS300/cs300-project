@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   useEffect,
   useRef,
@@ -10,9 +11,11 @@ import {
 } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { MenuIcon } from "@/components/icons/MenuIcon";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { Logo } from "@/components/layout/Logo";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { scrollToSection, useHashScroll, useScrollSpy } from "@/libs/scroll";
 import { cn } from "@/libs/cn";
@@ -26,6 +29,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function SiteHeader({ links }: SiteHeaderProps) {
+  const t = useTranslations("shell");
   const { isLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -141,18 +145,15 @@ export function SiteHeader({ links }: SiteHeaderProps) {
   const authAction = isLoading ? (
     <span
       role="status"
-      aria-label="Checking sign-in status"
+      aria-label={t("checkingSignIn")}
       data-testid="auth-skeleton"
       className="inline-flex h-11 w-24 items-center justify-center"
     >
-      <span
-        aria-hidden="true"
-        className="h-9 w-24 animate-pulse rounded-pill bg-skeleton motion-reduce:animate-none"
-      />
+      <Skeleton className="h-9 w-24 rounded-pill" />
     </span>
   ) : (
     <Button href={loginHref} size="sm">
-      Log In
+      {t("logIn")}
     </Button>
   );
 
@@ -160,8 +161,8 @@ export function SiteHeader({ links }: SiteHeaderProps) {
     <header className="fixed inset-x-0 top-4 z-50">
       <Container>
         <nav
-          aria-label="Primary"
-          className="mx-auto flex h-14 max-w-landing items-center justify-between gap-4 rounded-pill bg-surface/95 px-4 shadow-card backdrop-blur"
+          aria-label={t("primaryNav")}
+          className="mx-auto flex h-14 max-w-landing items-center justify-between gap-4 rounded-pill border border-surface/60 bg-surface/90 px-4 shadow-lg backdrop-blur-md"
         >
           <Logo
             href="#home"
@@ -198,12 +199,14 @@ export function SiteHeader({ links }: SiteHeaderProps) {
             })}
           </ul>
 
+          <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           <div className="hidden lg:block">{authAction}</div>
 
           <button
             ref={triggerRef}
             type="button"
-            aria-label="Open navigation menu"
+            aria-label={t("openNavMenu")}
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             onClick={() => setMenuOpen(true)}
@@ -211,13 +214,14 @@ export function SiteHeader({ links }: SiteHeaderProps) {
           >
             <MenuIcon aria-hidden="true" className="size-6" />
           </button>
+          </div>
         </nav>
       </Container>
 
       <dialog
         ref={dialogRef}
         id="mobile-navigation"
-        aria-label="Site navigation"
+        aria-label={t("siteNav")}
         onClose={handleDialogClose}
         onCancel={(event) => {
           event.preventDefault();
@@ -225,7 +229,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
         }}
         onClick={handleBackdropClick}
         onKeyDown={handleDialogKeyDown}
-        className="m-0 ml-auto h-dvh max-h-none w-[min(86vw,360px)] max-w-none border-0 bg-surface p-0 text-text shadow-2xl backdrop:bg-overlay/40"
+        className="motion-sheet m-0 ml-auto h-dvh max-h-none w-[min(86vw,360px)] max-w-none border-0 bg-surface p-0 text-text shadow-2xl backdrop:bg-overlay/40"
       >
         {menuOpen ? (
           <div className="flex min-h-full flex-col px-5 py-4">
@@ -240,7 +244,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
               <button
                 type="button"
                 data-dialog-close
-                aria-label="Close navigation menu"
+                aria-label={t("closeNavMenu")}
                 onClick={() => closeMenu()}
                 className="inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               >
@@ -248,7 +252,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
               </button>
             </div>
 
-            <ul className="mt-8 space-y-1">
+            <ul className="stagger mt-8 space-y-1">
               {links.map((link) => (
                 <li key={link.id}>
                   <Link
@@ -283,7 +287,7 @@ export function SiteHeader({ links }: SiteHeaderProps) {
                   className="w-full"
                   onClick={() => closeMenu(false)}
                 >
-                  Log In
+                  {t("logIn")}
                 </Button>
               )}
             </div>

@@ -7,8 +7,11 @@ import { LLMError } from '../../src/clients/LLMClient.ts';
 
 // must be set before config.ts is loaded (dynamic imports below)
 process.env.JWT_SECRET = 'integration-test-secret';
+process.env.AI_HISTORY_SECRET = 'integration-history-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
+const { HistorySigner } = await import('../../src/ai/history/HistorySigner.ts');
+const signer = new HistorySigner('integration-history-secret');
 const { FakeIdentityStore, FakeSettingsSource, FakeRequestLogStore } = await import('../helpers/fakes.ts');
 
 const identityStore = new FakeIdentityStore({ 'no-ai': { roles: ['student'], facultyId: 'F1', permissions: [] } });
@@ -50,7 +53,7 @@ test('US1: a logged-in student gets an answer', async () => {
 
 test('US2: earlier turns reach the AI in order, new message last', async () => {
 	reset();
-	await post({ message: 'second one?', history: [{ role: 'user', text: 'clubs?' }, { role: 'assistant', text: 'two' }] });
+	await post({ message: 'second one?', history: [{ role: 'user', text: 'clubs?' }, { role: 'assistant', text: 'two', signature: signer.sign('student-1', 'two') }] });
 	assert.deepEqual(calls[0].turns.map(t => t.text), ['clubs?', 'two', 'second one?']);
 });
 
@@ -174,4 +177,46 @@ test('003: identity lookup failure -> 503, not a crash', async () => {
 	} finally {
 		identityStore.fail = false;
 	}
+});
+
+test('003: /api/v1/ai/chat answers like /api/ai/chat (the web client forwarder base)', async () => {
+	reset();
+	const res = await post({ message: 'How do I earn training points?' }, auth003, '/api/v1/ai/chat');
+	const json: any = await res.json();
+	assert.equal(res.status, 200);
+	assert.equal(json.payload.data.reply, 'OK answer');
+	assert.equal(json.payload.data.blocked, false);
+});
+
+test('003: signed history round-trips; tampered and cross-user signatures are rejected before model call', async () => {
+ reset();
+ const first: any = await (await post({ message: 'first' }, auth003, '/api/ai/chat')).json();
+ const reply = first.payload.data.reply;
+ const signature = first.payload.data.signature;
+ assert.equal(typeof signature, 'string');
+ const next = await post({ message: 'follow-up', history: [{ role: 'assistant', text: reply, signature }] }, auth003, '/api/ai/chat');
+ assert.equal(next.status, 200);
+ assert.equal(calls.length, 2);
+ calls = [];
+ const tampered = await post({ message: 'follow-up', history: [{ role: 'assistant', text: `${reply} `, signature }] }, auth003, '/api/ai/chat');
+ assert.equal(tampered.status, 400);
+ assert.deepEqual((await tampered.json() as any).payload.data.details, ['history[0].signature is invalid']);
+ const other = { Authorization: `Bearer ${jwt.sign({ sub: 'student-other' }, 'integration-test-secret')}`, 'Content-Type': 'application/json' };
+ const crossUser = await post({ message: 'follow-up', history: [{ role: 'assistant', text: reply, signature }] }, other, '/api/ai/chat');
+ assert.equal(crossUser.status, 400);
+ assert.equal(calls.length, 0);
+});
+
+test('003: body limit allows 16384 bytes and rejects 16385 with standard 413 envelope', async () => {
+ reset();
+ const exact = JSON.stringify({ message: 'x'.repeat(16384 - 14) });
+ const atLimit = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers: auth003, body: exact });
+ assert.notEqual(atLimit.status, 413);
+ const over = JSON.stringify({ message: 'x'.repeat(16385 - 14) });
+ const tooLarge = await fetch(`${base}/api/ai/chat`, { method: 'POST', headers: auth003, body: over });
+ assert.equal(tooLarge.status, 413);
+ const json: any = await tooLarge.json();
+ assert.equal(json.success, false);
+ assert.equal(json.statusCode, 413);
+ assert.match(json.payload.message, /16 KB/);
 });

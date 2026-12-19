@@ -1,0 +1,4 @@
+email,fullName,role,studentNumber,facultyId,phoneNumber
+import.student1@example.com,Import Student One,student,23127101,SEED-FAC-IT,0901000001
+import.student2@example.com,Import Student Two,student,23127102,SEED-FAC-MCS,
+import.manager1@example.com,Import Manager One,manager,,,0901000003

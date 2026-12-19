@@ -1,0 +1,2574 @@
+{
+  "metadata": {
+    "status": "design_only_not_executable",
+    "reference_date": "2026-12-13",
+    "policy_key": "hcmus-1028-2020-handbook-v1",
+    "academic_dataset": "demo-academic-dataset-draft.json",
+    "source_datasets": [
+      "policy-activities.json",
+      "policy-edge-activities.json",
+      "seed_entities.sql"
+    ],
+    "notes": [
+      "All scoring proposals need owner approval, eligibility evidence, and compatible term-specific scoring versions.",
+      "No historical schedule claims; all schedules are synthetic. Source descriptions may reference real dates and must be clearly labeled or rewritten for demo.",
+      "Candidate rules are not awards; nonactivity evidence is separate. No scores, grants or request decisions written.",
+      "Historical term may only use fresh demo binding; never overwrite existing binding or backdate runtime activation.",
+      "Current schedule anchored 2026-12-13; regenerate on approved anchor within term if needed."
+    ]
+  },
+  "managers": [
+    {
+      "user_id": "SEED-MANAGER",
+      "faculty_scope_ids": [
+        "SEED-FAC-MCS"
+      ],
+      "preserve_existing_identity": true,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-IT",
+      "faculty_scope_ids": [
+        "SEED-FAC-IT"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-PHYS",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-PHYS"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-CHEM",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-CHEM"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-BIO",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-BIO"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-ENV",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-ENV"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-GEO",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-GEO"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-MAT",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-MAT"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-ELT",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-ELT"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-INT",
+      "faculty_scope_ids": [
+        "HCMUS-FAC-INT"
+      ],
+      "preserve_existing_identity": false,
+      "role": "manager",
+      "authority_status": "proposed_requires_audited_grants"
+    },
+    {
+      "user_id": "SEED-MANAGER-OFFICE",
+      "faculty_scope_ids": [],
+      "role": "manager",
+      "organization_name": "Student Affairs Office",
+      "authority_status": "activity_management_only_until_explicit_faculty_grant"
+    }
+  ],
+  "major_mapping_proposals": [
+    {
+      "faculty_id": "SEED-FAC-MCS",
+      "existing_major_id": "SEED-MAJ-CS"
+    },
+    {
+      "faculty_id": "SEED-FAC-IT",
+      "existing_major_id": "SEED-MAJ-SE"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-BIO",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-ENV",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-GEO",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-MAT",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-ELT",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    },
+    {
+      "faculty_id": "HCMUS-FAC-INT",
+      "existing_major_id": null,
+      "status": "confirm_major_catalogue_or_nullable_contract"
+    }
+  ],
+  "activities": [
+    {
+      "activity_id": "MOCK-a_orientation_2026",
+      "source_id": "MOCK-a_orientation_2026",
+      "title": "Sinh hoạt Công dân – sinh viên đầu năm 2026–2027 (Chuyên đề A)",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-09-29T08:00:00+07:00",
+      "registration_closes_at": "2026-10-08T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-10-09T09:00:00+07:00",
+          "ends_at": "2026-10-09T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "participation_only",
+        "candidate_rules": [
+          {
+            "rule_key": "6.4.incomplete-attendance",
+            "section_key": "6.4",
+            "points_if_verified": -20,
+            "frequency": "round"
+          },
+          {
+            "rule_key": "6.4.failed-assessment",
+            "section_key": "6.4",
+            "points_if_verified": -10,
+            "frequency": "round"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Required orientation completion or failed assessment verified separately; no automatic deduction or A/B credit.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": true
+      }
+    },
+    {
+      "activity_id": "MOCK-academic_communication_2026",
+      "source_id": "MOCK-academic_communication_2026",
+      "title": "Workshop Kỹ năng giao tiếp học thuật & thuyết trình khoa học",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-02T08:00:00+07:00",
+      "registration_closes_at": "2026-11-11T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-11-12T09:00:00+07:00",
+          "ends_at": "2026-11-12T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify seminar scope and attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-psychology_workshop_2026",
+      "source_id": "MOCK-psychology_workshop_2026",
+      "title": "Workshop “Bứt phá giới hạn – Chinh phục đam mê”",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-09T08:00:00+07:00",
+      "registration_closes_at": "2026-11-18T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-11-19T09:00:00+07:00",
+          "ends_at": "2026-11-19T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills-seminar scope and attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-fire_safety_2026",
+      "source_id": "MOCK-fire_safety_2026",
+      "title": "Tập huấn phòng cháy chữa cháy, cứu nạn, cứu hộ 2026",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-14T08:00:00+07:00",
+      "registration_closes_at": "2026-11-23T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-11-24T09:00:00+07:00",
+          "ends_at": "2026-11-24T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills training is an eligible seminar; otherwise participation only.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-first_aid_2026",
+      "source_id": "MOCK-first_aid_2026",
+      "title": "Workshop “Sơ cấp cứu: những kỹ năng cần thiết cho sinh viên”",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-17T08:00:00+07:00",
+      "registration_closes_at": "2026-11-26T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-11-27T09:00:00+07:00",
+          "ends_at": "2026-11-27T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar and attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-zero_plus_2026",
+      "source_id": "MOCK-zero_plus_2026",
+      "title": "Cuộc thi “KHTN ZERO+” năm 2026",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-19T08:00:00+07:00",
+      "registration_closes_at": "2026-11-28T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-11-29T09:00:00+07:00",
+          "ends_at": "2026-11-29T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "4.6.public-education",
+            "section_key": "4.6",
+            "points_if_verified": 10,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "4.6.public-education",
+        "condition": "Verify qualifying prevention education program; attendance alone outside an eligible program is insufficient.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-labor_law_2026",
+      "source_id": "MOCK-labor_law_2026",
+      "title": "Workshop “Tuyên truyền, phổ biến, tư vấn pháp luật lao động cho sinh viên”",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-23T08:00:00+07:00",
+      "registration_closes_at": "2026-12-02T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-03T09:00:00+07:00",
+          "ends_at": "2026-12-03T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "4.6.public-education",
+            "section_key": "4.6",
+            "points_if_verified": 10,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "4.6.public-education",
+        "condition": "Verify qualifying law education program; no double award with seminar for same achievement.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-journal_hub_2026",
+      "source_id": "MOCK-journal_hub_2026",
+      "title": "Journal Hub 2026: The Health Era",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Union",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-25T08:00:00+07:00",
+      "registration_closes_at": "2026-12-04T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-05T09:00:00+07:00",
+          "ends_at": "2026-12-05T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "1.6.first-round",
+            "section_key": "1.6",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify academic competition level and first round completed.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-coding_challenge_2026",
+      "source_id": "MOCK-coding_challenge_2026",
+      "title": "Coding Challenge 2026",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Student Union",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-27T08:00:00+07:00",
+      "registration_closes_at": "2026-12-06T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-07T09:00:00+07:00",
+          "ends_at": "2026-12-07T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "1.6.first-round",
+            "section_key": "1.6",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify academic competition level and first round completed.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-it_volunteer_team_2026",
+      "source_id": "MOCK-it_volunteer_team_2026",
+      "title": "Thành viên Đội Sinh viên Tình nguyện Khoa Công nghệ thông tin",
+      "source_category": "Community Service",
+      "source_organization": "Student Volunteer Network",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-28T08:00:00+07:00",
+      "registration_closes_at": "2026-12-07T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-08T09:00:00+07:00",
+          "ends_at": "2026-12-08T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          },
+          {
+            "rule_key": "4.3.medium",
+            "section_key": "4.3",
+            "points_if_verified": 10,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Membership alone insufficient: verify actual beneficiary service, level and hours for each eligible occurrence.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-mua_he_xanh_2026",
+      "source_id": "MOCK-mua_he_xanh_2026",
+      "title": "Chiến dịch tình nguyện Mùa hè xanh HCMUS 2026",
+      "source_category": "Community Service",
+      "source_organization": "Student Union",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-29T08:00:00+07:00",
+      "registration_closes_at": "2026-12-08T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-09T09:00:00+07:00",
+          "ends_at": "2026-12-09T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          },
+          {
+            "rule_key": "4.3.medium",
+            "section_key": "4.3",
+            "points_if_verified": 10,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify actual service hours and beneficiaries. Long service rule is review_required and excluded.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-hcmus_cup_2026",
+      "source_id": "MOCK-hcmus_cup_2026",
+      "title": "Giải Bóng đá sinh viên HCMUS Cup 2026",
+      "source_category": "Sports and Recreation",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-30T08:00:00+07:00",
+      "registration_closes_at": "2026-12-09T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-10T09:00:00+07:00",
+          "ends_at": "2026-12-10T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "3.1.university-or-higher",
+            "section_key": "3.1",
+            "points_if_verified": 10,
+            "frequency": "competition"
+          },
+          {
+            "rule_key": "3.1.faculty",
+            "section_key": "3.1",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify competition level and first round; select one variant.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-student_5_good_awards_2026",
+      "source_id": "MOCK-student_5_good_awards_2026",
+      "title": "Lễ tuyên dương danh hiệu Sinh viên 5 tốt HCMUS năm học 2024–2025",
+      "source_category": "Cultural Event",
+      "source_organization": "Student Union",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-10T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-11T09:00:00+07:00",
+          "ends_at": "2026-12-11T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "participation_only",
+        "candidate_rules": [
+          {
+            "rule_key": "5.1.rector-merit",
+            "section_key": "5.1",
+            "points_if_verified": 10,
+            "frequency": "award"
+          },
+          {
+            "rule_key": "5.1.association-commendation",
+            "section_key": "5.1",
+            "points_if_verified": 10,
+            "frequency": "award"
+          },
+          {
+            "rule_key": "5.1.association-local-merit",
+            "section_key": "5.1",
+            "points_if_verified": 5,
+            "frequency": "award"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Ceremony attendance earns no award. Verify actual recipient, document and issuer separately; title alone is insufficient.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": true
+      }
+    },
+    {
+      "activity_id": "MOCK-unlock_rules_2026",
+      "source_id": "MOCK-unlock_rules_2026",
+      "title": "Cuộc thi trực tuyến “HCMUS: Unlock the Rules” 2026",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-12-02T08:00:00+07:00",
+      "registration_closes_at": "2026-12-11T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-12T09:00:00+07:00",
+          "ends_at": "2026-12-12T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "4.6.public-education",
+            "section_key": "4.6",
+            "points_if_verified": 10,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "4.6.public-education",
+        "condition": "Verify qualifying law/regulation education program; no course-feedback inference.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-01",
+      "source_id": "MOCK-ADDITIONAL-01",
+      "title": "Kỹ năng viết báo cáo nghiên cứu",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-06T08:00:00+07:00",
+      "registration_closes_at": "2026-12-15T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-16T09:00:00+07:00",
+          "ends_at": "2026-12-16T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills/research seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-02",
+      "source_id": "MOCK-ADDITIONAL-02",
+      "title": "An toàn số và bảo vệ dữ liệu cá nhân",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-08T08:00:00+07:00",
+      "registration_closes_at": "2026-12-17T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-18T09:00:00+07:00",
+          "ends_at": "2026-12-18T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar; no survey credit inferred.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-03",
+      "source_id": "MOCK-ADDITIONAL-03",
+      "title": "Sơ cấp cứu trong môi trường học đường",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-10T08:00:00+07:00",
+      "registration_closes_at": "2026-12-19T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-20T09:00:00+07:00",
+          "ends_at": "2026-12-20T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-04",
+      "source_id": "MOCK-ADDITIONAL-04",
+      "title": "Ngày hội đổi sách vì cộng đồng",
+      "source_category": "Community Service",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-12T08:00:00+07:00",
+      "registration_closes_at": "2026-12-21T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-22T09:00:00+07:00",
+          "ends_at": "2026-12-22T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.5.donation-drive",
+            "section_key": "4.5",
+            "points_if_verified": 3,
+            "frequency": "round"
+          },
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Choose donation round OR verified beneficiary service according to actual achievement; no automatic stacking.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-05",
+      "source_id": "MOCK-ADDITIONAL-05",
+      "title": "Kỹ năng làm việc nhóm và giải quyết xung đột",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-14T08:00:00+07:00",
+      "registration_closes_at": "2026-12-23T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-24T09:00:00+07:00",
+          "ends_at": "2026-12-24T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-ADDITIONAL-06",
+      "source_id": "MOCK-ADDITIONAL-06",
+      "title": "Ngày hội thể thao kết nối sinh viên",
+      "source_category": "Sports and Recreation",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "draft",
+      "registration_opens_at": "2026-12-17T08:00:00+07:00",
+      "registration_closes_at": "2026-12-26T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-27T09:00:00+07:00",
+          "ends_at": "2026-12-27T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "3.3.mobilization",
+            "section_key": "3.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "3.3.mobilization",
+        "condition": "Verify faculty/university mobilization scope; if merely recreational use participation only.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-01",
+      "source_id": "MOCK-POLICY-EDGE-01",
+      "title": "Nghiên cứu khoa học: đọc và phản biện bài báo",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-14T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-15T09:00:00+07:00",
+          "ends_at": "2026-12-15T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 2,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify research seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-02",
+      "source_id": "MOCK-POLICY-EDGE-02",
+      "title": "Thực hành trình bày kết quả nghiên cứu",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-14T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-15T10:00:00+07:00",
+          "ends_at": "2026-12-15T12:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 1,
+      "waitlist_enabled": false,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify research seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-03",
+      "source_id": "MOCK-POLICY-EDGE-03",
+      "title": "Ngày hội hiến máu tình nguyện tháng 12",
+      "source_category": "Community Service",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-11-20T08:00:00+07:00",
+      "registration_closes_at": "2026-11-30T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-01T09:00:00+07:00",
+          "ends_at": "2026-12-01T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 30,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "participation_only",
+        "candidate_rules": [
+          {
+            "rule_key": "4.2.blood-donation",
+            "section_key": "4.2",
+            "points_if_verified": 10,
+            "frequency": "reviewed_semester"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Separate reviewed-semester evidence: actual donation certificate; not event attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": true
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-04",
+      "source_id": "MOCK-POLICY-EDGE-04",
+      "title": "Văn hóa ứng xử và kỹ năng lắng nghe",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-11-25T08:00:00+07:00",
+      "registration_closes_at": "2026-12-09T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-10T09:00:00+07:00",
+          "ends_at": "2026-12-10T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 20,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-05",
+      "source_id": "MOCK-POLICY-EDGE-05",
+      "title": "Bảo vệ môi trường khuôn viên: đợt đăng ký sắp mở",
+      "source_category": "Environmental Sustainability",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-20T08:00:00+07:00",
+      "registration_closes_at": "2026-12-25T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-26T09:00:00+07:00",
+          "ends_at": "2026-12-26T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 25,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          },
+          {
+            "rule_key": "3.3.mobilization",
+            "section_key": "3.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify beneficiary service or eligible mobilization; choose one reviewed basis.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-06",
+      "source_id": "MOCK-POLICY-EDGE-06",
+      "title": "Kỹ năng nghiên cứu và viết báo cáo chuyên sâu",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-15T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-16T09:00:00+07:00",
+          "ends_at": "2026-12-16T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 15,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify research seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-07",
+      "source_id": "MOCK-POLICY-EDGE-07",
+      "title": "An toàn dữ liệu cá nhân: tập huấn kết hợp",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-16T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-17T09:00:00+07:00",
+          "ends_at": "2026-12-17T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 8,
+      "waitlist_enabled": true,
+      "access_mode": "hybrid",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Verify skills seminar and applicable attendance mode.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-08",
+      "source_id": "MOCK-POLICY-EDGE-08",
+      "title": "Thử thách học thuật hai vòng: tham dự đủ hai buổi",
+      "source_category": "Academic Workshop",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-17T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-18T09:00:00+07:00",
+          "ends_at": "2026-12-18T11:00:00+07:00",
+          "mandatory": true
+        },
+        {
+          "starts_at": "2026-12-19T09:00:00+07:00",
+          "ends_at": "2026-12-19T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 12,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "1.6.first-round",
+            "section_key": "1.6",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify competition level and first-round completion, independent of minimum session attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-09",
+      "source_id": "MOCK-POLICY-EDGE-09",
+      "title": "Đề xuất chương trình hỗ trợ học tập đồng đẳng",
+      "source_category": "Community Service",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "draft",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-20T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-21T09:00:00+07:00",
+          "ends_at": "2026-12-21T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 10,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Draft only; verify actual beneficiary service if published/completed.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "MOCK-POLICY-EDGE-10",
+      "source_id": "MOCK-POLICY-EDGE-10",
+      "title": "Đổi sách cho không gian học tập cộng đồng",
+      "source_category": "Community Service",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20261,
+      "scoring_semester_id": 20261,
+      "synthetic_schedule": true,
+      "status_target": "published",
+      "registration_opens_at": "2026-12-01T08:00:00+07:00",
+      "registration_closes_at": "2026-12-18T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-12-19T09:00:00+07:00",
+          "ends_at": "2026-12-19T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 1,
+      "waitlist_enabled": false,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.5.donation-drive",
+            "section_key": "4.5",
+            "points_if_verified": 3,
+            "frequency": "round"
+          },
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify donation or service outcome; no automatic stacking.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT001",
+      "source_id": "ACT001",
+      "title": "Research Skills Bootcamp",
+      "source_category": "Academic Workshop",
+      "source_organization": "Academic Skills Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-03T08:00:00+07:00",
+      "registration_closes_at": "2026-02-09T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-02-10T09:00:00+07:00",
+          "ends_at": "2026-02-10T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 60,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT002",
+      "source_id": "ACT002",
+      "title": "Academic Writing Essentials",
+      "source_category": "Academic Workshop",
+      "source_organization": "Academic Skills Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-07T08:00:00+07:00",
+      "registration_closes_at": "2026-02-13T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-02-14T09:00:00+07:00",
+          "ends_at": "2026-02-14T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 50,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT003",
+      "source_id": "ACT003",
+      "title": "Introduction to Data Analysis",
+      "source_category": "Academic Workshop",
+      "source_organization": "Faculty of Mathematics and Computer Science",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-11T08:00:00+07:00",
+      "registration_closes_at": "2026-02-17T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-02-18T09:00:00+07:00",
+          "ends_at": "2026-02-18T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 70,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT004",
+      "source_id": "ACT004",
+      "title": "Effective Presentation Techniques",
+      "source_category": "Academic Workshop",
+      "source_organization": "English Speaking Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-15T08:00:00+07:00",
+      "registration_closes_at": "2026-02-21T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-02-22T09:00:00+07:00",
+          "ends_at": "2026-02-22T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 45,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT005",
+      "source_id": "ACT005",
+      "title": "Critical Thinking Seminar",
+      "source_category": "Academic Workshop",
+      "source_organization": "Academic Skills Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-19T08:00:00+07:00",
+      "registration_closes_at": "2026-02-25T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-02-26T09:00:00+07:00",
+          "ends_at": "2026-02-26T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 80,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT006",
+      "source_id": "ACT006",
+      "title": "Career Planning Day",
+      "source_category": "Career Development",
+      "source_organization": "Career Services Center",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-23T08:00:00+07:00",
+      "registration_closes_at": "2026-03-01T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-02T09:00:00+07:00",
+          "ends_at": "2026-03-02T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 120,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT007",
+      "source_id": "ACT007",
+      "title": "CV and Cover Letter Clinic",
+      "source_category": "Career Development",
+      "source_organization": "Career Services Center",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-02-27T08:00:00+07:00",
+      "registration_closes_at": "2026-03-05T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-06T09:00:00+07:00",
+          "ends_at": "2026-03-06T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT008",
+      "source_id": "ACT008",
+      "title": "Mock Interview Workshop",
+      "source_category": "Career Development",
+      "source_organization": "Business and Economics Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-03T08:00:00+07:00",
+      "registration_closes_at": "2026-03-09T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-10T09:00:00+07:00",
+          "ends_at": "2026-03-10T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 30,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT009",
+      "source_id": "ACT009",
+      "title": "LinkedIn Profile Building",
+      "source_category": "Career Development",
+      "source_organization": "Career Services Center",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-07T08:00:00+07:00",
+      "registration_closes_at": "2026-03-13T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-14T09:00:00+07:00",
+          "ends_at": "2026-03-14T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 60,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT010",
+      "source_id": "ACT010",
+      "title": "Internship Opportunities Fair",
+      "source_category": "Career Development",
+      "source_organization": "Career Services Center",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-11T08:00:00+07:00",
+      "registration_closes_at": "2026-03-17T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-18T09:00:00+07:00",
+          "ends_at": "2026-03-18T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 250,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar, verified attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT011",
+      "source_id": "ACT011",
+      "title": "Campus Clean-Up Day",
+      "source_category": "Community Service",
+      "source_organization": "Student Volunteer Network",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-15T08:00:00+07:00",
+      "registration_closes_at": "2026-03-21T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-22T09:00:00+07:00",
+          "ends_at": "2026-03-22T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 100,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Actual beneficiary service and level required.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT012",
+      "source_id": "ACT012",
+      "title": "Book Donation Campaign",
+      "source_category": "Community Service",
+      "source_organization": "Student Volunteer Network",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-19T08:00:00+07:00",
+      "registration_closes_at": "2026-03-25T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-26T09:00:00+07:00",
+          "ends_at": "2026-03-26T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 80,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.5.donation-drive",
+            "section_key": "4.5",
+            "points_if_verified": 3,
+            "frequency": "round"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verified qualifying donation round, not attendance.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT013",
+      "source_id": "ACT013",
+      "title": "Community English Tutoring",
+      "source_category": "Community Service",
+      "source_organization": "English Speaking Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-23T08:00:00+07:00",
+      "registration_closes_at": "2026-03-29T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-03-30T09:00:00+07:00",
+          "ends_at": "2026-03-30T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 25,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify actual tutoring service and hours.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT014",
+      "source_id": "ACT014",
+      "title": "Blood Donation Awareness Day",
+      "source_category": "Community Service",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-27T08:00:00+07:00",
+      "registration_closes_at": "2026-04-02T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-03T09:00:00+07:00",
+          "ends_at": "2026-04-03T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 150,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "participation_only",
+        "candidate_rules": [],
+        "base_rule_key": null,
+        "condition": "Awareness event is not evidence of donation; no award assumed.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT015",
+      "source_id": "ACT015",
+      "title": "Winter Clothing Donation Drive",
+      "source_category": "Community Service",
+      "source_organization": "Student Volunteer Network",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-03-31T08:00:00+07:00",
+      "registration_closes_at": "2026-04-06T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-07T09:00:00+07:00",
+          "ends_at": "2026-04-07T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 100,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.5.donation-drive",
+            "section_key": "4.5",
+            "points_if_verified": 3,
+            "frequency": "round"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify qualifying donation round.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT017",
+      "source_id": "ACT017",
+      "title": "Traditional Music Showcase",
+      "source_category": "Cultural Event",
+      "source_organization": "Arts and Culture Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-04T08:00:00+07:00",
+      "registration_closes_at": "2026-04-10T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-11T09:00:00+07:00",
+          "ends_at": "2026-04-11T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 180,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "participation_only",
+        "candidate_rules": [],
+        "base_rule_key": null,
+        "condition": "Spectator attendance only unless a separate eligible outcome is verified.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT021",
+      "source_id": "ACT021",
+      "title": "University Badminton Tournament",
+      "source_category": "Sports and Recreation",
+      "source_organization": "University Sports Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-08T08:00:00+07:00",
+      "registration_closes_at": "2026-04-14T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-15T09:00:00+07:00",
+          "ends_at": "2026-04-15T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 64,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "3.1.university-or-higher",
+            "section_key": "3.1",
+            "points_if_verified": 10,
+            "frequency": "competition"
+          },
+          {
+            "rule_key": "3.1.faculty",
+            "section_key": "3.1",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify level and first round.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT022",
+      "source_id": "ACT022",
+      "title": "Campus Fun Run",
+      "source_category": "Sports and Recreation",
+      "source_organization": "University Sports Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-12T08:00:00+07:00",
+      "registration_closes_at": "2026-04-18T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-19T09:00:00+07:00",
+          "ends_at": "2026-04-19T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 200,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "3.2.health-title",
+            "section_key": "3.2",
+            "points_if_verified": 5,
+            "frequency": "reviewed_semester"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Require actual health-title certificate.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT024",
+      "source_id": "ACT024",
+      "title": "Five-a-Side Football Cup",
+      "source_category": "Sports and Recreation",
+      "source_organization": "University Sports Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-16T08:00:00+07:00",
+      "registration_closes_at": "2026-04-22T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-23T09:00:00+07:00",
+          "ends_at": "2026-04-23T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 80,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "3.1.university-or-higher",
+            "section_key": "3.1",
+            "points_if_verified": 10,
+            "frequency": "competition"
+          },
+          {
+            "rule_key": "3.1.faculty",
+            "section_key": "3.1",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify competition level and first round.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT026",
+      "source_id": "ACT026",
+      "title": "Introduction to Python Programming",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Computer Science Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-20T08:00:00+07:00",
+      "registration_closes_at": "2026-04-26T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-04-27T09:00:00+07:00",
+          "ends_at": "2026-04-27T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 70,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT027",
+      "source_id": "ACT027",
+      "title": "Web Development Hackathon",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Computer Science Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-24T08:00:00+07:00",
+      "registration_closes_at": "2026-04-30T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-01T09:00:00+07:00",
+          "ends_at": "2026-05-01T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 100,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "1.6.first-round",
+            "section_key": "1.6",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify academic competition and first round.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT029",
+      "source_id": "ACT029",
+      "title": "Introduction to Machine Learning",
+      "source_category": "Technology and Innovation",
+      "source_organization": "Robotics and AI Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-04-28T08:00:00+07:00",
+      "registration_closes_at": "2026-05-04T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-05T09:00:00+07:00",
+          "ends_at": "2026-05-05T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 80,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible academic seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT036",
+      "source_id": "ACT036",
+      "title": "Tree Planting on Campus",
+      "source_category": "Environmental Sustainability",
+      "source_organization": "Green Campus Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-02T08:00:00+07:00",
+      "registration_closes_at": "2026-05-08T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-09T09:00:00+07:00",
+          "ends_at": "2026-05-09T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 75,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "4.3.short",
+            "section_key": "4.3",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify actual beneficiary service.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT038",
+      "source_id": "ACT038",
+      "title": "Sustainable Living Talk",
+      "source_category": "Environmental Sustainability",
+      "source_organization": "Environmental Research Group",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-06T08:00:00+07:00",
+      "registration_closes_at": "2026-05-12T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-13T09:00:00+07:00",
+          "ends_at": "2026-05-13T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 100,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT043",
+      "source_id": "ACT043",
+      "title": "First Aid Basics Workshop",
+      "source_category": "Health and Wellbeing",
+      "source_organization": "Student Affairs Office",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-10T08:00:00+07:00",
+      "registration_closes_at": "2026-05-16T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-17T09:00:00+07:00",
+          "ends_at": "2026-05-17T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 35,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT046",
+      "source_id": "ACT046",
+      "title": "Student Leadership Forum",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Union",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-14T08:00:00+07:00",
+      "registration_closes_at": "2026-05-20T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-21T09:00:00+07:00",
+          "ends_at": "2026-05-21T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 120,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT047",
+      "source_id": "ACT047",
+      "title": "Teamwork and Collaboration Workshop",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "Student Union",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-18T08:00:00+07:00",
+      "registration_closes_at": "2026-05-24T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-25T09:00:00+07:00",
+          "ends_at": "2026-05-25T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 50,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible skills seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT048",
+      "source_id": "ACT048",
+      "title": "Public Speaking Competition",
+      "source_category": "Leadership and Personal Development",
+      "source_organization": "English Speaking Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-22T08:00:00+07:00",
+      "registration_closes_at": "2026-05-28T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-05-29T09:00:00+07:00",
+          "ends_at": "2026-05-29T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "3.1.university-or-higher",
+            "section_key": "3.1",
+            "points_if_verified": 10,
+            "frequency": "competition"
+          },
+          {
+            "rule_key": "3.1.faculty",
+            "section_key": "3.1",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify eligible competition type/level and first round; otherwise participation only.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT056",
+      "source_id": "ACT056",
+      "title": "Mathematics Problem-Solving Contest",
+      "source_category": "Academic Workshop",
+      "source_organization": "Faculty of Mathematics and Computer Science",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-26T08:00:00+07:00",
+      "registration_closes_at": "2026-06-01T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-06-02T09:00:00+07:00",
+          "ends_at": "2026-06-02T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 90,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "outcome_deferred",
+        "candidate_rules": [
+          {
+            "rule_key": "1.6.first-round",
+            "section_key": "1.6",
+            "points_if_verified": 5,
+            "frequency": "competition"
+          }
+        ],
+        "base_rule_key": null,
+        "condition": "Verify academic competition and first round.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    },
+    {
+      "activity_id": "DEMO-HIST-ACT060",
+      "source_id": "ACT060",
+      "title": "Scientific Communication Workshop",
+      "source_category": "Academic Workshop",
+      "source_organization": "Academic Skills Club",
+      "semester_id": 20252,
+      "scoring_semester_id": 20252,
+      "synthetic_schedule": true,
+      "status_target": "completed",
+      "registration_opens_at": "2026-05-30T08:00:00+07:00",
+      "registration_closes_at": "2026-06-05T17:00:00+07:00",
+      "sessions": [
+        {
+          "starts_at": "2026-06-06T09:00:00+07:00",
+          "ends_at": "2026-06-06T11:00:00+07:00",
+          "mandatory": true
+        }
+      ],
+      "capacity": 40,
+      "waitlist_enabled": true,
+      "access_mode": "offline",
+      "scoring_proposal": {
+        "mode": "required_numeric_base",
+        "candidate_rules": [
+          {
+            "rule_key": "1.9.seminar",
+            "section_key": "1.9",
+            "points_if_verified": 5,
+            "frequency": "activity"
+          }
+        ],
+        "base_rule_key": "1.9.seminar",
+        "condition": "Eligible seminar.",
+        "status": "owner_review_required",
+        "fallback": "participation_only_if_not_eligible",
+        "non_activity_evidence_separate": false
+      }
+    }
+  ]
+}

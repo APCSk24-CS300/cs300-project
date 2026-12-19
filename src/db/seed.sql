@@ -4,6 +4,8 @@
 -- All data is embedded in the three subscripts; no CSV files are required.
 -- Conflicts fail and roll back the entire seed.
 \set ON_ERROR_STOP on
+\set without_legacy_score_fixtures false
+\getenv without_legacy_score_fixtures F7_F10_WITHOUT_LEGACY_SCORE_FIXTURES
 
 BEGIN;
 
@@ -11,8 +13,8 @@ BEGIN;
 \ir seed_entities.sql
 
 -- Junction foreign keys require the entity rows to exist first.
-SELECT pg_temp.seed_junctions();
-DROP FUNCTION pg_temp.seed_junctions();
+SELECT pg_temp.seed_junctions(:'without_legacy_score_fixtures'::boolean);
+DROP FUNCTION pg_temp.seed_junctions(boolean);
 \ir seed_ai.sql
 
 COMMIT;

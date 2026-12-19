@@ -1,4 +1,4 @@
-import { REGISTRATION_STATUS_LABELS } from "@/features/activities/config";
+import { useTranslations } from "next-intl";
 import type { RegistrationStatus } from "@/features/activities/types";
 import { Badge } from "@/components/ui/Badge";
 
@@ -13,9 +13,10 @@ type ActivityStatusBadgeProps = {
 };
 
 export function ActivityStatusBadge({ status }: ActivityStatusBadgeProps) {
+  const t = useTranslations("activities.registrationStatus");
   return (
     <Badge tone={STATUS_TONES[status]} withDot>
-      {REGISTRATION_STATUS_LABELS[status]}
+      {t(status)}
     </Badge>
   );
 }

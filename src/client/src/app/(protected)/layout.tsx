@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useAuth } from "@/hooks/useAuth";
-import { NAVIGATION, getDashboardPath } from "@/libs/navigation";
+import { getDashboardPath, navigationForRole } from "@/libs/navigation";
 import { useIsMockMode } from "@/mocks/MockProvider";
 import { RequireSession } from "@/features/auth/components/RequireSession";
 import { ProfileAvatar } from "@/features/profile/components/ProfileAvatar";
@@ -24,7 +24,7 @@ function ProtectedShell({ children }: { children: ReactNode }) {
       user={user}
       homeHref={getDashboardPath(user.role)}
       // FR-044: while a password change is pending, only the header and account menu show.
-      navItems={status === "mustChangePassword" ? [] : NAVIGATION[user.role]}
+      navItems={status === "mustChangePassword" ? [] : navigationForRole(user.role, demoMode, user.permissions)}
       currentPath={pathname}
       demoMode={demoMode}
       // The account menu shows the signed-in user's picture; it follows AuthProvider.refresh() (plan 006 O4).

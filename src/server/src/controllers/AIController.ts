@@ -3,18 +3,21 @@ import { AIService } from '../services/AIService.ts';
 import { validatePromptRequest } from '../helper/validatePromptRequest.ts';
 import { generate400Response } from '../helper/generate400Response.ts';
 import type { AIIdentity } from '../types/AIIdentity.ts';
+import type { HistorySigner } from '../ai/history/HistorySigner.ts';
 
 /** HTTP handling for the AI endpoint: validate the body, call AIService, send the response. */
 export class AIController {
 	private readonly service: AIService;
+	private readonly signer: HistorySigner;
 
-	constructor(service: AIService) {
+	constructor(service: AIService, signer: HistorySigner) {
 		this.service = service;
+		this.signer = signer;
 	}
 
 	/**
 	 * Handler for <code>/api/ai/chat</code> and its alias <code>/api/ai/prompt</code>. Requires the <code>ai.chat</code> permission. Sends the student's message (and, optionally, the earlier turns of the conversation) to the AI Student Assistant and returns its answer. The server does not store conversations, so the client must send the earlier turns with every request. Requires a Bearer access token. Each user may send at most 10 requests per minute. Supports <code>POST</code> requests.
-	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first.
+	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first. Every <code>assistant</code> turn must carry the <code>signature</code> the server returned with that reply, unchanged, otherwise <code>400 history[i].signature is invalid</code>.
 	 * @param {Response} res - Express response.
 	 * @param {NextFunction} next - Express next function.
 	 * @returns {Promise<void>}
@@ -35,7 +38,8 @@ export class AIController {
 	 *     "data": {
 	 *       "reply": "You earn training points by joining verified activities such as volunteering, clubs and academic events...",
 	 *       "blocked": false,
-	 *       "request_id": "6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10"
+	 *       "request_id": "6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10",
+	 *       "signature": "Qm9Ff2...b64url"
 	 *     }
 	 *   }
 	 * }
@@ -44,7 +48,7 @@ export class AIController {
 	 * curl -X POST \
 	 * --header 'Content-Type:application/json' \
 	 * --header 'Authorization: Bearer <access token>' \
-	 * --data '{"message": "Tell me more about the second one", "history": [{"role": "user", "text": "Which volunteer clubs can I join?"}, {"role": "assistant", "text": "Two popular ones are the Green Summer Club and the Blood Donation Club."}]}' \
+	 * --data '{"message": "Tell me more about the second one", "history": [{"role": "user", "text": "Which volunteer clubs can I join?"}, {"role": "assistant", "text": "Two popular ones are the Green Summer Club and the Blood Donation Club.", "signature": "<signature from that reply>"}]}' \
 	 * http://localhost:8080/api/ai/prompt
 	 *
 	 * @example <caption>Response (200, follow-up answer)</caption>
@@ -56,7 +60,8 @@ export class AIController {
 	 *     "data": {
 	 *       "reply": "The Blood Donation Club runs a donation day each semester...",
 	 *       "blocked": false,
-	 *       "request_id": "6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10"
+	 *       "request_id": "6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10",
+	 *       "signature": "Qm9Ff2...b64url"
 	 *     }
 	 *   }
 	 * }
@@ -109,23 +114,26 @@ export class AIController {
 	 *
 	 * @response
 	 * - `200 OK` - Successful request. If the AI refuses for safety reasons, `blocked` is `true` and `reply` is a fixed polite refusal
-	 * - `400 BAD_REQUEST` - Invalid body; `payload.data.details` lists every problem (missing/blank/too long message, bad history)
+	 * - `400 BAD_REQUEST` - Invalid body; `payload.data.details` lists every problem (missing/blank/too long message, bad history, missing or wrong signature on an assistant turn)
 	 * - `401 UNAUTHORIZED` - Missing, malformed or invalid Bearer token
 	 * - `403 FORBIDDEN` - The caller's roles do not include the `ai.chat` permission
 	 * - `405 METHOD_NOT_ALLOWED` - The endpoint does not support the HTTP method specified
-	 * - `415 UNSUPPORTED_MEDIA_TYPE` - Content-Type is not exactly `application/json`
+	 * - `413 PAYLOAD_TOO_LARGE` - The body is over 16 KB
+ * - `415 UNSUPPORTED_MEDIA_TYPE` - Content-Type is not exactly `application/json`
 	 * - `429 TOO_MANY_REQUESTS` - More than 10 requests in a minute; see the `Retry-After` header
 	 * - `503 SERVICE_UNAVAILABLE` - The AI service is down, slow, out of free quota or not configured; try again later (`Retry-After: 30` when the quota is used up)
 	 */
 	prompt = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-		const validation = validatePromptRequest(req.body);
+		// set by the LoadIdentity middleware, which always runs before this handler
+		const identity = res.locals.identity as AIIdentity;
+		// Every assistant turn must be a reply this server signed for this user (contract R6).
+		const validation = validatePromptRequest(req.body,
+			(text, signature) => this.signer.verify(identity.userId, text, signature));
 		if (!validation.ok) {
 			const response = generate400Response('Invalid prompt request', validation.details);
 			return void res.status(response.statusCode).json(response.get());
 		}
 
-		// set by the LoadIdentity middleware, which always runs before this handler
-		const identity = res.locals.identity as AIIdentity;
 		const { response, retryAfterSeconds } = await this.service.prompt(validation.value, identity);
 		if (retryAfterSeconds !== undefined) {
 			res.set('Retry-After', String(retryAfterSeconds));

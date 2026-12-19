@@ -52,3 +52,23 @@ test('reports every problem at once', () => {
 	const d = details({ message: '', history: [{ role: 'bot', text: 3 }] });
 	assert.equal(d.length, 3);
 });
+
+test('action_result: optional, kind registration, 1 to 5 results with known outcomes', () => {
+	const ok = validatePromptRequest({ message: 'done', action_result: { kind: 'registration', results: [
+		{ activity_id: ' A1 ', title: 'Green Summer', outcome: 'waitlisted' },
+		{ activity_id: 'A2', title: 'Book Fair', outcome: 'failed', reason: 'Full' }] } });
+	assert.equal(ok.ok, true);
+	assert.deepEqual(ok.ok && ok.value.actionResult, { kind: 'registration', results: [
+		{ activity_id: 'A1', title: 'Green Summer', outcome: 'waitlisted' },
+		{ activity_id: 'A2', title: 'Book Fair', outcome: 'failed', reason: 'Full' }] });
+	assert.equal(validatePromptRequest({ message: 'x' }).ok && 'actionResult' in (validatePromptRequest({ message: 'x' }) as any).value, false);
+
+	assert.deepEqual(details({ message: 'x', action_result: { kind: 'cancel', results: [] } }), ['action_result must be an object with kind "registration"']);
+	assert.deepEqual(details({ message: 'x', action_result: { kind: 'registration', results: [] } }), ['action_result.results must have 1 to 5 items']);
+	assert.deepEqual(
+		details({ message: 'x', action_result: { kind: 'registration', results: [{ activity_id: 'A1', title: 'T', outcome: 'hacked' }] } }),
+		['action_result.results[0].outcome must be one of confirmed, pending_approval, waitlisted, failed']);
+	assert.deepEqual(
+		details({ message: 'x', action_result: { kind: 'registration', results: [{ activity_id: 'A1', title: 'a'.repeat(201), outcome: 'failed' }] } }),
+		['action_result.results[0].title must be text of 1 to 200 characters']);
+});

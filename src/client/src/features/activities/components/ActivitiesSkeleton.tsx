@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ProgressSignal } from "@/components/ui/progress/ProgressSignal";
 
 function FeaturedSkeleton() {
   return (
@@ -44,6 +45,7 @@ export function ActivitiesSkeleton() {
       aria-hidden="true"
       className="grid gap-5 lg:grid-cols-[2fr_1fr]"
     >
+      <ProgressSignal />
       <div className="grid gap-5 sm:grid-cols-2">
         <FeaturedSkeleton />
         <FeaturedSkeleton />

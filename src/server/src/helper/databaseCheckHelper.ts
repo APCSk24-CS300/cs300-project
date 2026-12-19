@@ -1,5 +1,6 @@
 import type { CheckResult } from '../types/CheckResult.ts';
 import config from '../config/config.ts';
+import DbConnection from '../connections/db.ts';
 
 export async function checkDatabase(): Promise<CheckResult> {
 	if (!config.db?.dbHost) {
@@ -11,8 +12,7 @@ export async function checkDatabase(): Promise<CheckResult> {
 
 	const start = Date.now();
 	try {
-        // Uncomment following line when database connection is set up
-		// await DbConnection.pool.query('SELECT 1');
+		await DbConnection.pool.query('SELECT 1');
 		return { 
 			up: true, 
 			responseTimeMs: Date.now() - start 

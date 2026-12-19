@@ -4,9 +4,16 @@
  * and the session callbacks (401 / ACCOUNT_DISABLED / PASSWORD_CHANGE_REQUIRED).
  */
 
+import { getApiMode } from "@/libs/service-mode";
+
 const DEFAULT_BASE_URL = "http://localhost:8080/api/v1";
 
 export function getApiBaseUrl(): string {
+  // Production browser demos are answered by the same-origin MSW worker. A preview
+  // deployment must never send mock login requests to a visitor's localhost.
+  if (process.env.NODE_ENV === "production" && typeof window !== "undefined" && getApiMode() === "mock") {
+    return `${window.location.origin}/api/v1`;
+  }
   return (process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
 }
 
@@ -23,7 +30,32 @@ export type ApiErrorCode =
   | "ROLE_POLICY_VIOLATION"
   | "POLICY_VERSION_IMMUTABLE"
   | "IMPORT_EXPIRED"
+  | "STALE_PREVIEW"
+  | "ATTENDANCE_EVIDENCE_UNAVAILABLE"
+  | "SCORING_CONFIGURATION_REQUIRED"
+  | "PRECONDITION_REQUIRED"
   | "PRECONDITION_FAILED"
+  | "SELF_PROTECTION"
+  | "LAST_ADMINISTRATOR"
+  // account permissions (spec 008)
+  | "PERMISSION_NOT_ALLOWED_FOR_ROLE"
+  | "ADMINISTRATORS_MANAGE_REQUIRED"
+  | "LAST_PERMISSION_HOLDER"
+  | "CATEGORY_IN_USE"
+  // manager activities, announcements, import and export (spec 007)
+  | "NOT_PUBLISHABLE"
+  | "INVALID_TRANSITION"
+  | "CAPACITY_CONFIRMATION_REQUIRED"
+  | "ACTIVITY_CLOSED"
+  | "ACTIVITY_UNAVAILABLE"
+  | "ALREADY_CONFIRMED"
+  | "ATTACHMENT_LIMIT"
+  | "ATTACHMENT_IN_USE"
+  | "FILE_TOO_LARGE"
+  | "EVIDENCE_UNAVAILABLE"
+  | "IDEMPOTENCY_CONFLICT"
+  | "UNSUPPORTED_MEDIA_TYPE"
+  | "EXPORT_FAILED"
   | "INTERNAL_ERROR"
   // gaps (openapi-gaps.ts)
   | "INVALID_CREDENTIALS"
@@ -43,6 +75,8 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number;
   /** Raw field problems as sent (`errors[]` or the hub's `payload.data.details[]`), incl. per-field codes. */
   readonly details: ReadonlyArray<{ field: string; code?: string; message: string }>;
+  /** The parsed error body, for the members a code carries (counts, the allowed states, the latest copy; spec 007). */
+  readonly body: Record<string, unknown>;
 
   constructor(init: {
     status: number;
@@ -51,6 +85,7 @@ export class ApiError extends Error {
     fieldErrors?: Record<string, string>;
     retryAfterSeconds?: number;
     details?: ReadonlyArray<{ field: string; code?: string; message: string }>;
+    body?: Record<string, unknown>;
   }) {
     super(init.message ?? init.code);
     this.name = "ApiError";
@@ -59,6 +94,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.details = init.details ?? [];
+    this.body = init.body ?? {};
   }
 }
 
@@ -91,6 +127,11 @@ const KNOWN_CODES = new Set<string>([
   "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "VALIDATION_FAILED",
   "CURRENT_PASSWORD_INCORRECT", "UNSUPPORTED_FILE", "DUPLICATE_VALUE", "INVALID_STATE",
   "ROLE_POLICY_VIOLATION", "POLICY_VERSION_IMMUTABLE", "IMPORT_EXPIRED", "PRECONDITION_FAILED",
+  "STALE_PREVIEW", "ATTENDANCE_EVIDENCE_UNAVAILABLE", "SCORING_CONFIGURATION_REQUIRED", "PRECONDITION_REQUIRED",
+  "SELF_PROTECTION", "LAST_ADMINISTRATOR", "CATEGORY_IN_USE",
+  "PERMISSION_NOT_ALLOWED_FOR_ROLE", "ADMINISTRATORS_MANAGE_REQUIRED", "LAST_PERMISSION_HOLDER",
+  "NOT_PUBLISHABLE", "INVALID_TRANSITION", "CAPACITY_CONFIRMATION_REQUIRED", "ACTIVITY_CLOSED", "ACTIVITY_UNAVAILABLE",
+  "ALREADY_CONFIRMED", "EXPORT_FAILED", "FILE_TOO_LARGE", "EVIDENCE_UNAVAILABLE", "IDEMPOTENCY_CONFLICT", "UNSUPPORTED_MEDIA_TYPE",
   "INTERNAL_ERROR",
   "INVALID_CREDENTIALS", "ACCOUNT_DISABLED", "ACCOUNT_LOCKED", "ROLE_MISSING",
   "PASSWORD_CHANGE_REQUIRED", "SERVICE_UNAVAILABLE",
@@ -176,6 +217,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     message,
     fieldErrors,
     details,
+    body: typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {},
     retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : undefined,
   });
 }
@@ -225,7 +267,12 @@ async function send<T>(
   try {
     response = await fetch(url, { ...init, method, headers, body });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === "AbortError") {
+    if (init.signal?.aborted) {
+      const error = new Error("The request was aborted.");
+      error.name = "AbortError";
+      throw error;
+    }
+    if (typeof cause === "object" && cause !== null && "name" in cause && cause.name === "AbortError") {
       throw cause;
     }
     throw new ApiError({ status: 0, code: "NETWORK_ERROR" });

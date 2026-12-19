@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { getApiMode } from "@/libs/service-mode";
@@ -16,6 +17,7 @@ export function useIsMockMode(): boolean {
  * browser worker before rendering, so every request goes over HTTP to the mock handlers.
  */
 export function MockProvider({ children }: { children: ReactNode }) {
+  const t = useTranslations("shell");
   const mockMode = getApiMode() === "mock";
   const [ready, setReady] = useState(!mockMode);
 
@@ -43,7 +45,7 @@ export function MockProvider({ children }: { children: ReactNode }) {
   }, [mockMode]);
 
   if (!ready) {
-    return <LoadingState variant="page" label="Starting demo data…" />;
+    return <LoadingState variant="page" label={t("startingDemo")} />;
   }
 
   return <MockModeContext.Provider value={mockMode}>{children}</MockModeContext.Provider>;

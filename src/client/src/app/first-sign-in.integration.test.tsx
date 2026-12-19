@@ -51,6 +51,7 @@ describe("SC-002: create → log out → sign in → set a new password → dash
     }
     await user.click(screen.getByRole("button", { name: "Review" }));
     const temporaryPassword = (await screen.findByTestId("generated-password")).textContent ?? "";
+    await waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByText("Account created")).toBeInTheDocument();
 

@@ -28,8 +28,18 @@ export interface RequestLogRow {
 	sourceCount: number
 }
 
+/** One AiToolCall row: a lookup the model asked for during a request. */
+export interface ToolCallRow {
+	toolName: string,
+	arguments: Record<string, unknown>,   // as the model sent them; never contains an identity
+	allowed: boolean,
+	rowCount: number | null,
+	durationMs: number
+}
+
 export interface RequestLogStore {
-	insert(row: RequestLogRow): Promise<void>
+	insert(row: RequestLogRow): Promise<void>,
+	insertToolCalls?(requestId: string, calls: ToolCallRow[]): Promise<void>
 }
 
 /** RequestLogStore over the AiRequestLog table (ai_gateway role). */
@@ -69,5 +79,15 @@ export class AiRequestLogRepository implements RequestLogStore {
 			 r.outcome, r.blockReason ?? null, r.ruleHits ?? null, r.model ?? null, r.promptVersion,
 			 r.inputTokens, r.outputTokens, r.classifierTokens, r.embeddingTokens, r.units, r.costUsd,
 			 r.latencyMs, r.llmLatencyMs ?? null, r.retrievalMs ?? null, r.toolRounds, r.sourceCount]);
+	}
+
+	/** Inserts the request's tool calls; call after insert() because of the foreign key. */
+	async insertToolCalls(requestId: string, calls: ToolCallRow[]): Promise<void> {
+		for (const c of calls) {
+			await this.pool.query(
+				`INSERT INTO "AiToolCall" (request_id, tool_name, arguments, allowed, row_count, duration_ms)
+				 VALUES ($1, $2, $3, $4, $5, $6)`,
+				[requestId, c.toolName, JSON.stringify(c.arguments), c.allowed, c.rowCount, c.durationMs]);
+		}
 	}
 }

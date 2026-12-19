@@ -93,7 +93,7 @@ INSERT INTO "SystemSetting" (setting_key, setting_value, updated_at) VALUES
  ('semester.current_id', '20261', '2026-09-01 08:00+07'),
  ('seed.dataset_version', '2026-11-v1', CURRENT_TIMESTAMP);
 
-CREATE FUNCTION pg_temp.seed_junctions() RETURNS VOID
+CREATE FUNCTION pg_temp.seed_junctions(without_legacy_score_fixtures boolean) RETURNS VOID
 LANGUAGE plpgsql AS $junctions$
 DECLARE table_name TEXT; row_count BIGINT;
 BEGIN
@@ -123,11 +123,13 @@ BEGIN
  INSERT INTO "ActivityEligibility" (activity_id, faculty_id)
  SELECT a.activity_id, f.faculty_id FROM "Activity" a CROSS JOIN "Faculty" f
  WHERE a.created_by_user_id = 'SEED-MANAGER' AND f.faculty_id LIKE 'SEED-%';
- INSERT INTO "ActivityScore" (activity_id, policy_version_id, base_points)
- SELECT a.activity_id, p.policy_version_id, 5
- FROM "Activity" a JOIN "ScoringPolicyVersion" p ON p.semester_id = a.semester_id
- JOIN "ScoreCriterion" c ON c.criterion_id = p.criterion_id
- WHERE a.created_by_user_id = 'SEED-MANAGER' AND c.code = 'SEED-COMMUNITY';
+ IF NOT without_legacy_score_fixtures THEN
+   INSERT INTO "ActivityScore" (activity_id, policy_version_id, base_points)
+   SELECT a.activity_id, p.policy_version_id, 5
+   FROM "Activity" a JOIN "ScoringPolicyVersion" p ON p.semester_id = a.semester_id
+   JOIN "ScoreCriterion" c ON c.criterion_id = p.criterion_id
+   WHERE a.created_by_user_id = 'SEED-MANAGER' AND c.code = 'SEED-COMMUNITY';
+ END IF;
  INSERT INTO "ActivityFollow" (user_id, activity_id, followed_at)
  SELECT s.user_id, a.activity_id, '2026-11-20 09:00+07'
  FROM "Student" s CROSS JOIN "Activity" a
@@ -164,6 +166,13 @@ BEGIN
     'RefreshToken'
   ] LOOP
     EXECUTE format('SELECT count(*) FROM %I', table_name) INTO row_count;
+    IF without_legacy_score_fixtures AND table_name IN (
+      'ActivityScore', 'Participation', 'Appeal', 'RequestAssignment', 'RequestRevision', 'RecognitionRequestDetail',
+      'Recognition', 'TrainingScore', 'ScoreChange', 'ScoreAdjustment', 'AppealEvidence', 'AuditLog'
+    ) THEN
+      IF row_count <> 0 THEN RAISE EXCEPTION 'Handbook demo unexpectedly seeded %', table_name; END IF;
+      CONTINUE;
+    END IF;
     IF row_count = 0 THEN RAISE EXCEPTION 'Seed left table % empty', table_name; END IF;
     RAISE NOTICE '%: % rows', table_name, row_count;
   END LOOP;

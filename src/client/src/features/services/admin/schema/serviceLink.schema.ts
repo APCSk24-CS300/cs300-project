@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { msg } from "@/i18n/message";
 
 // Same rules as the backend (src/server/src/helper/validateServiceLinkRequest.ts).
 export const NAME_MAX = 100;
@@ -26,20 +27,20 @@ export const ServiceLinkFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Enter a name")
-    .max(NAME_MAX, `Use at most ${NAME_MAX} characters`),
+    .min(1, msg("validation.nameRequired"))
+    .max(NAME_MAX, msg("validation.maxChars", { count: NAME_MAX })),
   url: z
     .string()
     .trim()
-    .min(1, "Enter the service address")
-    .max(URL_MAX, `Use at most ${URL_MAX} characters`)
-    .refine((v) => v === "" || isSafeServiceUrl(v), "Use a full http:// or https:// address"),
-  description: z.string().trim().max(DESCRIPTION_MAX, `Use at most ${DESCRIPTION_MAX} characters`),
+    .min(1, msg("validation.urlRequired"))
+    .max(URL_MAX, msg("validation.maxChars", { count: URL_MAX }))
+    .refine((v) => v === "" || isSafeServiceUrl(v), msg("validation.urlInvalid")),
+  description: z.string().trim().max(DESCRIPTION_MAX, msg("validation.maxChars", { count: DESCRIPTION_MAX })),
   displayOrder: z
     .string()
     .trim()
-    .refine((v) => v === "" || /^\d+$/.test(v), "Order must be a whole number")
-    .refine((v) => v === "" || Number(v) <= DISPLAY_ORDER_MAX, `Order must be between 0 and ${DISPLAY_ORDER_MAX}`),
+    .refine((v) => v === "" || /^\d+$/.test(v), msg("validation.orderWhole"))
+    .refine((v) => v === "" || Number(v) <= DISPLAY_ORDER_MAX, msg("validation.orderRange", { max: DISPLAY_ORDER_MAX })),
   isActive: z.boolean(),
 });
 

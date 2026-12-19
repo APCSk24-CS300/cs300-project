@@ -1,21 +1,19 @@
+import en from "@/messages/en.json";
+import type { Messages } from "@/i18n/messages";
 import type { Metadata } from "next";
 
-export const LANDING_METADATA: Metadata = {
-  title: "myHCMUS — Extracurricular activities & training scores",
-  description:
-    "Discover extracurricular activities, manage participation, and track student training scores at HCMUS.",
-  openGraph: {
-    title: "myHCMUS — Extracurricular activities & training scores",
-    description:
-      "Discover extracurricular activities, manage participation, and track student training scores at HCMUS.",
-    images: [
-      {
-        url: "/images/landing/hero.png",
-        width: 1303,
-        height: 814,
-        alt: "HCMUS campus",
-      },
-    ],
-    type: "website",
-  },
-};
+export function buildLandingMetadata({ seo }: Messages["landing"]): Metadata {
+  const { title, description, imageAlt } = seo;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: [{ url: "/images/landing/hero.png", width: 1303, height: 814, alt: imageAlt }],
+      type: "website",
+    },
+  };
+}
+
+export const LANDING_METADATA: Metadata = buildLandingMetadata(en.landing);

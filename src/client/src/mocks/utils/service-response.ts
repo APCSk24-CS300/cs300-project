@@ -16,6 +16,7 @@ const STATUS_NAME: Record<number, string> = {
   409: "CONFLICT",
   412: "PRECONDITION_FAILED",
   415: "UNSUPPORTED_MEDIA_TYPE",
+  429: "TOO_MANY_REQUESTS",
   503: "SERVICE_UNAVAILABLE",
 };
 
@@ -38,6 +39,11 @@ export function hubOk<T>(data: T, status = 200, headers?: Record<string, string>
 }
 
 /** Errors: field problems go in `payload.data.details[]`, as the hub controller sends them. */
-export function hubFail(status: number, text: string, details?: HubFieldError[] | Record<string, unknown>) {
-  return HttpResponse.json(envelope(false, status, text, details !== undefined ? { details } : undefined), { status });
+export function hubFail(
+  status: number,
+  text: string,
+  details?: HubFieldError[] | string[] | Record<string, unknown>,
+  headers?: Record<string, string>,
+) {
+  return HttpResponse.json(envelope(false, status, text, details !== undefined ? { details } : undefined), { status, headers });
 }

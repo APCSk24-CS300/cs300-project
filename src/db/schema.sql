@@ -532,4 +532,4 @@ CREATE TABLE "AuditLog" (
 CREATE TABLE "RefreshToken" (
     refresh_token_id CHAR(60) PRIMARY KEY CHECK (btrim(refresh_token_id) <> ''),
     user_id TEXT NOT NULL REFERENCES "User"(user_id)
-)
+);

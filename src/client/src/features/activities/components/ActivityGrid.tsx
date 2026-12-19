@@ -19,7 +19,7 @@ export function ActivityGrid({ activities }: ActivityGridProps) {
         data-layout="grouped"
         className="grid gap-5 lg:grid-cols-[2fr_1fr]"
       >
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="stagger grid gap-5 sm:grid-cols-2">
           {featured.map((activity) => (
             <ActivityCard
               key={activity.id}
@@ -28,7 +28,7 @@ export function ActivityGrid({ activities }: ActivityGridProps) {
             />
           ))}
         </div>
-        <div className="grid gap-4">
+        <div className="stagger grid content-start gap-4">
           {upcoming.map((activity) => (
             <ActivityCard
               key={activity.id}

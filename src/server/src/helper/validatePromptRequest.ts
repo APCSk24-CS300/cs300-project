@@ -1,5 +1,7 @@
 import { PROMPT_LIMITS } from '../types/PromptRequest.ts';
-import type { ConversationTurn, PromptRequest } from '../types/PromptRequest.ts';
+import type { ActionResult, ConversationTurn, PromptRequest, RegistrationActionResult } from '../types/PromptRequest.ts';
+
+const OUTCOMES = ['confirmed', 'pending_approval', 'waitlisted', 'failed'] as const;
 
 export type PromptValidation =
 	| { ok: true, value: PromptRequest }
@@ -15,11 +17,16 @@ function checkText(text: unknown, label: string, details: string[]): void {
 	}
 }
 
+/** Checks the signature of one `assistant` history turn against its exact text as sent (see HistorySigner). */
+export type AssistantTurnVerifier = (text: string, signature: unknown) => boolean;
+
 /**
  * Checks an untrusted request body. Returns the cleaned request, or a list of
  * human-readable problems (all of them, not just the first). Pure function: no Express.
+ * `verifyAssistantTurn`: the controller always passes one, so every `assistant` turn must carry this
+ * server's signature (contract R6); without it only the shape is checked (unit tests of the shape).
  */
-export function validatePromptRequest(body: unknown): PromptValidation {
+export function validatePromptRequest(body: unknown, verifyAssistantTurn?: AssistantTurnVerifier): PromptValidation {
 	const details: string[] = [];
 	const input = (body !== null && typeof body === 'object' ? body : {}) as Record<string, unknown>;
 
@@ -48,6 +55,11 @@ export function validatePromptRequest(body: unknown): PromptValidation {
 					details.push(`history[${i}].role must be "user" or "assistant"`);
 				}
 				checkText(t.text, `history[${i}].text`, details);
+				// Verified on the text exactly as sent, before trimming, since that is the text that was signed.
+				if (verifyAssistantTurn && t.role === 'assistant' && typeof t.text === 'string'
+					&& !verifyAssistantTurn(t.text, t.signature)) {
+					details.push(`history[${i}].signature is invalid`);
+				}
 				if ((t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string') {
 					history.push({ role: t.role, text: t.text.trim() });
 				}
@@ -55,8 +67,45 @@ export function validatePromptRequest(body: unknown): PromptValidation {
 		}
 	}
 
+	const actionResult = readActionResult(input.action_result, details);
+
 	if (details.length > 0) {
 		return { ok: false, details };
 	}
-	return { ok: true, value: { message: (input.message as string).trim(), history } };
+	return { ok: true, value: { message: (input.message as string).trim(), history, ...(actionResult ? { actionResult } : {}) } };
+}
+
+function shortText(value: unknown, label: string, details: string[]): string | null {
+	if (typeof value !== 'string' || value.trim() === '' || value.length > PROMPT_LIMITS.maxActionText) {
+		details.push(`${label} must be text of 1 to ${PROMPT_LIMITS.maxActionText} characters`);
+		return null;
+	}
+	return value.trim();
+}
+
+/** Optional `action_result`: what happened to the registrations the student just confirmed. */
+function readActionResult(value: unknown, details: string[]): ActionResult | undefined {
+	if (value === undefined || value === null) return undefined;
+	const v = value as Record<string, unknown>;
+	if (typeof value !== 'object' || Array.isArray(value) || v.kind !== 'registration') {
+		details.push('action_result must be an object with kind "registration"');
+		return undefined;
+	}
+	if (!Array.isArray(v.results) || v.results.length < 1 || v.results.length > PROMPT_LIMITS.maxActionResults) {
+		details.push(`action_result.results must have 1 to ${PROMPT_LIMITS.maxActionResults} items`);
+		return undefined;
+	}
+	const results: RegistrationActionResult[] = [];
+	v.results.forEach((item: unknown, i: number) => {
+		const r = (item !== null && typeof item === 'object' && !Array.isArray(item) ? item : {}) as Record<string, unknown>;
+		const label = `action_result.results[${i}]`;
+		const id = shortText(r.activity_id, `${label}.activity_id`, details);
+		const title = shortText(r.title, `${label}.title`, details);
+		if (!(OUTCOMES as readonly unknown[]).includes(r.outcome)) details.push(`${label}.outcome must be one of ${OUTCOMES.join(', ')}`);
+		const reason = r.reason === undefined || r.reason === null ? undefined : shortText(r.reason, `${label}.reason`, details) ?? undefined;
+		if (id && title && (OUTCOMES as readonly unknown[]).includes(r.outcome)) {
+			results.push({ activity_id: id, title, outcome: r.outcome as RegistrationActionResult['outcome'], ...(reason ? { reason } : {}) });
+		}
+	});
+	return { kind: 'registration', results };
 }

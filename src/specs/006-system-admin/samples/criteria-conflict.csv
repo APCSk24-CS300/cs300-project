@@ -1,0 +1,5 @@
+code,name,description,semesterId,activationAt,weight,minPoints,maxPoints,semesterCap
+SEED-COMMUNITY,Community engagement,,20261,2026-12-01T00:00:00+07:00,1,0,10,30
+SEED-COMMUNITY,Community engagement,,20261,2026-12-01T00:00:00+07:00,1,0,10,30
+SEED-ACADEMIC,Academic development,,20261,2026-12-15T00:00:00+07:00,1,12,8,30
+SEED-ACADEMIC,Academic development,,20261,2027-01-05T00:00:00+07:00,1,0,10,-1

@@ -14,6 +14,7 @@ import { clearHint, writeHint } from "@/libs/session-hint";
 import { clearToken, getToken, getTokenExp, setToken, subscribeToken } from "@/libs/token-store";
 import { CHANGE_PASSWORD_PATH } from "@/libs/route-access";
 import { AuthContext, type AuthContextValue, type LogoutOutcome } from "@/features/auth/context/AuthContext";
+import { clearAllChats } from "@/features/assistant/storage/chatStorage";
 import { InvalidRoleError, toCurrentUser } from "@/features/auth/mappers/current-user.mapper";
 import { authService } from "@/features/auth/services/auth.service";
 import type {
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (reason: SignOutReason | null = null) => {
       clearToken();
       clearHint();
+      clearAllChats(); // the assistant's conversation is kept per tab; never show it to the next person
       setUser(null);
       setBootstrapError(null);
       setStatus("signedOut");

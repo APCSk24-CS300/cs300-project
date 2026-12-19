@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { SERVICE_CARD_CLASSES, SERVICE_GRID_CLASSES } from "@/features/services/components/card-styles";
 import { ServiceHub } from "@/features/services/components/ServiceHub";
 import { HUB_CONTENT } from "@/features/services/config/content";
 import type { HubService } from "@/features/services/services/hub.service";
@@ -28,6 +29,17 @@ describe("ServiceHub", () => {
       "https://portal.hcmus.edu.vn/",
     ]);
     await expectNoA11yViolations(container);
+  });
+
+  it("gives every card the shared style, with the action at the bottom (D-035)", async () => {
+    renderWithProviders(<ServiceHub service={{ listServices: async () => services }} />);
+    const cards = await screen.findAllByRole("link");
+    for (const card of cards) {
+      expect(card).toHaveClass(...SERVICE_CARD_CLASSES.split(" "));
+      expect(card.closest("li")).toHaveClass("flex", "min-w-0");
+      expect(within(card).getByText(HUB_CONTENT.accessLabel)).toHaveClass("mt-auto");
+    }
+    expect(screen.getByRole("list", { name: "University services" })).toHaveClass(...SERVICE_GRID_CLASSES.split(" "));
   });
 
   it("shows the empty state when nothing is configured (UC-07 A1)", async () => {

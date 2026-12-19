@@ -1,0 +1,57 @@
+import type { EmbeddingClient } from '../../clients/EmbeddingClient.ts';
+import type { KnowledgeStore } from '../../repositories/AiKnowledgeRepository.ts';
+import { sectionDocument, type KnowledgeDocument } from './policyDocuments.ts';
+
+export interface IndexReport {
+	sections: number,     // chunks the source has now (policy sections, or handbook pieces)
+	embedded: number,     // chunks embedded and written in this run
+	unchanged: number,    // chunks whose stored hash already matched
+	deactivated: number,  // chunks of sections that no longer exist
+	tokens: number        // estimated embedding tokens spent
+}
+
+/** Chunks embedded per request and written straight after, so a quota error mid-way keeps what was already done. */
+export const INDEX_BATCH = 50;
+
+/**
+ * Builds the knowledge index (specs/010 FR-008): one chunk per training policy section, and the student handbook in
+ * pieces. Only chunks whose content hash changed are embedded, so restarting the server costs no Gemini quota
+ * (research R2). Each batch is stored as soon as it is embedded: if the quota runs out, the next run carries on from
+ * there. Runs as the ai_gateway role through the store. Safe to run again at any time.
+ */
+export class KnowledgeIndexer {
+	private readonly store: KnowledgeStore;
+	private readonly embeddings: EmbeddingClient;
+
+	constructor(store: KnowledgeStore, embeddings: EmbeddingClient) {
+		this.store = store;
+		this.embeddings = embeddings;
+	}
+
+	async indexPolicySections(): Promise<IndexReport> {
+		return this.index('scoring_policy', (await this.store.policySections()).map(sectionDocument));
+	}
+
+	/** Indexes the student handbook (sourceType procedure). `docs` comes from loadHandbookDocuments. */
+	indexHandbook(docs: KnowledgeDocument[]): Promise<IndexReport> {
+		return this.index('procedure', docs);
+	}
+
+	private async index(sourceType: KnowledgeDocument['sourceType'], docs: KnowledgeDocument[]): Promise<IndexReport> {
+		const stored = new Map((await this.store.chunkHashes(sourceType)).map(h => [`${h.sourceId}#${h.chunkIndex}`, h]));
+		const changed = docs.filter(d => {
+			const s = stored.get(`${d.sourceId}#${d.chunkIndex}`);
+			return !s || !s.isActive || s.contentHash !== d.contentHash;
+		});
+		let tokens = 0;
+		for (let i = 0; i < changed.length; i += INDEX_BATCH) {
+			const batch = changed.slice(i, i + INDEX_BATCH);
+			const out = await this.embeddings.embedDocuments(batch.map(d => d.content));
+			tokens += out.tokens;
+			await this.store.upsertChunks(batch.map((d, j) => ({ ...d, embedding: out.vectors[j]! })));
+		}
+		// An empty source (for example a missing grant) must not wipe a working index.
+		const deactivated = docs.length > 0 ? await this.store.deactivateOthers(sourceType, docs.map(d => `${d.sourceId}#${d.chunkIndex}`)) : 0;
+		return { sections: docs.length, embedded: changed.length, unchanged: docs.length - changed.length, deactivated, tokens };
+	}
+}

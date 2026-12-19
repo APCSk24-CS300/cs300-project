@@ -1,1 +1,1 @@
-export { LANDING_METADATA } from "@/features/landing/config/seo";
+export { LANDING_METADATA, buildLandingMetadata } from "@/features/landing/config/seo";

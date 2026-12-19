@@ -19,7 +19,7 @@ export function ActivityMeta({
     <div
       className={cn(
         "space-y-1.5 text-text-muted",
-        compact ? "text-[11px]" : "text-xs",
+        compact ? "text-[0.6875rem]" : "text-xs",
       )}
     >
       {categories.length > 0 ? (

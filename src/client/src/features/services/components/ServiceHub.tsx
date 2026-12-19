@@ -1,9 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { HUB_CONTENT } from "@/features/services/config/content";
 import { ServiceGrid } from "@/features/services/components/ServiceGrid";
 import { ServiceGridSkeleton } from "@/features/services/components/ServiceGridSkeleton";
 import { useHubServices } from "@/features/services/hooks/useHubServices";
@@ -18,6 +18,7 @@ type ServiceHubProps = {
 
 /** The University Services Hub (UC-07): loading, list, empty (A1), retryable error (A4) and forbidden states. */
 export function ServiceHub({ service }: ServiceHubProps) {
+  const t = useTranslations("services.hub");
   const state = useHubServices(service);
   const { user } = useAuth();
 
@@ -28,16 +29,16 @@ export function ServiceHub({ service }: ServiceHubProps) {
   if (state.status === "error") {
     return (
       <ErrorState
-        title={HUB_CONTENT.errorTitle}
-        description={HUB_CONTENT.errorDescription}
-        retryLabel={HUB_CONTENT.retryLabel}
+        title={t("errorTitle")}
+        description={t("errorDescription")}
+        retryLabel={t("retryLabel")}
         onRetry={state.refetch}
       />
     );
   }
 
   if (state.status === "empty") {
-    return <EmptyState title={HUB_CONTENT.emptyTitle} description={HUB_CONTENT.emptyDescription} />;
+    return <EmptyState title={t("emptyTitle")} description={t("emptyDescription")} />;
   }
 
   return <ServiceGrid services={state.services ?? []} showDescription />;

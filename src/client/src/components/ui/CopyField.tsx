@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { inputClasses } from "@/components/ui/TextInput";
@@ -14,15 +15,16 @@ type CopyFieldProps = {
 export function CopyField({ label, value }: CopyFieldProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState("");
+  const t = useTranslations("ui");
+  const [status, setStatus] = useState<"" | "copied" | "pressCtrlC">("");
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setStatus("Copied");
+      setStatus("copied");
     } catch {
       inputRef.current?.select();
-      setStatus("Press Ctrl+C to copy");
+      setStatus("pressCtrlC");
     }
   }
 
@@ -41,11 +43,11 @@ export function CopyField({ label, value }: CopyFieldProps) {
           className={cn(inputClasses, "font-mono")}
         />
         <Button variant="white" onClick={copy}>
-          Copy
+          {t("copy")}
         </Button>
       </div>
       <p aria-live="polite" className="min-h-5 text-xs text-success">
-        {status}
+        {status ? t(status) : ""}
       </p>
     </div>
   );

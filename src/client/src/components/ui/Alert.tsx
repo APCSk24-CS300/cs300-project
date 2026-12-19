@@ -13,13 +13,14 @@ const variantClasses: Record<AlertVariant, string> = {
 type AlertProps = {
   variant?: AlertVariant;
   title?: string;
+  icon?: ReactNode;
   children: ReactNode;
   className?: string;
 };
 
 /** Inline notice. Errors use role="alert" (announced), others role="status". */
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
-  { variant = "info", title, children, className },
+  { variant = "info", title, icon, children, className },
   ref,
 ) {
   return (
@@ -27,10 +28,19 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
       ref={ref}
       tabIndex={-1}
       role={variant === "error" ? "alert" : "status"}
-      className={cn("rounded-xl border px-4 py-3 text-sm outline-none", variantClasses[variant], className)}
+      className={cn("animate-fade-up rounded-xl border px-4 py-3 text-sm shadow-xs outline-none", variantClasses[variant], className)}
     >
-      {title ? <p className="font-semibold">{title}</p> : null}
-      <div>{children}</div>
+      <div className={cn(icon ? "flex items-start gap-2.5" : undefined)}>
+        {icon ? (
+          <span aria-hidden="true" className="mt-0.5 shrink-0">
+            {icon}
+          </span>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          {title ? <p className="font-semibold">{title}</p> : null}
+          <div>{children}</div>
+        </div>
+      </div>
     </div>
   );
 });

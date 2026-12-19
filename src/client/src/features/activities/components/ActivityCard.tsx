@@ -1,6 +1,6 @@
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons/ArrowRightIcon";
-import { ACTIVITY_VIEW_LABEL } from "@/features/activities/config";
 import { ActivityImage } from "@/features/activities/components/ActivityImage";
 import { ActivityMeta } from "@/features/activities/components/ActivityMeta";
 import { ActivityStatusBadge } from "@/features/activities/components/ActivityStatusBadge";
@@ -14,14 +14,17 @@ type ActivityCardProps = {
 };
 
 export function ActivityCard({ activity, variant }: ActivityCardProps) {
-  const dateTime = formatActivityTime(activity.startTime, activity.endTime);
-  const coverAlt = `${activity.title} cover image`;
+  const t = useTranslations("activities");
+  const locale = useLocale();
+  const tCommon = useTranslations("common");
+  const dateTime = formatActivityTime(activity.startTime, activity.endTime, { locale, invalid: tCommon("invalidDate") });
+  const coverAlt = t("coverAlt", { title: activity.title });
 
   if (variant === "compact") {
     return (
       <Link
         href={activity.href}
-        className="group flex gap-3 rounded-2xl bg-surface p-3 shadow-card transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none"
+        className="group flex gap-3 rounded-2xl bg-surface p-3 shadow-card lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
         <ActivityImage
           src={activity.imageUrl}
@@ -47,7 +50,7 @@ export function ActivityCard({ activity, variant }: ActivityCardProps) {
   return (
     <Link
       href={activity.href}
-      className="group flex h-full flex-col overflow-hidden rounded-card bg-surface p-4 shadow-card transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transform-none motion-reduce:transition-none"
+      className="group flex h-full flex-col overflow-hidden rounded-card bg-surface p-4 shadow-card lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
     >
       <ActivityImage
         src={activity.imageUrl}
@@ -75,7 +78,7 @@ export function ActivityCard({ activity, variant }: ActivityCardProps) {
               "inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors group-hover:text-primary",
             )}
           >
-            {ACTIVITY_VIEW_LABEL}
+            {t("view")}
             <ArrowRightIcon
               aria-hidden="true"
               className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none"

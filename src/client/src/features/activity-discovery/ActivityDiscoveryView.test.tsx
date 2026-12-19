@@ -1,4 +1,4 @@
-import {beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {ActivityDiscoveryView} from './ActivityDiscoveryView';
@@ -9,17 +9,20 @@ import {ApiError} from '@/libs/api-client';
 import {readRegistrationDb,resetRegistrationDb,updateRegistrationDb} from '@/mocks/db/registration-store';
 import {markMockActivityPreviouslyPublished,resetActivityDiscoveryFollows,setMockDiscoveryCapacity} from '@/mocks/handlers/activity-discovery';
 import {expectNoA11yViolations,renderWithProviders,signInAs} from '../../../tests/test-utils';
+import {mockRouter} from '../../../tests/navigation-mock';
 const STUDENT='student1@example.invalid'; const MANAGER='manager1@example.invalid';
-beforeEach(()=>{resetRegistrationDb();resetActivityDiscoveryFollows();});
+const viewport=(wide:boolean)=>vi.stubGlobal('matchMedia',(query:string)=>({matches:wide&&query.includes('min-width'),media:query,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+beforeEach(()=>{resetRegistrationDb();resetActivityDiscoveryFollows();viewport(true);});
+afterEach(()=>vi.unstubAllGlobals());
 describe('Activity Discovery',()=>{
  it('combines filters, clears them and shows an empty state',async()=>{
   signInAs(STUDENT);const {container}=renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
   const activity=readRegistrationDb().activities.find(a=>a.id==='ACT-M01')!;
-  expect(within(form).getByText('More filters').closest('details')).not.toHaveAttribute('open');
-  await userEvent.click(within(form).getByText('More filters'));
-  await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
+  expect(within(form).queryByRole('textbox',{name:'Faculty ID'})).not.toBeInTheDocument();
+  await userEvent.click(within(form).getByRole('button',{name:'Filters'}));
+  await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'120');
   await userEvent.type(within(form).getByRole('textbox',{name:'Location'}),'Linh Trung');
   await userEvent.click(within(within(form).getByRole('group',{name:'Topic'})).getByRole('checkbox',{name:'A'}));
@@ -31,10 +34,10 @@ describe('Activity Discovery',()=>{
   expect(screen.queryByRole('heading',{name:'Hackathon Night'})).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).not.toBeInTheDocument();
   expect(screen.queryByText('Published')).not.toBeInTheDocument();
-  await userEvent.clear(within(form).getByRole('textbox',{name:'Search title or organizer'}));
-  await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'No such activity');
+  await userEvent.clear(within(form).getByRole('searchbox',{name:'Search title or organizer'}));
+  await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'No such activity');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
-  expect(await screen.findByText('No activities match')).toBeInTheDocument();
+  expect(await screen.findByText('No activities match your filters')).toBeInTheDocument();
   await userEvent.click(within(form).getByRole('button',{name:'Clear'}));
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
   await expectNoA11yViolations(container);
@@ -44,8 +47,8 @@ describe('Activity Discovery',()=>{
   updateRegistrationDb(db=>{db.activities.find(a=>a.id==='ACT-M03')!.status='cancelled';});
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const heading=await screen.findByRole('heading',{name:'Green Campus Cleanup'});
-  const card=heading.closest('li')!;
-  expect(within(card).getByText('Unlimited')).toBeInTheDocument();
+  const card=heading.closest<HTMLElement>('[data-card]')!;
+  expect(within(card).getByText('No seat limit')).toBeInTheDocument();
   expect(within(card).queryByText('Full')).not.toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Blood Donation Day'})).not.toBeInTheDocument();
  });
@@ -59,7 +62,7 @@ describe('Activity Discovery',()=>{
   expect(screen.getByRole('button',{name:'List view'})).toHaveAttribute('aria-pressed','true');
   expect(screen.getByRole('button',{name:'Grid view'})).toHaveAttribute('aria-pressed','false');
   expect(screen.getByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('checkbox',{name:'Hide closed registrations'}));
+  await userEvent.click(screen.getByRole('switch',{name:'Hide closed registrations'}));
   expect(screen.queryByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).not.toBeInTheDocument();
   expect(screen.getByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
  });
@@ -67,8 +70,7 @@ describe('Activity Discovery',()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Ngày hội Nhiếp ảnh'});
-  await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Ngay hoi Nhiep anh');
-  await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
+  await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'Ngay hoi Nhiep anh{Enter}');
   expect(await screen.findByRole('heading',{name:'Ngày hội Nhiếp ảnh'})).toBeInTheDocument();
   expect(screen.queryByRole('heading',{name:'Green Campus Cleanup'})).not.toBeInTheDocument();
  });
@@ -76,32 +78,35 @@ describe('Activity Discovery',()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   const form=screen.getByRole('form',{name:'Activity filters'});
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
-  await userEvent.click(within(form).getByText('More filters'));
-  await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Green');
+  await userEvent.click(within(form).getByRole('button',{name:'Filters'}));
+  await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'Green');
   await userEvent.type(within(form).getByRole('textbox',{name:'Faculty ID'}),'bad!');
   await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
   expect(await screen.findByText('Choose a valid identifier')).toBeInTheDocument();
-  expect(within(form).getByRole('textbox',{name:'Search title or organizer'})).toHaveValue('Green');
+  expect(within(form).getByRole('searchbox',{name:'Search title or organizer'})).toHaveValue('Green');
  });
  it('lets a student follow without registering and gives a manager a read-only catalog',async()=>{
   signInAs(STUDENT);const student=renderWithProviders(<ActivityDiscoveryView />);
   await screen.findByRole('heading',{name:'Green Campus Cleanup'});
-  const card=screen.getByRole('heading',{name:'Green Campus Cleanup'}).closest('li')!;
+  const card=screen.getByRole('heading',{name:'Green Campus Cleanup'}).closest<HTMLElement>('[data-card]')!;
   const before=readRegistrationDb().registrations.length;
-  await userEvent.click(within(card).getByRole('button',{name:'Follow activity'}));
-  expect(await within(card).findByRole('button',{name:'Following'})).toBeInTheDocument();
-  expect(within(card).getByRole('button',{name:'Following'})).toHaveClass('bg-primary');
+  await userEvent.click(within(card).getByRole('button',{name:'Follow Green Campus Cleanup'}));
+  expect(await within(card).findByRole('button',{name:'Following Green Campus Cleanup'})).toHaveAttribute('aria-pressed','true');
+  const toast=screen.getByText('Activity followed.');
+  expect(toast.closest('[role="status"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole('button',{name:'Dismiss notification'}));
+  expect(screen.queryByText('Activity followed.')).not.toBeInTheDocument();
   expect(readRegistrationDb().registrations).toHaveLength(before);
   student.unmount();const reloaded=renderWithProviders(<ActivityDiscoveryView />);
   const saved=await screen.findByRole('heading',{name:'Green Campus Cleanup'});
-  expect(within(saved.closest('li')!).getByRole('button',{name:'Following'})).toBeInTheDocument();
+  expect(within(saved.closest<HTMLElement>('[data-card]')!).getByRole('button',{name:'Following Green Campus Cleanup'})).toBeInTheDocument();
   reloaded.unmount();signInAs(MANAGER);renderWithProviders(<ActivityDiscoveryView />);
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
-  expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:/^Follow /})).not.toBeInTheDocument();
  });
  it('links a manager to the discovery detail without any three-dots menu',async()=>{
   signInAs(MANAGER);renderWithProviders(<ActivityDiscoveryView />);
-  const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
+  const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest<HTMLElement>('[data-card]')!;
   expect(within(card).queryByRole('button',{name:/Actions for/})).not.toBeInTheDocument();
   expect(within(card).getByRole('link',{name:'Green Campus Cleanup'}).getAttribute('href')).toMatch(/^\/manager\/activity-discovery\/.+/);
  });
@@ -109,7 +114,7 @@ describe('Activity Discovery',()=>{
   updateRegistrationDb(db=>{const base=db.activities.find(x=>x.status==='published')!;for(let n=0;n<14;n++)db.activities.push({...base,id:`PAGED-${n}`,title:`Paged activity ${String(n).padStart(2,'0')}`});});
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
   await screen.findByRole('list',{name:'Activities'});
-  const list=()=>within(screen.getByRole('list',{name:'Activities'})).getAllByRole('listitem').filter(li=>li.querySelector('h2'));
+  const list=()=>Array.from(document.querySelectorAll('[data-card]'));
   expect(list()).toHaveLength(12);
   await userEvent.click(screen.getByRole('button',{name:'Load more activities'}));
   await waitFor(()=>expect(list().length).toBeGreaterThan(12));
@@ -118,23 +123,23 @@ describe('Activity Discovery',()=>{
  });
  it('registers from the overview card and shows the resulting status',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
-  const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
-  await userEvent.click(await within(card).findByRole('button',{name:'Register'}));
-  const dialog=await screen.findByRole('dialog',{name:'Confirm registration'});
-  await userEvent.click(within(dialog).getByRole('button',{name:'Register'}));
-  expect(await within(card).findByText('Confirmed')).toBeInTheDocument();
+  const card=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest<HTMLElement>('[data-card]')!;
+  await userEvent.click(within(card).getByRole('button',{name:/^Register/}));
+  expect(await screen.findByRole('dialog',{name:'Confirm registration'})).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('dialog').querySelector('button:last-child')!);
+  expect(await within(card).findByText('Your place is confirmed')).toBeInTheDocument();
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M01'&&r.status==='confirmed')).toBe(true);
  });
  it('shows a schedule conflict from the overview and registers only after acknowledgement',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
-  const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest('li')!;
-  await userEvent.click(await within(card).findByRole('button',{name:'Register'}));
+  const card=(await screen.findByRole('heading',{name:'Hackathon Night'})).closest<HTMLElement>('[data-card]')!;
+  await userEvent.click(within(card).getByRole('button',{name:/^Register/}));
   await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
   const warning=await screen.findByText('Schedule conflict');
   expect(warning.closest('[role="status"]')).toHaveTextContent('Overlaps with');
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(false);
   await userEvent.click(screen.getByRole('button',{name:'Register anyway'}));
-  expect(await within(card).findByRole('button',{name:'Registered'})).toBeDisabled();
+  expect(await within(card).findByRole('link',{name:'View my registration'})).toBeInTheDocument();
   expect(readRegistrationDb().registrations.some(r=>r.activityId==='ACT-M06'&&r.userId==='user-001')).toBe(true);
  });
  it('shows retryable error and session-expired states on catalog and load-more failures',async()=>{
@@ -162,36 +167,34 @@ describe('Activity Discovery',()=>{
  it('preserves follow state on error and lets closed activities only be unfollowed',async()=>{
   signInAs(STUDENT);
   const first=renderWithProviders(<ActivityDiscoveryView />);
-  const openCard=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
+  const openCard=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest<HTMLElement>('[data-card]')!;
   const followSpy=vi.spyOn(discoveryService,'setActivityFollow')
    .mockRejectedValueOnce(new ApiError({status:409,code:'ACTIVITY_CLOSED'}))
    .mockResolvedValue(undefined);
-  await userEvent.click(await within(openCard).findByRole('button',{name:'Follow activity'}));
-  expect(await screen.findByRole('status')).toHaveTextContent('This activity can no longer be followed.');
-  expect(within(openCard).getByRole('button',{name:'Follow activity'})).toHaveAttribute('aria-pressed','false');
+  await userEvent.click(await within(openCard).findByRole('button',{name:'Follow Green Campus Cleanup'}));
+  expect(await screen.findByText('This activity can no longer be followed.')).toBeInTheDocument();
+  expect(within(openCard).getByRole('button',{name:'Follow Green Campus Cleanup'})).toHaveAttribute('aria-pressed','false');
 
-  const closedCard=screen.getByRole('heading',{name:'Orientation Week Support'}).closest('li')!;
-  expect(within(closedCard).getByRole('button',{name:'Follow activity'})).toBeDisabled();
+  const closedCard=screen.getByRole('heading',{name:'Orientation Week Support'}).closest<HTMLElement>('[data-card]')!;
+  expect(within(closedCard).getByRole('button',{name:'Follow Orientation Week Support'})).toBeDisabled();
   first.unmount();
 
   followSpy.mockRestore();
   await discoveryService.setActivityFollow('ACT-M01',true);
   updateRegistrationDb(db=>{db.activities.find(a=>a.id==='ACT-M01')!.registrationClosesAt=new Date(Date.now()-60_000).toISOString();});
   renderWithProviders(<ActivityDiscoveryView />);
-  const closedFollowed=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
-  const followingBtn=await within(closedFollowed).findByRole('button',{name:'Following'});
+  const closedFollowed=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest<HTMLElement>('[data-card]')!;
+  const followingBtn=await within(closedFollowed).findByRole('button',{name:'Following Green Campus Cleanup'});
   expect(followingBtn).toBeEnabled();
   await userEvent.click(followingBtn);
-  expect(await within(closedFollowed).findByRole('button',{name:'Follow activity'})).toBeDisabled();
+  expect(await within(closedFollowed).findByRole('button',{name:'Follow Green Campus Cleanup'})).toBeDisabled();
  });
- it('handles multi-session selection, waitlist confirmation, conflict dismissal, hideClosed empty state, and ongoing tags',async()=>{
-  updateRegistrationDb(db=>{db.activities.find(a=>a.id==='ACT-M01')!.status='ongoing';});
+ it('handles multi-session selection, waitlist confirmation, conflict dismissal and the hideClosed empty state',async()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
-  const ongoingCard=(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).closest('li')!;
-  expect(within(ongoingCard).getByText('Ongoing')).toBeInTheDocument();
+  await screen.findByRole('heading',{name:'Green Campus Cleanup'});
 
-  const multiCard=screen.getByRole('heading',{name:'Intro to Machine Learning Workshop'}).closest('li')!;
-  await userEvent.click(await within(multiCard).findByRole('button',{name:'Register'}));
+  const multiCard=screen.getByRole('heading',{name:'Intro to Machine Learning Workshop'}).closest<HTMLElement>('[data-card]')!;
+  await userEvent.click(await within(multiCard).findByRole('button',{name:/^Register/}));
   const multiDialog=await screen.findByRole('dialog',{name:'Confirm registration'});
   const confirmBtn=within(multiDialog).getByRole('button',{name:'Register'});
   expect(confirmBtn).toBeDisabled();
@@ -201,25 +204,26 @@ describe('Activity Discovery',()=>{
   expect(confirmBtn).toBeEnabled();
   await userEvent.click(within(multiDialog).getByRole('button',{name:'Keep browsing'}));
 
-  const fullCard=screen.getByRole('heading',{name:'Blood Donation Day'}).closest('li')!;
-  await userEvent.click(within(fullCard).getByRole('button',{name:'Join Waitlist'}));
+  const fullCard=screen.getByRole('heading',{name:'Blood Donation Day'}).closest<HTMLElement>('[data-card]')!;
+  await userEvent.click(within(fullCard).getByRole('button',{name:/^Join waitlist/}));
   expect(await screen.findByRole('dialog',{name:'Join waiting list?'})).toBeInTheDocument();
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Keep browsing'}));
 
-  const conflictCard=screen.getByRole('heading',{name:'Hackathon Night'}).closest('li')!;
-  await userEvent.click(within(conflictCard).getByRole('button',{name:'Register'}));
+  const conflictCard=screen.getByRole('heading',{name:'Hackathon Night'}).closest<HTMLElement>('[data-card]')!;
+  await userEvent.click(within(conflictCard).getByRole('button',{name:/^Register/}));
   await userEvent.click(within(await screen.findByRole('dialog',{name:'Confirm registration'})).getByRole('button',{name:'Register'}));
   await screen.findByText('Schedule conflict');
   await userEvent.click(screen.getByRole('button',{name:"Don't register"}));
   expect(screen.queryByText('Schedule conflict')).not.toBeInTheDocument();
 
   const form=screen.getByRole('form',{name:'Activity filters'});
-  await userEvent.type(within(form).getByRole('textbox',{name:'Search title or organizer'}),'Orientation Week Support');
-  await userEvent.click(within(form).getByRole('button',{name:'Apply filters'}));
+  await userEvent.type(within(form).getByRole('searchbox',{name:'Search title or organizer'}),'Orientation Week Support');
+  await userEvent.click(within(form).getByRole('button',{name:'Search'}));
   await screen.findByRole('heading',{name:'Orientation Week Support'});
-  await userEvent.click(screen.getByRole('checkbox',{name:'Hide closed registrations'}));
+  await userEvent.click(screen.getByRole('switch',{name:'Hide closed registrations'}));
   expect(await screen.findByText('All matching activities have closed registration. Uncheck Hide closed registrations to see them.')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+  // The empty state's own button (the summary line has one too).
+  await userEvent.click(screen.getAllByRole('button',{name:'Clear filters'}).at(-1)!);
   expect(await screen.findByRole('heading',{name:'Green Campus Cleanup'})).toBeInTheDocument();
  });
 });
@@ -229,17 +233,20 @@ describe('Shared activity detail',()=>{
   signInAs(STUDENT);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
   expect(screen.getByRole('heading',{name:'Announcements'})).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Register'})).toBeInTheDocument();
+  expect(within(screen.getByRole('region',{name:'Registration'})).getByRole('button',{name:'Register now'})).toBeInTheDocument();
   expect(screen.queryByText('Published')).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button',{name:'Follow activity'}));
-  expect(await screen.findByRole('button',{name:'Following'})).toBeInTheDocument();
+  expect(await screen.findByRole('button',{name:'Following'})).toHaveAttribute('aria-pressed','true');
+  // The hero toggle reads the same state.
+  expect(screen.getByRole('button',{name:'Following Green Campus Cleanup'})).toHaveAttribute('aria-pressed','true');
  });
  it('shows manager detail without student registration controls, with an Edit link when given one',async()=>{
   signInAs(MANAGER);renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" backHref="/manager/activity-discovery" editHref="/manager/activities/ACT-M01" />);
   expect(await screen.findByRole('link',{name:'Edit'})).toHaveAttribute('href','/manager/activities/ACT-M01');
   expect(await screen.findAllByText('Current semester')).toHaveLength(2);
-  expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Register now'})).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:'Follow activity'})).not.toBeInTheDocument();
+  expect(screen.getByRole('link',{name:'All activities'})).toHaveAttribute('href','/manager/activity-discovery');
  });
  it('keeps a previously published cancellation readable and allows only an existing Follow to be removed',async()=>{
   signInAs(STUDENT);
@@ -251,8 +258,8 @@ describe('Shared activity detail',()=>{
   markMockActivityPreviouslyPublished('ACT-M01');
   renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
   expect(await screen.findByText('Cancelled')).toBeInTheDocument();
-  expect(screen.queryByRole('button',{name:'Register'})).not.toBeInTheDocument();
-  const following=await screen.findByRole('button',{name:'Following'});
+  expect(screen.queryByRole('button',{name:'Register now'})).not.toBeInTheDocument();
+  const following=await screen.findByRole('button',{name:'Following Green Campus Cleanup'});
   expect(following).toBeEnabled();
   await userEvent.click(following);
   expect(await screen.findByText('Removed from followed activities.')).toBeInTheDocument();
@@ -293,9 +300,6 @@ describe('Shared activity detail',()=>{
 
   expect(await screen.findByRole('heading',{name:'Policy Seminar'})).toBeInTheDocument();
   expect(getSpy).toHaveBeenCalledTimes(2);
-  const expandBtn=screen.getByRole('button',{name:'... Show more'});
-  await userEvent.click(expandBtn);
-  expect(screen.getByRole('button',{name:'Show less'})).toBeInTheDocument();
   expect(screen.getByText('2024, 2025')).toBeInTheDocument();
   expect(screen.getByText('5 · Academic Research')).toBeInTheDocument();
   expect(screen.getByText('Attend at least 2 sessions')).toBeInTheDocument();
@@ -308,5 +312,63 @@ describe('Shared activity detail',()=>{
   await userEvent.click(await screen.findByRole('button',{name:'Follow activity'}));
   expect(await screen.findByText('Your session has expired. Please sign in again.')).toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Follow activity'})).toHaveAttribute('aria-pressed','false');
+ });
+});
+
+describe('Activity cards',()=>{
+ const card=(title:string)=>screen.getByRole('heading',{name:title}).closest<HTMLElement>('[data-card]')!;
+ const showcase=async()=>{localStorage.setItem('myhcmus.activityShowcase','1');signInAs(STUDENT);const view=renderWithProviders(<ActivityDiscoveryView />);await screen.findByRole('heading',{name:'Open activity'});await screen.findAllByRole('link',{name:'View my registration'});return view;};
+ afterEach(()=>localStorage.removeItem('myhcmus.activityShowcase'));
+ it('shows one action and the right words for every state',async()=>{
+  const {container}=await showcase();
+  expect(within(card('Almost full activity')).getByText('Only 1 of 20 places left')).toBeInTheDocument();
+  expect(within(card('Registered activity')).getByRole('link',{name:'View my registration'})).toBeInTheDocument();
+  expect(within(card('Waitlisted activity')).getByText('You are on the waitlist')).toBeInTheDocument();
+  expect(within(card('Pending approval activity')).getByText('Waiting for approval')).toBeInTheDocument();
+  expect(within(card('Full activity')).getByRole('button',{name:'Full'})).toHaveAttribute('aria-disabled','true');
+  expect(within(card('Closed activity')).getByRole('link',{name:'View details'})).toBeInTheDocument();
+  expect(within(card('Past activity')).getByText('Completed · 24/30 joined')).toBeInTheDocument();
+  expect(within(card('Unlimited activity')).getByText('No seat limit')).toBeInTheDocument();
+  expect(within(card('Undated activity')).getByText('Date to be announced')).toBeInTheDocument();
+  expect(within(card('Multi-session activity')).getByText('4 sessions')).toBeInTheDocument();
+  expect(within(card('Activity seen by a non-student')).queryByRole('button',{name:/^Follow/})).not.toBeInTheDocument();
+  await expectNoA11yViolations(container);
+ });
+ it('features the activity with the fewest places and does not repeat it',async()=>{
+  await showcase();
+  expect(card('Almost full activity')).toHaveAttribute('data-featured','true');
+  expect(screen.getAllByRole('heading',{name:'Almost full activity'})).toHaveLength(1);
+ });
+ it('filters with chips, keeps them in the address and drops the featured card',async()=>{
+  await showcase();
+  await userEvent.click(screen.getByRole('tab',{name:/^Registered/}));
+  expect(screen.getByRole('tab',{name:/^Registered/})).toHaveAttribute('aria-selected','true');
+  // The summary names the scope and offers to clear it.
+  expect(screen.getByText(/· Registered · Sorted by soonest/)).toBeInTheDocument();
+  expect(screen.queryByRole('heading',{name:'Open activity'})).not.toBeInTheDocument();
+  expect(card('Registered activity')).not.toHaveAttribute('data-featured');
+  await waitFor(()=>expect(mockRouter.replace).toHaveBeenLastCalledWith(expect.stringContaining('status=registered'),{scroll:false}));
+  await userEvent.click(screen.getByRole('button',{name:'Clear filters'}));
+  expect(screen.getByRole('tab',{name:/^All activities/})).toHaveAttribute('aria-selected','true');
+  expect(screen.getByRole('heading',{name:'Open activity'})).toBeInTheDocument();
+ });
+ it('uses compact rows on a phone: no view toggle, no featured card, filters in a sheet',async()=>{
+  viewport(false);await showcase();
+  expect(screen.getByRole('list',{name:'Activities'})).toHaveAttribute('data-view','compact');
+  expect(screen.queryByRole('button',{name:'List view'})).not.toBeInTheDocument();
+  expect(document.querySelector('[data-featured]')).toBeNull();
+  await userEvent.click(screen.getByRole('button',{name:'Filters'}));
+  expect(within(await screen.findByRole('dialog',{name:'Filters'})).getByRole('textbox',{name:'Faculty ID'})).toBeInTheDocument();
+ });
+});
+
+describe('Search',()=>{
+ it('searches with the Search button, not only with Enter',async()=>{
+  signInAs(STUDENT);renderWithProviders(<ActivityDiscoveryView />);
+  await screen.findByRole('heading',{name:'Green Campus Cleanup'});
+  await userEvent.type(screen.getByRole('searchbox',{name:'Search title or organizer'}),'Hackathon');
+  await userEvent.click(screen.getByRole('button',{name:'Search'}));
+  expect(await screen.findByRole('heading',{name:'Hackathon Night'})).toBeInTheDocument();
+  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Green Campus Cleanup'})).not.toBeInTheDocument());
  });
 });

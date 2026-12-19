@@ -70,7 +70,7 @@ describe('MSW activity-discovery handlers', () => {
     expect(page1.payload.data.pagination).toEqual({ page: 1, limit: 5, hasMore: true });
 
     const page4 = await api.get<{ payload: { data: { items: unknown[]; pagination: { hasMore: boolean } } } }>(
-      '/activities?page=4&limit=5',
+      '/activities?page=50&limit=5',
     );
     expect(page4.payload.data.items).toHaveLength(0);
     expect(page4.payload.data.pagination.hasMore).toBe(false);

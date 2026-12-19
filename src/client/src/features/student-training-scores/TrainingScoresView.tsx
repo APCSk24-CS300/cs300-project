@@ -1,5 +1,6 @@
 "use client";
 
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { useId, useRef, useState } from "react";
 import { ChevronDownIcon } from "@/components/icons/NavIcons";
 import { Alert } from "@/components/ui/Alert";
@@ -56,15 +57,15 @@ function Contributions({ semesterId, category, locale }: { semesterId:string;cat
   return <div className="space-y-4">
     {category.sections.length>0 && <div className="grid gap-3 sm:grid-cols-2">
       <label className="space-y-1 text-sm">{copy.section}<Select value={section} options={[
-        { value:"",label:copy.allSections },...category.sections.map(item=>({value:item.sectionKey,label:item.sectionKey})),
+        { value:"",label:copy.allSections },...category.sections.map(item=>({value:item.sectionKey,label:policyDisplay(locale,item.display,"label",item.sectionKey)})),
       ]} onChange={event=>{ setSection(event.target.value);setRule("");setPage(1); }}/></label>
       <label className="space-y-1 text-sm">{copy.rule}<Select value={rule} disabled={!rules.length} options={[
-        { value:"",label:copy.allRules },...rules.map(item=>({value:item.ruleKey,label:item.ruleKey})),
+        { value:"",label:copy.allRules },...rules.map(item=>({value:item.ruleKey,label:policyDisplay(locale,item.display,"label",item.ruleKey)})),
       ]} onChange={event=>{ setRule(event.target.value);setPage(1); }}/></label>
     </div>}
     {rules.length>0 && <DataTable caption={copy.rules} density="compact" rows={rules.filter(item=>!rule||item.ruleKey===rule)}
       rowKey={item=>item.ruleKey} columns={[
-        { key:"rule",header:copy.rule,cell:item=>item.ruleKey },
+        { key:"rule",header:copy.rule,cell:item=>policyDisplay(locale,item.display,"label",item.ruleKey) },
         { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
         { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
         { key:"reason",header:copy.explanation,cell:item=><Reasons codes={item.reasonCodes} locale={locale}/> },
@@ -75,7 +76,7 @@ function Contributions({ semesterId, category, locale }: { semesterId:string;cat
         <Alert variant="warning">{copy.states[detail.data.status]}</Alert>}
       <DataTable caption={copy.contributions} density="compact" rows={detail.data.items} rowKey={item=>item.contributionId}
         empty={<EmptyState title={copy.noContributions} className="!min-h-0"/>} columns={[
-          { key:"source",header:copy.source,cell:item=><div>{copy.sources[item.source]}<p className="break-all text-sm text-text-muted">{item.sourceLabel}</p></div> },
+          { key:"source",header:copy.source,cell:item=><div>{copy.sources[item.source]}<p className="break-all text-sm text-text-muted">{item.sourceLabel}</p>{item.display && <p className="text-sm">{policyDisplay(locale,item.display,"label",item.ruleKey ?? item.sectionKey)}</p>}</div> },
           { key:"state",header:copy.assessment,cell:item=>copy.effects[item.state] },
           { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
           { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
@@ -141,14 +142,14 @@ export function TrainingScoresView({ language }: { language?: string }) {
               aria-controls={expanded===item.category?detailId:undefined}
               onClick={event=>{trigger.current=event.currentTarget;setExpanded(expanded===item.category?null:item.category);}}>
               <ChevronDownIcon aria-hidden="true" className={expanded===item.category?"size-4 rotate-180":"size-4"}/>
-              {copy.categoryNames[item.category-1]}
+              {policyDisplay(locale,item.display,"label",item.label??copy.categoryNames[item.category-1])}
             </Button> },
             { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
             { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
-            { key:"maximum",header:m.cap,cell:item=>item.maximum },
+            { key:"maximum",header:m.cap,cell:item=>points(item.maximum,locale) },
             { key:"reasons",header:copy.explanation,cell:item=><Reasons codes={item.reasonCodes} locale={locale}/> },
           ]}
-          expandedContent={category=>expanded===category.category?<section id={detailId} aria-label={copy.categoryNames[category.category-1]}>
+          expandedContent={category=>expanded===category.category?<section id={detailId} aria-label={policyDisplay(locale,category.display,"label",category.label??copy.categoryNames[category.category-1])}>
             <Contributions key={semesterId+":"+category.category} semesterId={semesterId} category={category} locale={locale}/>
           </section>:null}/>}
       </div>

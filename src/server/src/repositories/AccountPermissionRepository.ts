@@ -165,6 +165,22 @@ export class AccountPermissionRepository implements AccountPermissionStore {
 				const chosen = await chooseSet(client, target.role, permissionIds, true);
 				if (chosen.kind !== 'ok') return chosen;
 
+				if (target.role === 'manager' && (await client.query<{ restricted: boolean }>(
+					"SELECT current_user = 'app_runtime' AS restricted"
+				)).rows[0].restricted) {
+					await client.query('SELECT public.phase_c_replace_manager_permissions($1,$2,$3,$4,$5)',
+						[ctx.actorUserId, userId, permissionIds, target.version, ctx.reason]);
+					return { kind: 'ok', value: (await this.view(client, userId, ctx.actorUserId))! };
+				}
+
+				if (target.role === 'manager' && (await client.query<{ restricted: boolean }>(
+					"SELECT current_user = 'app_runtime' AS restricted"
+				)).rows[0].restricted) {
+					await client.query('SELECT public.phase_c_replace_manager_permissions($1,$2,$3,$4,$5)',
+						[ctx.actorUserId, userId, permissionIds, target.version, ctx.reason]);
+					return { kind: 'ok', value: (await this.view(client, userId, ctx.actorUserId))! };
+				}
+
 				const before = (await accountSet(client, userId)).map(p => p.code);
 				await writeAccountSet(client, userId, permissionIds, ctx.actorUserId);
 				await client.query(`UPDATE "User" SET version = version + 1 WHERE user_id = $1`, [userId]);

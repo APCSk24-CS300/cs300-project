@@ -1,4 +1,4 @@
--- Run after schema.sql in a disposable myHCMUS database with ON_ERROR_STOP=1.
+-- Run after schema.sql and numbered 001, 019 and 033 in a disposable database with ON_ERROR_STOP=1.
 -- The transaction leaves no test fixtures behind.
 BEGIN;
 
@@ -103,9 +103,10 @@ BEGIN
             (SELECT count(*) FROM "AppealStatus");
     END IF;
     IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '001_schema_migrations')
-       OR NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '009_training_policy_runtime_role')
-       OR NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '010_training_policy_sections') THEN
-        RAISE EXCEPTION 'Expected bootstrap schema_migrations rows for 001, 009, and 010';
+       OR NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '019_function7_training_policy')
+       OR NOT EXISTS (SELECT 1 FROM schema_migrations WHERE name = '033_activity_policy_sections_reconciliation')
+       OR EXISTS (SELECT 1 FROM schema_migrations WHERE name = '010_training_policy_sections') THEN
+        RAISE EXCEPTION 'Expected only genuine catalogue and Activity schema migrations';
     END IF;
     IF (SELECT count(*) FROM "TrainingPolicy" WHERE policy_key = 'hcmus-1028-2020-v1') <> 1 THEN
         RAISE EXCEPTION 'Expected seeded TrainingPolicy hcmus-1028-2020-v1';

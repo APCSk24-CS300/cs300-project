@@ -388,6 +388,26 @@ const TOOLS: ToolDef[] = [
 	},
 	{
 		declaration: {
+			name: 'get_my_training_score',
+			description: "Read the signed-in student's verified training score and evidence status. Omit semester_id for the current semester.",
+			parameters: { type: 'OBJECT', properties: {
+				semester_id: { type: 'STRING', description: 'Numeric semester ID, when explicitly known' }
+			} }
+		},
+		roles: ['student'],
+		keys: ['semester_id'],
+		async run(identity,args,data) {
+			const semesterId = args.semester_id;
+			if (semesterId !== undefined &&
+				(typeof semesterId !== 'string' || !/^[1-9]\d{0,9}$/.test(semesterId) || Number(semesterId) > 2147483647)) {
+				throw new ArgumentError('semester_id must be a numeric semester ID');
+			}
+			return data.myTrainingScore ? [await data.myTrainingScore(identity.userId,semesterId)] : [];
+		},
+		forModel: row => row
+	},
+	{
+		declaration: {
 			name: 'search_policy',
 			description: 'Search the official HCMUS training score policy (Điểm rèn luyện, Decision 1028/QĐ-KHTN) for the sections that '
 				+ 'answer a question, e.g. how many points blood donation or a seminar gives, or which section an activity type counts under. '
@@ -446,7 +466,8 @@ export class ToolRegistry {
 	}
 
 	private available(t: AnyTool): boolean {
-		return !(t as ToolDef).needsPolicy || this.policy !== undefined;
+		return (!(t as ToolDef).needsPolicy || this.policy !== undefined) &&
+			(t.declaration.name !== 'get_my_training_score' || !!this.data.myTrainingScore);
 	}
 
 	/** Declarations offered to the model for this user. Administrators and unknown roles get none. */

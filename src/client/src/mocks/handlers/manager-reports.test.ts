@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { ensureManager } from "@/mocks/db/manager-activities";
-import { readDb } from "@/mocks/db/store";
+import { readDb, updateDb } from "@/mocks/db/store";
 import { toCsv } from "@/mocks/utils/csv-write";
 import { issueToken } from "@/mocks/utils/token";
 import { assertMatchesContract } from "../../../tests/contract";
@@ -22,6 +22,13 @@ async function file(path: string, email = M1) {
 }
 
 describe("manager reports mock (UC-20), same definitions as the server", () => {
+  beforeEach(() => updateDb(db => {
+    // The demo anchors Activities to today's date. Use the fixed report fixtures.
+    const manager = ensureManager(db);
+    const demos = new Set(Object.keys(manager.verificationDemo ?? {}));
+    manager.activities = manager.activities.filter(activity => !demos.has(activity.activityId));
+    manager.registrations = manager.registrations.filter(registration => !demos.has(registration.activityId));
+  }));
   it("access: 401, students and administrators are refused, never cached", async () => {
     for (const a of ["activities", "registrations", "training-scores"]) {
       expect((await json(`/manager/reports/${a}?${DEPT}`, null)).status).toBe(401);
@@ -40,7 +47,8 @@ describe("manager reports mock (UC-20), same definitions as the server", () => {
     expect(regs.attendance).toEqual({ attended: 2, absent: 1 });
     expect(regs.participation).toEqual({ verified: 1 });
     const scores = (await json(`/manager/reports/training-scores?${DEPT}`, M1)).body.data;
-    expect(scores.distribution.map((d: { band: string; students: number }) => [d.band, d.students])).toEqual([["0-49", 2], ["50-64", 0], ["65-79", 0], ["80-89", 1], ["90-100", 0]]);
+    expect(scores.distribution.map((d: { band: string; students: number }) => [d.band, d.students])).toEqual([["0-49", 0], ["50-64", 0], ["65-79", 0], ["80-89", 1], ["90-100", 0]]);
+    expect(scores.coverage.noRecords).toBe(2);
     expect(scores.verifiedAwards).toBe(1);
   });
 

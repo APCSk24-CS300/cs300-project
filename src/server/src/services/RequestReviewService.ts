@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import { readRequestActor, requestNotFound, requireRequestActor, requireScopedGrant, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { readRequestActor, requestNotFound, requireRequestActor, requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
+import { withFacultyReviewSnapshot } from '../repositories/FacultyAuthorityRepository.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
 import { currentRequestAssignment, parseRequestId, readManagedRequest, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { managedRequestColumns, requestCard, StudentRequestReadService } from './StudentRequestReadService.ts';
@@ -9,18 +10,23 @@ import type { RequestAction, RequestWorkflowService } from './RequestWorkflowSer
 import type { ActivityAppealApproval } from './ActivityAppealApproval.ts';
 import type { NonActivityAppealApproval } from './NonActivityAppealApproval.ts';
 import type { RecognitionApproval, RecognitionCommand } from './RecognitionApproval.ts';
+import type { bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
 
 type OpenSnapshot = RequestSchemas['OpenSnapshot'];
 
 function readRecordChange(payload: unknown): RequestSchemas['UC22RecordChange'] {
-	const body = requestBody(payload,['operation','value','occurrenceBasis']);
+	const body = requestBody(payload,['operation','value','occurrenceBasis','occurrenceReference','requiredSessionsMet','firstRoundCompleted']);
 	if (body.operation === 'revoke') {
 		requestBody(payload,['operation']);
 		return { operation:'revoke' };
 	}
 	if (body.operation !== 'record_missing' && body.operation !== 'correct') return invalidRequest('Choose a record change');
+	if (body.requiredSessionsMet !== undefined && typeof body.requiredSessionsMet !== 'boolean') return invalidRequest();
+	if (body.firstRoundCompleted !== undefined && typeof body.firstRoundCompleted !== 'boolean') return invalidRequest();
 	const value = requestBody(body.value,['kind','rule','requestedPoints','statusValueRef']);
-	const result = { operation:body.operation,occurrenceBasis:optionalRequestText(body.occurrenceBasis,16_000) } as const;
+	const result = { operation:body.operation,occurrenceBasis:optionalRequestText(body.occurrenceBasis,16_000),
+		occurrenceReference:optionalRequestText(body.occurrenceReference,200),requiredSessionsMet:body.requiredSessionsMet,
+		firstRoundCompleted:body.firstRoundCompleted } as const;
 	if (value.kind === 'status') {
 		requestBody(body.value,['kind','statusValueRef']);
 		return { ...result,value:{ kind:'status',statusValueRef:requestText(value.statusValueRef,256) } };
@@ -40,7 +46,9 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 	const body = requestBody(payload,['action','type','decisionToken','verificationBasis','evidenceIds','rule','ruleSelectionBasis',
 		'occurrenceVerification','entitlementBasis','requestedPoints','note']);
 	const rule = requestBody(body.rule,['policyKey','ruleKey']);
-	const occurrence = requestBody(body.occurrenceVerification,['occurredAt','verificationBasis','sourceReference']);
+	const occurrence = requestBody(body.occurrenceVerification,['occurredAt','verificationBasis','sourceReference','requiredSessionsMet','firstRoundCompleted']);
+	if (occurrence.requiredSessionsMet !== undefined && typeof occurrence.requiredSessionsMet !== 'boolean') return invalidRequest();
+	if (occurrence.firstRoundCompleted !== undefined && typeof occurrence.firstRoundCompleted !== 'boolean') return invalidRequest();
 	const evidenceIds = requestIdList(body.evidenceIds,'numeric');
 	if (!evidenceIds.length) return invalidRequest('Select evidence from the reviewed revision');
 	const points = body.requestedPoints;
@@ -51,20 +59,22 @@ function readRecognitionCommand(payload: unknown): RecognitionCommand {
 		entitlementBasis:requestText(body.entitlementBasis),note:optionalRequestText(body.note,16_000),requestedPoints:points,
 		rule:{ policyKey:requestText(rule.policyKey,256),ruleKey:requestText(rule.ruleKey,256) },
 		occurrenceVerification:{ occurredAt:optionalRequestText(occurrence.occurredAt),
-			verificationBasis:requestText(occurrence.verificationBasis),sourceReference:optionalRequestText(occurrence.sourceReference) },
+			verificationBasis:requestText(occurrence.verificationBasis),sourceReference:optionalRequestText(occurrence.sourceReference),
+			requiredSessionsMet:occurrence.requiredSessionsMet,firstRoundCompleted:occurrence.firstRoundCompleted },
 	};
 }
 
 export class RequestReviewService {
-	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly scope: RequestScopeProvider,
+	constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly scope: RequestReviewScopeProvider,
 		private readonly reads: StudentRequestReadService, private readonly activityApproval?: ActivityAppealApproval,
-		private readonly nonActivityApproval?: NonActivityAppealApproval, private readonly recognition?: RecognitionApproval) {}
+		private readonly nonActivityApproval?: NonActivityAppealApproval, private readonly recognition?: RecognitionApproval,
+		private readonly bindScoringScope?: typeof bindRequestScoringScope) {}
 
 	private async assigned(db: PoolClient, actor: string, id: string) {
 		const head = await readManagedRequest(db,id,true) ?? requestNotFound();
 		const assignment = await currentRequestAssignment(db,head.id) ?? requestNotFound();
 		if (assignment.managerId !== actor) return requestNotFound();
-		requireScopedGrant(await this.scope(db,actor,assignment.scope));
+		requireScopedGrant(await this.scope(db,actor,assignment.scope,head));
 		return { head,assignment };
 	}
 
@@ -101,10 +111,9 @@ export class RequestReviewService {
 
 	async context(actor: string, id: string, view: unknown) {
 		if (view !== undefined && view !== 'open' && view !== 'review') return invalidRequest('Invalid review view');
-		return withTransaction(this.pool, async db => {
-			if ((this.activityApproval || this.nonActivityApproval || this.recognition) && view !== 'open') {
-				await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-			}
+		const transaction = (this.activityApproval || this.nonActivityApproval || this.recognition) && view !== 'open'
+			? withFacultyReviewSnapshot : withTransaction;
+		return transaction(this.pool, async db => {
 			requireRequestActor(await readRequestActor(db,actor),'manager','appeal.review');
 			const { head,assignment } = await this.assigned(db,actor,id);
 			const opening: RequestSchemas['OpenContext'] = { view:'open',requestVersion:head.version };
@@ -128,6 +137,7 @@ export class RequestReviewService {
 						head.kind === 'activity_score_appeal' ? 'activity_base_award_semester' : 'policy_subject_semester' })),
 				relatedSourceState:'unavailable',nextCursor:null,
 				duplicateReview:{ priorResults:[],comparators:'essential_unavailable' } };
+			if (this.bindScoringScope && !await this.bindScoringScope(db,head,assignment)) return data;
 			if (head.kind === 'activity_score_appeal' && this.activityApproval) {
 				Object.assign(data,await this.activityApproval.review(db,head,assignment));
 			}
@@ -142,19 +152,20 @@ export class RequestReviewService {
 	}
 
 	async detail(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<RequestSchemas['ManagerDetail']> {
+		const scoped = !this.bindScoringScope || await this.bindScoringScope(db,head,assignment);
 		const base = await this.reads.managedDetail(db,head);
 		const { rows } = await db.query<{ manager:string; label:string; start:Date; end:Date|null;
-			activity:string|null; faculty:string|null; origin:string; actor:string|null; actorLabel:string|null; reason:string|null }>(
+			activity:string|null; faculty:string|null; semesterFaculty:boolean|null; origin:string; actor:string|null; actorLabel:string|null; reason:string|null }>(
 			`SELECT a.manager_id AS manager,u.full_name AS label,a.started_at AS start,a.ended_at AS end,
-			 a.activity_id AS activity,a.faculty_id AS faculty,a.origin,a.actor_id AS actor,b.full_name AS "actorLabel",a.end_reason AS reason
+			 a.activity_id AS activity,a.faculty_id AS faculty,a.system_cause LIKE 'semester_faculty:%' AS "semesterFaculty",a.origin,a.actor_id AS actor,b.full_name AS "actorLabel",a.end_reason AS reason
 			 FROM "ManagedRequestAssignment" a JOIN "User" u ON u.user_id=a.manager_id
 			 LEFT JOIN "User" b ON b.user_id=a.actor_id WHERE a.request_id=$1 ORDER BY a.assignment_id`,[head.id]);
-		const scoring = head.kind === 'activity_score_appeal' && this.activityApproval
+		const scoring = scoped && head.kind === 'activity_score_appeal' && this.activityApproval
 			? await this.activityApproval.review(db,head,assignment) : undefined;
-		const nonActivity = head.kind === 'non_activity_score_appeal' && this.nonActivityApproval
-			? await this.nonActivityApproval.review(db,head,assignment) : undefined;
-		const recognition = head.kind === 'external_recognition' && this.recognition
-			? await this.recognition.review(db,head,assignment) : undefined;
+		const nonActivity = scoped && head.kind === 'non_activity_score_appeal' && this.nonActivityApproval
+			? await this.nonActivityApproval.review(db,head,assignment,false) : undefined;
+		const recognition = scoped && head.kind === 'external_recognition' && this.recognition
+			? await this.recognition.review(db,head,assignment,false) : undefined;
 		const actions: RequestSchemas['ManagerDetail']['actions'] = head.status === 'under_review' ? ['ask','reject']
 			: head.status === 'additional_information_required' ? ['reject'] : [];
 		if (scoring?.decisionToken && scoring.relatedSourceState === 'missing' || nonActivity?.canApprove || recognition?.decisionToken) actions.push('approve');
@@ -165,7 +176,7 @@ export class RequestReviewService {
 			actions,
 			assignmentHistory:rows.map(row => ({
 				manager:{id:row.manager,label:row.label},assignedAt:row.start.toISOString(),endedAt:row.end?.toISOString() ?? null,
-				basis:row.activity ? 'activity' : 'current_faculty',scope:{id:row.activity ?? row.faculty!,label:row.activity ?? row.faculty!},
+				basis:row.activity ? 'activity' : row.semesterFaculty ? 'semester_faculty' : 'current_faculty',scope:{id:row.activity ?? row.faculty!,label:row.activity ?? row.faculty!},
 				origin:row.origin === 'manual' ? 'administrator' : 'system',
 				...(row.actor && row.actorLabel ? { assignedBy:{id:row.actor,label:row.actorLabel} } : {}),
 				...(row.reason ? { endedReason:row.reason } : {}),

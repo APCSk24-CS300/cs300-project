@@ -1,5 +1,6 @@
 "use client";
 
+import { policyDisplay } from "@/features/participation-shared/policy-display";
 import { useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -21,11 +22,11 @@ import { nonActivityScoreApi as api, type EvidenceGroup, type EvidenceInput, typ
 type Copy = (typeof evidenceMessages)[keyof typeof evidenceMessages];
 type Row = EvidenceReview["data"]["items"][number];
 type Entry = {
-  studentNumber: string; groupKey: string; occurrenceRef: string; choice: string; points: string;
+  studentNumber: string; groupKey: string; occurrenceRef?: string; sourceReference: string; occurrenceCode?: string; choice: string; points: string;
   status: "" | Extract<EvidenceValue,{ kind:"status" }>["status"];
   action: EvidenceInput["action"]; recordId?: string; expectedRevision?: number; reason: string;
 };
-const emptyEntry: Entry = { studentNumber:"",groupKey:"",occurrenceRef:"",choice:"",points:"",status:"",action:"record",reason:"" };
+const emptyEntry: Entry = { studentNumber:"",groupKey:"",sourceReference:"",choice:"",points:"",status:"",action:"record",reason:"" };
 const selectable = (row: Row) => row.disposition === "ready" || row.disposition === "unchanged";
 
 function message(code: string, m: Copy) {
@@ -36,25 +37,28 @@ function message(code: string, m: Copy) {
     EXISTING_EVIDENCE:m.conflict, STALE_EVIDENCE:m.stale, INVALID_INPUT:m.validation, INVALID_POLICY_VALUE:m.validation,
     VALIDATION_FAILED:m.validation, INVALID_EVIDENCE_REVIEW:m.validation, UNSUPPORTED_FILE:m.unsupported,
     POLICY_REVIEW:m.prerequisite,DUPLICATE_EVIDENCE:m.duplicateIssue,
+    VERIFIED_SOURCE_REQUIRED:m.sourceRequired,
   };
   return messages[code] ?? m.error;
 }
 const errorMessage = (error: unknown, m: Copy) => isApiError(error)
   ? message(typeof error.body.code === "string" ? error.body.code : error.code,m) : m.error;
-const fromInput = (input?: EvidenceInput): Entry => {
+const fromInput = (input?: EvidenceInput, occurrenceCode?: string): Entry => {
   const value=input?.value;
-  return input ? { ...emptyEntry,...input,occurrenceRef:input.occurrenceRef ?? "",reason:input.reason ?? "",
+  return input ? { ...emptyEntry,...input,groupKey:input.groupKey ?? "",occurrenceCode,reason:input.reason ?? "",
     choice:value?.kind === "rule" ? "rule:"+value.ruleKey : value?.kind ?? "",
-    points:value && "points" in value && value.points !== undefined ? String(value.points) : "",
+    points:value?.kind === "measurement" ? String(value.measurement)
+      : value && "points" in value && value.points !== undefined ? String(value.points) : "",
     status:value?.kind === "status" ? value.status : "",
   } : { ...emptyEntry };
 };
 
 function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined {
-  const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,choice,points,status }=entry;
-  if (!studentNumber.trim() || !group || (group.requiresOccurrenceRef && !occurrenceRef.trim()) ||
-    (action !== "record" && (!recordId || !expectedRevision || !reason.trim())) ||
-    (group.identity === "activity_group" && !reason.trim())) return;
+  const { studentNumber,groupKey,action,recordId,expectedRevision,reason,occurrenceRef,sourceReference,choice,points,status }=entry;
+  const needsSource=group?.identity==="occurrence" && action==="record" && !occurrenceRef;
+  const needsReason=action!=="record" || needsSource || group?.identity==="activity_group" || group?.requiresVerificationBasis;
+  if (!studentNumber.trim() || !group || needsSource && !sourceReference.trim() || needsReason && !reason.trim() ||
+    action!=="record" && (!recordId || !expectedRevision)) return;
   let value: EvidenceValue | undefined;
   const whole = /^-?\d+$/.test(points.trim()) && Number.isSafeInteger(Number(points));
   if (choice.startsWith("rule:")) {
@@ -62,12 +66,19 @@ function toInput(entry: Entry, group?: EvidenceGroup): EvidenceInput | undefined
     if (!rule || rule.fixedPoints === null && !whole) return;
     value={ kind:"rule",ruleKey:rule.ruleKey,...(rule.fixedPoints === null && { points:Number(points) }) };
   } else if (choice === "points" && whole) value={ kind:"points",points:Number(points) };
+  else if (choice === "measurement" && group.measurement && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(points.trim())) {
+    const measurement=Number(points);
+    if (measurement<group.measurement.minimum || measurement>group.measurement.maximum) return;
+    value={ kind:"measurement",measurement };
+  }
   else if (choice === "unknown") value={ kind:"unknown" };
   else if (choice === "status" && status) value={ kind:"status",status };
   if (action !== "revoke" && !value) return;
-  return { studentNumber:studentNumber.trim(),groupKey,action,...(group.requiresOccurrenceRef && { occurrenceRef:occurrenceRef.trim() }),
+  return { studentNumber:studentNumber.trim(),groupKey,action,
+    ...(needsSource && { sourceReference:sourceReference.trim() }),
+    ...(action==="record" && group.identity==="occurrence" && occurrenceRef && { occurrenceRef }),
     ...(action !== "record" && { recordId,expectedRevision }),
-    ...((action !== "record" || group.identity === "activity_group") && { reason:reason.trim() }),
+    ...(needsReason && { reason:reason.trim() }),
     ...(action !== "revoke" && { value }) };
 }
 
@@ -86,16 +97,17 @@ function Picker({ label,value,options,onChange,placeholder,disabled }: {
     disabled={disabled} onChange={event=>onChange(event.target.value)}/></FormField>;
 }
 
-function EntryFields({ entry, groups, m, set, disabled }: {
-  entry:Entry;groups:EvidenceGroup[];m:Copy;set:(entry:Entry)=>void;disabled:boolean;
+function EntryFields({ entry, groups, m, locale, set, disabled }: {
+  entry:Entry;groups:EvidenceGroup[];m:Copy;locale:string;set:(entry:Entry)=>void;disabled:boolean;
 }) {
   const group=groups.find(item=>item.groupKey===entry.groupKey);
   const rule=group?.rules.find(item=>"rule:"+item.ruleKey===entry.choice);
   const change=(patch:Partial<Entry>)=>set({ ...entry,...patch });
   const existing=entry.action!=="record";
   const choices=group ? [
-    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:item.label+" ("+item.ruleKey+")" })),
+    ...group.rules.map(item=>({ value:"rule:"+item.ruleKey,label:policyDisplay(locale,item.display,"label",item.label)+" ("+item.ruleKey+")" })),
     ...(group.allowedPoints.length ? [{ value:"points",label:m.points }] : []),
+    ...(group.measurement ? [{ value:"measurement",label:m.measurement }] : []),
     ...(group.allowedStatuses.length ? [{ value:"status",label:m.status }] : []),
     ...(group.identity==="semester_assessment" && !group.allowedStatuses.length ? [{ value:"unknown",label:m.unknown }] : []),
   ] : [];
@@ -103,20 +115,30 @@ function EntryFields({ entry, groups, m, set, disabled }: {
     <FormField label={m.student} hideRequirementBadge><TextInput value={entry.studentNumber} disabled={disabled||existing}
       onChange={event=>change({ studentNumber:event.target.value })}/></FormField>
     <Picker label={m.group} value={entry.groupKey} placeholder={m.choose} disabled={disabled||existing}
-      options={groups.map(item=>({ value:item.groupKey,label:item.groupKey==="orientation"?m.status:item.groupKey }))}
-      onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:"" })}/>
-    {group?.requiresOccurrenceRef && <FormField label={m.occurrence} hideRequirementBadge><TextInput value={entry.occurrenceRef}
-      disabled={disabled||existing} onChange={event=>change({ occurrenceRef:event.target.value })}/></FormField>}
+      options={groups.map(item=>({ value:item.groupKey,label:policyDisplay(locale,item.display,"label",item.awardEffect==="context"?m.status:item.groupKey) }))}
+      onChange={groupKey=>change({ groupKey,choice:"",points:"",status:"",occurrenceRef:undefined,occurrenceCode:undefined,sourceReference:"" })}/>
+    {group?.identity==="occurrence" && !existing && !entry.occurrenceRef && <FormField label={m.sourceReference} hint={m.sourceHint} hideRequirementBadge>
+      <TextInput value={entry.sourceReference} maxLength={200} disabled={disabled}
+        onChange={event=>change({ sourceReference:event.target.value,occurrenceCode:undefined })}/></FormField>}
+    {(entry.occurrenceCode || entry.occurrenceRef) && <FormField label={m.occurrence} hideRequirementBadge>
+      <TextInput value={entry.occurrenceCode ?? entry.occurrenceRef} readOnly/></FormField>}
     {group && entry.action!=="revoke" && <Picker label={m.choice} value={entry.choice} placeholder={m.choose} disabled={disabled}
       options={choices} onChange={choice=>change({ choice,points:"",status:"" })}/>}
     {entry.action!=="revoke" && (entry.choice==="points" || rule?.fixedPoints===null) &&
       <FormField label={m.points} hint={entry.choice==="points" ? group?.allowedPoints.join(", ") : rule?.minimumPoints+"–"+rule?.maximumPoints}
         hideRequirementBadge><TextInput value={entry.points} inputMode="numeric" disabled={disabled}
           onChange={event=>change({ points:event.target.value })}/></FormField>}
+    {entry.action!=="revoke" && entry.choice==="measurement" && group?.measurement &&
+      <FormField label={m.measurement} hint={group.measurement.minimum+"–"+group.measurement.maximum} hideRequirementBadge>
+        <TextInput value={entry.points} inputMode="decimal" disabled={disabled} onChange={event=>change({ points:event.target.value })}/>
+      </FormField>}
     {entry.action!=="revoke" && entry.choice==="status" && <Picker label={m.status} value={entry.status} placeholder={m.choose}
       disabled={disabled} options={(group?.allowedStatuses ?? []).map(status=>({ value:status,label:m[status] }))}
       onChange={status=>change({ status:status as Entry["status"] })}/>}
-    {(existing || group?.identity === "activity_group") && <FormField label={group?.identity === "activity_group" && !existing ? m.attestation : m.reason} hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
+    {(existing || group?.identity === "activity_group" || group?.requiresVerificationBasis ||
+      group?.identity === "occurrence" && !entry.occurrenceRef) &&
+      <FormField label={existing ? m.reason : group?.identity === "occurrence" ? m.sourceVerification : m.attestation}
+        hideRequirementBadge><TextInput value={entry.reason} disabled={disabled}
       onChange={event=>change({ reason:event.target.value })}/></FormField>}
   </div>;
 }
@@ -139,6 +161,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   const records=useAsyncResource(()=>api.records(scope,page),[activityId,facultyId,semesterId,page],scoped&&options.status==="success");
   const groups=options.data?.groups ?? [];
   const current=toInput(entry,groups.find(group=>group.groupKey===entry.groupKey));
+  const groupLabel=(key: string) => policyDisplay(locale,groups.find(group=>group.groupKey===key)?.display,"label",key);
   const open=preview?.data.status==="open";
   const selectedRows=preview?.data.items.filter(row=>selected.includes(row.rowId)) ?? [];
   const needsAck=selectedRows.some(row=>row.input?.action!=="record");
@@ -159,7 +182,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
   };
   const editRecord=(record:EvidenceRecord,action:"correct"|"revoke")=>{
     setEditor({ entry:fromInput({ action,studentNumber:record.studentNumber,groupKey:record.groupKey,
-      occurrenceRef:record.occurrenceRef ?? undefined,recordId:record.recordId,expectedRevision:record.revision,value:record.value }) });
+      recordId:record.recordId,expectedRevision:record.revision,value:record.value },record.occurrenceCode ?? record.occurrenceRef ?? undefined) });
   };
   const saveEdit=()=>{
     if (!editor) return;
@@ -196,7 +219,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
       <Alert variant="success">{m.receipt}</Alert>
       <DataTable caption={m.receipt} rows={receipt.items} rowKey={item=>item.rowId} columns={[
         { key:"student",header:m.student,cell:item=>item.record.studentNumber },
-        { key:"group",header:m.group,cell:item=>item.record.groupKey },
+        { key:"group",header:m.group,cell:item=>groupLabel(item.record.groupKey) },
         { key:"points",header:m.points,cell:item=>fmt(item.record.rawPoints) },
         { key:"result",header:m.status,cell:item=>m[item.disposition] },
       ]}/>
@@ -205,9 +228,9 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
       {!preview && <div className="grid items-start gap-4 lg:grid-cols-2">
         <section aria-label={m.manual} className="space-y-3 rounded-xl border border-divider bg-surface p-4">
           <h2 className="text-lg font-semibold">{m.manual}</h2>
-          <EntryFields entry={entry} groups={groups} m={m} set={setEntry} disabled={pending}/>
+          <EntryFields entry={entry} groups={groups} m={m} locale={locale} set={setEntry} disabled={pending}/>
           {batch.length>0 && <ul className="space-y-1">{batch.map((item,index)=><li key={index} className="flex items-center justify-between gap-2">
-            <span>{item.studentNumber} · {item.groupKey}</span>
+            <span>{item.studentNumber} · {item.groupKey ? groupLabel(item.groupKey) : "—"}</span>
             <Button variant="secondary" disabled={pending} onClick={()=>setBatch(rows=>rows.filter((_,i)=>i!==index))}>{m.remove}</Button>
           </li>)}</ul>}
           <div className="flex flex-wrap gap-2">
@@ -221,6 +244,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
           <h2 className="text-lg font-semibold">{m.importFile}</h2>
           <div className="flex gap-4 text-sm underline"><a href="/templates/training-evidence.csv" download>{m.csv}</a>
             <a href="/templates/training-evidence.xlsx" download>{m.xlsx}</a></div>
+          {!activityId && <p className="text-sm">{m.importOccurrences}</p>}
           <FormField label={m.file} hideRequirementBadge><TextInput type="file" accept=".csv,.xlsx" disabled={pending}
             onChange={event=>setFile(event.target.files?.[0])}/></FormField>
           <Button disabled={pending||!file} onClick={()=>{
@@ -240,14 +264,15 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
             onChange={event=>setSelected(ids=>event.target.checked?[...ids,row.rowId]:ids.filter(id=>id!==row.rowId))}/> },
           { key:"row",header:m.row,cell:row=>row.inputRows.join(", ") },
           { key:"student",header:m.student,cell:row=>row.input?.studentNumber ?? "—" },
-          { key:"group",header:m.group,cell:row=>row.input?.groupKey ?? "—" },
+          { key:"group",header:m.group,cell:row=>row.input?.groupKey ? groupLabel(row.input.groupKey) : "—" },
+          ...(!activityId ? [{ key:"occurrence",header:m.occurrence,cell:(row:Row)=>row.occurrenceCode ?? row.input?.occurrenceRef ?? "—" }] : []),
           { key:"before",header:m.before,cell:row=>fmt(row.before?.rawPoints) },
           { key:"proposed",header:m.proposed,cell:row=>row.proposedValue?.kind==="status" ? m[row.proposedValue.status]
             : row.proposedValue?.kind==="unknown"?m.unknown:fmt(row.proposedPoints) },
           { key:"delta",header:m.delta,cell:row=>fmt(row.deltaPoints) },
           { key:"state",header:m.status,cell:row=><>{m[row.disposition]}{row.issues.map(problem=><p key={problem.code}>{message(problem.code,m)}</p>)}</> },
           { key:"actions",header:m.repair,cell:row=><div className="flex gap-2">
-            <Button variant="secondary" disabled={pending||!open} onClick={()=>setEditor({ rowId:row.rowId,entry:fromInput(row.input) })}>{m.repair}</Button>
+            <Button variant="secondary" disabled={pending||!open} onClick={()=>setEditor({ rowId:row.rowId,entry:fromInput(row.input,row.occurrenceCode) })}>{m.repair}</Button>
             <Button variant="secondary" disabled={pending||!open||row.disposition==="excluded"} onClick={()=>void run(async()=>{
               accept(await api.repair(preview.data.previewId,preview.etag,{ excludedRowIds:[row.rowId] }));
             })}>{m.exclude}</Button>
@@ -266,8 +291,8 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
         <ResourceView resource={records} m={m}>{data=><>
           <DataTable caption={m.records} rows={data.items} rowKey={item=>item.recordId} empty={<EmptyState title={m.empty}/>} columns={[
             { key:"student",header:m.student,cell:item=>item.studentNumber },
-            { key:"group",header:m.group,cell:item=>item.groupKey },
-            { key:"occurrence",header:m.occurrence,cell:item=>item.occurrenceRef??"—" },
+            { key:"group",header:m.group,cell:item=>groupLabel(item.groupKey) },
+            { key:"occurrence",header:m.occurrence,cell:item=>item.occurrenceCode ?? item.occurrenceRef ?? "—" },
             { key:"points",header:m.points,cell:item=>fmt(item.rawPoints) },
             { key:"state",header:m.status,cell:item=>m[item.state] },
             { key:"actions",header:m.correct,cell:item=><div className="flex gap-2">
@@ -286,7 +311,7 @@ export function NonActivityTrainingScoresView({ language, activityId }: { langua
     <Dialog open={!!editor} title={editor?.rowId?m.repair:editor?.entry.action==="revoke"?m.revoke:m.correct}
       onClose={()=>{ if (!pending) { setEditor(undefined);setError(null); } }}>
       {feedback}
-      {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} disabled={pending}
+      {editor && <div className="space-y-3"><EntryFields entry={editor.entry} groups={groups} m={m} locale={locale} disabled={pending}
         set={value=>setEditor({ ...editor,entry:value })}/>
         <Button disabled={pending} onClick={saveEdit}>{m.save}</Button></div>}
     </Dialog>

@@ -1,228 +1,460 @@
 "use client";
 
-import { msg } from "@/i18n/message";
-import { useMessages, useLocale } from "next-intl";
-import { useTranslations } from "next-intl";
-import { STATUS_LABEL as ACTIVITY_STATUS_LABEL } from "@/features/manager-activities/types/manager-activities";
-import { useMessage } from "@/i18n/useMessage";
-import { useState, type ReactNode } from "react";
-import { ForbiddenView } from "@/components/layout/ForbiddenView";
-import { PageHeader } from "@/components/layout/PageHeader";
+import Link from "next/link";
+import { useLocale, useMessages, useTranslations } from "next-intl";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeftIcon } from "@/components/icons/NavIcons";
+import { ForbiddenView } from "@/components/layout/ForbiddenView";
+import { ActionToast } from "@/components/ui/ActionToast";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { LoadingState } from "@/components/ui/LoadingState";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
-import { Tag } from "@/components/ui/Tag";
-import { RegisterPanel } from "@/features/registrations/components/RegisterPanel";
-import { RegistrationStateBadge } from "@/features/registrations/components/RegistrationBadges";
-import { STATUS_LABEL } from "@/features/registrations/config/content";
-import { useActivityDetail } from "@/features/registrations/hooks/useActivityDetail";
-import { formatDateTime, formatSpan } from "@/features/registrations/mappers/registration.format";
-import { registrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
-import type { ActivityRegistrationDetail, RegisterResult, RegistrationProblem } from "@/features/registrations/types/registration";
-import { useAuth } from "@/hooks/useAuth";
-import { getDashboardPath } from "@/libs/navigation";
-import { isApiError } from "@/libs/api-client";
+import { ActivityDetailSkeleton } from "@/components/ui/skeletons/PageSkeletons";
+import { BookmarkIcon, CalendarPlusIcon } from "@/features/activity-discovery/components/Icons";
+import { useDateParts } from "@/features/activity-discovery/components/parts";
+import { getRelativeTime } from "@/features/activity-discovery/lib/card-model";
 import { setActivityFollow } from "@/features/activity-discovery/service";
-import { RichTextView } from "@/components/ui/RichTextView";
-import { textToDoc } from "@/libs/rich-document";
-import { api } from "@/libs/api-client";
-import { formatQuarterName } from "@/libs/semester";
+import { ActivityAbout, CARD_HEADING, DetailCard } from "@/features/activities/components/detail/ActivityAbout";
+import { ActivityDetailHero, HeroPill } from "@/features/activities/components/detail/ActivityDetailHero";
+import { ExtraInfoAccordion } from "@/features/activities/components/detail/ExtraInfoAccordion";
+import { FactChip, FactLink, KeyFactsStrip, type FactCell } from "@/features/activities/components/detail/KeyFactsStrip";
+import { SECONDARY_ACTION } from "@/features/activities/components/detail/RegistrationCard";
+import { SessionList, type SessionRowView } from "@/features/activities/components/detail/SessionList";
+import { DetailStatusPill, MobileRegistrationBar, StudentRegistrationCard, useRelativeDay } from "@/features/registrations/components/detail/RegistrationControls";
+import { useActivityDetail } from "@/features/registrations/hooks/useActivityDetail";
+import { useRegisterAction } from "@/features/registrations/hooks/useRegisterAction";
+import { closingSoonDays, decideRegistration, deriveDetailStatus, mapsUrl, toActivityDetailModel, type ActivityDetailPageModel, type DetailSession } from "@/features/registrations/lib/activity-detail";
+import { downloadSessionIcs } from "@/features/registrations/lib/session-ics";
+import { durationMinutes, formatDateTime, formatDay, formatDayMonth, formatTime, formatYear } from "@/features/registrations/mappers/registration.format";
+import { registrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
+import { useAuth } from "@/hooks/useAuth";
+import type { Locale } from "@/i18n/config";
+import { useMessage } from "@/i18n/useMessage";
+import { api, isApiError } from "@/libs/api-client";
+import { cn } from "@/libs/cn";
+import { getDashboardPath } from "@/libs/navigation";
+import type { RoleCode } from "@/libs/roles";
 
+const STUDENT_BACK = "/student/activities";
+const MANAGER_BACK = "/manager/activities";
 
-const BACK = "/student/activities";
-const properCase=(value:string)=>value.toLocaleLowerCase().replace(/(^|\s)\p{L}/gu,letter=>letter.toLocaleUpperCase());
-
-function Facts({ activity }: { activity: ActivityRegistrationDetail }) {
-  const locale = useLocale();
-  const t = useTranslations("registrations.detail");
-  const facts: [string, string][] = [
-    [t("opens"), formatDateTime(activity.registrationOpensAt, locale)],
-    [t("cancelBefore"), formatDateTime(activity.cancellationDeadline, locale)],
-    [t("whoCanJoin"), activity.eligibleFaculties.length ? activity.eligibleFaculties.map((f) => f.name).join(", ") : t("allFaculties")],
-    [t("waitingList"), activity.waitlistEnabled ? activity.registrationState === "full" ? t("waitingAvailable") : t("waitingEnabled") : t("notAvailable")],
-  ];
-  if (activity.semesters?.length) facts.push([t("semesters"), activity.semesters.map(s=>formatQuarterName(s.name)).join(", ")]);
-  else if (activity.semester) facts.push([t("semester"), formatQuarterName(activity.semester.name)]);
-  if (activity.scoringSemester) facts.push([t("scoringSemester"), formatQuarterName(activity.scoringSemester.name)]);
-  if (activity.topic) facts.push([t("topic"), activity.topic]);
-  if (activity.eligibleEnrollmentYears) facts.push([t("years"), activity.eligibleEnrollmentYears.length ? activity.eligibleEnrollmentYears.join(", ") : t("allYears")]);
-  if (activity.score) facts.push([t("score"), `${activity.score.basePoints} · ${activity.score.criterion}`]);
-  if (activity.minAttendedSessions ?? activity.minSessionsRequired) facts.push([t("scoreCredit"), t("attendAtLeast", { count: String(activity.minAttendedSessions ?? activity.minSessionsRequired) })]);
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {facts.map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-divider bg-background px-4 py-3">
-          <dt className="text-xs font-semibold text-text-muted">{label}</dt>
-          <dd className="mt-1 text-sm font-semibold leading-relaxed text-heading">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+/** Where "back" goes when the route gives no target: each role keeps its own list. */
+function defaultBack(role: RoleCode | null | undefined): string {
+  if (role === "student") return STUDENT_BACK;
+  if (role === "manager") return MANAGER_BACK;
+  return role ? getDashboardPath(role) : "/";
 }
 
-/** UC-10 / UC-13 screen: the activity's details, sessions and the registration action. */
-export function ActivityRegistrationView({ activityId, service = registrationService, backHref, editHref, unavailableFallback = false }: { activityId: string; service?: RegistrationService; backHref?: string; editHref?: string; unavailableFallback?: boolean }) {
-  const locale = useLocale();
-  const tm = useMessage();
-  const t = useTranslations("registrations.detail");
-  const tAccess = useTranslations("registrations.accessMode");
+/** "14:00 – 16:00", or "14:00 – 16 Dec 10:00" when the span runs into another day. */
+function useSpan() {
+  const locale = useLocale() as Locale;
+  return (start: Date, end: Date) => {
+    const sameDay = formatDay(start, locale) === formatDay(end, locale);
+    return `${formatTime(start, locale)} – ${sameDay ? "" : `${formatDayMonth(end, locale)} `}${formatTime(end, locale)}`;
+  };
+}
+
+function useDuration() {
+  const t = useTranslations("activityDetail.facts");
+  return (minutes: number): string | null => {
+    if (minutes <= 0) return null;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours === 0) return t("minutes", { minutes: rest });
+    return rest === 0 ? t("hours", { hours }) : t("hoursMinutes", { hours, minutes: rest });
+  };
+}
+
+/** The back link: an app bar on a phone, a pill on desktop. Managers get an Edit shortcut when the route gives one. */
+function TopBar({ back, editHref }: { back: string; editHref?: string }) {
+  const t = useTranslations("activityDetail");
+  const content = useMessages().registrations.content.detail;
   const tDiscovery = useTranslations("discovery");
-  const content = useMessages().registrations.content;
-  const COPY = content.detail;
-  const state = useActivityDetail(activityId, service);
-  const { user } = useAuth();
-  const [result, setResult] = useState<RegisterResult | null>(null);
-  const [problem, setProblem] = useState<RegistrationProblem | null>(null);
-  const [followed,setFollowed]=useState<boolean|null>(null);
-  const [followMessage,setFollowMessage]=useState("");
-  const [descriptionExpanded,setDescriptionExpanded]=useState(false);
-  async function toggleFollow(current:boolean){try{await setActivityFollow(activityId,!current);setFollowed(!current);setFollowMessage(!current?msg("registrations.detail.followed"):msg("registrations.detail.unfollowed"));}catch(error){setFollowMessage(isApiError(error)&&error.status===401?msg("registrations.detail.sessionExpired"):isApiError(error)&&error.status===409?msg("registrations.detail.cannotFollow"):msg("registrations.detail.followFailed"));}}
-
-  const back=backHref??(user?.role==="manager"?"/manager/activities":BACK);
-  const header = (title: string, description?: string, badges?: ReactNode) => (
-    <div className="mb-8 border-b border-divider pb-7">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Button href={back} variant="activity" size="sm" leftIcon={<ArrowLeftIcon className="size-4" />}>
-          {COPY.backLabel}
-        </Button>
-        {editHref ? <Button href={editHref} variant="activity" size="sm">{tDiscovery("editActivity")}</Button> : null}
-      </div>
-      {badges ? <div className="mb-3 flex flex-wrap items-center gap-2">{badges}</div> : null}
-      <div className="min-w-0 break-words"><PageHeader title={title} description={description} /></div>
-    </div>
-  );
-
-  if (state.status === "loading" && !state.activity) return <>{header(t("activity"))}<LoadingState variant="section" label={t("loading")} /></>;
-  if (state.status === "forbidden") return <ForbiddenView dashboardHref={getDashboardPath(user?.role)} />;
-  if (state.status === "not-found") {
-    if (unavailableFallback) return <>{header(t("activity"))}<EmptyState title={t("unavailable")} description={t("unavailableDescription")} /></>;
-    return (
-      <>
-        {header(t("activity"))}
-        <EmptyState title={COPY.notFoundTitle} description={COPY.notFoundDescription} action={<Button href={BACK} variant="activity">{COPY.backLabel}</Button>} />
-      </>
-    );
-  }
-  if (state.status === "error" || !state.activity) {
-    return (
-      <>
-        {header(t("activity"))}
-        <ErrorState title={COPY.errorTitle} description={COPY.errorDescription} retryLabel={content.retry} onRetry={state.reload} />
-      </>
-    );
-  }
-
-  const activity = state.activity;
-  const isFollowing = Boolean(followed ?? activity.isFollowed);
-  const canFollow = activity.activityStatus === "published" && activity.registrationState !== "closed";
   return (
     <>
-      {header(activity.title, activity.organization, <>
-        <Tag>{properCase(activity.category)}</Tag>
-        {activity.activityStatus && activity.activityStatus !== "published" && <Tag>{tm(ACTIVITY_STATUS_LABEL[activity.activityStatus as keyof typeof ACTIVITY_STATUS_LABEL] ?? properCase(activity.activityStatus))}</Tag>}
-        <RegistrationStateBadge state={activity.registrationState} />
-      </>)}
-      {result ? (
-        <Alert variant="success" className="mb-4" title={t("resultTitle", { status: tm(STATUS_LABEL[result.registration.status]).toLowerCase() })}>
-          {result.registration.status === "waitlisted"
-            ? t("waitlistNumber", { number: String(result.registration.queuePosition ?? "?") })
-            : t("registeredBody")}
-          {result.warnings.length > 0 ? (
-            <ul className="mt-1 list-disc pl-5">
-              {result.warnings.map((w) => (
-                <li key={w.code}>{w.message}</li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="mt-3"><Button href="/student/registrations" variant="activity" size="sm">{t("manage")}</Button></div>
-        </Alert>
-      ) : null}
-      {problem ? (
-        <Alert variant={problem.code === "WAITLIST_AVAILABLE" ? "warning" : "error"} className="mb-4">
-          {tm(problem.message)}
-          {problem.details.length > 0 ? (
-            <ul className="mt-1 list-disc pl-5">
-              {problem.details.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-          ) : null}
-        </Alert>
-      ) : null}
-      <SurfaceCard className="mb-7 overflow-hidden border border-divider">
-        <dl className="grid sm:grid-cols-2 lg:grid-cols-3">
-          <div className="border-b border-divider bg-guide-gradient-from px-5 py-5 sm:border-r lg:border-b-0">
-            <dt className="text-xs font-bold text-primary-dark">{t("dateTime")}</dt>
-            <dd className="mt-2 text-lg font-bold leading-snug text-heading">{tm(formatSpan(activity.startsAt, activity.endsAt))}</dd>
-          </div>
-          <div className="border-b border-divider px-5 py-5 lg:border-b-0 lg:border-r">
-            <dt className="text-xs font-bold text-text-muted">{t("location")}</dt>
-            <dd className="mt-2 text-base font-semibold leading-snug text-heading">{activity.location ?? t("locationTba")}</dd>
-          </div>
-          <div className="px-5 py-5 sm:col-span-2 lg:col-span-1">
-            <dt className="text-xs font-bold text-text-muted">{t("closes")}</dt>
-            <dd className="mt-2 text-base font-semibold leading-snug text-heading">{formatDateTime(activity.registrationClosesAt, locale)}</dd>
-          </div>
-        </dl>
-      </SurfaceCard>
-      {activity.capacity !== null && <SurfaceCard className="mb-6 border border-divider px-5 py-4"><div className="flex justify-between gap-3 text-sm font-semibold text-heading"><span>{t("places")}</span><span>{activity.confirmedCount} / {activity.capacity}{activity.waitlistEnabled ? ` ${t("waitingCount", { count: String(activity.waitlistCount) })}` : ""}</span></div><progress className="mt-3 h-3 w-full overflow-hidden rounded-full accent-primary" value={activity.confirmedCount} max={Math.max(activity.capacity, 1)} aria-label={t("placesTaken")} /></SurfaceCard>}
-      <div className={user?.role === "student" ? "grid items-start gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]" : "grid gap-7"}>
-        <SurfaceCard className="order-2 flex min-w-0 flex-col gap-8 border border-divider p-5 sm:p-8 lg:order-1">
-          <section aria-labelledby="about-heading">
-            <h2 id="about-heading" className="text-lg font-bold text-heading">{t("about")}</h2>
-            <div className={descriptionExpanded ? "mt-4 leading-7 tracking-normal" : "mt-4 max-h-36 overflow-hidden leading-7 tracking-normal"}><RichTextView doc={activity.descriptionDoc ?? textToDoc(activity.description ?? t("moreSoon"))} loadImage={(id)=>api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(id)}`)} /></div>
-            {(activity.description?.length ?? 0) > 230 || (activity.descriptionDoc?.content.length ?? 0) > 2 || activity.descriptionDoc?.content.some(node=>node.type==='image') ? <button type="button" className="mt-2 font-semibold text-primary underline underline-offset-2" onClick={()=>setDescriptionExpanded(x=>!x)} aria-expanded={descriptionExpanded}>{descriptionExpanded ? t("showLess") : t("showMore")}</button> : null}
-            {activity.eligibilityNotes ? <p className="mt-3 text-sm leading-6 text-text-muted">{activity.eligibilityNotes}</p> : null}
-          </section>
-          <details className="border-t border-divider pt-6"><summary className="cursor-pointer text-lg font-bold text-heading">{t("extra")}</summary><div className="mt-4"><Facts activity={activity} /></div></details>
-          <section aria-labelledby="sessions-heading">
-            <h2 id="sessions-heading" className="mb-4 border-t border-divider pt-6 text-lg font-bold text-heading">
-              {activity.sessions.length === 1 ? t("session") : t("sessionsCount", { count: String(activity.sessions.length) })}
-            </h2>
-            {activity.sessions.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("noSchedule")}</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {activity.sessions.map((s) => (
-                  <li key={s.id} className="rounded-xl border border-divider bg-background px-4 py-4 text-sm">
-                    <span className="block text-base font-bold text-heading">{tm(formatSpan(s.startsAt, s.endsAt))}</span>
-                    <span className="mt-1 block leading-6 text-text-muted">
-                      {s.location??(s.accessMode==="online"?t("online"):t("locationTba"))} · {tAccess(s.accessMode??"offline")}
-                      {s.capacity !== null ? ` · ${s.confirmedCount}/${s.capacity}${s.isFull ? ` ${t("full")}` : ""}` : ""}
-                    </span>
-                    {s.accessLink&&<a className="mt-1 block text-primary underline" href={s.accessLink} target="_blank" rel="noopener noreferrer">{t("join")}</a>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="announcements-heading" className="border-t border-divider pt-6"><h2 id="announcements-heading" className="mb-4 text-lg font-bold text-heading">{t("announcements")}</h2>{activity.announcements?.length?<ul className="space-y-3">{activity.announcements.map(a=><li key={a.id} className="rounded-xl border border-divider bg-background p-4"><h3 className="font-semibold text-heading">{a.title}</h3><p className="mt-1 text-sm text-text-muted">{formatDateTime(a.publishedAt, locale)}</p><p className="mt-2 whitespace-pre-line text-sm leading-6 text-text">{a.body}</p></li>)}</ul>:<p className="text-sm text-text-muted">{t("noAnnouncements")}</p>}</section>
-        </SurfaceCard>
-        {user?.role==="student"&&<SurfaceCard className="order-1 h-fit border border-divider p-5 sm:p-6 lg:order-2 lg:sticky lg:top-6">
-          {activity.activityStatus !== "cancelled" && <RegisterPanel
-            key={`${activity.id}-${activity.myRegistration?.id ?? "none"}-${activity.registrationState}`}
-            activity={activity}
-            service={service}
-            followAction={<Button variant={isFollowing ? "activitySelected" : "activity"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? t("following") : t("follow")}</Button>}
-            onChanged={(next) => {
-              if (next) setResult(next);
-              state.reload();
-            }}
-            onProblem={(next) => {
-              setProblem(next);
-              if (next) setResult(null);
-            }}
-          />}
-          <div className={activity.activityStatus === "cancelled" ? "" : "mt-4"}>
-            {activity.activityStatus === "cancelled" && <Button variant={isFollowing ? "activitySelected" : "activity"} className="w-full" aria-pressed={isFollowing} onClick={()=>void toggleFollow(isFollowing)} disabled={!isFollowing && !canFollow}>{isFollowing ? t("following") : t("followClosed")}</Button>}
-            <p role="status" aria-live="polite" className="mt-2 text-sm text-text-muted">{tm(followMessage)}</p>
-          </div>
-        </SurfaceCard>}
+      <div className="-mx-4 -mt-6 mb-0 flex h-14 items-center justify-between gap-2 border-b border-divider bg-surface px-1 sm:-mx-6 lg:mx-0 lg:mt-0 lg:mb-4 lg:rounded-2xl lg:border @4xl/detail:hidden">
+        <Link href={back} aria-label={t("back")} className="inline-flex size-11 items-center justify-center rounded-full text-primary-dark focus-visible:outline-2 focus-visible:outline-focus-ring">
+          <ArrowLeftIcon className="size-5.5" />
+        </Link>
+        <span aria-hidden="true" className="text-[0.9375rem] font-bold text-heading">{t("appBarTitle")}</span>
+        {editHref ? (
+          <Link href={editHref} aria-label={t("editActivity")} className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-focus-ring">
+            {tDiscovery("editActivity")}
+          </Link>
+        ) : (
+          <span aria-hidden="true" className="size-11" />
+        )}
+      </div>
+      <div className="mb-4 hidden flex-wrap items-center justify-between gap-3 @4xl/detail:flex">
+        <Link href={back} className="inline-flex min-h-10 items-center gap-2 rounded-pill border border-border-subtle bg-surface px-4 text-sm font-semibold text-primary-dark hover:bg-hover-tint focus-visible:outline-2 focus-visible:outline-focus-ring">
+          <ArrowLeftIcon className="size-4" />
+          {content.backLabel}
+        </Link>
+        {editHref ? <Button href={editHref} variant="activity" size="sm">{tDiscovery("editActivity")}</Button> : null}
       </div>
     </>
   );
 }
+
+/** The page frame of every state: the `detail` container that the layout's breakpoints read. */
+function Frame({ children }: { children: ReactNode }) {
+  return <div className="@container/detail mx-auto w-full max-w-[65rem]">{children}</div>;
+}
+
+/** Facts for "Extra information", built on the client as before (the API has no extraInformation field). */
+function useExtraFacts(model: ActivityDetailPageModel): { label: string; value: string }[] {
+  const t = useTranslations("registrations.detail");
+  const locale = useLocale() as Locale;
+  const facts: { label: string; value: string }[] = [
+    { label: t("opens"), value: formatDateTime(model.opensAt, locale) },
+    { label: t("cancelBefore"), value: formatDateTime(model.cancellationDeadline, locale) },
+    { label: t("whoCanJoin"), value: model.eligibleFaculties.length ? model.eligibleFaculties.join(", ") : t("allFaculties") },
+    { label: t("waitingList"), value: model.waitlistEnabled ? (model.registrationState === "full" ? t("waitingAvailable") : t("waitingEnabled")) : t("notAvailable") },
+  ];
+  if (model.semesters.length) facts.push({ label: model.semesters.length > 1 ? t("semesters") : t("semester"), value: model.semesters.join(", ") });
+  if (model.scoringSemester) facts.push({ label: t("scoringSemester"), value: model.scoringSemester });
+  if (model.topic) facts.push({ label: t("topic"), value: model.topic });
+  facts.push({ label: t("years"), value: model.eligibleYears.length ? model.eligibleYears.join(", ") : t("allYears") });
+  if (model.score) facts.push({ label: t("score"), value: `${model.score.basePoints} · ${model.score.criterion}` });
+  if (model.minSessionsRequired) facts.push({ label: t("scoreCredit"), value: t("attendAtLeast", { count: String(model.minSessionsRequired) }) });
+  return facts;
+}
+
+/** UC-10 / UC-13: one activity, its sessions and the registration action (desktop card or phone bar). */
+export function ActivityRegistrationView({
+  activityId,
+  service = registrationService,
+  backHref,
+  editHref,
+  unavailableFallback = false,
+}: {
+  activityId: string;
+  service?: RegistrationService;
+  backHref?: string;
+  editHref?: string;
+  unavailableFallback?: boolean;
+}) {
+  const locale = useLocale() as Locale;
+  const t = useTranslations("activityDetail");
+  const tDetail = useTranslations("registrations.detail");
+  const tPanel = useTranslations("registrations.panel");
+  const tAccess = useTranslations("registrations.accessMode");
+  const tCard = useTranslations("discovery.card");
+  const tm = useMessage();
+  const content = useMessages().registrations.content;
+  const dates = useDateParts();
+  const span = useSpan();
+  const duration = useDuration();
+  const relativeDay = useRelativeDay();
+  const hintId = useId();
+  const state = useActivityDetail(activityId, service);
+  const { user } = useAuth();
+  const isStudent = user?.role === "student";
+  const back = backHref ?? defaultBack(user?.role);
+
+  const [toast, setToast] = useState("");
+  const [followed, setFollowed] = useState<boolean | null>(null);
+  const model = useMemo(() => (state.activity ? toActivityDetailModel(state.activity) : null), [state.activity]);
+  // The clock of this render: status, relative times and the panel all read the same moment.
+  const now = useMemo(() => new Date(), [model]); // eslint-disable-line react-hooks/exhaustive-deps
+  const decision = model ? decideRegistration(model, now, { isStudent }) : ({ kind: "none" } as const);
+  const action = useRegisterAction({ activityId, model, decision, service, onOutcome: setToast, onChanged: state.reload });
+  const extra = useExtraFacts(model ?? EMPTY_MODEL);
+
+  if (state.status === "loading" && !state.activity) return <ActivityDetailSkeleton />;
+  if (state.status === "forbidden") return <ForbiddenView dashboardHref={getDashboardPath(user?.role)} />;
+  if (state.status === "not-found") {
+    return (
+      <Frame>
+        <TopBar back={back} />
+        {unavailableFallback ? (
+          <EmptyState title={tDetail("unavailable")} description={tDetail("unavailableDescription")} />
+        ) : (
+          <EmptyState title={content.detail.notFoundTitle} description={content.detail.notFoundDescription} action={<Button href={back} variant="activity">{content.detail.backLabel}</Button>} />
+        )}
+      </Frame>
+    );
+  }
+  if (state.status === "error" || !model) {
+    return (
+      <Frame>
+        <TopBar back={back} />
+        <ErrorState title={content.detail.errorTitle} description={content.detail.errorDescription} retryLabel={content.retry} onRetry={state.reload} />
+      </Frame>
+    );
+  }
+
+  const status = deriveDetailStatus(model, now);
+  const gray = status === "past" || status === "cancelled";
+  const isFollowing = followed ?? model.isFollowing;
+  const followLocked = !isFollowing && model.registrationState === "closed";
+  const closingSoon = closingSoonDays(model, now);
+  const chooseSessions = decision.kind === "register" && decision.chooseSessions;
+  const showsPanel = decision.kind !== "none";
+
+  async function toggleFollow() {
+    try {
+      await setActivityFollow(activityId, !isFollowing);
+      setFollowed(!isFollowing);
+      setToast(tDetail(isFollowing ? "unfollowed" : "followed"));
+    } catch (error) {
+      setToast(isApiError(error) && error.status === 401 ? tDetail("sessionExpired") : isApiError(error) && error.status === 409 ? tDetail("cannotFollow") : tDetail("followFailed"));
+    }
+  }
+
+  // ---------- hero ----------
+  const heroFollow = model.canFollow ? (
+    <button
+      type="button"
+      aria-pressed={isFollowing}
+      aria-label={isFollowing ? tCard("followingLabel", { title: model.title }) : followLocked ? tDetail("followClosed") : tCard("followLabel", { title: model.title })}
+      disabled={followLocked}
+      onClick={() => void toggleFollow()}
+      className="inline-flex size-11 items-center justify-center gap-2 rounded-full border border-on-primary/60 bg-overlay/45 text-sm font-semibold text-on-primary hover:bg-overlay/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:bg-on-primary aria-pressed:text-primary-dark @4xl/detail:h-11 @4xl/detail:w-auto @4xl/detail:px-4.5"
+    >
+      <BookmarkIcon filled={isFollowing} className="size-4.5 shrink-0" />
+      <span className="sr-only @4xl/detail:not-sr-only">{isFollowing ? t("follow.following") : followLocked ? t("follow.closed") : t("follow.follow")}</span>
+    </button>
+  ) : null;
+
+  const pills = (
+    <>
+      <DetailStatusPill status={status} model={model} on="hero" />
+      {closingSoon !== null ? (
+        <HeroPill className="bg-warning-surface text-warning">{closingSoon === 0 ? t("closesIn.today") : closingSoon === 1 ? t("closesIn.tomorrow") : t("closesIn.inDays", { days: closingSoon })}</HeroPill>
+      ) : null}
+    </>
+  );
+
+  // ---------- key facts ----------
+  const first: DetailSession | undefined = model.sessions[0];
+  const firstPlace = first ? first.location ?? (first.accessMode === "online" ? t("facts.online") : null) : null;
+  const relative = model.start ? getRelativeTime({ start: model.start, end: model.end }, now) : null;
+  const when: FactCell = model.start
+    ? {
+        label: t("facts.dateTime"),
+        primary: formatDay(model.start, locale),
+        secondary: model.end ? [span(model.start, model.end), model.sessions.length <= 1 ? duration(durationMinutes(model.start, model.end)) : null].filter(Boolean).join(" · ") : formatTime(model.start, locale),
+        accent: relative ? tCard(`relative.${relative.key}`, { days: relative.days }) : null,
+      }
+    : { label: t("facts.dateTime"), primary: t("facts.dateTba") };
+  const where: FactCell = {
+    label: t("facts.location"),
+    primary: firstPlace ?? t("facts.locationTba"),
+    extra:
+      model.sessions.length > 1 || first?.location || first?.accessLink ? (
+        <>
+          {model.sessions.length > 1 ? <FactChip>{t("facts.sessions", { count: model.sessions.length })}</FactChip> : null}
+          {first?.location ? <FactLink href={mapsUrl(first.location)}>{t("facts.openInMaps")}</FactLink> : null}
+          {first?.accessLink && first.accessMode !== "offline" ? <FactLink href={first.accessLink}>{tDetail("join")}</FactLink> : null}
+        </>
+      ) : null,
+  };
+  const closesPassed = model.closesAt.getTime() <= now.getTime();
+  const closes: FactCell = {
+    label: t("facts.closes"),
+    primary: formatDay(model.closesAt, locale, false),
+    secondary: `${formatTime(model.closesAt, locale)} · ${formatYear(model.closesAt, locale)}`,
+    accent: closesPassed ? t("facts.closed") : relativeDay(model.closesAt, now),
+  };
+
+  // ---------- sessions ----------
+  const rows: SessionRowView[] = model.sessions.map((s) => {
+    const place = s.location ?? (s.accessMode === "online" ? t("facts.online") : t("facts.locationTba"));
+    const timeSpan = span(s.start, s.end);
+    return {
+      key: s.id,
+      tile: { month: dates.month(s.start), day: dates.day(s.start) },
+      title: t("sessions.title", { number: s.number, time: timeSpan }),
+      detail: `${place} · ${tAccess(s.accessMode)}`,
+      meta: s.capacity !== null ? t("sessions.places", { confirmed: s.confirmedCount, capacity: s.capacity }) : null,
+      fullLabel: s.isFull ? t("sessions.full") : null,
+      link: s.accessLink && s.accessMode !== "offline" ? { href: s.accessLink, label: tDetail("join") } : null,
+      action: (
+        <button
+          type="button"
+          onClick={() => downloadSessionIcs(model, s)}
+          aria-label={t("sessions.addToCalendarLabel", { number: s.number })}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3.5 text-[0.84375rem] font-semibold text-primary-dark hover:bg-hover-tint focus-visible:outline-2 focus-visible:outline-focus-ring"
+        >
+          <CalendarPlusIcon className="size-4" />
+          {t("sessions.addToCalendar")}
+        </button>
+      ),
+      select: chooseSessions
+        ? {
+            checked: action.sessionIds.includes(s.id),
+            disabled: s.isFull || action.busy,
+            onToggle: () => action.toggleSession(s.id),
+            label: t("sessions.selectLabel", { number: s.number, when: `${formatDay(s.start, locale)}, ${timeSpan}` }),
+          }
+        : undefined,
+    };
+  });
+  const sessionIntro = chooseSessions ? (
+    <div className="flex flex-col gap-2">
+      <p id={hintId} className="m-0 text-sm text-text">
+        {model.minSessionsRequired ? t("sessions.chooseMin", { count: model.minSessionsRequired }) : t("sessions.choose")}
+        {action.sessionIds.length === 0 ? ` ${t("sessions.chooseOne")}` : ""}
+      </p>
+      {action.belowMinimum ? (
+        <Alert variant="warning">{tPanel("belowMinimum", { selected: String(action.sessionIds.length), required: String(model.minSessionsRequired) })}</Alert>
+      ) : null}
+    </div>
+  ) : null;
+
+  // ---------- follow in the card ----------
+  const cardFollow = model.canFollow ? (
+    <button type="button" aria-pressed={isFollowing} disabled={followLocked} onClick={() => void toggleFollow()} className={SECONDARY_ACTION}>
+      <BookmarkIcon filled={isFollowing} className="size-4.5" />
+      {isFollowing ? tDetail("following") : followLocked ? tDetail("followClosed") : tDetail("follow")}
+    </button>
+  ) : null;
+
+  const controls = { model, status, decision, action, now, hintId: chooseSessions ? hintId : undefined };
+
+  return (
+    <Frame>
+      <TopBar back={back} editHref={editHref} />
+      <ActivityDetailHero
+        className="-mx-4 sm:-mx-6 lg:mx-0 lg:rounded-t-[22px]"
+        title={model.title}
+        organizerLine={[model.organizer, model.semesters.join(", ")].filter(Boolean).join(" · ")}
+        category={model.category}
+        categoryLabel={model.category}
+        gray={gray}
+        date={model.start ? { weekday: dates.weekday(model.start), day: dates.day(model.start), month: dates.month(model.start) } : null}
+        tbaLabel={tCard("tba")}
+        pills={pills}
+        follow={heroFollow}
+      />
+      <KeyFactsStrip when={when} where={where} closes={closes} />
+
+      {action.conflict ? (
+        <Alert variant="warning" className="mt-5" title={tPanel("conflict")}>
+          {tm(action.conflict.problem.message)}.
+          {action.conflict.problem.details.length > 0 ? (
+            <ul className="mt-1 list-disc pl-5">
+              {action.conflict.problem.details.map((detail) => (
+                <li key={detail}>{detail}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="activity" isLoading={action.busy} onClick={action.continueAnyway}>{tPanel("anyway")}</Button>
+            <Button size="sm" variant="activity" onClick={action.dismissConflict}>{tPanel("dont")}</Button>
+          </div>
+        </Alert>
+      ) : null}
+      {decision.kind === "ineligible" ? (
+        <Alert variant="warning" className="mt-5" title={t("ineligible.title")}>
+          {model.eligibilityNotes ?? (model.eligibleFaculties.length > 0 ? t("ineligible.openTo", { faculties: model.eligibleFaculties.join(", ") }) : t("ineligible.requirements"))}
+          {model.eligibleYears.length > 0 ? ` ${t("ineligible.years", { years: model.eligibleYears.join(", ") })}` : ""}
+        </Alert>
+      ) : null}
+
+      <div className={cn("mt-5 grid items-start gap-5 @4xl/detail:mt-6 @4xl/detail:gap-6", showsPanel && "@4xl/detail:grid-cols-[minmax(0,1fr)_340px]")}>
+        <div className="flex min-w-0 flex-col gap-5">
+          <ActivityAbout
+            heading={t("about.heading")}
+            doc={model.description}
+            notes={decision.kind === "ineligible" ? null : model.eligibilityNotes}
+            loadImage={(id) => api.blob(`/activities/${encodeURIComponent(activityId)}/attachments/${encodeURIComponent(id)}`)}
+            showMoreLabel={t("about.showMore")}
+            showLessLabel={t("about.showLess")}
+          />
+          <ExtraInfoAccordion title={t("extra")} facts={extra} />
+          <SessionList
+            heading={model.sessions.length === 1 ? tDetail("session") : tDetail("sessionsCount", { count: String(model.sessions.length) })}
+            rows={rows}
+            emptyText={tDetail("noSchedule")}
+            category={model.category}
+            gray={gray}
+            intro={sessionIntro}
+            tbaLabel={tCard("tba")}
+          />
+          <DetailCard>
+            <h2 className={CARD_HEADING}>{tDetail("announcements")}</h2>
+            {model.announcements.length ? (
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {model.announcements.map((a) => (
+                  <li key={a.id} className="rounded-xl border border-divider bg-background p-4">
+                    <h3 className="m-0 font-semibold break-words text-heading">{a.title}</h3>
+                    <p className="m-0 mt-1 text-sm text-text-muted">{formatDateTime(a.publishedAt, locale)}</p>
+                    <p className="m-0 mt-2 text-sm leading-6 break-words whitespace-pre-line text-text">{a.body}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-sm text-text-muted">{tDetail("noAnnouncements")}</p>
+            )}
+          </DetailCard>
+        </div>
+        {showsPanel ? (
+          <div className="hidden @4xl/detail:sticky @4xl/detail:top-24 @4xl/detail:block">
+            <StudentRegistrationCard {...controls} follow={cardFollow} />
+          </div>
+        ) : null}
+      </div>
+
+      {showsPanel ? <MobileRegistrationBar {...controls} /> : null}
+
+      <ConfirmDialog
+        open={action.confirming !== null}
+        title={action.confirming?.joinWaitlist ? tPanel("joinQuestion") : tPanel("confirmTitle")}
+        confirmLabel={action.confirming?.joinWaitlist ? tPanel("join") : tPanel("register")}
+        confirmVariant="activity"
+        cancelVariant="activity"
+        onConfirm={action.confirm}
+        onCancel={action.cancel}
+      >
+        {action.confirming?.joinWaitlist
+          ? tPanel("joinBody", { title: model.title })
+          : model.hasSelectableSessions
+            ? tPanel("registerSessionsBody", { title: model.title, count: action.sessionIds.length, date: formatDateTime(model.cancellationDeadline, locale) })
+            : tPanel("registerBody", { title: model.title, date: formatDateTime(model.cancellationDeadline, locale) })}
+      </ConfirmDialog>
+      <ActionToast message={toast} onDismiss={() => setToast("")} />
+    </Frame>
+  );
+}
+
+/** Lets the facts hook run before the data arrives (hooks run in the same order on every render). */
+const EMPTY_MODEL: ActivityDetailPageModel = {
+  id: "",
+  title: "",
+  organizer: "",
+  semesters: [],
+  scoringSemester: null,
+  category: "",
+  start: null,
+  end: null,
+  sessions: [],
+  hasSelectableSessions: false,
+  minSessionsRequired: null,
+  capacity: null,
+  registeredCount: 0,
+  waitlistCount: 0,
+  placesLeft: null,
+  waitlistEnabled: false,
+  waitlistAvailable: false,
+  registrationState: "closed",
+  opensAt: new Date(0),
+  closesAt: new Date(0),
+  cancellationDeadline: null,
+  myRegistration: null,
+  isFollowing: false,
+  canFollow: false,
+  followLocked: true,
+  eligible: null,
+  eligibilityNotes: null,
+  eligibleFaculties: [],
+  eligibleYears: [],
+  activityStatus: "published",
+  description: null,
+  topic: null,
+  score: null,
+  announcements: [],
+};

@@ -1,7 +1,13 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { ManagerCategory, ManagerFaculty, ManagerLookupStore, ManagerOrganization, ManagerSemester } from '../types/ManagerActivity.ts';
-import { semesterName } from './AdminLookupRepository.ts';
+import { AdminLookupRepository } from './AdminLookupRepository.ts';
 import { ManagerActivityRepository } from './ManagerActivityRepository.ts';
+
+export async function activeActivityCategories(db: Pick<PoolClient, 'query'>) {
+	const { rows } = await db.query<{ id: string; name: string }>(
+		'SELECT category_id::text AS id, name FROM "ActivityCategory" WHERE is_active = TRUE ORDER BY name, category_id');
+	return rows;
+}
 
 /** Read-only lookups for the manager forms (UC-18, UC-20): the caller's own organizations, and the faculties for eligibility. */
 export class ManagerLookupRepository implements ManagerLookupStore {
@@ -29,16 +35,12 @@ export class ManagerLookupRepository implements ManagerLookupStore {
 	}
 
 	async categories(): Promise<ManagerCategory[]> {
-		const { rows } = await this.pool.query<{ id: string, name: string }>('SELECT category_id::text AS id, name FROM "ActivityCategory" WHERE is_active = TRUE ORDER BY name, category_id');
+		const rows = await activeActivityCategories(this.pool);
 		return rows.map(r => ({ categoryId: r.id, name: r.name }));
 	}
 
 	async semesterList(): Promise<ManagerSemester[]> {
-		const { rows } = await this.pool.query<{ id: number, code: string, starts: string, ends: string, current: boolean }>(
-			`SELECT semester_id AS id, btrim(quarter_academic_year) AS code, to_char(starts_at, 'YYYY-MM-DD') AS starts, to_char(ends_at, 'YYYY-MM-DD') AS ends,
-			        (starts_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND ends_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS current
-			 FROM "Semester" ORDER BY starts_at DESC, semester_id DESC`);
-		return rows.map(r => ({ semesterId: String(r.id), code: r.code, name: semesterName(r.code), startDate: r.starts, endDate: r.ends, isCurrent: r.current }));
+		return new AdminLookupRepository(this.pool).listSemesters();
 	}
 
 	async faculties(): Promise<ManagerFaculty[]> {

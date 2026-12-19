@@ -4,6 +4,9 @@ import { hasConsistentAdjustments } from '../repositories/ParticipationRepositor
 import { readParticipationListVersion, type VersionSnapshot } from '../repositories/ParticipationListVersionRepository.ts';
 import { readActivityTrainingEvidence, type EvidenceReviewRow, type EvidenceScope } from '../repositories/TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { verifiedPolicyActivityInSemester } from '../repositories/SemesterRepository.ts';
+import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { hasVerifiedCancellationCutoff } from './ActivityEligibilityEvidence.ts';
 import { attendanceAccess, Function7Error, missing } from './Function7Access.ts';
 import { activityPolicyEntitlementRef, isActivityBaseReplacement } from './TrainingPolicyOccurrence.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput } from './TrainingPolicyEvaluator.ts';
@@ -22,7 +25,9 @@ export function activityAwardEligible(rule: Rule, studentId: string, official: O
 }
 
 export function activityAwardRule(rule: Rule) {
-	return rule.scope === 'occurrence' && !rule.override && (rule.points === null ? rule.maxPoints !== undefined : rule.points >= 0);
+	return rule.scope === 'occurrence' && !rule.override &&
+		(!rule.config || rule.config.activityAward === true && rule.config.eligibility !== 'review_required') &&
+		(rule.points === null ? rule.maxPoints !== undefined : rule.points >= 0);
 }
 
 export async function readActivityAwardScope(db: PoolClient, actor: string, activityId: string, lock: boolean) {
@@ -37,10 +42,21 @@ export async function readActivityAwardScope(db: PoolClient, actor: string, acti
 		'SELECT scoring_semester_id::text AS "scoringSemesterId" FROM "Activity" WHERE activity_id=$1',[activityId]);
 	const config = await readApprovedActivityBaseConfiguration(db,{ activityId,...activity },lock);
 	if (!config) throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','The approved activity configuration is unavailable');
+	if (config.mode !== 'required_numeric_base') {
+		const historical = await readHistoricalTrainingPolicy(db,config.semesterId);
+		if (historical.kind === 'resolved' && historical.policy.config &&
+			!await verifiedPolicyActivityInSemester(db,config.semesterId,activityId)) {
+			throw new Function7Error(409,'EVIDENCE_CONFLICT','Verify the activity dates against the scoring semester');
+		}
+	}
 	const official = await readParticipationListVersion(db,activityId);
 	if (!official) throw new Function7Error(409,'INVALID_STATE','Confirm the official participation list first');
 	if (official.scoringSemesterId !== config.semesterId) {
 		throw new Function7Error(409,'EVIDENCE_CONFLICT','The official participation semester differs from the approved binding');
+	}
+	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
+		!await hasVerifiedCancellationCutoff(db,activityId)) {
+		throw new Function7Error(409,'ATTENDANCE_EVIDENCE_UNAVAILABLE','The registration cancellation cutoff cannot be verified');
 	}
 	return { scope:{ kind:'activity',activityId,semesterId:config.semesterId } satisfies ActivityScope, config, official };
 }
@@ -99,6 +115,7 @@ export async function activityAwardIssues(db: PoolClient, scope: ActivityScope, 
 				eligibility:eligible ? 'verified' : 'ineligible',
 				requiredSessionsMet:eligible,occurrenceRef:scope.activityId,
 				entitlementRef:activityPolicyEntitlementRef(studentId,scope.activityId,rule.group),
+				firstRoundCompleted:rule.config?.eligibility === 'first_round' && !base ? true : undefined,
 				...(replaced && { replacesId:'base:'+replaced.id }) });
 		};
 		for (const base of bases) {

@@ -26,7 +26,7 @@ export function evaluateEligibility(
 	const lifecycle = deadline ? unverifiedOutcome(deadline, now) : null;
 	const threshold = attendedThreshold(minimum, sessionCount);
 	const unsupported = rows.filter(row => !row.associated || threshold === null).length;
-	const eligible = threshold === null ? [] : rows.filter(row => row.associated > 0 && row.attended >= threshold);
+	const eligible = threshold === null ? [] : rows.filter(row => row.associated > 0 && row.attended >= threshold && row.mandatoryMet);
 	const candidates = eligible.filter(row => !row.verified).map(row => ({
 		registrationId: row.registrationId, studentNumber: row.studentNumber, studentName: row.studentName,
 		eligibleAttendedCount: row.attended, minimumAttendedCount: threshold!,
@@ -72,7 +72,8 @@ export class ParticipationReviewService {
 	proposal(actor: string, activityId: string, { page, limit }: PageParams) {
 		return this.scopedRead(actor, activityId, async db => {
 			const { latest, evaluation, matchesVersion, revision, blockers, plan, policy } = await readOfficialParticipationReview(db, activityId,
-				this.verification?.policySource ?? this.policySource, Boolean(this.verification));
+				this.verification?.policySource ?? this.policySource, Boolean(this.verification), false,
+				this.verification?.eligibilitySource,this.verification?.unscoredOnly);
 			const activity = toAttendanceSummary(await completedActivitySummary(db, activityId, this.clock(), matchesVersion));
 			const { items, ...counts } = evaluation.hasProposal ? proposalDifferences(evaluation.evaluated, latest?.snapshot.participants ?? [])
 				: { items: [], participantCount: null, addedCount: null, removedCount: null, unchangedCount: null };

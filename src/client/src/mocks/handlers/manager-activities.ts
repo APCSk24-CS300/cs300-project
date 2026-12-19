@@ -1,9 +1,10 @@
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { recordChange } from "@/mocks/db/activity-history";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
 import { attachmentLists, ensureManager, inlineImageIdsOf, isActiveMember, ORGANIZATION_PARENT, scopeOf, scopeSummary, type MockActivity, type MockManager, type MockSession, type ScopeRow } from "@/mocks/db/manager-activities";
 import { readDb, writeDb } from "@/mocks/db/store";
 import type { MockDb } from "@/mocks/db/types";
+import { isMockFollowed } from "@/mocks/handlers/activity-discovery";
 import { withAuth, withFailureSwitch, type AuthContext } from "@/mocks/handlers/guards";
 import {
   allowedTransitions, canTransition, computeCancellationDeadline, DRAFT_FIELDS, publishReadiness, validateDraft, type Draft, type FieldError,
@@ -41,6 +42,82 @@ const memberOrgs = (m: MockManager, userId: string) => scopeOf(m, userId).organi
 const isOffice = (m: MockManager, userId: string) => scopeOf(m, userId).office;
 const confirmedOf = (m: MockManager, activityId: string) => m.registrations.filter((r) => r.activityId === activityId && r.status === "confirmed").length;
 const orgName = (id: string) => MOCK_ORGANIZATIONS.find((o) => o.id === id)?.name ?? `Organization ${id}`;
+
+/** Category names of the manager mock (the same list as `GET /manager/categories`). */
+const CATEGORY_NAMES: Record<string, string> = { "1": "Volunteering", "2": "Research" };
+
+/**
+ * `GET /activities/{id}` for an activity made in Activity Management: the same detail shape as the registration mock and the server
+ * (registration detail plus rich content and discovery metadata), so the student page reads every activity alike. The older fields
+ * (`activityId`, `status`, `organizationName`, announcement `message`) stay for the readers written before.
+ */
+function studentDetailView(m: MockManager, a: MockActivity, user: AuthContext["user"], db: MockDb) {
+  const now = Date.now();
+  const sessions = [...a.sessions].sort((x, y) => x.startsAt.localeCompare(y.startsAt));
+  const registrations = m.registrations.filter((r) => r.activityId === a.activityId);
+  const confirmed = registrations.filter((r) => r.status === "confirmed").length;
+  const opens = a.registrationOpensAt ?? a.createdAt;
+  const closes = a.registrationClosesAt ?? opens;
+  const free = a.capacity === null ? null : Math.max(0, a.capacity - confirmed);
+  const published = a.status === "published";
+  const state = published && now < Date.parse(opens) ? "upcoming" : !(published && Date.parse(opens) <= now && now < Date.parse(closes)) ? "closed" : free === 0 ? "full" : "open";
+  const isStudent = user.role === "student";
+  const mine = isStudent ? registrations.find((r) => r.userId === user.id && ["confirmed", "waitlisted", "pending_approval"].includes(r.status)) : undefined;
+  const semester = (id: string | null) => {
+    const s = MOCK_SEMESTERS.find((x) => x.id === id);
+    return s ? { id: Number(s.id), name: semesterName(s.code), startsAt: `${s.startDate}T00:00:00+07:00`, endsAt: `${s.endDate}T23:59:59+07:00` } : null;
+  };
+  const semesters = [semester(a.semesterId), semester(a.secondSemesterId)].filter((s): s is NonNullable<typeof s> => s !== null);
+  const scoring = semester(a.scoringSemesterId);
+  const waitlistEnabled = a.waitlistEnabled && sessions.length === 1;
+  const announcements = m.announcements.filter((x) => x.activityId === a.activityId).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt));
+  return {
+    id: a.activityId,
+    title: a.title,
+    category: CATEGORY_NAMES[a.categoryId ?? ""] ?? "",
+    organization: orgName(a.organizationId),
+    startsAt: sessions[0]?.startsAt ?? null,
+    endsAt: sessions.reduce<string | null>((max, s) => (!max || s.endsAt > max ? s.endsAt : max), null),
+    location: sessions[0]?.location ?? null,
+    sessionCount: sessions.length,
+    capacity: a.capacity,
+    confirmedCount: confirmed,
+    availableSeats: free,
+    waitlistEnabled,
+    waitlistCount: registrations.filter((r) => r.status === "waitlisted").length,
+    registrationOpensAt: opens,
+    registrationClosesAt: closes,
+    registrationState: state,
+    myRegistration: mine ? { id: mine.id, status: mine.status, queuePosition: null } : null,
+    description: a.description,
+    descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null),
+    eligibilityNotes: null,
+    eligibleFaculties: a.eligibility.facultyIds.map((id) => ({ id, name: db.faculties.find((f) => f.id === id)?.name ?? id })),
+    // `studentVisible` already hides the activity from an ineligible student; other viewers are "unknown".
+    eligible: isStudent ? true : null,
+    sessions: sessions.map((s) => ({ id: s.sessionId, startsAt: s.startsAt, endsAt: s.endsAt, location: s.location, capacity: s.capacity, confirmedCount: sessions.length === 1 ? confirmed : 0, accessMode: s.accessMode, accessLink: s.accessLink })),
+    minSessionsRequired: a.minAttendedSessions,
+    minAttendedSessions: a.minAttendedSessions,
+    cancellationDeadline: a.cancellationDeadline,
+    waitlistAvailable: state === "full" && waitlistEnabled && isStudent && !mine,
+    activityStatus: a.status,
+    semester: semesters[0],
+    semesters,
+    scoringSemester: scoring ? { id: scoring.id, name: scoring.name } : null,
+    topic: a.topic,
+    eligibleEnrollmentYears: a.eligibility.enrollmentYears,
+    score: null,
+    isFollowed: isStudent ? isMockFollowed(user.id, a.activityId) : null,
+    files: attachmentLists(m, a.activityId).files,
+    announcements: announcements.map((x) => ({
+      id: x.announcementId, title: x.title, body: x.message, publishedAt: x.publishedAt,
+      announcementId: x.announcementId, activityId: x.activityId, message: x.message, bodyDoc: x.bodyDoc ?? textToDoc(x.message), authorName: null,
+    })),
+    activityId: a.activityId,
+    status: a.status,
+    organizationName: orgName(a.organizationId),
+  };
+}
 
 /** The contract `ManagerActivity` for one viewer. */
 export function activityView(m: MockManager, a: MockActivity, viewerId: string) {
@@ -409,12 +486,10 @@ export const managerActivityHandlers = [
     const id = String(params.activityId);
     const a = studentVisible(m, user, id);
     if (!a) return fail(404, "NOT_FOUND", "This activity does not exist");
-    return ok({
-      activityId: a.activityId, title: a.title, description: a.description, descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null), files: attachmentLists(m, id).files, status: a.status, organizationName: orgName(a.organizationId), registrationOpensAt: a.registrationOpensAt,
-      registrationClosesAt: a.registrationClosesAt, cancellationDeadline: a.cancellationDeadline, capacity: a.capacity, sessions: structuredClone(a.sessions),
-      announcements: m.announcements.filter((x) => x.activityId === id).sort((x, y) => y.publishedAt.localeCompare(x.publishedAt))
-        .map((x) => ({ announcementId: x.announcementId, activityId: x.activityId, title: x.title, message: x.message, bodyDoc: x.bodyDoc ?? textToDoc(x.message), publishedAt: x.publishedAt, authorName: null })),
-    });
+    // The server answers this route with its ServiceResponse envelope (payload.data), which the student page reads; `data` stays
+    // for the mock's older readers.
+    const view = studentDetailView(m, a, user, db);
+    return HttpResponse.json({ success: true, statusCode: 200, payload: { message: "OK (OK)", data: view }, data: view });
   })))
 ];
 

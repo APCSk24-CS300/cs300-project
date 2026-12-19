@@ -1,6 +1,5 @@
 /**
- * The five fixed training-score bands of the distribution report (spec FR-023b, clarification Q5). A student's score is the
- * sum of the points awarded to them in the report's scope; a student with no awarded score counts in the first band.
+ * The five fixed training-score bands of the distribution report. Only scored results enter a band.
  */
 export const SCORE_BANDS: readonly { range: string, min: number, max: number }[] = [
 	{ range: '0-49', min: 0, max: 49.999 },
@@ -22,10 +21,6 @@ export function distributionOf(totals: number[]): { range: string, studentCount:
 	for (const t of totals) counts.set(bandOf(t), (counts.get(bandOf(t)) ?? 0) + 1);
 	return SCORE_BANDS.map(b => ({ range: b.range, studentCount: counts.get(b.range) ?? 0 }));
 }
-
-/** SQL expression for the band label of a numeric column, equal to <code>bandOf</code>. */
-export const BAND_SQL = (column: string): string =>
-	`CASE WHEN ${column} >= 90 THEN '90-100' WHEN ${column} >= 80 THEN '80-89' WHEN ${column} >= 65 THEN '65-79' WHEN ${column} >= 50 THEN '50-64' ELSE '0-49' END`;
 
 /** Monday of the week (Vietnam time) that contains an instant, as YYYY-MM-DD. Weeks start on Monday. */
 export function weekStartOf(instant: Date): string {

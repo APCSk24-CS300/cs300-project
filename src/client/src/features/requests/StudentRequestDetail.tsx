@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { appealSubjectLabel } from "./workflow-copy";
 import { participationInstant } from "@/features/participation-shared/locale";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { isApiError } from "@/libs/api-client";
@@ -24,6 +25,7 @@ export function StudentRequestDetail({ requestId }: { requestId: string }) {
   const m = requestMessages[locale];
   const resource = useAsyncResource(() => requestsApi.detail(requestId), [requestId]);
   const detail = resource.data;
+  const subject = detail?.subjectDetails;
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
@@ -56,7 +58,8 @@ export function StudentRequestDetail({ requestId }: { requestId: string }) {
     <RequestResourceNotice resource={resource} locale={locale} />
     {detail && <>
       <article className="space-y-4 rounded-card border border-divider bg-surface p-4 sm:p-6">
-        <h2 className="break-words text-xl font-semibold text-heading">{detail.request.subjectLabel}</h2>
+        <h2 className="break-words text-xl font-semibold text-heading">{appealSubjectLabel(locale,
+          subject && "policySubject" in subject ? subject.policySubject : undefined,detail.request.subjectLabel)}</h2>
         <p className="whitespace-pre-wrap break-words">{detail.description}</p>
         <dl className="grid grid-cols-2 gap-2 border-t border-divider pt-4 text-sm">
           <dt>{m.status}</dt><dd>{requestStatus[locale][detail.request.status]}</dd>

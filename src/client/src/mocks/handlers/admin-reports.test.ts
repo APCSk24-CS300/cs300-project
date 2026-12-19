@@ -28,10 +28,11 @@ describe("system reports (UC-31)", () => {
     expect((await get("/admin/reports/registrations?organizationId=2")).body.data.totals).toEqual({ confirmed: 1, waitlisted: 0, cancelled: 0 });
   });
 
-  it("training scores: five fixed bands, students without awards in the first", async () => {
+  it("training scores: five bands and separate coverage for students without a score", async () => {
     const res = await get("/admin/reports/training-scores?semesterId=20261");
-    expect(res.body.data.distribution.map((b: { range: string; studentCount: number }) => [b.range, b.studentCount])).toEqual([["0-49", 1], ["50-64", 0], ["65-79", 1], ["80-89", 1], ["90-100", 0]]);
-    expect(res.body.data.averageScore).toBe(51.67);
+    expect(res.body.data.distribution.map((b: { range: string; studentCount: number }) => [b.range, b.studentCount])).toEqual([["0-49", 0], ["50-64", 0], ["65-79", 1], ["80-89", 1], ["90-100", 0]]);
+    expect(res.body.data.averageScore).toBe(77.5);
+    expect(res.body.data.coverage.noRecords).toBe(1);
   });
 
   it("activities: totals and breakdowns", async () => {

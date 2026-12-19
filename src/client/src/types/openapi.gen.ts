@@ -366,6 +366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/activities/{activityId}/training-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication. */
+        post: operations["publishActivityTrainingPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/activities/{activityId}/participation-review": {
         parameters: {
             query?: never;
@@ -2498,6 +2515,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manager/training-score-evidence/assessment-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish reviewed classification facts
+         * @description UC-22. Requires live score.submit and certified scope for the student's scoring semester. Send null expectedVerifiedAt for initialization or the current stamp for a correction. The authorized Manager, database time and internal audit supply the provenance.
+         */
+        post: operations["publishTrainingAssessmentContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/training-score-evidence/previews": {
         parameters: {
             query?: never;
@@ -2560,6 +2597,23 @@ export interface paths {
          * @description Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged.
          */
         post: operations["confirmTrainingScoreEvidencePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training-scores/me/current-policy-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the owned policy score for the uniquely current semester */
+        get: operations["getOwnCurrentPolicyTrainingScoreSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2894,30 +2948,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/request-assignments/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get scoped routing context without request contents
-         * @description Administrator with separate effective routing authority and scope for this case. Disclose only minimal routing metadata and eligible candidates.
-         */
-        get: operations["getRequestAssignmentContext"];
-        /**
-         * Assign or reassign to a currently eligible Manager
-         * @description Administrator with separate effective routing authority and scope for this case. Require the current version and a reason. Recheck target eligibility, preserve the request and prompt history, and audit the change.
-         */
-        put: operations["assignRequestManually"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2945,6 +2975,10 @@ export interface components {
             points: number;
         } | {
             /** @enum {string} */
+            kind: "measurement";
+            measurement: number;
+        } | {
+            /** @enum {string} */
             kind: "status";
             /** @enum {string} */
             status: "completed" | "mandatory_not_completed" | "unknown";
@@ -2952,13 +2986,19 @@ export interface components {
             /** @enum {string} */
             kind: "unknown";
         };
-        /** @description Supply a stable occurrenceRef for repeatable non-activity entries. Additional Awards use the scoped activity as the occurrence and require an explicit policy rule and Manager eligibility attestation in reason. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value; revoke omits it. */
+        /** @description Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it. */
         F7PolicyEvidenceInput: {
             studentNumber: string;
-            /** @description Policy-defined logical group key returned by the options operation. */
-            groupKey: string;
+            /** @description Policy-defined group. A new rule entry derives it from the bound policy. Corrections and revocations can derive it from the stored record. */
+            groupKey?: string;
+            /** @description Optional legacy canonical occurrence identity. Omit when using sourceReference. Do not supply the generated display code here. */
             occurrenceRef?: string;
-            /** @enum {string} */
+            /** @description The verified issuer and official occurrence identifier. Use the same factual reference in Requests for the same occurrence. Available for recording a repeatable non-activity entry. */
+            sourceReference?: string;
+            /**
+             * @default record
+             * @enum {string}
+             */
             action: "record" | "correct" | "revoke";
             recordId?: string;
             expectedRevision?: number;
@@ -2970,6 +3010,7 @@ export interface components {
             interpretationRevision: string;
             semesterId: string;
             groups: {
+                display?: components["schemas"]["PolicyDisplayText"];
                 /** @description Policy-defined logical group key returned by the options operation. */
                 groupKey: string;
                 sectionKey: string;
@@ -2978,10 +3019,23 @@ export interface components {
                 identity: "occurrence" | "semester_assessment" | "activity_group";
                 /** @enum {string} */
                 awardEffect: "contribution" | "replacement" | "supplementary" | "context";
+                /**
+                 * @deprecated
+                 * @description Legacy indicator of a repeatable occurrence group. New clients use identity and supply sourceReference.
+                 */
                 requiresOccurrenceRef: boolean;
                 allowedStatuses: ("completed" | "mandatory_not_completed" | "unknown")[];
                 allowedPoints: number[];
+                /** @enum {string} */
+                frequency?: "semester" | "assessed_semester" | "reviewed_semester" | "activity" | "competition" | "project" | "paper" | "round" | "award" | "occurrence" | "decision_semester";
+                /** @description The reviewer supplies the verified evidence and eligibility basis in reason. */
+                requiresVerificationBasis?: boolean;
+                measurement?: {
+                    minimum: number;
+                    maximum: number;
+                };
                 rules: {
+                    display?: components["schemas"]["PolicyDisplayText"];
                     /** @description Published rule key from the bound policy. */
                     ruleKey: string;
                     label: string;
@@ -2998,6 +3052,8 @@ export interface components {
             /** @description Policy-defined logical group key returned by the options operation. */
             groupKey: string;
             occurrenceRef: string | null;
+            /** @description Stable display code for non-activity evidence. Existing legacy codes are preserved. */
+            readonly occurrenceCode?: string;
             /** @enum {string} */
             state: "confirmed" | "unknown" | "revoked";
             value?: components["schemas"]["F7PolicyEvidenceValue"];
@@ -3022,6 +3078,8 @@ export interface components {
                 rowId: string;
                 inputRows: number[];
                 input?: components["schemas"]["F7PolicyEvidenceInput"];
+                /** @description Display code computed from the resolved non-activity identity. */
+                readonly occurrenceCode?: string;
                 /** @enum {string} */
                 disposition: "ready" | "unchanged" | "duplicate" | "conflict" | "invalid" | "excluded";
                 before?: components["schemas"]["F7PolicyEvidenceRecord"];
@@ -3054,6 +3112,15 @@ export interface components {
                 record: components["schemas"]["F7PolicyEvidenceRecord"];
             }[];
         };
+        /** @description Optional Handbook display text for the bound or recorded policy. Existing labels and identifiers remain valid fallbacks. */
+        PolicyDisplayText: {
+            vi: components["schemas"]["PolicyDisplayEntry"];
+            en: components["schemas"]["PolicyDisplayEntry"];
+        };
+        PolicyDisplayEntry: {
+            label: string;
+            description: string | null;
+        };
         F7PolicyScoreSummary: {
             semesterId: string;
             policyKey: string | null;
@@ -3067,14 +3134,19 @@ export interface components {
             /** @enum {string|null} */
             classification: "excellent" | "good" | "fairly_good" | "average" | "weak" | "poor" | null;
             categories: {
+                display?: components["schemas"]["PolicyDisplayText"];
                 category: number;
-                maximum: number;
+                maximum: number | null;
+                label?: string;
+                /** @enum {string} */
+                polarity?: "award" | "deduction";
                 /** @description Exact signed decimal amount encoded as a string. */
                 rawPoints: string | null;
                 /** @description Exact signed decimal amount encoded as a string. */
                 effectivePoints: string | null;
                 reasonCodes: string[];
                 sections: {
+                    display?: components["schemas"]["PolicyDisplayText"];
                     sectionKey: string;
                     /** @description Exact signed decimal amount encoded as a string. */
                     rawPoints: string | null;
@@ -3082,6 +3154,7 @@ export interface components {
                     effectivePoints: string | null;
                     reasonCodes: string[];
                     rules: {
+                        display?: components["schemas"]["PolicyDisplayText"];
                         /** @description Published rule key from the bound policy. */
                         ruleKey: string;
                         /** @description Exact signed decimal amount encoded as a string. */
@@ -3095,6 +3168,7 @@ export interface components {
             reasonCodes: string[];
         };
         F7PolicyScoreContribution: {
+            display?: components["schemas"]["PolicyDisplayText"];
             contributionId: string;
             category: number;
             sectionKey: string;
@@ -3866,6 +3940,15 @@ export interface components {
             /** @description Audit reason. */
             reason: string;
         };
+        TrainingScoreReportCoverage: {
+            scored: number;
+            /** @description Students with an authoritative total of zero within the scored cohort. */
+            confirmedZero: number;
+            incomplete: number;
+            unavailable: number;
+            noRecords: number;
+            notAssessed: number;
+        };
         TrainingScoreReportResponse: {
             /** @example true */
             success: boolean;
@@ -3873,11 +3956,15 @@ export interface components {
                 /** @example sem-2026-1 */
                 semesterId?: string;
                 /** @example 4700 */
-                totalStudents?: number;
-                /** @example 75.5 */
-                averageScore?: number;
-                /** @description Always five fixed bands (0-49, 50-64, 65-79, 80-89, 90-100) on each student's total of awarded points for the semester; students with no awarded score count in the first band; unverified attendance counts as nothing. */
-                distribution?: {
+                totalStudents: number;
+                /**
+                 * @description Average over scored results. Null when there are no scored results.
+                 * @example 75.5
+                 */
+                averageScore: number | null;
+                coverage: components["schemas"]["TrainingScoreReportCoverage"];
+                /** @description Five fixed bands for scores from the shared evaluator. Date or organization filters use effective contributions within scope. */
+                distribution: {
                     /** @example 0-50 */
                     range?: string;
                     /** @example 300 */
@@ -4330,6 +4417,7 @@ export interface components {
             policyKey: string;
             /** @example 1.3.4 */
             sectionKey: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             /** @example Research meetings, seminars and specialist sessions */
             title?: string | null;
             /** @enum {string} */
@@ -4348,6 +4436,7 @@ export interface components {
             /** @example 3.3 */
             sectionKey: string;
             category: number;
+            display?: components["schemas"]["PolicyDisplayText"];
             /** @example Political, social, cultural and sports education activities */
             title: string;
             summary: string;
@@ -4773,6 +4862,8 @@ export interface components {
                 to: string;
             };
             verifiedAwards: number;
+            coverage: components["schemas"]["TrainingScoreReportCoverage"];
+            /** @description Distribution of verified effective contributions for activities within the report scope. */
             distribution: {
                 /** @enum {string} */
                 band: "0-49" | "50-64" | "65-79" | "80-89" | "90-100";
@@ -5748,17 +5839,6 @@ export interface components {
             open: true;
         };
         OpenResult: components["schemas"]["OpenedDetail"] | components["schemas"]["OpeningRefreshRequired"] | components["schemas"]["OpeningClosed"];
-        RoutingContext: {
-            requestId: components["schemas"]["RequestId"];
-            status: components["schemas"]["RequestStatus"];
-            version: number;
-            assignedManagerId: string | null;
-            eligibleManagers: components["schemas"]["Ref"][];
-        };
-        RoutingWrite: {
-            managerId: string;
-            reason: string;
-        };
         WindowResult: {
             replayed: boolean;
             original: components["schemas"]["Window"];
@@ -5845,7 +5925,7 @@ export interface components {
             /** Format: date-time */
             endedAt: string | null;
             /** @enum {string} */
-            basis: "activity" | "current_faculty";
+            basis: "activity" | "current_faculty" | "semester_faculty";
             scope: components["schemas"]["Ref"];
             /** @enum {string} */
             origin: "system" | "administrator";
@@ -5932,8 +6012,12 @@ export interface components {
              */
             occurredAt?: string;
             verificationBasis: string;
-            /** @description Optional corroborating source reference. */
+            /** @description For Manager-verified approvals, use the stable issuer and achievement reference. Reuse it in missing-score appeals for the same achievement. */
             sourceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
+            /** @description Verified first-round completion for a handbook competition rule. */
+            firstRoundCompleted?: boolean;
         };
         AlreadyReflectedActivity: {
             /** @enum {string} */
@@ -5977,11 +6061,13 @@ export interface components {
         HistoricalRuleOption: {
             rule: components["schemas"]["PolicyRuleRef"];
             semesterId: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             label: string;
         };
         /** @description Owner-authorized logical subject. Outcome or status identity can span changing rule values. */
         PolicySubjectOption: {
             subjectRef: string;
+            display?: components["schemas"]["PolicyDisplayText"];
             label: string;
             /** @enum {string} */
             kind: "occurrence" | "semester_assessment" | "outcome" | "status";
@@ -6016,6 +6102,12 @@ export interface components {
             value: components["schemas"]["UC22RuleValue"] | components["schemas"]["UC22StatusValue"];
             /** @description Required when resolving a distinct occurrence. Shared identity is validated by the server. */
             occurrenceBasis?: string;
+            /** @description Stable issuer and achievement reference required when recording a first occurrence. */
+            occurrenceReference?: string;
+            /** @description Manager attestation when the selected rule requires sessions. */
+            requiredSessionsMet?: boolean;
+            /** @description Verified first-round completion for a handbook competition rule. */
+            firstRoundCompleted?: boolean;
         };
         UC22RecordRevocation: {
             /** @enum {string} */
@@ -7296,6 +7388,61 @@ export interface operations {
             422: components["responses"]["Function7Error422"];
             428: components["responses"]["Function7Error428"];
             500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    publishActivityTrainingPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    semesterId: string;
+                    policyKey: string;
+                    interpretationRevision: string;
+                    /** @enum {string} */
+                    mode: "required_numeric_base" | "participation_only" | "outcome_deferred";
+                    ruleKey?: string;
+                    policyVersionId?: string;
+                    criterionId?: string;
+                    publicationRef: string;
+                    reason: string;
+                } & ({
+                    /** @enum {string} */
+                    mode?: "required_numeric_base";
+                } | {
+                    /** @enum {string} */
+                    mode?: "participation_only" | "outcome_deferred";
+                });
+            };
+        };
+        responses: {
+            /** @description Activity policy publication recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            activityId: string;
+                            publicationRef: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
+            409: components["responses"]["Function7Error409"];
+            422: components["responses"]["Function7Error422"];
             503: components["responses"]["Function7Error503"];
         };
     };
@@ -12330,6 +12477,50 @@ export interface operations {
             503: components["responses"]["Function7Error503"];
         };
     };
+    publishTrainingAssessmentContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    scope: {
+                        /** @enum {string} */
+                        kind: "non_activity";
+                        facultyId: string;
+                        semesterId: string;
+                    };
+                    studentNumber: string;
+                    facts: {
+                        /** @enum {string} */
+                        discipline: "none" | "reprimand" | "warning";
+                        disability: boolean;
+                        suspended: boolean;
+                        expelled: boolean;
+                        /** @enum {string|null} */
+                        handbookStatus?: "temporary_leave" | "within_training_period_no_registered_courses" | "completed_program_awaiting_graduation_eligibility" | "requires_review" | null;
+                    };
+                    reason: string;
+                    expectedVerifiedAt: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Audited facts with a new verifiedAt stamp. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Function7Error403"];
+            412: components["responses"]["Function7Error412"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
     createTrainingScoreEvidencePreview: {
         parameters: {
             query?: never;
@@ -12351,7 +12542,7 @@ export interface operations {
                     activityId?: string;
                     /**
                      * Format: binary
-                     * @description CSV or XLSX.
+                     * @description CSV or XLSX. The occurrenceRef (occurrence_ref) column is optional and accepted for legacy inputs. Use sourceReference and reason for new repeatable non-activity records. Semester assessments omit both reference columns.
                      */
                     file: string;
                 };
@@ -12533,6 +12724,36 @@ export interface operations {
             412: components["responses"]["Function7Error412"];
             422: components["responses"]["Function7Error422"];
             428: components["responses"]["Function7Error428"];
+            500: components["responses"]["Function7Error500"];
+            503: components["responses"]["Function7Error503"];
+        };
+    };
+    getOwnCurrentPolicyTrainingScoreSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative owned score summary and evidence status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: components["schemas"]["F7PolicyScoreSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["Function7Error400"];
+            401: components["responses"]["Function7Error401"];
+            403: components["responses"]["Function7Error403"];
+            404: components["responses"]["Function7Error404"];
             500: components["responses"]["Function7Error500"];
             503: components["responses"]["Function7Error503"];
         };
@@ -13309,91 +13530,6 @@ export interface operations {
                         /** @enum {boolean} */
                         success: true;
                         data: components["schemas"]["WindowResult"];
-                    };
-                };
-            };
-            400: components["responses"]["InvalidRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["StalePrecondition"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["InvalidSemantics"];
-            428: components["responses"]["MissingPrecondition"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["ServiceUnavailable"];
-        };
-    };
-    getRequestAssignmentContext: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: components["schemas"]["RequestId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Get scoped routing context without request contents */
-            200: {
-                headers: {
-                    /** @description Current authorized resource version */
-                    ETag?: string;
-                    /** @description Private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                        data: components["schemas"]["RoutingContext"];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["ServiceUnavailable"];
-        };
-    };
-    assignRequestManually: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Unique key for this semantic operation and exact authorized retries */
-                "Idempotency-Key": string;
-                /** @description Current strong request version advertised by this API */
-                "If-Match": string;
-            };
-            path: {
-                requestId: components["schemas"]["RequestId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RoutingWrite"];
-            };
-        };
-        responses: {
-            /** @description Assign or reassign to a currently eligible Manager */
-            200: {
-                headers: {
-                    /** @description Current authorized resource version */
-                    ETag?: string;
-                    /** @description Private, no-store */
-                    "Cache-Control"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        success: true;
-                        data: components["schemas"]["MutationReceipt"];
                     };
                 };
             };

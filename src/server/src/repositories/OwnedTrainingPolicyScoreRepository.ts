@@ -5,6 +5,7 @@ import type { PolicyInterpretation } from '../services/TrainingPolicyInterpretat
 import { hasConsistentAdjustments } from './ParticipationRepository.ts';
 import { readEffectiveTrainingEvidence, type CurrentTrainingEvidence } from './TrainingEvidenceRepository.ts';
 import { readHistoricalTrainingPolicy } from './TrainingPolicyRepository.ts';
+import { hasCompleteScoringInventory, hasScoringRoutine } from './ScoringInventory.ts';
 import type { ClassificationContext, EffectivePolicyInput, Orientation } from '../services/TrainingPolicyEvaluator.ts';
 
 export type PolicyContributionSource = 'base_award' | 'additional_award' | 'non_activity' | 'approved_appeal' | 'approved_recognition';
@@ -27,7 +28,7 @@ export interface ApprovedPolicyEffect {
 export interface ApprovedPolicySources {
 	effects: readonly ApprovedPolicyEffect[];
 	/** Attribution of a native UC-22 revision. The current record remains its only scoring input. */
-	evidenceProvenance?: readonly { recordId: string; revision: number }[];
+	evidenceProvenance?: readonly { recordId: string; revision: number; requiredSessionsMet?: boolean; firstRoundCompleted?: boolean }[];
 	heldNative?: {
 		scoreIds: readonly string[];
 		evidence: readonly { recordId: string; revision: number }[];
@@ -51,6 +52,7 @@ export interface LegacyAward {
 	semesterId: string;
 	targetSemesterId: string | null;
 	activityId: string | null;
+	recordedOn?: string;
 	recognitionId: string | null;
 	participationActive: boolean;
 	claimState: 'claimed' | 'quarantined' | null;
@@ -81,13 +83,22 @@ interface LinkedEvidence {
 
 export interface OwnedTrainingPolicySnapshot {
 	binding: Awaited<ReturnType<typeof readHistoricalTrainingPolicy>>;
-	evidence: readonly CurrentTrainingEvidence[];
+	evidence: readonly (CurrentTrainingEvidence & { recordedOn?: string })[];
 	links: ReadonlyMap<string, LinkedEvidence>;
 	awards: readonly LegacyAward[];
 	context?: ClassificationContext;
 	activityVersions?: Awaited<ReturnType<typeof readOfficialAwardEvidence>>;
 	approved: ApprovedPolicySources;
 	unavailable: string[];
+}
+
+export async function readOwnedScoreProof(db: PoolClient, studentId: string) {
+	const { rows:[capability] } = await db.query<{ available:boolean }>(`
+		SELECT coalesce(has_function_privilege(to_regprocedure('public.phase_c_owned_score_proof(text)'), 'EXECUTE'),false) AS available`);
+	if (!capability.available) return null;
+	const { rows:[proof] } = await db.query<{ evidence_count:string; approved_request_exists:boolean }>(
+		'SELECT * FROM public.phase_c_owned_score_proof($1)',[studentId]);
+	return proof ?? null;
 }
 
 /** No actor or semester filtering is accepted for legacy/evidence candidates until cross-term integrity is checked. */
@@ -97,21 +108,38 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		'TrainingPolicyEvidence','TrainingAssessmentContext','TrainingEvidenceState','TrainingEvidenceEvent',
 		'TrainingScore','Participation','Registration','Activity','ActivityScoreAwardClaim','Recognition','Appeal',
 		'ScoreAdjustment','ScoreChange','ActivityTrainingPolicy','TrainingScoreRuleLink','ParticipationListVersion'];
-	const { rows: grants } = await db.query<{ name: string; readable: boolean }>(`
-		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT'),false) AS readable
+	const { rows: grants } = await db.query<{ name: string; readable: boolean; protected: boolean }>(`
+		SELECT name, coalesce(has_table_privilege(to_regclass(format('%I',name)),'SELECT') OR
+			(name = 'TrainingAssessmentContext' AND (SELECT bool_and(has_column_privilege(
+				to_regclass(format('%I',name)), column_name, 'SELECT'))
+				FROM unnest(ARRAY['student_user_id','semester_id','discipline','disability','suspended','expelled','verified_at']) AS column_name)),
+			false) AS readable,
+			coalesce(row_security_active(to_regclass(format('%I',name))),false) AS protected
 		FROM unnest($1::text[]) AS name`, [names]);
 	const access = new Set(grants.filter(row => row.readable).map(row => row.name));
 	const can = (...relations: string[]) => relations.every(relation => access.has(relation));
 	const binding = can('SemesterTrainingPolicy','TrainingPolicy','TrainingPolicySection','TrainingPolicyRule')
 		? await readHistoricalTrainingPolicy(db,semesterId) : { kind:'unavailable',reason:'missing' } as const;
 	const unavailable: string[] = [];
-	const evidence: CurrentTrainingEvidence[] = [];
+	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
+		!await hasCompleteScoringInventory(db,[studentId],['TrainingScore','TrainingEvidenceState','TrainingEvidenceEvent'])) {
+		return { binding,evidence:[],links:new Map(),awards:[],context:undefined,unavailable:['evidence_reader_incomplete'],
+			activityVersions:new Map(),approved:{ effects:[] } };
+	}
+	const evidence: (CurrentTrainingEvidence & { recordedOn: string })[] = [];
 	const links = new Map<string, LinkedEvidence>();
 	if (can('TrainingEvidenceState','TrainingEvidenceEvent','TrainingPolicyEvidence')) {
 		const { rows: terms } = await db.query<{ id: string }>(`
 			SELECT DISTINCT semester_id::text AS id FROM "TrainingEvidenceState" WHERE student_user_id=$1
 		`, [studentId]);
 		for (const term of terms) evidence.push(...await readEffectiveTrainingEvidence(db,studentId,term.id));
+		if (grants.some(relation => relation.protected && ['TrainingEvidenceState','TrainingEvidenceEvent'].includes(relation.name))) {
+			const proof = await readOwnedScoreProof(db,studentId);
+			if (!proof || BigInt(proof.evidence_count) !== BigInt(evidence.length)) {
+				evidence.length = 0;
+				unavailable.push('evidence_reader_incomplete');
+			}
+		}
 		const { rows } = await db.query<LinkedEvidence>(`
 			SELECT payload.evidence_id::text AS id,student_user_id AS "studentId",semester_id::text AS "semesterId",
 				activity_id AS "activityId",payload.policy_key AS "policyKey",payload.rule_key AS "ruleKey",reviewed_points::text AS points,
@@ -127,6 +155,7 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		const claim = can('ActivityScoreAwardClaim');
 		({ rows: awards } = await db.query<LegacyAward>(`
 			SELECT t.score_id::text AS id,t.semester_id::text AS "semesterId",rec.recognition_id::text AS "recognitionId",
+				to_char(t.awarded_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS "recordedOn",
 				coalesce(r.activity_id,ap.activity_id,linked.activity_id) AS "activityId",
 				coalesce(to_jsonb(a)->>'scoring_semester_id',rec.semester_id::text) AS "targetSemesterId",
 				coalesce(p.participation_id IS NOT NULL AND p.verified_at IS NOT NULL
@@ -152,7 +181,9 @@ export async function readOwnedTrainingPolicySnapshot(db: PoolClient, studentId:
 		? await readMappedActivityAwards(db,studentId,semesterId,binding.policy,awards) : [];
 	const owner = approvedReader ? await approvedReader(db,studentId,semesterId,{ binding,evidence,awards,mappedActivityAwards:mapped }) : { effects:[] };
 	const { rows: [context] } = can('TrainingAssessmentContext') ? await db.query<ClassificationContext>(`
-		SELECT discipline,disability,suspended,expelled FROM "TrainingAssessmentContext"
+		SELECT discipline,disability,suspended,expelled
+			${binding.kind === 'resolved' && binding.policy.config ? ',handbook_status AS "handbookStatus"' : ''}
+		FROM "TrainingAssessmentContext"
 		WHERE student_user_id=$1 AND semester_id=$2 AND isfinite(verified_at)
 	`, [studentId,semesterId]) : { rows: [] };
 	const activities = [...new Set(evidence.flatMap(row => row.activityId ? [row.activityId] : []))];

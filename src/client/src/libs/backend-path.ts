@@ -55,10 +55,12 @@ const EXACT = new Set([
   "manager/categories",
   "manager/attendance-result/activities",
   "training-scores/me/policy-summary",
+  "training-scores/me/current-policy-summary",
   "training-scores/me/policy-contributions",
   "manager/training-score-evidence/options",
   "manager/training-score-evidence/records",
   "manager/training-score-evidence/previews",
+  "manager/training-score-evidence/assessment-context",
   "manager/semesters",
   "manager/training-sections",
   "manager/training-sections/suggestions",
@@ -101,7 +103,7 @@ const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
 const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
 
 export function isRequestApiPath(path: string) {
-  return /^(requests|manager\/(appeals|appeal-windows)|admin\/request-assignments)(\/|$)/.test(path);
+  return /^(requests|manager\/(appeals|appeal-windows))(\/|$)/.test(path);
 }
 
 export function requestForwardMethods(path: string): readonly string[] {
@@ -110,11 +112,10 @@ export function requestForwardMethods(path: string): readonly string[] {
   if (path === "requests/evidence-uploads") return ["POST"];
   if (path === "manager/appeals" || path === "manager/appeal-windows") return ["GET"];
   if (/^manager\/appeal-windows\/[A-Za-z0-9_-]{1,64}\/[1-9][0-9]{0,9}$/.test(path)) return ["GET","PUT"];
-  const staff = /^(manager\/appeals|admin\/request-assignments)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
-  if (staff && REQUEST_ID.test(staff[2])) {
-    if (staff[1] === "admin/request-assignments") return staff[3] ? [] : ["GET","PUT"];
-    if (staff[3] === "review-context") return ["GET"];
-    if (staff[3] === "open" || staff[3] === "actions") return ["POST"];
+  const staff = /^manager\/appeals\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (staff && REQUEST_ID.test(staff[1])) {
+    if (staff[2] === "review-context") return ["GET"];
+    if (staff[2] === "open" || staff[2] === "actions") return ["POST"];
     return [];
   }
   const [area, requestId, resource, evidenceId, ...extra] = path.split("/");
@@ -135,6 +136,7 @@ export function isAllowedBackendPath(path: string): boolean {
   }
   if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (/^admin\/training-authority\/(?:manager-faculties\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}|semesters\/[1-9][0-9]{0,9}\/(?:policy|roster(?:\/[A-Za-z0-9_-]{1,128})?))$/.test(path)) return true;
   if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "attendance-result" && segments[2] === "activities") {

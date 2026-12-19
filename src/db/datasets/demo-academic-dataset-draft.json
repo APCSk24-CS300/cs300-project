@@ -1,0 +1,1354 @@
+{
+  "metadata": {
+    "dataset_id": "myhcmus-academic-demo-draft-v1",
+    "status": "design_only_not_executable_seed",
+    "synthetic": true,
+    "reference_date": "2026-12-13",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "current_semester_id": 20261,
+    "policy_key": "hcmus-1028-2020-handbook-v1",
+    "notes": [
+      "Previous semester ID/dates and synthetic graduation date are proposals, not official calendar dates.",
+      "Current semester quarter_academic_year is the observed live value; confirm naming contract before implementation.",
+      "academic_status_at_current_term, study_year_at_current_term, graduation_date and eligible_semester_ids are design fields, not asserted database columns.",
+      "No password hashes, permission grants, grades or training scores are supplied.",
+      "New major mappings and graduation representation must be confirmed against integrated schema; null means pending mapping, not a decision to persist null.",
+      "Semester faculty membership entries are proposed facts, not certified records; create with authorized workflow.",
+      "Bind handbook policy only on a new/unbound demo term via approved publisher; never rewrite existing historical bindings or backdate publication."
+    ]
+  },
+  "semesters": [
+    {
+      "semester_id": 20252,
+      "academic_year": "2025-2026",
+      "term_number": 2,
+      "starts_at": "2026-02-01",
+      "ends_at": "2026-06-30",
+      "quarter_academic_year": null,
+      "design_status": "proposed"
+    },
+    {
+      "semester_id": 20261,
+      "academic_year": "2026-2027",
+      "term_number": 1,
+      "starts_at": "2026-09-01",
+      "ends_at": "2027-01-31",
+      "quarter_academic_year": "Q32026",
+      "design_status": "existing_live_reference"
+    }
+  ],
+  "students": [
+    {
+      "user_id": "SEED-STUDENT-MCS-2026",
+      "full_name": "Nguyễn Minh Khang",
+      "email": "student.mcs.2026@example.com",
+      "faculty_id": "SEED-FAC-MCS",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-3",
+      "full_name": "Le Quang Huy",
+      "email": "student3@example.com",
+      "faculty_id": "SEED-FAC-MCS",
+      "enrollment_year": 2025,
+      "major_id": "SEED-MAJ-CS",
+      "major_mapping_status": "existing_reference",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": true,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-1",
+      "full_name": "Nguyen Minh Anh",
+      "email": "student1@example.com",
+      "faculty_id": "SEED-FAC-MCS",
+      "enrollment_year": 2024,
+      "major_id": "SEED-MAJ-CS",
+      "major_mapping_status": "existing_reference",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": true,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MCS-2023",
+      "full_name": "Nguyễn Khánh Linh",
+      "email": "student.mcs.2023@example.com",
+      "faculty_id": "SEED-FAC-MCS",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MCS-2022",
+      "full_name": "Nguyễn Quang Minh",
+      "email": "student.mcs.2022@example.com",
+      "faculty_id": "SEED-FAC-MCS",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-IT-2026",
+      "full_name": "Trần Thảo Vy",
+      "email": "student.it.2026@example.com",
+      "faculty_id": "SEED-FAC-IT",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-IT-2025",
+      "full_name": "Trần Đức Anh",
+      "email": "student.it.2025@example.com",
+      "faculty_id": "SEED-FAC-IT",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-2",
+      "full_name": "Tran Bao Chau",
+      "email": "student2@example.com",
+      "faculty_id": "SEED-FAC-IT",
+      "enrollment_year": 2024,
+      "major_id": "SEED-MAJ-SE",
+      "major_mapping_status": "existing_reference",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": true,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-IT-2023",
+      "full_name": "Trần Tuấn Kiệt",
+      "email": "student.it.2023@example.com",
+      "faculty_id": "SEED-FAC-IT",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-IT-2022",
+      "full_name": "Trần Bảo Ngọc",
+      "email": "student.it.2022@example.com",
+      "faculty_id": "SEED-FAC-IT",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-PHYS-2026",
+      "full_name": "Lê Anh Khoa",
+      "email": "student.phys.2026@example.com",
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-PHYS-2025",
+      "full_name": "Lê Phương Thảo",
+      "email": "student.phys.2025@example.com",
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-PHYS-2024",
+      "full_name": "Lê Hoàng Nam",
+      "email": "student.phys.2024@example.com",
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-PHYS-2023",
+      "full_name": "Lê Mai Anh",
+      "email": "student.phys.2023@example.com",
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-PHYS-2022",
+      "full_name": "Lê Hải Đăng",
+      "email": "student.phys.2022@example.com",
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-CHEM-2026",
+      "full_name": "Phạm Thu Trang",
+      "email": "student.chem.2026@example.com",
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-CHEM-2025",
+      "full_name": "Phạm Nhật Minh",
+      "email": "student.chem.2025@example.com",
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-CHEM-2024",
+      "full_name": "Phạm Yến Nhi",
+      "email": "student.chem.2024@example.com",
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-CHEM-2023",
+      "full_name": "Phạm Quốc Huy",
+      "email": "student.chem.2023@example.com",
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-CHEM-2022",
+      "full_name": "Phạm Hồng Nhung",
+      "email": "student.chem.2022@example.com",
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-BIO-2026",
+      "full_name": "Võ Thiên An",
+      "email": "student.bio.2026@example.com",
+      "faculty_id": "HCMUS-FAC-BIO",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-BIO-2025",
+      "full_name": "Võ Trúc Linh",
+      "email": "student.bio.2025@example.com",
+      "faculty_id": "HCMUS-FAC-BIO",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-BIO-2024",
+      "full_name": "Võ Hữu Phúc",
+      "email": "student.bio.2024@example.com",
+      "faculty_id": "HCMUS-FAC-BIO",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-BIO-2023",
+      "full_name": "Võ Thanh Tâm",
+      "email": "student.bio.2023@example.com",
+      "faculty_id": "HCMUS-FAC-BIO",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-BIO-2022",
+      "full_name": "Võ Đình Phúc",
+      "email": "student.bio.2022@example.com",
+      "faculty_id": "HCMUS-FAC-BIO",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ENV-2026",
+      "full_name": "Đặng Diệu Anh",
+      "email": "student.env.2026@example.com",
+      "faculty_id": "HCMUS-FAC-ENV",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ENV-2025",
+      "full_name": "Đặng Trọng Nghĩa",
+      "email": "student.env.2025@example.com",
+      "faculty_id": "HCMUS-FAC-ENV",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ENV-2024",
+      "full_name": "Đặng Kim Ngân",
+      "email": "student.env.2024@example.com",
+      "faculty_id": "HCMUS-FAC-ENV",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ENV-2023",
+      "full_name": "Đặng Đăng Khoa",
+      "email": "student.env.2023@example.com",
+      "faculty_id": "HCMUS-FAC-ENV",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ENV-2022",
+      "full_name": "Đặng Bích Ngọc",
+      "email": "student.env.2022@example.com",
+      "faculty_id": "HCMUS-FAC-ENV",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-GEO-2026",
+      "full_name": "Bùi Khôi Nguyên",
+      "email": "student.geo.2026@example.com",
+      "faculty_id": "HCMUS-FAC-GEO",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-GEO-2025",
+      "full_name": "Bùi Hà My",
+      "email": "student.geo.2025@example.com",
+      "faculty_id": "HCMUS-FAC-GEO",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-GEO-2024",
+      "full_name": "Bùi Minh Quân",
+      "email": "student.geo.2024@example.com",
+      "faculty_id": "HCMUS-FAC-GEO",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-GEO-2023",
+      "full_name": "Bùi Thùy Dương",
+      "email": "student.geo.2023@example.com",
+      "faculty_id": "HCMUS-FAC-GEO",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-GEO-2022",
+      "full_name": "Bùi Hải Long",
+      "email": "student.geo.2022@example.com",
+      "faculty_id": "HCMUS-FAC-GEO",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MAT-2026",
+      "full_name": "Hoàng Tường Vi",
+      "email": "student.mat.2026@example.com",
+      "faculty_id": "HCMUS-FAC-MAT",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MAT-2025",
+      "full_name": "Hoàng Bảo Long",
+      "email": "student.mat.2025@example.com",
+      "faculty_id": "HCMUS-FAC-MAT",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MAT-2024",
+      "full_name": "Hoàng Lan Anh",
+      "email": "student.mat.2024@example.com",
+      "faculty_id": "HCMUS-FAC-MAT",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MAT-2023",
+      "full_name": "Hoàng Việt Anh",
+      "email": "student.mat.2023@example.com",
+      "faculty_id": "HCMUS-FAC-MAT",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-MAT-2022",
+      "full_name": "Hoàng Như Ý",
+      "email": "student.mat.2022@example.com",
+      "faculty_id": "HCMUS-FAC-MAT",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ELT-2026",
+      "full_name": "Đỗ Đức Minh",
+      "email": "student.elt.2026@example.com",
+      "faculty_id": "HCMUS-FAC-ELT",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ELT-2025",
+      "full_name": "Đỗ Hương Giang",
+      "email": "student.elt.2025@example.com",
+      "faculty_id": "HCMUS-FAC-ELT",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ELT-2024",
+      "full_name": "Đỗ Xuân Phúc",
+      "email": "student.elt.2024@example.com",
+      "faculty_id": "HCMUS-FAC-ELT",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ELT-2023",
+      "full_name": "Đỗ Quỳnh Anh",
+      "email": "student.elt.2023@example.com",
+      "faculty_id": "HCMUS-FAC-ELT",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-ELT-2022",
+      "full_name": "Đỗ Gia Huy",
+      "email": "student.elt.2022@example.com",
+      "faculty_id": "HCMUS-FAC-ELT",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-INT-2026",
+      "full_name": "Phan Tú Anh",
+      "email": "student.int.2026@example.com",
+      "faculty_id": "HCMUS-FAC-INT",
+      "enrollment_year": 2026,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 1,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-INT-2025",
+      "full_name": "Phan Thành Đạt",
+      "email": "student.int.2025@example.com",
+      "faculty_id": "HCMUS-FAC-INT",
+      "enrollment_year": 2025,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 2,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-INT-2024",
+      "full_name": "Phan Ngọc Mai",
+      "email": "student.int.2024@example.com",
+      "faculty_id": "HCMUS-FAC-INT",
+      "enrollment_year": 2024,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 3,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-INT-2023",
+      "full_name": "Phan Tiến Dũng",
+      "email": "student.int.2023@example.com",
+      "faculty_id": "HCMUS-FAC-INT",
+      "enrollment_year": 2023,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "enrolled",
+      "study_year_at_current_term": 4,
+      "graduation_date": null,
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252,
+        20261
+      ]
+    },
+    {
+      "user_id": "SEED-STUDENT-INT-2022",
+      "full_name": "Phan Bảo Trâm",
+      "email": "student.int.2022@example.com",
+      "faculty_id": "HCMUS-FAC-INT",
+      "enrollment_year": 2022,
+      "major_id": null,
+      "major_mapping_status": "pending_review",
+      "academic_status_at_current_term": "graduated",
+      "study_year_at_current_term": null,
+      "graduation_date": "2026-07-31",
+      "preserve_existing_identity": false,
+      "eligible_semester_ids": [
+        20252
+      ]
+    }
+  ],
+  "semester_faculty_memberships": [
+    {
+      "student_user_id": "SEED-STUDENT-MCS-2026",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-3",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-3",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-1",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-1",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MCS-2023",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MCS-2023",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MCS-2022",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-MCS",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2026",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2025",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2025",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-2",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-2",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2023",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2023",
+      "semester_id": 20261,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-IT-2022",
+      "semester_id": 20252,
+      "faculty_id": "SEED-FAC-IT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-PHYS-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-PHYS",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-CHEM-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-CHEM",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-BIO-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-BIO",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ENV-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ENV",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-GEO-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-GEO",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-MAT-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-MAT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-ELT-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-ELT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2026",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2025",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 1
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2025",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2024",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 2
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2024",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2023",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 3
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2023",
+      "semester_id": 20261,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 4
+    },
+    {
+      "student_user_id": "SEED-STUDENT-INT-2022",
+      "semester_id": 20252,
+      "faculty_id": "HCMUS-FAC-INT",
+      "study_year_at_term": 4
+    }
+  ]
+}

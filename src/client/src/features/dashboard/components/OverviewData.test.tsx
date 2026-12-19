@@ -70,9 +70,15 @@ const registrationReport = (totals = { confirmed: 4, waitlisted: 2, cancelled: 1
   area: "registrations",
   data: { totals, weekly },
 });
-const scoreReport = (totalStudents = 3, averageScore = 71): ReportData => ({
+const scoreReport = (totalStudents = 3, averageScore: number | null = 71): ReportData => ({
   area: "training-scores",
-  data: { semesterId: "20261", totalStudents, averageScore, distribution: totalStudents ? [{ range: "65-79", studentCount: totalStudents }] : [] },
+  data: {
+    semesterId: "20261",
+    totalStudents,
+    averageScore,
+    coverage: { scored: totalStudents, confirmedZero: 0, incomplete: 0, unavailable: 0, noRecords: 0, notAssessed: 0 },
+    distribution: totalStudents ? [{ range: "65-79", studentCount: totalStudents }] : [],
+  },
 });
 const reportFor = (area: ReportArea): ReportData =>
   area === "activities" ? activityReport() : area === "registrations" ? registrationReport() : scoreReport();
@@ -274,7 +280,7 @@ describe("UC-32 overview", () => {
         ? activityReport(0, 0)
         : area === "registrations"
           ? registrationReport({ confirmed: 0, waitlisted: 0, cancelled: 0 }, [])
-          : scoreReport(0, 0),
+          : scoreReport(0, null),
     );
     render(<OverviewData role="administrator" />);
     expect(await screen.findByText("No score data")).toBeInTheDocument();
@@ -325,6 +331,7 @@ describe("UC-32 overview", () => {
       "/manager/activities",
       "/manager/registrations",
       "/manager/activities",
+      "/manager/reports",
     ]);
     manager.unmount();
 

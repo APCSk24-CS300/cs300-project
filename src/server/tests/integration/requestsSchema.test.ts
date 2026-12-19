@@ -128,9 +128,10 @@ async function seedSharedLegacy(pool: Pool) {
 test('023–025 follow the numbered ledger and existing hosted packaging conventions',async () => {
 	const directory = (path: string) => readdir(new URL(path+'/',project));
 	const numbered = (await directory('db/migrations')).filter(file => /^[0-9]{3}_.*\.sql$/.test(file)).sort();
-	// Consecutive in the ledger; later migrations (026 onwards) may follow them.
-	const first = numbered.indexOf(numberedNames[0]+'.sql');
-	assert.deepEqual(numbered.slice(first,first+numberedNames.length),numberedNames.map(name => name+'.sql'));
+	const names = numberedNames.map(name => name+'.sql');
+	const start = numbered.indexOf(names[0]);
+	assert.ok(start >= 0);
+	assert.deepEqual(numbered.slice(start,start+names.length),names);
 	const hosted = await directory('supabase/migrations');
 	const pending = await directory('supabase/pending');
 	for (const name of numberedNames) {

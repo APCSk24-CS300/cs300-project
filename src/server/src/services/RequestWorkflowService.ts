@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requestNotFound, requestUnavailable, RequestError, requireAssignedReview, requireRequestActor, requireRequestOwner,
-	requireScopedGrant, type RequestScopeProvider } from '../middleware/RequireRequestAccess.ts';
+	requireScopedGrant, type RequestReviewScopeProvider } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { closeRequestAssignment, lockRequestWorkloads } from '../repositories/RequestAssignmentRepository.ts';
 import { advanceRequest, currentRequestAssignment, insertManagedRequest, lockRequestReplay, outstandingRequestPrompt,
@@ -10,6 +10,7 @@ import { promoteRequestEvidence } from './RequestEvidenceService.ts';
 import type { ActivityAppealApproval, ActivityAppealCommand } from './ActivityAppealApproval.ts';
 import type { NonActivityAppealApproval, NonActivityAppealCommand } from './NonActivityAppealApproval.ts';
 import type { RecognitionApproval, RecognitionCommand } from './RecognitionApproval.ts';
+import { privateScoringScopeRequired, type bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
 
 export type RevisionInput = {
 	description: string;
@@ -30,12 +31,13 @@ type Recorded = ReturnType<typeof receipt> & { assignmentId?: string; recordedAt
 type Authority = {
 	authorizeFiling(db: PoolClient, ownerId: string, input: RequestFiling): Promise<void | RequestSubject>;
 	authorizeEdit(db: PoolClient, head: ManagedRequest, input: RevisionInput, contextToken?: string): Promise<void>;
-	reviewScope: RequestScopeProvider;
+	reviewScope: RequestReviewScopeProvider;
 	prepareReview(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment): Promise<object>;
 	authorizeDuplicate?(db: PoolClient, actor: string, head: ManagedRequest, reference: string): Promise<boolean>;
 	activityAppealApproval?: ActivityAppealApproval;
 	nonActivityAppealApproval?: NonActivityAppealApproval;
 	recognitionApproval?: RecognitionApproval;
+	bindScoringScope?: typeof bindRequestScoringScope;
 	routeInitial(db: PoolClient, head: ManagedRequest): Promise<ManagedRequest>;
 };
 
@@ -130,12 +132,14 @@ export class RequestWorkflowService {
 				const subject = await readManagedRequest(db,requestId);
 				if (subject && !requestIsTerminal(subject.status)) {
 					const current = await currentRequestAssignment(db,subject.id);
-					if (current?.managerId === actorId) {
+					if (current?.managerId === actorId && (!this.authority.bindScoringScope || !await privateScoringScopeRequired(db) ||
+						await this.authority.reviewScope(db,actorId,current.scope,subject) === 'allowed' &&
+						await this.authority.bindScoringScope(db,subject,current))) {
 						if (activityScoring && subject.kind === 'activity_score_appeal') scoringLocked = await activityScoring.lock(db,subject);
 						if (nonActivityScoring && subject.kind === 'non_activity_score_appeal') {
-							evidenceLock = await nonActivityScoring.lock(db,subject,current);
+							evidenceLock = await nonActivityScoring.lock(db,subject,current,'recordChange' in action ? action : undefined);
 						}
-						if (recognition && subject.kind === 'external_recognition') evidenceLock = await recognition.lock(db,subject,current);
+						if (recognition && subject.kind === 'external_recognition' && 'recognition' in action) evidenceLock = await recognition.lock(db,subject,current,action);
 					}
 				}
 			}
@@ -149,7 +153,7 @@ export class RequestWorkflowService {
 			if (isManager) {
 				if (!reviewAssignment || reviewAssignment.managerId !== actorId) return requestNotFound();
 				requireAssignedReview(actor, actorId, reviewAssignment.managerId,
-					await this.authority.reviewScope(db, actorId, reviewAssignment.scope));
+					await this.authority.reviewScope(db, actorId, reviewAssignment.scope, head));
 			} else requireRequestOwner(actor, actorId, head.ownerId);
 
 			const replay = { actorId, operation: action.kind, target: `request:${head.id}`, key,
@@ -174,6 +178,8 @@ export class RequestWorkflowService {
 				const blocked = () => new RequestError(409, 'SCORING_CONFIGURATION_REQUIRED', 'The scoring effect cannot be verified');
 				if (!('decisionToken' in action)) throw blocked();
 				if (!assignment || (head.status !== 'under_review' && head.status !== 'additional_information_required')) return invalidState();
+				if (this.authority.bindScoringScope &&
+					!await this.authority.bindScoringScope(db,head,assignment,action.kind === 'approve')) throw blocked();
 				let decision;
 				if ('recognition' in action && recognition && evidenceLock !== undefined) {
 					decision = await recognition.decide(db,head,assignment,action,evidenceLock);
@@ -183,6 +189,7 @@ export class RequestWorkflowService {
 					decision = await activityScoring.decide(db,head,assignment,action);
 				} else throw blocked();
 				await lockRequestWorkloads(db,[assignment.managerId]);
+				requireScopedGrant(await this.authority.reviewScope(db, actorId, assignment.scope, head));
 				await closeRequestAssignment(db,assignment.id,'decision');
 				await db.query(`UPDATE "RequestInformationPrompt" SET closure='decision',closed_at=clock_timestamp()
 					WHERE request_id=$1 AND closed_at IS NULL`,[head.id]);
@@ -209,7 +216,7 @@ export class RequestWorkflowService {
 				return { replayed: false, original, current: original, kind: 'detail' as const, detail };
 			}
 
-			const existing = isManager ? assignment : await this.recheckOwnerAssignment(db, assignment);
+			const existing = isManager ? assignment : await this.recheckOwnerAssignment(db, head, assignment);
 			const changed = await this.changeRequest(db, actorId, head, existing, action);
 			await auditRequest(db, actorId, action.kind, changed, head);
 			const noticeTo = isManager ? head.ownerId : existing?.managerId;
@@ -235,14 +242,13 @@ export class RequestWorkflowService {
 			? { kind: 'faculty', id: row.facultyId } : { kind: 'activity', id: row.activityId } };
 	}
 
-	private async recheckOwnerAssignment(db: PoolClient, assignment: RequestAssignment | null) {
+	private async recheckOwnerAssignment(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment | null) {
 		if (!assignment) return null;
 		const actor = await readRequestActor(db, assignment.managerId);
 		let eligible = false;
 		if (actor?.active && !actor.mustChangePassword && actor.roles.length === 1 && actor.roles[0] === 'manager' &&
 			actor.permissions.includes('appeal.review')) {
-			const grant = await this.authority.reviewScope(db, assignment.managerId, assignment.scope);
-			if (grant === 'unavailable') requireScopedGrant(grant);
+			const grant = await this.authority.reviewScope(db, assignment.managerId, assignment.scope, head);
 			eligible = grant === 'allowed';
 		}
 		if (eligible) return assignment;

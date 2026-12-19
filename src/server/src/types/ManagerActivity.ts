@@ -14,6 +14,7 @@ export interface FieldError {
 }
 
 export interface SessionInput {
+	mandatory?: boolean
 	startsAt: string,
 	endsAt: string,
 	accessMode: AccessMode,
@@ -38,6 +39,7 @@ export interface TrainingSectionInput {
 
 /** The stored section of an activity (Activity.training_* columns, migration 010). A relationship, never a point award. */
 export interface ActivityTrainingSection {
+	display?: import('../repositories/TrainingPolicyTextRepository.ts').PolicyDisplayText,
 	policyKey: string,
 	sectionKey: string,
 	title: string | null,

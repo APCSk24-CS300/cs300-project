@@ -116,14 +116,18 @@ export const adminReportHandlers = [
     if (f instanceof Response) return f;
     const scoped = AWARDS.filter((a) => (!f.semesterId || a.semesterId === f.semesterId) && inDates(a.day, f)
       && (!f.organizationId || (a.activityId !== null && activityById(a.activityId).organizationId === f.organizationId)));
-    const totals = STUDENTS.map((id) => scoped.filter((a) => a.studentId === id).reduce((s, a) => s + a.points, 0));
+    const totals = STUDENTS.flatMap((id) => {
+      const awards = scoped.filter((a) => a.studentId === id);
+      return awards.length ? [awards.reduce((s,a) => s+a.points,0)] : [];
+    });
     const counts = [0, 0, 0, 0, 0];
     for (const t of totals) counts[bandIndex(t)] += 1;
     const sum = totals.reduce((s, t) => s + t, 0);
     return ok({
       ...(f.semesterId ? { semesterId: f.semesterId } : {}),
-      totalStudents: totals.length,
-      averageScore: Math.round((sum / totals.length) * 100) / 100,
+      totalStudents: STUDENTS.length,
+      averageScore: totals.length ? Math.round((sum / totals.length) * 100) / 100 : null,
+      coverage: { scored:totals.length,confirmedZero:totals.filter(total => total === 0).length,incomplete:0,unavailable:0,noRecords:STUDENTS.length-totals.length,notAssessed:0 },
       distribution: BANDS.map((range, i) => ({ range, studentCount: counts[i] })),
     }, 200, noStore);
   })),

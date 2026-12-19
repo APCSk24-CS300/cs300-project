@@ -5,6 +5,7 @@ import { setTokenProvider } from "@/libs/api-client";
 import { readDb } from "@/mocks/db/store";
 import { server } from "@/mocks/node";
 import { issueToken } from "@/mocks/utils/token";
+import { ok } from "@/mocks/utils/envelope";
 import { NonActivityTrainingScoresView } from "./NonActivityTrainingScoresView";
 import { nonActivityScoreApi as api } from "./non-activity-score-api";
 import { evidenceMessages } from "./messages";
@@ -58,6 +59,7 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   type(en.points,"0");
   click(en.review);
   expect(await screen.findByRole("table",{ name:en.preview })).toBeVisible();
+  const code=screen.getByText(/^NONACT-20261-GPA-/).textContent;
   click(en.selectAll);
   click(en.confirm);
   let dialog=within(await screen.findByRole("dialog"));
@@ -67,6 +69,8 @@ it("L04/L08 confirms a manual explicit zero, then performs a reviewed correction
   const records=await screen.findByRole("table",{ name:en.records });
   click(en.correct,within(records));
   dialog=within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveValue(code);
+  expect(dialog.getByRole("textbox",{ name:en.occurrence })).toHaveAttribute("readonly");
   type(en.reason,"Checked semester assessment",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"points"} });
   type(en.points,"10",dialog);
@@ -97,7 +101,8 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   const dialog=within(await screen.findByRole("dialog"));
   type(en.student,"23127001",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.group }),{ target:{value:"4.1.blood"} });
-  type(en.occurrence,ref+"-repair",dialog);
+  type(en.sourceReference,"Blood Bank / "+ref+"-repair",dialog);
+  type(en.sourceVerification,"Verified the issuer receipt",dialog);
   fireEvent.change(dialog.getByRole("combobox",{ name:en.choice }),{ target:{value:"rule:4.1.blood"} });
   click(en.save,dialog);
   await screen.findByRole("checkbox",{ name:en.select+" 3" });
@@ -108,6 +113,21 @@ it("L02/L10/L22 reviews CSV, repairs or excludes invalid rows and confirms the c
   click(en.confirm);
   click(en.confirm,within(await screen.findByRole("dialog")));
   expect(within(await screen.findByRole("table",{name:en.receipt})).getByText(en.recorded)).toBeVisible();
+});
+
+it("collects the verified source for a repeatable manual entry and displays its generated code",async()=>{
+  open();
+  await selectScope();
+  await choose(en.group,"4.1.blood");
+  type(en.student,"23127001");
+  await choose(en.choice,"rule:4.1.blood");
+  expect(screen.queryByRole("textbox",{ name:en.occurrence })).toBeNull();
+  expect(screen.getByRole("button",{ name:en.review })).toBeDisabled();
+  type(en.sourceReference,"Blood Bank / UI-"+crypto.randomUUID());
+  type(en.sourceVerification,"Matched the issuer receipt");
+  click(en.review);
+  const preview=within(await screen.findByRole("table",{ name:en.preview }));
+  expect(preview.getByText(/^NONACT-20261-4-1-BLOOD-/)).toBeVisible();
 });
 
 it("L11 MSW returns the original receipt on exact replay with conditional headers",async()=>{
@@ -180,4 +200,33 @@ it("H08/H10 reviews and confirms a bilingual activity award through the shared M
   const receipt=await screen.findByRole("table",{name:vi.receipt});
   expect(within(receipt).getByText("10")).toBeVisible();
   expect(within(await screen.findByRole("table",{name:vi.records})).getByText("23127999")).toBeVisible();
+});
+
+it.each([false,true])("localizes both evidence scopes without resetting group, rule or draft (activity=%s)",async activity=>{
+  token();
+  const display=(en: string, vi: string)=>({en:{label:en,description:null},vi:{label:vi,description:null}});
+  const scopes: string[]=[];
+  server.use(http.get(url+"/training-score-evidence/options",({request})=>{
+    scopes.push(new URL(request.url).searchParams.get("kind") ?? "");
+    return ok({policyKey:"hcmus-1028-2020-handbook-v1",interpretationRevision:"training-policy-config-v1",
+      semesterId:"20261",groups:[{groupKey:"1.9",sectionKey:"1.9",category:1,
+        identity:activity?"activity_group":"occurrence",awardEffect:"contribution",requiresOccurrenceRef:!activity,
+        allowedStatuses:[],allowedPoints:[],display:display("Academic activities","Hoạt động học thuật"),
+        rules:[{ruleKey:"1.9.seminar",label:"Legacy fallback",fixedPoints:5,minimumPoints:null,maximumPoints:null,
+          display:display("Seminar","Hội thảo")}]}]});
+  }));
+  const props=activity?{activityId:"UC21-B3-VERIFIED"}:{};
+  const view=render(<NonActivityTrainingScoresView {...props} language="en"/>);
+  if(!activity) await selectScope();
+  expect(await screen.findByRole("option",{name:"Academic activities"})).toBeVisible();
+  await choose(en.group,"1.9");
+  await choose(en.choice,"rule:1.9.seminar");
+  type(en.student,"23127999");
+  view.rerender(<NonActivityTrainingScoresView {...props} language="vi"/>);
+  expect(screen.getByRole("option",{name:"Hoạt động học thuật"})).toBeVisible();
+  expect(screen.getByRole("option",{name:"Hội thảo (1.9.seminar)"})).toBeVisible();
+  expect(screen.getByRole("combobox",{name:vi.group})).toHaveValue("1.9");
+  expect(screen.getByRole("combobox",{name:vi.choice})).toHaveValue("rule:1.9.seminar");
+  expect(screen.getByLabelText(vi.student)).toHaveValue("23127999");
+  expect(scopes).toEqual([activity?"additional_award":"non_activity"]);
 });

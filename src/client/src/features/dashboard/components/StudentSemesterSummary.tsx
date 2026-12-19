@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import type { ActivityRegistrationDetail } from "@/features/registrations/types/registration";
-
-const MOCK_POINTS_PER_ACTIVITY = 5;
+import { trainingScoresApi } from "@/features/student-training-scores/training-scores-api";
+import { policyScoreMessages } from "@/features/student-training-scores/messages";
+import { useLocale } from "next-intl";
 
 type SemesterSummary = {
   semesterName: string | null;
   registeredActivities: number;
-  confirmedActivities: number;
   partial: boolean;
 };
 
@@ -26,7 +26,7 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
     registration.status === "confirmed" || registration.status === "pending_approval" || registration.status === "waitlisted",
   );
   if (activeRegistrations.length === 0) {
-    return { semesterName: null, registeredActivities: 0, confirmedActivities: 0, partial: false };
+    return { semesterName: null, registeredActivities: 0, partial: false };
   }
 
   const results = await Promise.allSettled(
@@ -45,20 +45,15 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
     .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())[0];
 
   if (!activeSemester) {
-    return { semesterName: null, registeredActivities: 0, confirmedActivities: 0, partial: results.some((result) => result.status === "rejected") };
+    return { semesterName: null, registeredActivities: 0, partial: results.some((result) => result.status === "rejected") };
   }
 
   const inCurrentSemester = details.filter(({ activity }) =>
     semestersOf(activity).some((semester) => semester.id === activeSemester.id),
   );
-  const expectedScoreActivities = inCurrentSemester.filter(({ registration, activity }) =>
-    registration.status === "confirmed" && (activity.scoringSemester?.id == null || activity.scoringSemester.id === activeSemester.id),
-  ).length;
-
   return {
     semesterName: activeSemester.name,
     registeredActivities: inCurrentSemester.length,
-    confirmedActivities: expectedScoreActivities,
     partial: results.some((result) => result.status === "rejected"),
   };
 }
@@ -78,14 +73,22 @@ function MetricCard({ title, value, detail, href, actionLabel }: { title: string
   );
 }
 
-/** Current-semester counts use activity semester metadata; the score is a clearly labeled placeholder until DRS is available. */
+/** Show registration counts alongside the same policy score used by UC-24. */
 export function StudentSemesterSummary() {
+  const locale = useLocale();
   const t = useTranslations("dashboard.semester");
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
+  const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
+  const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
+  const total = score.data?.total ?? null;
+  const detail = score.status === "loading" ? "Loading your current-semester training score."
+    : total === 0 ? scoreCopy.effects.confirmed_zero : scoreCopy.states[score.data?.status ?? "unavailable"];
+  const scores = <MetricCard title="Training scores" value={total === null ? "—" : `${total} / 100`} detail={detail}
+    href="/student/training-scores" actionLabel="View training scores" />;
   if (summary.status === "loading") {
     return <>
       <MetricCard title={t("registered")} value="…" detail={t("loadingRegistrations")} href="/student/registrations" actionLabel={t("viewRegistrations")} />
-      <MetricCard title={t("expected")} value="…" detail={t("loadingEstimate")} href="/student/activities" actionLabel={t("browseActivities")} />
+      {scores}
     </>;
   }
   if (summary.status !== "success" || !summary.data) {
@@ -94,13 +97,11 @@ export function StudentSemesterSummary() {
       : t("failed");
     return <>
       <MetricCard title={t("registered")} value="—" detail={detail} href="/student/registrations" actionLabel={t("viewRegistrations")} />
-      <MetricCard title={t("expected")} value="—" detail={t("estimateUnavailable")} href="/student/activities" actionLabel={t("browseActivities")} />
+      {scores}
     </>;
   }
 
-  const { semesterName, registeredActivities, confirmedActivities, partial } = summary.data;
-  const expectedPoints = confirmedActivities * MOCK_POINTS_PER_ACTIVITY;
-  const qualifier = partial ? t("partialNote") : "";
+  const { semesterName, registeredActivities, partial } = summary.data;
   const semester = semesterName ?? t("current");
   return <>
     <MetricCard
@@ -110,12 +111,6 @@ export function StudentSemesterSummary() {
       href="/student/registrations"
       actionLabel={t("viewRegistrations")}
     />
-    <MetricCard
-      title={t("expected")}
-      value={t("points", { count: expectedPoints })}
-      detail={t("estimateDetail", { semester, qualifier })}
-      href="/student/activities"
-      actionLabel={t("browseActivities")}
-    />
+    {scores}
   </>;
 }

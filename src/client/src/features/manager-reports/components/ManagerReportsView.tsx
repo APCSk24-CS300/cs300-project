@@ -120,7 +120,8 @@ function RegistrationsBody({ report }: { report: ManagerRegistrationsReport }) {
 
 function ScoresBody({ report }: { report: ManagerTrainingScoresReport }) {
   const t = useTranslations("managerReports.view");
-  const students = report.distribution.reduce((n, d) => n + d.students, 0);
+  const { scored,incomplete,unavailable,noRecords,notAssessed } = report.coverage;
+  const students = scored+incomplete+unavailable+noRecords+notAssessed;
   if (students === 0) return <EmptyState className="min-h-0" title={t("noStudents")} description={t("noStudentsDescription")} />;
   const max = Math.max(0, ...report.distribution.map((d) => d.students));
   const columns: Column<ManagerTrainingScoresReport["distribution"][number]>[] = [
@@ -135,6 +136,7 @@ function ScoresBody({ report }: { report: ManagerTrainingScoresReport }) {
         <Metric label={t("awards")} value={report.verifiedAwards} />
       </dl>
       <p className="text-sm text-text-muted">{t("onlyVerified")}</p>
+      <p className="text-sm text-text-muted">{t("scoreCoverage",{ ...report.coverage })}</p>
       <DataTable caption={t("distribution")} columns={columns} rows={report.distribution} rowKey={(d) => d.band} />
     </div>
   );

@@ -5,9 +5,9 @@ import {
 	lockTrainingEvidenceReview, readTrainingEvidenceIdentity,
 	type CurrentTrainingEvidence, type EvidenceReceipt, type EvidenceReviewRow, type EvidenceScope, type ReviewedEvidenceRow, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { Function7Error, missing } from './Function7Access.ts';
-import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
+import { authorizeTrainingEvidenceFaculty, matchesFacultyFence, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
 import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import type { PolicyInterpretation } from './TrainingPolicyInterpretation.ts';
@@ -19,6 +19,7 @@ export interface RuleEvidenceWrite {
 	policyKey: string;
 	ruleKey: string;
 	points: number;
+	measurement?: number;
 	occurrenceKey: string;
 	submissionRef: string;
 }
@@ -27,6 +28,9 @@ export interface EvidenceDependencies {
 	faculty?: FacultyEvidenceProvider;
 	/** Owner boundary. There is no default writer or runtime grant. */
 	insertRuleEvidence?: (db: PoolClient, input: RuleEvidenceWrite) => Promise<string>;
+	/** Certify the reviewed fact (including status, correction or revocation) before materialization. */
+	authorizePublication?: (db: PoolClient, input: { actor: string; scope: EvidenceScope; reviewId: string;
+		policy: PolicyInterpretation; item: ReviewedEvidenceRow }) => Promise<string>;
 	/** Activity ownership and binding are revalidated within the transaction. */
 	authorizeActivity?: (db: PoolClient, actor: string, scope: Extract<EvidenceScope, { kind: 'activity' }>,
 		rows: readonly EvidenceReviewRow[]) => Promise<string>;
@@ -80,11 +84,14 @@ function prepare(policy: PolicyInterpretation, row: EvidenceReviewRow, scope: Ev
 	if (scope.kind === 'faculty' && (entry.rule?.scope === 'occurrence') !== (row.occurrenceRef !== undefined)) {
 		return invalid('Occurrence reference does not match the policy identity');
 	}
-	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence')) {
+	if (policy.config && !row.reason?.trim()) return invalid('Record the verified source, semester and eligibility basis');
+	if (scope.kind === 'activity' && (!entry.rule || entry.rule.scope !== 'occurrence' ||
+		entry.rule.config && (entry.rule.config.activityAward !== true || (entry.points ?? -1) < 0))) {
 		return invalid('Activity evidence requires an activity occurrence rule');
 	}
 	const status = row.entry.kind === 'unknown' || entry.orientation === 'unknown' ? 'unknown' : 'confirmed';
-	const normalized = entry.rule ? { kind: 'rule' as const, ruleKey: entry.rule.key, points: entry.points! } : row.entry;
+	const normalized = entry.rule && row.entry.kind !== 'measurement'
+		? { kind: 'rule' as const, ruleKey: entry.rule.key, points: entry.points! } : row.entry;
 	return { row: { ...row, entry: normalized, inputRows }, ruleKey: entry.rule?.key ?? null, points: entry.points, status };
 }
 
@@ -228,7 +235,8 @@ export class TrainingEvidenceLifecycle {
 			return replay.receipt;
 		}
 		if (review.revision !== command.revision) throw new Function7Error(412, 'PRECONDITION_FAILED', 'Preview revision changed');
-		if (review.receipt || review.expired || review.cancelled || fence !== review.fence) {
+		const authorityMatches = review.scope.kind === 'faculty' ? matchesFacultyFence(review.fence, fence) : fence === review.fence;
+		if (review.receipt || review.expired || review.cancelled || !authorityMatches) {
 			return conflict('Re-review the evidence against its current revision and authority');
 		}
 		if (selected.some(item => item.row.operation !== 'confirm') && command.acknowledgeChanges !== true) {
@@ -250,9 +258,13 @@ export class TrainingEvidenceLifecycle {
 		if (review.scope.kind === 'activity') {
 			const issues = await this.dependencies.validateActivity?.(db,review.scope,prepared.map(item => item.row));
 			if (!issues || issues.size) return conflict(issues?.values().next().value ?? 'Activity eligibility is unavailable');
+		} else if (fence !== await this.authorize(db, actor, review.scope, prepared.map(item => item.row))) {
+			return conflict('Re-review the evidence against its current faculty authority');
 		}
 		for (const item of prepared) {
-			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item));
+			const publicationRef = await this.dependencies.authorizePublication?.(db, {
+				actor, scope: review.scope, reviewId: review.reviewId, policy, item });
+			receipt.rows.push(await this.apply(db, actor, review.scope, policy, review.reviewId, item, publicationRef));
 		}
 		await db.query(`UPDATE "TrainingEvidenceReview" SET confirmation_key=$2, request_fingerprint=$3, receipt=$4
 			WHERE review_id=$1`, [review.reviewId, command.confirmationKey, fingerprint, JSON.stringify(receipt)]);
@@ -283,6 +295,9 @@ export class TrainingEvidenceLifecycle {
 		if (result.kind !== 'resolved') {
 			throw new Function7Error(503, 'SCORING_CONFIGURATION_REQUIRED', 'The approved historical policy is unavailable');
 		}
+		if (await trainingPolicyRetiredForWrites(db, result.binding.policyKey)) {
+			throw new Function7Error(409, 'SCORING_CONFIGURATION_REQUIRED', 'The bound policy is retired for new evidence decisions');
+		}
 		return result.policy;
 	}
 
@@ -295,7 +310,7 @@ export class TrainingEvidenceLifecycle {
 	}
 
 	private async apply(db: PoolClient, actor: string, scope: EvidenceScope, policy: PolicyInterpretation, reviewId: string,
-		item: ReviewedEvidenceRow): Promise<EvidenceReceipt['rows'][number]> {
+		item: ReviewedEvidenceRow, publicationRef?: string): Promise<EvidenceReceipt['rows'][number]> {
 		const { row, ruleKey, points, status } = item;
 		const activityId = scope.kind === 'activity' ? scope.activityId : null;
 		let current: CurrentTrainingEvidence | undefined;
@@ -315,7 +330,8 @@ export class TrainingEvidenceLifecycle {
 			const previousEntry = current.entry;
 			const same = current.status === status && current.ruleKey === ruleKey && current.points === points &&
 				previousEntry?.kind === entry?.kind &&
-				(previousEntry?.kind !== 'orientation' || entry?.kind === 'orientation' && previousEntry.status === entry.status);
+				(previousEntry?.kind !== 'orientation' || entry?.kind === 'orientation' && previousEntry.status === entry.status) &&
+				(previousEntry?.kind !== 'measurement' || entry?.kind === 'measurement' && previousEntry.measurement === entry.measurement);
 			if ((row.operation === 'confirm' && !same) ||
 				(row.expectedRevision > 0 && current.revision !== row.expectedRevision)) {
 				return conflict('Evidence differs from the reviewed revision or stable identity');
@@ -326,22 +342,24 @@ export class TrainingEvidenceLifecycle {
 		const revision = (previousRevision ?? 0) + 1;
 		let evidenceId: string | null = null;
 		if (ruleKey !== null && points !== null) {
+			const measurement = entry?.kind === 'measurement' ? entry.measurement : undefined;
 			const occurrenceKey = 'function7:' + recordId + ':' + revision;
 			const submissionRef = 'function7-review:' + reviewId + ':rows:' + row.inputRows.join(',');
 			evidenceId = await this.dependencies.insertRuleEvidence!(db, { actor, studentId: row.studentId, scope,
-				policyKey: policy.policyKey, ruleKey, points, occurrenceKey, submissionRef });
+				policyKey: policy.policyKey, ruleKey, points, measurement, occurrenceKey, submissionRef });
 			const linked = await db.query(`SELECT evidence_id FROM "TrainingPolicyEvidence"
 				WHERE evidence_id=$1 AND student_user_id=$2 AND semester_id=$3 AND activity_id IS NOT DISTINCT FROM $4::text
 				  AND policy_key=$5 AND rule_key=$6 AND occurrence_key=$7 AND evidence_ref=$8 AND reviewed_points=$9
-				  AND status='verified' AND verified_by_user_id=$10 FOR SHARE`,
-			[evidenceId, row.studentId, scope.semesterId, activityId, policy.policyKey, ruleKey, occurrenceKey, submissionRef, points, actor]);
+				  AND status='verified' AND verified_by_user_id=$10 AND measurement IS NOT DISTINCT FROM $11::numeric FOR SHARE`,
+			[evidenceId, row.studentId, scope.semesterId, activityId, policy.policyKey, ruleKey, occurrenceKey, submissionRef, points, actor, measurement ?? null]);
 			if (!linked.rowCount) return conflict('The evidence writer returned a payload that does not match this revision');
 		}
 		const reason = row.reason?.trim() ?? null;
 		const auditId = await writeAudit(db, { actorUserId: actor, entityType: 'TrainingEvidenceState', entityId: recordId,
 			action: 'training.evidence.' + row.operation, reason: reason ?? undefined, before: current,
 			after: { revision, scope, policyKey: policy.policyKey, interpretationRevision: policy.revision, status, entry, points,
-				evidenceId, studentId: row.studentId, group: row.group, occurrenceRef: row.occurrenceRef } }, true);
+				evidenceId, studentId: row.studentId, group: row.group, occurrenceRef: row.occurrenceRef,
+				...(publicationRef && { publicationRef }) } }, true);
 		await db.query(`INSERT INTO "TrainingEvidenceEvent"
 			(record_id, revision, previous_revision, policy_key, rule_key, evidence_id, effect_status, entry,
 			 points, operation, reason, actor_user_id, review_id, input_rows, audit_id)

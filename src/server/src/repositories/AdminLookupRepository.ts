@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { AdminLookupStore, AdminOrganization, AdminSemester, OrganizationQuery, OrganizationType } from '../types/AdminLookup.ts';
+import { semesterContainsToday } from './SemesterRepository.ts';
 
 /** `quarter_academic_year` is the term digit followed by the year ('12026' = term 1 of 2026-2027). */
 export function semesterName(code: string): string {
@@ -32,8 +33,8 @@ export class AdminLookupRepository implements AdminLookupStore {
 		const { rows } = await this.pool.query<{ id: number, code: string, starts: string, ends: string, current: boolean }>(
 			`SELECT semester_id AS id, btrim(quarter_academic_year) AS code, to_char(starts_at, 'YYYY-MM-DD') AS starts,
 			        to_char(ends_at, 'YYYY-MM-DD') AS ends,
-			        (starts_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AND ends_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS current
-			 FROM "Semester" ORDER BY starts_at DESC, semester_id DESC`);
+			        (${semesterContainsToday}) AND (count(*) FILTER (WHERE ${semesterContainsToday}) OVER ())=1 AS current
+			 FROM "Semester" s ORDER BY starts_at DESC, semester_id DESC`);
 		return rows.map(r => ({ semesterId: String(r.id), code: r.code, name: semesterName(r.code), startDate: r.starts, endDate: r.ends, isCurrent: r.current }));
 	}
 

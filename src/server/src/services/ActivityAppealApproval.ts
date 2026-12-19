@@ -10,6 +10,7 @@ import { readParticipationListVersion } from '../repositories/ParticipationListV
 import { hasConsistentAdjustments, lockParticipationCredits } from '../repositories/ParticipationRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { readActivityTrainingEvidence } from '../repositories/TrainingEvidenceRepository.ts';
+import { trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { activityAwardEligible } from './ActivityAwardEligibility.ts';
 import { findActivityBaseOccurrenceConflicts, lockTrainingPolicyOccurrences } from './TrainingEvidenceOccurrence.ts';
 import { isActivityBaseReplacement, policyOccurrenceKey } from './TrainingPolicyOccurrence.ts';
@@ -98,6 +99,9 @@ export class ActivityAppealApproval {
 		}
 		const award = await inspectActivityAward(db,{ activityId,studentId:head.ownerId },config.legacy);
 		if (award.kind === 'quarantined' || award.kind === 'unattributed') return { official,source:'integrity_conflict',version };
+		if (award.kind === 'unclaimed' && await trainingPolicyRetiredForWrites(db, config.binding.policyKey)) {
+			return { official,source:'unavailable',version };
+		}
 		const { rows:[participation] } = await db.query<{ id:string; verifiedAt:Date; invalidated:boolean }>(`
 			SELECT participation_id::text AS id,verified_at AS "verifiedAt",invalidated_at IS NOT NULL AS invalidated
 			FROM "Participation" WHERE registration_id=$1 AND isfinite(verified_at)

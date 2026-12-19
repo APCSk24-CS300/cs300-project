@@ -20,6 +20,35 @@ const receipt: RequestReceipt = {replayed:true,original:result,current:result};
 beforeEach(() => { document.cookie = "locale=en; Path=/"; });
 afterEach(() => vi.restoreAllMocks());
 
+it("localizes a reviewed Recognition rule while retaining the Handbook identifier", async () => {
+  const user=userEvent.setup();
+  const rule={policyKey:"hcmus-1028-2020-handbook-v1",ruleKey:"1.6.first-round"};
+  const assigned: RequestSchemas["ManagerDetail"]={...detail,request:{...detail.request,status:"under_review",
+    student:{id:"student",label:"Fixture student"},requestEtag:'"1"'},
+    actions:["approve","reject"],assignmentHistory:[],prompts:[],blockerCodes:[]};
+  vi.spyOn(requestsApi,"reviewVersion").mockResolvedValue({view:"open",requestVersion:1});
+  vi.spyOn(requestsApi,"open").mockResolvedValue({kind:"detail",detail:assigned,receipt});
+  const context=vi.spyOn(requestsApi,"reviewContext").mockResolvedValue({
+    view:"review",requestVersion:1,reviewRevisionId:"1",decisionToken:"fixture-token",blockerCodes:[],
+    potentialMatches:[],relatedSourceState:"missing",nextCursor:null,
+    duplicateReview:{priorResults:[],comparators:"available"},
+    policyChoices:[{rule,semesterId:"1",label:"Fallback",display:{
+      en:{label:"First round",description:null},vi:{label:"Vòng đầu",description:null},
+    }}],
+  });
+  render(<ManagerRequestReview requestId="m-1"/>);
+  await user.click(await screen.findByRole("button",{name:"Open for review"}));
+  const approve=await screen.findByRole("option",{name:"Approve scoring"});
+  await user.selectOptions(approve.closest("select")!,approve.getAttribute("value")!);
+  const choice=await screen.findByRole("option",{name:"First round"});
+  const select=choice.closest("select")!;
+  await user.selectOptions(select,rule.ruleKey);
+  await user.selectOptions(screen.getByLabelText("Language"),"vi");
+  expect(within(select).getByRole("option",{name:"Vòng đầu"})).toBeVisible();
+  expect(select).toHaveValue(rule.ruleKey);
+  expect(context).toHaveBeenCalledTimes(1);
+});
+
 it("shows a closed activity appeal window with bilingual submission controls held disabled", async () => {
   vi.spyOn(requestsApi,"appealOptions").mockImplementation(async (type, input) => ({
     type, availability:"closed", blockerCodes:["APPEAL_WINDOW_CLOSED"], nextCursor:null,
@@ -75,4 +104,36 @@ it("requires explicit Manager opening and submits an ordinary rejection while sc
   await user.click(screen.getByRole("button",{name:"Confirm submission"}));
   expect(await screen.findByText(/Changes saved/)).toBeVisible();
   expect(action).toHaveBeenCalledWith("m-1",{action:"reject",disposition:"ordinary_rejection",reason:"Evidence is insufficient"},expect.any(String),1);
+});
+
+it("submits a missing Activity base award with the reviewed token and selected evidence", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(requestsApi,"reviewVersion").mockResolvedValue({view:"open",requestVersion:2});
+  const assigned:RequestSchemas["ManagerDetail"] = {
+    ...detail,request:{...detail.request,type:"activity_score_appeal",status:"under_review",version:2,
+      student:{id:"student",label:"Fixture student"},requestEtag:'"2"'},
+    subjectDetails:{type:"activity_score_appeal",activity:{id:"ACT",label:"Fixture activity"},registrationId:"17"},
+    actions:["approve","reject"],assignmentHistory:[],prompts:[],revisions:[{
+      revisionId:"1",number:1,kind:"initial",description:"Missing base score",recordedAt,proposedRule:null,
+      evidence:[{evidenceId:"20",availability:"available",file:{fileName:"proof.pdf",sizeBytes:200,mimeType:"application/pdf"}}],
+    }],
+  };
+  vi.spyOn(requestsApi,"open").mockResolvedValue({kind:"detail",detail:assigned,receipt});
+  vi.spyOn(requestsApi,"reviewContext").mockResolvedValue({
+    view:"review",requestVersion:2,reviewRevisionId:"1",decisionToken:"verified-token",blockerCodes:[],potentialMatches:[],
+    relatedSourceState:"missing",nextCursor:null,duplicateReview:{priorResults:[],comparators:"available"},
+  });
+  const action = vi.spyOn(requestsApi,"reviewAction").mockResolvedValue({...receipt,current:{...result,status:"approved"}});
+  render(<ManagerRequestReview requestId="m-1" />);
+  await user.click(await screen.findByRole("button",{name:"Open for review"}));
+  const option = await screen.findByRole("option",{name:"Approve scoring"});
+  await user.selectOptions(screen.getByLabelText("Decision"),option);
+  await user.type(screen.getByLabelText("Verification basis"),"Official participation is verified");
+  expect(screen.getByRole("button",{name:"Confirm submission"})).toBeDisabled();
+  await user.click(screen.getByRole("checkbox",{name:"proof.pdf"}));
+  await user.click(screen.getByRole("button",{name:"Confirm submission"}));
+  expect(action).toHaveBeenCalledWith("m-1",{
+    action:"approve",type:"activity_score_appeal",note:undefined,decisionToken:"verified-token",
+    verificationBasis:"Official participation is verified",evidenceIds:["20"],
+  },expect.any(String),2);
 });

@@ -130,7 +130,7 @@ export class GeminiEmbeddingClient implements EmbeddingClient {
 function toLLMError(err: unknown, timeoutMs: number): LLMError {
 	if (err instanceof LLMError) return err;
 	if (err instanceof ApiError || (err instanceof Error && typeof (err as { status?: unknown }).status === 'number')) {
-		const status = (err as { status: number }).status;
+		const status = (err as Error & { status: number }).status;
 		if (status === 429) return new LLMError('quota', 'Gemini embeddings returned HTTP 429 (free quota used up)', retryDelayOf(err.message));
 		if (status >= 500) return new LLMError('unavailable', `Gemini embeddings returned HTTP ${status}`);
 		return new LLMError('config', `Gemini embeddings returned HTTP ${status} (check key and model name)`);

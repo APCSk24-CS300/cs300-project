@@ -34,6 +34,7 @@
 
 ## Phase 5: Polish
 
+- [x] T045 Student handbook as a second knowledge source: converter, `handbookDocuments`, batched indexing, `search_handbook` tool, prompt v9, topic guard wording + unit tests (FR-012)
 - [ ] T050 QA run (Codex) and fixes
 - [ ] T051 Apply 012 to Supabase (team action, announce first; record in `pr-notes.md`)
 - [ ] T052 End-to-end check with `docker compose up --build` and a real key

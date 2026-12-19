@@ -4,10 +4,12 @@ import { GeminiEmbeddingClient } from '../../clients/EmbeddingClient.ts';
 import { LLMError } from '../../clients/LLMClient.ts';
 import { AiKnowledgeRepository } from '../../repositories/AiKnowledgeRepository.ts';
 import { KnowledgeIndexer, type IndexReport } from './KnowledgeIndexer.ts';
+import { loadHandbookDocuments } from './handbookDocuments.ts';
 
 /**
- * Indexes the training policy with the production settings (ai_gateway pool, Gemini key). Used at server start and by
- * `npm run ai:index`. Never throws: a failure is logged without the key or Google's text, and the next start tries again.
+ * Indexes the training policy, then the student handbook, with the production settings (ai_gateway pool, Gemini key).
+ * Used at server start and by `npm run ai:index`. Never throws: a failure is logged without the key or Google's text,
+ * and the next start carries on. Returns the policy report, or null when the policy could not be indexed.
  */
 export async function runPolicyIndex(): Promise<IndexReport | null> {
 	if (!config.gemini.apiKey) {
@@ -21,6 +23,8 @@ export async function runPolicyIndex(): Promise<IndexReport | null> {
 	try {
 		const r = await indexer.indexPolicySections();
 		console.log(`[AI] knowledge index: ${r.sections} sections, ${r.embedded} embedded, ${r.unchanged} unchanged, ${r.deactivated} deactivated`);
+		const h = await indexer.indexHandbook(await loadHandbookDocuments());
+		console.log(`[AI] handbook index: ${h.sections} pieces, ${h.embedded} embedded, ${h.unchanged} unchanged, ${h.deactivated} deactivated`);
 		return r;
 	} catch (err) {
 		const detail = err instanceof LLMError ? `${err.kind}: ${err.message}` : err instanceof Error ? (err as { code?: string }).code ?? err.name : 'unexpected error';

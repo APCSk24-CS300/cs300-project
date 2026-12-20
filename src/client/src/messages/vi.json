@@ -2030,7 +2030,15 @@
       "start": "Chọn phạm vi và khoảng thời gian",
       "startDescription": "Hãy chọn đơn vị hoặc một hoạt động và số ngày cần thống kê, rồi xem báo cáo.",
       "report": "Báo cáo",
-      "areas": "Nội dung báo cáo"
+      "areas": "Nội dung báo cáo",
+      "aiTitle": "Trợ lý AI báo cáo",
+      "aiDescription": "Hỏi về báo cáo tổng hợp này. Trợ lý không thể chỉnh sửa điểm.",
+      "aiOpen": "Hỏi AI về báo cáo này",
+      "aiClose": "Ẩn trợ lý",
+      "aiConversationLabel": "Cuộc trò chuyện về báo cáo với AI",
+      "aiError": "Không nhận được phản hồi từ AI. Vui lòng thử lại.",
+      "aiRetry": "Thử lại",
+      "aiAdvisory": "Phân tích của AI chỉ mang tính tham khảo. Dùng số liệu trong báo cáo làm căn cứ chính thức và các trang quản lí để thực hiện thay đổi."
     },
     "export": {
       "downloaded": "Đã tải xuống {name}.",

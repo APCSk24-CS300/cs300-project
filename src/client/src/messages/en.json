@@ -2030,7 +2030,15 @@
       "start": "Choose a scope and a period",
       "startDescription": "Pick the department or one activity and the days to count, then show the report.",
       "report": "Report",
-      "areas": "Report areas"
+      "areas": "Report areas",
+      "aiTitle": "AI report assistant",
+      "aiDescription": "Ask about this aggregate report. The assistant cannot edit scores.",
+      "aiOpen": "Ask AI about this report",
+      "aiClose": "Hide assistant",
+      "aiConversationLabel": "AI report conversation",
+      "aiError": "Could not get an AI response. Try again.",
+      "aiRetry": "Try again",
+      "aiAdvisory": "AI explanations are advisory. Use the report for official counts and the management pages to make changes."
     },
     "export": {
       "downloaded": "{name} was downloaded.",

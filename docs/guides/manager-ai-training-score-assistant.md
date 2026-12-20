@@ -7,6 +7,7 @@ This feature adds aggregate-only assistance to the **Training-score distribution
 - Review score coverage counts and see that confirmed zero scores are included in the scored group.
 - Compare the current report with a non-overlapping period of up to 366 days. The selected organization or activity scope is reused. The table shows count changes and percentage-point changes, with coverage shares based on the full cohort and band shares based on scored students.
 - Start a comparison with the immediately preceding period of the same length, and see the largest score-band share increase and decrease called out below the table.
+- Download the comparison data as CSV with separate count, share and percentage-point columns for spreadsheet use.
 - See review prompts for incomplete, unavailable, missing or not-assessed records, plus a consistency check between the scored count and score-band total.
 - Ask the AI to explain coverage, search the official training-score policy, or draft a short shareable summary. Copy it or download it as a UTF-8 text file.
 - Ask follow-up questions with the current report and, after it loads, the comparison report in context. Copy the generated summary from the report panel.
@@ -17,8 +18,8 @@ The comparison shows counts for each report period. Its cohorts can differ, so a
 
 | File | Purpose |
 | --- | --- |
-| `src/client/src/features/manager-reports/model/training-score-insights.ts` | Validates comparison periods, checks overlap, compares aggregate report counts, and checks score-band totals. |
-| `src/client/src/features/manager-reports/components/ManagerTrainingScoreAssistant.tsx` | Renders coverage explanations, comparisons, review prompts, AI Q&A, policy prompts, and copy/download actions for summaries. |
+| `src/client/src/features/manager-reports/model/training-score-insights.ts` | Validates comparison periods, compares aggregate counts and shares, checks score-band totals, and builds a spreadsheet-safe comparison CSV. |
+| `src/client/src/features/manager-reports/components/ManagerTrainingScoreAssistant.tsx` | Renders coverage explanations, comparisons, review prompts, AI Q&A, policy prompts, and copy/download actions for summaries and comparison data. |
 | `src/client/src/features/manager-reports/components/ManagerReportsView.tsx` | Places the assistant under the score distribution report and passes the active scope and period. |
 | `src/client/src/features/manager-reports/hooks/useManagerReport.ts` | Loads the comparison through the existing scoped manager-report flow. |
 | `src/client/src/features/assistant/components/ChatComposer.tsx` | Supports a caller-provided message cap when report context is added to the AI request. |

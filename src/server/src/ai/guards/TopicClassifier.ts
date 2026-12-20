@@ -16,7 +16,7 @@ const STUDENT_TOPICS: Record<string, string> = {
 	attendance: 'Attendance, check-in and participation records',
 	training_points: 'Training points (diem ren luyen), scores and how to earn them',
 	appeals: 'Appeals or complaints about points, attendance or decisions',
-	procedures: 'University procedures, forms, rules and student services',
+	procedures: 'University procedures, regulations, forms and student services, or anything in the student handbook (so tay sinh vien): study and exam rules, graduation, scholarships, tuition, discipline, dormitory, offices and faculties',
 	account_help: 'Help with the myHCMUS account, login, profile or the app itself',
 	greeting: 'Greetings, thanks or small talk with the assistant',
 	off_topic_code: 'Asking to write, fix or explain program code',
@@ -108,7 +108,8 @@ export class DecisionClassifier implements InputClassifier {
 					instructions: 'Which topic is the new message about? It is sent to the student assistant of the '
 						+ 'University of Science, VNU-HCM (myHCMUS), which helps with student activities, registrations, '
 						+ 'training points and university procedures. Questions about writing a report or plan for a '
-						+ 'student activity count as activities. Short follow-ups take the topic of the previous reply.',
+						+ 'student activity count as activities. Questions about university rules or anything in the student handbook count '
+						+ 'as procedures. Short follow-ups take the topic of the previous reply.',
 					criteria: topics
 				},
 				injection: {

@@ -43,7 +43,9 @@ INSERT INTO release_ledger SELECT name FROM public.schema_migrations;
 DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
-    OR EXISTS (SELECT FROM public.numbered_migration_plans WHERE version NOT IN ('d3.1-v1','d3.2-v2','d3.2-v3','d3.2-v4','d3.2-v5','d3.2-v6','d3.2-v7','d3.2-v8','d3.2-v9','d3.2-v10')) THEN
+    OR EXISTS (SELECT FROM public.numbered_migration_plans
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-3])$'
+        AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
 END
@@ -119,12 +121,16 @@ BEGIN
   END IF;
 
   WITH pending_steps AS (
-    SELECT p.step, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
+    SELECT p.step, p.name, l.name IS NOT NULL AS applied FROM release_plan p LEFT JOIN release_ledger l USING (name)
     WHERE (p.phase IN ('core','extension') OR (p.phase = 'ai' AND context.ai_enabled))
       AND NOT (context.origin <> 'fresh' AND p.origins IN ('both', context.origin))
   )
   SELECT EXISTS (SELECT FROM pending_steps later JOIN pending_steps earlier ON earlier.step < later.step
-    WHERE later.applied AND NOT earlier.applied) INTO gap;
+    WHERE later.applied AND NOT earlier.applied
+      -- The original Shared Runtime plans ran after 038 without the DEV AI extension.
+      AND NOT (earlier.name IN ('039_ai_activity_policy_binding','040_activity_published_points',
+          '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy')
+        AND later.step > (SELECT step FROM release_plan WHERE name = '042_ai_confirmed_section_policy'))) INTO gap;
   IF gap THEN
     RAISE EXCEPTION 'Numbered release history has a gap in the planned execution order';
   END IF;
@@ -206,5 +212,32 @@ CREATE TABLE IF NOT EXISTS public.numbered_migration_plans (
 REVOKE ALL ON public.numbered_migration_plans FROM PUBLIC;
 INSERT INTO public.numbered_migration_plans(version, origin, ai_enabled)
   SELECT 'd3.1-v1', origin, ai_enabled FROM release_context ON CONFLICT (version) DO NOTHING;
+
+-- The old Shared Runtime runner reused v6-v10. Archive its receipts before
+-- applying missing DEV SQL so interruption cannot make the two histories ambiguous.
+DO $shared_history$
+BEGIN
+  IF EXISTS (SELECT FROM release_ledger WHERE name = '039_private_scoring_rls_reconciliation')
+    AND NOT EXISTS (SELECT FROM release_ledger WHERE name = '042_ai_confirmed_section_policy')
+    AND EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|10)$') THEN
+    IF EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-(shared-v|v1[1-3]$)')
+      OR EXISTS (
+        SELECT FROM (VALUES (6,'039_private_scoring_rls_reconciliation'), (7,'043_backend_rbac_authority'),
+          (8,'044_scoring_policy_activation'), (9,'045_shared_publisher_runtime'),
+          (10,'046_shared_requests_runtime')) AS shared(version, name)
+        JOIN public.numbered_migration_plans current_plan ON current_plan.version = 'd3.2-v' || shared.version
+        LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (shared.version - 1)
+        LEFT JOIN release_ledger l ON l.name = shared.name
+        WHERE l.name IS NULL OR current_plan.completed_at IS NULL OR prior.completed_at IS NULL
+          OR current_plan.completed_at < prior.completed_at
+          OR (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)
+            IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+      RAISE EXCEPTION 'Incompatible Shared Runtime plan history';
+    END IF;
+    UPDATE public.numbered_migration_plans SET version = replace(version, 'd3.2-v', 'd3.2-shared-v')
+      WHERE version ~ '^d3[.]2-v([6-9]|10)$';
+  END IF;
+END
+$shared_history$;
 COMMIT;
 \endif

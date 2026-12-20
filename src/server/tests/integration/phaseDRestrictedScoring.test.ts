@@ -83,6 +83,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 	const { createApp } = await import('../../src/app.ts');
 	const { default:runtime } = await import('../../src/connections/db.ts');
+	const { ActivityDiscoveryRepository } = await import('../../src/repositories/ActivityDiscoveryRepository.ts');
 	const { FacultyAuthority } = await import('../../src/services/FacultyAuthority.ts');
 	const { normalRequests } = await import('../../src/services/NormalRequests.ts');
 	const { hasCompleteScoringInventory } = await import('../../src/repositories/ScoringInventory.ts');
@@ -126,6 +127,11 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	await call(student,policyPath,403,publication);
 	assert.deepEqual(await call(manager,policyPath,200,publication),await call(manager,policyPath,200,publication));
 	await call(manager,policyPath,409,{ ...publication,publicationRef:'replacement' });
+	const discovery = new ActivityDiscoveryRepository(runtime.pool);
+	const [discovered] = await discovery.list(student,{ scoreCriterionId:[publication.criterionId] },activity);
+	assert.ok(discovered?.score);
+	assert.equal(discovered.score.criterionId,publication.criterionId);
+	assert.equal(discovered.score.basePoints,5);
 	const attendancePath = '/manager/attendance-result/activities/'+activity;
 	const draft = await call(manager,attendancePath+'/sessions/'+session.id+'/previews',201,
 		{ operation:'create',registrationIds:[registration.id] });

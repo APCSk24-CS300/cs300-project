@@ -182,6 +182,27 @@ test('search_policy is offered to students and managers only when a policy searc
 });
 
 
+test('search_handbook is offered only when the search can read the handbook, to students and managers', async () => {
+	const asked: string[] = [];
+	const onlyPolicy = { searchPolicy: async () => [] };
+	assert.ok(!names(new ToolRegistry(new FakeToolDataStore(), Date.now, onlyPolicy), student).includes('search_handbook'));
+	assert.equal((await new ToolRegistry(new FakeToolDataStore(), Date.now, onlyPolicy)
+		.run(student, { name: 'search_handbook', args: { query: 'hoãn thi' } })).allowed, false);
+	const both = { ...onlyPolicy, async searchHandbook(query: string, limit: number) {
+		asked.push(`${query}/${limit}`);
+		return [{ source: 'stsv-2025:042#0', trust: 'official' as const, distance: 0.2, content: 'Điều 12. Hoãn thi (page 75)' }];
+	} };
+	const r = new ToolRegistry(new FakeToolDataStore(), Date.now, both);
+	assert.ok(names(r, student).includes('search_handbook'));
+	assert.ok(names(r, manager).includes('search_handbook'));
+	assert.deepEqual(names(r, admin), []);
+	const out = await r.run(student, { name: 'search_handbook', args: { query: 'hoãn thi', limit: 2 } });
+	assert.equal(out.allowed, true);
+	assert.equal(out.rowCount, 1);
+	assert.deepEqual(asked, ['hoãn thi/2']);
+	assert.equal((await r.run(student, { name: 'search_handbook', args: {} })).allowed, false);
+});
+
 test('score and policy providers combine without widening role or identity access', async () => {
  const data = new FakeToolDataStore();
  const calls: unknown[] = [];

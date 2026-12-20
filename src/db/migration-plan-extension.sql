@@ -114,6 +114,89 @@ BEGIN
 END
 $localization_receipt$;
 
+DO $ai_policy_binding$
+BEGIN
+  IF to_regclass('public.ai_activity_public_v') IS NOT NULL
+    AND position('"ActivityTrainingPolicy"' IN pg_get_viewdef('public.ai_activity_public_v'::regclass)) = 0 THEN
+    RAISE EXCEPTION 'AI activity policy binding postcondition failed';
+  END IF;
+END
+$ai_policy_binding$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v6',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v5' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_policy_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v5'
+    WHERE current_plan.version = 'd3.2-v6' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The AI policy binding plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$ai_policy_receipt$;
+
+DO $published_points$
+BEGIN
+  IF to_regclass('public.activity_published_points_v') IS NULL
+    OR (to_regrole('app_runtime') IS NOT NULL
+      AND NOT has_table_privilege('app_runtime','public.activity_published_points_v','SELECT'))
+    OR EXISTS (SELECT FROM pg_roles r WHERE r.rolname IN ('anon','authenticated','ai_gateway')
+      AND has_table_privilege(r.oid,'public.activity_published_points_v','SELECT'))
+    OR (to_regclass('public.ai_training_section_v') IS NOT NULL
+      AND position('"TrainingPolicyLocalizedText"' IN pg_get_viewdef('public.ai_training_section_v'::regclass)) = 0) THEN
+    RAISE EXCEPTION 'Published points or handbook AI knowledge postcondition failed';
+  END IF;
+END
+$published_points$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v7',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v6' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $published_points_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v6'
+    WHERE current_plan.version = 'd3.2-v7' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The published points plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$published_points_receipt$;
+
+DO $confirmed_section$
+BEGIN
+  IF to_regclass('public.ai_activity_public_v') IS NOT NULL
+    AND position('"SemesterTrainingPolicy"' IN pg_get_viewdef('public.ai_activity_public_v'::regclass)) = 0 THEN
+    RAISE EXCEPTION 'AI confirmed section policy postcondition failed';
+  END IF;
+END
+$confirmed_section$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+  SELECT 'd3.2-v8',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v7' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $confirmed_section_receipt$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v7'
+    WHERE current_plan.version = 'd3.2-v8' AND current_plan.completed_at >= prior.completed_at
+      AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
+        (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+    RAISE EXCEPTION 'The confirmed section plan receipt is missing or incompatible with D3.2';
+  END IF;
+END
+$confirmed_section_receipt$;
+
 DO $private_scoring_rls$
 DECLARE item record;
 BEGIN
@@ -209,14 +292,14 @@ $private_scoring_rls$;
 
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
-  SELECT 'd3.2-v6',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
-  WHERE version = 'd3.2-v5' ON CONFLICT (version) DO NOTHING;
+  SELECT 'd3.2-v9',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v8' ON CONFLICT (version) DO NOTHING;
 \endif
 DO $private_scoring_receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
-    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v5'
-    WHERE current_plan.version = 'd3.2-v6' AND current_plan.completed_at >= prior.completed_at
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v8'
+    WHERE current_plan.version = 'd3.2-v9' AND current_plan.completed_at >= prior.completed_at
       AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
         (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
     RAISE EXCEPTION 'The private scoring RLS plan receipt is missing or incompatible with D3.2';
@@ -258,14 +341,14 @@ $backend_rbac$;
 
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
-  SELECT 'd3.2-v7',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
-  WHERE version = 'd3.2-v6' ON CONFLICT (version) DO NOTHING;
+  SELECT 'd3.2-v10',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v9' ON CONFLICT (version) DO NOTHING;
 \endif
 DO $backend_rbac_receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
-    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v6'
-    WHERE current_plan.version = 'd3.2-v7' AND current_plan.completed_at >= prior.completed_at
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v9'
+    WHERE current_plan.version = 'd3.2-v10' AND current_plan.completed_at >= prior.completed_at
       AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
         (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
     RAISE EXCEPTION 'The Backend RBAC plan receipt is missing or incompatible with D3.2-v6';
@@ -286,14 +369,14 @@ $scoring_activation$;
 
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
-  SELECT 'd3.2-v8',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
-  WHERE version = 'd3.2-v7' ON CONFLICT (version) DO NOTHING;
+  SELECT 'd3.2-v11',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v10' ON CONFLICT (version) DO NOTHING;
 \endif
 DO $scoring_activation_receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
-    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v7'
-    WHERE current_plan.version = 'd3.2-v8' AND current_plan.completed_at >= prior.completed_at
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v10'
+    WHERE current_plan.version = 'd3.2-v11' AND current_plan.completed_at >= prior.completed_at
       AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
         (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
     RAISE EXCEPTION 'The scoring activation plan receipt is missing or incompatible with D3.2-v7';
@@ -347,14 +430,14 @@ $shared_publisher$;
 
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
-  SELECT 'd3.2-v9',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
-  WHERE version = 'd3.2-v8' ON CONFLICT (version) DO NOTHING;
+  SELECT 'd3.2-v12',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+  WHERE version = 'd3.2-v11' ON CONFLICT (version) DO NOTHING;
 \endif
 DO $shared_publisher_receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
-    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v8'
-    WHERE current_plan.version = 'd3.2-v9' AND current_plan.completed_at >= prior.completed_at
+    JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v11'
+    WHERE current_plan.version = 'd3.2-v12' AND current_plan.completed_at >= prior.completed_at
       AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions) =
         (prior.origin,prior.ai_enabled,prior.dispositions)) THEN
     RAISE EXCEPTION 'The shared Publisher plan receipt is missing or incompatible with D3.2-v8';
@@ -381,18 +464,18 @@ END $shared_requests$;
 
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
- SELECT 'd3.2-v10',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
- WHERE version='d3.2-v9' ON CONFLICT (version) DO NOTHING;
+ SELECT 'd3.2-v13',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v12' ON CONFLICT (version) DO NOTHING;
 \endif
 DO $shared_requests_receipt$
 BEGIN
  IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
-  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v9'
-  WHERE current_plan.version='d3.2-v10' AND current_plan.completed_at>=prior.completed_at
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v12'
+  WHERE current_plan.version='d3.2-v13' AND current_plan.completed_at>=prior.completed_at
   AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
   RAISE EXCEPTION 'Shared Requests release receipt is missing or incompatible';
  END IF;
 END $shared_requests_receipt$;
 
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v10';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v13';

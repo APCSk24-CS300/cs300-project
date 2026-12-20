@@ -33,7 +33,7 @@ const stopNotificationReminderJob = startNotificationReminderJob(
 // port magic
 const server = app.listen(config.server.port, () => {
 	console.log(`Server is running at http://localhost:${config.server.port}`);
-	// Index the training policy for the AI in the background (spec 010). Unchanged sections cost nothing; AI_INDEX_ON_START=false skips it.
+	// Index the training policy and the student handbook for the AI in the background (spec 010). Unchanged sections cost nothing; AI_INDEX_ON_START=false skips it.
 	if (process.env.AI_INDEX_ON_START !== 'false') void runPolicyIndex();
 });
 

@@ -52,6 +52,7 @@ interface ToolDef {
 	keys: string[],
 	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore, deps: ToolDeps): Promise<unknown[]>,
 	needsPolicy?: boolean,                    // offered only when a policy search is configured
+	needsHandbook?: boolean,                  // offered only when that search can also search the handbook
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
 	cards?(rows: unknown[]): ActivityCard[]
 }
@@ -225,7 +226,11 @@ export function reasonText(reason: RecommendationReason): string {
 export const GAP_SHARE = 0.7;
 const MAX_RANKED_ROWS = 100;
 
-/** Score category of an activity ("Section 2" for policy section 2.3), or null when it is not classified. */
+/**
+ * Score category of an activity ("Section 2" for policy section 2.3), or null when it has none. The view gives the
+ * section of the organizer's published scoring rule, else the section Student Affairs confirmed under the policy
+ * published for the activity's semester (migrations 039, 042).
+ */
 function sectionOf(row: ActivityRow): number | null {
 	const key = row.training_section_key;
 	return typeof key === 'string' && /^[1-6][.]/.test(key) ? Number(key[0]) : null;
@@ -431,6 +436,33 @@ const TOOLS: ToolDef[] = [
 			return deps.policy!.searchPolicy(query, optLimit(args, 6, 4));
 		},
 		forModel: row => row
+	},
+	{
+		declaration: {
+			name: 'search_handbook',
+			description: 'Search the official HCMUS student handbook (Sổ tay sinh viên 2025-2026) for the passages that answer a question '
+				+ 'about university rules and student life: study and exam regulations, credits, grading, graduation, leave of '
+				+ 'absence, discipline and awards, tuition exemptions and scholarships, dormitory rules, offices, faculties, the '
+				+ 'library, the academic calendar and safety contacts. Each passage starts with its part, article and page. '
+				+ 'Not for training score points: use search_policy for those.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					query: { type: 'STRING', description: 'The question in a few words, in any language, e.g. "điều kiện xét tốt nghiệp" or "how to defer an exam"' },
+					limit: { type: 'INTEGER', description: 'How many passages, 1 to 6 (default 4)' }
+				},
+				required: ['query']
+			}
+		},
+		roles: ['student', 'manager'],
+		keys: ['query', 'limit'],
+		needsHandbook: true,
+		async run(_identity, args, _data, deps) {
+			const query = optText(args, 'query');
+			if (!query) throw new ArgumentError('query must be a non-empty text');
+			return deps.policy!.searchHandbook!(query, optLimit(args, 6, 4));
+		},
+		forModel: row => row
 	}
 ];
 
@@ -452,7 +484,8 @@ export class ToolRegistry {
 	private readonly random: () => number;
 
 	/**
-	 * `policy` adds the search_policy tool (specs/010); without it the tool is neither offered nor run.
+	 * `policy` adds the search_policy tool (specs/010), and search_handbook when it can search the handbook; without it
+	 * neither tool is offered nor run.
 	 * `recommend.gaps` lets a student's search favour the score sections the student is missing points in; without it,
 	 * the ranking follows interests only. `recommend.random` picks the random suggestions (tests pass a fixed one).
 	 */
@@ -467,6 +500,7 @@ export class ToolRegistry {
 
 	private available(t: AnyTool): boolean {
 		return (!(t as ToolDef).needsPolicy || this.policy !== undefined) &&
+			(!(t as ToolDef).needsHandbook || this.policy?.searchHandbook !== undefined) &&
 			(t.declaration.name !== 'get_my_training_score' || !!this.data.myTrainingScore);
 	}
 

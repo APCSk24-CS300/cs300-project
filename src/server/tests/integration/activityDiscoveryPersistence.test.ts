@@ -4,19 +4,22 @@ import {readFile} from 'node:fs/promises';
 import {Pool} from 'pg';
 import {ActivityDiscoveryRepository} from '../../src/repositories/ActivityDiscoveryRepository.ts';
 import {ActivityDiscoveryService} from '../../src/services/ActivityDiscoveryService.ts';
+import {seedDiscoveryCategory,seedDiscoveryFixture} from '../helpers/discoveryPostgres.ts';
 const url=process.env.DISCOVERY_TEST_DATABASE_URL;
 const migrationTestUrl=process.env.DISCOVERY_MIGRATION_TEST_DATABASE_URL;
 test('PostgreSQL catalog, detail and Follow persist together',{skip:!url},async()=>{
  const pool=new Pool({connectionString:url});
  try{
-  await pool.query(`INSERT INTO "Faculty" (faculty_id,name) VALUES ('F2','Second faculty') ON CONFLICT DO NOTHING`);
+  await seedDiscoveryFixture(pool);
+  await pool.query(`INSERT INTO "Faculty" (faculty_id,code,name) VALUES ('F2','DISCOVERY_F2','Second faculty') ON CONFLICT DO NOTHING`);
   await pool.query(`INSERT INTO "ActivityEligibility" (activity_id,faculty_id) SELECT 'ACTDB1','F1' WHERE NOT EXISTS (SELECT 1 FROM "ActivityEligibility" WHERE activity_id='ACTDB1' AND faculty_id='F1')`);
   await pool.query(`UPDATE "Activity" SET title='Ngày hội Tình nguyện',topic='a' WHERE activity_id='ACTDB1'`);
   await pool.query(`DELETE FROM "ActivityEligibleYear" WHERE activity_id='ACTDB1'`);
   await pool.query(`INSERT INTO "ActivityEligibleYear" (activity_id,enrollment_year) VALUES ('ACTDB1',2023),('ACTDB1',2024),('ACTDB1',2025),('ACTDB1',2026) ON CONFLICT DO NOTHING`);
   await pool.query(`UPDATE "ActivitySchedule" SET access_mode='hybrid',location='Main campus, B201',access_link='https://example.edu/meet' WHERE activity_id='ACTDB1'`);
-  await pool.query(`INSERT INTO "ScoreCriterion" (criterion_id,name) VALUES (99,'Volunteer') ON CONFLICT (criterion_id) DO NOTHING`);
-  await pool.query(`INSERT INTO "ScoringPolicyVersion" (policy_version_id,criterion_id,activation_at) VALUES (99,99,now()) ON CONFLICT (policy_version_id) DO NOTHING`);
+  await pool.query(`INSERT INTO "ScoreCriterion" (criterion_id,code,name,version) OVERRIDING SYSTEM VALUE VALUES (99,'DISCOVERY_FIXTURE_99','Volunteer',1) ON CONFLICT (criterion_id) DO NOTHING`);
+  await pool.query(`INSERT INTO "ScoringPolicyVersion" (policy_version_id,criterion_id,semester_id,activation_at,weight,min_points,max_points,semester_cap,version)
+    OVERRIDING SYSTEM VALUE SELECT 99,99,semester_id,now(),1,0,10,10,1 FROM "Activity" WHERE activity_id='ACTDB1' ON CONFLICT (policy_version_id) DO NOTHING`);
   await pool.query(`INSERT INTO "ActivityScore" (activity_id,policy_version_id,base_points) VALUES ('ACTDB1',99,5) ON CONFLICT DO NOTHING`);
   await pool.query(`INSERT INTO "ActivitySchedule" (activity_id,starts_at,ends_at,location,access_mode,access_link) SELECT 'ACTDB1',starts_at+interval '1 day',ends_at+interval '1 day','Online','online','https://example.edu/live' FROM "ActivitySchedule" WHERE activity_id='ACTDB1' AND access_mode='hybrid' AND NOT EXISTS (SELECT 1 FROM "ActivitySchedule" WHERE activity_id='ACTDB1' AND access_mode='online' AND location='Online') LIMIT 1`);
   await pool.query(`DELETE FROM "ActivityAnnouncement" WHERE activity_id='ACTDB1' AND title IN ('Update','Latest')`);
@@ -24,18 +27,19 @@ test('PostgreSQL catalog, detail and Follow persist together',{skip:!url},async(
   const date=(await pool.query<{date:string}>(`SELECT to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS date FROM "ActivitySchedule" WHERE activity_id='ACTDB1' LIMIT 1`)).rows[0]!.date;
   const repo=new ActivityDiscoveryRepository(pool);
   const registrationsBefore=(await pool.query(`SELECT count(*)::int AS n FROM "Registration" WHERE activity_id='ACTDB1'`)).rows[0].n;
-  const found=await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F1',date,location:'Main campus',topic:'a',scoreCriterionId:'99',registrationStatus:'open'});
+  const found=await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F1',date,location:'Main campus',topic:['a'],registrationStatus:['open']});
   assert.deepEqual(found.map(a=>a.id),['ACTDB1']);
   assert.deepEqual(await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F2'}),[]);
-  assert.equal(found[0]!.score?.basePoints,5);
+  assert.equal(found[0]!.score,null);
+  assert.deepEqual(await repo.list('student-db',{q:'ngay hoi tinh nguyen',scoreCriterionId:['99']}),[]);
   await assert.rejects(repo.list('student-db',{facultyId:'UNKNOWN'}),{field:'facultyId'});
-  await assert.rejects(repo.list('student-db',{scoreCriterionId:'999'}),{field:'scoreCriterionId'});
+  await assert.rejects(repo.list('student-db',{scoreCriterionId:['999']}),{field:'scoreCriterionId'});
   const detail=await repo.get('student-db','ACTDB1');
   assert.ok(detail?.sessions.some(s=>s.accessMode==='hybrid'));
   assert.ok(detail?.sessions.some(s=>s.accessMode==='online'&&s.accessLink==='https://example.edu/live'));
   assert.equal(detail?.announcements[0]?.title,'Latest');
   assert.deepEqual(detail?.eligibleEnrollmentYears,[2023,2024,2025,2026]);
-  await pool.query(`INSERT INTO "Activity" (activity_id,organization_id,title,category_id,semester_id,capacity,registration_opens_at,registration_closes_at,status) SELECT 'ACTNOSCORE',organization_id,'No score activity',category_id,semester_id,10,now()-interval '1 day',now()+interval '7 days','published' FROM "Activity" WHERE activity_id='ACTDB1' ON CONFLICT (activity_id) DO NOTHING`);
+  await pool.query(`INSERT INTO "Activity" (activity_id,organization_id,title,category_id,semester_id,scoring_semester_id,capacity,registration_opens_at,registration_closes_at,status,created_by_user_id) SELECT 'ACTNOSCORE',organization_id,'No score activity',category_id,semester_id,scoring_semester_id,10,now()-interval '1 day',now()+interval '7 days','published',created_by_user_id FROM "Activity" WHERE activity_id='ACTDB1' ON CONFLICT (activity_id) DO NOTHING`);
   const absent=await repo.get('student-db','ACTNOSCORE');assert.equal(absent?.score,null);assert.deepEqual(absent?.announcements,[]);
   await repo.setFollow('student-db','ACTDB1',true);await repo.setFollow('student-db','ACTDB1',true);
   assert.deepEqual(await repo.followerIds('ACTDB1'),['student-db']);
@@ -52,12 +56,13 @@ test('Group 11 alignment migrates populated legacy values and is safe to rerun',
  const activityId=`MIGRATION_${suffix}`;
  let organizationId:number|undefined;let semesterId:number|undefined;let userId=`migration-user-${suffix}`;
  try{
+  await seedDiscoveryCategory(pool);
   const category=(await pool.query<{category_id:number}>(`SELECT category_id FROM "ActivityCategory" WHERE name='Community Service'`)).rows[0];
   assert.ok(category,'isolated baseline must seed Community Service category');
   organizationId=(await pool.query<{organization_id:number}>(`INSERT INTO "Organization"(name,type) VALUES($1,'club') RETURNING organization_id`,[`Migration fixture ${suffix}`])).rows[0]!.organization_id;
   semesterId=(await pool.query<{semester_id:number}>(`SELECT COALESCE(max(semester_id),0)+1 AS semester_id FROM "Semester"`)).rows[0]!.semester_id;
   await pool.query(`INSERT INTO "Semester"(semester_id,quarter_academic_year,starts_at,ends_at) VALUES($1,$2,'2026-09-01','2027-01-15')`,[semesterId,`M${String(semesterId).padStart(5,'0')}`]);
-  await pool.query(`INSERT INTO "User"(user_id,email,password_hash,full_name) VALUES($1,$2,'migration-fixture-hash','Migration Fixture')`,[userId,`${userId}@example.invalid`]);
+  await pool.query(`INSERT INTO "User"(user_id,email,password_hash,full_name,is_active) VALUES($1,$2,'migration-fixture-hash','Migration Fixture',true)`,[userId,`${userId}@example.invalid`]);
   await pool.query(`INSERT INTO "Activity"(activity_id,organization_id,title,category_id,semester_id,capacity,registration_opens_at,registration_closes_at,status,created_by_user_id)
     VALUES($1,$2,'Legacy migration fixture',$3,$4,12,now()-interval '1 day',now()+interval '7 days','published',$5)`,[activityId,organizationId,category.category_id,semesterId,userId]);
   await pool.query(`ALTER TABLE "ActivitySchedule" ADD COLUMN IF NOT EXISTS format TEXT, ADD COLUMN IF NOT EXISTS campus TEXT, ADD COLUMN IF NOT EXISTS room TEXT, ADD COLUMN IF NOT EXISTS online_access_url TEXT`);

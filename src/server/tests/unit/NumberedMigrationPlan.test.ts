@@ -78,6 +78,7 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '044_scoring_policy_activation',
     '045_shared_publisher_runtime',
     '046_shared_requests_runtime',
+    '047_activity_discovery_fold',
 	]);
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');

@@ -83,11 +83,12 @@ assert_replay() {
 }
 
 assert_extensions() {
-    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v13' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
-      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime')) = 9"
+      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime','047_activity_discovery_fold')) = 10"
+    assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
 }
 
@@ -201,7 +202,7 @@ plan
 [ "$f7_before" = "$(snapshot)" ]
 assert_sql "(SELECT dispositions->>'010_training_policy_sections' = 'superseded'
   AND dispositions->>'014_replace_bootstrap_academic_data' = 'profile_excluded'
-  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v13')"
+  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v14')"
 assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name IN ('010_training_policy_sections',
   '011_policy_activity_dataset','012_hcmus_organization_dataset','013_demo_account_organization_links',
   '014_replace_bootstrap_academic_data'))"
@@ -216,10 +217,11 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-3])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-4])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
-  '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');
+  '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy','047_activity_discovery_fold');
+DROP FUNCTION discovery_fold(text);
 DROP TABLE d31_prior_ledger;
 CREATE TABLE d31_prior_ledger AS TABLE schema_migrations;
 SQL

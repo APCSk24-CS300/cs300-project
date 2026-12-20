@@ -477,5 +477,29 @@ BEGIN
  END IF;
 END $shared_requests_receipt$;
 
+DO $discovery_fold$
+BEGIN
+ IF to_regprocedure('public.discovery_fold(text)') IS NULL
+ OR public.discovery_fold('Ngày hội đổi mới') IS DISTINCT FROM 'ngay hoi doi moi'
+ OR NOT has_function_privilege('app_runtime','public.discovery_fold(text)','EXECUTE') THEN
+  RAISE EXCEPTION 'Activity Discovery search postconditions failed';
+ END IF;
+END $discovery_fold$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v14',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v13' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $discovery_fold_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v13'
+  WHERE current_plan.version='d3.2-v14' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'Activity Discovery search release receipt is missing or incompatible';
+ END IF;
+END $discovery_fold_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v13';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v14';

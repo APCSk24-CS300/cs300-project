@@ -160,7 +160,7 @@ function AreaBody({ area, query }: { area: ReportArea; query: ReportQuery }) {
       {area === "activities" ? <ActivitiesBody report={current.data as ManagerActivitiesReport} /> : null}
       {area === "registrations" ? <RegistrationsBody report={current.data as ManagerRegistrationsReport} /> : null}
       {area === "training-scores" ? <ScoresBody report={current.data as ManagerTrainingScoresReport} /> : null}
-      {area === "training-scores" ? <ManagerTrainingScoreAssistant report={current.data as ManagerTrainingScoresReport} /> : null}
+      {area === "training-scores" ? <ManagerTrainingScoreAssistant report={current.data as ManagerTrainingScoresReport} query={query} /> : null}
     </div>
   );
 }

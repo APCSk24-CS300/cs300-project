@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -17,12 +17,14 @@ import type { ManagerTrainingScoresReport, ReportQuery } from "@/features/manage
 
 /** Gives the manager's AI chat aggregate report facts only; no student-level records leave the report service. */
 export function ManagerTrainingScoreAssistant({ report, query }: { report: ManagerTrainingScoresReport; query: ReportQuery }) {
+  const locale = useLocale();
   const t = useTranslations("managerReports.view");
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pending, setPending] = useState<{ text: string; failed: boolean } | null>(null);
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [downloadState, setDownloadState] = useState<"idle" | "downloaded" | "failed">("idle");
   const [compareFrom, setCompareFrom] = useState("");
   const [compareTo, setCompareTo] = useState("");
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
     if (!question || busy) return;
     setPending({ text: question, failed: false });
     setCopyState("idle");
+    setDownloadState("idle");
     if (kind !== "summary") setSummaryText(null);
     try {
       const reply = await assistantService.ask(
@@ -94,6 +97,27 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
       setCopyState("failed");
     }
   }
+
+  function downloadSummary() {
+    if (!summaryText) return;
+    try {
+      const file = new Blob([summaryText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `training-score-summary-${report.period.from}-${report.period.to}.txt`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownloadState("downloaded");
+    } catch {
+      setDownloadState("failed");
+    }
+  }
+
+  const formatShare = (value: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(value / 100);
+  const formatShareChange = (value: number) => `${new Intl.NumberFormat(locale, { signDisplay: "always", maximumFractionDigits: 1 }).format(value)} pp`;
 
   const reviewItems = inspection.coverageIssues.map(({ status, students }) =>
     status === "incomplete" ? t("aiReviewIncomplete", { count: students })
@@ -152,14 +176,14 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
               <div className="mt-3 overflow-x-auto">
                 <p className="mb-2 text-sm text-text-muted">{t("aiCompareRange", { currentFrom: report.period.from, currentTo: report.period.to, from: comparisonReport.period.from, to: comparisonReport.period.to })}</p>
                 <table className="w-full text-left text-sm">
-                  <thead><tr><th className="py-2">{t("aiMetric")}</th><th className="px-2 py-2 text-right">{t("aiCurrent")}</th><th className="px-2 py-2 text-right">{t("aiEarlier")}</th><th className="px-2 py-2 text-right">{t("aiChange")}</th></tr></thead>
+                  <thead><tr><th className="py-2">{t("aiMetric")}</th><th className="px-2 py-2 text-right">{t("aiCurrent")}</th><th className="px-2 py-2 text-right">{t("aiEarlier")}</th><th className="px-2 py-2 text-right">{t("aiChangeCounts")}</th></tr></thead>
                   <tbody>
-                    {changes.coverage.map(({ field, current, earlier, change }) => (
-                      <tr key={field} className="border-t border-divider"><th className="py-2 font-medium">{metricNames[field]}</th><td className="px-2 py-2 text-right tabular-nums">{current}</td><td className="px-2 py-2 text-right tabular-nums">{earlier}</td><td className="px-2 py-2 text-right tabular-nums">{change > 0 ? `+${change}` : change}</td></tr>
+                    {changes.coverage.map(({ field, current, earlier, change, currentShare, earlierShare, shareChange }) => (
+                      <tr key={field} className="border-t border-divider"><th className="py-2 font-medium">{metricNames[field]}</th><td className="px-2 py-2 text-right tabular-nums">{current} ({formatShare(currentShare)})</td><td className="px-2 py-2 text-right tabular-nums">{earlier} ({formatShare(earlierShare)})</td><td className="px-2 py-2 text-right tabular-nums">{change > 0 ? `+${change}` : change} ({formatShareChange(shareChange)})</td></tr>
                     ))}
                     <tr className="border-t border-divider"><th className="py-2 font-medium">{t("aiVerifiedAwards")}</th><td className="px-2 py-2 text-right tabular-nums">{report.verifiedAwards}</td><td className="px-2 py-2 text-right tabular-nums">{comparisonReport.verifiedAwards}</td><td className="px-2 py-2 text-right tabular-nums">{changes.verifiedAwardsChange > 0 ? `+${changes.verifiedAwardsChange}` : changes.verifiedAwardsChange}</td></tr>
-                    {changes.distribution.map(({ band, current, earlier, change }) => (
-                      <tr key={band} className="border-t border-divider"><th className="py-2 font-medium">{t("aiBand", { band })}</th><td className="px-2 py-2 text-right tabular-nums">{current}</td><td className="px-2 py-2 text-right tabular-nums">{earlier}</td><td className="px-2 py-2 text-right tabular-nums">{change > 0 ? `+${change}` : change}</td></tr>
+                    {changes.distribution.map(({ band, current, earlier, change, currentShare, earlierShare, shareChange }) => (
+                      <tr key={band} className="border-t border-divider"><th className="py-2 font-medium">{t("aiBand", { band })}</th><td className="px-2 py-2 text-right tabular-nums">{current} ({formatShare(currentShare)})</td><td className="px-2 py-2 text-right tabular-nums">{earlier} ({formatShare(earlierShare)})</td><td className="px-2 py-2 text-right tabular-nums">{change > 0 ? `+${change}` : change} ({formatShareChange(shareChange)})</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -182,8 +206,11 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
           {summaryText ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="white" size="sm" onClick={() => void copySummary()}>{t("aiCopySummary")}</Button>
+              <Button variant="white" size="sm" onClick={downloadSummary}>{t("aiDownloadSummary")}</Button>
               {copyState === "copied" ? <span role="status" className="text-sm text-text-muted">{t("aiCopied")}</span> : null}
               {copyState === "failed" ? <span role="alert" className="text-sm text-danger">{t("aiCopyFailed")}</span> : null}
+              {downloadState === "downloaded" ? <span role="status" className="text-sm text-text-muted">{t("aiDownloaded")}</span> : null}
+              {downloadState === "failed" ? <span role="alert" className="text-sm text-danger">{t("aiDownloadFailed")}</span> : null}
             </div>
           ) : null}
 

@@ -315,6 +315,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                   <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
                 </FormField>
               </div>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
+                <input type="checkbox" className="size-4 accent-primary" {...register(`sessions.${i}.mandatory` as const)} />
+                <span>
+                  <span className="font-medium text-heading">{t("requiredSession")}</span>
+                  <span className="ml-1.5 text-text-muted">{t("requiredSessionHint")}</span>
+                </span>
+              </label>
+              {sessionErr(i, "mandatory") ? <p className="text-sm text-danger">{tm(sessionErr(i, "mandatory"))}</p> : null}
               <div>
                 <Button
                   type="button"

@@ -83,3 +83,44 @@ export function largestScoreBandShifts(changes: ReturnType<typeof compareTrainin
   const decreases = changes.distribution.filter((row) => row.shareChange < 0).sort((a, b) => a.shareChange - b.shareChange);
   return { increase: increases[0] ?? null, decrease: decreases[0] ?? null };
 }
+
+export function trainingScoreComparisonCsv(current: ManagerTrainingScoresReport, earlier: ManagerTrainingScoresReport, labels: {
+  scope: string;
+  currentPeriod: string;
+  comparisonPeriod: string;
+  metric: string;
+  countChange: string;
+  currentCount: string;
+  currentShare: string;
+  comparisonCount: string;
+  comparisonShare: string;
+  shareChange: string;
+  coverage: Record<"scored" | "confirmedZero" | "incomplete" | "unavailable" | "noRecords" | "notAssessed", string>;
+  verifiedAwards: string;
+  band: (band: string) => string;
+}): string {
+  const csvCell = (value: string | number) => {
+    if (typeof value === "number") return String(value);
+    const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+  const lines: (string | number)[][] = [
+    [labels.scope, current.scope],
+    [labels.currentPeriod, `${current.period.from} to ${current.period.to}`],
+    [labels.comparisonPeriod, `${earlier.period.from} to ${earlier.period.to}`],
+    [],
+    [labels.metric, labels.currentCount, labels.currentShare, labels.comparisonCount, labels.comparisonShare, labels.countChange, labels.shareChange],
+  ];
+  const changes = compareTrainingScoreReports(current, earlier);
+  const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+  for (const row of changes.coverage) {
+    lines.push([labels.coverage[row.field], row.current, oneDecimal(row.currentShare), row.earlier,
+      oneDecimal(row.earlierShare), row.change, oneDecimal(row.shareChange)]);
+  }
+  lines.push([labels.verifiedAwards, current.verifiedAwards, "", earlier.verifiedAwards, "", changes.verifiedAwardsChange, ""]);
+  for (const row of changes.distribution) {
+    lines.push([labels.band(row.band), row.current, oneDecimal(row.currentShare), row.earlier,
+      oneDecimal(row.earlierShare), row.change, oneDecimal(row.shareChange)]);
+  }
+  return "\uFEFF" + lines.map((line) => line.map((value) => csvCell(value ?? "")).join(",")).join("\r\n") + "\r\n";
+}

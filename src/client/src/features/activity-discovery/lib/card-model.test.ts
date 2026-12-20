@@ -97,6 +97,12 @@ describe('order, week and category', () => {
 		expect(order).toEqual(['SHOW-registered', 'SHOW-open', 'SHOW-undated', 'SHOW-past']);
 	});
 
+	it('puts the nearest upcoming activity first whatever its registration state, and the most recent past one first', () => {
+		const at = (id: string, days: number, over: Partial<ActivityCardModel> = {}) => make({ id, start: inDays(days), end: inDays(days + 0.1), ...over });
+		const order = [at('old', -30), at('later', 9), at('recent', -2), at('full', 4, { capacity: 1, registeredCount: 1, registrationOpen: false }), at('closed', 2, { registrationOpen: false })].sort(compareActivities(now)).map(model => model.id);
+		expect(order).toEqual(['closed', 'full', 'later', 'recent', 'old']);
+	});
+
 	it('knows this week (Monday to Sunday)', () => {
 		expect(isThisWeek({ start: inDays(6) }, now)).toBe(true);
 		expect(isThisWeek({ start: inDays(7) }, now)).toBe(false);

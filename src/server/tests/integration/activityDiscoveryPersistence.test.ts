@@ -50,6 +50,34 @@ test('PostgreSQL catalog, detail and Follow persist together',{skip:!url},async(
  }finally{await pool.end();}
 });
 
+test('The default catalog keeps full and closed activities and lists the nearest upcoming one first',{skip:!url},async()=>{
+ const pool=new Pool({connectionString:url});
+ const client=await pool.connect();
+ try{
+  await seedDiscoveryFixture(pool);
+  await client.query('BEGIN');
+  const add=async(id:string,startDays:number|null,closeDays:number,capacity:number|null)=>{
+   await client.query(`INSERT INTO "Activity" (activity_id,organization_id,title,category_id,semester_id,scoring_semester_id,capacity,registration_opens_at,registration_closes_at,status,created_by_user_id)
+     SELECT $1,organization_id,'Thứ tự '||$1,category_id,semester_id,scoring_semester_id,$2::int,now()-interval '90 days',now()+$3::int*interval '1 day','published',created_by_user_id FROM "Activity" WHERE activity_id='ACTDB1'`,[id,capacity,closeDays]);
+   if(startDays!==null)await client.query(`INSERT INTO "ActivitySchedule" (activity_id,starts_at,ends_at,location,access_mode) VALUES ($1,now()+$2::int*interval '1 day',now()+$2::int*interval '1 day'+interval '2 hours','Main campus','offline')`,[id,startDays]);
+  };
+  await add('ORDER_PAST_OLD',-40,-50,10);
+  await add('ORDER_PAST_NEW',-5,-10,10);
+  await add('ORDER_UNDATED',null,5,10);
+  await add('ORDER_LATER',20,10,10);
+  await add('ORDER_CLOSED',3,-1,10);
+  await add('ORDER_FULL',6,2,1);
+  await client.query(`INSERT INTO "Registration" (activity_id,user_id,status,attempt_number,registered_at,confirmed_at) VALUES ('ORDER_FULL','student-http','confirmed',1,now(),now())`);
+  const repo=new ActivityDiscoveryRepository(client as unknown as Pool);
+  const rows=await repo.list('student-db',{q:'thu tu order_'});
+  assert.deepEqual(rows.map(a=>a.id),['ORDER_CLOSED','ORDER_FULL','ORDER_LATER','ORDER_UNDATED','ORDER_PAST_NEW','ORDER_PAST_OLD']);
+  assert.equal(rows.find(a=>a.id==='ORDER_CLOSED')?.registrationState,'closed');
+  assert.equal(rows.find(a=>a.id==='ORDER_FULL')?.registrationState,'full');
+  const paged=[...await repo.list('student-db',{q:'thu tu order_'},undefined,{offset:0,limit:3}),...await repo.list('student-db',{q:'thu tu order_'},undefined,{offset:3,limit:3})];
+  assert.deepEqual(paged.map(a=>a.id),rows.map(a=>a.id));
+ }finally{await client.query('ROLLBACK').catch(()=>{});client.release();await pool.end();}
+});
+
 test('Group 11 alignment migrates populated legacy values and is safe to rerun',{skip:!migrationTestUrl},async()=>{
  const pool=new Pool({connectionString:migrationTestUrl});
  const suffix=Date.now().toString();

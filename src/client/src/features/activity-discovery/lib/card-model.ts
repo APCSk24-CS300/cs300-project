@@ -147,10 +147,13 @@ export function capacityInfo(model: ActivityCardModel, now: Date): CapacityInfo 
 	}
 }
 
-/** Soonest first; undated after dated ones; past last. */
+/** Soonest first; undated after dated ones; past last, the most recent first. */
 export function compareActivities(now: Date) {
 	const rank = (model: ActivityCardModel) => (isPast(model, now) ? 2 : model.start === null ? 1 : 0);
-	return (a: ActivityCardModel, b: ActivityCardModel) => rank(a) - rank(b) || (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0);
+	return (a: ActivityCardModel, b: ActivityCardModel) => {
+		const order = (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0);
+		return rank(a) - rank(b) || (isPast(a, now) ? -order : order);
+	};
 }
 
 export function isThisWeek(model: Pick<ActivityCardModel, 'start'>, now: Date): boolean {

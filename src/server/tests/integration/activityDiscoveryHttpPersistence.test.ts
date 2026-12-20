@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Pool} from 'pg';
 import type {AddressInfo} from 'node:net';
+import {seedDiscoveryFixture} from '../helpers/discoveryPostgres.ts';
 const url=process.env.DISCOVERY_TEST_DATABASE_URL;
 test('HTTP routes reach PostgreSQL catalog, shared detail and Follow without registration writes',{skip:!url},async()=>{
  process.env.JWT_SECRET='discovery-pg-http-secret';
@@ -13,7 +14,8 @@ test('HTTP routes reach PostgreSQL catalog, shared detail and Follow without reg
  const pool=new Pool({connectionString:url});
  let server:ReturnType<ReturnType<typeof createApp>['listen']>|undefined;
  try{
-  await pool.query(`INSERT INTO "Student" (user_id,faculty_id) VALUES ('student-http','F1') ON CONFLICT DO NOTHING`);
+  await seedDiscoveryFixture(pool);
+  await pool.query(`INSERT INTO "Student" (user_id,faculty_id,enrollment_year) VALUES ('student-http','F1',2024) ON CONFLICT DO NOTHING`);
   const before=(await pool.query(`SELECT count(*)::int AS n FROM "Registration" WHERE activity_id='ACTDB1'`)).rows[0].n;
   const registrationStore=new FakeRegistrationStore([fakeActivity({id:'ACTDB1',title:'Database activity',registrationOpensAt:new Date(Date.now()-86400000),registrationClosesAt:new Date(Date.now()+7*86400000)})]);
   const identityStore=new FakeIdentityStore({

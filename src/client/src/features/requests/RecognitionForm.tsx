@@ -26,13 +26,13 @@ type Confirmation = { input: FilingDraft; key: string; semester: string; categor
 const maxFile = 10 * 1024 * 1024;
 const emptyFields = { subject: "", description: "", categoryCode: "", ruleKey: "" };
 
-export function RecognitionForm({ kind = "external_recognition" }: { kind?: FilingDraft["type"] }) {
+export function RecognitionForm({ kind = "external_recognition", initialSemesterId = "" }: { kind?: FilingDraft["type"]; initialSemesterId?: string }) {
   const locale = parseLocale(useLocale());
   const m = requestMessages[locale];
   const d = workflowCopy[locale];
   const isRecognition = kind === "external_recognition";
   const isActivity = kind === "activity_score_appeal";
-  const [semesterId,setSemesterId] = useState("");
+  const [semesterId,setSemesterId] = useState(initialSemesterId);
   const [selected,setSelected] = useState("");
   const [claim,setClaim] = useState<"missing"|"incorrect"|"revoke">("missing");
   const [draftKey, setDraftKey] = useState("");
@@ -67,7 +67,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
   function reset() {
     setDraftKey("");
     setFields(emptyFields);
-    setSemesterId("");
+    setSemesterId(initialSemesterId);
     setSelected("");
     setClaim("missing");
     setFiles([]);
@@ -183,7 +183,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
     {!saved && !confirmation && !busy && <nav aria-label={d.type} className="flex flex-wrap gap-3">
       {([["external_recognition",d.recognition],["activity_score_appeal",d.activity],["non_activity_score_appeal",d.nonActivity]] as const)
         .map(([type,label]) => <Link key={type} aria-current={type === kind ? "page" : undefined} className="text-sm text-primary underline"
-          href={`${requestsHref("/new")}?type=${type}`}>{label}</Link>)}
+          href={`${requestsHref("/new")}?${new URLSearchParams({type,...(initialSemesterId ? {semesterId:initialSemesterId} : {})})}`}>{label}</Link>)}
     </nav>}
     {saved ? <div className="space-y-4">
       <Alert variant="success" title={m.saved}>{saved.original.requestId} · {requestStatus[locale][saved.current.status]}</Alert>
@@ -203,7 +203,7 @@ export function RecognitionForm({ kind = "external_recognition" }: { kind?: Fili
           </FormField>}
           {isActivity && <FormField label={d.chooseActivity} required hideRequirementBadge>
             <Select value={selected} onChange={event => setSelected(event.target.value)} options={[
-              {value:"",label:d.select},...(catalogue.data?.activities ?? []).map(item => ({value:item.activity.id,label:item.activity.label}))]} />
+              {value:"",label:d.select},...(catalogue.data?.activities ?? []).filter(item => !initialSemesterId || item.semesterId === initialSemesterId).map(item => ({value:item.activity.id,label:item.activity.label}))]} />
           </FormField>}
           {!isRecognition && !isActivity && <>
             <FormField label={d.chooseTerm} required hideRequirementBadge>

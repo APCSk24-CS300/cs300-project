@@ -17,6 +17,19 @@ export function periodsOverlap(a: { from: string; to: string }, b: { from: strin
   return a.from <= b.to && b.from <= a.to;
 }
 
+/** Builds the immediately preceding, non-overlapping period with the same inclusive day count. */
+export function previousEqualPeriod(period: { from: string; to: string }): { from: string; to: string } | null {
+  if (!isValidComparisonPeriod(period.from, period.to)) return null;
+  const start = Date.parse(`${period.from}T00:00:00Z`);
+  const end = Date.parse(`${period.to}T00:00:00Z`);
+  const duration = (end - start) / DAY;
+  const previousEnd = start - DAY;
+  const previousStart = previousEnd - duration * DAY;
+  const from = new Date(previousStart).toISOString().slice(0, 10);
+  const to = new Date(previousEnd).toISOString().slice(0, 10);
+  return isValidComparisonPeriod(from, to) ? { from, to } : null;
+}
+
 /** Checks only report arithmetic and coverage. It never judges or ranks an individual student. */
 export function inspectTrainingScoreReport(report: ManagerTrainingScoresReport) {
   const coverage = report.coverage;
@@ -62,4 +75,11 @@ export function compareTrainingScoreReports(current: ManagerTrainingScoresReport
   });
 
   return { coverage, distribution, verifiedAwardsChange: current.verifiedAwards - earlier.verifiedAwards };
+}
+
+/** The largest positive and negative percentage-point changes between the score bands. */
+export function largestScoreBandShifts(changes: ReturnType<typeof compareTrainingScoreReports>) {
+  const increases = changes.distribution.filter((row) => row.shareChange > 0).sort((a, b) => b.shareChange - a.shareChange);
+  const decreases = changes.distribution.filter((row) => row.shareChange < 0).sort((a, b) => a.shareChange - b.shareChange);
+  return { increase: increases[0] ?? null, decrease: decreases[0] ?? null };
 }

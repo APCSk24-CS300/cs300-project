@@ -62,6 +62,7 @@ export type ActivityDetailDTO = ActivitySummaryDTO & {
   minAttendedSessions?: number|null;
   score?: {basePoints:number;criterionId:string;criterion:string}|null;
   announcements?: {id:string;title:string;body:string;publishedAt:string}[]; isFollowed?: boolean|null;
+  files?: {attachmentId:string;fileName:string;sizeBytes:number}[];
 };
 
 export type MyRegistrationDTO = {

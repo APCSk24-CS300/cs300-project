@@ -97,6 +97,7 @@ export function mapActivityDetail(dto: ActivityDetailDTO): ActivityRegistrationD
     semesters:dto.semesters?.map(s=>({...s,startsAt:toDate(s.startsAt),endsAt:toDate(s.endsAt)})),
     scoringSemester:dto.scoringSemester,topic:dto.topic,eligibleEnrollmentYears:dto.eligibleEnrollmentYears,score:dto.score,
     announcements:dto.announcements?.map(a=>({...a,publishedAt:toDate(a.publishedAt)})),isFollowed:dto.isFollowed,
+    files:dto.files?.map(f=>({attachmentId:f.attachmentId,fileName:f.fileName,sizeBytes:f.sizeBytes})),
   };
 }
 

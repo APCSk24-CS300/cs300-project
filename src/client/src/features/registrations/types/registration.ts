@@ -67,6 +67,7 @@ export interface ActivityRegistrationDetail extends OpenActivity {
   minAttendedSessions?: number|null;
   score?: {basePoints:number;criterionId:string;criterion:string}|null;
   announcements?: {id:string;title:string;body:string;publishedAt:Date}[]; isFollowed?: boolean|null;
+  files?: {attachmentId:string;fileName:string;sizeBytes:number}[];
 }
 
 export interface MyRegistration {

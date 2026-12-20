@@ -642,7 +642,10 @@
       "noDescription": "Chưa có mô tả.",
       "files": "Tệp đính kèm",
       "filesUnsaved": "Tệp đính kèm: chưa lưu. Bạn có thể thêm tệp sau khi lưu bản nháp.",
-      "noFiles": "Không có tệp nào."
+      "noFiles": "Không có tệp nào.",
+      "download": "Tải xuống",
+      "downloadName": "Tải xuống {name}",
+      "downloadFailed": "Không thể tải tệp. Vui lòng thử lại."
     }
   },
   "auth": {
@@ -1824,20 +1827,7 @@
     "preview": {
       "untitled": "Hoạt động chưa có tiêu đề",
       "noCategory": "Chưa chọn danh mục",
-      "noOrganization": "Chưa chọn đơn vị",
-      "notSet": "Chưa đặt",
-      "and": "{first} và {second}",
-      "range": "{from} đến {to}",
-      "afterSession": "Được đặt sau khi thêm buổi",
-      "unlimited": "Không giới hạn",
-      "places": "{count} chỗ",
-      "session": "Buổi {number}: {mode}",
-      "noLocation": "Chưa có địa điểm",
-      "noLink": "Chưa có liên kết",
-      "everyYear": "Mọi khóa tuyển sinh",
-      "everyFaculty": "Mọi khoa",
-      "waitingList": "Danh sách chờ mở khi hoạt động đã đủ chỗ",
-      "noWaitingList": "Không có danh sách chờ"
+      "noOrganization": "Chưa chọn đơn vị"
     },
     "import": {
       "row": "Dòng",
@@ -2820,8 +2810,7 @@
     },
     "preview": {
       "note": "Xem trước: sinh viên đăng ký tại đây sau khi hoạt động được công bố.",
-      "capacity": "Sức chứa",
-      "registrationPeriod": "Thời gian đăng ký"
+      "capacityNotSet": "Chưa đặt sức chứa"
     }
   },
   "participationHistory": {

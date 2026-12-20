@@ -7,7 +7,7 @@ import { AISettings } from './settings/AISettings.ts';
 import type { AISettingsSnapshot } from './settings/AISettings.ts';
 import { UsageLogger } from './logging/UsageLogger.ts';
 import type { UsageEntry } from './logging/UsageLogger.ts';
-import { AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
+import { AI_MANAGER_SYSTEM_PROMPT, AI_SYSTEM_PROMPT, BLOCKED_REPLY, DISABLED_REPLY, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, PROMPT_VERSION, withToday } from './prompt/systemPrompt.ts';
 import { decide } from './guards/TopicClassifier.ts';
 import type { InputClassifier } from './guards/TopicClassifier.ts';
 import { primaryRole } from '../helper/primaryRole.ts';
@@ -214,7 +214,7 @@ export class AIGateway {
 		// the registry checks the tool, the role and the arguments, and uses the verified identity.
 		const turns = [...request.history, { role: 'user' as const, text: withActionResult(request.message, request.actionResult) }];
 		const declarations = tools ? tools.forIdentity(identity) : [];
-		const systemPrompt = withToday(AI_SYSTEM_PROMPT, now());
+		const systemPrompt = withToday(primaryRole(identity) === 'manager' ? AI_MANAGER_SYSTEM_PROMPT : AI_SYSTEM_PROMPT, now());
 		const exchanges: ToolExchange[] = [];
 		const session = newToolSession();
 		let inputTokens = 0, outputTokens = 0, sourceCount = 0;

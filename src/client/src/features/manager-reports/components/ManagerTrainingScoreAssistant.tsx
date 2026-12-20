@@ -12,7 +12,7 @@ import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 import { assistantService } from "@/features/assistant/services/assistant.service";
 import { CHAT_LIMITS, type ChatMessage } from "@/features/assistant/types/assistant";
 import { useManagerReport } from "@/features/manager-reports/hooks/useManagerReport";
-import { compareTrainingScoreReports, inspectTrainingScoreReport, isValidComparisonPeriod, largestScoreBandShifts, periodsOverlap, previousEqualPeriod } from "@/features/manager-reports/model/training-score-insights";
+import { compareTrainingScoreReports, inspectTrainingScoreReport, isValidComparisonPeriod, largestScoreBandShifts, periodsOverlap, previousEqualPeriod, trainingScoreComparisonCsv } from "@/features/manager-reports/model/training-score-insights";
 import type { ManagerTrainingScoresReport, ReportQuery } from "@/features/manager-reports/types/manager-reports";
 
 /** Gives the manager's AI chat aggregate report facts only; no student-level records leave the report service. */
@@ -25,6 +25,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
   const [summaryText, setSummaryText] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [downloadState, setDownloadState] = useState<"idle" | "downloaded" | "failed">("idle");
+  const [comparisonExportState, setComparisonExportState] = useState<"idle" | "downloaded" | "failed">("idle");
   const [compareFrom, setCompareFrom] = useState("");
   const [compareTo, setCompareTo] = useState("");
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
     setPending({ text: question, failed: false });
     setCopyState("idle");
     setDownloadState("idle");
+    setComparisonExportState("idle");
     if (kind !== "summary") setSummaryText(null);
     try {
       const reply = await assistantService.ask(
@@ -86,6 +88,8 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
     setCompareError(null);
     setSummaryText(null);
     setCopyState("idle");
+    setDownloadState("idle");
+    setComparisonExportState("idle");
     setComparisonQuery({ ...query, from: compareFrom, to: compareTo });
   }
 
@@ -101,6 +105,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
     setSummaryText(null);
     setCopyState("idle");
     setDownloadState("idle");
+    setComparisonExportState("idle");
     setComparisonQuery({ ...query, ...previous });
   }
 
@@ -129,6 +134,42 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
       setDownloadState("downloaded");
     } catch {
       setDownloadState("failed");
+    }
+  }
+
+  function downloadComparison() {
+    if (!comparisonReport) return;
+    try {
+      const csv = trainingScoreComparisonCsv(report, comparisonReport, {
+        scope: t("aiCsvScope"),
+        currentPeriod: t("aiCurrentPeriod"),
+        comparisonPeriod: t("aiComparisonPeriod"),
+        metric: t("aiMetric"),
+        currentCount: t("aiCsvCurrentCount"),
+        currentShare: t("aiCsvCurrentShare"),
+        comparisonCount: t("aiCsvComparisonCount"),
+        comparisonShare: t("aiCsvComparisonShare"),
+        countChange: t("aiCsvCountChange"),
+        shareChange: t("aiCsvShareChange"),
+        coverage: {
+          scored: t("aiMetricScored"), confirmedZero: t("aiMetricZero"), incomplete: t("aiMetricIncomplete"),
+          unavailable: t("aiMetricUnavailable"), noRecords: t("aiMetricNoRecords"), notAssessed: t("aiMetricNotAssessed"),
+        },
+        verifiedAwards: t("aiVerifiedAwards"),
+        band: (value) => t("aiBand", { band: value }),
+      });
+      const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `training-score-comparison-${comparisonReport.period.from}-${comparisonReport.period.to}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setComparisonExportState("downloaded");
+    } catch {
+      setComparisonExportState("failed");
     }
   }
 
@@ -214,6 +255,11 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
                   </aside>
                 ) : comparisonReport ? <p className="mt-3 text-sm text-text-muted">{t("aiNoBandShift")}</p> : null}
                 <p className="mt-2 text-xs text-text-muted">{t("aiCompareCohortNote")}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button variant="white" size="sm" onClick={downloadComparison}>{t("aiDownloadComparisonCsv")}</Button>
+                  {comparisonExportState === "downloaded" ? <span role="status" className="text-sm text-text-muted">{t("aiComparisonCsvDownloaded")}</span> : null}
+                  {comparisonExportState === "failed" ? <span role="alert" className="text-sm text-danger">{t("aiComparisonCsvFailed")}</span> : null}
+                </div>
               </div>
             ) : null}
           </section>

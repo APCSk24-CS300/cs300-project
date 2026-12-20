@@ -12,7 +12,7 @@ import { ChatMarkdown } from "@/features/assistant/components/ChatMarkdown";
 import { assistantService } from "@/features/assistant/services/assistant.service";
 import { CHAT_LIMITS, type ChatMessage } from "@/features/assistant/types/assistant";
 import { useManagerReport } from "@/features/manager-reports/hooks/useManagerReport";
-import { compareTrainingScoreReports, inspectTrainingScoreReport, isValidComparisonPeriod, periodsOverlap } from "@/features/manager-reports/model/training-score-insights";
+import { compareTrainingScoreReports, inspectTrainingScoreReport, isValidComparisonPeriod, largestScoreBandShifts, periodsOverlap, previousEqualPeriod } from "@/features/manager-reports/model/training-score-insights";
 import type { ManagerTrainingScoresReport, ReportQuery } from "@/features/manager-reports/types/manager-reports";
 
 /** Gives the manager's AI chat aggregate report facts only; no student-level records leave the report service. */
@@ -34,6 +34,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
   const inspection = inspectTrainingScoreReport(report);
   const comparisonReport = comparison.status === "success" ? comparison.data : null;
   const changes = comparisonReport ? compareTrainingScoreReports(report, comparisonReport) : null;
+  const bandShifts = changes ? largestScoreBandShifts(changes) : null;
   const context = JSON.stringify({
     reports: [
       { label: t("aiCurrentPeriod"), scope: report.scope, period: report.period, verifiedAwards: report.verifiedAwards,
@@ -86,6 +87,21 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
     setSummaryText(null);
     setCopyState("idle");
     setComparisonQuery({ ...query, from: compareFrom, to: compareTo });
+  }
+
+  function comparePreviousPeriod() {
+    const previous = previousEqualPeriod(report.period);
+    if (!previous) {
+      setCompareError(t("aiCompareInvalid"));
+      return;
+    }
+    setCompareError(null);
+    setCompareFrom(previous.from);
+    setCompareTo(previous.to);
+    setSummaryText(null);
+    setCopyState("idle");
+    setDownloadState("idle");
+    setComparisonQuery({ ...query, ...previous });
   }
 
   async function copySummary() {
@@ -162,7 +178,10 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
           </section>
 
           <section className="rounded-lg border border-divider p-3" aria-labelledby="ai-compare-title">
-            <h4 id="ai-compare-title" className="font-semibold text-heading">{t("aiCompareTitle")}</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 id="ai-compare-title" className="font-semibold text-heading">{t("aiCompareTitle")}</h4>
+              <Button variant="white" size="sm" onClick={comparePreviousPeriod}>{t("aiComparePrevious")}</Button>
+            </div>
             <form onSubmit={compare} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <label className="flex flex-col gap-1 text-sm">{t("from")}<TextInput type="date" value={compareFrom} onChange={(event) => setCompareFrom(event.target.value)} /></label>
               <label className="flex flex-col gap-1 text-sm">{t("to")}<TextInput type="date" value={compareTo} onChange={(event) => setCompareTo(event.target.value)} /></label>
@@ -187,6 +206,13 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
                     ))}
                   </tbody>
                 </table>
+                {bandShifts && (bandShifts.increase || bandShifts.decrease) ? (
+                  <aside className="mt-3 rounded-lg bg-surface-muted p-3 text-sm" aria-label={t("aiBandMovementTitle")}>
+                    <h5 className="font-semibold text-heading">{t("aiBandMovementTitle")}</h5>
+                    {bandShifts.increase ? <p className="mt-1">{t("aiLargestIncrease", { band: bandShifts.increase.band, change: formatShareChange(bandShifts.increase.shareChange) })}</p> : null}
+                    {bandShifts.decrease ? <p className="mt-1">{t("aiLargestDecrease", { band: bandShifts.decrease.band, change: formatShareChange(bandShifts.decrease.shareChange) })}</p> : null}
+                  </aside>
+                ) : comparisonReport ? <p className="mt-3 text-sm text-text-muted">{t("aiNoBandShift")}</p> : null}
                 <p className="mt-2 text-xs text-text-muted">{t("aiCompareCohortNote")}</p>
               </div>
             ) : null}

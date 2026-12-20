@@ -30,7 +30,7 @@ import { CategoryChips } from './components/CategoryChips';
 import { ScopeTabs,scopeTabId } from './components/ScopeTabs';
 import { FeaturedActivityCard } from './components/FeaturedActivityCard';
 import type { CardProps } from './components/parts';
-import { compareActivities,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
+import { compareActivities,isPast,selectFeaturedActivity,toActivityCardModel,type ActivityCardModel } from './lib/card-model';
 import { categoriesOf,hasActiveFilters,hasValue,matchesView,scopeCounts,scopesFor,type Scope } from './lib/filters';
 import type { DiscoveryFilters,DiscoverySummary } from './types';
 const format=(value:string|null,locale:Locale)=>value ? new Intl.DateTimeFormat(INTL_TAG[locale],{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)) : msg("discovery.toBeAnnounced");
@@ -116,13 +116,15 @@ export function ActivityDiscoveryView(){
   finally{setBusyId(null);}
  }
  function register(){if(pending)void submitRegistration({...pending,sessionIds:[...sessionIds]});}
- const {visible,featured,rest}=useMemo(()=>{
+ const {visible,required,featured,rest}=useMemo(()=>{
   // Scope AND category AND "hide closed" (lib/filters); the server filters are already applied to the rows.
   const visible=items.filter(item=>matchesView(item,{scope:quick,category,hideClosed},now)).map(toActivityCardModel).sort(compareActivities(now));
+  const required=visible.filter(model=>model.hasMandatorySessions&&!isPast(model,now));
+  const regular=visible.filter(model=>!(model.hasMandatorySessions&&!isPast(model,now)));
   const browsing=!quick&&!category&&!hideClosed&&!Object.values(active).some(hasValue);
   // Chosen once from the first page, so "Load more" or registering never swaps the card at the top.
-  const featured=wide&&browsing?visible.find(model=>model.id===featuredId)??null:null;
-  return{visible,featured,rest:featured?visible.filter(model=>model.id!==featured.id):visible};
+  const featured=wide&&browsing?regular.find(model=>model.id===featuredId)??null:null;
+  return{visible,required,featured,rest:featured?regular.filter(model=>model.id!==featured.id):regular};
  },[items,hideClosed,quick,category,active,wide,now,featuredId]);
  const cardProps=(model:ActivityCardModel):CardProps=>{const item=items.find(row=>row.id===model.id)!;return{model,now,href:`${root}/${encodeURIComponent(model.id)}`,isStudent,busy:busyId===model.id,onRegister:()=>void openRegister(item),onFollow:()=>void follow(item)};};
  function filterValueLabel(
@@ -170,6 +172,7 @@ export function ActivityDiscoveryView(){
  {status==='loading'&&<div aria-busy="true" className={GRID}><ProgressSignal />{[0,1,2].map(n=><Skeleton key={n} className="h-96 rounded-[20px] max-sm:h-36" />)}</div>}
  {status==='error'&&<ErrorState title={t('loadFailed').replace(/\.$/,'')} description={message} onRetry={()=>{setStatus('loading');setRevision(n=>n+1);}} />}
  {status==='ready'&&visible.length===0&&<EmptyState title={t('noMatch')} description={hideClosed&&items.length>0?t('allClosed'):t('tryOther')} action={<Button variant="activity" onClick={clearAll}>{t('clearFilters')}</Button>} />}
+ {status==='ready'&&required.length>0&&<section aria-label={t('card.requiredActivities')} className="space-y-3"><ul className="flex flex-col gap-4">{required.map(model=><li key={model.id} className="min-w-0"><ActivityRow variant={wide?'list':'compact'} {...cardProps(model)} /></li>)}</ul></section>}
  {status==='ready'&&featured&&<FeaturedActivityCard key={featured.id} {...cardProps(featured)} />}
  {status==='ready'&&rest.length>0&&<ul aria-label={t('activities')} data-view={wide?view:'compact'} className={wide&&view==='grid'?`stagger ${GRID}`:"stagger flex flex-col gap-4"}>{rest.map(model=><li key={model.id} className="min-w-0">{!wide?<ActivityRow variant="compact" {...cardProps(model)} />:view==='list'?<ActivityRow variant="list" {...cardProps(model)} />:<ActivityCard {...cardProps(model)} />}</li>)}</ul>}
  {status==='ready'&&hasMore&&<div className="flex justify-center"><Button variant="activity" onClick={()=>void loadMore()} isLoading={loadingMore} disabled={loadingMore}>{t('loadMore')}</Button></div>}

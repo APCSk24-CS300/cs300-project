@@ -4,6 +4,10 @@ import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.
 import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery.ts';
 import { textToDoc } from '../helper/richDocument.ts';
 
+function likePattern(value: string): string {
+	return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 type SummaryRow = {
  training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
@@ -81,12 +85,12 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
           : "a.status IN ('published','ongoing','completed')"];
         const add = (value: unknown, expression: (n:number)=>string) => { values.push(value); where.push(expression(values.length)); };
         if (activityId) add(activityId, n => `a.activity_id=$${n}`);
-        if (filters.q) add(`%${filters.q}%`, n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) OR discovery_fold(o.name) LIKE discovery_fold($${n}))`);
+         if (filters.q) add(likePattern(filters.q), n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) ESCAPE '\\' OR discovery_fold(o.name) LIKE discovery_fold($${n}) ESCAPE '\\' OR EXISTS (SELECT 1 FROM "ActivitySchedule" search_session WHERE search_session.activity_id=a.activity_id AND discovery_fold(search_session.location) LIKE discovery_fold($${n}) ESCAPE '\\'))`);
         if (filters.category) add(filters.category, n => `(c.name=$${n} OR c.category_id::text=$${n})`);
         if (filters.semester) add(filters.semester, n => `(sem.semester_id::text=$${n} OR sem.quarter_academic_year=$${n} OR sem2.semester_id::text=$${n} OR sem2.quarter_academic_year=$${n})`);
         if (filters.facultyId) add(filters.facultyId, n => `NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id<>$${n}) OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=$${n})`);
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
-        if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
+         if (filters.location) add(likePattern(filters.location), n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND discovery_fold(l.location) LIKE discovery_fold($${n}) ESCAPE '\\')`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
         const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';

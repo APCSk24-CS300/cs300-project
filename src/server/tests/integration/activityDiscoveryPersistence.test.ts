@@ -27,8 +27,12 @@ test('PostgreSQL catalog, detail and Follow persist together',{skip:!url},async(
   const date=(await pool.query<{date:string}>(`SELECT to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS date FROM "ActivitySchedule" WHERE activity_id='ACTDB1' LIMIT 1`)).rows[0]!.date;
   const repo=new ActivityDiscoveryRepository(pool);
   const registrationsBefore=(await pool.query(`SELECT count(*)::int AS n FROM "Registration" WHERE activity_id='ACTDB1'`)).rows[0].n;
-  const found=await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F1',date,location:'Main campus',topic:['a'],registrationStatus:['open']});
-  assert.deepEqual(found.map(a=>a.id),['ACTDB1']);
+   const found=await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F1',date,location:'Main campus',topic:['a'],registrationStatus:['open']});
+   assert.deepEqual(found.map(a=>a.id),['ACTDB1']);
+   assert.deepEqual((await repo.list('student-db',{q:'NGAY HOI TINH NGUYEN'})).map(a=>a.id),['ACTDB1']);
+   assert.deepEqual((await repo.list('student-db',{q:'B201'})).map(a=>a.id),['ACTDB1']);
+   assert.deepEqual((await repo.list('student-db',{location:'main campus'})).map(a=>a.id),['ACTDB1']);
+   assert.deepEqual(await repo.list('student-db',{q:'%'}),[]);
   assert.deepEqual(await repo.list('student-db',{q:'ngay hoi tinh nguyen',facultyId:'F2'}),[]);
   assert.equal(found[0]!.score,null);
   assert.deepEqual(await repo.list('student-db',{q:'ngay hoi tinh nguyen',scoreCriterionId:['99']}),[]);

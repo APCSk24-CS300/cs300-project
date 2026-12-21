@@ -262,7 +262,7 @@ flowchart TD
 | NFR-SCA-PHY-03 | The system never allows to accept the requests that exceed the capability of an event |
 | NFR-SCA-PHY-04 | The system shall store at least 3 years of an event history, including event information, registers, training score with no more than 10% slow down for searching & listing pages |
 | NFR-SCA-PHY-05 | With an event notification triggered for 1,000 users, at least 95% must be successfully delivered to them. |
-| NFR-SCA-PHY-06 | The AI-based assistant shall handle at least 200 concurrent requests, each answers within 30 seconds |
+| NFR-SCA-PHY-06 | The AI assistant's server shall handle at least 200 concurrent requests, each answered within 30 seconds when the AI provider's quota allows it; requests over the quota shall get a "try again later" reply within 30 seconds (measured in [AI assistant performance](../tests/ai-assistant-performance.md)) |
 | NFR-SCA-PHY-07 | The system storage shall be up to 400GB-500GB to store files, photos (appeal evidence, avatar) and the storage shall be extensible without interrupting the services |
 
 

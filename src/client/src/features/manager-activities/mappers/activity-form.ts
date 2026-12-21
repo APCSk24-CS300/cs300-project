@@ -108,7 +108,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
     registrationOpensAt: fromLocalInput(v.registrationOpensAt) ?? undefined,
     registrationClosesAt: fromLocalInput(v.registrationClosesAt) ?? undefined,
     waitlistEnabled: v.waitlistEnabled,
-    capacity: v.unlimited ? null : whole(v.capacity) ?? (v.capacity.trim() === "" ? null : Number.NaN),
+    capacity: null,
     minAttendedSessions: v.minAttendedSessions.trim() === "" ? null : whole(v.minAttendedSessions) ?? Number.NaN,
     sessions: v.sessions.map((s) => ({
       ...(s.sessionId ? { sessionId: s.sessionId } : {}),

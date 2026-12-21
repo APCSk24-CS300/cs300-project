@@ -4,6 +4,10 @@ import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.
 import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery.ts';
 import { textToDoc } from '../helper/richDocument.ts';
 
+function likePattern(value: string): string {
+	return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 type SummaryRow = {
  training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
@@ -22,10 +26,15 @@ const BASE_SELECT = `
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed')::int AS confirmed_count,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist_count,
    COALESCE((to_jsonb(a)->>'waitlist_enabled')::boolean, false) AS waitlist_enabled, a.registration_opens_at, a.registration_closes_at,
-   CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
-        WHEN a.registration_closes_at <= now() THEN 'closed'
-        WHEN a.capacity IS NOT NULL AND count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed') >= a.capacity THEN 'full'
-        ELSE 'open' END AS registration_state,
+    CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
+         WHEN a.registration_closes_at <= now() THEN 'closed'
+         WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session
+           WHERE available_session.activity_id = a.activity_id AND
+             (available_session.capacity IS NULL OR
+              (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs
+               JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id
+               WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full'
+         ELSE 'open' END AS registration_state,
    mine.registration_id::text AS registration_id, mine.status AS registration_status,
    mine.queue_sequence AS queue_position,
    CASE WHEN viewer.user_id IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM "ActivityFollow" af WHERE af.activity_id = a.activity_id AND af.user_id = $1) END AS is_followed,
@@ -84,15 +93,15 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
           : "a.status IN ('published','ongoing','completed')"];
         const add = (value: unknown, expression: (n:number)=>string) => { values.push(value); where.push(expression(values.length)); };
         if (activityId) add(activityId, n => `a.activity_id=$${n}`);
-        if (filters.q) add(`%${filters.q}%`, n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) OR discovery_fold(o.name) LIKE discovery_fold($${n}))`);
+         if (filters.q) add(likePattern(filters.q), n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) ESCAPE '\\' OR discovery_fold(o.name) LIKE discovery_fold($${n}) ESCAPE '\\' OR EXISTS (SELECT 1 FROM "ActivitySchedule" search_session WHERE search_session.activity_id=a.activity_id AND discovery_fold(search_session.location) LIKE discovery_fold($${n}) ESCAPE '\\'))`);
         if (filters.category) add(filters.category, n => `(c.name=$${n} OR c.category_id::text=$${n})`);
         if (filters.semester) add(filters.semester, n => `(sem.semester_id::text=$${n} OR sem.quarter_academic_year=$${n} OR sem2.semester_id::text=$${n} OR sem2.quarter_academic_year=$${n})`);
         if (filters.facultyId) add(filters.facultyId, n => `NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id<>$${n}) OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=$${n})`);
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
-        if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
+         if (filters.location) add(likePattern(filters.location), n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND discovery_fold(l.location) LIKE discovery_fold($${n}) ESCAPE '\\')`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
-        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
+        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session WHERE available_session.activity_id = a.activity_id AND (available_session.capacity IS NULL OR (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
         const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY CASE WHEN COALESCE(bool_or(COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false)), false) AND (max(s.ends_at) IS NULL OR max(s.ends_at) >= now()) THEN 0 ELSE 1 END, ${UPCOMING_FIRST}, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);

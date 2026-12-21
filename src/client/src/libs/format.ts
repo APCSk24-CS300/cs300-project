@@ -47,9 +47,17 @@ function toTime(parts: DateParts): string {
 
 export function formatVietnamDateTime(instant: Date, locale: string): string {
   if (Number.isNaN(instant.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium", timeStyle: "short", timeZone: LANDING_TIME_ZONE,
-  }).format(instant);
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: LANDING_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(instant);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")}/${get("month")}/${get("year")}, ${get("hour")}:${get("minute")}`;
 }
 
 export function formatActivityTime(

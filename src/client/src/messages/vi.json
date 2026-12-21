@@ -1903,6 +1903,7 @@
       "deadline": "Hạn hủy đăng ký:",
       "deadlinePending": "được tính sau khi bạn thêm buổi",
       "deadlineRule": "Hệ thống đặt hạn này trước buổi đầu tiên 72 giờ và không thể chỉnh sửa.",
+      "sessionCapacityOnly": "Sức chứa được cấu hình theo từng buổi. Để trống sức chứa của buổi nếu không giới hạn chỗ.",
       "capacity": "Sức chứa",
       "ignored": "Bị bỏ qua khi chọn không giới hạn.",
       "positive": "Số nguyên dương.",

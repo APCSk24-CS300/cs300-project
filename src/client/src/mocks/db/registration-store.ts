@@ -173,7 +173,7 @@ export function createRegistrationSeed(now: number = Date.now()): MockRegistrati
       id: "ACT-M03", title: "Blood Donation Day", capacity: 3, waitlistEnabled: true,
       organization: "Student Volunteer Network",
       description: "Donate blood with the Ho Chi Minh City Blood Transfusion Center.",
-      sessions: [{ id: "301", startsAt: dayAt(now, 9, 1), endsAt: dayAt(now, 9, 5), location: "Nguyen Van Cu campus, Hội trường I", capacity: null }],
+      sessions: [{ id: "301", startsAt: dayAt(now, 9, 1), endsAt: dayAt(now, 9, 5), location: "Nguyen Van Cu campus, Hội trường I", capacity: 3 }],
     }, now),
     activity({
       id: "ACT-M04", title: "Mathematics Olympiad Prep", category: "Academic Workshop",

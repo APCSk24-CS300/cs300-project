@@ -90,9 +90,9 @@ export class RegistrationService {
 		return activity.registrationClosesAt;
 	}
 
-	/** Seats still free: the activity capacity, further limited by a single session's own capacity. */
+	/** Seats still free are owned by the selected sessions; activity-level capacity is legacy and ignored. */
 	private freeSeats(activity: ActivityRecord, sessionIds?: string[]): number {
-		let free = activity.capacity === null ? Number.POSITIVE_INFINITY : activity.capacity - activity.confirmedCount;
+		let free = Number.POSITIVE_INFINITY;
 		for (const session of activity.sessions) {
 			if (session.capacity === null) continue;
 			if (sessionIds && !sessionIds.includes(session.id)) continue;
@@ -143,7 +143,7 @@ export class RegistrationService {
 			sessionCount: activity.sessions.length,
 			capacity: activity.capacity,
 			confirmedCount: activity.confirmedCount,
-			availableSeats: activity.capacity === null ? null : this.freeSeats(activity),
+			availableSeats: activity.sessions.some(session => session.capacity !== null) ? this.freeSeats(activity) : null,
 			waitlistEnabled: this.offersWaitlist(activity),
 			waitlistCount: activity.waitlistedCount,
 			registrationOpensAt: activity.registrationOpensAt.toISOString(),
@@ -304,7 +304,7 @@ export class RegistrationService {
 			});
 		}
 
-		const activityFull = activity.capacity !== null && activity.capacity - activity.confirmedCount <= 0;
+		const activityFull = activity.sessions.length === 1 && this.freeSeats(activity, selected) <= 0;
 		const fullSessions = activity.sessions.filter((s) => selected.includes(s.id) && s.capacity !== null && s.confirmedCount >= s.capacity);
 		if (activityFull || fullSessions.length > 0) {
 			if (this.offersWaitlist(activity)) {

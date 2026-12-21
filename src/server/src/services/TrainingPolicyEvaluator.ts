@@ -66,6 +66,29 @@ function acceptRule(rule: Rule, supplied?: number): EntryResult {
 }
 
 export type Orientation = 'not_applicable' | 'completed' | 'mandatory_not_completed' | 'unknown';
+
+/**
+ * Determine the official Category 6 (rule 6.4) deduction for Topic A/B civic orientation
+ * completion (Decision 1028/QĐ-KHTN-CTSV, handbook pp. 134-135, and 2026-2027 notice summary
+ * in docs/assets/training-score-policy.md sections 7 and 10.1).
+ * The two 6.4 variants are mutually exclusive per round and must never be summed.
+ */
+export function civicOrientationDeduction(status: {
+	topicACompleted: boolean;
+	topicBCompletedCount: number;
+	postASubmitted: boolean;
+	requiredTopicBCount?: number;
+}): { ruleKey: '6.4.incomplete-attendance' | '6.4.failed-assessment'; category: 6; points: -20 | -10 } | null {
+	const requiredTopicBCount = status.requiredTopicBCount ?? 2;
+	const missingA = !status.topicACompleted;
+	const missingB = status.topicBCompletedCount < requiredTopicBCount;
+	const missingAssessment = !status.postASubmitted;
+	if (!missingA && !missingB && !missingAssessment) return null;
+	if (missingA && missingB) {
+		return { ruleKey: '6.4.incomplete-attendance', category: 6, points: -20 };
+	}
+	return { ruleKey: '6.4.failed-assessment', category: 6, points: -10 };
+}
 export interface ClassificationContext {
 	discipline: 'none' | 'reprimand' | 'warning';
 	disability: boolean;
@@ -357,6 +380,12 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 		}
 		breakdown.set(key, { raw: raw.toString(), effective: effective?.toString() ?? null });
 	}
+	const hasExplicitOrientationRule = breakdown.has('6.4.incomplete-attendance') || breakdown.has('6.4.failed-assessment');
+	const orientationDeductionApplied = Boolean(config && orientation === 'mandatory_not_completed' && !hasExplicitOrientationRule && subtotals.length >= 6);
+	if (orientationDeductionApplied) {
+		subtotals[5] -= 20n;
+		breakdown.set('6.4.incomplete-attendance', { raw: '-20', effective: '-20' });
+	}
 	const bounded = boundPolicyCategories(subtotals, orientation, input.policy);
 	const assessment = config?.assessment;
 	const context = input.classification;
@@ -370,7 +399,7 @@ export function evaluateTrainingPolicy(input: PolicyEvaluationInput) {
 		: issues.some(issue => issue.status === 'unavailable') ? 'unavailable'
 			: assessment && notAssessed && !requiresReview ? 'not_assessed' : issues.length ? 'incomplete'
 			: notAssessed ? 'not_assessed'
-				: fixed || valid.some(effect => effect.points !== null) ? 'available' : valid.length ? 'incomplete' : 'no_records';
+				: fixed || orientationDeductionApplied || valid.some(effect => effect.points !== null) ? 'available' : valid.length ? 'incomplete' : 'no_records';
 	const total = status === 'available' ? fixed ? assessment!.fixedSemesterPoints : bounded.total : null;
 	return { status, total, categories: bounded.categories, semesterCapExcess: total === null ? null : bounded.semesterCapExcess,
 		classification: requiresReview ? { status: 'requires_review' as const }

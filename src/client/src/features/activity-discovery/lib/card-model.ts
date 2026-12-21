@@ -14,6 +14,7 @@ export interface ActivityCardModel {
 	end: Date | null;
 	location: string | null;
 	sessionCount: number;
+	hasMandatorySessions: boolean;
 	/** null = no seat limit */
 	capacity: number | null;
 	registeredCount: number;
@@ -45,6 +46,7 @@ export function toActivityCardModel(summary: DiscoverySummary): ActivityCardMode
 		end: date(summary.endsAt),
 		location: summary.location,
 		sessionCount: summary.sessionCount,
+		hasMandatorySessions: summary.hasMandatorySessions === true,
 		// Typed as a number in the contract, but the server sends null for "no limit".
 		capacity: summary.capacity ?? null,
 		registeredCount: summary.confirmedCount,
@@ -147,9 +149,9 @@ export function capacityInfo(model: ActivityCardModel, now: Date): CapacityInfo 
 	}
 }
 
-/** Soonest first; undated after dated ones; past last. */
+/** Required (non-past) first; then soonest; undated after dated ones; past last. */
 export function compareActivities(now: Date) {
-	const rank = (model: ActivityCardModel) => (isPast(model, now) ? 2 : model.start === null ? 1 : 0);
+	const rank = (model: ActivityCardModel) => (isPast(model, now) ? 3 : model.hasMandatorySessions ? 0 : model.start === null ? 2 : 1);
 	return (a: ActivityCardModel, b: ActivityCardModel) => rank(a) - rank(b) || (a.start?.getTime() ?? 0) - (b.start?.getTime() ?? 0);
 }
 

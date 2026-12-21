@@ -10,7 +10,7 @@ academic calendars, locations, organizations) + org-scoped roles". Step 0 audit 
 | D-1 | Org-scoped roles | Reuse `OrganizationMember.scope_level` (`club` / `faculty` / `office`) and `ManagerActivityRepository.readScope()`. No new membership table, no `org_manager` / `org_viewer`, no viewer level in Phase 1. |
 | D-2 | Faculty ↔ organization | Nullable unique `Organization.faculty_id` → `"Faculty"`. Faculty is not folded into Organization. Org 3 → `SEED-FAC-IT`, org 16 → `SEED-FAC-MCS`. `eligibleFaculties` keeps using `faculty_id`. |
 | D-3 | Scoring term | New optional `scoringTerm` (resolved per student) next to `scoringSemester`. `"Semester"`, every `semester_id` and all Function 7 tables and logic are unchanged. The Term ↔ Semester link is an open team decision (docs-changes.md). |
-| D-4 | Rollback | Forward-only, per the repo rules: `migration-plan-v14.tsv` + byte-identical Supabase companions with RLS and grants. A reviewed rollback SQL (`db/rollback/011_admin_reference_data_rollback.sql`) is kept out of the plan. Hosted: restore or forward fix. |
+| D-4 | Rollback | Forward-only, per the repo rules: `migration-plan-v15.tsv` + byte-identical Supabase companions with RLS and grants. A reviewed rollback SQL (`db/rollback/011_admin_reference_data_rollback.sql`) is kept out of the plan. Hosted: restore or forward fix. |
 | D-5 | Org 17 | "Student Affairs Office" = Phòng Công tác Sinh viên. Id 17 and its activities stay. `name_vi` = "Phòng Công tác Sinh viên", `name_en` = "Student Affairs Office". The `name` column is unchanged. `SEED-DEP-AFFAIRS` is not deleted or merged; the correspondence is recorded in the backfill report. Org 4 "Student Union" = Hội Sinh viên trường, org 11 "HCMUS Youth Union" = Đoàn trường: kept separate, Vietnamese names added. |
 | D-5a | Organization types | The type of org 17 stays `student_affairs_office`, because Function 7 finds the office by that type (`FacultyAuthorityRepository.ts:42`) and the scope default maps it to `office`. The CHECK is widened with the brief's new types (`office`, `union`, `association`, `center`, `external`) next to the four legacy ones; new rows use the new types. (Answer given on 2026-12-20.) |
 | D-6 | Delivery | Four PRs from this branch, in order: (a) contract + DB + seed, (b) server, (c) admin UI, (d) consumers. (d) starts only after `fix/revamp-activity-ui` is merged into `dev`, and stays in the data layer. |
@@ -22,7 +22,7 @@ academic calendars, locations, organizations) + org-scoped roles". Step 0 audit 
 ## PR (a) contents
 
 - Contract `docs/api/openapi.yaml` 1.14.0 and `docs/api/openapi-changes.md`; `src/client/src/types/openapi.gen.ts` regenerated.
-- Migrations 047–051 (`src/db/migrations`), release `d3.2-v14` (`migration-plan-v14.tsv`, `migrate.sh`, preflight,
+- Migrations 047–051 (`src/db/migrations`), release `d3.2-v15` (`migration-plan-v15.tsv`, `migrate.sh`, preflight,
   extension postconditions), Supabase companions in `src/supabase/migrations`.
 - Seed data is in migration 050 (reference data must also reach the hosted database, which never runs the seed files).
 - `src/db/reference_data_test.sql` (rollback-only rules and fixtures test) and `src/db/rollback/…` (reviewed, out of plan).

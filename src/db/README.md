@@ -288,7 +288,7 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv) and the [admin reference data](migration-plan-v14.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv), and the [required Topic A/B sessions update](migration-plan-v14.tsv) and the [admin reference data](migration-plan-v15.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
 - The plan accepts fresh installs, the 41-entry F7/F10 and 43-entry DEV baselines, and their recorded upgrades. When upgrading the earlier Shared Runtime line, the runner preserves its v6–v10 receipts as d3.2-shared-v6 through d3.2-shared-v10 and applies the missing DEV releases. Previously applied migration basenames and timestamps carry over.
 - A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
 - For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
@@ -337,9 +337,9 @@ The runner follows the versioned plan and records each complete basename in the 
 
 The original hosted SQL rehearsal applied the 30 then-active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
 
-### Admin reference data (D3.2-v14, specs/011-admin-reference-data)
+### Admin reference data (D3.2-v15, specs/011-admin-reference-data)
 
-Migrations 047-051 are release `d3.2-v14` (extension phase). They are additive: no existing column or row is removed,
+Migrations 047-051 are release `d3.2-v15` (extension phase). They are additive: no existing column or row is removed,
 `"Semester"` and every `semester_id` stay as they are, and `"Department"` / `"Club"` are not changed.
 
 | File | Content |
@@ -354,7 +354,7 @@ Every new table gets `GRANT … TO app_runtime`, RLS and the policy `app_runtime
 Supabase browser roles lose their default privileges, so the hosted companions (`supabase/migrations/20261220100000_047_…`
 to `…100400_051_…`) are byte-identical copies (checked by `server/tests/unit/NumberedMigrationPlan.test.ts`).
 
-- Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v13 upgrades in place). Check: `sh db/migrate.sh verify`
+- Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v14 upgrades in place). Check: `sh db/migrate.sh verify`
   and `psql … -f db/reference_data_test.sql` (rollback-only rules, seed and backfill checks).
 - Read the report: `SELECT kind, outcome, source, target, note FROM "ReferenceMigrationReport" ORDER BY kind, outcome;`
 - Roll back (local only, reviewed, not in any plan): `psql … -f db/rollback/011_admin_reference_data_rollback.sql`. It

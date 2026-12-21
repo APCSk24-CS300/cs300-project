@@ -134,7 +134,7 @@ test('BR-REG-26: multi-session activities never offer a waiting list', async () 
 	];
 	const { store, service } = setup([fakeActivity({ id: 'M', capacity: 1, waitlistEnabled: true, sessions })]);
 	store.seed({ activityId: 'M', userId: 'student2', status: 'confirmed', sessionIds: ['s1'] });
-	assert.deepEqual(await service.register('student', 'M', { sessionIds: ['s2'], joinWaitlist: true }), { kind: 'full' });
+	assert.equal((await service.register('student', 'M', { sessionIds: ['s2'], joinWaitlist: true })).kind, 'ok');
 	assert.equal((await service.getActivity('M', 'student'))?.waitlistAvailable, false);
 });
 
@@ -168,6 +168,12 @@ test('A14: a selected session at its own capacity is rejected while others stay 
 	assert.equal(r.kind, 'session_full');
 	assert.deepEqual(r.kind === 'session_full' && r.fullSessions.map((s) => s.id), ['s1']);
 	assert.equal((await service.register('student', 'M', { sessionIds: ['s2'] })).kind, 'ok');
+});
+
+test('session capacity is authoritative when legacy activity capacity is more restrictive', async () => {
+	const { store, service } = setup([fakeActivity({ id: 'SESSION_ONLY', capacity: 1, sessions: [{ id: 's1', startsAt: at(240), endsAt: at(242), location: 'A', capacity: 3 }] })]);
+	store.seed({ activityId: 'SESSION_ONLY', userId: 'student2', status: 'confirmed', sessionIds: ['s1'] });
+	assert.equal((await service.register('student', 'SESSION_ONLY', {})).kind, 'ok');
 });
 
 test('A6: a schedule conflict warns first and registers after acknowledgement', async () => {

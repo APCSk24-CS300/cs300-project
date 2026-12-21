@@ -9,10 +9,14 @@ import { localizedName } from '../helper/localizedName.ts';
 import { ReferenceDataRepository } from './ReferenceDataRepository.ts';
 import { resolveScoringTerm, vnDay } from '../services/referenceCalendar.ts';
 
+function likePattern(value: string): string {
+	return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 type SummaryRow = {
  training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
-	location: string | null; session_count: number; capacity: number | null; confirmed_count: number; waitlist_count: number;
+	location: string | null; session_count: number; has_mandatory_sessions?: boolean | null; capacity: number | null; confirmed_count: number; waitlist_count: number;
 	waitlist_enabled: boolean; registration_opens_at: Date; registration_closes_at: Date; registration_state: ActivityDiscoverySummary['registrationState'];
 	registration_id: string | null; registration_status: string | null; queue_position: number | null; is_followed: boolean | null;
 	semester_id: number; semester_name: string; second_semester_id:number|null; second_semester_name:string|null; activity_status: ActivityDiscoverySummary['activityStatus']; topic: ActivityDiscoverySummary['topic']; score_points: string | null; criterion_id: string | null; criterion_name: string | null;
@@ -22,14 +26,20 @@ const BASE_SELECT = `
  SELECT to_jsonb(a)->>'training_policy_key' AS training_policy_key, to_jsonb(a)->>'training_section_key' AS training_section_key, to_jsonb(a)->>'section_classification' AS section_classification, to_jsonb(a)->>'section_classification_reason' AS section_classification_reason, a.activity_id, a.title, c.name AS category, o.name AS organization,
    min(s.starts_at) AS starts_at, max(s.ends_at) AS ends_at,
    (array_agg(s.location ORDER BY s.starts_at) FILTER (WHERE s.schedule_id IS NOT NULL))[1] AS location,
-   count(DISTINCT s.schedule_id)::int AS session_count, a.capacity,
+   count(DISTINCT s.schedule_id)::int AS session_count,
+   COALESCE(bool_or(COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false)), false) AS has_mandatory_sessions, a.capacity,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed')::int AS confirmed_count,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist_count,
    COALESCE((to_jsonb(a)->>'waitlist_enabled')::boolean, false) AS waitlist_enabled, a.registration_opens_at, a.registration_closes_at,
-   CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
-        WHEN a.registration_closes_at <= now() THEN 'closed'
-        WHEN a.capacity IS NOT NULL AND count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed') >= a.capacity THEN 'full'
-        ELSE 'open' END AS registration_state,
+    CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
+         WHEN a.registration_closes_at <= now() THEN 'closed'
+         WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session
+           WHERE available_session.activity_id = a.activity_id AND
+             (available_session.capacity IS NULL OR
+              (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs
+               JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id
+               WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full'
+         ELSE 'open' END AS registration_state,
    mine.registration_id::text AS registration_id, mine.status AS registration_status,
    mine.queue_sequence AS queue_position,
    CASE WHEN viewer.user_id IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM "ActivityFollow" af WHERE af.activity_id = a.activity_id AND af.user_id = $1) END AS is_followed,
@@ -61,7 +71,7 @@ function summary(row: SummaryRow): ActivityDiscoverySummary {
 		trainingSection: row.training_section_key ? {policyKey:row.training_policy_key!,sectionKey:row.training_section_key,status:row.section_classification!,reason:row.section_classification_reason!} : null,
 		id: row.activity_id, title: row.title, category: row.category, organization: row.organization, activityStatus:row.activity_status,
 		startsAt: row.starts_at?.toISOString() ?? null, endsAt: row.ends_at?.toISOString() ?? null,
-		location: row.location, sessionCount: Number(row.session_count ?? 0), capacity: row.capacity,
+		location: row.location, sessionCount: Number(row.session_count ?? 0), hasMandatorySessions: Boolean(row.has_mandatory_sessions), capacity: row.capacity,
 		confirmedCount, availableSeats: row.capacity === null ? null : Math.max(0, row.capacity - confirmedCount), waitlistEnabled: row.waitlist_enabled,
 		waitlistCount: Number(row.waitlist_count ?? 0), registrationOpensAt: row.registration_opens_at.toISOString(),
 		registrationClosesAt: row.registration_closes_at.toISOString(), registrationState: row.registration_state,
@@ -87,18 +97,18 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
           : "a.status IN ('published','ongoing','completed')"];
         const add = (value: unknown, expression: (n:number)=>string) => { values.push(value); where.push(expression(values.length)); };
         if (activityId) add(activityId, n => `a.activity_id=$${n}`);
-        if (filters.q) add(`%${filters.q}%`, n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) OR discovery_fold(o.name) LIKE discovery_fold($${n}))`);
+         if (filters.q) add(likePattern(filters.q), n => `(discovery_fold(a.title) LIKE discovery_fold($${n}) ESCAPE '\\' OR discovery_fold(o.name) LIKE discovery_fold($${n}) ESCAPE '\\' OR EXISTS (SELECT 1 FROM "ActivitySchedule" search_session WHERE search_session.activity_id=a.activity_id AND discovery_fold(search_session.location) LIKE discovery_fold($${n}) ESCAPE '\\'))`);
         if (filters.category) add(filters.category, n => `(c.name=$${n} OR c.category_id::text=$${n})`);
         if (filters.semester) add(filters.semester, n => `(sem.semester_id::text=$${n} OR sem.quarter_academic_year=$${n} OR sem2.semester_id::text=$${n} OR sem2.quarter_academic_year=$${n})`);
         if (filters.facultyId) add(filters.facultyId, n => `NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id<>$${n}) OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=$${n})`);
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
-        if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
+         if (filters.location) add(likePattern(filters.location), n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND discovery_fold(l.location) LIKE discovery_fold($${n}) ESCAPE '\\')`);
         if (filters.campusId) add(filters.campusId, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" cs JOIN "Room" crm ON crm.room_id=cs.room_id JOIN "Building" cbd ON cbd.building_id=crm.building_id WHERE cs.activity_id=a.activity_id AND cbd.campus_id=$${n}::int)`);
         if (filters.termId) add(filters.termId, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" ts JOIN "Term" tt ON tt.term_id=$${n}::int WHERE ts.activity_id=a.activity_id AND (ts.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN tt.start_date AND COALESCE(tt.end_date,'infinity'::date))`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
-        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
-        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
+        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session WHERE available_session.activity_id = a.activity_id AND (available_session.capacity IS NULL OR (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
+        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY has_mandatory_sessions DESC, min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);
     }
@@ -117,7 +127,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 				FROM "Activity" a JOIN "Semester" sem ON sem.semester_id=a.semester_id
 				LEFT JOIN "Semester" sem2 ON sem2.semester_id=a.second_semester_id LEFT JOIN "Semester" scoresem ON scoresem.semester_id=a.scoring_semester_id
 				WHERE a.activity_id=$1 AND (a.status IN ('published','ongoing','completed') OR (a.status='cancelled' AND EXISTS (SELECT 1 FROM "AuditLog" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish')))`, [activityId]),
-			this.pool.query<any>(`SELECT s.schedule_id::text AS id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity, ${SESSION_ROOM_COLUMNS},
+			this.pool.query<any>(`SELECT s.schedule_id::text AS id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity, COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false) AS is_mandatory, ${SESSION_ROOM_COLUMNS},
 				count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed')::int AS confirmed_count FROM "ActivitySchedule" s LEFT JOIN "Registration" r ON r.activity_id=s.activity_id AND r.status='confirmed' ${SESSION_ROOM_JOINS} WHERE s.activity_id=$1 GROUP BY s.schedule_id, srm.room_id, sbd.building_id, scp.campus_id ORDER BY s.starts_at`, [activityId]),
 			this.pool.query<any>(`SELECT f.faculty_id AS id, f.name FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id=e.faculty_id WHERE e.activity_id=$1 ORDER BY f.name`, [activityId]),
 			this.pool.query<any>(`SELECT announcement_id::text AS id,title,body,published_at FROM "ActivityAnnouncement" WHERE activity_id=$1 AND published_at<=now() ORDER BY published_at DESC,announcement_id DESC`, [activityId]),
@@ -153,7 +163,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 				&& (programs.length === 0 || (studentProgram !== null && programs.some((p: any) => p.id === studentProgram))),
 			eligiblePrograms: programs, ...scoring,
             eligibleEnrollmentYears: activity.eligible_years,
-			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link, roomId: s.room_id ?? null, room: sessionRoom(s, locale) })),
+			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link, mandatory:Boolean(s.is_mandatory), roomId: s.room_id ?? null, room: sessionRoom(s, locale) })),
 			minAttendedSessions: activity.min_attended_sessions, cancellationDeadline: activity.cancellation_deadline?.toISOString() ?? null,
 			waitlistAvailable: item.waitlistEnabled && item.registrationState === 'full' && sessions.length === 1,
 			semester: { ...item.semester, startsAt: activity.semester_starts_at.toISOString(), endsAt: activity.semester_ends_at.toISOString() },

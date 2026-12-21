@@ -78,11 +78,13 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '044_scoring_policy_activation',
     '045_shared_publisher_runtime',
     '046_shared_requests_runtime',
+    '043_required_topic_ab_sessions',
+    '044_set_policy_topic_ab_mandatory',
 	]);
 
-	// D3.2-v14: admin reference data (specs/011-admin-reference-data), after the shared runtime releases.
+	// D3.2-v15: admin reference data (specs/011-admin-reference-data), after the shared runtime releases.
 	assertOrder([
-		'046_shared_requests_runtime',
+		'044_set_policy_topic_ab_mandatory',
 		'047_reference_programs_calendars',
 		'048_reference_locations',
 		'049_reference_organizations',
@@ -95,6 +97,15 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 	);
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
+	assertOrder([
+		'039_private_scoring_rls_reconciliation',
+		'043_backend_rbac_authority',
+		'044_scoring_policy_activation',
+		'045_shared_publisher_runtime',
+		'046_shared_requests_runtime',
+		'043_required_topic_ab_sessions',
+		'044_set_policy_topic_ab_mandatory',
+	]);
 	assert.deepEqual(
 		plan.filter(row => [
 			'035_scoped_private_scoring',
@@ -102,8 +113,10 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 			'037_handbook_training_policy',
 			'038_handbook_policy_localization',
 			'039_private_scoring_rls_reconciliation',
+			'043_required_topic_ab_sessions',
+			'044_set_policy_topic_ab_mandatory',
 		].includes(row.name)).map(row => row.phase),
-		['extension', 'extension', 'extension', 'extension', 'extension']
+		['extension', 'extension', 'extension', 'extension', 'extension', 'extension', 'extension']
 	);
 });
 

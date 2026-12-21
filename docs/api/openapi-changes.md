@@ -9,7 +9,7 @@
 ## 1.14.0 - Admin reference data: programs, academic calendars, locations, organizations
 
 Status: `accepted` (specs/011-admin-reference-data, Step 0 approved 2026-12-20). Planned: the operations are published
-before the server implements them (PR b); callers enable them only then. Database release d3.2-v14 (migrations 047-051).
+before the server implements them (PR b); callers enable them only then. Database release d3.2-v15 (migrations 047-051).
 
 - New admin operations (`reference.manage`, a new administrator permission): `/admin/programs`, `/admin/academic-years`,
   `/admin/term-calendars` (with `/{calendarId}/next-year-draft` for "Copy from previous year"), `/admin/terms`,

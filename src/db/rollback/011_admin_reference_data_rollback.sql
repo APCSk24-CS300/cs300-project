@@ -83,6 +83,6 @@ DELETE FROM public."Permission" WHERE code = 'reference.manage';
 -- Ledger and release receipt.
 DELETE FROM public.schema_migrations WHERE name IN ('047_reference_programs_calendars', '048_reference_locations',
     '049_reference_organizations', '050_reference_seed', '051_reference_backfill');
-DELETE FROM public.numbered_migration_plans WHERE version = 'd3.2-v14';
+DELETE FROM public.numbered_migration_plans WHERE version = 'd3.2-v15';
 
 COMMIT;

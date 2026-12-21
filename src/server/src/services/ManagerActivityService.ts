@@ -21,6 +21,7 @@ export type ActivityResult =
 	| { kind: 'invalid_transition', status: ActivityStatus, allowed: ActivityStatus[] }
 	| { kind: 'closed', status: ActivityStatus }
 	| { kind: 'session_in_use' }
+	| { kind: 'eligibility_change_blocked', activeRegistrationCount: number }
 	| { kind: 'capacity_confirmation_required', confirmedCount: number, excessCount: number };
 
 export type ListResult =
@@ -185,6 +186,7 @@ export class ManagerActivityService {
 			case 'precondition_failed': return out;
 			case 'closed': return out;
 			case 'session_in_use': return out;
+			case 'eligibility_change_blocked': return out;
 			case 'capacity_confirmation_required': return out;
 		}
 		const notices: Promise<NotificationOutcome>[] = [];
@@ -194,6 +196,13 @@ export class ManagerActivityService {
 			for (const [type, to] of [[NOTICE_TYPES.capacityWaitlisted, 'waitlisted'], [NOTICE_TYPES.capacityCancelled, 'cancelled']] as const) {
 				const people = out.displaced.filter(d => d.to === to).map(d => d.userId);
 				if (people.length > 0) notices.push(this.notify(activityId, type, title, people));
+			}
+			if (out.promoted && out.promoted.length > 0) {
+				notices.push(this.store.queueNotices({
+					activityId, type: 'registration.promoted',
+					message: `Một chỗ đã mở trong hoạt động “${title}”. Đăng ký của bạn đã được xác nhận.`,
+					userIds: out.promoted.map(person => person.userId)
+				}).then(recipientCount => ({ status: 'queued' as const, recipientCount })).catch(error => ({ status: 'failed' as const, recipientCount: 0, failedReason: error instanceof Error ? error.message : String(error) })));
 			}
 		}
 		return { kind: 'ok', activity: out.activity, notifications: combine(await Promise.all(notices)) };

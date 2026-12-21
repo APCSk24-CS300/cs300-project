@@ -105,7 +105,6 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
     if (!activity && knownOrganizations?.length === 1 && !getValues("organizationId")) setValue("organizationId", knownOrganizations[0]!.organizationId);
   }, [activity, knownOrganizations, getValues, setValue]);
   const sessions = useFieldArray({ control, name: "sessions" });
-  const unlimited = useWatch({ control, name: "unlimited" });
   const sessionCount = useWatch({ control, name: "sessions" }).length;
 
   async function save(values: ActivityFormValues, confirmCapacityReduction = false) {
@@ -284,15 +283,7 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             {t("deadline")}{" "}
             <strong className="text-heading">{activity ? vnDateTime(activity.activity.cancellationDeadline, locale) : t("deadlinePending")}</strong>. {t("deadlineRule")}
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label={t("capacity")} size="comfortable" hint={unlimited ? t("ignored") : t("positive")} error={err("capacity")}>
-              <TextInput {...register("capacity")} inputMode="numeric" disabled={unlimited} />
-            </FormField>
-            <label className="flex cursor-pointer items-center gap-2 self-end pb-3 text-[0.9375rem] text-text">
-              <input type="checkbox" className="size-4 accent-primary" {...register("unlimited")} />
-              {t("unlimited")}
-            </label>
-          </div>
+           <p className="text-sm text-text-muted">{t("sessionCapacityOnly")}</p>
           <label className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
             <input type="checkbox" className="size-4 accent-primary" {...register("waitlistEnabled")} disabled={sessionCount > 1} />
             {t("waitlist")} {sessionCount > 1 ? t("waitlistOne") : ""}
@@ -337,6 +328,14 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                   <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
                 </FormField>
               </div>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
+                <input type="checkbox" className="size-4 accent-primary" {...register(`sessions.${i}.mandatory` as const)} />
+                <span>
+                  <span className="font-medium text-heading">{t("requiredSession")}</span>
+                  <span className="ml-1.5 text-text-muted">{t("requiredSessionHint")}</span>
+                </span>
+              </label>
+              {sessionErr(i, "mandatory") ? <p className="text-sm text-danger">{tm(sessionErr(i, "mandatory"))}</p> : null}
               <div>
                 <Button
                   type="button"

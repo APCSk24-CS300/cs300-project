@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Pool } from 'pg';
 import { resolveScoringTerm, vnDay } from '../../src/services/referenceCalendar.ts';
 
-// specs/011 against a database migrated to d3.2-v14 (db/migrate.sh), with the seed accounts of db/seed.sql:
+// specs/011 against a database migrated to d3.2-v15 (db/migrate.sh), with the seed accounts of db/seed.sql:
 //   REFDATA_OWNER_URL=postgres://postgres:…@127.0.0.1:55432/myHCMUS REFDATA_RUNTIME_URL=postgres://app_runtime:…@127.0.0.1:55432/myHCMUS
 const ownerUrl = process.env.REFDATA_OWNER_URL;
 const runtimeUrl = process.env.REFDATA_RUNTIME_URL;

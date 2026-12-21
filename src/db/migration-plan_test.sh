@@ -44,7 +44,7 @@ history() {
     done
 }
 
-# Student.program_id (D3.2-v14, specs/011-admin-reference-data) is set for demo students by the plan itself; it is not
+# Student.program_id (D3.2-v15, specs/011-admin-reference-data) is set for demo students by the plan itself; it is not
 # Function 7 data, so it is left out of the snapshot.
 snapshot() {
     sql -c 'SELECT md5(concat(
@@ -85,14 +85,15 @@ assert_replay() {
 }
 
 assert_extensions() {
-    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v13' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
-      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime')) = 9"
+      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime',
+      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory')) = 11"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
-    # D3.2-v14: admin reference data (specs/011-admin-reference-data).
-    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
+    # D3.2-v15: admin reference data (specs/011-admin-reference-data).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v15' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
       '048_reference_locations','049_reference_organizations','050_reference_seed','051_reference_backfill')) = 5"
     sql -f "$root/reference_data_test.sql"
@@ -223,7 +224,7 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-4])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-5])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');

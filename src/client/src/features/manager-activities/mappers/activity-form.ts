@@ -14,6 +14,7 @@ export interface SessionValues {
   roomId: string;
   accessLink: string;
   capacity: string;
+  mandatory: boolean;
 }
 
 export interface ActivityFormValues {
@@ -62,7 +63,7 @@ export function fromLocalInput(value: string): string | null {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+07:00` : null;
 }
 
-export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", roomId: "", accessLink: "", capacity: "" };
+export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", roomId: "", accessLink: "", capacity: "", mandatory: false };
 
 export function emptyForm(organizationId = ""): ActivityFormValues {
   return {
@@ -82,6 +83,7 @@ export function toFormValues(a: ManagerActivity): ActivityFormValues {
     sessions: a.sessions.map((s) => ({
       sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "", roomId: s.roomId ?? "",
       accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
+      mandatory: Boolean(s.mandatory),
     })),
     trainingPolicyKey: a.trainingSection?.policyKey ?? "",
     trainingSectionKey: a.trainingSection?.sectionKey ?? "",
@@ -110,7 +112,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
     registrationOpensAt: fromLocalInput(v.registrationOpensAt) ?? undefined,
     registrationClosesAt: fromLocalInput(v.registrationClosesAt) ?? undefined,
     waitlistEnabled: v.waitlistEnabled,
-    capacity: v.unlimited ? null : whole(v.capacity) ?? (v.capacity.trim() === "" ? null : Number.NaN),
+    capacity: null,
     minAttendedSessions: v.minAttendedSessions.trim() === "" ? null : whole(v.minAttendedSessions) ?? Number.NaN,
     sessions: v.sessions.map((s) => ({
       ...(s.sessionId ? { sessionId: s.sessionId } : {}),
@@ -121,6 +123,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
       roomId: orNull(s.roomId),
       accessLink: orNull(s.accessLink),
       capacity: s.capacity.trim() === "" ? null : whole(s.capacity) ?? Number.NaN,
+      mandatory: s.mandatory,
     })),
     // no section clears it; the same section keeps a Student Affairs confirmation, a new one is saved as proposed (spec 010 D-006)
     trainingSection: v.trainingSectionKey

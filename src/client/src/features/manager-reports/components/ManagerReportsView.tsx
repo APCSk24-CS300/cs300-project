@@ -20,6 +20,7 @@ import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { toUserMessage } from "@/libs/error-messages";
 import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
 import { ExportButtons } from "@/features/manager-reports/components/ExportButtons";
+import { ManagerTrainingScoreAssistant } from "@/features/manager-reports/components/ManagerTrainingScoreAssistant";
 import { useManagerReport } from "@/features/manager-reports/hooks/useManagerReport";
 import {
   EMPTY_REPORT_QUERY, REPORT_AREA_LABEL, type ManagerActivitiesReport, type ManagerRegistrationsReport, type ManagerTrainingScoresReport, type ReportArea, type ReportQuery,
@@ -159,6 +160,7 @@ function AreaBody({ area, query }: { area: ReportArea; query: ReportQuery }) {
       {area === "activities" ? <ActivitiesBody report={current.data as ManagerActivitiesReport} /> : null}
       {area === "registrations" ? <RegistrationsBody report={current.data as ManagerRegistrationsReport} /> : null}
       {area === "training-scores" ? <ScoresBody report={current.data as ManagerTrainingScoresReport} /> : null}
+      {area === "training-scores" ? <ManagerTrainingScoreAssistant report={current.data as ManagerTrainingScoresReport} query={query} /> : null}
     </div>
   );
 }

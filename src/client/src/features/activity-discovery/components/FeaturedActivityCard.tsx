@@ -33,6 +33,7 @@ export function FeaturedActivityCard(props: CardProps) {
 			</ActivityCover>
 			<div className="flex min-w-0 flex-1 flex-col gap-3 p-6 md:px-8 md:py-7">
 				<div className="flex flex-wrap gap-2">
+					{model.hasMandatorySessions ? <span className="inline-flex min-h-7 items-center rounded-pill border border-danger/30 bg-danger-surface px-3 text-xs font-bold text-danger">{t('required')}</span> : null}
 					<StatusPill status={status} left={placesLeft(model)} className="border border-divider" />
 					{relative && relative.key !== 'ended' ? <span className="inline-flex min-h-7 items-center rounded-pill bg-info-surface px-3 text-xs font-bold text-primary">{t(`starts.${relative.key}`, { days: relative.days })}</span> : null}
 				</div>

@@ -6,6 +6,7 @@ export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
 export interface DiscoveryScore { basePoints: number; criterionId: string; criterion: string }
 export interface ActivityDiscoverySummary {
  trainingSection?:{policyKey:string;sectionKey:string;status:'proposed'|'confirmed';reason:string}|null;
+ hasMandatorySessions?:boolean;
  id:string; title:string; category:string; organization:string; startsAt:string|null; endsAt:string|null; location:string|null;
  activityStatus:'published'|'ongoing'|'completed'|'cancelled'; sessionCount:number; capacity:number|null; confirmedCount:number; availableSeats:number|null; waitlistEnabled:boolean; waitlistCount:number;
  registrationOpensAt:string; registrationClosesAt:string; registrationState:DiscoveryState;
@@ -18,7 +19,7 @@ export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
  /** specs/011: programs that may register (empty = all); the scoring term of the signed-in student and why it is missing. */
  eligiblePrograms:{id:string;name:string}[]; scoringTerm:ResolvedTerm|null; scoringTermReason:ScoringTermReason|null;
  sessions:{id:string;startsAt:string;endsAt:string;location:string|null;capacity:number|null;confirmedCount:number;
- accessMode:'online'|'offline'|'hybrid';accessLink:string|null;roomId:string|null;room:SessionRoom|null}[];
+ accessMode:'online'|'offline'|'hybrid';accessLink:string|null;mandatory?:boolean;roomId:string|null;room:SessionRoom|null}[];
  minAttendedSessions:number|null;cancellationDeadline:string|null;waitlistAvailable:boolean;
  semester:{id:number;name:string;startsAt:string;endsAt:string};
  announcements:{id:string;title:string;body:string;publishedAt:string}[];

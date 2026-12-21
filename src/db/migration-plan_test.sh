@@ -82,6 +82,16 @@ assert_replay() {
     [ "$before_replay" = "$(sql -c "$checksum")" ]
 }
 
+assert_extensions() {
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
+      '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
+      '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
+      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime',
+      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory')) = 11"
+    sql -f "$root/private-scoring-rls-reconciliation_test.sql"
+}
+
 history dev
 assert_sql '(SELECT count(*) FROM schema_migrations) = 43'
 add_evidence
@@ -131,6 +141,7 @@ END
 $$;
 ROLLBACK;
 SQL
+assert_extensions
 assert_replay
 
 history f7
@@ -146,7 +157,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$tampered/migrations"
-cp "$root/migrate.sh" "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" "$root/migration-plan-v5.tsv" "$root/migration-plan-v6.tsv" "$root/migration-plan-v7.tsv" "$root/migration-plan-v8.tsv" "$root/migration-plan-v9.tsv" "$tampered/"
+cp "$root/migrate.sh" "$root"/migration-plan-v*.tsv "$tampered/"
 cp "$root"/migrations/*.sql "$tampered/migrations/"
 printf '\n-- tampered test artifact\n' >> "$tampered/migrations/033_activity_policy_sections_reconciliation.sql"
 if MIGRATE_DB="$test_db" sh "$tampered/migrate.sh" > "$failure_log" 2>&1; then
@@ -191,10 +202,32 @@ plan
 [ "$f7_before" = "$(snapshot)" ]
 assert_sql "(SELECT dispositions->>'010_training_policy_sections' = 'superseded'
   AND dispositions->>'014_replace_bootstrap_academic_data' = 'profile_excluded'
-  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v2')"
+  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v13')"
 assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name IN ('010_training_policy_sections',
   '011_policy_activity_dataset','012_hcmus_organization_dataset','013_demo_account_organization_links',
   '014_replace_bootstrap_academic_data'))"
-assert_sql "(SELECT NOT relrowsecurity FROM pg_class WHERE oid='public.\"TrainingPolicyEvidence\"'::regclass)"
+assert_sql "(SELECT count(*) FROM pg_class WHERE oid IN ('public.\"TrainingPolicyEvidence\"'::regclass,
+    'public.\"TrainingAssessmentContext\"'::regclass) AND relrowsecurity) = 2"
+assert_extensions
 assert_replay
-echo 'Disposable dev and F7/F10 reconciliation checks passed'
+# Recreate the old Shared Runtime receipt/ledger shape in this disposable fixture.
+# The AI files are idempotent. Their replay must leave the Shared Runtime timestamps intact.
+sql <<'SQL'
+CREATE TABLE d31_shared_receipts AS
+SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
+  origin, ai_enabled, completed_at, dispositions
+FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-4])$';
+INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
+DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
+  '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');
+DROP TABLE d31_prior_ledger;
+CREATE TABLE d31_prior_ledger AS TABLE schema_migrations;
+SQL
+plan
+assert_sql "NOT EXISTS (SELECT replace(version, 'd3.2-v', 'd3.2-shared-v'),
+    origin, ai_enabled, completed_at, dispositions FROM d31_shared_receipts
+  EXCEPT SELECT * FROM numbered_migration_plans)"
+assert_extensions
+assert_replay
+echo 'Disposable dev, F7/F10 and Shared Runtime upgrade checks passed'

@@ -4,8 +4,29 @@ import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const db = new URL('../../../db/', import.meta.url);
-const manifests = await Promise.all(['migration-plan-v1.tsv', 'migration-plan-v2.tsv', 'migration-plan-v3.tsv']
-	.map(file => readFile(new URL(file, db), 'utf8')));
+const manifestFiles = (await readdir(db))
+    .filter(file => /^migration-plan-v[1-9]\d*\.tsv$/.test(file))
+    .sort((a, b) =>
+        Number(a.match(/\d+/)![0]) -
+        Number(b.match(/\d+/)![0])
+    );
+
+assert.ok(manifestFiles.length > 0, 'No migration manifests found');
+
+assert.deepEqual(
+    manifestFiles,
+    Array.from(
+        { length: manifestFiles.length },
+        (_, i) => `migration-plan-v${i + 1}.tsv`
+    ),
+    'Migration manifest versions must be contiguous'
+);
+
+const manifests = await Promise.all(
+    manifestFiles.map(file =>
+        readFile(new URL(file, db), 'utf8')
+    )
+);
 const plan = manifests.join('').trim().split(/\r?\n/)
 	.map(line => {
 		const [name, phase, origins, hash] = line.split('|');
@@ -47,6 +68,40 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 	assert.deepEqual(plan.filter(row => row.phase === 'ai').map(row => row.name), [
 		'026_ai_activity_training_section', '027_ai_participated_categories',
 	]);
-	assert.deepEqual(plan.slice(-2).map(({ name, phase }) => [name, phase]),
-		[['035_scoped_private_scoring', 'extension'], ['036_uc21_snapshot_session_eligibility', 'extension']]);
+	assertOrder([
+    '035_scoped_private_scoring',
+    '036_uc21_snapshot_session_eligibility',
+    '037_handbook_training_policy',
+    '038_handbook_policy_localization',
+    '039_private_scoring_rls_reconciliation',
+    '043_backend_rbac_authority',
+    '044_scoring_policy_activation',
+    '045_shared_publisher_runtime',
+    '046_shared_requests_runtime',
+    '043_required_topic_ab_sessions',
+    '044_set_policy_topic_ab_mandatory',
+	]);
+
+	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
+	assertOrder([
+		'039_private_scoring_rls_reconciliation',
+		'043_backend_rbac_authority',
+		'044_scoring_policy_activation',
+		'045_shared_publisher_runtime',
+		'046_shared_requests_runtime',
+		'043_required_topic_ab_sessions',
+		'044_set_policy_topic_ab_mandatory',
+	]);
+	assert.deepEqual(
+		plan.filter(row => [
+			'035_scoped_private_scoring',
+			'036_uc21_snapshot_session_eligibility',
+			'037_handbook_training_policy',
+			'038_handbook_policy_localization',
+			'039_private_scoring_rls_reconciliation',
+			'043_required_topic_ab_sessions',
+			'044_set_policy_topic_ab_mandatory',
+		].includes(row.name)).map(row => row.phase),
+		['extension', 'extension', 'extension', 'extension', 'extension', 'extension', 'extension']
+	);
 });

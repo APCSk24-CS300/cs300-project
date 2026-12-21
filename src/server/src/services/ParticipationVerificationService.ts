@@ -1,3 +1,4 @@
+import { bindF7ActivityScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
 import { readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
@@ -36,8 +37,10 @@ async function numericConfirmationStorage(db: PoolClient) {
 }
 
 export async function readOfficialParticipationReview(db: PoolClient, activityId: string, policySource?: ConfirmationPolicySource,
-	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource, unscoredOnly = false) {
-	let evidence = await savedParticipationEvidence(db, activityId);
+	awardIntegration = false, lockPolicy = false, eligibilitySource?: ActivityEligibilitySource, unscoredOnly = false, actor?:string) {
+	// The HTTP caller has already authorized this Activity in the same transaction.
+ if (actor) await bindF7ActivityScoringSubjects(db,actor,activityId);
+ let evidence = await savedParticipationEvidence(db, activityId);
 	const configured = policySource === 'approved_binding' ? await readApprovedActivityBaseConfiguration(db,evidence.activity) : null;
 	const base = configured?.mode === 'required_numeric_base'
 		? !unscoredOnly && await numericConfirmationStorage(db)
@@ -120,7 +123,7 @@ export class ParticipationVerificationService {
 			}
 			if (head.status !== 'completed') throw staleReview();
 			const review = await readOfficialParticipationReview(db, activityId, this.policySource, true, true,
-				this.eligibilitySource,this.unscoredOnly);
+				this.eligibilitySource,this.unscoredOnly,actor);
 			if (review.revision !== token) throw staleReview();
 			if (review.blockers.length || !review.policy || !review.plan || !review.completedAt || review.evidence.activity.minimum === null) {
 				return unmetPrerequisite(review.blockers);

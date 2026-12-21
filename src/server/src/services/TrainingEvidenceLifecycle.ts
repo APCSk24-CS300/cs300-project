@@ -1,3 +1,4 @@
+import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, writeAudit } from '../repositories/AdminAudit.ts';
@@ -225,7 +226,7 @@ export class TrainingEvidenceLifecycle {
 		const requested = new Set(rowIds);
 		const selected = review.rows.filter(item => requested.has(item.row.rowId));
 		if (selected.length !== rowIds.length) return invalid('The selection includes an unknown review row');
-		const fence = await this.authorize(db, actor, review.scope, review.scope.kind === 'activity' ? [] : selected.map(item => item.row));
+		const fence = await this.authorize(db, actor, review.scope, selected.map(item => item.row));
 		const { rows: [replay] } = await db.query<{ fingerprint: string; receipt: EvidenceReceipt }>(`
 			SELECT request_fingerprint AS fingerprint, receipt FROM "TrainingEvidenceReview"
 			WHERE actor_user_id = $1 AND confirmation_key = $2
@@ -274,8 +275,10 @@ export class TrainingEvidenceLifecycle {
 	private async authorize(db: PoolClient, actor: string, scope: EvidenceScope, rows: readonly EvidenceReviewRow[]) {
 		if (scope.kind === 'faculty') {
 			const studentIds = [...new Set(rows.map(row => row.studentId))].sort();
-			return authorizeTrainingEvidenceFaculty(db, { actor, facultyId: scope.facultyId, semesterId: scope.semesterId, studentIds },
-				this.dependencies.faculty);
+			const fence = await authorizeTrainingEvidenceFaculty(db, { actor, facultyId: scope.facultyId, semesterId: scope.semesterId, studentIds },
+                this.dependencies.faculty);
+            await bindF7ScoringSubjects(db,studentIds,'staff_scoring',actor);
+            return fence;
 		}
 		if (!this.dependencies.authorizeActivity) {
 			throw new Function7Error(503, 'EVIDENCE_SCOPE_UNAVAILABLE', 'The approved activity authority is unavailable');

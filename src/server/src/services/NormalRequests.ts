@@ -103,10 +103,10 @@ async function subjects(db: PoolClient, actor: string, semester: string, include
 export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthority, signingKey: string,
 	verifiedRecognition?: RecognitionApprovalAuthority) {
 	const windows = new FacultyAppealWindowService(runtime,faculty.windows);
-	const assignment = new RequestAssignmentService(pool,faculty.routing,{ pollSeconds:30,maxBackoffSeconds:300 });
+	const assignment = new RequestAssignmentService(runtime,faculty.routing,{ pollSeconds:30,maxBackoffSeconds:300 });
 	const routeInitial = assignment.routeInitial.bind(assignment);
-	const evidence = new RequestEvidenceService(pool,undefined,true);
-	const filing = new RecognitionFilingService(pool,{
+	const evidence = new RequestEvidenceService(runtime,undefined,true);
+	const filing = new RecognitionFilingService(runtime,{
 		references:recognitionReferencesFromCurrentPolicy,
 		verifySubject:async () => 'eligible',
 	},signingKey,routeInitial);

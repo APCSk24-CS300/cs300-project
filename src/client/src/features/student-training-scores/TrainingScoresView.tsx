@@ -1,11 +1,10 @@
 "use client";
 
 import { policyDisplay } from "@/features/participation-shared/policy-display";
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { ChevronDownIcon } from "@/components/icons/NavIcons";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -16,7 +15,8 @@ import { participationLocale, type ParticipationLocale } from "@/features/partic
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
 import { useAuth } from "@/hooks/useAuth";
 import { isApiError } from "@/libs/api-client";
-import { policyScoreMessages, scoreMessages } from "./messages";
+import { policyScoreMessages, scoreMessages, scoreTableMessages } from "./messages";
+import { requestsApi } from "@/features/requests/requests-api";
 import { trainingScoresApi, type PolicySummary } from "./training-scores-api";
 
 type Category = PolicySummary["categories"][number];
@@ -48,110 +48,195 @@ function Reasons({ codes, locale }: { codes:readonly string[];locale:Participati
   return <ul className="space-y-1 text-sm text-text-muted">{messages.map(text=><li key={text}>{text}</li>)}</ul>;
 }
 
-function Contributions({ semesterId, category, locale }: { semesterId:string;category:Category;locale:ParticipationLocale }) {
-  const [page,setPage]=useState(1), [section,setSection]=useState(""), [rule,setRule]=useState("");
-  const m=scoreMessages[locale], copy=policyScoreMessages[locale];
-  const detail=useAsyncResource(()=>trainingScoresApi.policyDetail(semesterId,category.category,section,rule,page),
-    [semesterId,category.category,section,rule,page]);
-  const rules=category.sections.filter(item=>!section||item.sectionKey===section).flatMap(item=>item.rules);
-  return <div className="space-y-4">
-    {category.sections.length>0 && <div className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1 text-sm">{copy.section}<Select value={section} options={[
-        { value:"",label:copy.allSections },...category.sections.map(item=>({value:item.sectionKey,label:policyDisplay(locale,item.display,"label",item.sectionKey)})),
-      ]} onChange={event=>{ setSection(event.target.value);setRule("");setPage(1); }}/></label>
-      <label className="space-y-1 text-sm">{copy.rule}<Select value={rule} disabled={!rules.length} options={[
-        { value:"",label:copy.allRules },...rules.map(item=>({value:item.ruleKey,label:policyDisplay(locale,item.display,"label",item.ruleKey)})),
-      ]} onChange={event=>{ setRule(event.target.value);setPage(1); }}/></label>
-    </div>}
-    {rules.length>0 && <DataTable caption={copy.rules} density="compact" rows={rules.filter(item=>!rule||item.ruleKey===rule)}
-      rowKey={item=>item.ruleKey} columns={[
-        { key:"rule",header:copy.rule,cell:item=>policyDisplay(locale,item.display,"label",item.ruleKey) },
-        { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
-        { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
-        { key:"reason",header:copy.explanation,cell:item=><Reasons codes={item.reasonCodes} locale={locale}/> },
-      ]}/>}
-    <ResourceNotice resource={detail} loading={m.loadingDetail} m={m}/>
-    {detail.data && <div className="space-y-3">
-      {["unavailable","incomplete","integrity_exception"].includes(detail.data.status) &&
-        <Alert variant="warning">{copy.states[detail.data.status]}</Alert>}
-      <DataTable caption={copy.contributions} density="compact" rows={detail.data.items} rowKey={item=>item.contributionId}
-        empty={<EmptyState title={copy.noContributions} className="!min-h-0"/>} columns={[
-          { key:"source",header:copy.source,cell:item=><div>{copy.sources[item.source]}<p className="break-all text-sm text-text-muted">{item.sourceLabel}</p>{item.display && <p className="text-sm">{policyDisplay(locale,item.display,"label",item.ruleKey ?? item.sectionKey)}</p>}</div> },
-          { key:"state",header:copy.assessment,cell:item=>copy.effects[item.state] },
-          { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
-          { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
-          { key:"reasons",header:copy.explanation,cell:item=><>
-            {item.adjustmentPoints!==null && <p className="text-sm">{copy.adjustment} {points(item.adjustmentPoints,locale)}</p>}
-            <Reasons codes={item.reasonCodes} locale={locale}/>
-          </> },
-        ]}/>
-      {detail.data.pagination.totalPages>1 && <Pagination page={page} totalPages={detail.data.pagination.totalPages} onPageChange={setPage}
-        labels={{ navigation:copy.contributions,previous:m.previous,next:m.next,position:page+" / "+detail.data.pagination.totalPages }}/>}
+type Term = Awaited<ReturnType<typeof trainingScoresApi.semesters>>[number];
+
+// The existing API supplies academicYear and the stable semesterId. Only decode
+// the documented YYYY1/YYYY2 IDs when the ID agrees with the supplied year.
+function termLabel(term: Term, locale: ParticipationLocale) {
+  const match = /^(\d{4})([12])$/.exec(term.semesterId);
+  const c = scoreTableMessages[locale];
+  return match && term.academicYear.startsWith(match[1] + "-")
+    ? match[2] === "1" ? c.semesterOne : c.semesterTwo
+    : term.name;
+}
+
+function AppealButton({ semesterId, locale }: { semesterId: string; locale: ParticipationLocale }) {
+  const c = scoreTableMessages[locale];
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const assessment = useAsyncResource(() => requestsApi.appealOptions("non_activity_score_appeal", { semesterId }), [semesterId], !!semesterId);
+  const activity = useAsyncResource(() => requestsApi.appealOptions("activity_score_appeal"), [], !!semesterId);
+  const canAssessment = assessment.status === "success" && assessment.data?.availability === "ready" &&
+    !!assessment.data.policySubjects?.length;
+  // Catalogue choices are only entry points; the form checks the individual
+  // activity's window and authoritative eligibility before filing.
+  const canActivity = activity.status === "success" && activity.data?.availability === "ready" &&
+    !!activity.data.activities?.some(item => item.semesterId === semesterId);
+  const available = canAssessment || canActivity;
+  const loading = !!semesterId && (assessment.status === "loading" || activity.status === "loading");
+  const uncertain = assessment.status !== "success" || activity.status !== "success";
+  const hint = !semesterId ? c.appealUnavailable : loading ? c.appealLoading : available ? c.appealCheck :
+    uncertain ? c.appealUnknown : c.appealUnavailable;
+  const href = (type: string) => "/student/requests/new?" + new URLSearchParams({ type, semesterId });
+  return <div className="space-y-1 sm:max-w-64">
+    <Button variant="outline" disabled={!available || loading} aria-expanded={open && available}
+      aria-controls={open && available ? id : undefined} onClick={() => setOpen(v => !v)}>{c.appeal}</Button>
+    {!available && <p className="text-xs text-text-muted" role="status">{hint}</p>}
+    {open && available && <div id={id} className="space-y-2 rounded-lg border border-divider bg-surface p-3">
+      <p className="text-xs text-text-muted">{c.appealCheck}</p>
+      {canActivity && <Button className="w-full" variant="outline" size="sm" href={href("activity_score_appeal")}>{c.appealActivity}</Button>}
+      {canAssessment && <Button className="w-full" variant="outline" size="sm" href={href("non_activity_score_appeal")}>{c.appealNonActivity}</Button>}
     </div>}
   </div>;
 }
 
+function ContributionRows({ semesterId, category, locale }: { semesterId: string; category: Category; locale: ParticipationLocale }) {
+  const [page, setPage] = useState(1);
+  const m = scoreMessages[locale], copy = policyScoreMessages[locale], c = scoreTableMessages[locale];
+  const detail = useAsyncResource(() => trainingScoresApi.policyDetail(semesterId, category.category, "", "", page),
+    [semesterId, category.category, page]);
+  return <>
+    {detail.status !== "success" && <tr><td colSpan={4} className="p-4"><ResourceNotice resource={detail} loading={m.loadingDetail} m={m}/></td></tr>}
+    {detail.status === "success" && detail.data && <>
+      {["unavailable", "incomplete", "integrity_exception"].includes(detail.data.status) &&
+        <tr><td colSpan={4} className="p-3"><Alert variant="warning">{copy.states[detail.data.status]}</Alert></td></tr>}
+      {detail.data.items.length === 0 && <tr><td colSpan={4} className="p-3 text-sm text-text-muted">{c.noDetail}</td></tr>}
+      {detail.data.items.map(item => {
+        const section = category.sections.find(s => s.sectionKey === item.sectionKey);
+        const fallback = policyDisplay(locale, section?.display, "label", item.sectionKey);
+        const ruleTitle = policyDisplay(locale, item.display, "label", fallback);
+        const label = item.sourceLabel.trim();
+        const actualTitle = label && label !== item.ruleKey && label !== item.groupKey && label !== item.sectionKey;
+        const activitySource = item.source === "base_award" || item.source === "additional_award";
+        // A non-activity row is named by its localized assessment, never its source type.
+        // For legacy unmapped titles show the criterion and explicitly flag the missing title.
+        const title = item.source !== "non_activity" && actualTitle ? label : ruleTitle;
+        return <tr key={item.contributionId} className="border-t border-divider bg-surface align-top">
+          <td className="px-2 py-3"/>
+          <td className="px-2 py-3 text-center text-sm tabular-nums text-text-muted">{item.sectionKey}</td>
+          <td className="min-w-0 break-words px-3 py-3 text-sm text-heading">
+            <p>{title}</p>
+            {activitySource && !actualTitle && <p className="text-xs text-text-muted">{c.unverifiedTitle}</p>}
+            {item.state !== "included" && <p className="text-xs text-text-muted">{copy.effects[item.state]}</p>}
+            {item.adjustmentPoints !== null && <p className="text-xs text-text-muted">{copy.adjustment} {points(item.adjustmentPoints, locale)}</p>}
+            <Reasons codes={item.reasonCodes} locale={locale}/>
+          </td>
+          <td className="px-3 py-3 text-right text-sm tabular-nums">
+            <span className={item.effectivePoints !== null && Number(item.effectivePoints) < 0 ? "font-medium text-danger" : "font-medium"}>{points(item.effectivePoints, locale)}</span>
+            {item.rawPoints !== item.effectivePoints && item.rawPoints !== null && <p className="text-xs text-text-muted">{c.raw}: {points(item.rawPoints, locale)}</p>}
+          </td>
+        </tr>;
+      })}
+      {detail.data.pagination.totalPages > 1 && <tr><td colSpan={4} className="p-3"><Pagination page={page} totalPages={detail.data.pagination.totalPages} onPageChange={setPage}
+        labels={{ navigation: copy.contributions, previous: m.previous, next: m.next, position: page + " / " + detail.data.pagination.totalPages }}/></td></tr>}
+    </>}
+  </>;
+}
+
+function ScoreTable({ score, locale }: { score: PolicySummary; locale: ParticipationLocale }) {
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const copy = policyScoreMessages[locale], m = scoreMessages[locale], c = scoreTableMessages[locale];
+  return <div className="overflow-x-auto rounded-xl border border-divider bg-surface">
+    <table className="w-full border-collapse text-left" aria-label={copy.categories}>
+      <thead className="bg-surface-muted text-sm text-text-muted"><tr>
+        <th scope="col" className="w-10 px-2 py-3"><span className="sr-only">{m.details}</span></th>
+        <th scope="col" className="w-14 px-2 py-3 text-center">{copy.section}</th>
+        <th scope="col" className="px-3 py-3">{c.content}</th>
+        <th scope="col" className="w-24 px-3 py-3 text-right">{c.points}</th>
+      </tr></thead>
+      <tbody>{score.categories.map(category => {
+        const title = policyDisplay(locale, category.display, "label", category.label ?? copy.categoryNames[category.category - 1]);
+        const hasRows = category.sections.length > 0;
+        const isOpen = hasRows && expanded.includes(category.category);
+        const toggle = () => setExpanded(old => old.includes(category.category) ? old.filter(id => id !== category.category) : [...old, category.category]);
+        const subdued = !hasRows && category.effectivePoints === null && !category.reasonCodes.length;
+        return <Fragment key={category.category}>
+          <tr className={"border-t border-divider bg-surface-muted/70 " + (subdued ? "text-text-muted" : "text-heading") + (hasRows ? " cursor-pointer" : "")}
+            onClick={hasRows ? toggle : undefined}>
+            <td className="px-1 py-2 text-center">
+              {hasRows && <Button variant="ghost" size="sm" className="!min-w-0 !px-2" aria-label={title} aria-expanded={isOpen} onClick={event => { event.stopPropagation(); toggle(); }}>
+                <ChevronDownIcon aria-hidden="true" className={isOpen ? "size-4" : "size-4 -rotate-90"}/>
+              </Button>}
+            </td>
+            <td className="px-2 py-4 text-center font-semibold tabular-nums">{category.category}</td>
+            <th scope="row" className="px-3 py-4 text-sm font-semibold">
+              {title}
+              <Reasons codes={category.reasonCodes} locale={locale}/>
+            </th>
+            <td className="whitespace-nowrap px-3 py-4 text-right font-semibold tabular-nums">
+              <span className={category.effectivePoints !== null && Number(category.effectivePoints) < 0 ? "text-danger" : undefined}>{points(category.effectivePoints, locale)}</span>
+              {category.maximum !== null && <span className="text-xs font-normal text-text-muted"> / {points(category.maximum, locale)}</span>}
+            </td>
+          </tr>
+          {isOpen && <ContributionRows semesterId={score.semesterId} category={category} locale={locale}/>}
+        </Fragment>;
+      })}</tbody>
+    </table>
+  </div>;
+}
+
 export function TrainingScoresView({ language }: { language?: string }) {
-  const { user }=useAuth();
-  const locale=participationLocale(language);
-  const m=scoreMessages[locale], copy=policyScoreMessages[locale];
-  const [semesterId,setSemesterId]=useState(""), [expanded,setExpanded]=useState<number|null>(null);
-  const detailId=useId(), trigger=useRef<HTMLElement|null>(null);
-  const semesters=useAsyncResource(trainingScoresApi.semesters,[]);
-  const summary=useAsyncResource(()=>trainingScoresApi.policySummary(semesterId),[semesterId],!!semesterId);
-  const score=summary.data;
-  return <section lang={locale} aria-labelledby="training-scores-title" className="space-y-6 p-4 sm:p-6">
-    <header className="flex flex-col gap-4 border-b border-divider pb-4 sm:flex-row sm:items-end sm:justify-between">
-      <h1 id="training-scores-title" className="text-2xl font-semibold text-heading">{m.title}</h1>
-      <label className="block w-full space-y-1 text-sm font-medium sm:w-56">{m.semester}
-        <Select value={semesterId} disabled={!semesters.data?.length} placeholder={m.select}
-          options={(semesters.data??[]).map(term=>({value:term.semesterId,label:term.name}))}
-          onChange={event=>{setSemesterId(event.target.value);setExpanded(null);}}/>
-      </label>
+  const { user } = useAuth();
+  const locale = participationLocale(language);
+  const m = scoreMessages[locale], copy = policyScoreMessages[locale], c = scoreTableMessages[locale];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const semesters = useAsyncResource(trainingScoresApi.semesters, []);
+  const current = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
+  const semesterId = selectedId ?? current.data?.semesterId ?? "";
+  const selectedSummary = useAsyncResource(() => trainingScoresApi.policySummary(semesterId), [semesterId], selectedId !== null && !!semesterId);
+  const summary = selectedId === null ? current : selectedSummary;
+  const score = summary.data;
+  const terms = semesters.data ?? [];
+  const term = terms.find(item => item.semesterId === semesterId);
+  const years = [...new Set(terms.map(item => item.academicYear))].sort().reverse();
+  const year = term?.academicYear ?? "";
+  const choices = year ? terms.filter(item => item.academicYear === year) : terms;
+  function selectYear(next: string) {
+    const matching = terms.filter(item => item.academicYear === next);
+    if (!matching.length) return;
+    const sameTerm = term && matching.find(item => termLabel(item, locale) === termLabel(term, locale));
+    setSelectedId((sameTerm || matching[0]).semesterId);
+  }
+  return <section lang={locale} aria-labelledby="training-scores-title" className="space-y-5 p-4 sm:p-6">
+    <header className="flex flex-col gap-4 border-b border-divider pb-4 xl:flex-row xl:items-start xl:justify-between">
+      <div><h1 id="training-scores-title" className="text-2xl font-semibold text-heading">{m.title}</h1>
+        {term && <p className="mt-1 text-sm text-text-muted">{termLabel(term, locale)} · {term.academicYear}</p>}
+      </div>
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="block space-y-1 text-sm font-medium">{m.semester}
+          <Select value={term?.semesterId ?? ""} disabled={!choices.length} placeholder={m.select}
+            options={choices.map(item => ({value: item.semesterId, label: termLabel(item, locale)}))}
+            onChange={event => { if (event.target.value) setSelectedId(event.target.value); }}/>
+        </label>
+        <label className="block space-y-1 text-sm font-medium">{c.academicYear}
+          <Select value={year} disabled={!years.length} placeholder={m.select}
+            options={years.map(value => ({value, label: value}))} onChange={event => selectYear(event.target.value)}/>
+        </label>
+        <div className="pt-6"><AppealButton key={semesterId} semesterId={semesterId} locale={locale}/></div>
+      </div>
     </header>
     <ResourceNotice resource={semesters} loading={m.loadingTerms} m={m}/>
-    {semesters.data?.length===0&&<EmptyState title={m.noTerms}/>}
-    {semesterId&&<ResourceNotice resource={summary} loading={m.loadingScores} m={m}/>}
-    {score&&<div className="grid items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <SurfaceCard className="space-y-3 border border-divider p-4">
-        {user&&<div className="space-y-0.5 border-b border-divider pb-3">
-          <p className="break-words font-semibold text-heading">{user.fullName}</p>
-          <p className="text-sm text-text-muted">{m.studentNumber} {user.studentNumber??m.unknown}</p>
-        </div>}
-        <div role="status">
-          <h2 className="text-sm font-semibold text-text-muted">{m.total}</h2>
-          <p className="text-xl font-semibold tabular-nums">{score.total===null ? m.totalUnavailable : points(score.total,locale)+" / 100"}</p>
-          {!!score.semesterCapExcess&&<p className="text-sm">{copy.excess}: {points(score.semesterCapExcess,locale)}</p>}
+    {semesters.data?.length === 0 && <EmptyState title={m.noTerms}/>}
+    {selectedId === null && current.status === "error" && isApiError(current.error) && current.error.status === 404 ?
+      <Alert variant="warning">{c.noCurrent}</Alert> : <ResourceNotice resource={summary} loading={m.loadingScores} m={m}/>}
+    {score && <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <SurfaceCard className="space-y-4 border border-divider p-4">
+        {user && <div className="space-y-1 border-b border-divider pb-3"><p className="break-words font-semibold text-heading">{user.fullName}</p>
+          <p className="text-sm text-text-muted">{m.studentNumber} {user.studentNumber ?? m.unknown}</p></div>}
+        <div role="status"><h2 className="text-sm font-semibold text-text-muted">{m.total}</h2>
+          <p className="text-2xl font-semibold tabular-nums text-heading">{score.total === null ? m.totalUnavailable : points(score.total, locale) + " / 100"}</p>
+          {!!score.semesterCapExcess && <p className="text-sm text-text-muted">{copy.excess}: {points(score.semesterCapExcess, locale)}</p>}
         </div>
-        <div><h2 className="text-sm font-semibold">{copy.classification}</h2>
-          <p>{score.classification?copy.grades[score.classification]:copy.classificationStates[score.classificationStatus]}</p></div>
-        {score.policyKey&&<div className="break-all text-sm text-text-muted">
-          <p className="font-semibold">{m.policy}</p><p>{score.policyKey}</p><p>{score.interpretationRevision}</p>
-        </div>}
+        <div className="border-t border-divider pt-3"><h2 className="text-sm font-semibold text-text-muted">{copy.classification}</h2>
+          <p className="font-semibold text-heading">{score.classification ? copy.grades[score.classification] : copy.classificationStates[score.classificationStatus]}</p></div>
       </SurfaceCard>
-      <div className="min-w-0 space-y-3" onKeyDown={event=>{
-        if (event.key==="Escape"&&expanded!==null) {event.preventDefault();trigger.current?.focus();setExpanded(null);}
-      }}>
+      <div className="min-w-0 space-y-3">
         <h2 className="text-lg font-semibold">{copy.categories}</h2>
-        {score.status==="no_records" ? <EmptyState title={copy.states.no_records} className="!min-h-0"/> :
-          score.status!=="available"&&<Alert variant="warning">{copy.states[score.status]}</Alert>}
+        {score.reasonCodes.includes("historical_policy") ? <Alert variant="warning">{c.historicalPolicy}</Alert> :
+          score.status === "no_records" ? <EmptyState title={copy.states.no_records} className="!min-h-0"/> :
+          score.status !== "available" && <Alert variant="warning">{copy.states[score.status]}</Alert>}
         <Reasons codes={score.reasonCodes} locale={locale}/>
-        {!!score.categories.length&&<DataTable caption={copy.categories} density="compact" rows={score.categories} rowKey={item=>String(item.category)}
-          columns={[
-            { key:"category",header:copy.category,cell:item=><Button variant="ghost" size="sm" aria-expanded={expanded===item.category}
-              aria-controls={expanded===item.category?detailId:undefined}
-              onClick={event=>{trigger.current=event.currentTarget;setExpanded(expanded===item.category?null:item.category);}}>
-              <ChevronDownIcon aria-hidden="true" className={expanded===item.category?"size-4 rotate-180":"size-4"}/>
-              {policyDisplay(locale,item.display,"label",item.label??copy.categoryNames[item.category-1])}
-            </Button> },
-            { key:"raw",header:copy.raw,cell:item=>points(item.rawPoints,locale) },
-            { key:"effective",header:copy.effective,cell:item=>points(item.effectivePoints,locale) },
-            { key:"maximum",header:m.cap,cell:item=>points(item.maximum,locale) },
-            { key:"reasons",header:copy.explanation,cell:item=><Reasons codes={item.reasonCodes} locale={locale}/> },
-          ]}
-          expandedContent={category=>expanded===category.category?<section id={detailId} aria-label={policyDisplay(locale,category.display,"label",category.label??copy.categoryNames[category.category-1])}>
-            <Contributions key={semesterId+":"+category.category} semesterId={semesterId} category={category} locale={locale}/>
-          </section>:null}/>}
+        {!!score.categories.length && <ScoreTable key={score.semesterId} score={score} locale={locale}/>}
       </div>
     </div>}
   </section>;

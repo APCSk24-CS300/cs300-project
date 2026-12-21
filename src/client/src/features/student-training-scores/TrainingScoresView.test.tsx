@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { http } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { setTokenProvider } from "@/libs/api-client";
@@ -20,59 +20,72 @@ function signIn() {
   const token=issueToken(user).token;
   setTokenProvider(()=>token);
 }
-async function selectTerm(locale:"en"|"vi",id:string) {
-  const control=await screen.findByRole("combobox",{name:scoreMessages[locale].semester});
-  await screen.findByRole("option",{name:id==="20261"?"Q3/2026":"Q1/2027"});
-  fireEvent.change(control,{target:{value:id}});
+const semesters = [
+  {semesterId:"20261",academicYear:"2026-2027",name:"Q3/2026",startsOn:"2026-09-01",endsOn:"2027-01-31"},
+  {semesterId:"20252",academicYear:"2025-2026",name:"Q1/2026",startsOn:"2026-02-01",endsOn:"2026-06-30"},
+];
+const display = (en: string, vi: string) => ({ en:{label:en,description:null},vi:{label:vi,description:null} });
+const policy = {semesterId:"20261",policyKey:"hcmus-1028-2020-handbook-v1",interpretationRevision:"training-policy-config-v1",status:"available",reasonCodes:[]};
+const firstRule = {ruleKey:"1.9.activity",rawPoints:"5",effectivePoints:"5",reasonCodes:[],display:display("Academic event","Hoạt động học tập")};
+const categories = [
+  {category:1,maximum:30,label:"Academic",display:display("Academic","Học tập"),rawPoints:"10",effectivePoints:"10",reasonCodes:[],sections:[{sectionKey:"1.9",display:display("Academic events","Hoạt động học tập"),rawPoints:"10",effectivePoints:"10",reasonCodes:[],rules:[firstRule]}]},
+  {category:2,maximum:20,label:"Rules",display:display("Rules","Nội quy"),rawPoints:"0",effectivePoints:"0",reasonCodes:["orientation_override"],sections:[{sectionKey:"2.1",rawPoints:"0",effectivePoints:"0",reasonCodes:[],rules:[]}]},
+  {category:3,maximum:25,label:"Social",rawPoints:null,effectivePoints:null,reasonCodes:[],sections:[]},
+  {category:4,maximum:25,label:"Community",rawPoints:null,effectivePoints:null,reasonCodes:[],sections:[]},
+  {category:5,maximum:30,label:"Incentives",rawPoints:null,effectivePoints:null,reasonCodes:[],sections:[]},
+  {category:6,maximum:null,label:"Deductions",rawPoints:"-5",effectivePoints:"-5",reasonCodes:[],sections:[{sectionKey:"6.1",rawPoints:"-5",effectivePoints:"-5",reasonCodes:[],rules:[]}]},
+];
+const available = {...policy,total:5,semesterCapExcess:0,classificationStatus:"classified",classification:"poor",categories};
+const withheld = (status: string, reasonCodes: string[] = []) => ({...policy,semesterId:"20252",policyKey:null,interpretationRevision:null,status,total:null,semesterCapExcess:null,classificationStatus:status,classification:null,categories:[],reasonCodes});
+function fixture() {
+  server.use(
+    http.get(endpoint+"/semesters",()=>ok({items:semesters})),
+    http.get(endpoint+"/current-policy-summary",()=>ok(available)),
+    http.get(endpoint+"/policy-summary",({request})=>ok(new URL(request.url).searchParams.get("semesterId")==="20261" ? available : withheld("unavailable",["historical_policy"]))),
+    http.get(endpoint+"/policy-contributions",({request})=>{
+      const category = new URL(request.url).searchParams.get("category");
+      const items = category === "1" ? ["First event","Second event"].map((sourceLabel,i)=>({...firstRule,contributionId:String(i),category:1,sectionKey:"1.9",groupKey:"1.9",state:"included",source:"base_award",sourceLabel,adjustmentPoints:null})) : [{...firstRule,contributionId:"zero",category:2,sectionKey:"2.1",groupKey:"2.1",state:"confirmed_zero",source:"non_activity",sourceLabel:"2.1",rawPoints:"0",effectivePoints:"0",adjustmentPoints:null,display:display("Verified compliance","Chấp hành nội quy")}];
+      return ok({...policy,items,pagination:{page:1,limit:10,totalItems:items.length,totalPages:1}});
+    }),
+    http.get("http://localhost:8080/api/v1/requests/filing-options",()=>ok({availability:"empty",activities:[],policySubjects:[],blockerCodes:[],nextCursor:null})),
+  );
 }
 
-it("U09 shows all six categories, rule filters, orientation override and source amounts",async()=>{
-  signIn();
-  render(<TrainingScoresView language="en"/>);
-  await selectTerm("en","20261");
-  expect(await screen.findByText("25 / 100")).toBeVisible();
-  expect(screen.getByText("function7-v2.2")).toBeVisible();
-  expect(screen.getByText("Poor")).toBeVisible();
+it("defaults to the authoritative current term, renders separate activity rows, and preserves zero and negative values",async()=>{
+  signIn(); fixture(); render(<TrainingScoresView language="en"/>);
+  expect(await screen.findByText("5 / 100")).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole("combobox",{name:scoreMessages.en.semester})).toHaveValue("20261"));
   const table=screen.getByRole("table",{name:en.categories});
-  expect(within(table).getAllByRole("button")).toHaveLength(6);
-  fireEvent.click(within(table).getByRole("button",{name:en.categoryNames[1]}));
-  const regulations=within(screen.getByRole("region",{name:en.categoryNames[1]}));
-  expect(await regulations.findByRole("table",{name:en.contributions})).toBeVisible();
-  expect(regulations.getAllByText(en.reasons.orientation_override).length).toBeGreaterThan(0);
-  fireEvent.change(regulations.getByRole("combobox",{name:en.rule}),{target:{value:"2.1.compliance"}});
-  const contributions=within(await regulations.findByRole("table",{name:en.contributions}));
-  expect(contributions.getByText("15")).toBeVisible();
-  expect(contributions.getByText("0")).toBeVisible();
-  expect(contributions.getByText(en.sources.non_activity)).toBeVisible();
-  fireEvent.click(within(table).getByRole("button",{name:en.categoryNames[0]}));
-  const academic=within(screen.getByRole("region",{name:en.categoryNames[0]}));
-  expect(await academic.findByText(en.effects.confirmed_zero)).toBeVisible();
+  expect(within(table).getAllByRole("button")).toHaveLength(3);
+  expect(within(table).queryByRole("button",{name:"Social"})).toBeNull();
+  fireEvent.click(within(table).getByRole("button",{name:"Academic"}));
+  expect(await within(table).findByText("First event")).toBeVisible();
+  expect(within(table).getByText("Second event")).toBeVisible();
+  expect(within(table).queryByText(en.sources.base_award)).toBeNull();
+  fireEvent.click(within(table).getByRole("button",{name:"Rules"}));
+  expect(await within(table).findByText(en.effects.confirmed_zero)).toBeVisible();
+  expect(within(table).getByText(en.reasons.orientation_override)).toBeVisible();
+  expect(within(table).getByText("−5")).toBeVisible();
 });
 
-it("U07 withholds an integrity total in Vietnamese and removes a prior semester score",async()=>{
-  signIn();
-  render(<TrainingScoresView language="vi"/>);
-  await selectTerm("vi","20261");
-  expect(await screen.findByText("25 / 100")).toBeVisible();
-  await selectTerm("vi","20262");
-  expect(await screen.findByText(viCopy.states.integrity_exception)).toBeVisible();
+it("switches to a historical year without retaining the previous score",async()=>{
+  signIn(); fixture(); render(<TrainingScoresView language="vi"/>);
+  expect(await screen.findByText("5 / 100")).toBeVisible();
+  fireEvent.change(screen.getByRole("combobox",{name:"Năm học"}),{target:{value:"2025-2026"}});
+  expect(await screen.findByText("Học kỳ này chưa có chính sách điểm rèn luyện được xác lập.")).toBeVisible();
   expect(screen.getByText(scoreMessages.vi.totalUnavailable)).toBeVisible();
-  expect(screen.queryByText("25 / 100")).toBeNull();
+  expect(screen.queryByText("5 / 100")).toBeNull();
+  expect(screen.getByRole("combobox",{name:scoreMessages.vi.semester})).toHaveValue("20252");
 });
 
-it.each(["incomplete","unavailable","not_assessed"] as const)("U08 presents a withheld %s result separately from classification",async status=>{
-  signIn();
-  server.use(http.get(endpoint+"/policy-summary",()=>ok({
-    semesterId:"20261",policyKey:null,interpretationRevision:null,status,total:null,semesterCapExcess:null,
-    classificationStatus:status,classification:null,categories:[],reasonCodes:[],
-  })));
+it.each(["incomplete","unavailable","not_assessed","integrity_exception"] as const)("withholds a %s result",async status=>{
+  signIn(); fixture(); server.use(http.get(endpoint+"/current-policy-summary",()=>ok({...withheld(status),semesterId:"20261"})));
   render(<TrainingScoresView language="en"/>);
-  await selectTerm("en","20261");
-  expect((await screen.findAllByText(en.states[status])).length).toBeGreaterThan(0);
+  for (const notice of await screen.findAllByText(en.states[status])) expect(notice).toBeVisible();
   expect(screen.getByText(scoreMessages.en.totalUnavailable)).toBeVisible();
 });
 
-it("new MSW detail filters preserve owned policy attribution and legacy paths",async()=>{
+it("preserves the owned API detail filters and legacy paths",async()=>{
   signIn();
   const detail=await trainingScoresApi.policyDetail("20261",4,"4.1","4.1.blood",1);
   expect(detail.items).toHaveLength(6);
@@ -80,35 +93,26 @@ it("new MSW detail filters preserve owned policy attribution and legacy paths",a
   expect((await trainingScoresApi.summary("20261",1)).total).toBe("36.50");
 });
 
-it("switches handbook category, section and contribution labels while keeping the selected rule and score", async () => {
-  signIn();
-  const display = (en: string, vi: string) => ({ en:{label:en,description:null},vi:{label:vi,description:null} });
-  const ruleDisplay = display("Handbook rule","Quy tắc sổ tay");
-  const rule = {ruleKey:"1.1.compliance",rawPoints:"15",effectivePoints:"15",reasonCodes:[],display:ruleDisplay};
-  const policy = {semesterId:"20261",policyKey:"hcmus-1028-2020-handbook-v1",
-    interpretationRevision:"training-policy-config-v1",status:"available",reasonCodes:[]};
-  server.use(
-    http.get(endpoint+"/policy-summary",()=>ok({...policy,total:15,semesterCapExcess:0,
-      classificationStatus:"classified",classification:"poor",categories:[{category:1,maximum:30,
-        label:"Academic",display:display("Academic","Học tập"),rawPoints:"15",effectivePoints:"15",
-        reasonCodes:[],sections:[{sectionKey:"1.1",display:display("Examination rules","Quy chế khảo thí"),
-          rawPoints:"15",effectivePoints:"15",reasonCodes:[],rules:[rule]}]}]})),
-    http.get(endpoint+"/policy-contributions",()=>ok({...policy,items:[{...rule,contributionId:"1",
-      category:1,sectionKey:"1.1",groupKey:"1.1",state:"included",source:"non_activity",
-      sourceLabel:"Evidence fixture",adjustmentPoints:null}],pagination:{page:1,limit:10,totalItems:1,totalPages:1}})),
-  );
-  const view=render(<TrainingScoresView language="en"/>);
-  await selectTerm("en","20261");
-  fireEvent.click(await screen.findByRole("button",{name:"Academic"}));
-  expect(await screen.findByRole("option",{name:"Examination rules"})).toBeVisible();
-  fireEvent.change(screen.getByRole("combobox",{name:en.rule}),{target:{value:rule.ruleKey}});
+it("switches locale without losing the term or expanded rows",async()=>{
+  signIn(); fixture(); const view=render(<TrainingScoresView language="en"/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Rules"}));
+  expect(await screen.findByText("Verified compliance")).toBeVisible();
   view.rerender(<TrainingScoresView language="vi"/>);
-  expect(screen.getByRole("combobox",{name:viCopy.rule})).toHaveValue(rule.ruleKey);
   expect(screen.getByRole("combobox",{name:scoreMessages.vi.semester})).toHaveValue("20261");
-  expect(screen.getByRole("region",{name:"Học tập"})).toBeVisible();
-  expect(screen.getByRole("option",{name:"Quy chế khảo thí"})).toBeVisible();
-  const rows=within(await screen.findByRole("table",{name:viCopy.contributions}));
-  expect(rows.getByText("Quy tắc sổ tay")).toBeVisible();
-  expect(rows.getByText("Evidence fixture")).toBeVisible();
-  expect(screen.getByText("15 / 100")).toBeVisible();
+  expect(await screen.findByText("Chấp hành nội quy")).toBeVisible();
+  expect(screen.queryByText(viCopy.sources.non_activity)).toBeNull();
+});
+
+it("offers an authorized appeal entry scoped to the selected semester",async()=>{
+  signIn(); fixture();
+  server.use(http.get("http://localhost:8080/api/v1/requests/filing-options",({request})=>{
+    const q=new URL(request.url).searchParams;
+    return ok({availability:q.get("type")==="non_activity_score_appeal" && q.get("semesterId")==="20261" ? "ready" : "empty",activities:[],policySubjects:[{subjectRef:"fixture",label:"Fixture"}],blockerCodes:[],nextCursor:null});
+  }));
+  render(<TrainingScoresView language="en"/>);
+  await screen.findByText("5 / 100");
+  // The button is remounted when the authoritative semester resolves.
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Appeal"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Appeal"}));
+  expect(screen.getByRole("link",{name:"Other score appeal"})).toHaveAttribute("href","/student/requests/new?type=non_activity_score_appeal&semesterId=20261");
 });

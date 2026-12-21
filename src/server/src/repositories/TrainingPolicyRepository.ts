@@ -1,3 +1,4 @@
+import { bindF7ScoringSubjects } from './PrivateScoringScope.ts';
 import type { Pool, PoolClient } from 'pg';
 import { scoreTrainingPolicy } from '../services/TrainingPolicyScorer.ts';
 import type { TrainingPolicy, AssessmentContext, VerifiedEvidence } from '../services/TrainingPolicyScorer.ts';
@@ -26,6 +27,8 @@ export class TrainingPolicyRepository {
    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const exists=await client.query('SELECT 1 FROM "Student" s CROSS JOIN "Semester" sem WHERE s.user_id=$1 AND sem.semester_id=$2',[studentId,semesterId]);
    if (!exists.rowCount) {await client.query('COMMIT');return null;}
+    // The existing reports.view route has already authorized this preview.
+    await bindF7ScoringSubjects(client,[studentId],'staff_report');
    const historical=await readHistoricalTrainingPolicy(client,String(semesterId));
    if (historical.kind !== 'resolved') throw new Error('The semester policy is unavailable');
    const { policyKey }=historical.binding;

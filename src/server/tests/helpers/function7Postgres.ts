@@ -106,3 +106,24 @@ export async function disposableFunction7Database(url: string, applyListMigratio
 		throw error;
 	}
 }
+
+/** Activity transitions also read the shared policy catalogue and display text.
+ * Keep this opt-in: older and policy-specific fixtures select their own migrations.
+ */
+export async function disposableFunction7ActivityDatabase(url: string, applyListMigration = true) {
+	const db = await disposableFunction7Database(url, applyListMigration);
+	try {
+		// Migration 010 requires this role; the fixture remains an owner connection.
+		await db.pool.query(`DO $$ BEGIN
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='app_runtime') THEN
+				CREATE ROLE app_runtime NOLOGIN;
+			END IF;
+		END $$`);
+		await db.pool.query(await dbFile('migrations/010_training_policy_sections.sql'));
+		await db.pool.query(await dbFile('migrations/012_ai_policy_knowledge.sql'));
+		return db;
+	} catch (error) {
+		await db.close();
+		throw error;
+	}
+}

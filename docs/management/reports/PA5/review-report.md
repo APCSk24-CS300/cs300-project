@@ -1,6 +1,6 @@
 # Review Report
-**Workers**: Quách Thiên Lạc  
-**Reviewers**: Quách Thiên Lạc, Phạm Vân Trang, Phan Minh Khôi, Nguyễn Khang Thịnh, Nguyễn Văn Tĩnh  
+**Workers**: Quách Thiên Lạc\
+**Reviewers**: Quách Thiên Lạc, Phạm Vân Trang, Phan Minh Khôi, Nguyễn Khang Thịnh, Nguyễn Văn Tĩnh\
 **Editors**: Quách Thiên Lạc
 
 ## ======== Sprint 5 &mdash; 28/11 Review meeting ========

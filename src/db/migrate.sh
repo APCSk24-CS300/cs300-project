@@ -31,7 +31,8 @@ cd "$scratch"
 sed 's/\r$//' "$root/migration-plan-v1.tsv" "$root/migration-plan-v2.tsv" \
     "$root/migration-plan-v3.tsv" "$root/migration-plan-v4.tsv" "$root/migration-plan-v5.tsv" \
     "$root/migration-plan-v6.tsv" "$root/migration-plan-v7.tsv" "$root/migration-plan-v8.tsv" \
-    "$root/migration-plan-v9.tsv" > plan.tsv
+    "$root/migration-plan-v9.tsv" "$root/migration-plan-v10.tsv" "$root/migration-plan-v11.tsv" \
+    "$root/migration-plan-v12.tsv" "$root/migration-plan-v13.tsv" "$root/migration-plan-v14.tsv" > plan.tsv
 mkdir migrations
 while IFS='|' read -r name phase origins digest; do
     case "$name" in

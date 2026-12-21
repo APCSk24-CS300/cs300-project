@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
@@ -17,8 +18,6 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	t.after(() => admin.end());
 	const password = 'isolated-phase-c-only';
 	await admin.query(`
-		ALTER ROLE phase_c_publisher LOGIN PASSWORD '${password}';
-		ALTER ROLE phase_c_requests LOGIN PASSWORD '${password}';
 		UPDATE "Semester" SET starts_at=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-2,
 			ends_at=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+15 WHERE semester_id=20261;
 		UPDATE "OrganizationMember" SET starts_at=now()-interval '1 day'
@@ -33,15 +32,27 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	Object.assign(process.env,{
 		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:database,DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_C_TEST_RUNTIME_PASSWORD,
 		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
-		PHASE_C_PUBLISHER_PASSWORD:password,PHASE_C_REQUESTS_PASSWORD:password,
+		PHASE_C_PUBLISHER_ENABLED:'true',PHASE_C_REQUESTS_ENABLED:'true',
 		PHASE_C_APPROVED_POLICIES:JSON.stringify([{
-			policyKey:'hcmus-1028-2020-v1',interpretationRevision:'function7-v2.2',approvalRef:'synthetic-approval',
+			policyKey:'hcmus-1028-2020-handbook-v1',interpretationRevision:'training-policy-config-v1',approvalRef:'synthetic-approval',
 			approvedBy:'SEED-ADMIN',approvedAt:'2025-01-01T00:00:00Z',applicableFromSemesterId:'20261',
 		}]),
 	});
+	delete process.env.PHASE_C_PUBLISHER_PASSWORD;
+ delete process.env.PHASE_C_REQUESTS_PASSWORD;
+	// Scoped scoring is enabled by the full numbered fixture.
+	await admin.query('INSERT INTO phase_d_scope.signing_key(secret) VALUES ($1) ON CONFLICT (singleton) DO NOTHING',[randomBytes(32)]);
+	const { rows:[scope] } = await admin.query<{ secret:Buffer }>('SELECT secret FROM phase_d_scope.signing_key WHERE singleton');
+	assert.ok(Buffer.isBuffer(scope?.secret) && scope.secret.length === 32,'Expected disposable scoring signing key');
+	process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 	const { createApp } = await import('../../src/app.ts');
 	const { closePhaseCConnections,requestRuntime } = await import('../../src/connections/phaseC.ts');
 	const { default: runtime } = await import('../../src/connections/db.ts');
+	assert.equal((await runtime.pool.query('SELECT session_user AS role')).rows[0].role,'app_runtime');
+	assert.equal((await admin.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_publisher'")).rows[0].rolcanlogin,false);
+	assert.equal(process.env.PHASE_C_PUBLISHER_PASSWORD,undefined);
+ assert.equal(requestRuntime!.ownedScorePool,runtime.pool);
+ assert.equal((await admin.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_requests'")).rows[0].rolcanlogin,false);
 	const server = createApp({ quiet:true }).listen(0,'127.0.0.1');
 	await once(server,'listening');
 	t.after(async () => {
@@ -66,11 +77,26 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	const policy = '/admin/training-authority/semesters/20261/policy';
 	const window = '/manager/appeal-windows/'+faculty+'/20261';
 	await json(manager,roster,403,'POST',{ reason:'Unauthorized' });
+	await json(manager,assignment,403,'PUT',{ action:'grant',expectedRevision:0,reason:'Unauthorized' });
+	await json(manager,policy,403,'POST',{ reason:'Unauthorized',publicationRef:'unauthorized' });
+	await json(student,roster,403,'POST',{ reason:'Unauthorized' });
 	await json(administrator,assignment,200,'PUT',{ action:'grant',expectedRevision:0,reason:'Roster role' });
 	assert.equal((await json(administrator,roster,200,'POST',{ reason:'Certify current roster' })).data.certifiedCount,3);
 	await json(administrator,roster,409,'POST',{ reason:'Second bulk attempt' });
+	await json(administrator,assignment,412,'PUT',{ action:'revoke',expectedRevision:0,reason:'Stale revision' });
 	await json(administrator,policy,200,'POST',{ reason:'Publish verified policy',publicationRef:'synthetic-publication' });
 	await json(administrator,policy,409,'POST',{ reason:'Rebinding prohibited',publicationRef:'repeat' });
+	const audit = await admin.query(`SELECT action,count(*)::int AS n FROM "AuditLog"
+		WHERE actor_user_id=$1 AND action IN ('faculty.assignment.grant','faculty.membership.certify','training_policy.publish')
+		GROUP BY action ORDER BY action`,[administrator]);
+	assert.deepEqual(audit.rows,[{ action:'faculty.assignment.grant',n:1 },{ action:'faculty.membership.certify',n:3 },
+		{ action:'training_policy.publish',n:1 }]);
+	// Normal runtime must not gain destructive or policy history writes.
+	for (const table of ['ManagerFaculty','StudentSemesterFaculty','SemesterTrainingPolicy']) {
+		await assert.rejects(runtime.pool.query(`DELETE FROM "${table}" WHERE false`),{ code:'42501' });
+	}
+	await assert.rejects(runtime.pool.query('UPDATE "SemesterTrainingPolicy" SET publication_ref=publication_ref WHERE false'),{ code:'42501' });
+	await assert.rejects(runtime.pool.query('UPDATE "Semester" SET semester_id=semester_id WHERE false'),{ code:'42501' });
 	const activity = 'MOCK-a_orientation_2026';
 	const { rows:[session] } = await admin.query<{ id:string }>(`
 		UPDATE "ActivitySchedule" SET starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',is_mandatory=true
@@ -112,14 +138,21 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 
 	const preview = await json(manager,'/manager/training-score-evidence/previews',201,'POST',{
 		scope:{ kind:'non_activity',facultyId:faculty,semesterId:'20261' },
-		rows:[{ studentNumber:student,groupKey:'gpa',value:{ kind:'measurement',measurement:6.5 } }],
+		rows:[{ studentNumber:student,groupKey:'gpa',reason:'Verified semester GPA fixture',value:{ kind:'measurement',measurement:6.5 } }],
 	});
 	assert.equal(preview.data.items[0].disposition,'ready');
 	const recorded = await json(manager,'/manager/training-score-evidence/previews/'+preview.data.previewId+'/confirm',200,'POST',
 		{ confirmedRowIds:['1'] },{ 'If-Match':preview.etag,'Idempotency-Key':'test-academic' });
 	assert.equal(recorded.data.items[0].record.rawPoints,'7');
-	const proof = await runtime.pool.query('SELECT * FROM public.phase_c_owned_score_proof($1)',[student]);
-	assert.deepEqual(proof.rows,[{ evidence_count:'1',approved_request_exists:false }]);
+	assert.equal((await runtime.pool.query('SELECT * FROM public.phase_c_owned_score_proof($1)',[student])).rowCount,0);
+ const proofDb=await runtime.pool.connect();
+ try {
+  await proofDb.query('BEGIN');
+  const {bindPrivateScoringScope}=await import('../../src/repositories/PrivateScoringScope.ts');
+  assert.equal(await bindPrivateScoringScope(proofDb,{operation:'owned_score',actor:student,student,semester:null}),true);
+  const proof=await proofDb.query('SELECT * FROM public.phase_c_owned_score_proof($1)',[student]);
+  assert.deepEqual(proof.rows,[{ evidence_count:'1',approved_request_exists:false }]);
+ } finally { await proofDb.query('ROLLBACK'); proofDb.release(); }
 	await json(student,'/training-scores/me/policy-summary?semesterId=20261',200);
 	const scoped = await admin.connect();
 	try {
@@ -147,6 +180,23 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 		return result.data.original.handle;
 	};
 	const handle = await staged('submitted-fixture');
+ const { bindSharedEvidenceScope }=await import('../../src/repositories/PrivateScoringScope.ts');
+ const stageProbe=await runtime.pool.connect();
+ try {
+  await stageProbe.query('BEGIN');
+  await stageProbe.query("SELECT set_config('myhcmus.request_stage_owner',$1,true)",[student]);
+  assert.equal((await stageProbe.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=$1',[handle])).rowCount,0);
+  await stageProbe.query("SELECT set_config('myhcmus.scoring_scope','{}',true),set_config('myhcmus.scoring_scope_mac',repeat('0',64),true)");
+  assert.equal((await stageProbe.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=$1',[handle])).rowCount,0);
+  assert.equal(await bindSharedEvidenceScope(stageProbe,{operation:'evidence_stage',actor:other}),true);
+  assert.equal((await stageProbe.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=$1',[handle])).rowCount,0);
+  assert.equal(await bindSharedEvidenceScope(stageProbe,{operation:'evidence_stage',actor:student}),true);
+  assert.equal((await stageProbe.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=$1',[handle])).rowCount,1);
+  await stageProbe.query('ROLLBACK');
+  assert.equal((await stageProbe.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=$1',[handle])).rowCount,0);
+ } finally { await stageProbe.query('ROLLBACK'); stageProbe.release(); }
+ console.log('PASS: shared stage rejects unsigned and wrong-owner scope; transaction-local scope works');
+
 	const filed = await json(student,'/requests',201,'POST',{
 		type:'external_recognition',draftKey:'submitted-fixture',contextToken:options.data.contextToken,
 		categoryCode:category,subject:'External workshop',description:'One external participation entitlement',uploadHandles:[handle],
@@ -154,6 +204,27 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	const id = filed.data.original.requestId;
 	const detail = await json(student,'/requests/'+id,200);
 	assert.equal(detail.data.request.status,'pending_review');
+    // Real shared login: full workflow reads required; immutable Decision writes forbidden.
+    await runtime.pool.query('SELECT prompt_id,request_id,closed_at FROM "RequestInformationPrompt" WHERE false');
+    await runtime.pool.query('SELECT request_id,assignment_id,revision,outcome FROM "ManagedRequestDecision" WHERE false');
+    await runtime.pool.query('SELECT note,reply FROM "RequestInformationPrompt" WHERE false');
+    await runtime.pool.query('SELECT basis,reason,note FROM "ManagedRequestDecision" WHERE false');
+    await assert.rejects(runtime.pool.query('UPDATE "ManagedRequestDecision" SET note=note WHERE false'),{code:'42501'});
+    // Simulate an inconsistent state with no outstanding prompt. It must fail at COMMIT.
+    const rawId=id.replace(/^m-/,'');
+    assert.match(rawId,/^[0-9]+$/);
+    const beforeConsistency=(await admin.query('SELECT status,version FROM "ManagedRequest" WHERE request_id=$1',[rawId])).rows[0];
+    assert.equal(beforeConsistency.status,'pending_review');
+    const invalidTx=await runtime.pool.connect();
+    try {
+        assert.equal((await invalidTx.query('SELECT session_user AS role')).rows[0].role,'app_runtime');
+        await invalidTx.query('BEGIN');
+        assert.equal((await invalidTx.query(`UPDATE "ManagedRequest" SET status='additional_information_required',version=version+1 WHERE request_id=$1`,[rawId])).rowCount,1);
+        await assert.rejects(invalidTx.query('COMMIT'),{code:'23514',message:/Inconsistent request status, assignment, prompt, decision or evidence/});
+    } finally { await invalidTx.query('ROLLBACK'); invalidTx.release(); }
+    assert.deepEqual((await admin.query('SELECT status,version FROM "ManagedRequest" WHERE request_id=$1',[rawId])).rows[0],beforeConsistency);
+    console.log('PASS: consistency constraint rejects invalid shared transaction; state unchanged');
+
 	const evidenceId = (await admin.query(`SELECT evidence_id::text AS id FROM "ManagedRequestEvidence"`)).rows[0].id;
 	const file = '/requests/'+id+'/evidence/'+evidenceId+'?revision=1&disposition=metadata';
 	await json(student,file,200);
@@ -161,6 +232,30 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	const bytes = await fetch(base+file.replace('&disposition=metadata',''),{ headers:as(manager) });
 	assert.equal(bytes.status,200);
 	assert.match(await bytes.text(),/^%PDF/);
+ const download=file.replace('&disposition=metadata','');
+ const ownerBytes=await fetch(base+download,{headers:as(student)});
+ assert.equal(ownerBytes.status,200);
+ assert.match(await ownerBytes.text(),/^%PDF/);
+ await json(other,download,404);
+ await json(administrator,download,403);
+ const payloadProbe=await runtime.pool.connect();
+ const query='SELECT public.phase_c_request_payload($1,$2,$3,$4) IS NOT NULL AS allowed';
+ const rawRequest=id.replace(/^m-/,'');
+ try {
+  await payloadProbe.query('BEGIN');
+  assert.equal((await payloadProbe.query(query,[student,rawRequest,1,evidenceId])).rows[0].allowed,false);
+  assert.equal(await bindSharedEvidenceScope(payloadProbe,{operation:'evidence_read',actor:student,request:rawRequest,revision:1,evidence:evidenceId}),true);
+  assert.equal((await payloadProbe.query(query,[student,rawRequest,1,evidenceId])).rows[0].allowed,true);
+  assert.equal((await payloadProbe.query(query,[manager,rawRequest,1,evidenceId])).rows[0].allowed,false);
+  const {rows:[signed]}=await payloadProbe.query("SELECT current_setting('myhcmus.scoring_scope') AS message,current_setting('myhcmus.scoring_scope_mac') AS mac");
+  await payloadProbe.query('ROLLBACK');
+  await payloadProbe.query('BEGIN');
+  await payloadProbe.query('SELECT pg_current_xact_id()');
+  await payloadProbe.query("SELECT set_config('myhcmus.scoring_scope',$1,true),set_config('myhcmus.scoring_scope_mac',$2,true)",[signed.message,signed.mac]);
+  assert.equal((await payloadProbe.query(query,[student,rawRequest,1,evidenceId])).rows[0].allowed,false);
+ } finally { await payloadProbe.query('ROLLBACK'); payloadProbe.release(); }
+ console.log('PASS: shared payload rejects unsigned, mismatched actor and replayed transaction scope');
+
 	await json(other,file,404);
 	await json(administrator,file,403);
 

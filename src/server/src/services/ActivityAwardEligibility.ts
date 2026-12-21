@@ -1,3 +1,4 @@
+import { bindF7ActivityScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { PoolClient } from 'pg';
 import { hasActivityPolicyAccess, readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import { hasConsistentAdjustments } from '../repositories/ParticipationRepository.ts';
@@ -30,10 +31,11 @@ export function activityAwardRule(rule: Rule) {
 		(rule.points === null ? rule.maxPoints !== undefined : rule.points >= 0);
 }
 
-export async function readActivityAwardScope(db: PoolClient, actor: string, activityId: string, lock: boolean) {
+export async function readActivityAwardScope(db: PoolClient, actor: string, activityId: string, lock: boolean, selected:readonly string[]=[]) {
 	const head = await attendanceAccess(db,actor,activityId,lock,'score.submit');
 	if (head.officeOverride) return missing();
 	if (head.status !== 'completed') throw new Function7Error(409,'INVALID_STATE','The activity must be completed');
+ await bindF7ActivityScoringSubjects(db,actor,activityId,selected);
 	if (!await hasActivityPolicyAccess(db,['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview','TrainingPolicyEvidence','ParticipationListVersion',
 		'ActivityScoreAwardClaim','TrainingScore','Participation','Registration','ScoreChange','ScoreAdjustment','Appeal'])) {
 		throw new Function7Error(503,'EVIDENCE_SCOPE_UNAVAILABLE','Additional Awards storage is unavailable');
@@ -61,8 +63,8 @@ export async function readActivityAwardScope(db: PoolClient, actor: string, acti
 	return { scope:{ kind:'activity',activityId,semesterId:config.semesterId } satisfies ActivityScope, config, official };
 }
 
-export async function authorizeActivityAwards(db: PoolClient, actor: string, scope: ActivityScope) {
-	const resolved = await readActivityAwardScope(db,actor,scope.activityId,true);
+export async function authorizeActivityAwards(db: PoolClient, actor: string, scope: ActivityScope, rows:readonly EvidenceReviewRow[]=[], selected:readonly string[]=[]) {
+	const resolved = await readActivityAwardScope(db,actor,scope.activityId,true,[...rows.map(row=>row.studentId),...selected]);
 	if (resolved.scope.semesterId !== scope.semesterId) throw new Function7Error(409,'EVIDENCE_CONFLICT','The activity semester changed');
 	return JSON.stringify(resolved.config.binding);
 }

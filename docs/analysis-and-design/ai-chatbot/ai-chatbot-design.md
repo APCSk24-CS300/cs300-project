@@ -4,8 +4,8 @@
 **Reviewer(s):**  
 **Editor(s):** Phan Minh Khôi
 
-**Version:** 0.4.0  
-**Amendment:** 26/11/2026
+**Version:** 0.5.0  
+**Amendment:** 21/12/2026
 
 ---
 This document describes how the AI Student Assistant (UC-06 "Chat with AI Student Assistant") is built into myHCMUS so that it stays on topic, cannot be turned against the system, and can be monitored and controlled by administrators. It extends phase 1 (`specs/002-ai-prompt-endpoint`). The implementation plan, tasks and API contracts are in `src/specs/003-ai-assistant-safety`; the schema is `src/db/ai_schema.sql`.
@@ -63,7 +63,7 @@ The first failing step sends the response. The full order with status codes is i
 | 1 | Method, access token, `ai.chat` permission, content type, body size | `405` / `401` / `403` / `415` / `413` |
 | 2 | Rate limit (10 per minute per user), one request in flight | `429` |
 | 3 | Body validation and signed history (section 5.4) | `400` |
-| 4 | Notice accepted (section 7.1) | `428` |
+| 4 | Notice shown under the input box (section 7.1); no acceptance step | None |
 | 5 | Kill switch, user pause, monthly budget, usage bars (section 7.4–7.5) | Unavailable reply or `429` with reset time |
 | 6 | Input guard: rule filter, then classifier (section 4.2) | Fixed refusal, `blocked = true` |
 | 7 | Retrieval with permission filters inside the query (section 6.3) | Answer without context, say it may be incomplete |
@@ -166,7 +166,7 @@ The gateway runs each tool itself. Parameters are schema-validated, queries are 
 | `search_activities`, `get_activity` | Student | Published or ongoing; eligible for the user's faculty | Public activity fields, seats left |
 | `get_my_registrations` | Student | `user_id = verified user` | Own registrations and attendance |
 | `get_my_training_score` | Student | `user_id = verified user` | Own points per criterion |
-| `recommend_activities` | Student | Eligible, open, not yet registered; ranked in code by interests, history and score gaps; conflicts marked | Up to 5 activities, each with its reason |
+| `recommend_activities` | Student | Eligible, open, not yet registered; ranked in code by interests, history and score gaps; activities that clash with a session the student is booked into are left out | Up to 5 activities, each with its reason |
 | `get_scoring_rules` | Both | Active `ScoringPolicyVersion` | Criteria and point ranges |
 | `get_hosting_rules` | Manager | `hosting_rule`, `official`, manager audience | Rule passages with section ids |
 | `get_allowed_venues` | Manager | `venue_list`, `official` | Venue names, capacity, booking notes |
@@ -175,7 +175,9 @@ The gateway runs each tool itself. Parameters are schema-validated, queries are 
 
 `suggest_score_criterion` only suggests: replies say "Suggestion, to be confirmed by the Student Affairs Office", and nothing writes `ActivityScore`. Point values in a reply must appear in a policy row returned in that request. Venues live in an official document until the schema has a venue table.
 
-`recommend_activities` covers the recommendation part of UC-06. The gateway, not the model, picks and ranks the candidates from `UserInterest`, past participation, criteria where the student is below the semester cap, and the student's confirmed schedule. The model only explains the list, so it cannot recommend an activity the student cannot join. Without interests or history, the assistant asks about interests or ranks by score needs only.
+`recommend_activities` covers the recommendation part of UC-06. The gateway, not the model, picks and ranks the candidates from `UserInterest`, past participation, criteria where the student is below the semester cap, and the student's confirmed schedule: an activity whose sessions overlap a session the student is already booked into is left out, using the same overlap rule as registration (BR-REG-14). In the chat's checklist, an activity that overlaps another ticked one is labelled "Overlaps with ..." so the student can untick one. The model only explains the list, so it cannot recommend an activity the student cannot join. Without interests or history, the assistant asks about interests or ranks by score needs only.
+
+**Registering from the chat (UC-06 steps 8 to 11).** Two more tools only shape the reply and read nothing: `show_activities` shows looked-up activities as a checklist under the answer, and `propose_registrations` pre-ticks the ones the student named. Neither registers anyone. The student confirms in the checklist, and the browser then calls the normal registration endpoint once per ticked activity, so every UC-10 check still applies. The browser sends the results with the next question as data, and the model summarises them. The model and the `ai_gateway` role still write nothing outside the `Ai*` tables.
 
 ### 6.3 Filtered retrieval
 
@@ -204,10 +206,10 @@ The `ai_gateway` role can `SELECT` only the `ai_*_v` views, `AiKnowledgeChunk`, 
 
 Every request writes one `AiRequestLog` row with who (user, role, faculty), what (topic, outcome, block reason, rule hits), cost (model, tokens, estimated `cost_usd`), performance (latencies, tool rounds) and traceability (`request_id`, prompt version). **Message content is not stored**, except in `AiFlag` for blocked or suspicious requests, redacted and deleted after 30 days.
 
-Users are told before they type:
+Users are told before they type, by two lines that are always shown under the input box. There is no first-use notice to accept: the team chose an always-visible notice instead, so the server never returns `428` and `AiConsent` is not used.
 
-- **First-use notice**, accepted once per notice version and stored in `AiConsent`. It says chats are not saved; usage data is recorded; flagged messages are kept for 30 days for review; questions go to Google Gemini, which may use free-tier data; and answers should be confirmed with the Student Affairs Office. The server returns `428` until the current version is accepted.
-- **A line under the input box:** "Chats are not saved, except messages flagged for misuse. Don't share personal information."
+- **Privacy line:** "Chats stay in this tab until you close it or start a new chat. They aren't saved on our servers, except messages flagged for misuse. Don't share personal information."
+- **Accuracy line:** "Answers may be incomplete. Confirm important details with the Student Affairs Office."
 - **Flagged refusals** say "This request was blocked and saved for review."
 
 ### 7.2 Dashboard
@@ -266,7 +268,7 @@ All objects are created by `src/db/ai_schema.sql`, run after `schema.sql`. Exist
 | **AiFlag** | `flag_id` (PK), `request_id` (FK), `category`, `severity`, `redacted_prompt`, `model_reply`, `status`, reviewer fields, `expires_at` | Review queue. `open` moves once to a reviewed status. Deleted after 30 days. |
 | **AiUsageWindow** | `user_id`, `window_type` (PK), `window_start`, `window_end`, `units_used`, `requests` | The two usage bars; row locked while checking. |
 | **AiUserQuota** | `user_id` (PK, FK), `limit_5h`, `limit_week`, `ai_disabled`, `cooldown_until`, `reason` | Per-user overrides and pauses. |
-| **AiConsent** | `user_id`, `notice_version` (PK), `accepted_at` | Notice acceptance. |
+| **AiConsent** | `user_id`, `notice_version` (PK), `accepted_at` | Created by the schema but not used since the notice became always visible (section 7.1). |
 
 The read-only views (`ai_activity_public_v`, `ai_my_registration_v`, `ai_my_score_v`, `ai_scoring_rule_v`, `ai_managed_activity_v`, `ai_service_link_v`, and later `ai_my_interest_v` and `ai_my_schedule_v` for recommendations) expose only allowed columns. New permissions are `ai.chat`, `ai.chat.manager_tools`, `ai.usage.read`, `ai.flags.review`, `ai.settings.manage` and `ai.knowledge.manage`.
 
@@ -278,7 +280,6 @@ All endpoints use `ServiceResponse`. Request and response details are in `contra
 | --- | --- | --- |
 | `POST /api/ai/chat` (alias `/api/ai/prompt`) | `ai.chat` | Ask a question. |
 | `GET /api/ai/me/quota` | `ai.chat` | Both usage bars and any pause. |
-| `GET /api/ai/notice`, `POST /api/ai/notice/accept` | `ai.chat` | Read and accept the notice. |
 | `GET /api/admin/ai/usage/*`, `/requests` | `ai.usage.read` | Dashboard numbers and request metadata. |
 | `GET`, `PATCH /api/admin/ai/flags` | `ai.flags.review` | Review queue. |
 | `GET`, `PUT /api/admin/ai/settings`, `/users/:userId/quota` | `ai.settings.manage` | Kill switch, budget, limits, per-user overrides. |
@@ -298,7 +299,7 @@ All endpoints use `ServiceResponse`. Request and response details are in `contra
 | 1 | `POST /api/ai/prompt`, system prompt, rate limit | Merged |
 | 2 | Schema, permissions, kill switch, request log | Foundation done (spec 003) |
 | 3 | Input and output guards, signed history, red-team set | Next |
-| 4 | Usage bars, notice, abuse limits | Planned |
+| 4 | Usage bars, abuse limits (notice: always-visible lines, no acceptance step) | Planned |
 | 5 | Knowledge index, retrieval, student and manager tools | Planned |
 | 6 | Admin dashboard, flag review, knowledge upload; optional own container | Planned |
 

@@ -180,7 +180,7 @@ export interface Displaced {
 export type CreateOutcome = { kind: 'ok', activity: Activity };
 
 export type UpdateOutcome =
-	| { kind: 'ok', activity: Activity, displaced: Displaced[], changed: string[], scheduleChanged: boolean }
+	| { kind: 'ok', activity: Activity, displaced: Displaced[], promoted?: { userId: string, registrationId: string }[], changed: string[], scheduleChanged: boolean }
 	| { kind: 'not_found' }
 	| { kind: 'precondition_failed', current: Activity }
 	| { kind: 'closed', status: ActivityStatus }

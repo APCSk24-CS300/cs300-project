@@ -197,6 +197,13 @@ export class ManagerActivityService {
 				const people = out.displaced.filter(d => d.to === to).map(d => d.userId);
 				if (people.length > 0) notices.push(this.notify(activityId, type, title, people));
 			}
+			if (out.promoted && out.promoted.length > 0) {
+				notices.push(this.store.queueNotices({
+					activityId, type: 'registration.promoted',
+					message: `Một chỗ đã mở trong hoạt động “${title}”. Đăng ký của bạn đã được xác nhận.`,
+					userIds: out.promoted.map(person => person.userId)
+				}).then(recipientCount => ({ status: 'queued' as const, recipientCount })).catch(error => ({ status: 'failed' as const, recipientCount: 0, failedReason: error instanceof Error ? error.message : String(error) })));
+			}
 		}
 		return { kind: 'ok', activity: out.activity, notifications: combine(await Promise.all(notices)) };
 	}

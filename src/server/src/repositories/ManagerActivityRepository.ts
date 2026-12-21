@@ -355,6 +355,17 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const excess = capacity !== null && confirmed > capacity ? confirmed - capacity : 0;
 			if (excess > 0 && !input.confirmCapacityReduction) return { kind: 'capacity_confirmation_required', confirmedCount: confirmed, excessCount: excess };
 
+			const eligibilityChanged = next.eligibility !== undefined && (
+				JSON.stringify([...new Set(next.eligibility.enrollmentYears)].sort()) !== JSON.stringify([...new Set(before.eligibility.enrollmentYears)].sort()) ||
+				JSON.stringify([...new Set(next.eligibility.facultyIds)].sort()) !== JSON.stringify([...new Set(before.eligibility.facultyIds)].sort())
+			);
+			if (eligibilityChanged) {
+				const active = await client.query<{ n: string }>(
+					`SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status IN ('confirmed', 'waitlisted', 'pending_approval')`, [activityId]);
+				const activeRegistrationCount = Number(active.rows[0]!.n);
+				if (activeRegistrationCount > 0) return { kind: 'eligibility_change_blocked', activeRegistrationCount };
+			}
+
 			const waitlist = next.waitlistEnabled === undefined ? before.waitlistEnabled : next.waitlistEnabled;
 			await client.query(
 				`UPDATE "Activity" SET title = $2, description = $3, category_id = $4, semester_id = $5, second_semester_id = $6, scoring_semester_id = $7, topic = $8,

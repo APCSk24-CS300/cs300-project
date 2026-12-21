@@ -35,7 +35,7 @@ The first step that fails sends the response (design 3.2).
 | 1 | 10 per minute per user | `429`, `Retry-After` | not logged (phase 1 limiter) |
 | 2 | One request in flight | `429`, `data.reason = "in_flight"` | not logged |
 | 3 | Body validation incl. signatures | `400` | not logged |
-| 4 | Notice accepted | `428`, `data.notice_version` | `notice_required` |
+| 4 | Notice (removed 21/12/2026: the notice is always shown in the chat, nothing to accept) | None | None |
 | 5 | `ai.enabled` | `200`, `blocked: true`, unavailable reply | `disabled` |
 | 6 | User paused (`ai_disabled` or `cooldown_until`) | `429`, `data.reason = "paused"`, `data.resumes_at` | `cooldown` |
 | 7 | Monthly budget | `200`, unavailable reply | `budget_exceeded` |
@@ -126,19 +126,6 @@ The model sees the same line as `recommended_because` on each ranked row. Rankin
 
 The `Retry-After` header holds the seconds until `resets_at`.
 
-### 428 response (notice not accepted)
-
-```json
-{
-  "success": false,
-  "statusCode": 428,
-  "payload": {
-    "message": "AI notice must be accepted (PRECONDITION_REQUIRED)",
-    "data": { "notice_version": "1" }
-  }
-}
-```
-
 ## GET /api/ai/me/quota
 
 Returns both bars and any pause. Does not use units.
@@ -161,12 +148,6 @@ Returns both bars and any pause. Does not use units.
 
 `5h.resets_at` is `null` when no 5-hour window is active (the next question starts one).
 
-## GET /api/ai/notice
+## Notice endpoints
 
-```json
-{ "...": "...", "data": { "version": "1", "accepted": false, "text_md": "**Before you use the AI Student Assistant** ..." } }
-```
-
-## POST /api/ai/notice/accept
-
-Request `{ "version": "1" }`. `204` on success; `409` if `version` is not the current one.
+Removed 21/12/2026. The chat screen always shows the privacy and accuracy lines (design 7.1), so there is no `GET /api/ai/notice` or `POST /api/ai/notice/accept`.

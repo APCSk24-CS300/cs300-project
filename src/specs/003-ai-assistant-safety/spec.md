@@ -93,16 +93,16 @@ An administrator opens the AI section of the admin dashboard. They see requests,
 
 ### User Story 4 - Users are told what is stored, and flagged messages are reviewed (Priority: P2)
 
-Before the first use, a user sees a notice: conversations are not saved; only usage data is recorded; messages that break the rules are saved for up to 30 days and may be reviewed; questions are sent to an external AI service that, on its free tier, may use them to improve its products; do not type personal information; answers may be incomplete. The user must accept it once (and again when its text changes). A short reminder stays under the input box. When a message is flagged, the user is told it was saved for review. Administrators see flagged messages, with emails and phone numbers removed, in a queue sorted by severity, and mark each one as a false alarm, confirmed misuse, or a successful attack.
+Under the input box, the chat always shows two lines: chats stay in the browser tab and are not saved on the server, except messages flagged for misuse; do not share personal information; answers may be incomplete and should be confirmed with the Student Affairs Office. There is no notice to accept (changed 21/12/2026). When a message is flagged, the user is told it was saved for review. Administrators see flagged messages, with emails and phone numbers removed, in a queue sorted by severity, and mark each one as a false alarm, confirmed misuse, or a successful attack.
 
 **Why this priority**: Storing flagged messages is a change to phase 1's rule that message content is never logged (FR-014 of `002`). It is only acceptable if users are told in advance and the stored content is reviewed and deleted on time.
 
-**Independent Test**: As a new user, try to send a question without accepting the notice (refused); accept it and send a flagged message; as an administrator, find it in the queue with personal data removed, mark it, and check it disappears after 30 days.
+**Independent Test**: As a new user, open the chat and check that both notice lines are shown; send a flagged message; as an administrator, find it in the queue with personal data removed, mark it, and check it disappears after 30 days.
 
 **Acceptance Scenarios**:
 
-1. **Given** a user who has not accepted the current notice, **When** they send a question, **Then** the request is refused with a code that tells the chat screen to show the notice.
-2. **Given** a user who accepted notice version 1, **When** version 2 is published, **Then** they must accept again before their next question.
+1. **Given** a signed-in student, **When** they open the chat, **Then** the privacy and accuracy lines are shown under the input box and they can ask a question without accepting anything.
+2. **Given** the notice text changes, **When** the student opens the chat, **Then** the new text is shown; no acceptance is needed.
 3. **Given** a normal, unflagged question, **When** it is answered, **Then** neither the question nor the answer is stored anywhere; only usage data is.
 4. **Given** a flagged question containing an email address, **When** it is stored for review, **Then** the email address is replaced with a placeholder.
 5. **Given** an administrator reviewing a flag, **When** they mark it, **Then** the decision, the reviewer and the time are saved and an audit record is written.
@@ -211,7 +211,7 @@ A manager asks "What rules apply to an outdoor event with 200 people?", "Which v
 
 **Transparency and review (US4)**
 
-- **FR-030**: The system MUST show a notice before first use and after each change of its text, and MUST refuse questions until the current notice is accepted.
+- **FR-030**: The chat screen MUST always show, under the input box, a privacy line (chats are kept only in the browser tab and not on the server, except messages flagged for misuse; do not share personal information) and an accuracy line (answers may be incomplete; confirm with the Student Affairs Office). No acceptance step is required (changed 21/12/2026: an always-visible notice replaces the accept-once notice).
 - **FR-031**: The system MUST NOT store the text of questions or answers that are not flagged.
 - **FR-032**: For flagged questions, the system MUST store the question and reply with emails and phone numbers removed, MUST tell the user it was saved for review, and MUST delete the content after 30 days.
 - **FR-033**: Administrators MUST be able to see flagged items by status and severity, and mark each as false alarm, confirmed misuse or successful attack, with a note.
@@ -223,7 +223,7 @@ A manager asks "What rules apply to an outdoor event with 200 people?", "Which v
 - **FR-036**: Activity information used as a source MUST be updated within 5 minutes of an activity being published, changed or cancelled.
 - **FR-037**: Administrators MUST be able to add official documents (procedures, hosting rules, venue list, FAQ) as sources for chosen roles.
 - **FR-038**: Source text that contains phrases trying to instruct the assistant MUST be flagged for an administrator.
-- **FR-039**: The system MUST select recommended activities in code, not by the AI: eligible, published or ongoing, registration open, not already registered by the student, ranked by matching interests, past participation categories and criteria where the student is below the semester cap, with schedule conflicts marked. The AI only explains the selected list, and each recommendation MUST show the reason it was chosen.
+- **FR-039**: The system MUST select recommended activities in code, not by the AI: eligible, published or ongoing, registration open, not already registered by the student, ranked by matching interests, past participation categories and criteria where the student is below the semester cap, leaving out activities whose sessions overlap a session the student is already booked into. The AI only explains the selected list, and each recommendation MUST show the reason it was chosen.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -233,7 +233,6 @@ A manager asks "What rules apply to an outdoor event with 200 people?", "Which v
 - **Flag**: A suspicious or blocked request, with category, severity, redacted content, review status, reviewer and deletion date.
 - **Usage window**: A user's 5-hour or weekly bar: start, end, units used.
 - **User AI limit**: Per-user bar sizes, a pause, and its reason.
-- **Notice acceptance**: Which version of the notice a user accepted and when.
 - **AI settings**: On/off switch, budget, alert percentage, default bar sizes, system-wide limits, model choice and prices (stored with the existing system settings).
 
 ## Success Criteria *(mandatory)*

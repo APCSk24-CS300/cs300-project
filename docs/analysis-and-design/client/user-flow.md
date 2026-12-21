@@ -509,22 +509,46 @@ flowchart TD
 **Actor:** Student
 
 #### Main Flow
-Status: TBD 
 
 ```mermaid
+---
+config:
+  layout: elk
+---
 flowchart TD
-    assistant[AI Student Assistant] --> enterQuestion[Enter a Question]
-    enterQuestion --> processQuestion[Process Question]
-    processQuestion --> responseAvailable{Response Available?}
+    assistant[AI Student Assistant] --> enterQuestion[Enter a question or pick a suggestion]
+    enterQuestion --> processQuestion[Process question]
+    processQuestion --> responseAvailable{Answer available?}
 
-    responseAvailable -->|Yes| displayResponse[Display Response]
-    displayResponse --> followUp{Ask Follow-up Question?}
-    followUp -->|Yes| enterQuestion
-    followUp -->|No| endConversation[End Conversation]
-
-    responseAvailable -->|No| displayError[Display Error or Limitation]
+    responseAvailable -->|No: error| displayError[Show error with Try again]
     displayError --> enterQuestion
+    responseAvailable -->|Refused| displayRefusal[Show what the assistant can help with]
+    displayRefusal --> enterQuestion
+
+    responseAvailable -->|Yes| displayResponse[Show answer]
+    displayResponse --> hasActivities{Activities in the answer?}
+    hasActivities -->|No| followUp{Ask a follow-up?}
+    hasActivities -->|Yes| checklist[Show activity checklist]
+
+    checklist --> choice{Student choice}
+    choice -->|View| activityDetail[Open activity detail]
+    choice -->|Not now| followUp
+    choice -->|Tick and confirm| register[Register for each ticked activity]
+    register --> results[Show each result in the checklist]
+    results --> summary[Assistant summarises the results]
+    summary --> followUp
+
+    followUp -->|Yes| enterQuestion
+    followUp -->|New chat| assistant
+    followUp -->|No| endConversation[Leave the page]
 ```
+
+1. Student opens [AI Student Assistant](./pages/student.md#ai-student-assistant).
+2. Student types a question or picks one of the suggested questions.
+3. System shows the answer, or a refusal for off-topic questions, or an error with **Try again**.
+4. If the answer names activities, they are shown as a checklist with **View** links.
+5. Student may tick activities and confirm; the system registers each one with the normal registration rules and shows the results, and the assistant summarises them.
+6. Student can ask a follow-up, start a **New chat**, or leave.
 
 ### 3.1.7 University Services
 

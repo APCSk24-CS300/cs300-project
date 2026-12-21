@@ -87,7 +87,8 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
-      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime','047_activity_discovery_fold')) = 10"
+      '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime',
+      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory','047_activity_discovery_fold')) = 12"
     assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
 }

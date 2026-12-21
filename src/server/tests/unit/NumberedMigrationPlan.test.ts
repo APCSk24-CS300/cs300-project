@@ -78,10 +78,21 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '044_scoring_policy_activation',
     '045_shared_publisher_runtime',
     '046_shared_requests_runtime',
+    '043_required_topic_ab_sessions',
+    '044_set_policy_topic_ab_mandatory',
     '047_activity_discovery_fold',
 	]);
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
+	assertOrder([
+		'039_private_scoring_rls_reconciliation',
+		'043_backend_rbac_authority',
+		'044_scoring_policy_activation',
+		'045_shared_publisher_runtime',
+		'046_shared_requests_runtime',
+		'043_required_topic_ab_sessions',
+		'044_set_policy_topic_ab_mandatory',
+	]);
 	assert.deepEqual(
 		plan.filter(row => [
 			'035_scoped_private_scoring',
@@ -89,7 +100,9 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 			'037_handbook_training_policy',
 			'038_handbook_policy_localization',
 			'039_private_scoring_rls_reconciliation',
+			'043_required_topic_ab_sessions',
+			'044_set_policy_topic_ab_mandatory',
 		].includes(row.name)).map(row => row.phase),
-		['extension', 'extension', 'extension', 'extension', 'extension']
+		['extension', 'extension', 'extension', 'extension', 'extension', 'extension', 'extension']
 	);
 });

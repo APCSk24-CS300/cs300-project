@@ -33,7 +33,10 @@ export function ActivityCard(props: CardProps) {
 				</span>
 			</ActivityCover>
 			<div className="flex flex-1 flex-col gap-2.5 px-4.5 py-4">
-				<span className={cn('text-[0.6875rem] font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category || t('otherCategory')}</span>
+				<div className="flex flex-wrap items-center gap-2">
+					<span className={cn('text-[0.6875rem] font-bold tracking-wider uppercase', categoryTheme(model.category).ink)}>{model.category || t('otherCategory')}</span>
+					{model.hasMandatorySessions ? <span className="inline-flex min-h-5 items-center rounded-pill border border-danger/30 bg-danger-surface px-2 text-[0.6875rem] font-bold text-danger">{t('required')}</span> : null}
+				</div>
 				<TitleLink model={model} href={href} className="text-lg" />
 				<p className="text-[0.8125rem] text-text-muted">{organizerLine(model)}</p>
 				<WhenRow model={model} now={now} />

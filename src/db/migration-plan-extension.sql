@@ -486,6 +486,14 @@ BEGIN
  END IF;
 END $discovery_fold$;
 
+DO $required_topic_ab_sessions$
+BEGIN
+ IF NOT EXISTS (SELECT FROM release_ledger WHERE name='043_required_topic_ab_sessions')
+   OR NOT EXISTS (SELECT FROM release_ledger WHERE name='044_set_policy_topic_ab_mandatory') THEN
+  RAISE EXCEPTION 'Required Topic A/B sessions migrations are missing';
+ END IF;
+END $required_topic_ab_sessions$;
+
 \if :complete_release
 INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
  SELECT 'd3.2-v14',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans

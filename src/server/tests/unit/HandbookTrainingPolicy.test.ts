@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { boundPolicyCategories, classifyTrainingPolicyScore, evaluateTrainingPolicy, aggregateAssessedSemesters, validateTrainingPolicyEntry,
+import { boundPolicyCategories, civicOrientationDeduction, classifyTrainingPolicyScore, evaluateTrainingPolicy, aggregateAssessedSemesters, validateTrainingPolicyEntry,
 	type EffectivePolicyInput, type PolicyEvaluationInput } from '../../src/services/TrainingPolicyEvaluator.ts';
 import { configuredPolicyRevision, handbookPolicyKey, loadTrainingPolicy, type PolicyMetadata } from '../../src/services/TrainingPolicyInterpretation.ts';
 
@@ -153,4 +153,23 @@ test('fractional scores select continuous grades before any presentation roundin
 	assert.deepEqual(classifyTrainingPolicyScore(94.5,{ ...context,discipline:'warning' },assessment),
 		{ status:'classified',grade:'average' });
 	assert.equal(classifyTrainingPolicyScore(89.99,context).status,'requires_review');
+});
+
+test('civic orientation rule 6.4 deduction applies -20/-10 without double-counting explicit rules', () => {
+	assert.equal(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:2,postASubmitted:true }),null);
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:false,topicBCompletedCount:1,postASubmitted:false }),
+		{ ruleKey:'6.4.incomplete-attendance',category:6,points:-20 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:2,postASubmitted:false }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:false,topicBCompletedCount:2,postASubmitted:true }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+	assert.deepEqual(civicOrientationDeduction({ topicACompleted:true,topicBCompletedCount:1,postASubmitted:true }),
+		{ ruleKey:'6.4.failed-assessment',category:6,points:-10 });
+
+	const deducted = evaluate([entry('1.1.compliance'),entry('1.2.gpa-9')],{ orientation:'mandatory_not_completed' });
+	assert.equal(deducted.status,'available');
+	assert.deepEqual(deducted.categories[5],{ raw:'-20',maximum:null,effective:-20,overridden:false });
+	assert.equal(deducted.total,10);
+	assert.equal(deducted.categories[1].overridden,false);
+	assert.deepEqual(deducted.breakdown.get('6.4.incomplete-attendance'),{ raw:'-20',effective:'-20' });
 });

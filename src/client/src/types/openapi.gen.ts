@@ -4269,6 +4269,7 @@ export interface components {
             location?: string | null;
             accessLink?: string | null;
             capacity?: number | null;
+            mandatory?: boolean;
         };
         /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. */
         ActivitySessionInput: {
@@ -4281,6 +4282,7 @@ export interface components {
             location?: string | null;
             accessLink?: string | null;
             capacity?: number | null;
+            mandatory?: boolean;
         };
         /** @description Empty arrays mean every enrollment year and every faculty. `enrollmentYears` holds enrollment years such as 2024, not years of study. */
         ActivityEligibility: {

@@ -23,6 +23,12 @@ describe('toActivityCardModel', () => {
 		expect(cancelled).toMatchObject({ myRegistration: null, isRegistered: false });
 	});
 
+	it('maps hasMandatorySessions defaulting to false', () => {
+		expect(toActivityCardModel({ ...activityShowcase(now)[0]!, hasMandatorySessions: true }).hasMandatorySessions).toBe(true);
+		expect(toActivityCardModel({ ...activityShowcase(now)[0]!, hasMandatorySessions: false }).hasMandatorySessions).toBe(false);
+		expect(toActivityCardModel({ ...activityShowcase(now)[0]!, hasMandatorySessions: undefined }).hasMandatorySessions).toBe(false);
+	});
+
 	it('offers a waiting list only for a full activity that has one', () => {
 		expect(get('waitlisted').waitlistOpen).toBe(true);
 		expect(get('full').waitlistOpen).toBe(false);
@@ -92,9 +98,11 @@ describe('selectFeaturedActivity', () => {
 });
 
 describe('order, week and category', () => {
-	it('sorts dated by start, then undated, then past', () => {
-		const order = [get('past'), get('undated'), get('open'), get('registered')].sort(compareActivities(now)).map(model => model.id);
-		expect(order).toEqual(['SHOW-registered', 'SHOW-open', 'SHOW-undated', 'SHOW-past']);
+	it('sorts required non-past first, then dated by start, then undated, then past', () => {
+		const requiredLater = make({ id: 'REQ-later', start: inDays(30), hasMandatorySessions: true });
+		const requiredPast = make({ id: 'REQ-past', start: inDays(-5), end: inDays(-4), hasMandatorySessions: true });
+		const order = [get('past'), requiredPast, get('undated'), get('open'), requiredLater, get('registered')].sort(compareActivities(now)).map(model => model.id);
+		expect(order).toEqual(['REQ-later', 'SHOW-registered', 'SHOW-open', 'SHOW-undated', 'SHOW-past', 'REQ-past']);
 	});
 
 	it('puts the nearest upcoming activity first whatever its registration state, and the most recent past one first', () => {

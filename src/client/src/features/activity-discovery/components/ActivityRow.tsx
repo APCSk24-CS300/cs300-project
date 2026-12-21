@@ -47,7 +47,10 @@ export function ActivityRow({ variant, ...props }: CardProps & { variant: 'list'
 					<TitleLink model={model} href={href} className="text-base" />
 					<WhenRow model={model} now={now} />
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<StatusPill status={status} left={placesLeft(model)} />
+						<div className="flex flex-wrap items-center gap-1.5">
+							{model.hasMandatorySessions ? <span className="inline-flex min-h-5 items-center rounded-pill border border-danger/30 bg-danger-surface px-2 text-[0.6875rem] font-bold text-danger">{t('required')}</span> : null}
+							<StatusPill status={status} left={placesLeft(model)} />
+						</div>
 						<ActivityCta {...props} className="px-3 text-xs" />
 					</div>
 				</div>
@@ -61,6 +64,7 @@ export function ActivityRow({ variant, ...props }: CardProps & { variant: 'list'
 				<div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
 					<div className="flex flex-wrap items-center gap-2">
 						{kicker}
+						{model.hasMandatorySessions ? <span className="inline-flex min-h-6 items-center rounded-pill border border-danger/30 bg-danger-surface px-2.5 text-xs font-bold text-danger">{t('required')}</span> : null}
 						<StatusPill status={status} left={placesLeft(model)} />
 					</div>
 					<TitleLink model={model} href={href} className="text-[1.1875rem]" />

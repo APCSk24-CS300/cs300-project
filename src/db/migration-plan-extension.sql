@@ -477,5 +477,28 @@ BEGIN
  END IF;
 END $shared_requests_receipt$;
 
+DO $required_topic_ab_sessions$
+BEGIN
+ IF NOT EXISTS (SELECT FROM release_ledger WHERE name='043_required_topic_ab_sessions')
+   OR NOT EXISTS (SELECT FROM release_ledger WHERE name='044_set_policy_topic_ab_mandatory') THEN
+  RAISE EXCEPTION 'Required Topic A/B sessions migrations are missing';
+ END IF;
+END $required_topic_ab_sessions$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v14',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v13' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $required_topic_ab_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v13'
+  WHERE current_plan.version='d3.2-v14' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'Required Topic A/B release receipt is missing or incompatible';
+ END IF;
+END $required_topic_ab_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v13';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v14';

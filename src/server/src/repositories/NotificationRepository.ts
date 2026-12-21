@@ -190,32 +190,79 @@ export class NotificationRepository implements NotificationStore {
 	}
 
 	async listDueActivityReminders(now: Date, windowEnd: Date): Promise<QueueNotificationInput[]> {
-		const { rows } = await this.pool.query<{
-			activity_id: string; recipient_user_id: string; title: string
-		}>(
-			`SELECT DISTINCT a.activity_id, r.user_id AS recipient_user_id, a.title
-			 FROM "Registration" r
-			 JOIN "Activity" a ON a.activity_id=r.activity_id
-			 JOIN LATERAL (SELECT min(s.starts_at) AS starts_at FROM "ActivitySchedule" s WHERE s.activity_id=a.activity_id) first_session ON true
-			 WHERE r.status='confirmed' AND a.status IN ('published','ongoing')
-			   AND first_session.starts_at > $1 AND first_session.starts_at <= $2
-			   AND NOT EXISTS (
-				 SELECT 1 FROM "Notification" n
-				 WHERE n.recipient_user_id=r.user_id
-				   AND n.event_key='activity_reminder:' || a.activity_id || ':' || r.user_id
-			   )
-			 ORDER BY a.activity_id, r.user_id`,
-			[now, windowEnd]
-		);
-		return rows.map(row => ({
-			recipientUserId: row.recipient_user_id,
-			eventKey: `activity_reminder:${row.activity_id}:${row.recipient_user_id}`,
-			activityId: row.activity_id,
-			targetType: 'activity',
-			targetId: row.activity_id,
-			type: 'activity_reminder',
-			message: `Reminder: ${row.title} starts within 72 hours.`
-		}));
+		const [{ rows }, { rows: requiredRows }] = await Promise.all([
+			this.pool.query<{
+				activity_id: string; recipient_user_id: string; title: string
+			}>(
+				`SELECT DISTINCT a.activity_id, r.user_id AS recipient_user_id, a.title
+				 FROM "Registration" r
+				 JOIN "Activity" a ON a.activity_id=r.activity_id
+				 JOIN LATERAL (SELECT min(s.starts_at) AS starts_at FROM "ActivitySchedule" s WHERE s.activity_id=a.activity_id) first_session ON true
+				 WHERE r.status='confirmed' AND a.status IN ('published','ongoing')
+				   AND first_session.starts_at > $1 AND first_session.starts_at <= $2
+				   AND NOT EXISTS (
+					 SELECT 1 FROM "Notification" n
+					 WHERE n.recipient_user_id=r.user_id
+					   AND n.event_key='activity_reminder:' || a.activity_id || ':' || r.user_id
+				   )
+				 ORDER BY a.activity_id, r.user_id`,
+				[now, windowEnd]
+			),
+			this.pool.query<{
+				activity_id: string; recipient_user_id: string; title: string
+			}>(
+				`SELECT DISTINCT a.activity_id, st.user_id AS recipient_user_id, a.title
+				 FROM "Activity" a
+				 JOIN "Student" st ON true
+				 WHERE a.status IN ('published','ongoing')
+				   AND a.registration_closes_at > $1 AND a.registration_closes_at <= $2
+				   AND EXISTS (
+					 SELECT 1 FROM "ActivitySchedule" s
+					 WHERE s.activity_id=a.activity_id
+					   AND COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false)=true
+				   )
+				   AND (
+					 NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id)
+					 OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=st.faculty_id)
+				   )
+				   AND (
+					 NOT EXISTS (SELECT 1 FROM "ActivityEligibleYear" ay WHERE ay.activity_id=a.activity_id)
+					 OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" ay WHERE ay.activity_id=a.activity_id AND ay.enrollment_year=(to_jsonb(st)->>'enrollment_year')::int)
+				   )
+				   AND NOT EXISTS (
+					 SELECT 1 FROM "Registration" r
+					 WHERE r.activity_id=a.activity_id AND r.user_id=st.user_id
+					   AND r.status IN ('confirmed','waitlisted','pending_approval')
+				   )
+				   AND NOT EXISTS (
+					 SELECT 1 FROM "Notification" n
+					 WHERE n.recipient_user_id=st.user_id
+					   AND n.event_key='required_activity_reminder:' || a.activity_id || ':' || st.user_id
+				   )
+				 ORDER BY a.activity_id, st.user_id`,
+				[now, windowEnd]
+			)
+		]);
+		return [
+			...rows.map(row => ({
+				recipientUserId: row.recipient_user_id,
+				eventKey: `activity_reminder:${row.activity_id}:${row.recipient_user_id}`,
+				activityId: row.activity_id,
+				targetType: 'activity' as const,
+				targetId: row.activity_id,
+				type: 'activity_reminder',
+				message: `Reminder: ${row.title} starts within 72 hours.`
+			})),
+			...requiredRows.map(row => ({
+				recipientUserId: row.recipient_user_id,
+				eventKey: `required_activity_reminder:${row.activity_id}:${row.recipient_user_id}`,
+				activityId: row.activity_id,
+				targetType: 'activity' as const,
+				targetId: row.activity_id,
+				type: 'activity_reminder',
+				message: `Reminder: Required activity "${row.title}" closes registration within 72 hours.`
+			}))
+		];
 	}
 
 	async finishEmailAttempt(notificationId: string, claimToken: string, result: { sent: boolean; error?: string }): Promise<NotificationDeliveryView | null> {

@@ -7,7 +7,7 @@ import { textToDoc } from '../helper/richDocument.ts';
 type SummaryRow = {
  training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
 	activity_id: string; title: string; category: string; organization: string; starts_at: Date | null; ends_at: Date | null;
-	location: string | null; session_count: number; capacity: number | null; confirmed_count: number; waitlist_count: number;
+	location: string | null; session_count: number; has_mandatory_sessions?: boolean | null; capacity: number | null; confirmed_count: number; waitlist_count: number;
 	waitlist_enabled: boolean; registration_opens_at: Date; registration_closes_at: Date; registration_state: ActivityDiscoverySummary['registrationState'];
 	registration_id: string | null; registration_status: string | null; queue_position: number | null; is_followed: boolean | null;
 	semester_id: number; semester_name: string; second_semester_id:number|null; second_semester_name:string|null; activity_status: ActivityDiscoverySummary['activityStatus']; topic: ActivityDiscoverySummary['topic']; score_points: string | null; criterion_id: string | null; criterion_name: string | null;
@@ -17,7 +17,8 @@ const BASE_SELECT = `
  SELECT to_jsonb(a)->>'training_policy_key' AS training_policy_key, to_jsonb(a)->>'training_section_key' AS training_section_key, to_jsonb(a)->>'section_classification' AS section_classification, to_jsonb(a)->>'section_classification_reason' AS section_classification_reason, a.activity_id, a.title, c.name AS category, o.name AS organization,
    min(s.starts_at) AS starts_at, max(s.ends_at) AS ends_at,
    (array_agg(s.location ORDER BY s.starts_at) FILTER (WHERE s.schedule_id IS NOT NULL))[1] AS location,
-   count(DISTINCT s.schedule_id)::int AS session_count, a.capacity,
+   count(DISTINCT s.schedule_id)::int AS session_count,
+   COALESCE(bool_or(COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false)), false) AS has_mandatory_sessions, a.capacity,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed')::int AS confirmed_count,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist_count,
    COALESCE((to_jsonb(a)->>'waitlist_enabled')::boolean, false) AS waitlist_enabled, a.registration_opens_at, a.registration_closes_at,
@@ -56,7 +57,7 @@ function summary(row: SummaryRow): ActivityDiscoverySummary {
 		trainingSection: row.training_section_key ? {policyKey:row.training_policy_key!,sectionKey:row.training_section_key,status:row.section_classification!,reason:row.section_classification_reason!} : null,
 		id: row.activity_id, title: row.title, category: row.category, organization: row.organization, activityStatus:row.activity_status,
 		startsAt: row.starts_at?.toISOString() ?? null, endsAt: row.ends_at?.toISOString() ?? null,
-		location: row.location, sessionCount: Number(row.session_count ?? 0), capacity: row.capacity,
+		location: row.location, sessionCount: Number(row.session_count ?? 0), hasMandatorySessions: Boolean(row.has_mandatory_sessions), capacity: row.capacity,
 		confirmedCount, availableSeats: row.capacity === null ? null : Math.max(0, row.capacity - confirmedCount), waitlistEnabled: row.waitlist_enabled,
 		waitlistCount: Number(row.waitlist_count ?? 0), registrationOpensAt: row.registration_opens_at.toISOString(),
 		registrationClosesAt: row.registration_closes_at.toISOString(), registrationState: row.registration_state,
@@ -89,7 +90,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
         const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
-        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
+        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY has_mandatory_sessions DESC, min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);
     }
@@ -109,6 +110,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 				LEFT JOIN "Semester" sem2 ON sem2.semester_id=a.second_semester_id LEFT JOIN "Semester" scoresem ON scoresem.semester_id=a.scoring_semester_id
 				WHERE a.activity_id=$1 AND (a.status IN ('published','ongoing','completed') OR (a.status='cancelled' AND EXISTS (SELECT 1 FROM "AuditLog" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish')))`, [activityId]),
 			this.pool.query<any>(`SELECT s.schedule_id::text AS id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity,
+				COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false) AS is_mandatory,
 				count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed')::int AS confirmed_count FROM "ActivitySchedule" s LEFT JOIN "Registration" r ON r.activity_id=s.activity_id AND r.status='confirmed' WHERE s.activity_id=$1 GROUP BY s.schedule_id ORDER BY s.starts_at`, [activityId]),
 			this.pool.query<any>(`SELECT f.faculty_id AS id, f.name FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id=e.faculty_id WHERE e.activity_id=$1 ORDER BY f.name`, [activityId]),
 			this.pool.query<any>(`SELECT announcement_id::text AS id,title,body,published_at FROM "ActivityAnnouncement" WHERE activity_id=$1 AND published_at<=now() ORDER BY published_at DESC,announcement_id DESC`, [activityId])
@@ -124,7 +126,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 			eligibleFaculties: eligibles, eligible: studentFaculty == null ? null : (eligibles.length === 0 || eligibles.some((f: any) => f.id === studentFaculty))
 				&& (activity.eligible_years.length === 0 || (studentYear != null && activity.eligible_years.includes(studentYear))),
             eligibleEnrollmentYears: activity.eligible_years,
-			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link })),
+			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link,mandatory:Boolean(s.is_mandatory) })),
 			minAttendedSessions: activity.min_attended_sessions, cancellationDeadline: activity.cancellation_deadline?.toISOString() ?? null,
 			waitlistAvailable: item.waitlistEnabled && item.registrationState === 'full' && sessions.length === 1,
 			semester: { ...item.semester, startsAt: activity.semester_starts_at.toISOString(), endsAt: activity.semester_ends_at.toISOString() },

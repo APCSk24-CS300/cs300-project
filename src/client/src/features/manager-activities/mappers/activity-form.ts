@@ -10,6 +10,8 @@ export interface SessionValues {
   endsAt: string;
   accessMode: "online" | "offline" | "hybrid";
   location: string;
+  /** specs/011: the chosen room (empty: none); the server then writes the room's label as the location. */
+  roomId: string;
   accessLink: string;
   capacity: string;
 }
@@ -27,6 +29,8 @@ export interface ActivityFormValues {
   /** Enrollment years, comma separated, for example `2024, 2025` (D-017). */
   enrollmentYears: string;
   facultyIds: string[];
+  /** specs/011: programs that may register; empty means every program. */
+  programIds: string[];
   registrationOpensAt: string;
   registrationClosesAt: string;
   waitlistEnabled: boolean;
@@ -58,12 +62,12 @@ export function fromLocalInput(value: string): string | null {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+07:00` : null;
 }
 
-export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", accessLink: "", capacity: "" };
+export const EMPTY_SESSION: SessionValues = { startsAt: "", endsAt: "", accessMode: "offline", location: "", roomId: "", accessLink: "", capacity: "" };
 
 export function emptyForm(organizationId = ""): ActivityFormValues {
   return {
     title: "", descriptionDoc: null, organizationId, categoryId: "", topic: "neither", semesterId: "", secondSemesterId: "", scoringSemesterId: "", enrollmentYears: "",
-    facultyIds: [], registrationOpensAt: "", registrationClosesAt: "", waitlistEnabled: false, unlimited: false, capacity: "", minAttendedSessions: "", sessions: [],
+    facultyIds: [], programIds: [], registrationOpensAt: "", registrationClosesAt: "", waitlistEnabled: false, unlimited: false, capacity: "", minAttendedSessions: "", sessions: [],
     trainingPolicyKey: "", trainingSectionKey: "", trainingSectionReason: "",
   };
 }
@@ -72,11 +76,11 @@ export function toFormValues(a: ManagerActivity): ActivityFormValues {
   return {
     title: a.title, descriptionDoc: (a.descriptionDoc as RichDoc | null | undefined) ?? null, organizationId: a.organizationId, categoryId: a.categoryId ?? "", topic: a.topic, semesterId: a.semesterId ?? "",
     secondSemesterId: a.secondSemesterId ?? "", scoringSemesterId: a.scoringSemesterId ?? "", enrollmentYears: a.eligibility.enrollmentYears.join(", "),
-    facultyIds: [...a.eligibility.facultyIds], registrationOpensAt: toLocalInput(a.registrationOpensAt), registrationClosesAt: toLocalInput(a.registrationClosesAt),
+    facultyIds: [...a.eligibility.facultyIds], programIds: [...(a.eligibility.programIds ?? [])], registrationOpensAt: toLocalInput(a.registrationOpensAt), registrationClosesAt: toLocalInput(a.registrationClosesAt),
     waitlistEnabled: a.waitlistEnabled, unlimited: a.capacity === null, capacity: a.capacity === null ? "" : String(a.capacity),
     minAttendedSessions: a.minAttendedSessions === null || a.minAttendedSessions === undefined ? "" : String(a.minAttendedSessions),
     sessions: a.sessions.map((s) => ({
-      sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "",
+      sessionId: s.sessionId, startsAt: toLocalInput(s.startsAt), endsAt: toLocalInput(s.endsAt), accessMode: s.accessMode, location: s.location ?? "", roomId: s.roomId ?? "",
       accessLink: s.accessLink ?? "", capacity: s.capacity === null || s.capacity === undefined ? "" : String(s.capacity),
     })),
     trainingPolicyKey: a.trainingSection?.policyKey ?? "",
@@ -102,7 +106,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
     semesterId: v.semesterId || undefined,
     secondSemesterId: orNull(v.secondSemesterId),
     scoringSemesterId: v.scoringSemesterId || undefined,
-    eligibility: { enrollmentYears: years, facultyIds: v.facultyIds },
+    eligibility: { enrollmentYears: years, facultyIds: v.facultyIds, programIds: v.programIds },
     registrationOpensAt: fromLocalInput(v.registrationOpensAt) ?? undefined,
     registrationClosesAt: fromLocalInput(v.registrationClosesAt) ?? undefined,
     waitlistEnabled: v.waitlistEnabled,
@@ -114,6 +118,7 @@ export function toPayload(v: ActivityFormValues): Omit<ManagerActivityPatch, "co
       endsAt: fromLocalInput(s.endsAt) ?? s.endsAt,
       accessMode: s.accessMode,
       location: orNull(s.location),
+      roomId: orNull(s.roomId),
       accessLink: orNull(s.accessLink),
       capacity: s.capacity.trim() === "" ? null : whole(s.capacity) ?? Number.NaN,
     })),
@@ -153,4 +158,4 @@ export const activityFormSchema = z
   });
 
 /** A server problem path such as `sessions[1].endsAt` as the form's field name. */
-export const fieldNameOf = (path: string): string => path.replace(/^eligibility\.facultyIds.*$/, "facultyIds").replace(/^eligibility.*$/, "enrollmentYears");
+export const fieldNameOf = (path: string): string => path.replace(/^eligibility\.facultyIds.*$/, "facultyIds").replace(/^eligibility\.programIds.*$/, "programIds").replace(/^eligibility.*$/, "enrollmentYears");

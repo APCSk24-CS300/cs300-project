@@ -23,6 +23,8 @@ export interface DetailSession {
   accessMode: AccessMode;
   /** Only an https address is kept; anything else is never shown as a link. */
   accessLink: string | null;
+  /** specs/011: the campus map link of the room (https only); null for online sessions and legacy free text. */
+  mapUrl?: string | null;
   /** null: only the activity capacity applies. */
   capacity: number | null;
   confirmedCount: number;
@@ -36,6 +38,12 @@ export interface ActivityDetailPageModel {
   /** Display names of the semesters ("Q1/2026–2027"), the raw codes formatted. */
   semesters: string[];
   scoringSemester: string | null;
+  /** specs/011: the term that counts this activity for the signed-in student ("Semester 1 · 2026-2027"), or null. */
+  scoringTerm: string | null;
+  /** A student whose term cannot be determined (no program, no calendar, a gap, an unknown end date). */
+  scoringTermUnknown: boolean;
+  /** Names of the programs that may register; empty: every program. */
+  eligiblePrograms: string[];
   category: string;
   /** First session start and last session end; both null when there are no sessions. */
   start: Date | null;
@@ -96,6 +104,7 @@ export function toActivityDetailModel(detail: ActivityRegistrationDetail): Activ
       location: s.location?.trim() ? s.location : null,
       accessMode: s.accessMode ?? "offline",
       accessLink: isHttpsUrl(s.accessLink) ? s.accessLink : null,
+      mapUrl: isHttpsUrl(s.room?.mapUrl) ? s.room!.mapUrl : null,
       capacity: s.capacity,
       confirmedCount: s.confirmedCount,
       isFull: s.isFull,
@@ -106,6 +115,9 @@ export function toActivityDetailModel(detail: ActivityRegistrationDetail): Activ
     organizer: detail.organization,
     semesters,
     scoringSemester: detail.scoringSemester ? formatQuarterName(detail.scoringSemester.name) : null,
+    scoringTerm: detail.scoringTerm ? `${detail.scoringTerm.name} · ${detail.scoringTerm.academicYearCode}` : null,
+    scoringTermUnknown: detail.eligible !== null && !detail.scoringTerm && Boolean(detail.scoringTermReason),
+    eligiblePrograms: (detail.eligiblePrograms ?? []).map((p) => p.name),
     category: detail.category ?? "",
     start: detail.startsAt,
     end: detail.endsAt,

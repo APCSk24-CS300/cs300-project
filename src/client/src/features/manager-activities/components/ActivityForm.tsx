@@ -49,6 +49,7 @@ type Banner = { kind: "error" | "warning"; text: string; reload?: boolean } | nu
 /** Server paths such as `sessions[1].endsAt` become the form's `sessions.1.endsAt`; eligibility problems map to their inputs. */
 function fieldOf(path: string): string {
   if (/^eligibility\.facultyIds/.test(path)) return "facultyIds";
+  if (/^eligibility\.programIds/.test(path)) return "programIds";
   if (/^eligibility/.test(path)) return "enrollmentYears";
   if (/^description/.test(path)) return "descriptionDoc";
   if (/^trainingSection\.reason/.test(path)) return "trainingSectionReason";
@@ -144,7 +145,8 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
   if (lookups.status === "error" || !lookups.data) {
     return <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
   }
-  const { organizations, faculties, categories, semesters } = lookups.data;
+  const { organizations, faculties, categories, semesters, campuses, programs } = lookups.data;
+  const roomOptions = campuses.flatMap((c) => c.buildings.flatMap((b) => b.rooms.map((r) => ({ value: r.roomId, label: `${c.name} › ${b.name} › ${r.name}` }))));
   const err = (name: string) => (errors as Record<string, { message?: string } | undefined>)[name]?.message;
   const sessionErr = (i: number, name: string) => (errors.sessions?.[i] as Record<string, { message?: string }> | undefined)?.[name]?.message;
 
@@ -251,6 +253,21 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
             </div>
             {err("facultyIds") ? <p className="text-sm text-danger">{tm(err("facultyIds"))}</p> : null}
           </fieldset>
+          {programs.length > 0 ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-[0.9375rem] font-semibold text-heading">{t("programs")}</legend>
+              <p className="text-sm text-text-muted">{t("everyProgram")}</p>
+              <div className="flex flex-wrap gap-4">
+                {programs.map((p) => (
+                  <label key={p.programId} className="flex cursor-pointer items-center gap-2 text-[0.9375rem] text-text">
+                    <input type="checkbox" className="size-4 accent-primary" value={p.programId} {...register("programIds")} />
+                    {p.code} · {p.name}
+                  </label>
+                ))}
+              </div>
+              {err("programIds") ? <p className="text-sm text-danger">{tm(err("programIds"))}</p> : null}
+            </fieldset>
+          ) : null}
         </SurfaceCard>
 
         <SurfaceCard className="flex flex-col gap-4 p-6">
@@ -308,6 +325,11 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                 <FormField label={t("sessionCapacity")} size="comfortable" hint={t("optional")} error={sessionErr(i, "capacity")}>
                   <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
                 </FormField>
+                {roomOptions.length > 0 ? (
+                  <FormField label={t("room")} size="comfortable" hint={t("roomHint")} error={sessionErr(i, "roomId")}>
+                    <Select {...register(`sessions.${i}.roomId` as const)} placeholder={t("noRoom")} options={roomOptions} />
+                  </FormField>
+                ) : null}
                 <FormField label={t("location")} size="comfortable" hint={t("locationHint")} error={sessionErr(i, "location")}>
                   <TextInput {...register(`sessions.${i}.location` as const)} />
                 </FormField>

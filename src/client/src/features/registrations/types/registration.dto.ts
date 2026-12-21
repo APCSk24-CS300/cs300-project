@@ -15,6 +15,8 @@ export type ActivitySessionDTO = {
   capacity: number | null;
   confirmedCount: number;
   accessMode?: "online"|"offline"|"hybrid"; accessLink?: string|null;
+  /** specs/011: the room of the session (null for online sessions and legacy free text). */
+  roomId?: string|null; room?: import("@/features/reference-data/types/reference-data").SessionRoom|null;
 };
 
 export type SelectedSessionDTO = {
@@ -58,6 +60,10 @@ export type ActivityDetailDTO = ActivitySummaryDTO & {
   semester?: {id:number;name:string;startsAt:string;endsAt:string};
   semesters?: {id:number;name:string;startsAt:string;endsAt:string}[];
   scoringSemester?: {id:number;name:string}|null;
+  /** specs/011: programs that may register (empty = all) and the scoring term of the signed-in student. */
+  eligiblePrograms?: { id: string; name: string }[];
+  scoringTerm?: import("@/features/reference-data/types/reference-data").ResolvedTerm|null;
+  scoringTermReason?: import("@/features/reference-data/types/reference-data").ScoringTermReason|null;
   topic?: "a"|"b"|"neither"; eligibleEnrollmentYears?: number[];
   minAttendedSessions?: number|null;
   score?: {basePoints:number;criterionId:string;criterion:string}|null;

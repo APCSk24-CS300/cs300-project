@@ -288,7 +288,7 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), and [Shared Requests](migration-plan-v13.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv) and the [admin reference data](migration-plan-v14.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
 - The plan accepts fresh installs, the 41-entry F7/F10 and 43-entry DEV baselines, and their recorded upgrades. When upgrading the earlier Shared Runtime line, the runner preserves its v6–v10 receipts as d3.2-shared-v6 through d3.2-shared-v10 and applies the missing DEV releases. Previously applied migration basenames and timestamps carry over.
 - A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
 - For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
@@ -336,6 +336,31 @@ credentials are installed. The scoped workflows require the matching key.
 The runner follows the versioned plan and records each complete basename in the transaction that applies the SQL. Shared numeric prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001–007, the discovery schema and the remaining planned migrations. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
 
 The original hosted SQL rehearsal applied the 30 then-active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+
+### Admin reference data (D3.2-v14, specs/011-admin-reference-data)
+
+Migrations 047-051 are release `d3.2-v14` (extension phase). They are additive: no existing column or row is removed,
+`"Semester"` and every `semester_id` stay as they are, and `"Department"` / `"Club"` are not changed.
+
+| File | Content |
+|---|---|
+| `047_reference_programs_calendars.sql` | `Program`, `AcademicYear`, `TermCalendar`, `Term`, `ProgramCalendar`, `ActivityEligibleProgram`, nullable `Student.program_id`; deferred calendar rules (terms inside their year, regular terms never overlap, at most 3 regular and 1 summer term); permission `reference.manage` for administrators |
+| `048_reference_locations.sql` | `Campus`, `Building`, `Room`, nullable `ActivitySchedule.room_id` (`location` stays required: the composed label or the legacy text) |
+| `049_reference_organizations.sql` | `Organization.code`, `name_vi`, `name_en`, `faculty_id` (unique, faculty organizations only), `version`, `created_at`, `updated_at`, `updated_by`; the type CHECK keeps the four legacy types and adds `office`, `union`, `association`, `center`, `external`; cycle and depth (at most 4 levels) rule |
+| `050_reference_seed.sql` | data: the 7 programs, academic years 2024-2025 to 2026-2027, 8 calendars (DA_CNTT_2526 is a draft) and their terms from the student handbooks, CV 821/KHTN-ĐT and the CTĐA plan, the program ↔ calendar mappings (Khoa CNTT override for its đề án programs from 2025-2026), both campuses with their official addresses and coordinates, and only the buildings and rooms the data names (DH, A01, B02) |
+| `051_reference_backfill.sql` | data: organization names, codes and faculty links (matched by the current name), faculty organizations for faculties without one, the offices and centres of the brief, session location → room (functions `reference_fold`, `reference_match_room`), the activity ↔ term report, the program TT for seed and demo students only; every outcome is written to `"ReferenceMigrationReport"` (owner-only) and printed as NOTICE lines |
+
+Every new table gets `GRANT … TO app_runtime`, RLS and the policy `app_runtime_full_access` inside its migration, and the
+Supabase browser roles lose their default privileges, so the hosted companions (`supabase/migrations/20261220100000_047_…`
+to `…100400_051_…`) are byte-identical copies (checked by `server/tests/unit/NumberedMigrationPlan.test.ts`).
+
+- Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v13 upgrades in place). Check: `sh db/migrate.sh verify`
+  and `psql … -f db/reference_data_test.sql` (rollback-only rules, seed and backfill checks).
+- Read the report: `SELECT kind, outcome, source, target, note FROM "ReferenceMigrationReport" ORDER BY kind, outcome;`
+- Roll back (local only, reviewed, not in any plan): `psql … -f db/rollback/011_admin_reference_data_rollback.sql`. It
+  refuses to run once anything outside the reference data depends on it. Hosted: restore or a reviewed forward fix.
+- Hosted: the database owner applies the five companions after 046, in order, after a backup, then runs
+  `reference_data_test.sql` against it. Do not run the local numbered plan on Supabase.
 
 ### Function 10 Requests preflight
 
@@ -622,7 +647,7 @@ The active Function 7 migrations for semester policy (020), Activity bindings
 (022), and participation invalidation (011), together with the earlier Activity section
 columns, precede 20261213120000. The access/scoring chain through 038 precedes
 20261214090000 (Discovery points) and 20261214090100 (AI handbook knowledge).
-Hosted 043 → 044 → 045 → 046 follows those files. The hosted 046 package includes
+Hosted 043 → 044 → 045 → 046 follows those files, then 047 → 051 (admin reference data, byte-identical to the numbered files). The hosted 046 package includes
 its own reviewed-evidence lock policy. Check the target ledger and prerequisites
 before applying the hosted packages, especially if earlier AI migrations ran
 while their conditional dependencies were absent.

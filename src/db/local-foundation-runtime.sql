@@ -213,6 +213,14 @@ CREATE OR REPLACE TRIGGER local_foundation_lock_only
   BEFORE UPDATE OF membership_id, organization_id, user_id, responsibility, starts_at, scope_level
   ON public."OrganizationMember" FOR EACH STATEMENT
   EXECUTE FUNCTION public.local_foundation_deny_update();
+-- ReferenceDataRepository (specs/011): create, edit, move and remove organizations; the identifier stays lock-only.
+GRANT INSERT (name, type, is_active, parent_organization_id, code, name_vi, name_en, faculty_id, updated_by),
+  UPDATE (name, type, is_active, parent_organization_id, code, name_vi, name_en, faculty_id, version, updated_at, updated_by),
+  DELETE ON public."Organization" TO app_runtime;
+GRANT USAGE ON SEQUENCE public."Organization_organization_id_seq" TO app_runtime;
+CREATE OR REPLACE TRIGGER local_foundation_lock_only
+  BEFORE UPDATE OF organization_id ON public."Organization" FOR EACH STATEMENT
+  EXECUTE FUNCTION public.local_foundation_deny_update();
 
 -- AdminConfigRepository and ServiceLinkRepository use these exact insert/update columns.
 -- Do not grant DELETE, identifier updates, or writes to existing scoring versions here.

@@ -15,6 +15,9 @@
  * - admin/reports/{overview,activities,registrations,training-scores}  UC-31 (spec 006-system-admin)
  * - admin/semesters | admin/organizations (read-only)                  select lookups (D-021)
  * - admin/organizations/{id}/members[/{membershipId}]                 UC-29 membership assignment (007 D-054)
+ * - admin/organizations/{id}                                         organization update and removal (specs/011)
+ * - admin/{programs,academic-years,campuses,buildings,rooms,term-calendars,terms,program-calendars}[/{id}], admin/term-calendars/{id}/next-year-draft   admin reference data (specs/011)
+ * - lookups/{programs,locations,organizations,my-terms}               reference data for any signed-in account (specs/011)
  * - manager/activities[...] | manager/imports[...]                      UC-18 (spec 007-activity-management)
  * - manager/organizations | manager/faculties                          UC-18, UC-20 lookups (007)
  * - manager/reports/{activities,registrations,training-scores}[/export]  UC-20 (007)
@@ -36,6 +39,10 @@ const EXACT = new Set([
   "admin/permissions",
   "admin/semesters",
   "admin/organizations",
+  "lookups/programs",
+  "lookups/locations",
+  "lookups/organizations",
+  "lookups/my-terms",
   "admin/audit-logs",
   "admin/reports/overview",
   "admin/reports/activities",
@@ -99,6 +106,10 @@ const REGISTRATION_SHAPES = [
 ];
 const ID_SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** Admin reference data (specs/011): a collection, an item by numeric id, and the next-year draft of a calendar. */
+const REFERENCE_COLLECTION = /^admin\/(?:programs|academic-years|campuses|buildings|rooms|term-calendars|terms|program-calendars)(?:\/[1-9][0-9]{0,8})?$/;
+const REFERENCE_DRAFT = /^admin\/term-calendars\/[1-9][0-9]{0,8}\/next-year-draft$/;
+
 const REQUEST_ID = /^(?:m-)?[1-9][0-9]{0,18}$/;
 const REQUEST_EVIDENCE_ID = /^[1-9][0-9]{0,18}$/;
 
@@ -136,6 +147,7 @@ export function isAllowedBackendPath(path: string): boolean {
   }
   if (isRequestApiPath(path)) return requestForwardMethods(path).length > 0;
   if (EXACT.has(path)) return true;
+  if (REFERENCE_COLLECTION.test(path) || REFERENCE_DRAFT.test(path) || /^admin\/organizations\/[1-9][0-9]{0,8}$/.test(path)) return true;
   if (/^admin\/training-authority\/(?:manager-faculties\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9_-]{1,128}|semesters\/[1-9][0-9]{0,9}\/(?:policy|roster(?:\/[A-Za-z0-9_-]{1,128})?))$/.test(path)) return true;
   if (/^manager\/training-score-evidence\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/attendance-result\/previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;

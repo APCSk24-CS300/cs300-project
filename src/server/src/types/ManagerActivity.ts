@@ -19,6 +19,8 @@ export interface SessionInput {
 	endsAt: string,
 	accessMode: AccessMode,
 	location?: string | null,
+	/** specs/011: the room of an offline or hybrid session; the server writes its composed label into `location`. */
+	roomId?: string | null,
 	accessLink?: string | null,
 	capacity?: number | null
 }
@@ -26,6 +28,8 @@ export interface SessionInput {
 export interface Session extends SessionInput {
 	sessionId: string,
 	location: string | null,
+	roomId: string | null,
+	room?: import('./ReferenceData.ts').SessionRoom | null,
 	accessLink: string | null,
 	capacity: number | null
 }
@@ -49,7 +53,9 @@ export interface ActivityTrainingSection {
 
 export interface Eligibility {
 	enrollmentYears: number[],
-	facultyIds: string[]
+	facultyIds: string[],
+	/** specs/011: empty or absent means every program. */
+	programIds?: string[]
 }
 
 /** A draft as the rules see it: every field optional, because a draft may be saved incomplete. Ids are strings, as in the contract. */
@@ -294,7 +300,7 @@ export interface ManagerActivityStore {
 export interface ManagerOrganization {
 	organizationId: string,
 	name: string,
-	type: 'club' | 'faculty' | 'department' | 'student_affairs_office',
+	type: import('./AdminLookup.ts').OrganizationType,
 	/** Level of the caller's own membership in this organization; null when it is in scope only through a membership above it. */
 	scopeLevel: 'club' | 'faculty' | 'office' | null,
 	parentOrganizationId: string | null,
@@ -304,7 +310,7 @@ export interface ManagerOrganization {
 /** The scope line of the activity list (contract 1.6.0, D-081). */
 export interface ManagerScopeSummary {
 	label: string,
-	childCounts: { club: number, faculty: number, department: number, student_affairs_office: number }
+	childCounts: Partial<Record<import('./AdminLookup.ts').OrganizationType, number>> & Record<'club' | 'faculty' | 'department' | 'student_affairs_office', number>
 }
 
 export interface ManagerFaculty {

@@ -12,7 +12,9 @@ export interface FakeActivity {
 	registrationOpensAt: Date, registrationClosesAt: Date,
 	waitlistEnabled: boolean, cancellationDeadline: Date | null, minSessionsRequired: number | null,
 	sessions: { id: string, startsAt: Date, endsAt: Date, location: string | null, capacity: number | null }[],
-	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[], managers: string[]
+	eligibleFacultyIds: string[], eligibleYearFrom?: number | null, eligibleYearThrough?: number | null, eligibleYears?: number[], managers: string[],
+	/** specs/011: program ids that may register (absent or empty: every program). */
+	eligibleProgramIds?: string[]
 }
 
 export interface FakeRegistration {
@@ -58,7 +60,7 @@ export function fakeActivity(overrides: Partial<FakeActivity> & { id: string }):
 }
 
 export const STUDENTS: StudentRecord[] = [
-	{ userId: 'student', fullName: 'Nguyen Van An', email: 'an@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2024 },
+	{ userId: 'student', fullName: 'Nguyen Van An', email: 'an@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2024, programId: '4' },
 	{ userId: 'student2', fullName: 'Tran Thi Binh', email: 'binh@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2023 },
 	{ userId: 'student3', fullName: 'Le Van Cuong', email: 'cuong@student.hcmus.edu.vn', facultyId: 'MATH', facultyName: 'Mathematics', enrollmentYear: 2024 },
 	{ userId: 'student4', fullName: 'Pham Thi Dung', email: 'dung@student.hcmus.edu.vn', facultyId: 'IT', facultyName: 'Information Technology', enrollmentYear: 2025 }
@@ -117,7 +119,8 @@ export class FakeRegistrationStore implements RegistrationStore {
 			sessions: [...a.sessions].sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime()).map((s) => ({
 				...s, confirmedCount: confirmed.filter((r) => r.sessionIds.includes(s.id)).length
 			})),
-			eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: `Faculty ${id}` }))
+			eligibleFaculties: a.eligibleFacultyIds.map((id) => ({ id, name: `Faculty ${id}` })),
+			eligiblePrograms: (a.eligibleProgramIds ?? []).map((id) => ({ id, name: `Program ${id}` }))
 		};
 	}
 

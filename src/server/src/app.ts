@@ -111,6 +111,11 @@ import type { AdminConfigStore } from './types/AdminConfig.ts';
 import { AdminConfigService } from './services/AdminConfigService.ts';
 import { AdminConfigController } from './controllers/AdminConfigController.ts';
 import { createAdminCategoriesRoute, createAdminCriteriaRoute } from './routes/AdminConfigRoute.ts';
+import { ReferenceDataRepository } from './repositories/ReferenceDataRepository.ts';
+import { ReferenceDataService } from './services/ReferenceDataService.ts';
+import { ReferenceDataController } from './controllers/ReferenceDataController.ts';
+import { createAdminOrganizationWritesRoute, createAdminReferenceDataRoute, createLookupsRoute } from './routes/ReferenceDataRoute.ts';
+import type { ReferenceDataStore } from './types/ReferenceData.ts';
 import type { AdminImportStore } from './types/AdminImport.ts';
 import { AdminImportService } from './services/AdminImportService.ts';
 import { AdminImportController } from './controllers/AdminImportController.ts';
@@ -233,6 +238,8 @@ export interface AppOptions {
 	accountPermissionStore?: AccountPermissionStore,
 	adminImportStore?: AdminImportStore,
 	adminConfigStore?: AdminConfigStore,
+	/** specs/011: admin reference data and lookups. */
+	referenceDataStore?: ReferenceDataStore,
 	adminReportStore?: AdminReportStore,
 	adminLookupStore?: AdminLookupStore,
 	adminOrganizationMemberStore?: AdminOrganizationMemberStore, // UC-29 membership assignment (spec 007)
@@ -448,8 +455,12 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
-	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
+	const referenceDataController = new ReferenceDataController(new ReferenceDataService(options.referenceDataStore ?? new ReferenceDataRepository(DbConnection.pool)));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess, referenceDataController.create('organization')));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationWritesRoute(referenceDataController, adminAccess));
+	app.use('/api/v1/admin', createAdminReferenceDataRoute(referenceDataController, adminAccess));
+	app.use('/api/v1/lookups', createLookupsRoute(referenceDataController));
 	app.use('/api/v1/admin/training-assessments', createTrainingPolicyRoute(new TrainingPolicyRepository(DbConnection.pool), adminAccess));
 	app.use('/api/v1/admin/reports', createAdminReportsRoute(adminReportController, adminAccess));
 	app.use('/api/v1/admin/imports', createAdminImportsRoute(adminImportController, adminAccess));

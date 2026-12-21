@@ -1,5 +1,7 @@
 import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
 import type { RichDocument } from '../helper/richDocument.ts';
+import type { NameLocale } from '../helper/localizedName.ts';
+import type { ResolvedTerm, ScoringTermReason, SessionRoom } from './ReferenceData.ts';
 export type DiscoveryState = 'upcoming'|'open'|'closed'|'full';
 export interface DiscoveryScore { basePoints: number; criterionId: string; criterion: string }
 export interface ActivityDiscoverySummary {
@@ -13,15 +15,17 @@ export interface ActivityDiscoverySummary {
 export interface ActivityDiscoveryDetail extends ActivityDiscoverySummary {
  description:string|null; descriptionDoc:RichDocument|null; eligibilityNotes:string|null; eligibleFaculties:{id:string;name:string}[]; eligible:boolean|null;
  eligibleEnrollmentYears:number[]; scoringSemester:{id:number;name:string}|null;
+ /** specs/011: programs that may register (empty = all); the scoring term of the signed-in student and why it is missing. */
+ eligiblePrograms:{id:string;name:string}[]; scoringTerm:ResolvedTerm|null; scoringTermReason:ScoringTermReason|null;
  sessions:{id:string;startsAt:string;endsAt:string;location:string|null;capacity:number|null;confirmedCount:number;
- accessMode:'online'|'offline'|'hybrid';accessLink:string|null}[];
+ accessMode:'online'|'offline'|'hybrid';accessLink:string|null;roomId:string|null;room:SessionRoom|null}[];
  minAttendedSessions:number|null;cancellationDeadline:string|null;waitlistAvailable:boolean;
  semester:{id:number;name:string;startsAt:string;endsAt:string};
  announcements:{id:string;title:string;body:string;publishedAt:string}[];
 }
 export interface ActivityDiscoveryStore {
  list(userId:string,filters:DiscoveryFilters,activityId?:string,paging?:{offset:number;limit:number}):Promise<ActivityDiscoverySummary[]>;
- get(userId:string,activityId:string):Promise<ActivityDiscoveryDetail|null>;
+ get(userId:string,activityId:string,locale?:NameLocale):Promise<ActivityDiscoveryDetail|null>;
  listFollowed(userId:string):Promise<ActivityDiscoverySummary[]>;
  setFollow(userId:string,activityId:string,followed:boolean):Promise<boolean>;
  followerIds(activityId:string):Promise<string[]>;

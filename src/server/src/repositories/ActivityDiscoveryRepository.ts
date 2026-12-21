@@ -3,6 +3,11 @@ import type { ActivityDiscoveryDetail, ActivityDiscoveryStore, ActivityDiscovery
 import type { DiscoveryFilters } from '../helper/validateActivityDiscoveryQuery.ts';
 import { InvalidDiscoveryFilter } from '../helper/validateActivityDiscoveryQuery.ts';
 import { textToDoc } from '../helper/richDocument.ts';
+import { SESSION_ROOM_COLUMNS, SESSION_ROOM_JOINS, sessionRoom } from '../helper/sessionRoom.ts';
+import type { NameLocale } from '../helper/localizedName.ts';
+import { localizedName } from '../helper/localizedName.ts';
+import { ReferenceDataRepository } from './ReferenceDataRepository.ts';
+import { resolveScoringTerm, vnDay } from '../services/referenceCalendar.ts';
 
 type SummaryRow = {
  training_policy_key?:string|null;training_section_key?:string|null;section_classification?:'proposed'|'confirmed';section_classification_reason?:string;
@@ -73,6 +78,8 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 
 	async list(userId: string, filters: DiscoveryFilters, activityId?: string, paging?: { offset: number; limit: number }): Promise<ActivityDiscoverySummary[]> {
         if (filters.facultyId) { const check=await this.pool.query('SELECT 1 FROM "Faculty" WHERE faculty_id=$1',[filters.facultyId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('facultyId','Unknown faculty'); }
+        if (filters.campusId) { const check=await this.pool.query('SELECT 1 FROM "Campus" WHERE campus_id=$1::int',[filters.campusId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('campusId','Unknown campus'); }
+        if (filters.termId) { const check=await this.pool.query('SELECT 1 FROM "Term" WHERE term_id=$1::int',[filters.termId]); if (!check.rowCount) throw new InvalidDiscoveryFilter('termId','Unknown term'); }
         if (filters.scoreCriterionId?.length) { const check=await this.pool.query('SELECT criterion_id::text FROM "ScoreCriterion" WHERE criterion_id = ANY($1::bigint[])',[filters.scoreCriterionId]); if ((check.rowCount ?? 0) < filters.scoreCriterionId.length) throw new InvalidDiscoveryFilter('scoreCriterionId','Unknown score criterion'); }
         const values: unknown[] = [userId];
         const where = [activityId
@@ -86,6 +93,8 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.facultyId) add(filters.facultyId, n => `NOT EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id<>$${n}) OR EXISTS (SELECT 1 FROM "ActivityEligibility" ae WHERE ae.activity_id=a.activity_id AND ae.faculty_id=$${n})`);
         if (filters.date) add(filters.date, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" d WHERE d.activity_id=a.activity_id AND (d.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=$${n}::date)`);
         if (filters.location) add(`%${filters.location}%`, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND l.location ILIKE $${n})`);
+        if (filters.campusId) add(filters.campusId, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" cs JOIN "Room" crm ON crm.room_id=cs.room_id JOIN "Building" cbd ON cbd.building_id=crm.building_id WHERE cs.activity_id=a.activity_id AND cbd.campus_id=$${n}::int)`);
+        if (filters.termId) add(filters.termId, n => `EXISTS (SELECT 1 FROM "ActivitySchedule" ts JOIN "Term" tt ON tt.term_id=$${n}::int WHERE ts.activity_id=a.activity_id AND (ts.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN tt.start_date AND COALESCE(tt.end_date,'infinity'::date))`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
         const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
@@ -94,11 +103,11 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         return rows.map(summary);
     }
 
-	async get(userId: string, activityId: string): Promise<ActivityDiscoveryDetail | null> {
+	async get(userId: string, activityId: string, locale: NameLocale = 'vi'): Promise<ActivityDiscoveryDetail | null> {
 		const list = await this.list(userId, {}, activityId);
 		const item = list.find((row) => row.id === activityId);
 		if (!item) return null;
-		const [{ rows: activities }, { rows: sessions }, { rows: eligibleFaculties }, { rows: announcements }] = await Promise.all([
+		const [{ rows: activities }, { rows: sessions }, { rows: eligibleFaculties }, { rows: announcements }, { rows: eligiblePrograms }] = await Promise.all([
 			this.pool.query<any>(`SELECT a.description, a.description_doc, a.eligibility_notes, a.min_attended_sessions,
 				COALESCE((SELECT array_agg(y.enrollment_year ORDER BY y.enrollment_year) FROM "ActivityEligibleYear" y WHERE y.activity_id=a.activity_id), ARRAY[]::int[]) AS eligible_years,
 				(to_jsonb(a)->>'cancellation_deadline')::timestamptz AS cancellation_deadline,
@@ -108,23 +117,43 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
 				FROM "Activity" a JOIN "Semester" sem ON sem.semester_id=a.semester_id
 				LEFT JOIN "Semester" sem2 ON sem2.semester_id=a.second_semester_id LEFT JOIN "Semester" scoresem ON scoresem.semester_id=a.scoring_semester_id
 				WHERE a.activity_id=$1 AND (a.status IN ('published','ongoing','completed') OR (a.status='cancelled' AND EXISTS (SELECT 1 FROM "AuditLog" al WHERE al.entity_type='activity' AND al.entity_id=a.activity_id AND al.action='publish')))`, [activityId]),
-			this.pool.query<any>(`SELECT s.schedule_id::text AS id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity,
-				count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed')::int AS confirmed_count FROM "ActivitySchedule" s LEFT JOIN "Registration" r ON r.activity_id=s.activity_id AND r.status='confirmed' WHERE s.activity_id=$1 GROUP BY s.schedule_id ORDER BY s.starts_at`, [activityId]),
+			this.pool.query<any>(`SELECT s.schedule_id::text AS id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity, ${SESSION_ROOM_COLUMNS},
+				count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed')::int AS confirmed_count FROM "ActivitySchedule" s LEFT JOIN "Registration" r ON r.activity_id=s.activity_id AND r.status='confirmed' ${SESSION_ROOM_JOINS} WHERE s.activity_id=$1 GROUP BY s.schedule_id, srm.room_id, sbd.building_id, scp.campus_id ORDER BY s.starts_at`, [activityId]),
 			this.pool.query<any>(`SELECT f.faculty_id AS id, f.name FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id=e.faculty_id WHERE e.activity_id=$1 ORDER BY f.name`, [activityId]),
-			this.pool.query<any>(`SELECT announcement_id::text AS id,title,body,published_at FROM "ActivityAnnouncement" WHERE activity_id=$1 AND published_at<=now() ORDER BY published_at DESC,announcement_id DESC`, [activityId])
+			this.pool.query<any>(`SELECT announcement_id::text AS id,title,body,published_at FROM "ActivityAnnouncement" WHERE activity_id=$1 AND published_at<=now() ORDER BY published_at DESC,announcement_id DESC`, [activityId]),
+			this.pool.query<any>(`SELECT p.program_id::text AS id, p.code, p.name_vi, p.name_en FROM "ActivityEligibleProgram" e JOIN "Program" p ON p.program_id=e.program_id WHERE e.activity_id=$1 ORDER BY p.code`, [activityId])
 		]);
 		const activity = activities[0];
 		if (!activity) return null;
-		const facultyResult = await this.pool.query<{ faculty_id: string | null, enrollment_year: number | null }>(`SELECT faculty_id,(to_jsonb(s)->>'enrollment_year')::int AS enrollment_year FROM "Student" s WHERE user_id=$1`, [userId]);
+		const facultyResult = await this.pool.query<{ faculty_id: string | null, enrollment_year: number | null, program_id: string | null }>(`SELECT faculty_id,(to_jsonb(s)->>'enrollment_year')::int AS enrollment_year,(to_jsonb(s)->>'program_id') AS program_id FROM "Student" s WHERE user_id=$1`, [userId]);
 		const studentFaculty = facultyResult.rows[0]?.faculty_id;
         const studentYear = facultyResult.rows[0]?.enrollment_year;
 		const eligibles = eligibleFaculties.map((f: any) => ({ id: f.id, name: f.name }));
+		const programs = eligiblePrograms.map((p: any) => ({ id: p.id, name: localizedName({ vi: p.name_vi, en: p.name_en }, locale, p.code) }));
+		const studentProgram = facultyResult.rows[0]?.program_id ?? null;
+		// specs/011: the scoring term of this student, from the first session date (Vietnam day), program and faculty.
+		let scoring: Pick<ActivityDiscoveryDetail, 'scoringTerm' | 'scoringTermReason'> = { scoringTerm: null, scoringTermReason: null };
+		if (facultyResult.rows[0] && sessions.length > 0) {
+			const data = await ReferenceDataRepository.readResolutionData(this.pool);
+			const first = sessions.reduce((min: Date, x: any) => (x.starts_at < min ? x.starts_at : min), sessions[0].starts_at);
+			const found = resolveScoringTerm(data, vnDay(first), { programId: studentProgram, facultyId: studentFaculty ?? null });
+			scoring = found.term ? {
+				scoringTerm: {
+					termId: found.term.term.termId!, code: found.term.term.code, type: found.term.term.type,
+					...termNames(data.termNames[`${found.term.calendar.calendarId}/${found.term.term.code}`], locale, found.term.term.code),
+					calendarCode: found.term.calendar.code, academicYearCode: found.term.calendar.academicYearCode,
+					startDate: found.term.term.startDate, endDate: found.term.term.endDate, endDateConfirmed: found.term.term.endDateConfirmed
+				}, scoringTermReason: null
+			} : { scoringTerm: null, scoringTermReason: found.reason };
+		}
 		return {
 			...item, description: activity.description, descriptionDoc: activity.description_doc ?? (activity.description ? textToDoc(activity.description) : null), eligibilityNotes: activity.eligibility_notes,
 			eligibleFaculties: eligibles, eligible: studentFaculty == null ? null : (eligibles.length === 0 || eligibles.some((f: any) => f.id === studentFaculty))
-				&& (activity.eligible_years.length === 0 || (studentYear != null && activity.eligible_years.includes(studentYear))),
+				&& (activity.eligible_years.length === 0 || (studentYear != null && activity.eligible_years.includes(studentYear)))
+				&& (programs.length === 0 || (studentProgram !== null && programs.some((p: any) => p.id === studentProgram))),
+			eligiblePrograms: programs, ...scoring,
             eligibleEnrollmentYears: activity.eligible_years,
-			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link })),
+			sessions: sessions.map((s: any) => ({ id: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), location: s.location, capacity: s.capacity, confirmedCount: Number(s.confirmed_count), accessMode:s.access_mode,accessLink:s.access_link, roomId: s.room_id ?? null, room: sessionRoom(s, locale) })),
 			minAttendedSessions: activity.min_attended_sessions, cancellationDeadline: activity.cancellation_deadline?.toISOString() ?? null,
 			waitlistAvailable: item.waitlistEnabled && item.registrationState === 'full' && sessions.length === 1,
 			semester: { ...item.semester, startsAt: activity.semester_starts_at.toISOString(), endsAt: activity.semester_ends_at.toISOString() },
@@ -156,4 +185,9 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         return rows.map(r=>r.user_id);
     }
 
+}
+
+function termNames(names: { nameVi: string, nameEn: string } | undefined, locale: NameLocale, code: string): { nameVi: string, nameEn: string, name: string } {
+	const nameVi = names?.nameVi ?? code, nameEn = names?.nameEn ?? code;
+	return { nameVi, nameEn, name: localizedName({ vi: nameVi, en: nameEn }, locale, code) };
 }

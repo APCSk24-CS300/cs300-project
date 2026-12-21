@@ -15,6 +15,7 @@ export interface SessionIn {
   endsAt: string;
   accessMode: string;
   location?: string | null;
+  roomId?: string | null;
   accessLink?: string | null;
   capacity?: number | null;
 }
@@ -86,7 +87,7 @@ function sessionErrors(sessions: SessionIn[]): FieldError[] {
       out.push(err(`${at}.accessMode`, "INVALID_VALUE", "Choose online, offline or hybrid"));
     } else {
       if ((s.accessMode === "online" || s.accessMode === "hybrid") && blank(s.accessLink)) out.push(err(`${at}.accessLink`, "RULE_VIOLATION", "An online or hybrid session needs an access link"));
-      if ((s.accessMode === "offline" || s.accessMode === "hybrid") && blank(s.location)) out.push(err(`${at}.location`, "RULE_VIOLATION", "An offline or hybrid session needs a location"));
+      if ((s.accessMode === "offline" || s.accessMode === "hybrid") && blank(s.location) && blank(s.roomId)) out.push(err(`${at}.location`, "RULE_VIOLATION", "An offline or hybrid session needs a location"));
     }
     if (s.capacity !== undefined && s.capacity !== null && (!Number.isInteger(s.capacity) || s.capacity <= 0)) out.push(err(`${at}.capacity`, "INVALID_VALUE", "A session capacity must be a positive whole number"));
   });

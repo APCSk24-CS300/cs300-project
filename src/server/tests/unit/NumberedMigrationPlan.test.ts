@@ -80,6 +80,20 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '046_shared_requests_runtime',
 	]);
 
+	// D3.2-v14: admin reference data (specs/011-admin-reference-data), after the shared runtime releases.
+	assertOrder([
+		'046_shared_requests_runtime',
+		'047_reference_programs_calendars',
+		'048_reference_locations',
+		'049_reference_organizations',
+		'050_reference_seed',
+		'051_reference_backfill',
+	]);
+	assert.deepEqual(
+		plan.filter(row => row.name >= '047' && row.name < '052').map(row => `${row.phase}|${row.origins}`),
+		Array(5).fill('extension|new')
+	);
+
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
 	assert.deepEqual(
 		plan.filter(row => [
@@ -91,4 +105,18 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		].includes(row.name)).map(row => row.phase),
 		['extension', 'extension', 'extension', 'extension', 'extension']
 	);
+});
+
+test('the hosted companions of the reference data release are byte-identical to the numbered files', async () => {
+	const hosted = new URL('../../../supabase/migrations/', import.meta.url);
+	const names = ['047_reference_programs_calendars', '048_reference_locations', '049_reference_organizations',
+		'050_reference_seed', '051_reference_backfill'];
+	const files = (await readdir(hosted)).filter(file => names.some(name => file.endsWith(`_${name}.sql`)));
+	assert.equal(files.length, names.length, 'one hosted file per numbered migration');
+	for (const name of names) {
+		const file = files.find(candidate => candidate.endsWith(`_${name}.sql`))!;
+		const local = await readFile(new URL('migrations/' + name + '.sql', db), 'utf8');
+		const copy = await readFile(new URL(file, hosted), 'utf8');
+		assert.equal(copy.replaceAll('\r\n', '\n'), local.replaceAll('\r\n', '\n'), name);
+	}
 });

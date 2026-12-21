@@ -1,4 +1,5 @@
 'use client';
+import { referenceDataService } from '@/features/reference-data/services/reference-data.service';
 import { INTL_TAG, type Locale } from "@/i18n/config";
 import { usePathname,useRouter,useSearchParams } from 'next/navigation';
 import { useEffect,useId,useMemo,useState } from 'react';
@@ -79,6 +80,8 @@ export function ActivityDiscoveryView(){
  const [sessionIds,setSessionIds]=useState<string[]>([]);
  const [conflict,setConflict]=useState<{item:DiscoverySummary;detail:ActivityRegistrationDetail;sessionIds:string[];problem:RegistrationProblem}|null>(null);
  const [criteria,setCriteria]=useState<{value:string;label:string}[]>([]);
+ const [campuses,setCampuses]=useState<{value:string;label:string}[]>([]); const [terms,setTerms]=useState<{value:string;label:string}[]>([]);
+ useEffect(()=>{void referenceDataService.lookupLocations().then(rows=>setCampuses(rows.map(c=>({value:c.campusId,label:c.name})))).catch(()=>undefined);if(isStudent)void referenceDataService.myTerms().then(r=>setTerms(r.terms.filter(x=>x.type==='regular').map(x=>({value:x.termId,label:`${x.name} · ${x.academicYearCode}`})))).catch(()=>undefined);},[isStudent]);
  const [view,setView]=useState<'grid'|'list'>(initial.view);
  const [quick,setQuick]=useState<Scope>(initial.quick); const [category,setCategory]=useState(initial.category);
  const [categories,setCategories]=useState<string[]>([]); const [featuredId,setFeaturedId]=useState<string|null>(null); const [filtersOpen,setFiltersOpen]=useState(false);
@@ -139,6 +142,10 @@ export function ActivityDiscoveryView(){
     if (value === "b") return "B";
   }
 
+  if (key === "campusId") return campuses.find(option => option.value === value)?.label ?? value;
+
+  if (key === "termId") return terms.find(option => option.value === value)?.label ?? value;
+
   if (key === "scoreCriterionId") {
     return criteria.find(
       option => option.value === value,
@@ -151,6 +158,8 @@ export function ActivityDiscoveryView(){
  <FormField label={t('facultyId')} hideRequirementBadge error={fieldErrors.facultyId}><input className={input} value={draft.facultyId??''} onChange={e=>change('facultyId',e.target.value)} /></FormField>
  <FormField label={t('sessionDate')} hideRequirementBadge error={fieldErrors.date}><input type="date" className={input} value={draft.date??''} onChange={e=>change('date',e.target.value)} /></FormField>
  <FormField label={t('location')} hideRequirementBadge><input className={input} value={draft.location??''} onChange={e=>change('location',e.target.value)} /></FormField>
+ {campuses.length>0&&<FormField label={t('campusFilter')} hideRequirementBadge error={fieldErrors.campusId}><Select value={draft.campusId??''} onChange={e=>change('campusId',e.target.value)} placeholder={t('allCampuses')} options={campuses} /></FormField>}
+ {terms.length>0&&<FormField label={t('termFilter')} hideRequirementBadge error={fieldErrors.termId}><Select value={draft.termId??''} onChange={e=>change('termId',e.target.value)} placeholder={t('allTerms')} options={terms} /></FormField>}
  <CheckboxFilterGroup label={t('topic')} options={[{value:'a',label:'A'},{value:'b',label:'B'},{value:'neither',label:t('neither')}]} selected={draft.topic??[]} onToggle={value=>toggle('topic',value)} />
  <CheckboxFilterGroup label={t('criterion')} options={criteria} selected={draft.scoreCriterionId??[]} onToggle={value=>toggle('scoreCriterionId',value)} emptyText={t('allCriteria')} error={fieldErrors.scoreCriterionId} />
  {categories.length>0&&<FormField label={t('card.categoryLabel')} hideRequirementBadge><Select value={category} onChange={e=>setCategory(e.target.value)} placeholder={t('card.allCategories')} options={categories.map(value=>({value,label:value}))} /></FormField>}

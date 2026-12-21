@@ -34,12 +34,14 @@ export class ActivityPublicRepository implements ActivityPublicStore {
 			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id = a.activity_id)
 			        OR EXISTS (SELECT 1 FROM "ActivityEligibility" e JOIN "Student" s ON s.faculty_id = e.faculty_id WHERE e.activity_id = a.activity_id AND s.user_id = $2))
 			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id = a.activity_id)
-			        OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" y JOIN "Student" s ON s.enrollment_year = y.enrollment_year WHERE y.activity_id = a.activity_id AND s.user_id = $2))`,
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" y JOIN "Student" s ON s.enrollment_year = y.enrollment_year WHERE y.activity_id = a.activity_id AND s.user_id = $2))
+			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibleProgram" p WHERE p.activity_id = a.activity_id)
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibleProgram" p JOIN "Student" s ON s.program_id = p.program_id WHERE p.activity_id = a.activity_id AND s.user_id = $2))`,
 			[activityId, userId]);
 		const r = head.rows[0];
 		if (!r || (r.status === 'cancelled' && !r.was_published)) return null;
-		const sessions = await this.pool.query<{ id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: Session['accessMode'], access_link: string | null, capacity: number | null }>(
-			`SELECT schedule_id::text AS id, starts_at, ends_at, location, access_mode, access_link, capacity FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]);
+		const sessions = await this.pool.query<{ id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: Session['accessMode'], access_link: string | null, capacity: number | null, room_id: string | null }>(
+			`SELECT schedule_id::text AS id, starts_at, ends_at, location, access_mode, access_link, capacity, room_id::text AS room_id FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]);
 		const announcements = await this.pool.query<{ id: string, title: string, body: string, body_doc: RichDocument | null, published_at: Date, author: string | null }>(
 			`SELECT a.announcement_id::text AS id, a.title, a.body, a.body_doc, a.published_at, u.full_name AS author FROM "ActivityAnnouncement" a
 			 LEFT JOIN "User" u ON u.user_id = a.author_user_id WHERE a.activity_id = $1 ORDER BY a.published_at DESC, a.announcement_id DESC`, [activityId]);
@@ -48,7 +50,7 @@ export class ActivityPublicRepository implements ActivityPublicStore {
 			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null), files: files.rows.map(toView), status: r.status, organizationName: r.organization_name,
 			registrationOpensAt: r.registration_opens_at?.toISOString() ?? null, registrationClosesAt: r.registration_closes_at?.toISOString() ?? null,
 			cancellationDeadline: r.cancellation_deadline?.toISOString() ?? null, capacity: r.capacity,
-			sessions: sessions.rows.map(s => ({ sessionId: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), accessMode: s.access_mode, location: s.location, accessLink: s.access_link, capacity: s.capacity })),
+			sessions: sessions.rows.map(s => ({ sessionId: s.id, startsAt: s.starts_at.toISOString(), endsAt: s.ends_at.toISOString(), accessMode: s.access_mode, location: s.location, accessLink: s.access_link, capacity: s.capacity, roomId: s.room_id })),
 			announcements: announcements.rows.map((a): Announcement => ({ announcementId: a.id, activityId, title: a.title, message: a.body, bodyDoc: a.body_doc ?? textToDoc(a.body), publishedAt: a.published_at.toISOString(), authorName: a.author }))
 		};
 	}

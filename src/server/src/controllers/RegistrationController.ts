@@ -1,3 +1,4 @@
+import { localeOf } from '../helper/localizedName.ts';
 import type { Request, Response } from 'express';
 import type { RegistrationService, RegisterOutcome, ScheduleConflict } from '../services/RegistrationService.ts';
 import type { ServiceResponse } from '../types/ServiceResponse.ts';
@@ -90,7 +91,7 @@ export class RegistrationController {
 		if (!activity) return send(res, generate404Response(ACTIVITY_NOT_FOUND));
 		const actorId = (res.locals.user as { sub?: unknown } | undefined)?.sub;
 		const content = this.activityContent && actorId ? await this.activityContent.visible(id!, String(actorId)) : null;
-		const metadata = this.discovery ? await this.discovery.get(userId(res), id!) : null;
+		const metadata = this.discovery ? await this.discovery.get(userId(res), id!, localeOf(req)) : null;
 		const data = metadata ? {
 			...activity,
 			...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}),
@@ -99,6 +100,9 @@ export class RegistrationController {
 			semester: metadata.semester,
 			semesters: metadata.semesters,
 			scoringSemester: metadata.scoringSemester,
+			scoringTerm: metadata.scoringTerm ?? null,
+			scoringTermReason: metadata.scoringTermReason ?? null,
+			eligiblePrograms: metadata.eligiblePrograms ?? [],
 			topic: metadata.topic,
 			eligibleEnrollmentYears: metadata.eligibleEnrollmentYears,
 			minAttendedSessions: metadata.minAttendedSessions,
@@ -107,7 +111,7 @@ export class RegistrationController {
 			isFollowed: metadata.isFollowed,
 			sessions: activity.sessions.map((session) => {
 				const details = metadata.sessions.find((item) => item.id === session.id);
-				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null };
+				return { ...session, location: details?.location ?? null, accessMode: details?.accessMode ?? 'offline', accessLink: details?.accessLink ?? null, roomId: details?.roomId ?? null, room: details?.room ?? null };
 			})
 		} : { ...activity, ...(content ? { descriptionDoc: content.descriptionDoc, files: content.files } : {}) };
 		send(res, generate200Response(data));

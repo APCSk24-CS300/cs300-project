@@ -115,6 +115,9 @@ function useExtraFacts(model: ActivityDetailPageModel): { label: string; value: 
   ];
   if (model.semesters.length) facts.push({ label: model.semesters.length > 1 ? t("semesters") : t("semester"), value: model.semesters.join(", ") });
   if (model.scoringSemester) facts.push({ label: t("scoringSemester"), value: model.scoringSemester });
+  if (model.scoringTerm) facts.push({ label: t("scoringTerm"), value: model.scoringTerm });
+  else if (model.scoringTermUnknown) facts.push({ label: t("scoringTerm"), value: t("termNotDetermined") });
+  if (model.eligiblePrograms.length) facts.push({ label: t("whoCanJoinPrograms"), value: model.eligiblePrograms.join(", ") });
   if (model.topic) facts.push({ label: t("topic"), value: model.topic });
   facts.push({ label: t("years"), value: model.eligibleYears.length ? model.eligibleYears.join(", ") : t("allYears") });
   if (model.score) facts.push({ label: t("score"), value: `${model.score.basePoints} · ${model.score.criterion}` });
@@ -247,7 +250,7 @@ export function ActivityRegistrationView({
       model.sessions.length > 1 || first?.location || first?.accessLink ? (
         <>
           {model.sessions.length > 1 ? <FactChip>{t("facts.sessions", { count: model.sessions.length })}</FactChip> : null}
-          {first?.location ? <FactLink href={mapsUrl(first.location)}>{t("facts.openInMaps")}</FactLink> : null}
+          {first?.location ? <FactLink href={first.mapUrl ?? mapsUrl(first.location)}>{t("facts.openInMaps")}</FactLink> : null}
           {first?.accessLink && first.accessMode !== "offline" ? <FactLink href={first.accessLink}>{tDetail("join")}</FactLink> : null}
         </>
       ) : null,
@@ -428,6 +431,9 @@ const EMPTY_MODEL: ActivityDetailPageModel = {
   organizer: "",
   semesters: [],
   scoringSemester: null,
+  scoringTerm: null,
+  scoringTermUnknown: false,
+  eligiblePrograms: [],
   category: "",
   start: null,
   end: null,

@@ -294,14 +294,16 @@ All endpoints use `ServiceResponse`. Request and response details are in `contra
 
 ## 11. Delivery plan
 
+Status as of 21/12/2026. Task-level detail is in `src/specs/003-ai-assistant-safety/tasks.md`.
+
 | Phase | Content | Status |
 | --- | --- | --- |
-| 1 | `POST /api/ai/prompt`, system prompt, rate limit | Merged |
-| 2 | Schema, permissions, kill switch, request log | Foundation done (spec 003) |
-| 3 | Input and output guards, signed history, red-team set | Next |
-| 4 | Usage bars, abuse limits (notice: always-visible lines, no acceptance step) | Planned |
-| 5 | Knowledge index, retrieval, student and manager tools | Planned |
-| 6 | Admin dashboard, flag review, knowledge upload; optional own container | Planned |
+| 1 | `POST /api/ai/prompt`, system prompt, rate limit | Done |
+| 2 | Schema, permissions, kill switch, request log | Done |
+| 3 | Input and output guards, signed history, red-team set | Partly done: input classifier and signed history are built. To do: rule filter, output guard, flagging, red-team set |
+| 4 | Usage bars, abuse limits, notice | Partly done: 16 KB body limit and the always-visible notice lines are built. To do: usage bars, one request in flight, repeat cache, per-IP and project-wide limits, budget stop |
+| 5 | Knowledge index, retrieval, student and manager tools | Mostly done: policy and handbook index, filtered retrieval, student tools with recommendations and registration from the chat, manager section suggestions (spec 010). To do: `sources` in replies, manager chat tools |
+| 6 | Admin dashboard, flag review, knowledge upload; optional own container | Not started |
 
 ## 12. Team decisions (18/11/2026)
 

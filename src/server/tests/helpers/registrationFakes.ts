@@ -50,7 +50,7 @@ export function fakeActivity(overrides: Partial<FakeActivity> & { id: string }):
 		waitlistEnabled: false,
 		cancellationDeadline: null,
 		minSessionsRequired: null,
-		sessions: [{ id: String(sessionSeq++), startsAt: at(24 * 10), endsAt: at(24 * 10 + 3), location: 'Hall A', capacity: null }],
+		sessions: [{ id: String(sessionSeq++), startsAt: at(24 * 10), endsAt: at(24 * 10 + 3), location: 'Hall A', capacity: overrides.capacity === undefined ? 10 : overrides.capacity }],
 		eligibleFacultyIds: [],
 		managers: ['manager'],
 		...overrides

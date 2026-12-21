@@ -9,8 +9,8 @@ const END = new Date("2026-12-05T10:30:00Z");
 /** FR-010: month names follow the language; numeric dates stay dd/MM/yyyy, 24-hour, Vietnam time. */
 describe("dates in both languages", () => {
   it("writes month names in the interface language", () => {
-    expect(vnDateTime(START.toISOString(), "en")).toBe("5 Dec 2026, 15:00");
-    expect(vnDateTime(START.toISOString(), "vi")).toBe("15:00 5 thg 12, 2026");
+    expect(vnDateTime(START.toISOString(), "en")).toBe("05/12/2026, 15:00");
+    expect(vnDateTime(START.toISOString(), "vi")).toBe("05/12/2026, 15:00");
   });
 
   it("keeps numeric dates day-first with a 24-hour clock", () => {

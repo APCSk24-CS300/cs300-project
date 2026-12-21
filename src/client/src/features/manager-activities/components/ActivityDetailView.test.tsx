@@ -56,36 +56,6 @@ describe("ActivityDetailView and the activity form (UC-18)", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
-  it("unlimited capacity: the number is ignored with a visible note, and the activity is saved as unlimited", async () => {
-    open("ACT-1");
-    await screen.findByDisplayValue("Open Day");
-    await userEvent.click(screen.getByLabelText("Unlimited capacity"));
-    expect(screen.getByText("Ignored while unlimited is selected.")).toBeInTheDocument();
-    expect(field(/^Capacity/)).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText("Saved.")).toBeInTheDocument();
-    expect(activity("ACT-1").capacity).toBeNull();
-  });
-
-  it("capacity below the confirmed count asks first; cancelling changes nothing, confirming moves the excess and says how many were told (A8)", async () => {
-    open("ACT-1");
-    await screen.findByDisplayValue("Open Day");
-    const capacity = field(/^Capacity/);
-    await userEvent.clear(capacity);
-    await userEvent.type(capacity, "1");
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    const dialog = await screen.findByRole("dialog", { name: "Reduce the capacity?" });
-    expect(within(dialog).getByText(/3 people are confirmed/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/The 2 most recently registered/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(openDialog()).toBeNull());
-    expect(activity("ACT-1").capacity).toBe(3);
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await userEvent.click(within(await screen.findByRole("dialog", { name: "Reduce the capacity?" })).getByRole("button", { name: "Reduce capacity" }));
-    expect(await screen.findByText("Saved. 2 notices were queued.")).toBeInTheDocument();
-    expect(activity("ACT-1").capacity).toBe(1);
-  });
-
   it("a change made by someone else is refused, nothing is overwritten, and the latest copy can be loaded (A10)", async () => {
     open("ACT-1");
     const title = await screen.findByDisplayValue("Open Day");

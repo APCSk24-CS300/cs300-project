@@ -1913,6 +1913,7 @@
       "deadline": "Cancellation deadline:",
       "deadlinePending": "calculated after you add a session",
       "deadlineRule": "It is set by the system 72 hours before the first session and cannot be edited.",
+      "sessionCapacityOnly": "Capacity is configured per session. Leave a session capacity empty for unlimited places.",
       "capacity": "Capacity",
       "ignored": "Ignored while unlimited is selected.",
       "positive": "A positive whole number.",

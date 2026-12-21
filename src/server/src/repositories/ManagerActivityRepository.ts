@@ -311,6 +311,38 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		for (const f of new Set(faculties)) await client.query('INSERT INTO "ActivityEligibility" (activity_id, faculty_id) VALUES ($1, $2)', [activityId, f]);
 	}
 
+	private async promoteAfterCapacityIncrease(client: Queryable, activity: Activity): Promise<{ userId: string, registrationId: string }[]> {
+		if (!activity.waitlistEnabled || activity.sessions.length !== 1) return [];
+		const session = activity.sessions[0]!;
+		const { rows } = await client.query<{ registration_id: string, user_id: string }>(
+			`SELECT r.registration_id::text, r.user_id
+			 FROM "Registration" r
+			 JOIN "Student" st ON st.user_id = r.user_id
+			 WHERE r.activity_id = $1 AND r.status = 'waitlisted'
+			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id = r.activity_id)
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibility" e WHERE e.activity_id = r.activity_id AND e.faculty_id = st.faculty_id))
+			   AND (NOT EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id = r.activity_id)
+			        OR EXISTS (SELECT 1 FROM "ActivityEligibleYear" y WHERE y.activity_id = r.activity_id AND y.enrollment_year = st.enrollment_year))
+			 ORDER BY r.queue_sequence, r.registration_id`, [activity.activityId]);
+		const promoted: { userId: string, registrationId: string }[] = [];
+		for (const row of rows) {
+			const activityCount = Number((await client.query<{ n: string }>(
+				`SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status = 'confirmed'`, [activity.activityId])).rows[0]!.n);
+			if (activity.capacity !== null && activityCount >= activity.capacity) break;
+			if (session.capacity !== null) {
+				const sessionCount = Number((await client.query<{ n: string }>(
+					`SELECT COUNT(*) AS n FROM "RegistrationSession" rs JOIN "Registration" r ON r.registration_id = rs.registration_id
+					 WHERE rs.schedule_id = $1 AND r.status = 'confirmed'`, [Number(session.sessionId)])).rows[0]!.n);
+				if (sessionCount >= session.capacity) break;
+			}
+			await client.query(
+				`UPDATE "Registration" SET status = 'confirmed', confirmed_at = CURRENT_TIMESTAMP, queue_sequence = NULL
+				 WHERE registration_id = $1::bigint AND status = 'waitlisted'`, [Number(row.registration_id)]);
+			promoted.push({ userId: row.user_id, registrationId: row.registration_id });
+		}
+		return promoted;
+	}
+
 	async create(actorUserId: string, draft: ActivityDraft, deadline: string | null): Promise<Activity> {
 		return withTransaction(this.pool, client => this.createIn(client, actorUserId, draft, deadline));
 	}
@@ -354,6 +386,17 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const capacity = next.capacity === undefined ? before.capacity : next.capacity;
 			const excess = capacity !== null && confirmed > capacity ? confirmed - capacity : 0;
 			if (excess > 0 && !input.confirmCapacityReduction) return { kind: 'capacity_confirmation_required', confirmedCount: confirmed, excessCount: excess };
+
+			const eligibilityChanged = next.eligibility !== undefined && (
+				JSON.stringify([...new Set(next.eligibility.enrollmentYears)].sort()) !== JSON.stringify([...new Set(before.eligibility.enrollmentYears)].sort()) ||
+				JSON.stringify([...new Set(next.eligibility.facultyIds)].sort()) !== JSON.stringify([...new Set(before.eligibility.facultyIds)].sort())
+			);
+			if (eligibilityChanged) {
+				const active = await client.query<{ n: string }>(
+					`SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status IN ('confirmed', 'waitlisted', 'pending_approval')`, [activityId]);
+				const activeRegistrationCount = Number(active.rows[0]!.n);
+				if (activeRegistrationCount > 0) return { kind: 'eligibility_change_blocked', activeRegistrationCount };
+			}
 
 			const waitlist = next.waitlistEnabled === undefined ? before.waitlistEnabled : next.waitlistEnabled;
 			await client.query(
@@ -400,6 +443,16 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				}
 			}
 
+			const beforePromotion = (await this.load(client, activityId, actorUserId))!;
+			const activityCapacityIncreased = before.capacity !== null && beforePromotion.capacity === null ||
+				before.capacity !== null && beforePromotion.capacity !== null && beforePromotion.capacity > before.capacity;
+			const sessionCapacityIncreased = before.sessions.some(previous => {
+				const current = beforePromotion.sessions.find(session => session.sessionId === previous.sessionId);
+				return current && (previous.capacity !== null && current.capacity === null || previous.capacity !== null && current.capacity !== null && current.capacity > previous.capacity);
+			});
+			const promoted = activityCapacityIncreased || sessionCapacityIncreased
+				? await this.promoteAfterCapacityIncrease(client, beforePromotion)
+				: [];
 			const after = (await this.load(client, activityId, actorUserId))!;
 			const d = diff(before, after);
 			const origin = await originForActivity(client, actorUserId, activityId);
@@ -410,7 +463,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 					before: { capacity: before.capacity, confirmed }, after: { capacity, displaced: displaced.map(x => ({ registrationId: x.registrationId, to: x.to })), ...origin }
 				});
 			}
-			return { kind: 'ok', activity: after, displaced, changed: d.changed, scheduleChanged: scheduleKey(before.sessions) !== scheduleKey(after.sessions) };
+			return { kind: 'ok', activity: after, displaced, promoted, changed: d.changed, scheduleChanged: scheduleKey(before.sessions) !== scheduleKey(after.sessions) };
 		}).catch(err => {
 			if (err instanceof SessionInUse) return { kind: 'session_in_use' } as UpdateOutcome;
 			throw err;

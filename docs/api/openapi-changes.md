@@ -4,7 +4,39 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.13.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.14.0). Published planned operations require implementation before callers enable them.
+
+## 1.14.0 - Admin reference data: programs, academic calendars, locations, organizations
+
+Status: `accepted` (specs/011-admin-reference-data, Step 0 approved 2026-12-20). Planned: the operations are published
+before the server implements them (PR b); callers enable them only then. Database release d3.2-v14 (migrations 047-051).
+
+- New admin operations (`reference.manage`, a new administrator permission): `/admin/programs`, `/admin/academic-years`,
+  `/admin/term-calendars` (with `/{calendarId}/next-year-draft` for "Copy from previous year"), `/admin/terms`,
+  `/admin/program-calendars`, `/admin/campuses`, `/admin/buildings`, `/admin/rooms`, and create/update/move/remove on
+  `/admin/organizations`. Updates take `If-Match` and return `ETag`. `DELETE` removes an unreferenced item and otherwise
+  deactivates it (`ReferenceRemoval`). Calendar responses carry warnings (gaps, unconfirmed or missing end dates); field
+  error codes: `TERM_OVERLAP`, `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS`, `TOO_MANY_SUMMER_TERMS`,
+  `END_DATE_REQUIRED`, `DUPLICATE_MAPPING`, `CALENDAR_YEAR_MISMATCH`, `ORGANIZATION_CYCLE`, `ORGANIZATION_TOO_DEEP`,
+  `FACULTY_LINK_TYPE`, `FACULTY_ALREADY_LINKED`.
+- New read-only lookups for any signed-in account (active items only): `/lookups/programs`, `/lookups/locations`
+  (campus → building → room), `/lookups/organizations`, `/lookups/my-terms` (students: the terms of their own calendar).
+- Bilingual reference data: every item returns `nameVi`, `nameEn` and `name`, resolved from `Accept-Language` (new
+  parameter `AcceptLanguage`), falling back vi → en → code.
+- `ActivityRegistrationDetail`: optional `scoringTerm` (`ResolvedTerm`, resolved per student from the first session date,
+  the student program and faculty) and `scoringTermReason`; `scoringSemester` and every semester field are unchanged
+  (the Term ↔ Semester link is an open team decision). `eligiblePrograms` next to `eligibleFaculties`.
+- `ActivityEligibility.programIds` (manager create/update; empty means every program).
+- Sessions: `roomId` and the structured `room` (`SessionRoom`, with the campus `mapUrl`) on `ActivitySession`,
+  `ActivitySessionInput` (`roomId`) and `ActivityRegistrationSession`; `location` stays the composed label or the legacy
+  text.
+- `Organization`: `code`, `nameVi`, `nameEn`, `facultyId`, `version`, `updatedAt`; `parentOrganizationId` is no longer
+  read-only; the type enum adds `office`, `union`, `association`, `center`, `external` (the four legacy types stay).
+
+Drift fixed where touched: `GET /admin/organizations` declared the `type` query parameter twice (the second list had
+`faculty_unit`, which the server never accepted) and `Organization.type` listed `faculty_unit`; both are removed.
+`ActivityRegistrationSession` declared `campus` and `room` strings that were never implemented; `room` is now the
+structured `SessionRoom` and `campus` is removed.
 
 ## 1.13.0 - AI chat activity cards and ranking reasons
 

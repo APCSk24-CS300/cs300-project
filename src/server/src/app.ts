@@ -111,6 +111,10 @@ import type { AdminConfigStore } from './types/AdminConfig.ts';
 import { AdminConfigService } from './services/AdminConfigService.ts';
 import { AdminConfigController } from './controllers/AdminConfigController.ts';
 import { createAdminCategoriesRoute, createAdminCriteriaRoute } from './routes/AdminConfigRoute.ts';
+import { createAdminOrganizationReferenceWriteRoute, createAdminReferenceRoute } from './routes/AdminReferenceRoute.ts';
+import { AdminReferenceRepository } from './repositories/AdminReferenceRepository.ts';
+import { AdminReferenceService } from './services/AdminReferenceService.ts';
+import { AdminReferenceController } from './controllers/AdminReferenceController.ts';
 import type { AdminImportStore } from './types/AdminImport.ts';
 import { AdminImportService } from './services/AdminImportService.ts';
 import { AdminImportController } from './controllers/AdminImportController.ts';
@@ -448,6 +452,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/activity-categories', createAdminCategoriesRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/score-criteria', createAdminCriteriaRoute(adminConfigController, adminAccess));
 	app.use('/api/v1/admin/semesters', createAdminSemestersRoute(adminLookupController, adminAccess));
+	app.use('/api/v1/admin/organizations', createAdminOrganizationReferenceWriteRoute(new AdminReferenceController(new AdminReferenceService(new AdminReferenceRepository(DbConnection.pool))), adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationsRoute(adminLookupController, adminAccess));
 	app.use('/api/v1/admin/organizations', createAdminOrganizationMembersRoute(adminOrganizationMemberController, adminAccess));
 	app.use('/api/v1/admin/training-assessments', createTrainingPolicyRoute(new TrainingPolicyRepository(DbConnection.pool), adminAccess));
@@ -457,6 +462,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
+	app.use('/api/v1/admin', createAdminReferenceRoute(new AdminReferenceController(new AdminReferenceService(new AdminReferenceRepository(DbConnection.pool))), adminAccess));
 	// Activity Management (specs/007-activity-management)
 	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
 	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.13.0
+  version: 1.14.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -3148,7 +3148,7 @@ paths:
       tags:
       - Admin - Organizations
       summary: List organizations
-      description: Read-only list behind the organization selects of the reports filters. Needs the permission users.manage or reports.view. Ordered by name. Creating, changing and membership operations are not part of the system administration feature.
+      description: List behind the organization selects of the reports filters and the organization administration (1.14.0). Needs the permission users.manage, reports.view or reference.manage. Ordered by name. `name` is resolved from the user locale (vi → en → code → the legacy name).
       operationId: listOrganizations
       parameters:
       - name: search
@@ -3164,21 +3164,18 @@ paths:
           - faculty
           - department
           - student_affairs_office
+          - office
+          - union
+          - association
+          - center
+          - external
       - name: isActive
         in: query
         schema:
           type: boolean
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/Limit'
-      - name: type
-        in: query
-        schema:
-          type: string
-          enum:
-          - club
-          - faculty_unit
-          - department
-          - student_affairs_office
+      - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
           description: Organizations retrieved.
@@ -3192,6 +3189,133 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Organizations
+      summary: Create an organization
+      operationId: createOrganization
+      description: Requires `reference.manage`. Same field error codes as the update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationInput'
+      responses:
+        '201':
+          description: Organization created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Organization'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/organizations/{organizationId}:
+    patch:
+      tags:
+      - Admin - Organizations
+      summary: Update or move an organization
+      operationId: updateOrganization
+      description: 'Requires `reference.manage`. Changing `parentOrganizationId` moves the organization with its subtree. Field error codes (400): `ORGANIZATION_CYCLE`, `ORGANIZATION_TOO_DEEP` (the tree is at most 4 levels), `FACULTY_LINK_TYPE` (`facultyId` only on a faculty), `FACULTY_ALREADY_LINKED`. The legacy `name` column is kept as it is; new clients edit `nameVi` and `nameEn`.'
+      parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationPatch'
+      responses:
+        '200':
+          description: Organization updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Organization'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Organizations
+      summary: Remove or deactivate an organization
+      operationId: removeOrganization
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones. Activities, memberships and child organizations are references.'
+      parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
   /admin/organizations/{organizationId}/members:
     get:
       tags:
@@ -3344,6 +3468,1460 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /admin/programs:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List programs
+      operationId: listPrograms
+      description: Requires `reference.manage`. Study programs (Chương trình chuẩn, Tiên tiến, …), ordered by code. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also return inactive items.
+      responses:
+        '200':
+          description: Programs retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Program'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create program
+      operationId: createProgram
+      description: Requires `reference.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgramInput'
+      responses:
+        '201':
+          description: Program created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Program'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/programs/{programId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update program
+      operationId: updateProgram
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: programId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgramPatch'
+      responses:
+        '200':
+          description: Program updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Program'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate program
+      operationId: removeProgram
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: programId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/academic-years:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List academic years
+      operationId: listAcademicYears
+      description: Requires `reference.manage`. Newest first. Years may overlap at the edges. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Academic years retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicYear'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create academic year
+      operationId: createAcademicYear
+      description: Requires `reference.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademicYearInput'
+      responses:
+        '201':
+          description: Academic year created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AcademicYear'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/academic-years/{academicYearId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update academic year
+      operationId: updateAcademicYear
+      description: Requires `reference.manage`. Only the fields sent are changed. `TERM_OUTSIDE_YEAR` (400) when the new dates no longer contain a term of its calendars.
+      parameters:
+      - name: academicYearId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademicYearPatch'
+      responses:
+        '200':
+          description: Academic year updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AcademicYear'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate academic year
+      operationId: removeAcademicYear
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: academicYearId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/term-calendars:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List term calendars
+      operationId: listTermCalendars
+      description: Requires `reference.manage`. Each calendar with its terms and warnings. An inactive calendar is a draft and never resolves a term. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: academicYearId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also return inactive items.
+      responses:
+        '200':
+          description: Term calendars retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TermCalendar'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create term calendar
+      operationId: createTermCalendar
+      description: 'Requires `reference.manage`. Creates the calendar and, when given, its terms in one transaction. Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermCalendarInput'
+      responses:
+        '201':
+          description: Term calendar created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/term-calendars/{calendarId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update term calendar
+      operationId: updateTermCalendar
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermCalendarPatch'
+      responses:
+        '200':
+          description: Term calendar updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate term calendar
+      operationId: removeTermCalendar
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: Get term calendar
+      operationId: getTermCalendar
+      description: Requires `reference.manage`. The calendar, its terms and its warnings. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      responses:
+        '200':
+          description: Calendar retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/term-calendars/{calendarId}/next-year-draft:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: Draft a copy of a calendar for the next academic year
+      operationId: draftNextYearTermCalendar
+      description: 'Requires `reference.manage`. "Copy from previous year": the calendar with every date shifted by one year and every end date unconfirmed, as a `TermCalendarInput` to review. Nothing is saved; the client sends the reviewed body to `POST /admin/term-calendars`. 404 when the next academic year does not exist yet.'
+      parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      responses:
+        '200':
+          description: Draft built.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendarInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/terms:
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Add a term to a calendar
+      operationId: createTerm
+      description: 'Requires `reference.manage`. Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermInput'
+      responses:
+        '201':
+          description: Term added; returns its calendar with the new warnings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/terms/{termId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update a term
+      operationId: updateTerm
+      description: 'Requires `reference.manage`. Also "Confirm end date" (`endDateConfirmed: true` with an `endDate`). Field error codes (400): `TERM_OVERLAP` (two regular terms overlap; a summer term may overlap), `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS` (more than 3), `TOO_MANY_SUMMER_TERMS` (more than 1), `DUPLICATE_VALUE` (term code or order repeated), `INVALID_RANGE` (start not before end), `END_DATE_REQUIRED` (a confirmed term needs an end date). Warnings never block saving.'
+      parameters:
+      - name: termId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermPatch'
+      responses:
+        '200':
+          description: Term updated; returns its calendar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Delete a term
+      operationId: deleteTerm
+      description: Requires `reference.manage`. Terms are never referenced by stored records (the scoring term is resolved per student), so they are deleted.
+      parameters:
+      - name: termId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Term deleted; returns its calendar.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/TermCalendar'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/program-calendars:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List program calendar mappings
+      operationId: listProgramCalendars
+      description: Requires `reference.manage`. The mappings of one academic year and the programs that have no calendar in it. A row with a faculty wins over the row without one ("All faculties") for students of that faculty; an inactive faculty-specific calendar resolves to no term, without falling back. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: academicYearId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        required: true
+        description: The academic year shown.
+      responses:
+        '200':
+          description: Program calendar mappings retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProgramCalendarOverview'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create program calendar mapping
+      operationId: createProgramCalendar
+      description: Requires `reference.manage`. `DUPLICATE_MAPPING` (409) for a second row with the same program, year and faculty (or none); `CALENDAR_YEAR_MISMATCH` (400) when the calendar belongs to another academic year.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgramCalendarInput'
+      responses:
+        '201':
+          description: Program calendar mapping created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProgramCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_MAPPING`: this program, year and faculty already have a calendar.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/program-calendars/{programCalendarId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update program calendar mapping
+      operationId: updateProgramCalendar
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: programCalendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgramCalendarPatch'
+      responses:
+        '200':
+          description: Program calendar mapping updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ProgramCalendar'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_MAPPING`: this program, year and faculty already have a calendar.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate program calendar mapping
+      operationId: removeProgramCalendar
+      description: Requires `reference.manage`. Mappings are deleted (nothing references them).
+      parameters:
+      - name: programCalendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/campuses:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List campuses
+      operationId: listCampuss
+      description: Requires `reference.manage`.  `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also return inactive items.
+      responses:
+        '200':
+          description: Campuses retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Campus'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create campus
+      operationId: createCampus
+      description: Requires `reference.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampusInput'
+      responses:
+        '201':
+          description: Campus created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Campus'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/campuses/{campusId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update campus
+      operationId: updateCampus
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: campusId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampusPatch'
+      responses:
+        '200':
+          description: Campus updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Campus'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate campus
+      operationId: removeCampus
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: campusId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/buildings:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List buildings
+      operationId: listBuildings
+      description: Requires `reference.manage`. Building codes are unique per campus. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: campusId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also return inactive items.
+      responses:
+        '200':
+          description: Buildings retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Building'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create building
+      operationId: createBuilding
+      description: Requires `reference.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildingInput'
+      responses:
+        '201':
+          description: Building created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Building'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/buildings/{buildingId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update building
+      operationId: updateBuilding
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: buildingId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildingPatch'
+      responses:
+        '200':
+          description: Building updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Building'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate building
+      operationId: removeBuilding
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: buildingId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+  /admin/rooms:
+    get:
+      tags:
+      - Admin - Reference Data
+      summary: List rooms
+      operationId: listRooms
+      description: Requires `reference.manage`. Room codes are unique per building. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: campusId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - name: buildingId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: Matches the room code and names, accents ignored.
+      - name: includeInactive
+        in: query
+        schema:
+          type: boolean
+          default: false
+        description: Also return inactive items.
+      responses:
+        '200':
+          description: Rooms retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Room'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Admin - Reference Data
+      summary: Create room
+      operationId: createRoom
+      description: Requires `reference.manage`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomInput'
+      responses:
+        '201':
+          description: Room created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Room'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/rooms/{roomId}:
+    patch:
+      tags:
+      - Admin - Reference Data
+      summary: Update room
+      operationId: updateRoom
+      description: Requires `reference.manage`. Only the fields sent are changed.
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomPatch'
+      responses:
+        '200':
+          description: Room updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Room'
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`DUPLICATE_VALUE`: the code is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+    delete:
+      tags:
+      - Admin - Reference Data
+      summary: Remove or deactivate room
+      operationId: removeRoom
+      description: 'Requires `reference.manage`. Removes the item when nothing references it (`outcome: deleted`); otherwise deactivates it (`outcome: deactivated`, `references` > 0). Inactive items stay visible on existing records and cannot be chosen for new ones.'
+      parameters:
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Removed or deactivated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ReferenceRemoval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
   /admin/activity-categories:
     get:
       tags:
@@ -8654,6 +10232,132 @@ paths:
         - Requests
       description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
       x-implementation-status: planned
+  /lookups/programs:
+    get:
+      tags:
+      - Reference Data
+      summary: Active programs
+      operationId: lookupPrograms
+      description: Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Programs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LookupProgram'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /lookups/locations:
+    get:
+      tags:
+      - Reference Data
+      summary: Active campuses with their buildings and rooms
+      operationId: lookupLocations
+      description: Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned. The room picker groups by campus, then building.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: campusId
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      responses:
+        '200':
+          description: Locations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LookupCampus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /lookups/organizations:
+    get:
+      tags:
+      - Reference Data
+      summary: Active organizations
+      operationId: lookupOrganizations
+      description: Any signed-in account. Active items only. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned. The manager activity form keeps using `/manager/organizations`, which is limited to the manager scope.
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Organizations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LookupOrganization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /lookups/my-terms:
+    get:
+      tags:
+      - Reference Data
+      summary: The terms of the signed-in student's own calendar
+      operationId: lookupMyTerms
+      description: 'Student accounts only (403 otherwise). The calendar of the student program and faculty for the academic year (default: every year containing today), used for the term options of the discovery filters. No calendar: `terms` is empty and `reason` says why. `name` is resolved from the user locale (Accept-Language), falling back vi → en → code; `nameVi` and `nameEn` are always returned.'
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: academicYear
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{4}$
+      responses:
+        '200':
+          description: Terms.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/MyTerms'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -8731,6 +10435,14 @@ components:
         minimum: 1
         maximum: 100
         default: 10
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema:
+        type: string
+        example: vi
+      description: The locale for the resolved `name` of reference data (vi or en; others fall back vi → en → code). Defaults to the account language.
     IfMatch:
       name: If-Match
       in: header
@@ -11592,14 +13304,35 @@ components:
           - faculty
           - department
           - student_affairs_office
-          - faculty_unit
+          - office
+          - union
+          - association
+          - center
+          - external
         isActive:
           type: boolean
         parentOrganizationId:
           type: string
           nullable: true
-          readOnly: true
-          description: The organization above this one in the organization tree (club to faculty, faculty to the Student Affairs Office); null at the top. Read only, no operation changes it (spec 007 D-065, D-083).
+          description: The organization above this one in the organization tree; null at the top. Changed by PATCH /admin/organizations/{organizationId} (1.14.0; before, read only, spec 007 D-065, D-083).
+        code:
+          type: string
+          nullable: true
+        nameVi:
+          type: string
+          nullable: true
+        nameEn:
+          type: string
+          nullable: true
+        facultyId:
+          type: string
+          nullable: true
+          description: The "Faculty" row of a faculty organization (eligibility keeps using faculty ids).
+        version:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
     OrganizationMembership:
       type: object
       properties:
@@ -12073,6 +13806,15 @@ components:
         location:
           type: string
           nullable: true
+          description: The composed label of the room, or the legacy free text.
+        roomId:
+          type: string
+          nullable: true
+          description: 1.14.0. The room of an offline or hybrid session.
+        room:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SessionRoom'
         accessLink:
           type: string
           nullable: true
@@ -12105,6 +13847,12 @@ components:
         location:
           type: string
           nullable: true
+          description: Free text, only for legacy data or when no room fits. With `roomId` the server writes the composed label.
+        roomId:
+          type: string
+          nullable: true
+          pattern: ^[1-9][0-9]*$
+          description: 1.14.0. An active room; offline and hybrid sessions need `roomId` or `location`.
         accessLink:
           type: string
           nullable: true
@@ -12126,6 +13874,12 @@ components:
           type: array
           items:
             type: string
+        programIds:
+          type: array
+          description: 1.14.0. Empty or absent means every program. Active programs only.
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
     ActivityAttachment:
       type: object
       required:
@@ -14136,6 +15890,31 @@ components:
           eligibilityNotes:
             type: string
             nullable: true
+          eligiblePrograms:
+            type: array
+            description: Empty means every program (1.14.0).
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+          scoringTerm:
+            description: The regular term that counts this activity for the signed-in student, resolved from the first session date, the student program and faculty (1.14.0). Null for anonymous readers, managers, and when it cannot be determined (`scoringTermReason`). `scoringSemester` is unchanged.
+            nullable: true
+            allOf:
+            - $ref: '#/components/schemas/ResolvedTerm'
+          scoringTermReason:
+            type: string
+            nullable: true
+            enum:
+            - NO_PROGRAM
+            - NO_CALENDAR
+            - OUTSIDE_TERMS
+            - END_DATE_UNKNOWN
+            - null
+            description: Why `scoringTerm` is null for a student ("Term not determined"). OUTSIDE_TERMS covers a gap, a summer-only date and dates outside every term.
           eligibleFaculties:
             type: array
             description: Empty means every faculty.
@@ -14501,12 +16280,15 @@ components:
           - online
           - offline
           - hybrid
-        campus:
+        roomId:
           type: string
           nullable: true
+          description: 1.14.0. Null for online sessions and legacy free-text locations.
         room:
-          type: string
+          description: 1.14.0. Replaces the never-implemented `campus` and `room` strings; `location` is the composed label (room · building · campus) or the legacy text.
           nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SessionRoom'
         onlineAccessUrl:
           type: string
           format: uri
@@ -16763,6 +18545,1370 @@ components:
       required:
         - kind
         - statusValueRef
+    Program:
+      type: object
+      description: A study program (specs/011).
+      required:
+      - programId
+      - code
+      - nameVi
+      - nameEn
+      - name
+      - programGroup
+      - isActive
+      - version
+      properties:
+        programId:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        programGroup:
+          type: string
+          enum:
+          - dai_tra
+          - de_an
+          - other
+          description: '`dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.'
+        isActive:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    ProgramInput:
+      type: object
+      required:
+      - code
+      - nameVi
+      - nameEn
+      - programGroup
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        programGroup:
+          type: string
+          enum:
+          - dai_tra
+          - de_an
+          - other
+          description: '`dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.'
+        isActive:
+          type: boolean
+          default: true
+    ProgramPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        programGroup:
+          type: string
+          enum:
+          - dai_tra
+          - de_an
+          - other
+          description: '`dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.'
+        isActive:
+          type: boolean
+          default: true
+    AcademicYear:
+      type: object
+      description: An academic year. Years may overlap at the edges.
+      required:
+      - academicYearId
+      - code
+      - startDate
+      - endDate
+      - version
+      properties:
+        academicYearId:
+          type: string
+        code:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    AcademicYearInput:
+      type: object
+      required:
+      - code
+      - startDate
+      - endDate
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{4}$
+          description: Two consecutive years, e.g. 2026-2027.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    AcademicYearPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{4}$
+          description: Two consecutive years, e.g. 2026-2027.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    Term:
+      type: object
+      description: A term of a calendar.
+      required:
+      - termId
+      - calendarId
+      - code
+      - order
+      - type
+      - name
+      - aliases
+      - startDate
+      - endDate
+      - endDateConfirmed
+      - conductEvaluated
+      - version
+      properties:
+        termId:
+          type: string
+        calendarId:
+          type: string
+        code:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+        order:
+          type: integer
+          minimum: 1
+          maximum: 9
+          description: Unique per calendar.
+        type:
+          type: string
+          enum:
+          - regular
+          - summer
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+          description: Other names, e.g. ["HK3"] for the đại trà summer term.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+          description: May be null only while `endDateConfirmed` is false.
+        endDateConfirmed:
+          type: boolean
+          default: true
+        conductEvaluated:
+          type: boolean
+          description: Defaults to true for regular terms; always false for the summer term.
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    TermDraft:
+      type: object
+      required:
+      - code
+      - order
+      - type
+      - nameVi
+      - nameEn
+      - startDate
+      properties:
+        code:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+        order:
+          type: integer
+          minimum: 1
+          maximum: 9
+          description: Unique per calendar.
+        type:
+          type: string
+          enum:
+          - regular
+          - summer
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+          description: Other names, e.g. ["HK3"] for the đại trà summer term.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+          description: May be null only while `endDateConfirmed` is false.
+        endDateConfirmed:
+          type: boolean
+          default: true
+        conductEvaluated:
+          type: boolean
+          description: Defaults to true for regular terms; always false for the summer term.
+    TermInput:
+      type: object
+      required:
+      - calendarId
+      - code
+      - order
+      - type
+      - nameVi
+      - nameEn
+      - startDate
+      properties:
+        calendarId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+        order:
+          type: integer
+          minimum: 1
+          maximum: 9
+          description: Unique per calendar.
+        type:
+          type: string
+          enum:
+          - regular
+          - summer
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+          description: Other names, e.g. ["HK3"] for the đại trà summer term.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+          description: May be null only while `endDateConfirmed` is false.
+        endDateConfirmed:
+          type: boolean
+          default: true
+        conductEvaluated:
+          type: boolean
+          description: Defaults to true for regular terms; always false for the summer term.
+    TermPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+        order:
+          type: integer
+          minimum: 1
+          maximum: 9
+          description: Unique per calendar.
+        type:
+          type: string
+          enum:
+          - regular
+          - summer
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+          description: Other names, e.g. ["HK3"] for the đại trà summer term.
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+          description: May be null only while `endDateConfirmed` is false.
+        endDateConfirmed:
+          type: boolean
+          default: true
+        conductEvaluated:
+          type: boolean
+          description: Defaults to true for regular terms; always false for the summer term.
+    CalendarWarning:
+      type: object
+      required:
+      - code
+      - message
+      description: Shown in the admin UI; never blocks saving.
+      properties:
+        code:
+          type: string
+          enum:
+          - TERM_GAP
+          - NO_REGULAR_TERM
+          - END_DATE_UNCONFIRMED
+          - END_DATE_MISSING
+        termCode:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+          nullable: true
+        from:
+          type: string
+          format: date
+          nullable: true
+        to:
+          type: string
+          format: date
+          nullable: true
+        message:
+          type: string
+    TermCalendar:
+      type: object
+      description: A term calendar with its terms (ordered) and its warnings.
+      required:
+      - calendarId
+      - academicYearId
+      - academicYearCode
+      - code
+      - name
+      - isActive
+      - terms
+      - warnings
+      - version
+      properties:
+        calendarId:
+          type: string
+        academicYearId:
+          type: string
+        academicYearCode:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        sourceNote:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Term'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarWarning'
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    TermCalendarInput:
+      type: object
+      required:
+      - academicYearId
+      - code
+      - nameVi
+      - nameEn
+      properties:
+        academicYearId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,40}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sourceNote:
+          type: string
+          nullable: true
+          maxLength: 2000
+        isActive:
+          type: boolean
+          default: true
+          description: False keeps the calendar as a draft.
+        terms:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/TermDraft'
+    TermCalendarPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        academicYearId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,40}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sourceNote:
+          type: string
+          nullable: true
+          maxLength: 2000
+        isActive:
+          type: boolean
+          default: true
+          description: False keeps the calendar as a draft.
+    ProgramCalendar:
+      type: object
+      description: Program → calendar for one academic year; `facultyId` null means all faculties.
+      required:
+      - programCalendarId
+      - programId
+      - programCode
+      - academicYearId
+      - facultyId
+      - calendarId
+      - calendarCode
+      - calendarActive
+      - version
+      properties:
+        programCalendarId:
+          type: string
+        programId:
+          type: string
+        programCode:
+          type: string
+        academicYearId:
+          type: string
+        facultyId:
+          type: string
+          nullable: true
+        facultyName:
+          type: string
+          nullable: true
+        calendarId:
+          type: string
+        calendarCode:
+          type: string
+        calendarActive:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    ProgramCalendarOverview:
+      type: object
+      required:
+      - items
+      - unmappedPrograms
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgramCalendar'
+        unmappedPrograms:
+          type: array
+          description: Active programs without an "All faculties" row in this year.
+          items:
+            $ref: '#/components/schemas/LookupProgram'
+    ProgramCalendarInput:
+      type: object
+      required:
+      - programId
+      - academicYearId
+      - calendarId
+      properties:
+        programId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        academicYearId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        facultyId:
+          type: string
+          nullable: true
+          description: 'Null: all faculties.'
+        calendarId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+    ProgramCalendarPatch:
+      type: object
+      required:
+      - calendarId
+      properties:
+        calendarId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+    Campus:
+      type: object
+      description: A campus.
+      required:
+      - campusId
+      - code
+      - name
+      - aliases
+      - isActive
+      - version
+      properties:
+        campusId:
+          type: string
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,20}$
+        address:
+          type: string
+          nullable: true
+          maxLength: 500
+        mapUrl:
+          type: string
+          format: uri
+          nullable: true
+          pattern: ^https://
+        latitude:
+          type: number
+          nullable: true
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          minimum: -180
+          maximum: 180
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Legacy names found in free-text locations, used to map them.
+        isActive:
+          type: boolean
+          default: true
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    CampusInput:
+      type: object
+      required:
+      - code
+      - nameVi
+      - nameEn
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          nullable: true
+          maxLength: 500
+        mapUrl:
+          type: string
+          format: uri
+          nullable: true
+          pattern: ^https://
+        latitude:
+          type: number
+          nullable: true
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          minimum: -180
+          maximum: 180
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Legacy names found in free-text locations, used to map them.
+        isActive:
+          type: boolean
+          default: true
+    CampusPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          nullable: true
+          maxLength: 500
+        mapUrl:
+          type: string
+          format: uri
+          nullable: true
+          pattern: ^https://
+        latitude:
+          type: number
+          nullable: true
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          nullable: true
+          minimum: -180
+          maximum: 180
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+          description: Legacy names found in free-text locations, used to map them.
+        isActive:
+          type: boolean
+          default: true
+    Building:
+      type: object
+      description: A building of a campus.
+      required:
+      - buildingId
+      - campusId
+      - code
+      - name
+      - isActive
+      - version
+      properties:
+        buildingId:
+          type: string
+        campusId:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        isActive:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    BuildingInput:
+      type: object
+      required:
+      - campusId
+      - code
+      - nameVi
+      - nameEn
+      properties:
+        campusId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        isActive:
+          type: boolean
+          default: true
+    BuildingPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        campusId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        isActive:
+          type: boolean
+          default: true
+    Room:
+      type: object
+      description: A room of a building.
+      required:
+      - roomId
+      - buildingId
+      - campusId
+      - code
+      - name
+      - type
+      - capacity
+      - accessible
+      - isActive
+      - version
+      properties:
+        roomId:
+          type: string
+        buildingId:
+          type: string
+        campusId:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        type:
+          type: string
+          enum:
+          - hall
+          - classroom
+          - lab
+          - office
+          - outdoor
+          - other
+        capacity:
+          type: integer
+          nullable: true
+        accessible:
+          type: boolean
+        isActive:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          nullable: true
+    RoomInput:
+      type: object
+      required:
+      - buildingId
+      - code
+      - nameVi
+      - nameEn
+      - type
+      properties:
+        buildingId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        type:
+          type: string
+          enum:
+          - hall
+          - classroom
+          - lab
+          - office
+          - outdoor
+          - other
+        capacity:
+          type: integer
+          nullable: true
+          minimum: 1
+        accessible:
+          type: boolean
+          default: false
+          description: Step-free access.
+        isActive:
+          type: boolean
+          default: true
+    RoomPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        buildingId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,20}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 200
+        type:
+          type: string
+          enum:
+          - hall
+          - classroom
+          - lab
+          - office
+          - outdoor
+          - other
+        capacity:
+          type: integer
+          nullable: true
+          minimum: 1
+        accessible:
+          type: boolean
+          default: false
+          description: Step-free access.
+        isActive:
+          type: boolean
+          default: true
+    OrganizationInput:
+      type: object
+      required:
+      - code
+      - nameVi
+      - type
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,30}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 200
+        type:
+          type: string
+          enum:
+          - club
+          - faculty
+          - department
+          - student_affairs_office
+          - office
+          - union
+          - association
+          - center
+          - external
+          description: New organizations use the new types; the four legacy types stay valid for existing rows.
+        parentOrganizationId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        facultyId:
+          type: string
+          nullable: true
+          description: 'Only for type `faculty`: its "Faculty" row (eligibility ids).'
+        isActive:
+          type: boolean
+          default: true
+    OrganizationPatch:
+      type: object
+      description: Only the fields sent are changed.
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9_-]{1,30}$
+        nameVi:
+          type: string
+          minLength: 1
+          maxLength: 200
+        nameEn:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 200
+        type:
+          type: string
+          enum:
+          - club
+          - faculty
+          - department
+          - student_affairs_office
+          - office
+          - union
+          - association
+          - center
+          - external
+          description: New organizations use the new types; the four legacy types stay valid for existing rows.
+        parentOrganizationId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          nullable: true
+        facultyId:
+          type: string
+          nullable: true
+          description: 'Only for type `faculty`: its "Faculty" row (eligibility ids).'
+        isActive:
+          type: boolean
+          default: true
+    ReferenceRemoval:
+      type: object
+      required:
+      - outcome
+      - references
+      properties:
+        outcome:
+          type: string
+          enum:
+          - deleted
+          - deactivated
+        references:
+          type: integer
+          minimum: 0
+          description: Records that still use the item.
+    LookupProgram:
+      type: object
+      required:
+      - programId
+      - code
+      - name
+      - programGroup
+      properties:
+        programId:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        programGroup:
+          type: string
+          enum:
+          - dai_tra
+          - de_an
+          - other
+          description: '`dai_tra` (Chuẩn/Đại trà, Tài năng), `de_an` (Chất lượng cao, Tiên tiến, …), `other`.'
+    LookupCampus:
+      type: object
+      required:
+      - campusId
+      - code
+      - name
+      - buildings
+      properties:
+        campusId:
+          type: string
+        code:
+          type: string
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        address:
+          type: string
+          nullable: true
+        mapUrl:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        buildings:
+          type: array
+          items:
+            type: object
+            required:
+            - buildingId
+            - code
+            - name
+            - rooms
+            properties:
+              buildingId:
+                type: string
+              code:
+                type: string
+              nameVi:
+                type: string
+              nameEn:
+                type: string
+              name:
+                type: string
+                description: 'Resolved for the user locale: vi → en → code.'
+              rooms:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - roomId
+                  - code
+                  - name
+                  - type
+                  properties:
+                    roomId:
+                      type: string
+                    code:
+                      type: string
+                    nameVi:
+                      type: string
+                    nameEn:
+                      type: string
+                    name:
+                      type: string
+                      description: 'Resolved for the user locale: vi → en → code.'
+                    type:
+                      type: string
+                      enum:
+                      - hall
+                      - classroom
+                      - lab
+                      - office
+                      - outdoor
+                      - other
+                    capacity:
+                      type: integer
+                      nullable: true
+                    accessible:
+                      type: boolean
+    LookupOrganization:
+      type: object
+      required:
+      - organizationId
+      - name
+      - type
+      properties:
+        organizationId:
+          type: string
+        code:
+          type: string
+          nullable: true
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        type:
+          type: string
+          enum:
+          - club
+          - faculty
+          - department
+          - student_affairs_office
+          - office
+          - union
+          - association
+          - center
+          - external
+        parentOrganizationId:
+          type: string
+          nullable: true
+    ResolvedTerm:
+      type: object
+      description: A term of a calendar, with its calendar and academic year.
+      required:
+      - termId
+      - code
+      - type
+      - name
+      - calendarCode
+      - academicYearCode
+      - startDate
+      - endDate
+      - endDateConfirmed
+      properties:
+        termId:
+          type: string
+        code:
+          type: string
+          enum:
+          - HK1
+          - HK2
+          - HK3
+          - HE
+          description: HE is the summer term and only the summer term.
+        type:
+          type: string
+          enum:
+          - regular
+          - summer
+        nameVi:
+          type: string
+        nameEn:
+          type: string
+        name:
+          type: string
+          description: 'Resolved for the user locale: vi → en → code.'
+        calendarCode:
+          type: string
+        academicYearCode:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+          nullable: true
+        endDateConfirmed:
+          type: boolean
+    MyTerms:
+      type: object
+      required:
+      - terms
+      - reason
+      properties:
+        calendarCode:
+          type: string
+          nullable: true
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResolvedTerm'
+        reason:
+          type: string
+          nullable: true
+          enum:
+          - NO_PROGRAM
+          - NO_CALENDAR
+          - null
+          description: 'Why there are no terms: the student has no program, or the program has no active calendar.'
+    SessionRoom:
+      type: object
+      description: The structured place of a session; `locationLabel` is its composed label.
+      required:
+      - roomId
+      - code
+      - name
+      - buildingId
+      - buildingCode
+      - buildingName
+      - campusId
+      - campusCode
+      - campusName
+      properties:
+        roomId:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        buildingId:
+          type: string
+        buildingCode:
+          type: string
+        buildingName:
+          type: string
+        campusId:
+          type: string
+        campusCode:
+          type: string
+        campusName:
+          type: string
+        mapUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: '"Open in Maps": the campus link.'
+        isActive:
+          type: boolean
+          description: 'False: the room was deactivated after the session was planned.'
   responses:
     Function7Error400:
       description: VALIDATION_FAILED or UNSUPPORTED_FILE.

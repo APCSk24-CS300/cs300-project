@@ -19,6 +19,7 @@ export interface SessionInput {
 	endsAt: string,
 	accessMode: AccessMode,
 	location?: string | null,
+	roomId?: string | null,
 	accessLink?: string | null,
 	capacity?: number | null
 }
@@ -26,6 +27,7 @@ export interface SessionInput {
 export interface Session extends SessionInput {
 	sessionId: string,
 	location: string | null,
+	roomId?: string | null,
 	accessLink: string | null,
 	capacity: number | null
 }

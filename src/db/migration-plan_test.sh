@@ -44,6 +44,8 @@ history() {
     done
 }
 
+# Student.program_id (D3.2-v14, specs/011-admin-reference-data) is set for demo students by the plan itself; it is not
+# Function 7 data, so it is left out of the snapshot.
 snapshot() {
     sql -c 'SELECT md5(concat(
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key) FROM "TrainingPolicy" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
@@ -51,7 +53,7 @@ snapshot() {
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, rule_key) FROM "TrainingPolicyRule" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY evidence_id) FROM "TrainingPolicyEvidence" p),
       (SELECT jsonb_agg(to_jsonb(p) - '\''handbook_status'\'' ORDER BY student_user_id, semester_id) FROM "TrainingAssessmentContext" p),
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY user_id) FROM "Student" p),
+      (SELECT jsonb_agg(to_jsonb(p) - '\''program_id'\'' ORDER BY user_id) FROM "Student" p),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY score_id) FROM "TrainingScore" p),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY request_id) FROM "ManagedRequest" p),
       (SELECT jsonb_agg(jsonb_build_array(semester_id,policy_key,interpretation_revision,published_at)
@@ -89,6 +91,11 @@ assert_extensions() {
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
       '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime')) = 9"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
+    # D3.2-v14: admin reference data (specs/011-admin-reference-data).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
+      '048_reference_locations','049_reference_organizations','050_reference_seed','051_reference_backfill')) = 5"
+    sql -f "$root/reference_data_test.sql"
 }
 
 history dev
@@ -216,7 +223,7 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-3])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-4])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');

@@ -84,6 +84,8 @@ const NUMERIC_ID = /^[0-9]{1,18}$/;
 const PREFIXES = [
   ["hub", "services"], ["admin", "services"], ["admin", "users"], ["admin", "roles"],
   ["admin", "imports"], ["admin", "activity-categories"], ["admin", "score-criteria"],
+  ["admin", "programs"], ["admin", "academic-years"], ["admin", "term-calendars"], ["admin", "terms"],
+  ["admin", "program-calendars"], ["admin", "campuses"], ["admin", "buildings"], ["admin", "rooms"],
   ["manager", "activities"], ["manager", "imports"],
 ];
 /**

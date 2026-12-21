@@ -441,7 +441,9 @@
     "activityCategories": "Danh mục hoạt động",
     "configuration": "Cấu hình hệ thống",
     "reports": "Báo cáo và thống kê",
-    "auditLogs": "Nhật ký hệ thống"
+    "auditLogs": "Nhật ký hệ thống",
+    "programsCalendars": "Chương trình & lịch học",
+    "locations": "Địa điểm"
   },
   "errors": {
     "unavailable": "Dịch vụ hiện không khả dụng. Bạn vui lòng thử lại.",
@@ -485,7 +487,10 @@
     "oneRole": "Mỗi tài khoản chỉ có đúng một vai trò. Hãy dùng các tài khoản riêng cho các vai trò khác nhau.",
     "fieldsNeedAttention": "Một số trường cần được kiểm tra lại.",
     "changeNotAllowed": "Không được phép thực hiện thay đổi này.",
-    "signedOut": "Bạn đã đăng xuất."
+    "signedOut": "Bạn đã đăng xuất.",
+    "referenceInUse": "Mục này vẫn đang được sử dụng nên không thể xóa.",
+    "duplicateMapping": "Chương trình, năm học và khoa này đã có lịch học.",
+    "nextYearMissing": "Hãy tạo năm học kế tiếp trước."
   },
   "validation": {
     "currentPasswordRequired": "Vui lòng nhập mật khẩu hiện tại",
@@ -1945,7 +1950,12 @@
       "cancel": "Hủy",
       "reduceQuestion": "Giảm sức chứa?",
       "reduce": "Giảm sức chứa",
-      "reduceBody": "Đã có {confirmed} người được xác nhận và sức chứa mới thấp hơn. {excess} người đăng ký gần nhất sẽ bị chuyển khỏi danh sách xác nhận và được thông báo. Không thể hoàn tác tại đây."
+      "reduceBody": "Đã có {confirmed} người được xác nhận và sức chứa mới thấp hơn. {excess} người đăng ký gần nhất sẽ bị chuyển khỏi danh sách xác nhận và được thông báo. Không thể hoàn tác tại đây.",
+      "room": "Phòng",
+      "roomHint": "Chọn phòng; cơ sở, tòa nhà và tên phòng sẽ được ghi làm địa điểm.",
+      "noRoom": "Không chọn phòng (dùng ô nhập tự do bên dưới)",
+      "programs": "Chương trình",
+      "everyProgram": "Không chọn gì để cho phép mọi chương trình."
     },
     "trainingSection": {
       "choose": "Chọn mục",
@@ -2346,7 +2356,10 @@
       "noAnnouncements": "Chưa có thông báo.",
       "following": "Đang theo dõi",
       "follow": "Theo dõi hoạt động",
-      "followClosed": "Đã đóng theo dõi"
+      "followClosed": "Đã đóng theo dõi",
+      "scoringTerm": "Điểm rèn luyện được tính vào",
+      "termNotDetermined": "Chưa xác định học kỳ",
+      "whoCanJoinPrograms": "Chương trình"
     },
     "accessMode": {
       "online": "trực tuyến",
@@ -2443,7 +2456,9 @@
       "location": "Địa điểm",
       "topic": "Chủ đề",
       "scoreCriterionId": "Tiêu chí",
-      "registrationStatus": "Trạng thái đăng ký"
+      "registrationStatus": "Trạng thái đăng ký",
+      "campusId": "Cơ sở",
+      "termId": "Học kỳ"
     },
     "card": {
       "filtersButton": "Bộ lọc",
@@ -2518,7 +2533,11 @@
       "moreCategories": "Thêm ({count})",
       "allCategories": "Tất cả danh mục"
     },
-    "searchButton": "Tìm kiếm"
+    "searchButton": "Tìm kiếm",
+    "campusFilter": "Cơ sở",
+    "allCampuses": "Tất cả cơ sở",
+    "termFilter": "Học kỳ",
+    "allTerms": "Tất cả học kỳ"
   },
   "assistant": {
     "content": {
@@ -2657,6 +2676,14 @@
     },
     "test": {
       "action": "Mở trang tổng quan"
+    },
+    "calendars": {
+      "title": "Chương trình & lịch năm học",
+      "description": "Mỗi chương trình theo lịch nào, theo từng học kỳ. Mọi kế hoạch của trường đều là dự kiến nên mọi ngày đều có thể chỉnh sửa."
+    },
+    "locations": {
+      "title": "Địa điểm",
+      "description": "Cơ sở, tòa nhà và phòng mà hoạt động có thể sử dụng."
     }
   },
   "helpPages": {
@@ -3626,5 +3653,196 @@
     "preparing": "Đang chuẩn bị PDF…",
     "saved": "Đã bắt đầu tải tệp PDF.",
     "exportFailure": "Không thể tải tệp PDF."
+  },
+  "referenceData": {
+    "common": {
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "edit": "Sửa",
+      "add": "Thêm",
+      "remove": "Xóa",
+      "close": "Đóng",
+      "actions": "Thao tác",
+      "code": "Mã",
+      "nameVi": "Tên (tiếng Việt)",
+      "nameEn": "Tên (tiếng Anh)",
+      "active": "Đang dùng",
+      "inactive": "Ngừng dùng",
+      "showInactive": "Hiện mục ngừng dùng",
+      "loadFailed": "Không tải được dữ liệu",
+      "none": "Chưa có gì",
+      "saved": "Đã lưu \"{name}\".",
+      "created": "Đã thêm \"{name}\".",
+      "deleted": "Đã xóa \"{name}\".",
+      "deactivated": "\"{name}\" vẫn được dùng bởi {count} bản ghi nên đã được ngừng dùng thay vì xóa. Mục này vẫn hiện ở bản ghi cũ nhưng không thể chọn cho bản ghi mới.",
+      "removeQuestion": "Xóa \"{name}\"?",
+      "removeBody": "Nếu còn bản ghi khác đang dùng, mục này sẽ được ngừng dùng thay vì xóa: vẫn hiện ở bản ghi cũ nhưng không thể chọn cho bản ghi mới.",
+      "removeAction": "Xóa hoặc ngừng dùng",
+      "conflict": "Người khác đã thay đổi mục này. Hãy xem lại giá trị mới nhất rồi thử lại.",
+      "confirmed": "Đã xác nhận",
+      "yes": "Có",
+      "no": "Không",
+      "status": "Trạng thái"
+    },
+    "years": {
+      "title": "Năm học",
+      "add": "Thêm năm học",
+      "edit": "Sửa năm học",
+      "code": "Năm học (ví dụ 2026-2027)",
+      "start": "Bắt đầu",
+      "end": "Kết thúc",
+      "select": "Năm học",
+      "overlapNote": "Các năm học có thể chồng lấn ở đầu và cuối; học kỳ quyết định một ngày thuộc năm học nào.",
+      "none": "Chưa có năm học. Hãy thêm một năm học để bắt đầu."
+    },
+    "programs": {
+      "title": "Chương trình",
+      "add": "Thêm chương trình",
+      "edit": "Sửa chương trình",
+      "group": "Nhóm",
+      "groups": {
+        "dai_tra": "Đại trà",
+        "de_an": "Đề án",
+        "other": "Khác"
+      },
+      "none": "Chưa có chương trình nào."
+    },
+    "calendars": {
+      "title": "Lịch học",
+      "add": "Thêm lịch học",
+      "edit": "Sửa lịch học",
+      "none": "Chưa có lịch học cho năm học này.",
+      "draft": "Bản nháp",
+      "draftHint": "Bản nháp không bao giờ được dùng để xác định học kỳ của sinh viên.",
+      "source": "Nguồn: {note}",
+      "sourceNote": "Ghi chú nguồn",
+      "isActive": "Dùng lịch này (bỏ chọn để giữ làm bản nháp)",
+      "copyNext": "Sao chép sang năm sau",
+      "copyTitle": "Sao chép \"{name}\" sang năm sau",
+      "copyHint": "Mọi ngày được dời một năm và mọi ngày kết thúc được đánh dấu chưa xác nhận. Hãy xem lại rồi lưu.",
+      "timeline": "Dòng thời gian của {name}",
+      "legendRegular": "Học kỳ chính",
+      "legendSummer": "Học kỳ hè",
+      "legendGap": "Khoảng không có học kỳ",
+      "legendUnconfirmed": "Chưa xác nhận ngày kết thúc",
+      "lane": {
+        "regular": "Chính",
+        "summer": "Hè"
+      },
+      "terms": "Học kỳ",
+      "addTerm": "Thêm học kỳ",
+      "editTerm": "Sửa học kỳ",
+      "noTerms": "Chưa có học kỳ.",
+      "term": {
+        "code": "Học kỳ",
+        "order": "Thứ tự",
+        "type": "Loại",
+        "start": "Bắt đầu",
+        "end": "Kết thúc",
+        "endUnknown": "Chưa biết",
+        "endConfirmed": "Đã xác nhận ngày kết thúc",
+        "conduct": "Tính vào đánh giá rèn luyện",
+        "aliases": "Tên khác (ví dụ HK3)",
+        "regular": "Chính",
+        "summer": "Hè"
+      },
+      "warning": {
+        "TERM_GAP": "Không có học kỳ chính từ {from} đến {to} (kỳ nghỉ, ví dụ Tết).",
+        "NO_REGULAR_TERM": "Lịch chưa có học kỳ chính nào.",
+        "END_DATE_UNCONFIRMED": "{term}: ngày kết thúc chưa được xác nhận.",
+        "END_DATE_MISSING": "{term}: chưa biết ngày kết thúc nên sinh viên không được xếp vào học kỳ này sau khi nó bắt đầu."
+      },
+      "confirmEnd": "Xác nhận ngày kết thúc",
+      "confirmEndFor": "Xác nhận ngày kết thúc của {term}",
+      "confirmEndHint": "Nhập ngày kết thúc mà trường đã công bố rồi xác nhận.",
+      "removeTerm": "Xóa học kỳ {term}?",
+      "tentative": "Kế hoạch dự kiến: các ngày có thể thay đổi."
+    },
+    "mappings": {
+      "title": "Mỗi chương trình theo lịch nào",
+      "description": "Dòng của một khoa được ưu tiên hơn dòng \"Tất cả các khoa\". Lịch của khoa còn là bản nháp thì sinh viên không có học kỳ (không dùng lịch chung).",
+      "program": "Chương trình",
+      "faculty": "Khoa",
+      "calendar": "Lịch học",
+      "allFaculties": "Tất cả các khoa",
+      "add": "Thêm ánh xạ",
+      "edit": "Đổi lịch học",
+      "none": "Chưa có ánh xạ nào cho năm học này.",
+      "unmapped": "Chương trình chưa có lịch học năm nay: {list}. Sinh viên của các chương trình này thấy \"Chưa xác định học kỳ\".",
+      "allMapped": "Mọi chương trình đều có lịch học năm nay.",
+      "draftCalendar": "bản nháp",
+      "removeQuestion": "Xóa ánh xạ này?",
+      "removeBody": "Sinh viên của {program} sẽ không có học kỳ trong năm này cho đến khi được ánh xạ lại.",
+      "facultyId": "Mã khoa (để trống nếu áp dụng cho mọi khoa)"
+    },
+    "locations": {
+      "search": "Tìm phòng",
+      "searchPlaceholder": "Mã hoặc tên phòng",
+      "addCampus": "Thêm cơ sở",
+      "editCampus": "Sửa cơ sở",
+      "addBuilding": "Thêm tòa nhà",
+      "editBuilding": "Sửa tòa nhà",
+      "addRoom": "Thêm phòng",
+      "editRoom": "Sửa phòng",
+      "campus": "Cơ sở",
+      "building": "Tòa nhà",
+      "room": "Phòng",
+      "address": "Địa chỉ",
+      "mapUrl": "Liên kết bản đồ (https)",
+      "latitude": "Vĩ độ",
+      "longitude": "Kinh độ",
+      "aliases": "Tên khác (mỗi dòng một tên)",
+      "type": "Loại",
+      "capacity": "Sức chứa",
+      "accessible": "Có lối đi không bậc thang",
+      "openInMaps": "Mở trong Bản đồ",
+      "openInMapsFor": "Mở {name} trong Bản đồ",
+      "roomTypes": {
+        "hall": "Hội trường",
+        "classroom": "Phòng học",
+        "lab": "Phòng thí nghiệm",
+        "office": "Văn phòng",
+        "outdoor": "Ngoài trời",
+        "other": "Khác"
+      },
+      "noBuildings": "Chưa có tòa nhà.",
+      "noRooms": "Chưa có phòng.",
+      "noCampuses": "Chưa có cơ sở.",
+      "noMatch": "Không có phòng nào khớp với tìm kiếm.",
+      "rooms": "{count} phòng",
+      "buildingOf": "Tòa nhà {name}",
+      "treeLabel": "Cơ sở, tòa nhà và phòng",
+      "coordinatesHint": "Nhập cả hai tọa độ hoặc để trống cả hai."
+    },
+    "organizations": {
+      "title": "Cơ cấu tổ chức",
+      "description": "Khoa, phòng ban, đoàn hội và câu lạc bộ dạng cây. Chuyển đơn vị bằng cách chọn đơn vị cấp trên; quản lý được gán bên dưới.",
+      "add": "Thêm tổ chức",
+      "edit": "Sửa tổ chức",
+      "move": "Chuyển",
+      "moveTitle": "Chuyển \"{name}\"",
+      "parent": "Đơn vị cấp trên",
+      "topLevel": "Cấp cao nhất",
+      "type": "Loại",
+      "facultyLink": "Hồ sơ khoa",
+      "facultyLinkHint": "Liên kết tổ chức với khoa dùng để xét điều kiện đăng ký.",
+      "noFaculty": "Không liên kết",
+      "none": "Chưa có tổ chức nào.",
+      "types": {
+        "club": "Câu lạc bộ",
+        "faculty": "Khoa",
+        "department": "Phòng/Bộ phận",
+        "student_affairs_office": "Phòng Công tác Sinh viên",
+        "office": "Phòng ban",
+        "union": "Đoàn/Hội",
+        "association": "Hội",
+        "center": "Trung tâm",
+        "external": "Đơn vị ngoài trường"
+      },
+      "structureHeading": "Cấu trúc",
+      "managersHeading": "Quản lý",
+      "treeLabel": "Cây tổ chức",
+      "level": "Cấp {level}"
+    }
   }
 }

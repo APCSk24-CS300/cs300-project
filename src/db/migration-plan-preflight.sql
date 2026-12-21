@@ -44,7 +44,7 @@ DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-4])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-5])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;

@@ -46,7 +46,9 @@ export interface ActivityRecord {
 	/** Ordered by start time. */
 	sessions: SessionRecord[],
 	/** Empty means every faculty may register. */
-	eligibleFaculties: { id: string, name: string }[]
+	eligibleFaculties: { id: string, name: string }[],
+	/** specs/011: empty or absent means every program may register. */
+	eligiblePrograms?: { id: string, name: string }[]
 }
 
 export interface RegistrationRecord {
@@ -71,7 +73,9 @@ export interface StudentRecord {
 	email: string,
 	facultyId: string,
 	facultyName: string,
-	enrollmentYear: number
+	enrollmentYear: number,
+	/** specs/011: null until the student's program is known. */
+	programId?: string | null
 }
 
 /** A Confirmed session of the student in another activity, for conflict checks (BR-REG-14). */

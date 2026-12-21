@@ -108,11 +108,24 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
+  it("allows the admin reference data and lookup paths of specs/011, and only those shapes", () => {
+    for (const path of [
+      "admin/programs", "admin/programs/4", "admin/academic-years/3", "admin/campuses", "admin/buildings/2", "admin/rooms", "admin/rooms/12",
+      "admin/term-calendars", "admin/term-calendars/6", "admin/term-calendars/6/next-year-draft", "admin/terms", "admin/terms/21",
+      "admin/program-calendars", "admin/program-calendars/9", "admin/organizations/17",
+      "lookups/programs", "lookups/locations", "lookups/organizations", "lookups/my-terms",
+    ]) expect(isAllowedBackendPath(path), path).toBe(true);
+    for (const path of [
+      "admin/programs/abc", "admin/programs/0", "admin/programs/4/next-year-draft", "admin/terms/21/next-year-draft", "admin/rooms/1/2",
+      "admin/term-calendars/x/next-year-draft", "admin/organizations/x", "lookups", "lookups/anything", "lookups/programs/1", "admin/campuses/%2e%2e",
+    ]) expect(isAllowedBackendPath(path), path).toBe(false);
+  });
+
   it("blocks everything else", () => {
     for (const p of [
       "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
-      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
+      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/x", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
       "manager/organizations/1", "manager/training-sections/3.3", "manager/training-sections/suggestions/x", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities/me/followed/extra", "activities/ACT001/extra", "activities/a b",
     ]) {

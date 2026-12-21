@@ -441,7 +441,9 @@
     "activityCategories": "Activity Categories",
     "configuration": "System Configuration",
     "reports": "Reports and Analytics",
-    "auditLogs": "Audit Logs"
+    "auditLogs": "Audit Logs",
+    "programsCalendars": "Programs & calendars",
+    "locations": "Locations"
   },
   "errors": {
     "unavailable": "The service is unavailable. Please try again.",
@@ -485,7 +487,10 @@
     "oneRole": "Each account has exactly one role. Use separate accounts for different roles.",
     "fieldsNeedAttention": "Some fields need your attention.",
     "changeNotAllowed": "This change is not allowed.",
-    "signedOut": "You have been signed out."
+    "signedOut": "You have been signed out.",
+    "referenceInUse": "This item is still used by other records, so it cannot be removed.",
+    "duplicateMapping": "This program, year and faculty already have a calendar.",
+    "nextYearMissing": "Create the next academic year first."
   },
   "validation": {
     "currentPasswordRequired": "Current password is required",
@@ -1945,7 +1950,12 @@
       "cancel": "Cancel",
       "reduceQuestion": "Reduce the capacity?",
       "reduce": "Reduce capacity",
-      "reduceBody": "{confirmed} people are confirmed and the new capacity is lower. The {excess} most recently registered will be moved off the confirmed list and told. This cannot be undone here."
+      "reduceBody": "{confirmed} people are confirmed and the new capacity is lower. The {excess} most recently registered will be moved off the confirmed list and told. This cannot be undone here.",
+      "room": "Room",
+      "roomHint": "Choose a room; its campus, building and name are written as the location.",
+      "noRoom": "No room (use the free text below)",
+      "programs": "Programs",
+      "everyProgram": "Leave all unticked to allow every program."
     },
     "trainingSection": {
       "choose": "Choose a section",
@@ -2346,7 +2356,10 @@
       "noAnnouncements": "No announcements yet.",
       "following": "Following",
       "follow": "Follow activity",
-      "followClosed": "Follow closed"
+      "followClosed": "Follow closed",
+      "scoringTerm": "Training score counted in",
+      "termNotDetermined": "Term not determined",
+      "whoCanJoinPrograms": "Programs"
     },
     "accessMode": {
       "online": "online",
@@ -2443,7 +2456,9 @@
       "location": "Location",
       "topic": "Topic",
       "scoreCriterionId": "Score criterion",
-      "registrationStatus": "Registration status"
+      "registrationStatus": "Registration status",
+      "campusId": "Campus",
+      "termId": "Term"
     },
     "card": {
       "filtersButton": "Filters",
@@ -2518,7 +2533,11 @@
       "moreCategories": "More ({count})",
       "allCategories": "All categories"
     },
-    "searchButton": "Search"
+    "searchButton": "Search",
+    "campusFilter": "Campus",
+    "allCampuses": "All campuses",
+    "termFilter": "Term",
+    "allTerms": "All terms"
   },
   "assistant": {
     "content": {
@@ -2657,6 +2676,14 @@
     },
     "test": {
       "action": "Click Me"
+    },
+    "calendars": {
+      "title": "Programs & academic calendars",
+      "description": "Which calendar each program follows, term by term. All university plans are tentative, so every date stays editable."
+    },
+    "locations": {
+      "title": "Locations",
+      "description": "Campuses, buildings and rooms that activities can use."
     }
   },
   "helpPages": {
@@ -3706,5 +3733,196 @@
     "preparing": "Preparing PDF…",
     "saved": "PDF download started.",
     "exportFailure": "The PDF could not be downloaded."
+  },
+  "referenceData": {
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "add": "Add",
+      "remove": "Remove",
+      "close": "Close",
+      "actions": "Actions",
+      "code": "Code",
+      "nameVi": "Name (Vietnamese)",
+      "nameEn": "Name (English)",
+      "active": "Active",
+      "inactive": "Inactive",
+      "showInactive": "Show inactive",
+      "loadFailed": "Could not load the data",
+      "none": "Nothing here yet",
+      "saved": "Saved \"{name}\".",
+      "created": "Added \"{name}\".",
+      "deleted": "Removed \"{name}\".",
+      "deactivated": "\"{name}\" is still used by {count, plural, one {# record} other {# records}}, so it was deactivated instead of removed. It stays on old records and cannot be chosen for new ones.",
+      "removeQuestion": "Remove \"{name}\"?",
+      "removeBody": "If other records still use it, it is deactivated instead: it stays on old records and cannot be chosen for new ones.",
+      "removeAction": "Remove or deactivate",
+      "conflict": "Someone else changed this. Review the latest values and try again.",
+      "confirmed": "Confirmed",
+      "yes": "Yes",
+      "no": "No",
+      "status": "Status"
+    },
+    "years": {
+      "title": "Academic year",
+      "add": "Add academic year",
+      "edit": "Edit academic year",
+      "code": "Year (e.g. 2026-2027)",
+      "start": "Starts",
+      "end": "Ends",
+      "select": "Academic year",
+      "overlapNote": "Years may overlap at the edges; the terms decide which year a date belongs to.",
+      "none": "No academic year yet. Add one to start."
+    },
+    "programs": {
+      "title": "Programs",
+      "add": "Add program",
+      "edit": "Edit program",
+      "group": "Group",
+      "groups": {
+        "dai_tra": "Standard (đại trà)",
+        "de_an": "Special program (đề án)",
+        "other": "Other"
+      },
+      "none": "No programs yet."
+    },
+    "calendars": {
+      "title": "Calendars",
+      "add": "Add calendar",
+      "edit": "Edit calendar",
+      "none": "No calendar for this academic year yet.",
+      "draft": "Draft",
+      "draftHint": "A draft is never used to find a student's term.",
+      "source": "Source: {note}",
+      "sourceNote": "Source note",
+      "isActive": "Use this calendar (untick to keep it as a draft)",
+      "copyNext": "Copy to next year",
+      "copyTitle": "Copy \"{name}\" to the next year",
+      "copyHint": "All dates are moved by one year and every end date is marked unconfirmed. Review them, then save.",
+      "timeline": "Timeline of {name}",
+      "legendRegular": "Regular term",
+      "legendSummer": "Summer term",
+      "legendGap": "Gap with no term",
+      "legendUnconfirmed": "End date not confirmed",
+      "lane": {
+        "regular": "Regular",
+        "summer": "Summer"
+      },
+      "terms": "Terms",
+      "addTerm": "Add term",
+      "editTerm": "Edit term",
+      "noTerms": "No terms yet.",
+      "term": {
+        "code": "Term",
+        "order": "Order",
+        "type": "Type",
+        "start": "Starts",
+        "end": "Ends",
+        "endUnknown": "Not known yet",
+        "endConfirmed": "End date confirmed",
+        "conduct": "Counts for the conduct evaluation",
+        "aliases": "Other names (e.g. HK3)",
+        "regular": "Regular",
+        "summer": "Summer"
+      },
+      "warning": {
+        "TERM_GAP": "No regular term from {from} to {to} (a break such as Tết).",
+        "NO_REGULAR_TERM": "The calendar has no regular term yet.",
+        "END_DATE_UNCONFIRMED": "{term}: the end date is not confirmed.",
+        "END_DATE_MISSING": "{term}: the end date is not known yet, so students are not placed in this term after it starts."
+      },
+      "confirmEnd": "Confirm end date",
+      "confirmEndFor": "Confirm end date of {term}",
+      "confirmEndHint": "Enter the end date the university published, then confirm it.",
+      "removeTerm": "Remove term {term}?",
+      "tentative": "Tentative plan: dates may change."
+    },
+    "mappings": {
+      "title": "Which calendar each program follows",
+      "description": "A row for one faculty wins over the \"All faculties\" row. A faculty calendar that is a draft gives students no term (no fallback).",
+      "program": "Program",
+      "faculty": "Faculty",
+      "calendar": "Calendar",
+      "allFaculties": "All faculties",
+      "add": "Add mapping",
+      "edit": "Change calendar",
+      "none": "No mapping for this year yet.",
+      "unmapped": "Programs without a calendar this year: {list}. Their students see \"Term not determined\".",
+      "allMapped": "Every program has a calendar this year.",
+      "draftCalendar": "draft",
+      "removeQuestion": "Remove this mapping?",
+      "removeBody": "Students of {program} will have no term in this year until a calendar is mapped again.",
+      "facultyId": "Faculty id (leave empty for all faculties)"
+    },
+    "locations": {
+      "search": "Search rooms",
+      "searchPlaceholder": "Room code or name",
+      "addCampus": "Add campus",
+      "editCampus": "Edit campus",
+      "addBuilding": "Add building",
+      "editBuilding": "Edit building",
+      "addRoom": "Add room",
+      "editRoom": "Edit room",
+      "campus": "Campus",
+      "building": "Building",
+      "room": "Room",
+      "address": "Address",
+      "mapUrl": "Map link (https)",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "aliases": "Other names (one per line)",
+      "type": "Type",
+      "capacity": "Capacity",
+      "accessible": "Step-free access",
+      "openInMaps": "Open in Maps",
+      "openInMapsFor": "Open {name} in Maps",
+      "roomTypes": {
+        "hall": "Hall",
+        "classroom": "Classroom",
+        "lab": "Laboratory",
+        "office": "Office",
+        "outdoor": "Outdoor",
+        "other": "Other"
+      },
+      "noBuildings": "No buildings yet.",
+      "noRooms": "No rooms yet.",
+      "noCampuses": "No campuses yet.",
+      "noMatch": "No room matches the search.",
+      "rooms": "{count, plural, one {# room} other {# rooms}}",
+      "buildingOf": "Building {name}",
+      "treeLabel": "Campuses, buildings and rooms",
+      "coordinatesHint": "Give both coordinates or neither."
+    },
+    "organizations": {
+      "title": "Organization structure",
+      "description": "Faculties, offices, unions and clubs as a tree. Move a unit by choosing its parent; managers are assigned below.",
+      "add": "Add organization",
+      "edit": "Edit organization",
+      "move": "Move",
+      "moveTitle": "Move \"{name}\"",
+      "parent": "Parent",
+      "topLevel": "Top level",
+      "type": "Type",
+      "facultyLink": "Faculty record",
+      "facultyLinkHint": "Links this organization to the faculty used for eligibility.",
+      "noFaculty": "Not linked",
+      "none": "No organizations.",
+      "types": {
+        "club": "Club",
+        "faculty": "Faculty",
+        "department": "Department",
+        "student_affairs_office": "Student affairs office",
+        "office": "Office",
+        "union": "Union",
+        "association": "Association",
+        "center": "Center",
+        "external": "External unit"
+      },
+      "structureHeading": "Structure",
+      "managersHeading": "Managers",
+      "treeLabel": "Organization tree",
+      "level": "Level {level}"
+    }
   }
 }

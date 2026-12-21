@@ -500,5 +500,52 @@ BEGIN
  END IF;
 END $required_topic_ab_receipt$;
 
+-- D3.2-v15 (047-051): admin reference data (specs/011-admin-reference-data). Additive tables with app_runtime access
+-- under RLS, the reference.manage permission for administrators and the calendar and organization rules.
+DO $reference_data$
+DECLARE relation TEXT;
+BEGIN
+ FOREACH relation IN ARRAY ARRAY['Program','AcademicYear','TermCalendar','Term','ProgramCalendar','ActivityEligibleProgram',
+   'Campus','Building','Room'] LOOP
+  IF to_regclass(format('public.%I', relation)) IS NULL
+   OR NOT EXISTS (SELECT FROM pg_class WHERE oid = to_regclass(format('public.%I', relation)) AND relrowsecurity)
+   OR NOT EXISTS (SELECT FROM pg_policy WHERE polrelid = to_regclass(format('public.%I', relation))
+     AND polname = 'app_runtime_full_access' AND polroles = ARRAY['app_runtime'::regrole::oid])
+   OR NOT has_table_privilege('app_runtime', format('public.%I', relation), 'SELECT,INSERT,UPDATE,DELETE') THEN
+   RAISE EXCEPTION 'Reference data runtime access is missing on %', relation;
+  END IF;
+ END LOOP;
+ IF to_regclass('public."ReferenceMigrationReport"') IS NULL
+  OR has_table_privilege('app_runtime', 'public."ReferenceMigrationReport"', 'SELECT')
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."Student"'::regclass AND attname = 'program_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."ActivitySchedule"'::regclass AND attname = 'room_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."Organization"'::regclass AND attname = 'faculty_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."Term"'::regclass AND tgname = 'term_rules' AND tgdeferrable AND tginitdeferred)
+  OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."Organization"'::regclass AND tgname = 'organization_tree_rules')
+  OR NOT EXISTS (SELECT FROM public."RoleAllowedPermission" a JOIN public."Role" r USING (role_id)
+    WHERE r.code = 'administrator' AND a.permission_code = 'reference.manage')
+  OR EXISTS (SELECT FROM public."RoleAllowedPermission" a JOIN public."Role" r USING (role_id)
+    WHERE r.code <> 'administrator' AND a.permission_code = 'reference.manage')
+  OR (SELECT count(*) FROM public."Campus" WHERE code IN ('NVC','LT')) <> 2
+  OR (SELECT count(*) FROM public."TermCalendar") < 8 THEN
+  RAISE EXCEPTION 'Reference data postconditions failed';
+ END IF;
+END $reference_data$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v15',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v14' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $reference_data_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v14'
+  WHERE current_plan.version='d3.2-v15' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'Reference data release receipt is missing or incompatible';
+ END IF;
+END $reference_data_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v14';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v15';

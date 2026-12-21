@@ -2,13 +2,15 @@ export interface DiscoveryFilters {
  q?: string; facultyId?: string; date?: string; location?: string; topic?: ('a'|'b'|'neither')[];
  scoreCriterionId?: string[]; registrationStatus?: ('upcoming'|'open'|'full'|'closed')[];
  category?: string; semester?: string;
+ /** specs/011: sessions in a room of this campus; sessions on a date inside this term. */
+ campusId?: string; termId?: string;
 }
 export class InvalidDiscoveryFilter extends Error { readonly field:string; constructor(field:string,message:string){super(message);this.name='InvalidDiscoveryFilter';this.field=field;} }
 export const DISCOVERY_DEFAULT_LIMIT = 12;
 export const DISCOVERY_MAX_LIMIT = 50;
 export interface DiscoveryPaging { page: number; limit: number }
 export interface DiscoveryFieldError { field: string; code: string; message: string }
-const textKeys = ['q','facultyId','date','location','category','semester'] as const;
+const textKeys = ['q','facultyId','date','location','category','semester','campusId','termId'] as const;
 const multiKeys = ['topic','scoreCriterionId','registrationStatus'] as const;
 
 function parseMultiValue(raw: unknown, field: string, errors: DiscoveryFieldError[]): string[] | undefined {
@@ -49,6 +51,10 @@ export function validateActivityDiscoveryQuery(query: Record<string, unknown>):
  if (statuses && statuses.some(s => !['upcoming','open','full','closed'].includes(s))) errors.push({field:'registrationStatus',code:'INVALID_STATUS',message:'Choose upcoming, open, full or closed'});
  const facultyId = value.facultyId as string | undefined;
  if (facultyId && !/^[A-Za-z0-9_-]{1,80}$/.test(facultyId)) errors.push({field:'facultyId',code:'INVALID_ID',message:'Choose a valid identifier'});
+ for (const key of ['campusId','termId'] as const) {
+  const id = value[key] as string | undefined;
+  if (id && !/^[1-9]\d{0,17}$/.test(id)) errors.push({field:key,code:'INVALID_ID',message:'Choose a valid identifier'});
+ }
  const criterionIds = value.scoreCriterionId as string[] | undefined;
  if (criterionIds && criterionIds.some(id => !/^\d{1,18}$/.test(id))) errors.push({field:'scoreCriterionId',code:'INVALID_ID',message:'Choose a valid identifier'});
  const paging = { page: 1, limit: DISCOVERY_DEFAULT_LIMIT };

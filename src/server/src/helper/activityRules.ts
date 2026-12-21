@@ -44,9 +44,10 @@ function sessionErrors(sessions: SessionInput[]): FieldError[] {
 			out.push(err(`${at}.accessMode`, 'INVALID_VALUE', 'Choose online, offline or hybrid'));
 		} else {
 			if ((s.accessMode === 'online' || s.accessMode === 'hybrid') && blank(s.accessLink)) out.push(err(`${at}.accessLink`, 'RULE_VIOLATION', 'An online or hybrid session needs an access link'));
-			if ((s.accessMode === 'offline' || s.accessMode === 'hybrid') && blank(s.location)) out.push(err(`${at}.location`, 'RULE_VIOLATION', 'An offline or hybrid session needs a location'));
+			if ((s.accessMode === 'offline' || s.accessMode === 'hybrid') && blank(s.location) && blank(s.roomId)) out.push(err(`${at}.location`, 'RULE_VIOLATION', 'An offline or hybrid session needs a room or a location'));
 		}
 		if (s.capacity !== undefined && s.capacity !== null && (!Number.isInteger(s.capacity) || s.capacity <= 0)) out.push(err(`${at}.capacity`, 'INVALID_VALUE', 'A session capacity must be a positive whole number'));
+		if (s.roomId !== undefined && s.roomId !== null && (typeof s.roomId !== 'string' || !/^[1-9][0-9]{0,8}$/.test(s.roomId))) out.push(err(`${at}.roomId`, 'INVALID_VALUE', 'Choose a room from the list'));
 		if (s.mandatory !== undefined && typeof s.mandatory !== 'boolean') out.push(err(`${at}.mandatory`, 'INVALID_VALUE', 'Specify whether the session is mandatory'));
 	});
 	return out;
@@ -74,6 +75,11 @@ export function validateDraft(draft: ActivityDraft & Record<string, unknown>, ct
 
 	if (draft.capacity !== undefined && draft.capacity !== null && (!Number.isInteger(draft.capacity) || draft.capacity <= 0)) {
 		out.push(err('capacity', 'INVALID_VALUE', 'Enter a positive whole number, or leave it empty for unlimited'));
+	}
+
+	const programIds = (draft.eligibility as { programIds?: unknown } | undefined)?.programIds;
+	if (programIds !== undefined && (!Array.isArray(programIds) || programIds.some(id => typeof id !== 'string' || !/^[1-9][0-9]{0,8}$/.test(id)))) {
+		out.push(err('eligibility.programIds', 'INVALID_VALUE', 'Choose programs from the list'));
 	}
 
 	const sessions = draft.sessions ?? [];

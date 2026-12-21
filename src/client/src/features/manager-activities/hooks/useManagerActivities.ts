@@ -1,5 +1,6 @@
 "use client";
 
+import { referenceDataService } from "@/features/reference-data/services/reference-data.service";
 import { managerActivityService } from "@/features/manager-activities/services/manager-activity.service";
 import type { ActivityListQuery, ManagerActivitySummary, Page, VersionedActivity } from "@/features/manager-activities/types/manager-activities";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
@@ -17,13 +18,16 @@ export function useActivity(activityId: string) {
 /** Everything the activity form selects from, loaded together so one error and one retry cover the form. */
 export function useActivityLookups() {
   return useAsyncResource(async () => {
-    const [organizations, faculties, categories, semesters] = await Promise.all([
+    // Rooms and programs (specs/011) are optional help: a failure leaves their pickers empty and does not block the form.
+    const [organizations, faculties, categories, semesters, campuses, programs] = await Promise.all([
       managerActivityService.organizations(),
       managerActivityService.faculties(),
       managerActivityService.categories(),
       managerActivityService.semesters(),
+      referenceDataService.lookupLocations().catch(() => []),
+      referenceDataService.lookupPrograms().catch(() => []),
     ]);
-    return { organizations, faculties, categories, semesters };
+    return { organizations, faculties, categories, semesters, campuses, programs };
   }, []);
 }
 

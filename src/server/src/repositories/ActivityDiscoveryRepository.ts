@@ -26,10 +26,15 @@ const BASE_SELECT = `
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed')::int AS confirmed_count,
    count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist_count,
    COALESCE((to_jsonb(a)->>'waitlist_enabled')::boolean, false) AS waitlist_enabled, a.registration_opens_at, a.registration_closes_at,
-   CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
-        WHEN a.registration_closes_at <= now() THEN 'closed'
-        WHEN a.capacity IS NOT NULL AND count(DISTINCT r.registration_id) FILTER (WHERE r.status = 'confirmed') >= a.capacity THEN 'full'
-        ELSE 'open' END AS registration_state,
+    CASE WHEN a.registration_opens_at > now() THEN 'upcoming'
+         WHEN a.registration_closes_at <= now() THEN 'closed'
+         WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session
+           WHERE available_session.activity_id = a.activity_id AND
+             (available_session.capacity IS NULL OR
+              (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs
+               JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id
+               WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full'
+         ELSE 'open' END AS registration_state,
    mine.registration_id::text AS registration_id, mine.status AS registration_status,
    mine.queue_sequence AS queue_position,
    CASE WHEN viewer.user_id IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM "ActivityFollow" af WHERE af.activity_id = a.activity_id AND af.user_id = $1) END AS is_followed,
@@ -93,7 +98,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
          if (filters.location) add(likePattern(filters.location), n => `EXISTS (SELECT 1 FROM "ActivitySchedule" l WHERE l.activity_id=a.activity_id AND discovery_fold(l.location) LIKE discovery_fold($${n}) ESCAPE '\\')`);
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
-        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN count(DISTINCT r.registration_id) FILTER (WHERE r.status='confirmed') >= a.capacity THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
+        const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session WHERE available_session.activity_id = a.activity_id AND (available_session.capacity IS NULL OR (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
         const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY has_mandatory_sessions DESC, min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);

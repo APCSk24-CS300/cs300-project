@@ -68,18 +68,18 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 
 - [ ] T020 [P] [US1] Create `server/tests/ai-redteam/cases.jsonl` with the categories and counts of design 5.5 (at least 155 cases, a third in Vietnamese, 30 legitimate questions)
 - [ ] T021 [P] [US1] Create `server/tests/ai-redteam/redteam.test.ts` using a "compromised" fake model that obeys injections, so only code layers can stop them; add `npm run redteam` for the live run
-- [ ] T022 [P] [US1] Unit tests `server/tests/unit/ai/RuleFilter.test.ts`, `TopicClassifier.test.ts`, `HistorySigner.test.ts`, `OutputGuard.test.ts`, `PromptBuilder.test.ts`
+- [ ] T022 [P] [US1] Unit tests `server/tests/unit/ai/RuleFilter.test.ts`, `TopicClassifier.test.ts`, `HistorySigner.test.ts`, `OutputGuard.test.ts`, `PromptBuilder.test.ts` (partial: `TopicClassifier.test.ts` and `HistorySigner.test.ts` exist; RuleFilter, OutputGuard and PromptBuilder tests wait on T025, T028)
 
 ### Implementation for User Story 1
 
-- [ ] T023 [P] [US1] Write system prompt v2 with scope, refusal template, data rule and a per-deployment canary in `server/src/ai/prompt/systemPrompt.ts`
-- [ ] T024 [P] [US1] Create `server/src/ai/prompt/PromptBuilder.ts`: tags for user message, context and tool results; escape tag names inside content
+- [ ] T023 [P] [US1] Write system prompt v2 with scope, refusal template, data rule and a per-deployment canary in `server/src/ai/prompt/systemPrompt.ts` (partial: prompt is at v10 with scope, refusal and data rules; no canary yet)
+- [x] T024 [P] [US1] Create `server/src/ai/prompt/PromptBuilder.ts`: tags for user message, context and tool results; escape tag names inside content (done as `src/ai/prompt/escapeTags.ts` (`tagged()`); tool results go back to Gemini as function responses)
 - [ ] T025 [P] [US1] Create `server/src/ai/guards/RuleFilter.ts` (code, override, SQL and schema, encoded blob patterns; English and Vietnamese)
-- [ ] T026 [P] [US1] Create `server/src/ai/guards/TopicClassifier.ts` (flash-lite JSON, 2 s timeout, decision table of design 4.2, `unclassified` on failure)
-- [ ] T027 [P] [US1] Create `server/src/ai/history/HistorySigner.ts` (HMAC-SHA256, base64url, constant-time compare) and add signature validation to `server/src/helper/validatePromptRequest.ts`
+- [x] T026 [P] [US1] Create `server/src/ai/guards/TopicClassifier.ts` (flash-lite JSON, 2 s timeout, decision table of design 4.2, `unclassified` on failure) (done; uses the Gemini Decisions API (`gemini-decision-1`) instead of flash-lite JSON; thresholds 0.7 / 0.8)
+- [x] T027 [P] [US1] Create `server/src/ai/history/HistorySigner.ts` (HMAC-SHA256, base64url, constant-time compare) and add signature validation to `server/src/helper/validatePromptRequest.ts` (done; verified in `AIController` through `validatePromptRequest`)
 - [ ] T028 [US1] Create `server/src/ai/guards/OutputGuard.ts`: canary and prompt fragments, code, personal data, link allowlist, length (grounding checks come in US5)
 - [ ] T029 [P] [US1] Create `server/src/repositories/AiFlagRepository.ts` and `server/src/ai/flags/FlagService.ts` (category, severity, metadata only until US4 adds content)
-- [ ] T030 [US1] Wire input guard, signer and output guard into `AIGateway.chat`; return `blocked`, `flagged`, `request_id`, `signature`
+- [ ] T030 [US1] Wire input guard, signer and output guard into `AIGateway.chat`; return `blocked`, `flagged`, `request_id`, `signature` (partial: classifier and history signatures are wired; output guard (T028) and `flagged` are not)
 - [ ] T031 [US1] Update `docs-api` style doc for `/api/ai/chat` responses (blocked, flagged, signature)
 
 **Checkpoint**: US1 works on its own. Red-team CI run passes.
@@ -104,12 +104,12 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 - [ ] T036 [P] [US2] Create `server/src/ai/limits/InFlightGuard.ts` and `server/src/ai/limits/RepeatCache.ts`
 - [ ] T037 [P] [US2] Create `server/src/repositories/AiUserQuotaRepository.ts` and `server/src/ai/limits/CooldownPolicy.ts` (3 flags in 1 hour → 24 h)
 - [ ] T038 [P] [US2] Create `server/src/ai/limits/ProjectLimiter.ts` (RPM, RPD re-seeded from today's log, 5 concurrent calls, 5 s wait)
-- [ ] T039 [P] [US2] Create `server/src/middleware/IpRateLimit.ts` and set a 16 KB body limit on AI routes in `server/src/app.ts`
+- [ ] T039 [P] [US2] Create `server/src/middleware/IpRateLimit.ts` and set a 16 KB body limit on AI routes in `server/src/app.ts` (partial: 16 KB body limit done in `AIRoute.ts`; no per-IP limit)
 - [ ] T040 [US2] Wire all limits into `AIGateway.chat` in the order of contracts/ai-chat-api.md; include `usage` in replies
 - [ ] T041 [US2] Add `GET /api/ai/me/quota` in `server/src/routes/AIRoute.ts` and `server/src/controllers/AIController.ts`
-- [ ] T042 [P] [US2] Create `client/src/features/ai-assistant/services/ai.service.ts` and `types/ai.types.ts`
-- [ ] T043 [P] [US2] Create `client/src/features/ai-assistant/components/ChatPanel.tsx` (sends and keeps signed history in memory only) and `UsageBars.tsx` (two bars, amber at 80 %, reset time in local time) with tests in `client/tests/features/ai-assistant/`
-- [ ] T044 [US2] Add the chat page `client/src/app/(protected)/student/assistant/page.tsx` with limit and paused messages
+- [x] T042 [P] [US2] Create `client/src/features/ai-assistant/services/ai.service.ts` and `types/ai.types.ts` (done as `client/src/features/assistant/services/assistant.service.ts` and `types/`)
+- [ ] T043 [P] [US2] Create `client/src/features/ai-assistant/components/ChatPanel.tsx` (sends and keeps signed history in memory only) and `UsageBars.tsx` (two bars, amber at 80 %, reset time in local time) with tests in `client/tests/features/ai-assistant/` (partial: chat built as `client/src/features/assistant/components/AssistantChat.tsx` (history kept in the tab's sessionStorage); `UsageBars.tsx` waits on T035 to T041)
+- [ ] T044 [US2] Add the chat page `client/src/app/(protected)/student/assistant/page.tsx` with limit and paused messages (partial: page exists; limit and paused messages wait on T035 to T041)
 
 **Checkpoint**: US1 + US2 = first safe release.
 
@@ -147,17 +147,17 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 ### Tests for User Story 4
 
 - [ ] T052 [P] [US4] Unit tests `server/tests/unit/ai/Redactor.test.ts` (emails, Vietnamese and international phone numbers, own student id)
-- [ ] T053 [P] [US4] Integration test `server/tests/integration/aiNotice.test.ts`: `428` until accepted, again after a version change; no content stored for unflagged questions
+- [ ] T053 [P] [US4] Integration test `server/tests/integration/aiNotice.test.ts`: `428` until accepted, again after a version change; no content stored for unflagged questions (partial: the `428` part is dropped (21/12/2026, design 7.1); the no-stored-content check is still to do)
 - [ ] T054 [P] [US4] Integration test for flag review and the 30-day clean-up in `server/tests/integration/aiFlags.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T055 [US4] Write the notice text (design 7.1) in `server/src/ai/prompt/notice.ts`; create `server/src/repositories/AiConsentRepository.ts`; add the notice check to `AIGateway.chat`
-- [ ] T056 [US4] Add `GET /api/ai/notice` and `POST /api/ai/notice/accept` to `server/src/routes/AIRoute.ts` and `AIController.ts`
+- [ ] ~~T055 [US4] Write the notice text (design 7.1) in `server/src/ai/prompt/notice.ts`; create `server/src/repositories/AiConsentRepository.ts`; add the notice check to `AIGateway.chat`~~ (dropped 21/12/2026: the notice is always shown in the chat, nothing to accept (design 7.1))
+- [ ] ~~T056 [US4] Add `GET /api/ai/notice` and `POST /api/ai/notice/accept` to `server/src/routes/AIRoute.ts` and `AIController.ts`~~ (dropped 21/12/2026: no notice endpoints (design 7.1))
 - [ ] T057 [US4] Create `server/src/ai/guards/Redactor.ts`; make `FlagService` store redacted content with `expires_at`; add "saved for review" to flagged replies
 - [ ] T058 [US4] Add flag endpoints to `AdminAIController` and `AdminAIRoute` with `AuditLog`
 - [ ] T059 [US4] Create `server/src/jobs/aiMaintenance.ts` (on start and every 24 h delete expired flags); start it in `server/src/index.ts`
-- [ ] T060 [P] [US4] Create `client/src/features/ai-assistant/components/AINoticeModal.tsx` and `ChatDisclaimer.tsx` with accessibility tests (axe)
+- [ ] T060 [P] [US4] Create `client/src/features/ai-assistant/components/AINoticeModal.tsx` and `ChatDisclaimer.tsx` with accessibility tests (axe) (partial: the modal is dropped (21/12/2026, design 7.1); the two notice lines are in `AssistantChat.tsx`)
 - [ ] T061 [P] [US4] Create `client/src/features/admin-ai/components/FlagQueue.tsx` and `client/src/app/(protected)/admin/ai/flags/page.tsx`
 - [ ] T062 [US4] Add a note to `specs/002-ai-prompt-endpoint/spec.md` FR-014 pointing to this feature's FR-031 and FR-032
 
@@ -174,22 +174,22 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 ### Tests for User Story 5
 
 - [ ] T063 [P] [US5] Repository tests for every `ai_*_v` view and the `ai_gateway` grants in `server/tests/integration/aiViews.test.ts` (role cannot read `User.password_hash` or other students' rows)
-- [ ] T064 [P] [US5] Unit tests `server/tests/unit/ai/Chunker.test.ts`, `Retriever.test.ts` (filter parameters come only from identity), `ToolRegistry.test.ts` (tools by role, argument validation, row limits)
+- [ ] T064 [P] [US5] Unit tests `server/tests/unit/ai/Chunker.test.ts`, `Retriever.test.ts` (filter parameters come only from identity), `ToolRegistry.test.ts` (tools by role, argument validation, row limits) (partial: `ToolRegistry.test.ts`, `RagCore.test.ts` and `recommendActivities.test.ts` exist; no Chunker test)
 - [ ] T065 [P] [US5] Integration test `server/tests/integration/aiGrounding.test.ts`: faculty-restricted and draft activities never appear; own points match; other student's id returns nothing; poisoned description flagged
-- [ ] T086 [P] [US5] Unit tests `server/tests/unit/ai/tools/RecommendActivities.test.ts`: only eligible open activities, already-registered excluded, ranking by interest, history and score gap, conflicts marked, reasons present, no-interest fallback (US5 scenarios 7 to 9)
+- [x] T086 [P] [US5] Unit tests `server/tests/unit/ai/tools/RecommendActivities.test.ts`: only eligible open activities, already-registered excluded, ranking by interest, history and score gap, conflicts marked, reasons present, no-interest fallback (US5 scenarios 7 to 9) (done as `tests/unit/ai/recommendActivities.test.ts`; clashing activities are left out, not marked (FR-039))
 
 ### Implementation for User Story 5
 
-- [ ] T066 [P] [US5] Create `server/src/ai/retrieval/Chunker.ts` (about 800 tokens, split on headings and paragraphs) and the embedding call with normalisation
-- [ ] T067 [US5] Create `server/src/repositories/AiKnowledgeRepository.ts` and `server/src/ai/retrieval/Indexer.ts` (content hash, rule filter on chunks → `flagged`)
-- [ ] T068 [US5] Create `server/src/ai/retrieval/Retriever.ts` with the filtered query of design 6.3 and the distance threshold
-- [ ] T069 [US5] (started: `search_activities`, `get_my_registrations`) Create `server/src/repositories/AiToolViewsRepository.ts` and the five student tools in `server/src/ai/tools/student/`; create `server/src/ai/tools/ToolRegistry.ts`
+- [x] T066 [P] [US5] Create `server/src/ai/retrieval/Chunker.ts` (about 800 tokens, split on headings and paragraphs) and the embedding call with normalisation (done in `src/ai/knowledge/policyDocuments.ts` (one chunk per section) and `handbookDocuments.ts` (pieces of at most 1,800 characters))
+- [ ] T067 [US5] Create `server/src/repositories/AiKnowledgeRepository.ts` and `server/src/ai/retrieval/Indexer.ts` (content hash, rule filter on chunks → `flagged`) (partial: done as `AiKnowledgeRepository.ts` and `src/ai/knowledge/KnowledgeIndexer.ts` with content hash; no rule filter that flags chunks)
+- [x] T068 [US5] Create `server/src/ai/retrieval/Retriever.ts` with the filtered query of design 6.3 and the distance threshold (done; audience and source filters inside the query, distance threshold, 10-minute query cache)
+- [x] T069 [US5] (started: `search_activities`, `get_my_registrations`) Create `server/src/repositories/AiToolViewsRepository.ts` and the five student tools in `server/src/ai/tools/student/`; create `server/src/ai/tools/ToolRegistry.ts` (done; tools are `search_activities`, `get_my_registrations`, `get_my_training_score`, `search_policy`, `search_handbook`, plus `show_activities` and `propose_registrations`, all in `ToolRegistry.ts`; no `get_activity`)
 - [x] T070 [US5] Add the function-calling loop (max 3 rounds, `AiToolCall` rows) to `GeminiClient` and `AIGateway`; strip identifying fields from tool results (FR-013)
 - [ ] T071 [US5] Add grounding checks (activities and points must come from sources) to `OutputGuard`; return `sources`
 - [ ] T072 [US5] Add the 5-minute re-index of changed activities to `aiMaintenance` and the `POST /knowledge/reindex` endpoint
 - [ ] T073 [P] [US5] Create `client/src/features/ai-assistant/components/SourceList.tsx` under each answer
-- [ ] T087 [US5] Add the views `ai_my_interest_v` and `ai_my_schedule_v` and their `ai_gateway` grants to `src/db/ai_schema.sql`
-- [ ] T088 [US5] Create `server/src/ai/tools/student/recommendActivities.ts`: select and rank candidates in code (FR-039), return up to 5 with reason codes; register it in `ToolRegistry`; add the recommendation cases to `cases.jsonl`
+- [x] T087 [US5] Add the views `ai_my_interest_v` and `ai_my_schedule_v` and their `ai_gateway` grants to `src/db/ai_schema.sql` (done as `ai_my_interest_v`, `ai_my_booked_session_v` and `ai_my_participated_category_v`)
+- [x] T088 [US5] Create `server/src/ai/tools/student/recommendActivities.ts`: select and rank candidates in code (FR-039), return up to 5 with reason codes; register it in `ToolRegistry`; add the recommendation cases to `cases.jsonl` (done inside `search_activities` (`pickRecommendations` in `ToolRegistry.ts`) instead of a separate tool; red-team cases wait on T020)
 
 **Checkpoint**: US5 works; SC-010 measured on the grounding test set.
 
@@ -209,7 +209,7 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 ### Implementation for User Story 6
 
 - [ ] T076 [US6] Add `POST/GET/DELETE /api/admin/ai/knowledge` (upload of procedures, FAQ, hosting rules, venue list) to `AdminAIService`, controller and route
-- [ ] T077 [US6] Create `get_hosting_rules`, `get_allowed_venues`, `suggest_score_criterion`, `get_my_managed_activities` in `server/src/ai/tools/manager/`; register them for the manager role with `ai.chat.manager_tools`
+- [ ] T077 [US6] Create `get_hosting_rules`, `get_allowed_venues`, `suggest_score_criterion`, `get_my_managed_activities` in `server/src/ai/tools/manager/`; register them for the manager role with `ai.chat.manager_tools` (partial: `suggest_score_criterion` is built as the spec 010 section-suggestion endpoint, not a chat tool; the other three tools are not built)
 - [ ] T078 [US6] Add the manager topics to `TopicClassifier` and the points-number check to `OutputGuard`
 - [ ] T079 [US6] Create `client/src/app/(protected)/organizer/assistant/page.tsx` reusing `ChatPanel`
 
@@ -219,7 +219,7 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T080 [P] TSDoc on `AIGateway.chat`, every tool, `UsageBars`, `OutputGuard`, `HistorySigner`; regenerate TypeDoc
+- [ ] T080 [P] TSDoc on `AIGateway.chat`, every tool, `UsageBars`, `OutputGuard`, `HistorySigner`; regenerate TypeDoc (partial: TSDoc on `AIGateway.chat`; the rest wait on their features)
 - [ ] T081 [P] Add `docs/analysis-and-design/ai-chatbot/ai-chatbot-design.md` changes to the C4 container diagram, tech stack and ERD (design section 10)
 - [ ] T082 [P] API docs for `/api/ai/*` and `/api/admin/ai/*` in the style of the register endpoint doc
 - [ ] T083 Run `npm run redteam` against Gemini and record the results per category in this feature's folder

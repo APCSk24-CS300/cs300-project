@@ -121,6 +121,7 @@ systemBoundary "myHCMUS — Activity, Attendance, and Training-Score Management"
   UC22("UC-22: Manage non-activity training scores")
   UC23("UC-23: View participation history")
   UC24("UC-24: View training scores")
+  UC34("UC-34: Get AI training-section suggestions")
 end
 Student -- UC23
 Student -- UC24
@@ -129,10 +130,11 @@ Manager -- UC19
 Manager -- UC20
 Manager -- UC21
 Manager -- UC22
-
+Manager -- UC34
+UC34 ..> : extend UC18
 ```
 
-Managing training scores must honor the authorization and verification rules described in the Vision Document.
+Managing training scores must honor the authorization and verification rules described in the Vision Document. **UC-34** extends managing activities when a manager asks the AI to suggest training-policy sections for the activity's description; the suggestion is only proposed and never awards points.
 
 ### 3.4. Activity Recognition, Appeals, and Administration
 
@@ -199,6 +201,7 @@ Admin -- UC31
 | UC-30 | Configure criteria and categories | System Administration / NFR-SCA-INT-04 | University Administrator |
 | UC-31 | View system reports | System Administration | University Administrator |
 | UC-32 | View personalized homepage | Homepage and Overview | All users (one assigned role per account) |
+| UC-34 | Get AI training-section suggestions | AI Student Assistant / Activity Management | Activity Manager |
 
 
 ### Coverage of the 13 feature groups
@@ -216,7 +219,7 @@ Admin -- UC31
 | 9. Requests System | UC-25–UC-28 |
 | 10. System Administration | UC-29–UC-31 |
 | 11. University Services Hub | UC-07 |
-| 12. AI Student Assistant | UC-06 |
+| 12. AI Student Assistant | UC-06, UC-34 |
 | 13. Homepage and Overview | UC-32 |
 
 ## 5. Extension Points and Relation Rationale
@@ -225,6 +228,7 @@ Admin -- UC31
 |---|---|---|
 | UC-13 `extend` UC-10 | During registration, the activity has exactly one scheduled session, is full, and its waiting list is enabled. | Joining the waiting list is conditional and optional; activities with multiple sessions do not offer waiting lists. |
 | UC-16 `extend` UC-15 | While viewing the calendar, when the student requests an `.ics` export. | Export is an optional student goal available in the calendar context. |
+| UC-34 `extend` UC-18 | While creating or editing an activity, when the manager asks the AI to suggest training-policy sections. | Getting a suggestion is optional; the manager can always pick a section from the full list. |
 | Student, Activity Manager, University Administrator `generalize` User | Shared account functionality. | The three roles can access common functions without repeating every association. |
 
 There is **no** `include` relationship in this version. Checking capacity, verifying evidence, approving/rejecting a request, and updating state are normal basic/alternative-flow behavior; they are not independent reusable actor goals merely because the system executes them. For example, Approve Request and Reject Request are alternative outcomes within UC-28 Review and Resolve Requests and must not both be modeled as mandatory included use cases.

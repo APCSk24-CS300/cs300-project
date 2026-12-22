@@ -1,6 +1,6 @@
 // In-memory stand-ins for the RAG parts of the AI module (spec 010): no Gemini, no PostgreSQL.
 import type { EmbeddingClient, EmbeddingResult } from '../../src/clients/EmbeddingClient.ts';
-import type { ChunkHit, ChunkSearch, KnowledgeStore, StoredChunkHash } from '../../src/repositories/AiKnowledgeRepository.ts';
+import type { ChunkHit, ChunkSearch, KnowledgeSourceSummary, KnowledgeStore, StoredChunkHash } from '../../src/repositories/AiKnowledgeRepository.ts';
 import type { KnowledgeDocument, PolicySectionRow } from '../../src/ai/knowledge/policyDocuments.ts';
 
 /** Three axes: academic, community, sport. A text's vector counts its keywords, so similar texts are close in cosine distance. */
@@ -52,7 +52,7 @@ export const SECTIONS: PolicySectionRow[] = [
 /** KnowledgeStore in memory; `search` ranks by real cosine distance over the stored vectors. */
 export class FakeKnowledgeStore implements KnowledgeStore {
 	sections: PolicySectionRow[] = [...SECTIONS];
-	chunks = new Map<string, KnowledgeDocument & { embedding: number[], isActive: boolean }>();
+	chunks = new Map<string, KnowledgeDocument & { embedding: number[], isActive: boolean, flagged?: boolean }>();
 	searches: ChunkSearch[] = [];
 	fail = false;
 
@@ -61,12 +61,34 @@ export class FakeKnowledgeStore implements KnowledgeStore {
 		return [...this.chunks.values()].filter(c => c.sourceType === sourceType)
 			.map(c => ({ sourceId: c.sourceId, chunkIndex: c.chunkIndex, contentHash: c.contentHash, isActive: c.isActive }));
 	}
-	async upsertChunks(chunks: (KnowledgeDocument & { embedding: number[] })[]) {
+	async upsertChunks(chunks: (KnowledgeDocument & { embedding: number[], flagged?: boolean })[]) {
 		for (const c of chunks) this.chunks.set(`${c.sourceType}|${c.sourceId}|${c.chunkIndex}`, { ...c, isActive: true });
+	}
+	async deactivateSourceOthers(sourceType: string, sourceId: string, keep: number[]) {
+		let n = 0;
+		for (const c of this.chunks.values()) if (c.sourceType === sourceType && c.sourceId === sourceId && c.isActive && !keep.includes(c.chunkIndex)) { c.isActive = false; n++; }
+		return n;
 	}
 	async deactivateOthers(sourceType: string, keep: string[]) {
 		let n = 0;
 		for (const c of this.chunks.values()) if (c.sourceType === sourceType && c.isActive && !keep.includes(`${c.sourceId}#${c.chunkIndex}`)) { c.isActive = false; n++; }
+		return n;
+	}
+	async listSources(sourceTypes: string[], flaggedOnly: boolean) {
+		const groups = new Map<string, KnowledgeSourceSummary>();
+		for (const c of this.chunks.values()) {
+			if (!c.isActive || !sourceTypes.includes(c.sourceType)) continue;
+			const key = `${c.sourceType}|${c.sourceId}`;
+			const g = groups.get(key) ?? { sourceType: c.sourceType, sourceId: c.sourceId, title: c.content.split('\n')[0]!, audience: c.audience,
+				chunks: 0, flaggedChunks: 0, facultyIds: c.facultyIds ?? null, validUntil: c.validUntil?.toISOString() ?? null, updatedAt: new Date(0).toISOString() };
+			g.chunks++; if (c.flagged) g.flaggedChunks++;
+			groups.set(key, g);
+		}
+		return [...groups.values()].filter(g => !flaggedOnly || g.flaggedChunks > 0);
+	}
+	async deactivateSource(sourceType: string, sourceId: string) {
+		let n = 0;
+		for (const c of this.chunks.values()) if (c.sourceType === sourceType && c.sourceId === sourceId && c.isActive) { c.isActive = false; n++; }
 		return n;
 	}
 	async countActive(sourceType: string) { return [...this.chunks.values()].filter(c => c.sourceType === sourceType && c.isActive).length; }
@@ -74,7 +96,8 @@ export class FakeKnowledgeStore implements KnowledgeStore {
 		if (this.fail) throw new Error('db down');
 		this.searches.push(q);
 		return [...this.chunks.values()]
-			.filter(c => c.isActive && q.sourceTypes.includes(c.sourceType) && q.audiences.includes(c.audience))
+			.filter(c => c.isActive && !c.flagged && q.sourceTypes.includes(c.sourceType) && q.audiences.includes(c.audience)
+				&& (!c.facultyIds || (q.facultyId != null && c.facultyIds.includes(q.facultyId))))
 			.map(c => ({ sourceType: c.sourceType, sourceId: c.sourceId, chunkIndex: c.chunkIndex, content: c.content, trust: c.trust, distance: cosineDistance(q.embedding, c.embedding) }))
 			.sort((a, b) => a.distance - b.distance)
 			.slice(0, q.limit);

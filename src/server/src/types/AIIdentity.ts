@@ -10,5 +10,7 @@ export type AIRole = 'student' | 'manager' | 'administrator';
 export interface AIIdentity {
 	userId: string,
 	roles: AIRole[],
-	facultyId: string | null     // students only; null for staff
+	facultyId: string | null,    // students only; null for staff
+	/** Managers with `ai.chat.manager_tools` get the event-planning tools (specs/003 US6, T077). */
+	managerTools?: boolean
 }

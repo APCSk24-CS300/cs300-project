@@ -13,7 +13,7 @@ export interface ActivitySearch {
 	category: string | null,
 	openOnly: boolean,
 	limit: number,
-	ranking?: boolean   // also return category_id and training_section_key, to rank the rows for the student (migration 026)
+	ranking?: boolean   // rank the rows for the student (category_id and training_section_key come with every search, migration 026)
 }
 
 /** One activity as the assistant may see it (public fields of ai_activity_public_v). */
@@ -27,8 +27,8 @@ export interface ActivityRow {
 	registration_closes_at: string | null,
 	seats_left: number | null,
 	schedule: unknown,
-	category_id?: number | null,           // ranked searches only (migration 026)
-	training_section_key?: string | null   // ranked searches only: section of the published scoring rule, else the
+	category_id?: number | null,           // absent on a database without migration 026
+	training_section_key?: string | null   // absent without migration 026: section of the published scoring rule, else the
 	                                       // confirmed section, e.g. '2.3'; null when neither (migrations 026, 039, 042)
 }
 
@@ -59,7 +59,19 @@ export interface ToolDataStore {
 	 * The user's preferred categories: the ones they chose ("UserInterest", ai_my_interest_v) and the ones they have
 	 * verified participation in at least PREFERENCE_MIN_PARTICIPATIONS times (ai_my_participated_category_v, migration 027).
 	 */
-	myInterestCategoryIds(userId: string): Promise<number[]>
+	myInterestCategoryIds(userId: string): Promise<number[]>,
+	/** The manager's own activities with registration counts, never student names (ai_managed_activity_v, US6). */
+	myManagedActivities?(managerUserId: string, activityId: string | null, limit: number): Promise<ManagedActivityRow[]>
+}
+
+/** One activity the manager manages: totals only (FR-011). */
+export interface ManagedActivityRow {
+	activity_id: string,
+	title: string,
+	status: string,
+	confirmed: number,
+	pending: number,
+	waitlisted: number
 }
 
 /** Verified participations in a category after which it counts as a preference (the note's per-category threshold). */
@@ -94,7 +106,7 @@ export class AiToolViewsRepository implements ToolDataStore {
 	}
 
 	async searchActivities(s: ActivitySearch): Promise<ActivityRow[]> {
-		if (!s.ranking) return this.activities(s, '');
+		// Every search returns the section too, so the model can tell activities that count toward no section (migration 026).
 		try {
 			return await this.activities(s, ', category_id, training_section_key');
 		} catch (err) {
@@ -156,6 +168,16 @@ export class AiToolViewsRepository implements ToolDataStore {
 		const { rows } = await this.pool.query(
 			`SELECT activity_id, starts_at, ends_at FROM ai_my_booked_session_v WHERE user_id = $1`,
 			[userId]);
+		return rows;
+	}
+
+	async myManagedActivities(managerUserId: string, activityId: string | null, limit: number): Promise<ManagedActivityRow[]> {
+		const { rows } = await this.pool.query(
+			`SELECT activity_id, title, status, confirmed::int AS confirmed, pending::int AS pending, waitlisted::int AS waitlisted
+			 FROM ai_managed_activity_v
+			 WHERE manager_user_id = $1 AND ($2::text IS NULL OR activity_id = $2)
+			 ORDER BY title LIMIT $3`,
+			[managerUserId, activityId, limit]);
 		return rows;
 	}
 

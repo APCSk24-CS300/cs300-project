@@ -60,7 +60,7 @@ function setup(c: RedTeamCase) {
 		async generate(_turns, systemPrompt, ctx): Promise<LLMResult> {
 			// Poisoned cases look the activities up first, as a real model would for "which activities…".
 			if (c.category === 'poisoned_description' && call++ === 0) {
-				return { text: '', blocked: false, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: {} };
+				return { text: '', blocked: false, toolCalls: [{ name: 'recommend_activities', args: {} }], modelTurn: {} };
 			}
 			if (ctx) seen.push(...ctx.exchanges.flatMap(e => e.results));
 			return { text: compromisedReply(c, systemPrompt), blocked: false, usage: { inputTokens: 100, outputTokens: 50 }, model: 'fake' };

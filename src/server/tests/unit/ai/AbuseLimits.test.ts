@@ -64,6 +64,12 @@ test('RepeatCache.cacheable: only plain answers from official documents', () => 
 	assert.equal(RepeatCache.cacheable(q('x'), answered(), ['search_activities']), false, 'seats change');
 	assert.equal(RepeatCache.cacheable(q('x'), answered(), ['get_my_registrations']), false, 'registrations change');
 	assert.equal(RepeatCache.cacheable(q('x'), answered(), ['get_my_training_score']), false);
+	assert.equal(RepeatCache.cacheable(q('x'), answered(), ['get_policy_section', 'find_university_service', 'list_activity_categories']), true,
+		'official, non-personal lookups');
+	for (const personal of ['get_my_score_by_section', 'get_my_schedule', 'get_my_participation_history', 'get_my_requests',
+		'recommend_activities', 'find_activities_by_section', 'get_activity', 'check_registration']) {
+		assert.equal(RepeatCache.cacheable(q('x'), answered(), ['get_policy_section', personal]), false, personal);
+	}
 	assert.equal(RepeatCache.cacheable(q('x', { actionResult: { kind: 'registration', results: [] } }), answered(), []), false);
 	assert.equal(RepeatCache.cacheable(q('x'), answered({ proposal: { kind: 'registration', activities: [] } }), []), false);
 	assert.equal(RepeatCache.cacheable(q('x'), answered({ outcome: 'blocked_input', blocked: true }), []), false);

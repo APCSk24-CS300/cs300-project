@@ -4,7 +4,7 @@ import type { IdentityStore } from '../../src/repositories/IdentityRepository.ts
 import type { AIRole } from '../../src/types/AIIdentity.ts';
 import type { SettingsSource } from '../../src/repositories/AiSettingsRepository.ts';
 import type { RequestLogRow, RequestLogStore, ToolCallRow } from '../../src/repositories/AiRequestLogRepository.ts';
-import type { ActivityRow, ActivitySearch, BookedSessionRow, ManagedActivityRow, RegistrationRow, ToolDataStore } from '../../src/repositories/AiToolViewsRepository.ts';
+import type { ActivityRow, ActivitySearch, BookedSessionRow, ManagedActivityRow, RegistrationRow, ToolDataStore, ActivityByIdRow, ScheduleRow, ParticipationRow, RequestRow, CategoryScoreRow, PolicySectionLookupRow } from '../../src/repositories/AiToolViewsRepository.ts';
 
 export interface FakeUser { roles: AIRole[], facultyId?: string | null, permissions?: string[] }
 
@@ -103,6 +103,47 @@ export class FakeToolDataStore implements ToolDataStore {
 		if (this.fail) throw new Error('db down');
 		this.managedQueries.push({ managerUserId, activityId, limit });
 		return (this.managed[managerUserId] ?? []).filter(a => !activityId || a.activity_id === activityId).slice(0, limit);
+	}
+
+	// ---- single-purpose lookups (ToolRegistry). Rows keyed by user id, so a query for one user never sees another's. ----
+	byId: Record<string, ActivityByIdRow> = {};
+	async activityById(activityId: string) {
+		if (this.fail) throw new Error('db down');
+		return this.byId[activityId] ?? null;
+	}
+	registrationStatus: Record<string, Record<string, string>> = {};
+	async myRegistrationStatus(userId: string, activityId: string) {
+		return this.registrationStatus[userId]?.[activityId] ?? null;
+	}
+	schedule: Record<string, ScheduleRow[]> = {};
+	scheduleQueries: { userId: string, from: Date, to: Date, limit: number }[] = [];
+	async mySchedule(userId: string, from: Date, to: Date, limit: number) {
+		this.scheduleQueries.push({ userId, from, to, limit });
+		return (this.schedule[userId] ?? []).filter(r => r.ends_at >= from && r.starts_at < to).slice(0, limit);
+	}
+	participations: Record<string, ParticipationRow[]> = {};
+	async myParticipations(userId: string, limit: number) {
+		return (this.participations[userId] ?? []).slice(0, limit);
+	}
+	requests: Record<string, RequestRow[]> = {};
+	async myRequests(userId: string, status: string | null, limit: number) {
+		return (this.requests[userId] ?? []).filter(r => !status || r.status === status).slice(0, limit);
+	}
+	scoreBySection: Record<string, { semester_id: string | null, status: string, categories: CategoryScoreRow[] }> = {};
+	async myScoreBySection(userId: string, _semesterId?: string) {
+		return this.scoreBySection[userId] ?? { semester_id: null, status: 'unavailable', categories: [] };
+	}
+	sections: PolicySectionLookupRow[] = [];
+	async policySection(sectionKey: string) {
+		return this.sections.filter(r => r.section_key === sectionKey || r.section_key.startsWith(`${sectionKey}.`));
+	}
+	links: { name: string, url: string }[] = [];
+	async serviceLinks(query: string | null, limit: number) {
+		return this.links.filter(l => !query || l.name.toLowerCase().includes(query.toLowerCase())).slice(0, limit);
+	}
+	categories: string[] = [];
+	async activityCategories() {
+		return this.categories;
 	}
 }
 

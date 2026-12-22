@@ -11,6 +11,7 @@
     "start:handbook-demo": "tsx src/localHandbookDemo.ts",
     "ai:index": "tsx scripts/indexKnowledge.ts",
     "redteam": "tsx scripts/redteamLive.ts",
+    "ai:tool-eval": "tsx scripts/toolChoiceEval.ts",
     "generate-docs": "typedoc"
   },
   "keywords": [],

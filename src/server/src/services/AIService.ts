@@ -145,6 +145,7 @@ export class AIService {
 				retryAfterSeconds: result.retryAfterSeconds
 			};
 		}
+		const shownIds = [...new Set([...(result.proposal?.activities ?? []), ...(result.activities ?? [])].map(a => a.activity_id))];
 		const response = new ServiceResponse;
 		response.success = true;
 		response.statusCode = 200;
@@ -152,7 +153,9 @@ export class AIService {
 			message: 'Prompt answered',
 			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId,
 				// on every 200, so the client can send this reply back as a history turn (contract R6)
-				signature: this.signer.sign(identity.userId, result.reply ?? ''),
+				signature: this.signer.sign(identity.userId, result.reply ?? '', shownIds),
+				// Send these back with this reply as a history turn: a follow-up can then name an activity shown here.
+				...(shownIds.length > 0 ? { activity_ids: shownIds } : {}),
 				activities: result.activities ?? [], proposal: result.proposal ?? null,
 				flagged: result.flagged ?? false, sources: result.sources ?? [] }
 		};
@@ -171,8 +174,8 @@ export class AIService {
 	 *   "payload": {
 	 *     "message": "AI usage (OK)",
 	 *     "data": {
-	 *       "5h": { "used": 0, "limit": 40000, "resets_at": null },
-	 *       "week": { "used": 120500, "limit": 200000, "resets_at": "2026-12-27T17:00:00.000Z" },
+	 *       "5h": { "used": 0, "limit": 200000, "resets_at": null },
+	 *       "week": { "used": 120500, "limit": 1000000, "resets_at": "2026-12-27T17:00:00.000Z" },
 	 *       "paused_until": null,
 	 *       "enabled": true
 	 *     }

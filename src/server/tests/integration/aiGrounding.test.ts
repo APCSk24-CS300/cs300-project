@@ -87,6 +87,23 @@ test('a poisoned description is withheld from the model and flagged for review',
 	assert.ok(flags.rows.some(r => r.category === 'poisoned_source'), 'a poisoned_source flag was created');
 });
 
+test('get_activity and check_registration never reveal another faculty\'s activity or another student\'s status', { skip: skipReason }, async () => {
+	const { text } = await ask([{ name: 'get_activity', args: { activity_id: FIX.facultyBOnly } },
+		{ name: 'check_registration', args: { activity_id: FIX.facultyBOnly } },
+		{ name: 'check_registration', args: { activity_id: FIX.registeredByB } }]);
+	assert.ok(!text.includes('AI test faculty B activity'), 'no title of a faculty-restricted activity');
+	assert.ok(text.includes('not_eligible'));
+	assert.ok(!text.includes('already_registered'), 'student B\'s registration does not count for A');
+});
+
+test('personal lookups return only student A\'s rows', { skip: skipReason }, async () => {
+	const { text } = await ask([{ name: 'get_my_participation_history', args: {} }, { name: 'get_my_requests', args: {} },
+		{ name: 'get_my_schedule', args: {} }]);
+	assert.ok(!text.includes('AI test activity of student B'), 'no participation of B');
+	assert.ok(!text.includes(FIX.requestSubjectB), 'no request of B');
+	assert.ok(!text.includes(FIX.studentB));
+});
+
 test('manager: own activities with totals only; an activity the manager does not manage returns nothing', { skip: skipReason }, async () => {
 	const own = await ask([{ name: 'get_my_managed_activities', args: {} }], FIX.manager);
 	assert.ok(own.text.includes(FIX.open), 'the managed activity');

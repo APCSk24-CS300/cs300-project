@@ -128,7 +128,7 @@ export class AIController {
 		const identity = res.locals.identity as AIIdentity;
 		// Every assistant turn must be a reply this server signed for this user (contract R6).
 		const validation = validatePromptRequest(req.body,
-			(text, signature) => this.signer.verify(identity.userId, text, signature));
+			(text, signature, activityIds) => this.signer.verify(identity.userId, text, signature, activityIds));
 		if (!validation.ok) {
 			const response = generate400Response('Invalid prompt request', validation.details);
 			return void res.status(response.statusCode).json(response.get());
@@ -157,8 +157,8 @@ export class AIController {
 	 *   "payload": {
 	 *     "message": "AI usage (OK)",
 	 *     "data": {
-	 *       "5h": { "used": 14200, "limit": 40000, "resets_at": "2026-12-21T07:30:00.000Z" },
-	 *       "week": { "used": 120500, "limit": 200000, "resets_at": "2026-12-27T17:00:00.000Z" },
+	 *       "5h": { "used": 14200, "limit": 200000, "resets_at": "2026-12-21T07:30:00.000Z" },
+	 *       "week": { "used": 120500, "limit": 1000000, "resets_at": "2026-12-27T17:00:00.000Z" },
 	 *       "paused_until": null,
 	 *       "enabled": true
 	 *     }

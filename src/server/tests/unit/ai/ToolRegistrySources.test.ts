@@ -38,6 +38,6 @@ test('rejected calls and other tools add no sources', async () => {
 	const r = new ToolRegistry(new FakeToolDataStore(), Date.now, { async searchPolicy() { return [passage('4.1')]; } });
 	const session = newToolSession();
 	await r.run(student, { name: 'search_policy', args: { query: 'x', limit: 9 } }, session);
-	await r.run(student, { name: 'search_activities', args: {} }, session);
+	await r.run(student, { name: 'search_activities', args: { query: 'x' } }, session);
 	assert.deepEqual(session.sources, []);
 });

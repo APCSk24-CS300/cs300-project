@@ -90,7 +90,7 @@ test('output guard: code and other people\'s data are refused; activity cards an
 	data.activities = [{ activity_id: 'A1', title: 'Green Summer', category: 'C', organization: 'O', description: null,
 		registration_opens_at: null, registration_closes_at: null, seats_left: 1, schedule: [] }];
 	const pii = setup(async (_s, call) => call === 0
-		? { text: '', blocked: false, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: {} }
+		? { text: '', blocked: false, toolCalls: [{ name: 'search_activities', args: { query: 'green' } }], modelTurn: {} }
 		: { text: 'Green Summer. Ask lan.test@example.com, phone 0901 234 567.', blocked: false, model: 'm' },
 	{ tools: new ToolRegistry(data) });
 	const r = await pii.gateway.chat(student, ask('Find activities'));

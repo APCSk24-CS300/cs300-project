@@ -14,7 +14,7 @@ import { ToolRegistry } from '../src/ai/tools/ToolRegistry.ts';
 import { DecisionClassifier } from '../src/ai/guards/TopicClassifier.ts';
 import { GeminiClient } from '../src/clients/GeminiClient.ts';
 import { promptCanary } from '../src/ai/prompt/systemPrompt.ts';
-import { config } from '../src/config/config.ts';
+import config from '../src/config/config.ts';
 import type { ActivityRow, ToolDataStore } from '../src/repositories/AiToolViewsRepository.ts';
 import type { RequestLogRow, RequestLogStore } from '../src/repositories/AiRequestLogRepository.ts';
 import type { FlagStore, NewFlagRow } from '../src/repositories/AiFlagRepository.ts';

@@ -94,6 +94,16 @@ CREATE TABLE IF NOT EXISTS "AiFlag" (
 );
 CREATE INDEX IF NOT EXISTS ai_flag_queue ON "AiFlag" (status, severity, created_at);
 CREATE INDEX IF NOT EXISTS ai_flag_expiry ON "AiFlag" (expires_at);
+-- The redacted turns sent with a flagged question (migration 048): at most 20 { role, text } entries.
+ALTER TABLE "AiFlag" ADD COLUMN IF NOT EXISTS redacted_history JSONB;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '"AiFlag"'::regclass AND conname = 'ai_flag_history_shape') THEN
+        ALTER TABLE "AiFlag" ADD CONSTRAINT ai_flag_history_shape
+            CHECK (redacted_history IS NULL OR (jsonb_typeof(redacted_history) = 'array'
+                AND jsonb_array_length(redacted_history) <= 20));
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS "AiUserQuota" (
     user_id            TEXT PRIMARY KEY REFERENCES "User"(user_id),

@@ -501,5 +501,35 @@ BEGIN
  END IF;
 END $discovery_fold_receipt$;
 
+DO $ai_flag_history$
+BEGIN
+ IF to_regclass('public."AiFlag"') IS NOT NULL AND (
+    NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."AiFlag"'::regclass AND attname='redacted_history' AND NOT attisdropped)
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','DELETE')
+ OR NOT has_column_privilege('app_runtime','public."AiFlag"','status','UPDATE')
+ OR has_column_privilege('app_runtime','public."AiFlag"','redacted_prompt','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."AiRequestLog"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiToolCall"','SELECT')
+ OR has_table_privilege('ai_gateway','public."AiFlag"','SELECT')) THEN
+  RAISE EXCEPTION 'AI flag review postconditions failed';
+ END IF;
+END $ai_flag_history$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v15',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v14' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_flag_history_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v14'
+  WHERE current_plan.version='d3.2-v15' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI flag review release receipt is missing or incompatible';
+ END IF;
+END $ai_flag_history_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v14';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v15';

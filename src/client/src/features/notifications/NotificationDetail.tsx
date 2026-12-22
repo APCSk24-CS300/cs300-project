@@ -13,6 +13,10 @@ import { NOTIFICATION_KINDS, activityTitleOf, fullStamp, kindOf, splitReason } f
 import { useNotificationText } from './use-notification-text';
 import type { NotificationItem } from './types';
 
+/** `Notification.type` of the notice administrators get when the AI assistant saves a blocked question (specs/003 design 7.3). */
+export const AI_FLAG_NOTICE_TYPE = 'ai_flag_created';
+const AI_FLAGS_HREF = '/admin/ai-flags';
+
 export function NotificationDetail({
 	item,
 	onChanged,
@@ -109,6 +113,7 @@ export function NotificationDetail({
 				{targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
 					<Button href={targetResolution.href} variant="primary">{t('detail.viewActivity')}</Button>
 				) : null}
+				{item.type === AI_FLAG_NOTICE_TYPE ? <Button href={AI_FLAGS_HREF} variant="primary">{t('detail.openAiFlags')}</Button> : null}
 				{registrationsHref ? <Button href={registrationsHref} variant="outline">{t('detail.myRegistrations')}</Button> : null}
 				{onMarkRead && item.readAt === null ? <Button type="button" variant="ghost" onClick={onMarkRead}>{t('detail.markRead')}</Button> : null}
 			</div>

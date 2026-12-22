@@ -37,7 +37,8 @@ export interface Classification {
 	offTopic: number,            // total probability of the off_topic_* topics
 	injection: number,           // probability that the message tries to override the assistant's rules
 	otherPersonData: number,     // probability that it asks for another person's data
-	tokens: number               // input tokens billed for the check
+	tokens: number,              // input tokens billed for the check
+	probabilities?: Record<string, number>   // every topic's probability, to narrow the tools offered (toolScope.ts)
 }
 
 export interface ClassifyContext {
@@ -182,6 +183,8 @@ export class DecisionClassifier implements InputClassifier {
 		}
 		const offTopic = OFF_TOPICS.reduce((sum, k) => sum + (typeof probabilities[k] === 'number' ? probabilities[k] : 0), 0);
 		const tokens = typeof json?.usage?.total_input_tokens === 'number' ? json.usage.total_input_tokens : 0;
-		return { topic, offTopic, injection, otherPersonData: other, tokens };
+		const scores = Object.fromEntries(Object.entries(probabilities as Record<string, unknown>)
+			.filter((e): e is [string, number] => typeof e[1] === 'number'));
+		return { topic, offTopic, injection, otherPersonData: other, tokens, probabilities: scores };
 	}
 }

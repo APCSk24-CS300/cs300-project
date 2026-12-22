@@ -131,6 +131,14 @@ export class AIService {
 
 	async prompt(request: PromptRequest, identity: AIIdentity): Promise<AIServiceResult> {
 		const result = await this.gateway.chat(identity, request);
+		if (result.statusCode === 429 && result.refusal) {
+			// Paused (FR-020) or a full usage bar (FR-017): data says which and until when.
+			const response = new ServiceResponse;
+			response.success = false;
+			response.statusCode = 429;
+			response.payload = { message: result.message ?? 'Too many requests', data: result.refusal };
+			return { response, retryAfterSeconds: result.retryAfterSeconds };
+		}
 		if (result.statusCode !== 200) {
 			return {
 				response: generate503Response(result.message),
@@ -145,8 +153,45 @@ export class AIService {
 			data: { reply: result.reply, blocked: result.blocked, request_id: result.requestId,
 				// on every 200, so the client can send this reply back as a history turn (contract R6)
 				signature: this.signer.sign(identity.userId, result.reply ?? ''),
-				activities: result.activities ?? [], proposal: result.proposal ?? null }
+				activities: result.activities ?? [], proposal: result.proposal ?? null,
+				flagged: result.flagged ?? false, sources: result.sources ?? [] }
 		};
+		return { response };
+	}
+
+	/**
+	 * Service function for <code>GET /api/v1/ai/me/quota</code>: the caller's two usage bars and any pause (FR-018). Uses no units. Never throws.
+	 * @param {AIIdentity} identity - The verified caller.
+	 * @returns {Promise<AIServiceResult>}
+	 *
+	 * @example <caption>Response (200)</caption>
+	 * {
+	 *   "success": true,
+	 *   "statusCode": 200,
+	 *   "payload": {
+	 *     "message": "AI usage (OK)",
+	 *     "data": {
+	 *       "5h": { "used": 0, "limit": 40000, "resets_at": null },
+	 *       "week": { "used": 120500, "limit": 200000, "resets_at": "2026-12-27T17:00:00.000Z" },
+	 *       "paused_until": null,
+	 *       "enabled": true
+	 *     }
+	 *   }
+	 * }
+	 *
+	 * @response
+	 * - `200 OK` - Both bars, `paused_until` (ISO time or null) and `enabled` (false when the assistant is switched off for everyone or for this user)
+	 * - `503 SERVICE_UNAVAILABLE` - The AI settings or the usage rows could not be read
+	 */
+	async quota(identity: AIIdentity): Promise<AIServiceResult> {
+		const result = await this.gateway.quota(identity);
+		if (result.statusCode !== 200 || !result.quota) {
+			return { response: generate503Response(result.message) };
+		}
+		const response = new ServiceResponse;
+		response.success = true;
+		response.statusCode = 200;
+		response.payload = { message: 'AI usage', data: result.quota };
 		return { response };
 	}
 }

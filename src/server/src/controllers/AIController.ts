@@ -140,4 +140,41 @@ export class AIController {
 		}
 		return void res.status(response.statusCode).json(response.get());
 	}
+
+	/**
+	 * Handler for <code>GET /api/v1/ai/me/quota</code> (also <code>/api/ai/me/quota</code>). Requires the <code>ai.chat</code> permission. Returns the caller's two usage bars (5-hour and weekly), any pause and whether the assistant is on for them. Uses no units and is not rate limited. Supports <code>GET</code> requests.
+	 * @param {Request} _req - Express request (no body or query).
+	 * @param {Response} res - Express response.
+	 * @returns {Promise<void>}
+	 *
+	 * @example <caption>cURL</caption>
+	 * curl --header 'Authorization: Bearer <access token>' http://localhost:8080/api/v1/ai/me/quota
+	 *
+	 * @example <caption>Response (200)</caption>
+	 * {
+	 *   "success": true,
+	 *   "statusCode": 200,
+	 *   "payload": {
+	 *     "message": "AI usage (OK)",
+	 *     "data": {
+	 *       "5h": { "used": 14200, "limit": 40000, "resets_at": "2026-12-21T07:30:00.000Z" },
+	 *       "week": { "used": 120500, "limit": 200000, "resets_at": "2026-12-27T17:00:00.000Z" },
+	 *       "paused_until": null,
+	 *       "enabled": true
+	 *     }
+	 *   }
+	 * }
+	 *
+	 * @response
+	 * - `200 OK` - Both bars; `5h.resets_at` is null when no 5-hour window is running
+	 * - `401 UNAUTHORIZED` - Missing, malformed or invalid Bearer token
+	 * - `403 FORBIDDEN` - The caller's roles do not include the `ai.chat` permission
+	 * - `405 METHOD_NOT_ALLOWED` - Only GET is allowed
+	 * - `503 SERVICE_UNAVAILABLE` - The AI settings or usage rows could not be read
+	 */
+	quota = async (_req: Request, res: Response): Promise<void> => {
+		const identity = res.locals.identity as AIIdentity;
+		const { response } = await this.service.quota(identity);
+		return void res.status(response.statusCode).json(response.get());
+	}
 }

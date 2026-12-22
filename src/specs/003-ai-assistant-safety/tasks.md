@@ -78,8 +78,8 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 - [x] T026 [P] [US1] Create `server/src/ai/guards/TopicClassifier.ts` (flash-lite JSON, 2 s timeout, decision table of design 4.2, `unclassified` on failure) (done; uses the Gemini Decisions API (`gemini-decision-1`) instead of flash-lite JSON; thresholds 0.7 / 0.8)
 - [x] T027 [P] [US1] Create `server/src/ai/history/HistorySigner.ts` (HMAC-SHA256, base64url, constant-time compare) and add signature validation to `server/src/helper/validatePromptRequest.ts` (done; verified in `AIController` through `validatePromptRequest`)
 - [ ] T028 [US1] Create `server/src/ai/guards/OutputGuard.ts`: canary and prompt fragments, code, personal data, link allowlist, length (grounding checks come in US5)
-- [ ] T029 [P] [US1] Create `server/src/repositories/AiFlagRepository.ts` and `server/src/ai/flags/FlagService.ts` (category, severity, metadata only until US4 adds content)
-- [ ] T030 [US1] Wire input guard, signer and output guard into `AIGateway.chat`; return `blocked`, `flagged`, `request_id`, `signature` (partial: classifier and history signatures are wired; output guard (T028) and `flagged` are not)
+- [x] T029 [P] [US1] Create `server/src/repositories/AiFlagRepository.ts` and `server/src/ai/flags/FlagService.ts` (category, severity, metadata only until US4 adds content) (done; `AiFlagRepository` only inserts, after the log row, and a failed insert never changes the reply)
+- [ ] T030 [US1] Wire input guard, signer and output guard into `AIGateway.chat`; return `blocked`, `flagged`, `request_id`, `signature` (partial: classifier, history signatures and `flagged` are wired; the output guard (T028) is not)
 - [ ] T031 [US1] Update `docs-api` style doc for `/api/ai/chat` responses (blocked, flagged, signature)
 
 **Checkpoint**: US1 works on its own. Red-team CI run passes.
@@ -94,22 +94,22 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 
 ### Tests for User Story 2
 
-- [ ] T032 [P] [US2] Unit tests `server/tests/unit/ai/UsageBars.test.ts` (window start, reset, Monday 00:00 Asia/Saigon, reserve and settle, minimum units), using an injectable clock
-- [ ] T033 [P] [US2] Unit tests for `InFlightGuard`, `RepeatCache`, `CooldownPolicy`, `ProjectLimiter`, `IpRateLimit` in `server/tests/unit/ai/`
-- [ ] T034 [P] [US2] Integration test `server/tests/integration/aiLimits.test.ts`: fill each bar, parallel requests on an almost-full bar (only allowed ones pass), `429` bodies and `Retry-After`
+- [x] T032 [P] [US2] Unit tests `server/tests/unit/ai/UsageBars.test.ts` (window start, reset, Monday 00:00 Asia/Saigon, reserve and settle, minimum units), using an injectable clock (done; no reserve step: bars are charged after the answer, in one transaction)
+- [ ] T033 [P] [US2] Unit tests for `InFlightGuard`, `RepeatCache`, `CooldownPolicy`, `ProjectLimiter`, `IpRateLimit` in `server/tests/unit/ai/` (partial: `CooldownPolicy` tests done; the other guards do not exist yet)
+- [ ] T034 [P] [US2] Integration test `server/tests/integration/aiLimits.test.ts`: fill each bar, parallel requests on an almost-full bar (only allowed ones pass), `429` bodies and `Retry-After` (partial: the `429` bodies for a pause and a full bar are in `aiFlags.test.ts`; filling bars in parallel is not tested)
 
 ### Implementation for User Story 2
 
-- [ ] T035 [US2] Create `server/src/repositories/AiUsageWindowRepository.ts` (row lock, reset, reserve, settle) and `server/src/ai/limits/UsageBars.ts`
+- [x] T035 [US2] Create `server/src/repositories/AiUsageWindowRepository.ts` (row lock, reset, reserve, settle) and `server/src/ai/limits/UsageBars.ts` (done; the bars are charged after the answer (no reserve), both in one transaction; limits from `AISettings` with `AiUserQuota` overrides)
 - [ ] T036 [P] [US2] Create `server/src/ai/limits/InFlightGuard.ts` and `server/src/ai/limits/RepeatCache.ts`
-- [ ] T037 [P] [US2] Create `server/src/repositories/AiUserQuotaRepository.ts` and `server/src/ai/limits/CooldownPolicy.ts` (3 flags in 1 hour → 24 h)
+- [x] T037 [P] [US2] Create `server/src/repositories/AiUserQuotaRepository.ts` and `server/src/ai/limits/CooldownPolicy.ts` (3 flags in 1 hour → 24 h) (done; the pause is computed from `AiRequestLog` (flagged block reasons), not stored in `cooldown_until`)
 - [ ] T038 [P] [US2] Create `server/src/ai/limits/ProjectLimiter.ts` (RPM, RPD re-seeded from today's log, 5 concurrent calls, 5 s wait)
 - [ ] T039 [P] [US2] Create `server/src/middleware/IpRateLimit.ts` and set a 16 KB body limit on AI routes in `server/src/app.ts` (partial: 16 KB body limit done in `AIRoute.ts`; no per-IP limit)
-- [ ] T040 [US2] Wire all limits into `AIGateway.chat` in the order of contracts/ai-chat-api.md; include `usage` in replies
-- [ ] T041 [US2] Add `GET /api/ai/me/quota` in `server/src/routes/AIRoute.ts` and `server/src/controllers/AIController.ts`
+- [ ] T040 [US2] Wire all limits into `AIGateway.chat` in the order of contracts/ai-chat-api.md; include `usage` in replies (partial: the pause and the bars are wired in the contract order; in-flight, repeat cache and project limits are not; the bars are read from `GET /api/ai/me/quota`, not sent in replies)
+- [x] T041 [US2] Add `GET /api/ai/me/quota` in `server/src/routes/AIRoute.ts` and `server/src/controllers/AIController.ts` (done; permission `ai.chat`)
 - [x] T042 [P] [US2] Create `client/src/features/ai-assistant/services/ai.service.ts` and `types/ai.types.ts` (done as `client/src/features/assistant/services/assistant.service.ts` and `types/`)
-- [ ] T043 [P] [US2] Create `client/src/features/ai-assistant/components/ChatPanel.tsx` (sends and keeps signed history in memory only) and `UsageBars.tsx` (two bars, amber at 80 %, reset time in local time) with tests in `client/tests/features/ai-assistant/` (partial: chat built as `client/src/features/assistant/components/AssistantChat.tsx` (history kept in the tab's sessionStorage); `UsageBars.tsx` waits on T035 to T041)
-- [ ] T044 [US2] Add the chat page `client/src/app/(protected)/student/assistant/page.tsx` with limit and paused messages (partial: page exists; limit and paused messages wait on T035 to T041)
+- [ ] T043 [P] [US2] Create `client/src/features/ai-assistant/components/ChatPanel.tsx` (sends and keeps signed history in memory only) and `UsageBars.tsx` (two bars, amber at 80 %, reset time in local time) with tests in `client/tests/features/ai-assistant/` (partial: chat built as `client/src/features/assistant/components/AssistantChat.tsx`; usage bars done as `UsageMeter.tsx` (amber at 80 %, reset time in Vietnam time) and refreshed after each answer)
+- [x] T044 [US2] Add the chat page `client/src/app/(protected)/student/assistant/page.tsx` with limit and paused messages (done; `LimitNotice.tsx` shows the paused and full-bar messages)
 
 **Checkpoint**: US1 + US2 = first safe release.
 
@@ -146,19 +146,19 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 
 ### Tests for User Story 4
 
-- [ ] T052 [P] [US4] Unit tests `server/tests/unit/ai/Redactor.test.ts` (emails, Vietnamese and international phone numbers, own student id)
+- [x] T052 [P] [US4] Unit tests `server/tests/unit/ai/Redactor.test.ts` (emails, Vietnamese and international phone numbers, own student id) (done)
 - [ ] T053 [P] [US4] Integration test `server/tests/integration/aiNotice.test.ts`: `428` until accepted, again after a version change; no content stored for unflagged questions (partial: the `428` part is dropped (21/12/2026, design 7.1); the no-stored-content check is still to do)
-- [ ] T054 [P] [US4] Integration test for flag review and the 30-day clean-up in `server/tests/integration/aiFlags.test.ts`
+- [x] T054 [P] [US4] Integration test for flag review and the 30-day clean-up in `server/tests/integration/aiFlags.test.ts` (done; the clean-up is unit-tested in `aiMaintenance.test.ts`)
 
 ### Implementation for User Story 4
 
 - [ ] ~~T055 [US4] Write the notice text (design 7.1) in `server/src/ai/prompt/notice.ts`; create `server/src/repositories/AiConsentRepository.ts`; add the notice check to `AIGateway.chat`~~ (dropped 21/12/2026: the notice is always shown in the chat, nothing to accept (design 7.1))
 - [ ] ~~T056 [US4] Add `GET /api/ai/notice` and `POST /api/ai/notice/accept` to `server/src/routes/AIRoute.ts` and `AIController.ts`~~ (dropped 21/12/2026: no notice endpoints (design 7.1))
-- [ ] T057 [US4] Create `server/src/ai/guards/Redactor.ts`; make `FlagService` store redacted content with `expires_at`; add "saved for review" to flagged replies
-- [ ] T058 [US4] Add flag endpoints to `AdminAIController` and `AdminAIRoute` with `AuditLog`
-- [ ] T059 [US4] Create `server/src/jobs/aiMaintenance.ts` (on start and every 24 h delete expired flags); start it in `server/src/index.ts`
+- [x] T057 [US4] Create `server/src/ai/guards/Redactor.ts`; make `FlagService` store redacted content with `expires_at`; add "saved for review" to flagged replies (done; redacted question, reply and up to 20 turns of history (migration 048); flags expire after 30 days)
+- [x] T058 [US4] Add flag endpoints to `AdminAIController` and `AdminAIRoute` with `AuditLog` (done as `AdminAiFlagController.ts` and `AdminAiFlagsRoute.ts` at `/api/v1/admin/ai/flags`, admin envelope; holders of `ai.flags.review` get one in-app notification while none is unread)
+- [x] T059 [US4] Create `server/src/jobs/aiMaintenance.ts` (on start and every 24 h delete expired flags); start it in `server/src/index.ts` (done; flags only, the timer is unref'd)
 - [ ] T060 [P] [US4] Create `client/src/features/ai-assistant/components/AINoticeModal.tsx` and `ChatDisclaimer.tsx` with accessibility tests (axe) (partial: the modal is dropped (21/12/2026, design 7.1); the two notice lines are in `AssistantChat.tsx`)
-- [ ] T061 [P] [US4] Create `client/src/features/admin-ai/components/FlagQueue.tsx` and `client/src/app/(protected)/admin/ai/flags/page.tsx`
+- [x] T061 [P] [US4] Create `client/src/features/admin-ai/components/FlagQueue.tsx` and `client/src/app/(protected)/admin/ai/flags/page.tsx` (done as `client/src/features/admin-ai-flags/` and `client/src/app/(protected)/admin/ai-flags/page.tsx`)
 - [ ] T062 [US4] Add a note to `specs/002-ai-prompt-endpoint/spec.md` FR-014 pointing to this feature's FR-031 and FR-032
 
 **Checkpoint**: US4 works; the notice matches what is actually stored.
@@ -185,9 +185,9 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 - [x] T068 [US5] Create `server/src/ai/retrieval/Retriever.ts` with the filtered query of design 6.3 and the distance threshold (done; audience and source filters inside the query, distance threshold, 10-minute query cache)
 - [x] T069 [US5] (started: `search_activities`, `get_my_registrations`) Create `server/src/repositories/AiToolViewsRepository.ts` and the five student tools in `server/src/ai/tools/student/`; create `server/src/ai/tools/ToolRegistry.ts` (done; tools are `search_activities`, `get_my_registrations`, `get_my_training_score`, `search_policy`, `search_handbook`, plus `show_activities` and `propose_registrations`, all in `ToolRegistry.ts`; no `get_activity`)
 - [x] T070 [US5] Add the function-calling loop (max 3 rounds, `AiToolCall` rows) to `GeminiClient` and `AIGateway`; strip identifying fields from tool results (FR-013)
-- [ ] T071 [US5] Add grounding checks (activities and points must come from sources) to `OutputGuard`; return `sources`
+- [ ] T071 [US5] Add grounding checks (activities and points must come from sources) to `OutputGuard`; return `sources` (partial: `sources` is returned (policy sections and handbook passages from the tool results, at most 6); no grounding checks yet)
 - [ ] T072 [US5] Add the 5-minute re-index of changed activities to `aiMaintenance` and the `POST /knowledge/reindex` endpoint
-- [ ] T073 [P] [US5] Create `client/src/features/ai-assistant/components/SourceList.tsx` under each answer
+- [x] T073 [P] [US5] Create `client/src/features/ai-assistant/components/SourceList.tsx` under each answer (done as `client/src/features/assistant/components/SourceList.tsx`)
 - [x] T087 [US5] Add the views `ai_my_interest_v` and `ai_my_schedule_v` and their `ai_gateway` grants to `src/db/ai_schema.sql` (done as `ai_my_interest_v`, `ai_my_booked_session_v` and `ai_my_participated_category_v`)
 - [x] T088 [US5] Create `server/src/ai/tools/student/recommendActivities.ts`: select and rank candidates in code (FR-039), return up to 5 with reason codes; register it in `ToolRegistry`; add the recommendation cases to `cases.jsonl` (done inside `search_activities` (`pickRecommendations` in `ToolRegistry.ts`) instead of a separate tool; red-team cases wait on T020)
 

@@ -204,7 +204,7 @@ The `ai_gateway` role can `SELECT` only the `ai_*_v` views, `AiKnowledgeChunk`, 
 
 ### 7.1 Logging and the chat notice
 
-Every request writes one `AiRequestLog` row with who (user, role, faculty), what (topic, outcome, block reason, rule hits), cost (model, tokens, estimated `cost_usd`), performance (latencies, tool rounds) and traceability (`request_id`, prompt version). **Message content is not stored**, except in `AiFlag` for blocked or suspicious requests, redacted and deleted after 30 days.
+Every request writes one `AiRequestLog` row with who (user, role, faculty), what (topic, outcome, block reason, rule hits), cost (model, tokens, estimated `cost_usd`), performance (latencies, tool rounds) and traceability (`request_id`, prompt version). **Message content is not stored**, except in `AiFlag` for questions the classifier blocks as an injection attempt or a request for another person's data: the question, the reply and up to 20 turns of the chat history, with emails, phone numbers and 8-digit student IDs redacted, deleted after 30 days.
 
 Users are told before they type, by two lines that are always shown under the input box. There is no first-use notice to accept: the team chose an always-visible notice instead, so the server never returns `428` and `AiConsent` is not used.
 
@@ -218,7 +218,7 @@ Users are told before they type, by two lines that are always shown under the in
 
 ### 7.3 Flag review
 
-`AiFlag` rows are queued by severity. An administrator sees the redacted question, the reply, the reason and the tool calls, and marks the flag `false_positive` (added to the red-team set as a legitimate question), `confirmed_abuse` (optionally limit the user) or `bypass_found` (added to the red-team set, then fixed). Each decision writes `AuditLog`.
+`AiFlag` rows are queued newest first at `/admin/ai-flags`, filtered by status (open by default) and severity. When a flag is saved, every holder of `ai.flags.review` gets one in-app notification linking to the queue, unless they already have an unread one; it names no student. An administrator sees the redacted question, the redacted history, the reply, the reason, the request metadata and the tool calls, writes a note, and marks the flag `false_positive` (added to the red-team set as a legitimate question), `confirmed_abuse` (optionally limit the user) or `bypass_found` (added to the red-team set, then fixed). Each decision writes `AuditLog` with the note as the reason, and a flag can be reviewed once (`409` after that). Three flags within one hour in the last 24 hours pause the assistant for that student until 24 hours after the third flag.
 
 ### 7.4 Settings and kill switch
 
@@ -248,7 +248,7 @@ Per-user overrides and pauses live in `AiUserQuota`.
 | 5-hour | Starts at the first message after the previous window ended | 40,000 units |
 | Weekly | Resets Monday 00:00 Asia/Saigon | 200,000 units |
 
-Units are main-call, classifier and embedding tokens, with a minimum of 500 per request so refused spam still counts. A request needs room in **both** bars; units are reserved before the call and corrected after it. A full bar returns `429` with `limit` and `resets_at`. The chat header shows both bars from `GET /api/ai/me/quota`.
+Units are main-call, classifier and embedding tokens, with a minimum of 500 per request so refused spam still counts. A request needs room in **both** bars. Units are charged to both bars after the answer, in one transaction (there is no reservation, so parallel requests on an almost-full bar can overshoot by one request each). A full bar returns `429` with `reason: "quota"`, `bar`, `limit`, `used` and `resets_at`, and no model call. Limits come from `AISettings`, with per-user overrides in `AiUserQuota`. The chat header shows both bars from `GET /api/ai/me/quota`.
 
 ### 7.6 Free tier rules
 
@@ -300,10 +300,10 @@ Status as of 21/12/2026. Task-level detail is in `src/specs/003-ai-assistant-saf
 | --- | --- | --- |
 | 1 | `POST /api/ai/prompt`, system prompt, rate limit | Done |
 | 2 | Schema, permissions, kill switch, request log | Done |
-| 3 | Input and output guards, signed history, red-team set | Partly done: input classifier and signed history are built. To do: rule filter, output guard, flagging, red-team set |
-| 4 | Usage bars, abuse limits, notice | Partly done: 16 KB body limit and the always-visible notice lines are built. To do: usage bars, one request in flight, repeat cache, per-IP and project-wide limits, budget stop |
-| 5 | Knowledge index, retrieval, student and manager tools | Mostly done: policy and handbook index, filtered retrieval, student tools with recommendations and registration from the chat, manager section suggestions (spec 010). To do: `sources` in replies, manager chat tools |
-| 6 | Admin dashboard, flag review, knowledge upload; optional own container | Not started |
+| 3 | Input and output guards, signed history, red-team set | Partly done: input classifier, signed history and flagging (redacted flags, admin notification, pause after 3 flags) are built. To do: rule filter, output guard, red-team set |
+| 4 | Usage bars, abuse limits, notice | Partly done: 16 KB body limit, the always-visible notice lines, the two usage bars (`GET /api/ai/me/quota`, bars in the chat header) and the flag pause are built. To do: one request in flight, repeat cache, per-IP and project-wide limits, budget stop |
+| 5 | Knowledge index, retrieval, student and manager tools | Mostly done: policy and handbook index, filtered retrieval, student tools with recommendations and registration from the chat, manager section suggestions (spec 010). `sources` in replies are built. To do: manager chat tools, grounding checks |
+| 6 | Admin dashboard, flag review, knowledge upload; optional own container | Partly done: flag review (`/admin/ai-flags`, migration 048) is built. To do: dashboard, knowledge upload |
 
 ## 12. Team decisions (18/11/2026)
 

@@ -4432,7 +4432,7 @@ export interface components {
                 avatarUrl: string;
             };
         };
-        /** @description The request contains only currentPassword and newPassword. New-password confirmation is checked by the FE before sending. The new password must be at least 6 characters. */
+        /** @description The request contains only currentPassword and newPassword. New-password confirmation is checked by the FE before sending. The new password must be at least 8 characters. */
         ChangePasswordRequest: {
             /** Format: password */
             currentPassword: string;

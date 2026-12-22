@@ -62,7 +62,7 @@ No production test code loads files from `src/specs/` by path (existing referenc
 
 ## 4. Remaining Open Follow-Ups (Not Changed on This Branch)
 
-- **Password minimum length mismatch**: `BR-ACC-09` and `NFR-SEC-02` specify **8** characters, while `src/server/src/services/AuthService.ts:191` enforces **6** Unicode characters (`AuthService.test.ts:212` tests this). Align code and tests if the team enforces 8 characters.
+- **Password minimum length mismatch (resolved)**: `src/server/src/services/AuthService.ts` and `AuthService.test.ts` have been aligned to the 8-character Unicode minimum required by `BR-ACC-09` and `NFR-SEC-02` (matching the existing client rule).
 - **Duplicate DB requirements file**: Both `docs/analysis-and-design/db/business-requirement.md` (older) and `docs/analysis-and-design/db/business-requirements.md` (current, updated here) exist in the repository; consider retiring the older singular file in a separate cleanup PR.
 - **Code/test defects documented in group reviews**: See §5 of [`db-schema.md`](db-schema.md), [`fg05-activity-discovery.md`](fg05-activity-discovery.md), and [`fg13-homepage-overview.md`](fg13-homepage-overview.md).
 - Untracked template `spec-kit-test-case-review-log-by-uc.md` at the repository root was left untouched.

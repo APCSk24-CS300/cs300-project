@@ -10,7 +10,7 @@ import { withAuth, withFailureSwitch } from "@/mocks/handlers/guards";
 /** The defaults of db/ai_schema.sql, as typed values. */
 export const DEFAULT_AI_SETTINGS: Record<string, unknown> = {
   "ai.enabled": true, "ai.monthly_budget_usd": 5, "ai.budget_alert_percent": 80,
-  "ai.limit.5h.student": 40000, "ai.limit.week.student": 200000, "ai.limit.5h.manager": 80000, "ai.limit.week.manager": 400000,
+  "ai.limit.5h.student": 200000, "ai.limit.week.student": 1000000, "ai.limit.5h.manager": 80000, "ai.limit.week.manager": 400000,
   "ai.limit.min_units": 500, "ai.limit.project_rpm": 8, "ai.limit.project_rpd": 200,
   "ai.model.chat": "gemini-2.5-flash", "ai.model.classifier": "gemini-2.5-flash-lite", "ai.model.embedding": "gemini-embedding-001",
   "ai.notice.version": "1",

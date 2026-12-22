@@ -65,7 +65,7 @@ export function weekWindow(nowMs: number): { start: Date, end: Date } {
  * @returns {Bars}
  *
  * @example <caption>Result (no question yet this week)</caption>
- * { "5h": { used: 0, limit: 40000, resetsAt: null }, week: { used: 0, limit: 200000, resetsAt: 2026-12-27T17:00:00.000Z } }
+ * { "5h": { used: 0, limit: 200000, resetsAt: null }, week: { used: 0, limit: 1000000, resetsAt: 2026-12-27T17:00:00.000Z } }
  */
 export function barsOf(rows: readonly UsageWindowRow[], limits: { h5: number, week: number }, nowMs: number): Bars {
 	const running = (row: UsageWindowRow | undefined) =>

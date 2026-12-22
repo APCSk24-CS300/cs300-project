@@ -41,6 +41,7 @@ Limits that affect the steps below:
 - The same question asked again within 2 minutes is answered from memory: the bars do not move. Ask a different question each time.
 - Send one question at a time. A second one while the first is still running is refused ("one question at a time").
 - The whole project allows 8 model requests a minute and 200 a day (`ai.limit.project_rpm`, `ai.limit.project_rpd`). Over that, the assistant answers that it is busy.
+- Student bars default to 200,000 units per 5 hours and 1,000,000 per week (migration 055). The demo seed (`seed_ai.sql`) gives student1 its own row in `AiUserQuota` with the old 40,000 and 200,000, which wins over the default; section 2, step 3 clears it.
 
 | Account | User ID | Used for |
 | --- | --- | --- |
@@ -72,10 +73,10 @@ Do this after section 1, so some usage is already counted.
    ON CONFLICT (user_id) DO UPDATE SET limit_5h = 600;
    ```
 2. Ask another question. Expect "You have reached your 5-hour limit" with a reset time.
-3. Restore the default limit, then ask again. Expect a normal answer.
+3. Clear student1's own limits so the student defaults apply (200,000 and 1,000,000), then ask again. Expect a normal answer.
 
    ```sql
-   UPDATE "AiUserQuota" SET limit_5h = 40000 WHERE user_id = 'SEED-STUDENT-1';
+   UPDATE "AiUserQuota" SET limit_5h = NULL, limit_week = NULL WHERE user_id = 'SEED-STUDENT-1';
    ```
 
 ## 3. Flags and 24-hour pause (student2)
@@ -139,4 +140,4 @@ WHERE user_id = 'SEED-STUDENT-2' AND outcome = 'blocked_input'
   AND created_at > now() - interval '25 hours';
 ```
 
-Check that student1's limit is back to 40000 (section 2, step 3).
+Check that student1 has no own limits left (section 2, step 3): `SELECT limit_5h, limit_week FROM "AiUserQuota" WHERE user_id = 'SEED-STUDENT-1';` gives two empty values.

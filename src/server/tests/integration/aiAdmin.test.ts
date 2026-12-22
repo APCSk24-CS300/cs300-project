@@ -155,7 +155,7 @@ test('user quota: defaults and bars, override, disable, lift a flag pause; each 
 	const before = await call('GET', '/admin/ai/users/student-1/quota', 'admin-1');
 	assert.equal(before.status, 200);
 	assert.equal(before.body.data.limit5h, null);
-	assert.equal(before.body.data.bars['5h'].limit, 40000, 'role default');
+	assert.equal(before.body.data.bars['5h'].limit, 200000, 'role default');
 	assert.equal(before.body.data.pause.paused, true, 'three flags within an hour');
 	const bad = await call('PUT', '/admin/ai/users/student-1/quota', 'admin-1', { limit5h: -1, extra: 1, reason: 'x' });
 	assert.equal(bad.status, 400);

@@ -10,6 +10,7 @@
     "start": "tsx src/index.ts",
     "start:handbook-demo": "tsx src/localHandbookDemo.ts",
     "ai:index": "tsx scripts/indexKnowledge.ts",
+    "redteam": "tsx scripts/redteamLive.ts",
     "generate-docs": "typedoc"
   },
   "keywords": [],

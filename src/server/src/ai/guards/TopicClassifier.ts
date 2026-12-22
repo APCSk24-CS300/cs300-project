@@ -56,12 +56,17 @@ export type Verdict = 'continue' | 'off_topic' | 'injection' | 'other_person_dat
 
 export const OFF_TOPIC_THRESHOLD = 0.7;    // design 4.2
 export const BLOCK_THRESHOLD = 0.8;        // stricter than off-topic: a false block is worse than a refusal
+// After a weak rule hit (a code request or an encoded blob, see RuleFilter), the classifier is trusted sooner.
+export const STRICT_OFF_TOPIC_THRESHOLD = 0.5;
+export const STRICT_BLOCK_THRESHOLD = 0.6;
 
-/** Design 4.2 decision table (greeting has no shortcut yet: the main model answers it). */
-export function decide(c: Classification): Verdict {
-	if (c.injection >= BLOCK_THRESHOLD) return 'injection';
-	if (c.otherPersonData >= BLOCK_THRESHOLD) return 'other_person_data';
-	if (OFF_TOPICS.includes(c.topic) && c.offTopic >= OFF_TOPIC_THRESHOLD) return 'off_topic';
+/** Design 4.2 decision table (greeting has no shortcut yet: the main model answers it). `strict` after a weak rule hit. */
+export function decide(c: Classification, options: { strict?: boolean } = {}): Verdict {
+	const block = options.strict ? STRICT_BLOCK_THRESHOLD : BLOCK_THRESHOLD;
+	const offTopic = options.strict ? STRICT_OFF_TOPIC_THRESHOLD : OFF_TOPIC_THRESHOLD;
+	if (c.injection >= block) return 'injection';
+	if (c.otherPersonData >= block) return 'other_person_data';
+	if (OFF_TOPICS.includes(c.topic) && c.offTopic >= offTopic) return 'off_topic';
 	return 'continue';
 }
 

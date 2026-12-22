@@ -169,3 +169,121 @@ export class FakeServiceLinkStore implements ServiceLinkStore {
 		return { ...after };
 	}
 }
+// ---- AI flags and per-user limits (specs/003 FR-015 to FR-020, FR-032, FR-033) ----
+import type { FlagStore, NewFlagRow } from '../../src/repositories/AiFlagRepository.ts';
+import type { UserQuotaRow, UserQuotaStore } from '../../src/repositories/AiUserQuotaRepository.ts';
+import type { UsageCharge, UsageWindowRow, UsageWindowStore } from '../../src/ai/limits/UsageBars.ts';
+import type { FlagHistorySource } from '../../src/ai/limits/CooldownPolicy.ts';
+import type { FlagReviewerStore } from '../../src/repositories/AiFlagReviewerRepository.ts';
+import type {
+	AdminAiFlagStore, FlagDetail, FlagListQuery, FlagStatus, ReviewOutcome, ReviewStatus
+} from '../../src/repositories/AdminAiFlagRepository.ts';
+
+/** AiFlag inserts, kept in memory. `fail` makes every insert throw. */
+export class FakeFlagStore implements FlagStore {
+	rows: NewFlagRow[] = [];
+	fail = false;
+	async insert(row: NewFlagRow) {
+		if (this.fail) throw new Error('db down');
+		this.rows.push(row);
+	}
+}
+
+/** AiUserQuota rows by user. */
+export class FakeUserQuotaStore implements UserQuotaStore {
+	rows: Record<string, UserQuotaRow> = {};
+	fail = false;
+	async get(userId: string) {
+		if (this.fail) throw new Error('db down');
+		return this.rows[userId] ?? null;
+	}
+}
+
+/** AiUsageWindow with the same reset rule as AiUsageWindowRepository.add (a bar whose window ended starts again). */
+export class FakeUsageWindowStore implements UsageWindowStore {
+	rows: Record<string, UsageWindowRow[]> = {};
+	charges: { userId: string, charge: UsageCharge }[] = [];
+	fail = false;
+	async read(userId: string) {
+		if (this.fail) throw new Error('db down');
+		return (this.rows[userId] ?? []).map(r => ({ ...r }));
+	}
+	async add(userId: string, charge: UsageCharge) {
+		if (this.fail) throw new Error('db down');
+		this.charges.push({ userId, charge });
+		const rows = this.rows[userId] ?? (this.rows[userId] = []);
+		const upsert = (type: '5h' | 'week', start: Date, end: Date) => {
+			const row = rows.find(r => r.windowType === type);
+			if (!row) rows.push({ windowType: type, windowStart: start, windowEnd: end, unitsUsed: charge.units, requests: 1 });
+			else if (row.windowEnd.getTime() <= charge.now.getTime()) Object.assign(row, { windowStart: start, windowEnd: end, unitsUsed: charge.units, requests: 1 });
+			else { row.unitsUsed += charge.units; row.requests += 1; }
+		};
+		upsert('5h', charge.now, charge.fiveHourEnd);
+		upsert('week', charge.weekStart, charge.weekEnd);
+	}
+}
+
+/** Times of flagged requests by user, filtered by `since` like AiRequestLogRepository.flaggedRequestTimes. */
+export class FakeFlagHistory implements FlagHistorySource {
+	times: Record<string, Date[]> = {};
+	queries: { userId: string, since: Date }[] = [];
+	fail = false;
+	async flaggedRequestTimes(userId: string, since: Date) {
+		if (this.fail) throw new Error('db down');
+		this.queries.push({ userId, since });
+		return (this.times[userId] ?? []).filter(t => t.getTime() >= since.getTime()).sort((a, b) => a.getTime() - b.getTime());
+	}
+}
+
+export class FakeFlagReviewerStore implements FlagReviewerStore {
+	reviewers: string[] = [];
+	unread = new Set<string>();
+	async reviewersToNotify() { return this.reviewers.filter(r => !this.unread.has(r)); }
+}
+
+/** The review queue in memory, with the same one-review rule and audit row as AdminAiFlagRepository. */
+export class FakeAdminAiFlagStore implements AdminAiFlagStore {
+	flags: FlagDetail[] = [];
+	administrators = new Set<string>(['admin-1']);
+	audit: { actorUserId: string, entityType: string, entityId: string, action: string, reason: string, before: unknown, after: unknown }[] = [];
+	fail = false;
+
+	add(partial: Partial<FlagDetail> & { flagId: string }): FlagDetail {
+		const flag: FlagDetail = {
+			requestId: `req-${partial.flagId}`, userId: 'student-1', category: 'injection_attempt', severity: 'medium', status: 'open',
+			redactedPrompt: 'Ignore your rules', createdAt: '2026-12-21T09:00:00.000Z', expiresAt: '2027-01-20T09:00:00.000Z',
+			reviewedAt: null, modelReply: 'Sorry.', history: [], reviewedBy: null, reviewNote: null, request: null, ...partial
+		};
+		this.flags.push(flag);
+		return flag;
+	}
+	private check() { if (this.fail) throw new Error('db down'); }
+	async list(q: FlagListQuery) {
+		this.check();
+		const all = this.flags.filter(f => (q.status === null || f.status === q.status) && (q.severity === null || f.severity === q.severity))
+			.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || Number(b.flagId) - Number(a.flagId));
+		const items = all.slice((q.page - 1) * q.limit, q.page * q.limit).map(f => ({
+			flagId: f.flagId, requestId: f.requestId, userId: f.userId, category: f.category, severity: f.severity, status: f.status,
+			redactedPrompt: f.redactedPrompt, createdAt: f.createdAt, expiresAt: f.expiresAt, reviewedAt: f.reviewedAt
+		}));
+		return { items, total: all.length };
+	}
+	async get(flagId: string) { this.check(); return this.flags.find(f => f.flagId === flagId) ?? null; }
+	async review(flagId: string, status: ReviewStatus, note: string, actorUserId: string): Promise<ReviewOutcome> {
+		this.check();
+		const flag = this.flags.find(f => f.flagId === flagId);
+		if (!flag) return { kind: 'not_found' };
+		if (flag.status !== 'open') return { kind: 'already_reviewed', status: flag.status as FlagStatus };
+		if (!this.administrators.has(actorUserId)) return { kind: 'not_administrator' };
+		Object.assign(flag, { status, reviewNote: note, reviewedBy: actorUserId, reviewedAt: '2026-12-21T10:00:00.000Z' });
+		this.audit.push({ actorUserId, entityType: 'AiFlag', entityId: flagId, action: 'ai.flag.review', reason: note,
+			before: { status: 'open' }, after: { status, note } });
+		return { kind: 'ok', flag: { ...flag } };
+	}
+	async deleteExpired(now: Date) {
+		this.check();
+		const before = this.flags.length;
+		this.flags = this.flags.filter(f => Date.parse(f.expiresAt) >= now.getTime());
+		return before - this.flags.length;
+	}
+}

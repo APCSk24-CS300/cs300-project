@@ -51,5 +51,14 @@ export function createAIRoute(controller: AIController, mw: AIRouteMiddleware): 
 		controller.prompt
 	);
 
+	// Usage bars and pause (FR-018): reads only, uses no units, so no rate limit or body checks.
+	router.all('/me/quota',
+		ValidatorMiddleware.validateMethod([HTTPMethod.GET]),
+		ValidatorMiddleware.validateAccessToken,
+		mw.loadIdentity,
+		mw.requirePermission('ai.chat'),
+		controller.quota
+	);
+
 	return router;
 }

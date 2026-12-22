@@ -2,9 +2,9 @@ import type { ToolCall, ToolDeclaration } from '../../clients/LLMClient.ts';
 import type { ActivityRow, BookedSessionRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
 import { overlaps } from '../../helper/scheduleOverlap.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
-import type { ActivityCard, RecommendationReason } from '../../types/ChatResult.ts';
+import type { ActivityCard, ChatSource, RecommendationReason } from '../../types/ChatResult.ts';
 import { toIso, toVietnamTime } from './vietnamTime.ts';
-import type { PolicySearch } from '../retrieval/Retriever.ts';
+import type { HandbookPassage, PolicyPassage, PolicySearch } from '../retrieval/Retriever.ts';
 import type { SectionGapSource } from './sectionGaps.ts';
 
 /** What happened when the server ran one tool call; becomes one AiToolCall row. */
@@ -26,11 +26,55 @@ export interface ToolOutcome {
 export interface ToolSession {
 	found: Map<string, ActivityCard>,
 	shown: string[],
-	proposed: string[] | null
+	proposed: string[] | null,
+	sources: ChatSource[]         // passages search_policy and search_handbook returned, without duplicates (FR-034)
 }
 
 export function newToolSession(): ToolSession {
-	return { found: new Map(), shown: [], proposed: null };
+	return { found: new Map(), shown: [], proposed: null, sources: [] };
+}
+
+/** At most this many sources are listed under an answer (design 4.3: the prompt holds at most 6 chunks). */
+export const MAX_SOURCES = 6;
+const MAX_LABEL = 160;
+
+const unescapeTags = (text: string) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+function shorten(text: string): string {
+	const t = text.replace(/\s+/g, ' ').trim();
+	return t.length > MAX_LABEL ? `${t.slice(0, MAX_LABEL - 1).trimEnd()}…` : t;
+}
+
+/** "Training policy, section 4.1" for a search_policy row. */
+export function policySource(row: PolicyPassage): ChatSource {
+	return { kind: 'policy', policy_key: row.policy_key, section_key: row.section_key,
+		label: `Training policy, section ${row.section_key}` };
+}
+
+/**
+ * A search_handbook row as a source. The label is the passage's first line (part, chapter, article and pages, see
+ * handbookDocuments.ts) without the handbook title; `ref` is the handbook unit, so two pieces of one article are one source.
+ */
+export function handbookSource(row: HandbookPassage): ChatSource {
+	const ref = row.source.split('#')[0];
+	const header = unescapeTags(row.content.split('\n')[0] ?? '');
+	const parts = header.split(' › ');
+	const where = parts.length > 1 ? parts.slice(1).join(' › ') : header;
+	return { kind: 'handbook', ref, label: shorten(`Student handbook: ${where || ref}`) };
+}
+
+const sourceKey = (s: ChatSource) => (s.kind === 'policy' ? `policy:${s.policy_key}:${s.section_key}` : `handbook:${s.ref}`);
+
+/** Adds sources to the session, keeping the first of each and at most MAX_SOURCES. */
+function addSources(session: ToolSession, sources: ChatSource[]) {
+	const seen = new Set(session.sources.map(sourceKey));
+	for (const source of sources) {
+		if (session.sources.length >= MAX_SOURCES) return;
+		const key = sourceKey(source);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		session.sources.push(source);
+	}
 }
 
 const MAX_SHOWN = 10;
@@ -54,7 +98,8 @@ interface ToolDef {
 	needsPolicy?: boolean,                    // offered only when a policy search is configured
 	needsHandbook?: boolean,                  // offered only when that search can also search the handbook
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
-	cards?(rows: unknown[]): ActivityCard[]
+	cards?(rows: unknown[]): ActivityCard[],
+	sources?(rows: unknown[]): ChatSource[]   // knowledge searches: the passages the answer may cite
 }
 
 /** A tool that reads nothing: it only records a choice in the session (display or proposal). */
@@ -435,7 +480,8 @@ const TOOLS: ToolDef[] = [
 			if (!query) throw new ArgumentError('query must be a non-empty text');
 			return deps.policy!.searchPolicy(query, optLimit(args, 6, 4));
 		},
-		forModel: row => row
+		forModel: row => row,
+		sources: rows => (rows as PolicyPassage[]).map(policySource)
 	},
 	{
 		declaration: {
@@ -462,7 +508,8 @@ const TOOLS: ToolDef[] = [
 			if (!query) throw new ArgumentError('query must be a non-empty text');
 			return deps.policy!.searchHandbook!(query, optLimit(args, 6, 4));
 		},
-		forModel: row => row
+		forModel: row => row,
+		sources: rows => (rows as HandbookPassage[]).map(handbookSource)
 	}
 ];
 
@@ -537,6 +584,7 @@ export class ToolRegistry {
 				const recommendation = card.recommendation ?? session.found.get(card.activity_id)?.recommendation;
 				session.found.set(card.activity_id, recommendation ? { ...card, recommendation } : card);
 			}
+			if (tool.sources) addSources(session, tool.sources(rows));
 			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, cards);
 		} catch (err) {
 			if (err instanceof ArgumentError) return done(false, { error: err.message }, null);

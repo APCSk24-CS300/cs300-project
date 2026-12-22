@@ -12,6 +12,7 @@ const { FakeAdminWorld, WorldAccessStore, FakeAdminUserStore, FakeAccountPermiss
 const { FakeAdminConfigStore } = await import('../helpers/adminConfigFake.ts');
 const { FakeAdminReportStore } = await import('../helpers/adminReportFake.ts');
 const { FakeAdminLookupStore } = await import('../helpers/adminLookupFake.ts');
+const { FakeAdminAiFlagStore } = await import('../helpers/fakes.ts');
 
 // T085: every administration route, in every state of the caller. Method is checked first (405), then the token (401), then
 // the account and permission (403); only an enabled administrator gets past the guards.
@@ -65,7 +66,10 @@ const OPERATIONS: [string, string, string][] = [
 	['GET', '/admin/reports/overview', '/admin/reports/overview'],
 	['GET', '/admin/reports/activities', '/admin/reports/activities'],
 	['GET', '/admin/reports/registrations', '/admin/reports/registrations'],
-	['GET', '/admin/reports/training-scores', '/admin/reports/training-scores']
+	['GET', '/admin/reports/training-scores', '/admin/reports/training-scores'],
+	['GET', '/admin/ai/flags', '/admin/ai/flags'],
+	['GET', '/admin/ai/flags/:flagId', '/admin/ai/flags/1'],
+	['PATCH', '/admin/ai/flags/:flagId', '/admin/ai/flags/1']
 ];
 
 async function call(method: string, path: string, sub: string | null) {
@@ -80,6 +84,7 @@ before(() => {
 	console.error = () => {};
 	world = FakeAdminWorld.default();
 	world.users.get('admin2')!.active = false;
+	world.force('admin', 'ai.flags.review');
 	const config = new FakeAdminConfigStore(world);
 	const users = new FakeAdminUserStore(world);
 	const app = createApp({
@@ -93,6 +98,7 @@ before(() => {
 		adminImportStore: new FakeAdminImportStore(world, users, config),
 		adminReportStore: new FakeAdminReportStore(),
 		adminLookupStore: new FakeAdminLookupStore(),
+		adminAiFlagStore: new FakeAdminAiFlagStore(),
 		adminOrganizationMemberStore: { list: async () => ({ kind: 'not_found' }), assign: async () => ({ kind: 'not_found' }), end: async () => ({ kind: 'not_found' }) },
 		quiet: true
 	});

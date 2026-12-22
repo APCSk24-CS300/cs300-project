@@ -81,6 +81,25 @@ export class AiRequestLogRepository implements RequestLogStore {
 			 r.latencyMs, r.llmLatencyMs ?? null, r.retrievalMs ?? null, r.toolRounds, r.sourceCount]);
 	}
 
+	/**
+	 * Times of the user's flagged requests since a moment: rows blocked by the input classifier as an injection attempt or a question about another person (FR-020). Reads only metadata, so <code>ai_gateway</code> needs no grant on AiFlag.
+	 * @param {string} userId - The verified caller.
+	 * @param {Date} since - The earliest time to include.
+	 * @returns {Promise<Date[]>} Oldest first.
+	 *
+	 * @example <caption>Usage</caption>
+	 * await repo.flaggedRequestTimes('23127001', new Date(Date.now() - FLAG_LOOKBACK_MS));
+	 */
+	async flaggedRequestTimes(userId: string, since: Date): Promise<Date[]> {
+		const { rows } = await this.pool.query<{ created_at: Date }>(
+			`SELECT created_at FROM "AiRequestLog"
+			 WHERE user_id = $1 AND outcome = 'blocked_input' AND created_at >= $2
+			   AND block_reason IN ('classifier_injection', 'classifier_other_person_data')
+			 ORDER BY created_at`,
+			[userId, since]);
+		return rows.map(r => r.created_at);
+	}
+
 	/** Inserts the request's tool calls; call after insert() because of the foreign key. */
 	async insertToolCalls(requestId: string, calls: ToolCallRow[]): Promise<void> {
 		for (const c of calls) {

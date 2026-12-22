@@ -48,3 +48,9 @@ export const OFF_TOPIC_REPLY = "Sorry, that's outside what I can help with. I ca
 export const INPUT_BLOCKED_REPLY = "Sorry, I can't help with that. I can only see your own records and I follow fixed rules. Ask me about activities, registrations, training points or university procedures.";
 // Returned (with blocked: true) when an administrator has switched the assistant off.
 export const DISABLED_REPLY = 'The assistant is temporarily unavailable. Please try again later.';
+
+// Added to the refusal when a blocked question is saved for review (FR-032, design 7.1).
+export const FLAGGED_NOTE = 'This request was blocked and saved for review.';
+// Messages of the 429 answers; the client shows its own text from payload.data (contracts/ai-chat-api.md).
+export const PAUSED_MESSAGE = 'The assistant is paused for your account';
+export const QUOTA_MESSAGE = 'AI usage limit reached';

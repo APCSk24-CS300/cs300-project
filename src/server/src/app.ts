@@ -215,6 +215,20 @@ import { normalActivityEligibility } from './services/ActivityEligibilityEvidenc
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
+import { FlagService } from './ai/flags/FlagService.ts';
+import type { AILimitStores } from './ai/AIGateway.ts';
+import { AiFlagRepository } from './repositories/AiFlagRepository.ts';
+import type { FlagStore } from './repositories/AiFlagRepository.ts';
+import { AiUserQuotaRepository } from './repositories/AiUserQuotaRepository.ts';
+import { AiUsageWindowRepository } from './repositories/AiUsageWindowRepository.ts';
+import { AiFlagReviewerRepository } from './repositories/AiFlagReviewerRepository.ts';
+import type { FlagReviewerStore } from './repositories/AiFlagReviewerRepository.ts';
+import { AiFlagNotifier } from './services/AiFlagNotifier.ts';
+import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
+import type { AdminAiFlagStore } from './repositories/AdminAiFlagRepository.ts';
+import { AdminAiFlagService } from './services/AdminAiFlagService.ts';
+import { AdminAiFlagController } from './controllers/AdminAiFlagController.ts';
+import { createAdminAiFlagsRoute } from './routes/AdminAiFlagsRoute.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -259,6 +273,10 @@ export interface AppOptions {
 		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff;
 		ownedScorePool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[2] },
 	notificationPreferenceStore?: NotificationPreferenceStore,
+	aiLimits?: AILimitStores,            // AI pause and usage bars; production reads AiUserQuota, AiUsageWindow and AiRequestLog as ai_gateway
+	aiFlagStore?: FlagStore,             // AI flags; production inserts into AiFlag as ai_gateway
+	aiFlagReviewerStore?: FlagReviewerStore, // who to notify about a new AI flag; production reads PostgreSQL
+	adminAiFlagStore?: AdminAiFlagStore, // AI flag review queue; production reads and reviews AiFlag as app_runtime
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -311,7 +329,23 @@ export function createApp(options: AppOptions = {}) {
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
 	const aiSettings = new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool()));
-	const usageLogger = new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()));
+	const requestLogRepository = options.requestLogStore ? null : new AiRequestLogRepository(getAiPool());
+	const usageLogger = new UsageLogger(options.requestLogStore ?? requestLogRepository!);
+	const notificationService = new NotificationService(
+		options.notificationStore ?? new NotificationRepository(DbConnection.pool),
+		new ExternalEmailClient(),
+		options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
+		options.requestNoticeAccess ?? requestRuntime?.noticeAccess
+	);
+	// Flags and per-user limits (specs/003 FR-015 to FR-020, FR-032). Like the classifier, tests that pass a fake model
+	// get neither unless they pass the stores too.
+	const aiLimits: AILimitStores | undefined = options.aiLimits ?? (requestLogRepository && !options.llmClient
+		? { quotas: new AiUserQuotaRepository(getAiPool()), usage: new AiUsageWindowRepository(getAiPool()), flagHistory: requestLogRepository }
+		: undefined);
+	const aiFlagStore = options.aiFlagStore ?? (!options.llmClient ? new AiFlagRepository(getAiPool()) : undefined);
+	const aiFlags = aiFlagStore && new FlagService(aiFlagStore, {
+		notifier: new AiFlagNotifier(options.aiFlagReviewerStore ?? new AiFlagReviewerRepository(DbConnection.pool), notificationService)
+	});
 	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
 	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
 	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
@@ -330,7 +364,9 @@ export function createApp(options: AppOptions = {}) {
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
 				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.classifierModel })
-				: undefined)
+				: undefined),
+		flags: aiFlags,
+		limits: aiLimits
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
 	const historySigner = new HistorySigner(config.ai.historySecret);
@@ -395,14 +431,8 @@ export function createApp(options: AppOptions = {}) {
 	const managerReportController = new ManagerReportController(managerReportService);
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
-	const notificationController = new NotificationController(
-		new NotificationService(
-			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
-			new ExternalEmailClient(),
-			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
-			options.requestNoticeAccess ?? requestRuntime?.noticeAccess
-		)
-	);
+	const notificationController = new NotificationController(notificationService);
+	const adminAiFlagController = new AdminAiFlagController(new AdminAiFlagService(options.adminAiFlagStore ?? new AdminAiFlagRepository(DbConnection.pool)));
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
@@ -457,6 +487,7 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
+	app.use('/api/v1/admin/ai/flags', createAdminAiFlagsRoute(adminAiFlagController, adminAccess));
 	// Activity Management (specs/007-activity-management)
 	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
 	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));

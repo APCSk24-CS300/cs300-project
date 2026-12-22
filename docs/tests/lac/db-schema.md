@@ -1,8 +1,8 @@
 # DB Schema Test Review & Coverage (`001`, `002`, `003`)
 
 - **Specs Covered**:
-  - `src/specs/001-resolve-business-gaps/` (documentation-only gap closure DB-01–DB-18 in `docs/analysis-and-design/db/business-requirement.md`)
-  - `src/specs/002-align-business-schema/` (initial 27-table `src/db/schema.sql` & original 53-case `src/db/schema_constraints_test.sql`)
+  - `src/specs/002-resolve-business-gaps/` (documentation-only gap closure DB-01–DB-18 in `docs/analysis-and-design/db/business-requirement.md`)
+  - `src/specs/001-align-business-schema/` (initial 27-table `src/db/schema.sql` & original 53-case `src/db/schema_constraints_test.sql`)
   - `src/specs/003-align-updated-schema/` (45-table alignment in `src/db/schema.sql` preserving `RefreshToken`)
 - **Group**: `db-schema`
 - **Target Branch Baseline**: `origin/dev` (`6cf8657`)
@@ -14,11 +14,11 @@
 ### Git Provenance
 | Spec / Follow-on | Key Commits | Scope & Test Impact |
 | --- | --- | --- |
-| `002-align-business-schema` | `7e6229c`, `1466d5e`, `f5546a3`, `ef022a7`, `22ffd33` | Created 27-table `src/db/schema.sql` and initial `src/db/schema_constraints_test.sql` (53 `expect_sqlstate` cases). |
-| `001-resolve-business-gaps` | `2110dec` | Documentation-only amendment (`FR-001`, `FR-008`); 0 automated tests created. |
+| `001-align-business-schema` | `7e6229c`, `1466d5e`, `f5546a3`, `ef022a7`, `22ffd33` | Created 27-table `src/db/schema.sql` and initial `src/db/schema_constraints_test.sql` (53 `expect_sqlstate` cases). |
+| `002-resolve-business-gaps` | `2110dec` | Documentation-only amendment (`FR-001`, `FR-008`); 0 automated tests created. |
 | `003-align-updated-schema` | `e403214` | Upgraded `src/db/schema.sql` to 45 tables (`UserRole`, `Student`/`Manager`/`Administrator`, `Organization`, `ScoringPolicyVersion`, `NotificationDelivery`, `RequestAssignment`/`RequestRevision`); `FR-001` prohibited editing test files, leaving `schema_constraints_test.sql` stale. |
 | Post-003 tweaks | `ae003e7`, `80322e9`, `3f1d3ff` | Replaced `"User".status` with nullable `"User".is_active`, dropped composite FKs on `"Student"`. |
-| `005-core-constraint-test` | `0c15913` | Rewrote `src/db/schema_constraints_test.sql` for 45 tables with 72 `expect_sqlstate` assertions. |
+| `008-core-constraint-test` | `0c15913` | Rewrote `src/db/schema_constraints_test.sql` for 45 tables with 72 `expect_sqlstate` assertions. |
 | Policy bootstrap include | `5cc4655` | Appended `\ir migrations/001_schema_migrations.sql`, `009_training_policy_runtime_role.sql`, `010_training_policy_sections.sql` to `src/db/schema.sql` (**45 -> 52 tables**), without updating `schema_constraints_test.sql`. |
 | Secondary schemas & migrations | `001`–`025` | Added `ai_schema.sql`, `hub_schema.sql`, `registration_schema.sql`, `activity_discovery_schema.sql`, 41 migrations, 5 specialized `*_test.sql` scripts, and `src/server/tests/` PG suites. |
 

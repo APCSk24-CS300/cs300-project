@@ -4,7 +4,14 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.13.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.14.0). Published planned operations require implementation before callers enable them.
+
+## 1.14.0 - AI flags, sources and usage bars
+
+1. `AiChatReply` gains the required `flagged` (true when a blocked question was saved for admin review) and `sources` (at most 6 `AiChatSource` entries: a training policy section `{ kind: "policy", policy_key, section_key, label }` or a handbook passage `{ kind: "handbook", ref, label }`). `sources` is empty unless the question was answered.
+2. `POST /ai/chat` `429` is now `AiLimitError` or `AiServiceError`. `AiLimitError.payload.data` is `{ reason: "paused", resumes_at }` (FR-020; `resumes_at` is null when an administrator turned the assistant off for the user) or `{ reason: "quota", bar: "5h" | "week", limit, used, resets_at }` (FR-017), with `Retry-After` when the end is known. The per-minute limit keeps `AiServiceError`.
+3. New `GET /ai/me/quota` (`ai.chat`): both usage bars (`AiUsageBar`: `used`, `limit`, `resets_at`), `paused_until` and `enabled` (`AiQuotaResponse`). The 5-hour window starts at the first question; the week resets on Monday 00:00 Asia/Saigon.
+4. New `GET /admin/ai/flags`, `GET /admin/ai/flags/{flagId}` and `PATCH /admin/ai/flags/{flagId}` (`ai.flags.review`, FR-033) in the admin `{ success, data }` envelope with camelCase fields (`AiFlagSummary`, `AiFlagDetail`, `AiFlagReviewRequest`). The list is newest first, `status` defaults to `open` (`all` for every status). `PATCH` takes `{ status: "false_positive" | "confirmed_abuse" | "bypass_found", note }`; a second review is `409 INVALID_STATE`. This differs from specs/003 contracts/ai-admin-api.md (ServiceResponse, `review_note`, severity-first order), which is updated to match.
 
 ## 1.13.0 - AI chat activity cards and ranking reasons
 

@@ -1221,6 +1221,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ai/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List flagged AI requests
+         * @description The review queue (specs/003 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
+         */
+        get: operations["listAiFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one flagged AI request
+         * @description The redacted question, reply and chat history, the category and severity, the request's metadata (no content) and its tool calls. Requires `ai.flags.review`.
+         */
+        get: operations["getAiFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Review a flagged AI request
+         * @description An open flag moves once to `false_positive`, `confirmed_abuse` or `bypass_found`; the note is the reason kept in `AuditLog` (action `ai.flag.review`). Requires `ai.flags.review`; the reviewer must be an administrator.
+         */
+        patch: operations["reviewAiFlag"];
+        trace?: never;
+    };
     "/admin/reports/activities": {
         parameters: {
             query?: never;
@@ -1922,6 +1968,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/me/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my AI usage bars
+         * @description The caller's two usage bars (FR-015 to FR-018): the 5-hour bar starts at the first question after the previous window ended, the weekly bar resets every Monday at 00:00 Asia/Saigon. Also any pause and whether the assistant is on for the caller. Uses no units. Requires `ai.chat`. Uses the backend `ServiceResponse` envelope (API-GAP-AI-01). Also served at `/api/ai/me/quota`.
+         */
+        get: operations["getMyAiQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activities/open": {
         parameters: {
             query?: never;
@@ -2515,6 +2581,287 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/training-authority/manager-faculties/{manager}/{faculty}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manager: string;
+                faculty: string;
+            };
+            cookie?: never;
+        };
+        /** Read an Administrator's faculty assignment target */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    manager: string;
+                    faculty: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Assignment state and revision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Grant, revoke or regrant a Manager faculty assignment
+         * @description Requires an active Administrator. Grants and regrants require an eligible Student Affairs Manager.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    manager: string;
+                    faculty: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        action: "grant" | "revoke";
+                        expectedRevision: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited assignment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Assignment revision changed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Certify the current semester roster or add a newly enrolled student
+         * @description An Administrator deliberately initializes the uniquely current semester once. Supply a student ID for a subsequent addition. Previously certified rows are preserved.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        student?: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Semester and number of newly certified students */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ineligible semester or certification already exists */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/roster/{student}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+                student: string;
+            };
+            cookie?: never;
+        };
+        /** Read a certified faculty and revision */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                    student: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Faculty and revision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Correct a certified semester faculty with an audit trail */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                    student: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        faculty: string | null;
+                        expectedRevision: number;
+                        source: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited faculty correction */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No certified fact exists */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Certified fact revision changed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/training-authority/semesters/{semester}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                semester: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the applicable semester policy
+         * @description An Administrator publishes the latest applicable verified approval with the actual database time. Existing bindings remain immutable.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    semester: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        publicationRef: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Audited policy binding */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Ineligible semester */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No verified approval source is available */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/manager/training-score-evidence/assessment-context": {
         parameters: {
             query?: never;
@@ -2546,7 +2893,7 @@ export interface paths {
         put?: never;
         /**
          * Create a policy evidence preview
-         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Identical logical inputs share one selected effective row. Conflicting inputs require repair or exclusion. No score writes occur on preview.
+         * @description Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. Preview makes no score writes.
          */
         post: operations["createTrainingScoreEvidencePreview"];
         delete?: never;
@@ -2813,7 +3160,7 @@ export interface paths {
         };
         /**
          * Read authorized request evidence
-         * @description Authorize the owner or live eligible assignee on each request. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary preview or download, or scoped metadata. Conceal foreign evidence with 404. Authorized unavailable bytes return 410 and an unavailable authority or retention check returns 503.
+         * @description The student owner and currently authorized reviewer can access the applicable submitted revision. Former assignment and Administrator status alone confer no access. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary or scoped metadata. Foreign evidence returns 404, authorized unavailable bytes return 410, and an unavailable authority check returns 503.
          */
         get: operations["getRequestEvidence"];
         put?: never;
@@ -2976,6 +3323,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "measurement";
+            /** @description Policy-supported semester measurement, such as GPA or signed GPA improvement. */
             measurement: number;
         } | {
             /** @enum {string} */
@@ -3940,6 +4288,7 @@ export interface components {
             /** @description Audit reason. */
             reason: string;
         };
+        /** @description Counts of distinct students by score availability. Only scored results, including confirmed zero, enter the distribution. */
         TrainingScoreReportCoverage: {
             scored: number;
             /** @description Students with an authoritative total of zero within the scored cohort. */
@@ -4259,6 +4608,8 @@ export interface components {
         };
         /** @description One scheduled session. `sessionId` is assigned by the server. */
         ActivitySession: {
+            /** @description Present when the participation requirement was recorded. */
+            mandatory?: boolean;
             sessionId: string;
             /** Format: date-time */
             startsAt: string;
@@ -4270,8 +4621,10 @@ export interface components {
             accessLink?: string | null;
             capacity?: number | null;
         };
-        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. */
+        /** @description Online needs `accessLink`, offline needs `location`, hybrid needs both (BR-ACT-18). `capacity`, when set, is positive. Mandatory sessions must be attended for participation eligibility. Optional attendance counts toward the minimum. */
         ActivitySessionInput: {
+            /** @description Defaults to false for new sessions. Omitting it when updating an existing session preserves its recorded requirement. */
+            mandatory?: boolean;
             /** Format: date-time */
             startsAt: string;
             /** Format: date-time */
@@ -4965,6 +5318,10 @@ export interface components {
             history?: components["schemas"]["AiChatTurn"][];
         };
         AiChatReply: {
+            /** @description True when the question was blocked as an injection attempt or a request for another person's data and saved for review (FR-032); `reply` then ends with "This request was blocked and saved for review." */
+            flagged: boolean;
+            /** @description The policy sections and handbook passages the answer is based on (FR-034), without duplicates. Empty for refusals. */
+            sources: components["schemas"]["AiChatSource"][];
             /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
             reply: string;
             /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
@@ -5048,6 +5405,147 @@ export interface components {
                     details?: string[];
                 };
             };
+        };
+        /** @description A passage an answer is based on. `label` is readable English; the client may show its own translation. */
+        AiChatSource: {
+            /** @enum {string} */
+            kind: "policy";
+            /** @example hcmus-1028-2020-v1 */
+            policy_key: string;
+            /** @example 4.1 */
+            section_key: string;
+            /** @example Training policy, section 4.1 */
+            label: string;
+        } | {
+            /** @enum {string} */
+            kind: "handbook";
+            /** @example stsv-2025:042 */
+            ref: string;
+            /** @example Student handbook: Quy chế đào tạo › Điều 12. Hoãn thi (page 75) */
+            label: string;
+        };
+        /** @description 429 of `/ai/chat` when the assistant is paused for the caller or a usage bar is full. Times are ISO 8601 UTC. */
+        AiLimitError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage limit reached (TOO_MANY_REQUESTS) */
+                message: string;
+                data: {
+                    /** @enum {string} */
+                    reason: "paused";
+                    /**
+                     * Format: date-time
+                     * @description `null` when an administrator switched the assistant off for the caller.
+                     */
+                    resumes_at: string | null;
+                } | {
+                    /** @enum {string} */
+                    reason: "quota";
+                    /** @enum {string} */
+                    bar: "5h" | "week";
+                    limit: number;
+                    used: number;
+                    /** Format: date-time */
+                    resets_at: string | null;
+                };
+            };
+        };
+        AiUsageBar: {
+            /** @example 14200 */
+            used: number;
+            /** @example 40000 */
+            limit: number;
+            /**
+             * Format: date-time
+             * @description `null` for the 5-hour bar when no window is running (the next question starts one).
+             */
+            resets_at: string | null;
+        };
+        AiQuotaResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage (OK) */
+                message: string;
+                data: {
+                    "5h": components["schemas"]["AiUsageBar"];
+                    week: components["schemas"]["AiUsageBar"];
+                    /** Format: date-time */
+                    paused_until: string | null;
+                    /** @description False when the assistant is switched off for everyone or for the caller. */
+                    enabled: boolean;
+                };
+            };
+        };
+        AiFlagSummary: {
+            /** @example 12 */
+            flagId: string;
+            /** @example 6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10 */
+            requestId: string;
+            userId: string | null;
+            /** @example injection_attempt */
+            category: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high";
+            /** @enum {string} */
+            status: "open" | "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The question with emails, phone numbers and student ids replaced by `[email]`, `[phone]`, `[student-id]`. */
+            redactedPrompt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        AiFlagDetail: components["schemas"]["AiFlagSummary"] & {
+            modelReply: string | null;
+            /** @description The redacted turns sent with the question, oldest first. */
+            history: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                text: string;
+            }[];
+            reviewedBy: string | null;
+            reviewNote: string | null;
+            /** @description The request's AiRequestLog metadata (no content) and its tool calls. */
+            request: {
+                userId: string;
+                role: string;
+                facultyId?: string | null;
+                topic: string;
+                outcome: string;
+                blockReason?: string | null;
+                model?: string | null;
+                promptVersion: string;
+                inputTokens?: number;
+                outputTokens?: number;
+                classifierTokens?: number;
+                units: number;
+                latencyMs: number;
+                /** Format: date-time */
+                createdAt: string;
+                toolCalls: {
+                    toolName: string;
+                    arguments: unknown;
+                    allowed: boolean;
+                    rowCount?: number | null;
+                    durationMs?: number | null;
+                    /** Format: date-time */
+                    createdAt?: string;
+                }[];
+            } | null;
+        };
+        AiFlagReviewRequest: {
+            /** @enum {string} */
+            status: "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The reason, kept in AuditLog. Must not be blank. */
+            note: string;
         };
         /**
          * @description pending_approval and rejected exist for older data only; this API never creates them.
@@ -5623,6 +6121,7 @@ export interface components {
             type: components["schemas"]["RequestType"];
             semesters?: components["schemas"]["Ref"][];
             categories?: components["schemas"]["Ref"][];
+            /** @description Optional suggestions from the published semester policy. Activity category selection does not filter this list. */
             ruleChoices?: components["schemas"]["HistoricalRuleOption"][];
             activities?: components["schemas"]["ActivityOption"][];
             selectedRecord?: components["schemas"]["EffectiveRecordContext"];
@@ -5643,6 +6142,7 @@ export interface components {
             uploadHandles: string[];
             subject: string;
             description: string;
+            /** @description Active ActivityCategory ID from the Internal Activity catalogue at first submission. */
             categoryCode: string;
             proposedRule?: components["schemas"]["NullablePolicyRuleRef"];
         };
@@ -9535,6 +10035,110 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listAiFlags: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `open` (default), a reviewed status, or `all`. */
+                status?: "open" | "false_positive" | "confirmed_abuse" | "bypass_found" | "all";
+                severity?: "low" | "medium" | "high";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["AiFlagSummary"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviewAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiFlagReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The reviewed flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getActivityReport: {
         parameters: {
             query?: {
@@ -11155,15 +11759,15 @@ export interface operations {
                     "application/json": components["schemas"]["AiServiceError"];
                 };
             };
-            /** @description More than 10 requests in a minute. */
+            /** @description More than 10 requests in a minute (no `data`); the assistant is paused for the caller (`data.reason: paused`, FR-020: 3 flagged questions within one hour pause it for 24 hours, or an administrator paused it); or a usage bar is full (`data.reason: quota`, FR-017). Paused and quota answers do not call the model and use no units. */
             429: {
                 headers: {
-                    /** @description Seconds until the next request is allowed. */
+                    /** @description Seconds until the next request is allowed, until `resumes_at` or until `resets_at`. Absent when the pause has no end. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiServiceError"];
+                    "application/json": components["schemas"]["AiLimitError"] | components["schemas"]["AiServiceError"];
                 };
             };
             /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
@@ -11171,6 +11775,54 @@ export interface operations {
                 headers: {
                     /** @description Sent (30) when the Gemini quota is used up. */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+        };
+    };
+    getMyAiQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both bars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only GET is allowed (`Allow: GET` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI settings or the usage rows could not be read. */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -13212,6 +13864,8 @@ export interface operations {
         parameters: {
             query?: {
                 disposition?: "inline" | "attachment" | "metadata";
+                /** @description Exact submitted revision. When omitted, the owner can use the latest association for the file and the current reviewer uses the request head. */
+                revision?: number;
             };
             header?: never;
             path: {

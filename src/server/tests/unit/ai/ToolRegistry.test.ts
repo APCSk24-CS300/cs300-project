@@ -136,6 +136,31 @@ test('show_activities accepts only ids looked up in this question and records th
 	assert.equal(data.searches.length, 1);          // display tools never query
 });
 
+test('show_activities with an empty list records an explicit choice of no cards', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [rowOf('A1')];
+	const r = new ToolRegistry(data);
+	const session = newToolSession();
+	await r.run(student, { name: 'search_activities', args: {} }, session);
+	assert.deepEqual(session.openFound, ['A1']);
+	assert.equal(session.shownChosen, false);
+	const out = await r.run(student, { name: 'show_activities', args: { activity_ids: [] } }, session);
+	assert.equal(out.allowed, true);
+	assert.equal(session.shownChosen, true);
+	assert.deepEqual(session.shown, []);
+	const missing = await r.run(student, { name: 'show_activities', args: {} }, session);
+	assert.equal(missing.allowed, false, 'activity_ids is still required');
+});
+
+test('search_activities tells the model the section of each row, null when it counts toward none', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [{ ...rowOf('A1'), category_id: 1, training_section_key: null }, { ...rowOf('A2'), category_id: 1, training_section_key: '2.3' }, rowOf('A3')];
+	const out = await new ToolRegistry(data).run(manager, { name: 'search_activities', args: {} });
+	const rows = (out.result as any).rows;
+	assert.deepEqual(rows.map((row: any) => row.training_section), [null, '2.3', undefined]);
+	assert.ok(!('training_section' in rows[2]), 'unknown (database without the column) is left out, not shown as null');
+});
+
 test('propose_registrations: students only, looked-up open activities with seats, at most 5, registers nothing', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [rowOf('A1'), rowOf('FULL', 0), rowOf('A3', null)];

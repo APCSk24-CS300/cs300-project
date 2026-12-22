@@ -16,7 +16,35 @@ export type ChatMessage =
       outcomes?: RegistrationOutcome[];
       /** The student closed this answer's proposal with "Not now". */
       dismissed?: boolean;
+      /** The question was blocked and saved for review. */
+      flagged?: boolean;
+      /** What the answer is based on, listed under it. */
+      sources?: AssistantSource[];
     };
+
+/** A policy section or handbook passage an answer is based on (FR-034). */
+export type AssistantSource =
+  | { kind: "policy"; sectionKey: string; label: string }
+  | { kind: "handbook"; ref: string; label: string };
+
+/** One usage bar (FR-015 to FR-018). `resetsAt` is null for the 5-hour bar when no window is running. */
+export interface UsageBar {
+  used: number;
+  limit: number;
+  resetsAt: Date | null;
+}
+
+export interface AssistantQuota {
+  fiveHour: UsageBar;
+  week: UsageBar;
+  pausedUntil: Date | null;
+  enabled: boolean;
+}
+
+/** Why a question was refused with 429 other than the per-minute limit. */
+export type AssistantLimit =
+  | { kind: "paused"; resumesAt: Date | null }
+  | { kind: "quota"; bar: "5h" | "week"; resetsAt: Date | null };
 
 /** An activity named in an answer. Comes from the BE's lookup rows, never from the model's text. */
 export interface AssistantActivity {
@@ -48,6 +76,8 @@ export interface AssistantReply {
   signature: string | null;
   activities: AssistantActivity[];
   proposal: AssistantActivity[] | null;
+  flagged: boolean;
+  sources: AssistantSource[];
 }
 
 /** What happened to one confirmed registration, sent with the next question. */

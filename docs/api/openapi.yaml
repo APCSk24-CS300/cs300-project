@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.14.0
+  version: 1.15.0
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -58,6 +58,10 @@ tags:
   description: 'Two-step CSV/XLSX bulk import: validate, review, confirm (UC-29, UC-30, NFR-COM-04).'
 - name: Admin - Audit Logs
   description: Read-only audit history (NFR-SEC-06).
+- name: Admin - AI Flags
+  description: Review questions the AI assistant blocked and saved (specs/003 FR-033).
+- name: Admin - AI Monitoring
+  description: AI usage, request metadata, settings and per-user limits (specs/003 FR-025 to FR-027).
 - name: Admin - Reports
   description: Administrative reports and statistics (UC-31).
 - name: Manager - Activities
@@ -5521,6 +5525,709 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/ai/flags:
+    get:
+      tags:
+      - Admin - AI Flags
+      summary: List flagged AI requests
+      description: The review queue (specs/003 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
+      operationId: listAiFlags
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        description: '`open` (default), a reviewed status, or `all`.'
+        schema:
+          type: string
+          enum:
+          - open
+          - false_positive
+          - confirmed_abuse
+          - bypass_found
+          - all
+      - name: severity
+        in: query
+        schema:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+      responses:
+        '200':
+          description: One page of flags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - items
+                    - pagination
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AiFlagSummary'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/flags/{flagId}:
+    parameters:
+    - name: flagId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]*$
+    get:
+      tags:
+      - Admin - AI Flags
+      summary: Get one flagged AI request
+      description: The redacted question, reply and chat history, the category and severity, the request's metadata (no content) and its tool calls. Requires `ai.flags.review`.
+      operationId: getAiFlag
+      responses:
+        '200':
+          description: The flag.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiFlagDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      tags:
+      - Admin - AI Flags
+      summary: Review a flagged AI request
+      description: An open flag moves once to `false_positive`, `confirmed_abuse` or `bypass_found`; the note is the reason kept in `AuditLog` (action `ai.flag.review`). Requires `ai.flags.review`; the reviewer must be an administrator.
+      operationId: reviewAiFlag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiFlagReviewRequest'
+      responses:
+        '200':
+          description: The reviewed flag.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiFlagDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/usage/summary:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: AI usage totals
+      description: 'Requests, users, tokens, estimated cost, blocked questions, outcomes and response times for the range, and this months cost against the monthly budget (specs/003 FR-025). Requires `ai.usage.read`. Added in 1.15.0.'
+      operationId: getAiUsageSummary
+      parameters:
+      - name: from
+        in: query
+        description: ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: ISO 8601 end (exclusive). Defaults to now.
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Totals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiUsageSummary'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/usage/series:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: AI usage by day, topic, outcome or role
+      description: 'Requests, cost and blocked questions per group, ordered by key. Days are calendar days in Asia/Saigon. Requires `ai.usage.read`. Added in 1.15.0.'
+      operationId: getAiUsageSeries
+      parameters:
+      - name: from
+        in: query
+        description: ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: ISO 8601 end (exclusive). Defaults to now.
+        schema:
+          type: string
+          format: date-time
+      - name: groupBy
+        in: query
+        schema:
+          type: string
+          enum:
+          - day
+          - topic
+          - outcome
+          - role
+          default: day
+      responses:
+        '200':
+          description: One entry per group.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiUsageSeriesPoint'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/usage/top-users:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: Users with the most AI requests
+      description: 'The users with the most requests or blocked questions in the range. Requires `ai.usage.read`. Added in 1.15.0.'
+      operationId: getAiTopUsers
+      parameters:
+      - name: from
+        in: query
+        description: ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: ISO 8601 end (exclusive). Defaults to now.
+        schema:
+          type: string
+          format: date-time
+      - name: by
+        in: query
+        schema:
+          type: string
+          enum:
+          - requests
+          - blocked
+          default: requests
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      responses:
+        '200':
+          description: Most active first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiTopUser'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/requests:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: List AI request metadata
+      description: 'AiRequestLog rows, newest first. Never contains a question or a reply. Requires `ai.usage.read`. Added in 1.15.0.'
+      operationId: listAiRequests
+      parameters:
+      - name: from
+        in: query
+        description: ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: ISO 8601 end (exclusive). Defaults to now.
+        schema:
+          type: string
+          format: date-time
+      - name: userId
+        in: query
+        schema:
+          type: string
+      - name: outcome
+        in: query
+        schema:
+          type: string
+          enum: [answered, refused_off_topic, blocked_input, blocked_output, quota_exceeded, budget_exceeded, disabled, busy, cooldown, notice_required, error]
+      - name: topic
+        in: query
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Page'
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: One page of requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - items
+                    - pagination
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AiRequestRow'
+                      pagination:
+                        $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/requests/{requestId}:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: One AI request
+      description: 'The request metadata with its tool calls and flag. The flags redacted question and reply are included only when the caller also holds `ai.flags.review`. Requires `ai.usage.read`. Added in 1.15.0.'
+      operationId: getAiRequest
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiRequestDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/settings:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: AI settings
+      description: 'Every `ai.*` setting as a typed value, with the keys that can be changed. Requires `ai.settings.manage`. Added in 1.15.0.'
+      operationId: getAiSettings
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiSettings'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      tags:
+      - Admin - AI Monitoring
+      summary: Change AI settings
+      description: 'Changes one or more settings in one transaction with one `AuditLog` row (`ai.settings.update`, the reason, the values before and after). Unknown, read-only or wrongly typed keys are `400`. Takes effect in the assistant within 10 s. Requires `ai.settings.manage`. Added in 1.15.0.'
+      operationId: updateAiSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiSettingsUpdateRequest'
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiSettingsUpdated'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/users/{userId}/quota:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: A users AI limits
+      description: 'The administrators overrides (null means the role default), both usage bars and any pause. Requires `ai.settings.manage`. Added in 1.15.0.'
+      operationId: getAiUserQuota
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The limits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiUserQuota'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      tags:
+      - Admin - AI Monitoring
+      summary: Change a users AI limits
+      description: 'Sets bar sizes (null for the role default), switches the assistant off or on for the user, or lifts a pause (`clearCooldown`: earlier flagged questions stop counting). At least one change and a reason; one `AuditLog` row (`ai.user_quota.update`). Requires `ai.settings.manage`. Added in 1.15.0.'
+      operationId: updateAiUserQuota
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiUserQuotaUpdateRequest'
+      responses:
+        '200':
+          description: The limits after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AiUserQuota'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/knowledge:
+    get:
+      tags:
+      - Admin - AI Monitoring
+      summary: List AI knowledge sources
+      description: 'Uploaded procedures, FAQ, hosting rules and venue lists with their chunk counts and how many chunks were flagged for injection text (flagged chunks are never retrieved). Requires `ai.knowledge.manage`. Added in 1.15.0.'
+      operationId: listAiKnowledge
+      parameters:
+      - name: sourceType
+        in: query
+        schema:
+          type: string
+          enum: [procedure, faq, hosting_rule, venue_list]
+      - name: flagged
+        in: query
+        schema:
+          type: string
+          enum: ['true', 'false']
+      responses:
+        '200':
+          description: Active sources, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiKnowledgeSource'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      tags:
+      - Admin - AI Monitoring
+      summary: Upload or replace an AI knowledge document
+      description: 'Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `503` when the embedding service fails. Added in 1.15.0.'
+      operationId: uploadAiKnowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiKnowledgeUploadRequest'
+      responses:
+        '201':
+          description: Indexed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required: [sourceId, chunks, flaggedChunks]
+                    properties:
+                      sourceId:
+                        type: string
+                      chunks:
+                        type: integer
+                      flaggedChunks:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/ai/knowledge/{sourceType}/{sourceId}:
+    delete:
+      tags:
+      - Admin - AI Monitoring
+      summary: Stop using an AI knowledge source
+      description: 'Sets every chunk of the source inactive, with a reason in the body; one `AuditLog` row (`ai.knowledge.delete`). Requires `ai.knowledge.manage`. Added in 1.15.0.'
+      operationId: deleteAiKnowledge
+      parameters:
+      - name: sourceType
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [procedure, faq, hosting_rule, venue_list]
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '204':
+          description: The source is no longer used.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /admin/reports/activities:
     get:
       tags:
@@ -6938,23 +7645,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/AiServiceError'
         '429':
-          description: More than 10 requests in a minute.
+          description: 'More than 10 requests in a minute (no `data`); more than 30 requests in a minute from the caller''s address (`data.reason: ip_limit`, 1.15.0); the caller''s previous question is still being answered (`data.reason: in_flight`, 1.15.0, `Retry-After: 2`); the assistant is paused for the caller (`data.reason: paused`, FR-020: 3 flagged questions within one hour pause it for 24 hours, or an administrator paused it); or a usage bar is full (`data.reason: quota`, FR-017). None of these call the model or use units.'
           headers:
             Retry-After:
-              description: Seconds until the next request is allowed.
+              description: Seconds until the next request is allowed, until `resumes_at` or until `resets_at`. Absent when the pause has no end.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/AiLimitError'
+                - $ref: '#/components/schemas/AiServiceError'
+        '503':
+          description: The AI service is down, slow, out of quota or not configured; or the whole project is at its Gemini limits (more than `ai.limit.project_rpm` calls in a minute or `ai.limit.project_rpd` in a day, or 5 questions already talking to the model for 5 s; 1.15.0). No provider error text is included.
+          headers:
+            Retry-After:
+              description: Sent (30) when the Gemini quota is used up, and with the wait until the project limit has room.
               schema:
                 type: integer
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiServiceError'
-        '503':
-          description: The AI service is down, slow, out of quota or not configured. No provider error text is included.
-          headers:
-            Retry-After:
-              description: Sent (30) when the Gemini quota is used up.
+  /ai/me/quota:
+    get:
+      tags:
+      - AI Student Assistant
+      summary: Get my AI usage bars
+      description: 'The caller''s two usage bars (FR-015 to FR-018): the 5-hour bar starts at the first question after the previous window ended, the weekly bar resets every Monday at 00:00 Asia/Saigon. Also any pause and whether the assistant is on for the caller. Uses no units. Requires `ai.chat`. Uses the backend `ServiceResponse` envelope (API-GAP-AI-01). Also served at `/api/ai/me/quota`.'
+      operationId: getMyAiQuota
+      responses:
+        '200':
+          description: Both bars.
+          content:
+            application/json:
               schema:
-                type: integer
+                $ref: '#/components/schemas/AiQuotaResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller's role does not have the `ai.chat` permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '405':
+          description: 'Only GET is allowed (`Allow: GET` header).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiServiceError'
+        '503':
+          description: The AI settings or the usage rows could not be read.
           content:
             application/json:
               schema:
@@ -15578,7 +16321,18 @@ components:
       - blocked
       - activities
       - proposal
+      - flagged
+      - sources
       properties:
+        flagged:
+          type: boolean
+          description: 'True when the question was blocked as an injection attempt or a request for another person''s data and saved for review (FR-032); `reply` then ends with "This request was blocked and saved for review."'
+        sources:
+          type: array
+          maxItems: 6
+          description: The policy sections and handbook passages the answer is based on (FR-034), without duplicates. Empty for refusals.
+          items:
+            $ref: '#/components/schemas/AiChatSource'
         reply:
           type: string
           example: You earn training points by joining verified activities such as volunteering, clubs and academic events...
@@ -15752,6 +16506,705 @@ components:
                   type: array
                   items:
                     type: string
+    AiChatSource:
+      description: A passage an answer is based on. `label` is readable English; the client may show its own translation.
+      oneOf:
+      - type: object
+        required:
+        - kind
+        - policy_key
+        - section_key
+        - label
+        properties:
+          kind:
+            type: string
+            enum:
+            - policy
+          policy_key:
+            type: string
+            example: hcmus-1028-2020-v1
+          section_key:
+            type: string
+            example: '4.1'
+          label:
+            type: string
+            example: Training policy, section 4.1
+      - type: object
+        required:
+        - kind
+        - ref
+        - label
+        properties:
+          kind:
+            type: string
+            enum:
+            - handbook
+          ref:
+            type: string
+            example: stsv-2025:042
+          label:
+            type: string
+            example: 'Student handbook: Quy chế đào tạo › Điều 12. Hoãn thi (page 75)'
+    AiLimitError:
+      type: object
+      description: 429 of `/ai/chat` when the assistant is paused for the caller or a usage bar is full. Times are ISO 8601 UTC.
+      required:
+      - success
+      - statusCode
+      - payload
+      properties:
+        success:
+          type: boolean
+          example: false
+        statusCode:
+          type: integer
+          example: 429
+        payload:
+          type: object
+          required:
+          - message
+          - data
+          properties:
+            message:
+              type: string
+              example: AI usage limit reached (TOO_MANY_REQUESTS)
+            data:
+              oneOf:
+              - type: object
+                required:
+                - reason
+                - resumes_at
+                properties:
+                  reason:
+                    type: string
+                    enum:
+                    - paused
+                  resumes_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    description: '`null` when an administrator switched the assistant off for the caller.'
+              - type: object
+                required:
+                - reason
+                - bar
+                - limit
+                - used
+                - resets_at
+                properties:
+                  reason:
+                    type: string
+                    enum:
+                    - quota
+                  bar:
+                    type: string
+                    enum:
+                    - 5h
+                    - week
+                  limit:
+                    type: integer
+                  used:
+                    type: integer
+                  resets_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+              - type: object
+                description: 1.15.0. Too many requests from one address, or a question of the caller is still in flight.
+                required:
+                - reason
+                properties:
+                  reason:
+                    type: string
+                    enum:
+                    - ip_limit
+                    - in_flight
+    AiUsageBar:
+      type: object
+      required:
+      - used
+      - limit
+      - resets_at
+      properties:
+        used:
+          type: integer
+          example: 14200
+        limit:
+          type: integer
+          example: 40000
+        resets_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: '`null` for the 5-hour bar when no window is running (the next question starts one).'
+    AiQuotaResponse:
+      type: object
+      required:
+      - success
+      - statusCode
+      - payload
+      properties:
+        success:
+          type: boolean
+          example: true
+        statusCode:
+          type: integer
+          example: 200
+        payload:
+          type: object
+          required:
+          - message
+          - data
+          properties:
+            message:
+              type: string
+              example: AI usage (OK)
+            data:
+              type: object
+              required:
+              - 5h
+              - week
+              - paused_until
+              - enabled
+              properties:
+                5h:
+                  $ref: '#/components/schemas/AiUsageBar'
+                week:
+                  $ref: '#/components/schemas/AiUsageBar'
+                paused_until:
+                  type: string
+                  format: date-time
+                  nullable: true
+                enabled:
+                  type: boolean
+                  description: False when the assistant is switched off for everyone or for the caller.
+    AiUsageSummary:
+      type: object
+      required: [requests, uniqueUsers, inputTokens, outputTokens, costUsd, blocked, byOutcome, latencyMs, budgetUsd, monthCostUsd, budgetUsedPercent]
+      properties:
+        requests:
+          type: integer
+        uniqueUsers:
+          type: integer
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        costUsd:
+          type: number
+          description: Estimated cost of the range in US dollars.
+        blocked:
+          type: integer
+          description: Questions refused or blocked by the safety checks.
+        byOutcome:
+          type: object
+          additionalProperties:
+            type: integer
+        latencyMs:
+          type: object
+          required: [p50, p95]
+          properties:
+            p50:
+              type: integer
+              nullable: true
+            p95:
+              type: integer
+              nullable: true
+        budgetUsd:
+          type: number
+        monthCostUsd:
+          type: number
+          description: Estimated cost since the first day of this month in Asia/Saigon.
+        budgetUsedPercent:
+          type: number
+    AiUsageSeriesPoint:
+      type: object
+      required: [key, requests, costUsd, blocked]
+      properties:
+        key:
+          type: string
+          example: '2026-12-21'
+        requests:
+          type: integer
+        costUsd:
+          type: number
+        blocked:
+          type: integer
+    AiTopUser:
+      type: object
+      required: [userId, fullName, requests, blocked, units]
+      properties:
+        userId:
+          type: string
+        fullName:
+          type: string
+          nullable: true
+        requests:
+          type: integer
+        blocked:
+          type: integer
+        units:
+          type: integer
+    AiRequestRow:
+      type: object
+      description: One AiRequestLog row. Never holds the question or the reply.
+      required: [requestId, userId, role, facultyId, topic, outcome, blockReason, ruleHits, model, promptVersion, inputTokens, outputTokens, classifierTokens, embeddingTokens, units, costUsd, latencyMs, llmLatencyMs, toolRounds, sourceCount, createdAt]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+        role:
+          type: string
+        facultyId:
+          type: string
+          nullable: true
+        topic:
+          type: string
+        outcome:
+          type: string
+        blockReason:
+          type: string
+          nullable: true
+        ruleHits:
+          type: array
+          items:
+            type: string
+        model:
+          type: string
+          nullable: true
+        promptVersion:
+          type: string
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        classifierTokens:
+          type: integer
+        embeddingTokens:
+          type: integer
+        units:
+          type: integer
+        costUsd:
+          type: number
+        latencyMs:
+          type: integer
+        llmLatencyMs:
+          type: integer
+          nullable: true
+        toolRounds:
+          type: integer
+        sourceCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    AiRequestDetail:
+      allOf:
+      - $ref: '#/components/schemas/AiRequestRow'
+      - type: object
+        required: [toolCalls, flag]
+        properties:
+          toolCalls:
+            type: array
+            items:
+              type: object
+              required: [toolName, arguments, allowed, rowCount, durationMs]
+              properties:
+                toolName:
+                  type: string
+                arguments: {}
+                allowed:
+                  type: boolean
+                rowCount:
+                  type: integer
+                  nullable: true
+                durationMs:
+                  type: integer
+                  nullable: true
+          flag:
+            type: object
+            nullable: true
+            required: [flagId, category, severity, status]
+            properties:
+              flagId:
+                type: string
+              category:
+                type: string
+              severity:
+                type: string
+              status:
+                type: string
+              redactedPrompt:
+                type: string
+                nullable: true
+                description: Only for callers who also hold `ai.flags.review`.
+              modelReply:
+                type: string
+                nullable: true
+                description: Only for callers who also hold `ai.flags.review`.
+    AiSettings:
+      type: object
+      required: [settings, editable, readOnly]
+      properties:
+        settings:
+          type: object
+          description: Setting key to typed value (booleans, numbers, model names, and `{ inPer1m, outPer1m }` for `ai.price.*`).
+          additionalProperties: {}
+        editable:
+          type: array
+          items:
+            type: string
+        readOnly:
+          type: array
+          items:
+            type: string
+    AiSettingsUpdated:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: object
+          additionalProperties: {}
+    AiSettingsUpdateRequest:
+      type: object
+      required: [changes, reason]
+      additionalProperties: false
+      properties:
+        changes:
+          type: object
+          description: '1 to 50 settings, for example `{ "ai.enabled": false, "ai.monthly_budget_usd": 5 }`.'
+          additionalProperties: {}
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AiUserQuota:
+      type: object
+      required: [userId, role, limit5h, limitWeek, aiDisabled, cooldownUntil, reason, updatedBy, updatedAt, bars, pause]
+      properties:
+        userId:
+          type: string
+        role:
+          type: string
+          enum: [student, manager, administrator, unknown]
+        limit5h:
+          type: integer
+          nullable: true
+          description: Null means the role default.
+        limitWeek:
+          type: integer
+          nullable: true
+        aiDisabled:
+          type: boolean
+        cooldownUntil:
+          type: string
+          format: date-time
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+        updatedBy:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        bars:
+          type: object
+          required: ['5h', week]
+          properties:
+            5h:
+              $ref: '#/components/schemas/AiAdminUsageBar'
+            week:
+              $ref: '#/components/schemas/AiAdminUsageBar'
+        pause:
+          type: object
+          required: [paused, resumesAt]
+          properties:
+            paused:
+              type: boolean
+            resumesAt:
+              type: string
+              format: date-time
+              nullable: true
+              description: Null when the assistant is switched off for the user (no end) or not paused.
+    AiAdminUsageBar:
+      type: object
+      required: [used, limit, resetsAt]
+      properties:
+        used:
+          type: integer
+        limit:
+          type: integer
+        resetsAt:
+          type: string
+          format: date-time
+          nullable: true
+    AiUserQuotaUpdateRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        limit5h:
+          type: integer
+          minimum: 0
+          nullable: true
+        limitWeek:
+          type: integer
+          minimum: 0
+          nullable: true
+        aiDisabled:
+          type: boolean
+        clearCooldown:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AiKnowledgeSource:
+      type: object
+      required: [sourceType, sourceId, title, audience, chunks, flaggedChunks, facultyIds, validUntil, updatedAt]
+      properties:
+        sourceType:
+          type: string
+        sourceId:
+          type: string
+        title:
+          type: string
+        audience:
+          type: string
+        chunks:
+          type: integer
+        flaggedChunks:
+          type: integer
+        facultyIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    AiKnowledgeUploadRequest:
+      type: object
+      required: [sourceType, sourceId, title, contentMd, reason]
+      additionalProperties: false
+      properties:
+        sourceType:
+          type: string
+          enum: [procedure, faq, hosting_rule, venue_list]
+        sourceId:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9._-]{0,99}$'
+        title:
+          type: string
+          maxLength: 200
+        contentMd:
+          type: string
+          description: Markdown or plain text, at most 200 KB.
+        audience:
+          type: string
+          enum: [public, student, manager]
+          description: Defaults to `manager` for hosting rules and venue lists, otherwise `public`.
+        facultyIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: Null for every faculty.
+        validUntil:
+          type: string
+          format: date-time
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AiFlagSummary:
+      type: object
+      required:
+      - flagId
+      - requestId
+      - userId
+      - category
+      - severity
+      - status
+      - redactedPrompt
+      - createdAt
+      - expiresAt
+      - reviewedAt
+      properties:
+        flagId:
+          type: string
+          example: '12'
+        requestId:
+          type: string
+          example: 6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10
+        userId:
+          type: string
+          nullable: true
+        category:
+          type: string
+          example: injection_attempt
+        severity:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+        status:
+          type: string
+          enum:
+          - open
+          - false_positive
+          - confirmed_abuse
+          - bypass_found
+        redactedPrompt:
+          type: string
+          nullable: true
+          description: The question with emails, phone numbers and student ids replaced by `[email]`, `[phone]`, `[student-id]`.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+    AiFlagDetail:
+      allOf:
+      - $ref: '#/components/schemas/AiFlagSummary'
+      - type: object
+        required:
+        - modelReply
+        - history
+        - reviewedBy
+        - reviewNote
+        - request
+        properties:
+          modelReply:
+            type: string
+            nullable: true
+          history:
+            type: array
+            maxItems: 20
+            description: The redacted turns sent with the question, oldest first.
+            items:
+              type: object
+              required:
+              - role
+              - text
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - user
+                  - assistant
+                text:
+                  type: string
+          reviewedBy:
+            type: string
+            nullable: true
+          reviewNote:
+            type: string
+            nullable: true
+          request:
+            nullable: true
+            type: object
+            description: The request's AiRequestLog metadata (no content) and its tool calls.
+            required:
+            - userId
+            - role
+            - topic
+            - outcome
+            - promptVersion
+            - units
+            - latencyMs
+            - createdAt
+            - toolCalls
+            properties:
+              userId:
+                type: string
+              role:
+                type: string
+              facultyId:
+                type: string
+                nullable: true
+              topic:
+                type: string
+              outcome:
+                type: string
+              blockReason:
+                type: string
+                nullable: true
+              model:
+                type: string
+                nullable: true
+              promptVersion:
+                type: string
+              inputTokens:
+                type: integer
+              outputTokens:
+                type: integer
+              classifierTokens:
+                type: integer
+              units:
+                type: integer
+              latencyMs:
+                type: integer
+              createdAt:
+                type: string
+                format: date-time
+              toolCalls:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - toolName
+                  - arguments
+                  - allowed
+                  properties:
+                    toolName:
+                      type: string
+                    arguments: {}
+                    allowed:
+                      type: boolean
+                    rowCount:
+                      type: integer
+                      nullable: true
+                    durationMs:
+                      type: integer
+                      nullable: true
+                    createdAt:
+                      type: string
+                      format: date-time
+    AiFlagReviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - note
+      properties:
+        status:
+          type: string
+          enum:
+          - false_positive
+          - confirmed_abuse
+          - bypass_found
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The reason, kept in AuditLog. Must not be blank.
     RegistrationStatus:
       type: string
       enum:

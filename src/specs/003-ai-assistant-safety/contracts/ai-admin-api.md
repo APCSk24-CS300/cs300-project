@@ -18,8 +18,11 @@ All endpoints are under `/api/admin/ai`, use `ServiceResponse`, require `Authori
 
 | Method and path | Permission | Body / query | Returns |
 |---|---|---|---|
-| `GET /flags` | `ai.flags.review` | `status` (default `open`), `severity`, `category`, `page` | `{ items: [ { flag_id, request_id, category, severity, redacted_prompt, model_reply, user_id, created_at, expires_at, status } ], total }`, sorted by severity then time |
-| `PATCH /flags/:flagId` | `ai.flags.review` | `{ "status": "false_positive" \| "confirmed_abuse" \| "bypass_found", "review_note": "…" }` | Updated flag. `409` if already reviewed. |
+| `GET /flags` | `ai.flags.review` | `status` (default `open`; `all` for every status), `severity`, `page`, `limit` (default 20) | `{ items: [ { flagId, requestId, userId, category, severity, status, redactedPrompt, createdAt, expiresAt, reviewedAt } ], pagination }`, newest first (implemented) |
+| `GET /flags/:flagId` | `ai.flags.review` | | The summary plus `modelReply`, `history` (redacted, at most 20 turns), `reviewedBy`, `reviewNote` and `request` (the `AiRequestLog` metadata, no content, with `toolCalls`). `404` if missing or expired (implemented) |
+| `PATCH /flags/:flagId` | `ai.flags.review` | `{ "status": "false_positive" \| "confirmed_abuse" \| "bypass_found", "note": "…" }` (1 to 1000 characters) | Updated flag and one `AuditLog` row (`ai.flag.review`, note as reason). `409 INVALID_STATE` if already reviewed; `403` if the reviewer is not an administrator (implemented) |
+
+Implemented 21/12/2026: the flag endpoints are mounted at `/api/v1/admin/ai/flags` and use the admin `{ success, data }` envelope with camelCase fields, like the other `/api/v1/admin` routes, instead of `ServiceResponse`. Flags are deleted 30 days after creation by `aiMaintenance` (on start and every 24 h).
 
 ## Settings and limits
 

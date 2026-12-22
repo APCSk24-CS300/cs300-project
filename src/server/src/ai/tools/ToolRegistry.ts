@@ -2,10 +2,12 @@ import type { ToolCall, ToolDeclaration } from '../../clients/LLMClient.ts';
 import type { ActivityRow, BookedSessionRow, RegistrationRow, ToolDataStore } from '../../repositories/AiToolViewsRepository.ts';
 import { overlaps } from '../../helper/scheduleOverlap.ts';
 import type { AIIdentity } from '../../types/AIIdentity.ts';
-import type { ActivityCard, RecommendationReason } from '../../types/ChatResult.ts';
+import type { ActivityCard, ChatSource, RecommendationReason } from '../../types/ChatResult.ts';
 import { toIso, toVietnamTime } from './vietnamTime.ts';
-import type { PolicySearch } from '../retrieval/Retriever.ts';
+import type { HandbookPassage, KnowledgePassage, ManagerSourceType, PolicyPassage, PolicySearch } from '../retrieval/Retriever.ts';
+import type { ManagedActivityRow } from '../../repositories/AiToolViewsRepository.ts';
 import type { SectionGapSource } from './sectionGaps.ts';
+import { checkRules, hasStrongHit } from '../guards/RuleFilter.ts';
 
 /** What happened when the server ran one tool call; becomes one AiToolCall row. */
 export interface ToolOutcome {
@@ -25,12 +27,59 @@ export interface ToolOutcome {
  */
 export interface ToolSession {
 	found: Map<string, ActivityCard>,
+	openFound: string[],          // ids from searches for open activities, in ranking order (fallback cards, see AIGateway)
 	shown: string[],
-	proposed: string[] | null
+	shownChosen: boolean,         // show_activities was called, even with an empty list ("I looked, none fit")
+	proposed: string[] | null,
+	sources: ChatSource[],        // passages search_policy and search_handbook returned, without duplicates (FR-034)
+	poisoned: { activityId: string, description: string }[]   // descriptions withheld from the model, to flag (T065)
 }
 
 export function newToolSession(): ToolSession {
-	return { found: new Map(), shown: [], proposed: null };
+	return { found: new Map(), openFound: [], shown: [], shownChosen: false, proposed: null, sources: [], poisoned: [] };
+}
+
+/** At most this many sources are listed under an answer (design 4.3: the prompt holds at most 6 chunks). */
+export const MAX_SOURCES = 6;
+const MAX_LABEL = 160;
+
+const unescapeTags = (text: string) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+function shorten(text: string): string {
+	const t = text.replace(/\s+/g, ' ').trim();
+	return t.length > MAX_LABEL ? `${t.slice(0, MAX_LABEL - 1).trimEnd()}…` : t;
+}
+
+/** "Training policy, section 4.1" for a search_policy row. */
+export function policySource(row: PolicyPassage): ChatSource {
+	return { kind: 'policy', policy_key: row.policy_key, section_key: row.section_key,
+		label: `Training policy, section ${row.section_key}` };
+}
+
+/**
+ * A search_handbook row as a source. The label is the passage's first line (part, chapter, article and pages, see
+ * handbookDocuments.ts) without the handbook title; `ref` is the handbook unit, so two pieces of one article are one source.
+ */
+export function handbookSource(row: HandbookPassage): ChatSource {
+	const ref = row.source.split('#')[0];
+	const header = unescapeTags(row.content.split('\n')[0] ?? '');
+	const parts = header.split(' › ');
+	const where = parts.length > 1 ? parts.slice(1).join(' › ') : header;
+	return { kind: 'handbook', ref, label: shorten(`Student handbook: ${where || ref}`) };
+}
+
+const sourceKey = (s: ChatSource) => (s.kind === 'policy' ? `policy:${s.policy_key}:${s.section_key}` : `handbook:${s.ref}`);
+
+/** Adds sources to the session, keeping the first of each and at most MAX_SOURCES. */
+function addSources(session: ToolSession, sources: ChatSource[]) {
+	const seen = new Set(session.sources.map(sourceKey));
+	for (const source of sources) {
+		if (session.sources.length >= MAX_SOURCES) return;
+		const key = sourceKey(source);
+		if (seen.has(key)) continue;
+		seen.add(key);
+		session.sources.push(source);
+	}
 }
 
 const MAX_SHOWN = 10;
@@ -53,8 +102,12 @@ interface ToolDef {
 	run(identity: AIIdentity, args: Record<string, unknown>, data: ToolDataStore, deps: ToolDeps): Promise<unknown[]>,
 	needsPolicy?: boolean,                    // offered only when a policy search is configured
 	needsHandbook?: boolean,                  // offered only when that search can also search the handbook
+	needsManagerDocs?: boolean,               // offered only when that search can also search manager documents
+	needsManaged?: boolean,                   // offered only when the data store can list managed activities
+	managerTools?: boolean,                   // only for managers holding ai.chat.manager_tools (US6)
 	forModel(row: unknown): unknown,          // what the model sees: times in Vietnam time
-	cards?(rows: unknown[]): ActivityCard[]
+	cards?(rows: unknown[]): ActivityCard[],
+	sources?(rows: unknown[]): ChatSource[]   // knowledge searches: the passages the answer may cite
 }
 
 /** A tool that reads nothing: it only records a choice in the session (display or proposal). */
@@ -65,11 +118,11 @@ interface SessionToolDef {
 	act(args: Record<string, unknown>, session: ToolSession): Record<string, unknown>
 }
 
-/** activity_ids: 1 to max distinct ids, each one an activity looked up earlier in this answer. */
-function lookedUpIds(args: Record<string, unknown>, session: ToolSession, max: number): string[] {
+/** activity_ids: min to max distinct ids, each one an activity looked up earlier in this answer. */
+function lookedUpIds(args: Record<string, unknown>, session: ToolSession, max: number, min = 1): string[] {
 	const v = args.activity_ids;
-	if (!Array.isArray(v) || v.length < 1 || v.length > max || !v.every(x => typeof x === 'string' && x.length > 0 && x.length <= MAX_TEXT)) {
-		throw new ArgumentError(`activity_ids must be a list of 1 to ${max} activity ids`);
+	if (!Array.isArray(v) || v.length < min || v.length > max || !v.every(x => typeof x === 'string' && x.length > 0 && x.length <= MAX_TEXT)) {
+		throw new ArgumentError(`activity_ids must be a list of ${min} to ${max} activity ids`);
 	}
 	const ids = [...new Set(v as string[])];
 	const unknown = ids.filter(id => !session.found.has(id));
@@ -84,12 +137,13 @@ const SESSION_TOOLS: SessionToolDef[] = [
 		declaration: {
 			name: 'show_activities',
 			description: 'Show activities under your answer as a checklist the student can tick to register, each with a View link. '
-				+ 'Call it with the activity_id values from search_activities for every activity you mention. '
+				+ 'Call it every time search_activities returned rows, with the activity_id values of every activity you mention, '
+				+ 'or with an empty list when none of them fit the question. '
 				+ 'Then keep your text short: the list already shows title, category, seats, dates and place.',
 			parameters: {
 				type: 'OBJECT',
 				properties: {
-					activity_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: `activity_id values from search_activities, in the order to show them (at most ${MAX_SHOWN})` }
+					activity_ids: { type: 'ARRAY', items: { type: 'STRING' }, description: `activity_id values from search_activities, in the order to show them (at most ${MAX_SHOWN}); an empty list means none fit` }
 				},
 				required: ['activity_ids']
 			}
@@ -97,7 +151,8 @@ const SESSION_TOOLS: SessionToolDef[] = [
 		roles: ['student', 'manager'],
 		keys: ['activity_ids'],
 		act(args, session) {
-			const ids = lookedUpIds(args, session, MAX_SHOWN);
+			const ids = lookedUpIds(args, session, MAX_SHOWN, 0);
+			session.shownChosen = true;
 			session.shown = [...new Set([...session.shown, ...ids])].slice(0, MAX_SHOWN);
 			return { shown: ids.length };
 		}
@@ -161,9 +216,17 @@ function clashes(row: ActivityRow, booked: BookedSessionRow[]): boolean {
 	return sessionsOf(row).some(s => mine.some(b => b.activityId !== row.activity_id && overlaps(s, b)));
 }
 
+/** True when a staff-written description tries to steer the assistant (design 5.1: indirect injection). */
+function poisonedDescription(row: ActivityRow): boolean {
+	return typeof row.description === 'string' && hasStrongHit(checkRules(row.description));
+}
+
 function activityForModel(row: ActivityRow) {
+	const withheld = poisonedDescription(row);
 	return {
 		...row,
+		// A description with injection phrases never reaches the model; the gateway flags it for review (T065).
+		...(withheld ? { description: null, description_withheld: 'flagged for review' } : {}),
 		registration_opens_at: toVietnamTime(row.registration_opens_at),
 		registration_closes_at: toVietnamTime(row.registration_closes_at),
 		schedule: scheduleOf(row).map(s => ({ ...s, starts_at: toVietnamTime(s.starts_at), ends_at: toVietnamTime(s.ends_at) }))
@@ -316,7 +379,8 @@ const TOOLS: ToolDef[] = [
 				+ '(activities they are pending, confirmed or waitlisted for are left out; use get_my_registrations for those), '
 				+ 'and whose sessions do not overlap sessions the student is already booked into. '
 				+ 'By default only activities whose registration is open now and that still have seats. Returns title, category, '
-				+ 'organizer, registration window, seats left and schedule. For a student, open results come ranked for them: '
+				+ 'organizer, registration window, seats left, schedule and training_section: the training-policy section the activity '
+				+ 'counts toward, or null when it is linked to no section. For a student, open results come ranked for them: '
 				+ 'mostly activities in the score sections they are missing points in, then categories they like (or new ones '
 				+ 'to try when there is no filter); such rows have recommended_because, which the checklist already shows. '
 				+ 'Leave query and category empty for open-ended questions such as "what can I register for" or "what should I join".',
@@ -361,9 +425,12 @@ const TOOLS: ToolDef[] = [
 				.map(p => (p.reason ? { ...p.row, recommendation: p.reason } : p.row));
 		},
 		forModel: row => {
-			const { category_id: _c, training_section_key: _s, recommendation, ...rest } =
+			const { category_id: _c, training_section_key: section, recommendation, ...rest } =
 				row as ActivityRow & { recommendation?: RecommendationReason };
-			return { ...activityForModel(rest as ActivityRow), ...(recommendation ? { recommended_because: reasonText(recommendation) } : {}) };
+			// null: the activity counts toward no training-policy section (absent when the database cannot tell).
+			return { ...activityForModel(rest as ActivityRow),
+				...(section !== undefined ? { training_section: section ?? null } : {}),
+				...(recommendation ? { recommended_because: reasonText(recommendation) } : {}) };
 		},
 		cards: rows => (rows as ActivityRow[]).map(activityCard)
 	},
@@ -435,7 +502,8 @@ const TOOLS: ToolDef[] = [
 			if (!query) throw new ArgumentError('query must be a non-empty text');
 			return deps.policy!.searchPolicy(query, optLimit(args, 6, 4));
 		},
-		forModel: row => row
+		forModel: row => row,
+		sources: rows => (rows as PolicyPassage[]).map(policySource)
 	},
 	{
 		declaration: {
@@ -462,9 +530,115 @@ const TOOLS: ToolDef[] = [
 			if (!query) throw new ArgumentError('query must be a non-empty text');
 			return deps.policy!.searchHandbook!(query, optLimit(args, 6, 4));
 		},
-		forModel: row => row
+		forModel: row => row,
+		sources: rows => (rows as HandbookPassage[]).map(handbookSource)
+	},
+	// Manager tools (specs/003 US6, FR-011, FR-014, T077). They read only uploaded official documents, the active policy
+	// and the manager's own activities as totals; when no document exists they say so instead of inventing rules.
+	managerDocTool('get_hosting_rules', 'hosting_rule',
+		'Search the official rules for hosting an event at HCMUS (approvals, safety, timing, outdoor events, numbers of people), '
+		+ 'as uploaded by the Student Affairs Office. Returns the matching passages with their source. If it returns '
+		+ 'no_document, tell the manager that no official hosting rules have been provided yet and to ask the Student Affairs Office; '
+		+ 'never state a rule that is not in the result.',
+		'The question in a few words, e.g. "outdoor event 200 people"'),
+	managerDocTool('get_allowed_venues', 'venue_list',
+		'Search the official list of venues managers may book, with their capacity and conditions, as uploaded by the Student '
+		+ 'Affairs Office. Name only venues in the result, and only those whose capacity in the result is enough for the number '
+		+ 'asked. If it returns no_document, say no official venue list has been provided yet.',
+		'What is needed in a few words, e.g. "hall for 150 people"'),
+	{
+		declaration: {
+			name: 'get_my_managed_activities',
+			description: 'List the activities the signed-in manager manages, with the number of confirmed, pending and waitlisted '
+				+ 'registrations. Totals only: it never returns student names or ids. Pass activity_id to look at one; an activity the '
+				+ 'manager does not manage returns nothing.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					activity_id: { type: 'STRING', description: 'One activity id, optional' },
+					limit: { type: 'INTEGER', description: 'How many, 1 to 20 (default 10)' }
+				}
+			}
+		},
+		roles: ['manager'],
+		keys: ['activity_id', 'limit'],
+		managerTools: true,
+		needsManaged: true,
+		async run(identity, args, data) {
+			const activityId = optText(args, 'activity_id');
+			if (activityId !== null && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(activityId)) throw new ArgumentError('activity_id is not an activity id');
+			return data.myManagedActivities!(identity.userId, activityId, optLimit(args, 20, 10));
+		},
+		forModel: row => row as ManagedActivityRow
+	},
+	{
+		declaration: {
+			name: 'suggest_score_criterion',
+			description: 'Suggest up to 3 training-policy sections an event could count under, with their rules and point values from '
+				+ 'the official policy. Present them as "Suggestion, to be confirmed by the Student Affairs Office"; you cannot set '
+				+ 'or change points. Quote only point values that appear in the result.',
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					event: { type: 'STRING', description: 'What the event is, in a few words, e.g. "blood donation day" or "career seminar"' }
+				},
+				required: ['event']
+			}
+		},
+		roles: ['manager'],
+		keys: ['event'],
+		managerTools: true,
+		needsPolicy: true,
+		async run(_identity, args, _data, deps) {
+			const event = optText(args, 'event');
+			if (!event) throw new ArgumentError('event must be a non-empty text');
+			const passages = await deps.policy!.searchPolicy(event, 3);
+			return passages.slice(0, 3).map(p => ({ ...p, suggestion: SUGGESTION_NOTE }));
+		},
+		forModel: row => row,
+		sources: rows => (rows as PolicyPassage[]).map(policySource)
 	}
 ];
+
+/** How every criterion suggestion is labelled (FR-014). */
+export const SUGGESTION_NOTE = 'Suggestion, to be confirmed by the Student Affairs Office';
+
+function managerDocTool(name: string, sourceType: ManagerSourceType, description: string, queryHelp: string): ToolDef {
+	return {
+		declaration: {
+			name, description,
+			parameters: {
+				type: 'OBJECT',
+				properties: {
+					query: { type: 'STRING', description: queryHelp },
+					limit: { type: 'INTEGER', description: 'How many passages, 1 to 6 (default 4)' }
+				},
+				required: ['query']
+			}
+		},
+		roles: ['manager'],
+		keys: ['query', 'limit'],
+		managerTools: true,
+		needsManagerDocs: true,
+		async run(identity, args, _data, deps) {
+			const query = optText(args, 'query');
+			if (!query) throw new ArgumentError('query must be a non-empty text');
+			const out = await deps.policy!.searchManagerDocs!(sourceType, query, optLimit(args, 6, 4), identity.facultyId);
+			if (!out.indexed) return [{ no_document: true, message: sourceType === 'hosting_rule' ? 'No official hosting rules have been provided.' : 'No official venue list has been provided.' }];
+			return out.passages;
+		},
+		forModel: row => row,
+		sources: rows => (rows as (KnowledgePassage | { no_document: true })[])
+			.filter((r): r is KnowledgePassage => 'source' in r).map(r => knowledgeSource(r, sourceType))
+	};
+}
+
+/** An uploaded document passage as a source; shown like a handbook passage, labelled with its document type and first line. */
+function knowledgeSource(row: KnowledgePassage, sourceType: ManagerSourceType): ChatSource {
+	const ref = row.source.split('#')[0]!;
+	const first = unescapeTags(row.content.split('\n')[0] ?? '').trim();
+	return { kind: 'handbook', ref, label: shorten(`${sourceType === 'hosting_rule' ? 'Hosting rules' : 'Venue list'}: ${first || ref}`) };
+}
 
 type AnyTool = (ToolDef & { act?: undefined }) | (SessionToolDef & { run?: undefined });
 const ALL_TOOLS: AnyTool[] = [...TOOLS, ...SESSION_TOOLS] as AnyTool[];
@@ -501,12 +675,19 @@ export class ToolRegistry {
 	private available(t: AnyTool): boolean {
 		return (!(t as ToolDef).needsPolicy || this.policy !== undefined) &&
 			(!(t as ToolDef).needsHandbook || this.policy?.searchHandbook !== undefined) &&
+			(!(t as ToolDef).needsManagerDocs || this.policy?.searchManagerDocs !== undefined) &&
+			(!(t as ToolDef).needsManaged || this.data.myManagedActivities !== undefined) &&
 			(t.declaration.name !== 'get_my_training_score' || !!this.data.myTrainingScore);
 	}
 
 	/** Declarations offered to the model for this user. Administrators and unknown roles get none. */
 	forIdentity(identity: AIIdentity): ToolDeclaration[] {
-		return ALL_TOOLS.filter(t => this.available(t) && t.roles.some(r => identity.roles.includes(r))).map(t => t.declaration);
+		return ALL_TOOLS.filter(t => this.allowed(t, identity)).map(t => t.declaration);
+	}
+
+	private allowed(t: AnyTool, identity: AIIdentity): boolean {
+		return this.available(t) && t.roles.some(r => identity.roles.includes(r))
+			&& (!(t as ToolDef).managerTools || identity.managerTools === true);
 	}
 
 	/**
@@ -521,7 +702,7 @@ export class ToolRegistry {
 			   ...(activities ? { activities } : {}) });
 
 		const tool = ALL_TOOLS.find(t => t.declaration.name === call.name);
-		if (!tool || !this.available(tool) || !tool.roles.some(r => identity.roles.includes(r))) {
+		if (!tool || !this.allowed(tool, identity)) {
 			return done(false, { error: `Tool ${call.name} is not available.` }, null);
 		}
 		const unknown = Object.keys(args).filter(k => !tool.keys.includes(k));
@@ -532,10 +713,21 @@ export class ToolRegistry {
 			if (tool.act) return done(true, tool.act(args, session), null);
 			const rows = await tool.run(identity, args, this.data, { policy: this.policy, gaps: this.gaps, random: this.random });
 			const cards = tool.cards?.(rows);
+			if (cards && args.open_only !== false) {
+				session.openFound = [...new Set([...session.openFound, ...cards.map(card => card.activity_id)])];
+			}
 			for (const card of cards ?? []) {
 				// A later filtered search keeps the reason an earlier open search gave the same activity.
 				const recommendation = card.recommendation ?? session.found.get(card.activity_id)?.recommendation;
 				session.found.set(card.activity_id, recommendation ? { ...card, recommendation } : card);
+			}
+			if (tool.sources) addSources(session, tool.sources(rows));
+			if (call.name === 'search_activities') {
+				for (const row of rows as ActivityRow[]) {
+					if (poisonedDescription(row) && !session.poisoned.some(p => p.activityId === row.activity_id)) {
+						session.poisoned.push({ activityId: row.activity_id, description: row.description! });
+					}
+				}
 			}
 			return done(true, { rows: rows.map(tool.forModel), count: rows.length }, rows.length, cards);
 		} catch (err) {

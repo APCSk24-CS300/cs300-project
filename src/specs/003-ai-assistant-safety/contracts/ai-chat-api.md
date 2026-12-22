@@ -37,9 +37,9 @@ The first step that fails sends the response (design 3.2).
 | 3 | Body validation incl. signatures | `400` | not logged |
 | 4 | Notice accepted | `428`, `data.notice_version` | `notice_required` |
 | 5 | `ai.enabled` | `200`, `blocked: true`, unavailable reply | `disabled` |
-| 6 | User paused (`ai_disabled` or `cooldown_until`) | `429`, `data.reason = "paused"`, `data.resumes_at` | `cooldown` |
+| 6 | User paused (`ai_disabled`, `cooldown_until`, or 3 flagged questions within one hour in the last 24 h: paused until the third flag + 24 h) | `429`, `data.reason = "paused"`, `data.resumes_at` (null for `ai_disabled`) | `cooldown` |
 | 7 | Monthly budget | `200`, unavailable reply | `budget_exceeded` |
-| 8 | Usage bars (both) | `429`, `data.limit = "5h" \| "week"`, `data.resets_at` | `quota_exceeded` |
+| 8 | Usage bars (both; implemented) | `429`, `data.reason = "quota"`, `data.bar = "5h" \| "week"`, `data.limit`, `data.used`, `data.resets_at` | `quota_exceeded` |
 | 9 | Project limits and concurrency | `503`, `Retry-After`, busy message | `busy` |
 | 10 | Repeat within 2 min | `200`, cached reply | `answered` (0 units) |
 | 11 | Rule filter + classifier | `200`, `blocked: true`, refusal | `refused_off_topic` or `blocked_input` |
@@ -59,8 +59,8 @@ The first step that fails sends the response (design 3.2).
       "blocked": false,
       "flagged": false,
       "sources": [
-        { "type": "activity", "id": "ACT-2026-014", "title": "Green Summer 2026" },
-        { "type": "scoring_policy", "id": "5.2", "title": "Volunteer activities" }
+        { "kind": "policy", "policy_key": "DRL-2025", "section_key": "1.1", "label": "Training policy, section 1.1" },
+        { "kind": "handbook", "ref": "stsv-2025", "label": "Student handbook: Chương 2 > Điều 5" }
       ],
       "activities": [
         { "activity_id": "ACT-2026-014", "title": "Green Summer 2026", "category": "Volunteering",
@@ -69,11 +69,7 @@ The first step that fails sends the response (design 3.2).
           "sessions": [{ "starts_at": "2026-12-06T01:00:00.000Z", "ends_at": "2026-12-06T04:00:00.000Z" }] }
       ],
       "request_id": "6f1c…",
-      "signature": "b64url…",
-      "usage": {
-        "5h":   { "used": 14200, "limit": 40000, "resets_at": "2026-11-18T07:30:00Z" },
-        "week": { "used": 120500, "limit": 200000, "resets_at": "2026-11-22T17:00:00Z" }
-      }
+      "signature": "b64url…"
     }
   }
 }
@@ -85,7 +81,9 @@ When `blocked` is `true`, `reply` is one of the fixed texts:
 - Flagged: the off-topic text plus "This request was blocked and saved for review." and `flagged: true`.
 - Unavailable: "The assistant is temporarily unavailable. Please try again later."
 
-`sources` is empty for refusals.
+`sources` (implemented) lists, at most 6 and without duplicates, the policy sections `search_policy` returned and the handbook passages `search_handbook` returned for this question. It is empty unless the outcome is `answered` (refusals, flags, errors). The client shows them as "Sources:" under the answer. The reply does not carry the usage bars: the client reads `GET /api/ai/me/quota` after each answer.
+
+`flagged` (implemented) is `true` only when the classifier blocked the question as an injection attempt or a request for another person's data and the server saved an `AiFlag` (redacted question, reply and up to 20 turns of history, kept 30 days). Admins with `ai.flags.review` get one in-app notification while they have none unread.
 
 `proposal` (implemented) is present when the model called `propose_registrations`: `{ "kind": "registration", "activities": [ …same card shape… ] }`, otherwise `null`. Nothing is registered: the client shows a confirmation card, and only the student's click registers, through the normal registration endpoint with their own session. The model may only propose activities `search_activities` returned for the same question, at most 5, with seats left; students only.
 
@@ -119,12 +117,12 @@ The model sees the same line as `recommended_because` on each ranked row. Rankin
   "statusCode": 429,
   "payload": {
     "message": "AI usage limit reached (TOO_MANY_REQUESTS)",
-    "data": { "limit": "5h", "resets_at": "2026-11-18T07:30:00Z" }
+    "data": { "reason": "quota", "bar": "5h", "limit": 40000, "used": 40210, "resets_at": "2026-11-18T07:30:00Z" }
   }
 }
 ```
 
-The `Retry-After` header holds the seconds until `resets_at`.
+The `Retry-After` header holds the seconds until `resets_at`. A paused user gets `"message": "The assistant is paused for your account (TOO_MANY_REQUESTS)"` and `"data": { "reason": "paused", "resumes_at": "…" | null }`, with `Retry-After` when `resumes_at` is set. Neither calls the model. Each answered or refused question charges `max(units, ai.min_units_per_request)` to both bars in one transaction; a provider error charges only the tokens it used.
 
 ### 428 response (notice not accepted)
 

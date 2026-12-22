@@ -37,6 +37,8 @@ describe("mapChatReply", () => {
       signature: null,
       activities: [],
       proposal: null,
+      flagged: false,
+      sources: [],
     });
     expect(mapChatReply(envelope({ reply: "No", blocked: true, signature: "sig" }))).toEqual({
       text: "No",
@@ -45,6 +47,8 @@ describe("mapChatReply", () => {
       signature: "sig",
       activities: [],
       proposal: null,
+      flagged: false,
+      sources: [],
     });
   });
 

@@ -83,7 +83,8 @@ export function useAssistantChat(service: AssistantService = assistantService, u
             ...current,
             { id: `m${id}`, role: "user", text },
             { id: `m${id + 1}`, role: "assistant", text: reply.text, blocked: reply.blocked, signature: reply.signature,
-              activities: reply.activities, ...(reply.proposal ? { proposal: reply.proposal } : {}) },
+              activities: reply.activities, ...(reply.proposal ? { proposal: reply.proposal } : {}),
+              ...(reply.flagged ? { flagged: true } : {}), ...(reply.sources.length > 0 ? { sources: reply.sources } : {}) },
           ]);
           setPending(null);
         })

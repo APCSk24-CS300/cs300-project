@@ -3,13 +3,19 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AssistantChat } from "@/features/assistant/components/AssistantChat";
 import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
-import type { AssistantService } from "@/features/assistant/services/assistant.service";
+import { assistantService, type AssistantService } from "@/features/assistant/services/assistant.service";
 import type { AssistantReply } from "@/features/assistant/types/assistant";
 import { ApiError } from "@/libs/api-client";
 import { setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
-const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [], proposal: null });
+const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [], proposal: null, flagged: false, sources: [] });
+
+/**
+ * The real service over MSW, without the usage bars: a quota request still in flight when a test ends would
+ * answer 401 in the next test (its mock store is reset) and sign that test's user out.
+ */
+const chatOnly: AssistantService = { ask: (...args) => assistantService.ask(...args) };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -136,7 +142,7 @@ describe("AssistantChat", () => {
 
   it("talks to the AI endpoint through the API client (MSW) for a signed-in student", async () => {
     signInAs("student1@example.invalid");
-    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    renderWithProviders(<AssistantChat service={chatOnly} />, { route: "/student/assistant" });
     await userEvent.click(screen.getByRole("button", { name: "How do I earn training points?" }));
     expect(await screen.findByText(/You earn training points by joining verified activities/)).toBeInTheDocument();
 
@@ -146,7 +152,7 @@ describe("AssistantChat", () => {
 
   it("proposes registrations, registers only after the student confirms, and follows up on the results (MSW)", async () => {
     signInAs("student1@example.invalid");
-    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    renderWithProviders(<AssistantChat service={chatOnly} />, { route: "/student/assistant" });
     await userEvent.type(input(), "Register me for something this week{Enter}");
     const card = await screen.findByRole("region", { name: ASSISTANT_CONTENT.proposalTitle });
     const boxes = within(card).getAllByRole("checkbox");
@@ -163,7 +169,7 @@ describe("AssistantChat", () => {
   it("explains an AI outage from the server", async () => {
     signInAs("student1@example.invalid");
     setMockFailures(["aiChat:unavailable"]);
-    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    renderWithProviders(<AssistantChat service={chatOnly} />, { route: "/student/assistant" });
     await userEvent.type(input(), "hi{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("The assistant is temporarily unavailable. Please try again later.");
   });
@@ -187,5 +193,16 @@ describe("AssistantChat", () => {
     renderWithProviders(<AssistantChat service={{ ask }} />);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByText(ASSISTANT_CONTENT.emptyTitle)).toBeInTheDocument();
+  });
+
+  // Last on purpose: its quota refresh may still be in flight when the test ends.
+  it("shows the usage bars from the server once signed in, and a limit notice when a bar is full (MSW)", async () => {
+    signInAs("student1@example.invalid");
+    renderWithProviders(<AssistantChat />, { route: "/student/assistant" });
+    expect(await screen.findByRole("progressbar", { name: "5-hour limit" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Weekly limit" })).toBeInTheDocument();
+    setMockFailures(["aiChat:quota-full"]);
+    await userEvent.type(input(), "hi{Enter}");
+    expect(await screen.findByText(/You have reached your/)).toBeInTheDocument();
   });
 });

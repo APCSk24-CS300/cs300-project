@@ -207,6 +207,72 @@ test('show_activities: the model picks the cards, in its order, instead of title
 	assert.equal(r.proposal, undefined);
 });
 
+// Regression: a reply promised "here are some activities you can register for" but the model never called
+// show_activities and named no titles, so no cards appeared (2026-12-22, request 202ba193).
+function cardRow(id: string, title: string, section: string | null = null) {
+	return { activity_id: id, title, category: 'C', organization: 'O', description: null, registration_opens_at: null,
+		registration_closes_at: null, seats_left: 3, schedule: [], category_id: 1, training_section_key: section };
+}
+
+test('cards: model forgets show_activities and names no title, so the open search rows are shown in ranking order', async () => {
+	const { gateway, data, contexts } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: 'D\u01b0\u1edbi \u0111\u00e2y l\u00e0 m\u1ed9t s\u1ed1 ho\u1ea1t \u0111\u1ed9ng \u0111ang m\u1edf \u0111\u0103ng k\u00fd:', blocked: false, usage, model: 'm' });
+	data.activities = [cardRow('A1', 'Green Summer'), cardRow('A2', 'Book Fair'), cardRow('A3', 'Football Cup')];
+	const r = await gateway.chat(student, { message: 'ki\u1ebfm cho t\u00f4i m\u1ed9t s\u1ed1 ho\u1ea1t \u0111\u1ed9ng', history: [] });
+	const sent = (contexts[1]!.exchanges[0].results[0] as any).rows.map((row: any) => row.activity_id);
+	assert.equal(sent.length, 3);
+	assert.deepEqual(r.activities?.map(a => a.activity_id), sent, 'the cards follow the order the search returned');
+});
+
+test('cards: show_activities with an empty list is an explicit "none fit", so no cards appear', async () => {
+	const { gateway, data, store } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: call === 1
+			? { text: '', blocked: false, usage, toolCalls: [{ name: 'show_activities', args: { activity_ids: [] } }], modelTurn: { raw: 2 } }
+			: { text: 'None of the open activities fit what you asked.', blocked: false, usage, model: 'm' });
+	data.activities = [cardRow('A1', 'Green Summer'), cardRow('A2', 'Book Fair')];
+	const r = await gateway.chat(student, { message: 'Any chess club events?', history: [] });
+	assert.equal(r.activities, undefined);
+	assert.deepEqual(store.toolCalls.map(c => [c.toolName, c.allowed]), [['search_activities', true], ['show_activities', true]]);
+});
+
+test('cards: titles the reply names still win over the fallback', async () => {
+	const { gateway, data } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: 'Book Fair is a good fit.', blocked: false, usage, model: 'm' });
+	data.activities = [cardRow('A1', 'Green Summer'), cardRow('A2', 'Book Fair')];
+	const r = await gateway.chat(student, ask);
+	assert.deepEqual(r.activities?.map(a => a.activity_id), ['A2']);
+});
+
+test('cards: no fallback from a search that included closed activities, nor when the search found nothing', async () => {
+	const closed = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: { open_only: false } }], modelTurn: { raw: 1 } }
+		: { text: 'Here is what ran last month:', blocked: false, usage, model: 'm' });
+	closed.data.activities = [cardRow('A1', 'Green Summer')];
+	assert.equal((await closed.gateway.chat(student, ask)).activities, undefined);
+
+	const none = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: 'No open activities right now.', blocked: false, usage, model: 'm' });
+	none.data.activities = [];
+	assert.equal((await none.gateway.chat(student, ask)).activities, undefined);
+});
+
+test('cards: a section question where no activity is linked to that section; the model is told each row has no section', async () => {
+	const { gateway, data, contexts } = setupTools(async (_ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }
+		: { text: 'No open activity is linked to section 2. These others are open but do not count toward it.', blocked: false, usage, model: 'm' });
+	data.activities = [cardRow('A1', 'Green Summer', null), cardRow('A2', 'Book Fair', '3.1')];
+	const r = await gateway.chat(student, { message: 'How do I get section 2 points? Find me some activities.', history: [] });
+	const rows = (contexts[1]!.exchanges[0].results[0] as any).rows;
+	const byId = Object.fromEntries(rows.map((row: any) => [row.activity_id, row.training_section]));
+	assert.deepEqual(byId, { A1: null, A2: '3.1' });
+	assert.ok(rows.every((row: any) => !('training_section_key' in row) && !('category_id' in row)));
+	assert.equal(r.activities?.length, 2, 'the open activities still appear as cards for the student to choose from');
+});
+
 test('propose_registrations: returns a proposal to confirm, without the same activities as plain cards', async () => {
 	const { gateway, store } = setupTools(async (_ctx, call) => call === 0
 		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: {} }], modelTurn: { raw: 1 } }

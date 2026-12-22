@@ -46,8 +46,24 @@ export interface ChatResult {
 	message?: string,            // error message for non-200 results
 	retryAfterSeconds?: number,
 	activities?: ActivityCard[], // on an answered 200, the activities to show as cards
-	proposal?: RegistrationProposal
+	proposal?: RegistrationProposal,
+	flagged?: boolean,           // true when the question was blocked and saved for review (FR-032)
+	sources?: ChatSource[],      // on an answered 200, the passages the answer is based on (FR-034)
+	refusal?: ChatRefusal        // on a 429, why the question was not answered
 }
+
+/**
+ * A passage the answer is based on, from search_policy or search_handbook (FR-034). `label` is readable English,
+ * e.g. "Training policy, section 4.1"; the client may show its own translation from the keys.
+ */
+export type ChatSource =
+	| { kind: 'policy', policy_key: string, section_key: string, label: string }
+	| { kind: 'handbook', ref: string, label: string };
+
+/** Body data of a 429 that is not the per-minute rate limit. Times are ISO 8601 UTC. */
+export type ChatRefusal =
+	| { reason: 'paused', resumes_at: string | null }
+	| { reason: 'quota', bar: '5h' | 'week', limit: number, used: number, resets_at: string | null };
 
 /** Registrations the model proposed. Nothing is registered: the client asks the student to confirm. */
 export interface RegistrationProposal {

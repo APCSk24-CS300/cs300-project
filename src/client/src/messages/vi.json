@@ -355,7 +355,8 @@
       "checkFailed": "Không thể kiểm tra nội dung liên quan.",
       "retry": "Thử lại",
       "retryEmail": "Gửi lại email",
-      "markRead": "Đánh dấu đã đọc"
+      "markRead": "Đánh dấu đã đọc",
+      "openAiFlags": "Mở trang duyệt cờ AI"
     },
     "toast": {
       "view": "Xem",
@@ -443,7 +444,9 @@
     "reports": "Báo cáo và thống kê",
     "auditLogs": "Nhật ký hệ thống",
     "programsCalendars": "Chương trình & lịch học",
-    "locations": "Địa điểm"
+    "locations": "Địa điểm",
+    "aiFlags": "Duyệt cờ AI",
+    "adminAi": "Giám sát AI"
   },
   "errors": {
     "unavailable": "Dịch vụ hiện không khả dụng. Bạn vui lòng thử lại.",
@@ -1169,6 +1172,69 @@
       "label": "Đơn vị tổ chức",
       "under": "Đơn vị trực thuộc {name}"
     }
+  },
+  "adminAiFlags": {
+    "filters": "Lọc cờ",
+    "status": "Trạng thái",
+    "severity": "Mức độ",
+    "anySeverity": "Mọi mức độ",
+    "apply": "Áp dụng",
+    "statusOptions": {
+      "open": "Chưa duyệt",
+      "false_positive": "Báo nhầm",
+      "confirmed_abuse": "Xác nhận lạm dụng",
+      "bypass_found": "Tấn công thành công",
+      "all": "Tất cả"
+    },
+    "severityOptions": {
+      "low": "Thấp",
+      "medium": "Trung bình",
+      "high": "Cao"
+    },
+    "categories": {
+      "injection_attempt": "Cố vượt quy tắc",
+      "other_person_data": "Dữ liệu của người khác"
+    },
+    "caption": "Các yêu cầu AI bị gắn cờ",
+    "when": "Thời gian",
+    "category": "Lý do",
+    "question": "Câu hỏi (đã ẩn thông tin)",
+    "user": "Người dùng",
+    "open": "Mở",
+    "loadFailed": "Không tải được danh sách cờ",
+    "noneOpen": "Không có cờ chưa duyệt",
+    "noneOpenHint": "Các câu hỏi trợ lý chặn và lưu lại sẽ hiện ở đây.",
+    "noMatch": "Không có cờ phù hợp bộ lọc",
+    "noMatchHint": "Hãy thử trạng thái hoặc mức độ khác.",
+    "detailTitle": "Cờ #{id}",
+    "close": "Đóng",
+    "detailLoading": "Đang tải cờ…",
+    "detailFailed": "Không tải được cờ",
+    "history": "Lịch sử trò chuyện (đã ẩn thông tin)",
+    "noHistory": "Không có tin nhắn trước nào được gửi kèm câu hỏi này.",
+    "you": "Sinh viên",
+    "assistant": "Trợ lý",
+    "reply": "Câu trả lời đã gửi",
+    "metadata": "Yêu cầu",
+    "requestId": "Mã yêu cầu",
+    "outcome": "Kết quả",
+    "blockReason": "Lý do chặn",
+    "units": "Đơn vị",
+    "latency": "Thời gian (ms)",
+    "toolCalls": "Tra cứu",
+    "noToolCalls": "Không có tra cứu nào.",
+    "expires": "Xóa vào {date}",
+    "reviewTitle": "Duyệt",
+    "note": "Ghi chú",
+    "noteHint": "Lý do bạn chọn. Được lưu trong nhật ký hệ thống.",
+    "noteRequired": "Hãy viết ghi chú trước khi duyệt.",
+    "markFalsePositive": "Báo nhầm",
+    "markConfirmedAbuse": "Xác nhận lạm dụng",
+    "markBypassFound": "Tấn công thành công",
+    "reviewed": "Đã duyệt là {status} bởi {by}.",
+    "reviewDone": "Đã lưu kết quả duyệt.",
+    "reviewConflict": "Người khác đã duyệt cờ này. Danh sách đã được tải lại.",
+    "reviewFailed": "Không lưu được kết quả duyệt. Hãy thử lại."
   },
   "adminAudit": {
     "change": {
@@ -2591,9 +2657,33 @@
       "reasonMissingPoints": "Dựa trên điểm còn thiếu ở Mục {section}",
       "reasonPreference": "Dựa trên sở thích của bạn",
       "reasonSuggestion": "Gợi ý để bạn thử điều mới"
+    },
+    "sources": {
+      "title": "Nguồn",
+      "policy": "Quy chế điểm rèn luyện, mục {section}",
+      "handbook": "Sổ tay sinh viên: {where}"
+    },
+    "usage": {
+      "label": "Mức sử dụng AI của bạn",
+      "fiveHour": "Giới hạn 5 giờ",
+      "week": "Giới hạn tuần",
+      "percent": "Đã dùng {percent}%",
+      "resetsAt": "Đặt lại lúc {time}",
+      "notStarted": "Bắt đầu tính từ câu hỏi tiếp theo",
+      "flaggedLabel": "Đã lưu để duyệt",
+      "pausedTitle": "Trợ lý đang tạm dừng với tài khoản của bạn",
+      "pausedUntil": "Một số câu hỏi của bạn đã bị chặn nên trợ lý tạm dừng đến {time}.",
+      "pausedNoEnd": "Quản trị viên đã tắt trợ lý cho tài khoản của bạn. Hãy liên hệ Phòng Công tác Sinh viên nếu bạn nghĩ đây là nhầm lẫn.",
+      "fullTitle": "Bạn đã dùng hết {bar}",
+      "fullUntil": "Bạn có thể hỏi tiếp từ {time}.",
+      "fullNoTime": "Bạn có thể hỏi tiếp sau."
     }
   },
   "pages": {
+    "aiFlags": {
+      "title": "Duyệt cờ AI",
+      "description": "Các câu hỏi trợ lý AI đã chặn và lưu lại để duyệt, mới nhất trước. Nội dung đã được ẩn thông tin cá nhân và bị xóa sau 30 ngày."
+    },
     "auditLogs": {
       "title": "Nhật ký hệ thống",
       "description": "Thay đổi về tài khoản, vai trò và cấu hình, mới nhất trước."
@@ -2684,6 +2774,10 @@
     "locations": {
       "title": "Địa điểm",
       "description": "Cơ sở, tòa nhà và phòng mà hoạt động có thể sử dụng."
+    },
+    "adminAi": {
+      "title": "Giám sát AI",
+      "description": "Mức dùng, chi phí so với ngân sách tháng, cài đặt và giới hạn từng người dùng của trợ lý AI."
     }
   },
   "helpPages": {
@@ -3844,5 +3938,69 @@
       "treeLabel": "Cây tổ chức",
       "level": "Cấp {level}"
     }
+  },
+  "adminAi": {
+    "loading": "Đang tải mức dùng AI",
+    "loadFailed": "Không tải được mức dùng AI",
+    "noData": "Không có yêu cầu nào trong khoảng này.",
+    "summaryTitle": "30 ngày qua",
+    "requests": "Yêu cầu",
+    "users": "Người dùng",
+    "tokens": "Token",
+    "blocked": "Bị chặn",
+    "latency": "Thời gian phản hồi",
+    "latencyValue": "Trung vị {p50} ms, p95 {p95} ms",
+    "cost30": "Chi phí ước tính",
+    "budget": "Tháng này: {cost} trên {budget}",
+    "budgetPercent": "Đã dùng {percent}% ngân sách tháng",
+    "trendTitle": "Số yêu cầu mỗi ngày",
+    "trendBar": "{day}: {count} yêu cầu",
+    "showTable": "Xem dạng bảng",
+    "day": "Ngày",
+    "topicsTitle": "Chủ đề",
+    "topic": "Chủ đề",
+    "outcomesTitle": "Kết quả",
+    "outcome": "Kết quả",
+    "topUsersTitle": "Người dùng nhiều nhất",
+    "user": "Người dùng",
+    "settingsTitle": "Cài đặt",
+    "enabledHint": "Tắt: mọi người dùng nhận thông báo \"tạm thời không khả dụng\". Có hiệu lực trong 10 giây.",
+    "settings": {
+      "ai_enabled": "Bật trợ lý AI",
+      "ai_monthly_budget_usd": "Ngân sách tháng (USD)",
+      "ai_budget_alert_percent": "Cảnh báo ngân sách (%)",
+      "ai_limit_5h_student": "Thanh 5 giờ của sinh viên (đơn vị)",
+      "ai_limit_week_student": "Thanh tuần của sinh viên (đơn vị)",
+      "ai_limit_5h_manager": "Thanh 5 giờ của quản lý (đơn vị)",
+      "ai_limit_week_manager": "Thanh tuần của quản lý (đơn vị)",
+      "ai_limit_project_rpm": "Yêu cầu mỗi phút của dự án",
+      "ai_limit_project_rpd": "Yêu cầu mỗi ngày của dự án"
+    },
+    "invalidNumber": "Nhập một số từ 0 trở lên",
+    "reason": "Lý do",
+    "reasonHint": "Được lưu trong nhật ký kiểm tra cùng thay đổi.",
+    "reasonRequired": "Nhập lý do thay đổi",
+    "save": "Lưu thay đổi",
+    "settingsSaved": "Đã lưu cài đặt AI",
+    "quotaTitle": "Giới hạn của một người dùng",
+    "userId": "Mã người dùng",
+    "lookUp": "Tra cứu",
+    "userNotFound": "Không có người dùng mang mã này",
+    "bar5h": "Thanh 5 giờ",
+    "barWeek": "Thanh tuần",
+    "barValue": "{used} trên {limit} đơn vị",
+    "pause": "Tạm dừng",
+    "switchedOff": "Quản trị viên đã tắt",
+    "pausedUntil": "Tạm dừng đến {time}",
+    "notPaused": "Không tạm dừng",
+    "lastChange": "Thay đổi gần nhất",
+    "limit5h": "Kích thước thanh 5 giờ",
+    "limitWeek": "Kích thước thanh tuần",
+    "limitHint": "Để trống để dùng mặc định của vai trò.",
+    "saveSizes": "Lưu kích thước",
+    "liftPause": "Bỏ tạm dừng",
+    "switchOff": "Tắt cho người dùng này",
+    "switchOn": "Bật cho người dùng này",
+    "quotaSaved": "Đã lưu giới hạn người dùng"
   }
 }

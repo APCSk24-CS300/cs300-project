@@ -355,7 +355,8 @@
       "checkFailed": "Related context could not be checked.",
       "retry": "Retry",
       "retryEmail": "Retry email delivery",
-      "markRead": "Mark as read"
+      "markRead": "Mark as read",
+      "openAiFlags": "Open AI flag review"
     },
     "toast": {
       "view": "View",
@@ -443,7 +444,9 @@
     "reports": "Reports and Analytics",
     "auditLogs": "Audit Logs",
     "programsCalendars": "Programs & calendars",
-    "locations": "Locations"
+    "locations": "Locations",
+    "aiFlags": "AI Flag Review",
+    "adminAi": "AI Monitoring"
   },
   "errors": {
     "unavailable": "The service is unavailable. Please try again.",
@@ -1169,6 +1172,69 @@
       "label": "Organizations",
       "under": "Organizations under {name}"
     }
+  },
+  "adminAiFlags": {
+    "filters": "Filter flags",
+    "status": "Status",
+    "severity": "Severity",
+    "anySeverity": "Any severity",
+    "apply": "Apply",
+    "statusOptions": {
+      "open": "Open",
+      "false_positive": "False alarm",
+      "confirmed_abuse": "Confirmed misuse",
+      "bypass_found": "Successful attack",
+      "all": "All"
+    },
+    "severityOptions": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "categories": {
+      "injection_attempt": "Rule override attempt",
+      "other_person_data": "Another person's data"
+    },
+    "caption": "Flagged AI requests",
+    "when": "When",
+    "category": "Reason",
+    "question": "Question (redacted)",
+    "user": "User",
+    "open": "Open",
+    "loadFailed": "The flags could not be loaded",
+    "noneOpen": "No open flags",
+    "noneOpenHint": "Questions the assistant blocks and saves appear here.",
+    "noMatch": "No flags match these filters",
+    "noMatchHint": "Try another status or severity.",
+    "detailTitle": "Flag #{id}",
+    "close": "Close",
+    "detailLoading": "Loading the flag…",
+    "detailFailed": "The flag could not be loaded",
+    "history": "Chat history (redacted)",
+    "noHistory": "No earlier messages were sent with this question.",
+    "you": "Student",
+    "assistant": "Assistant",
+    "reply": "Reply sent",
+    "metadata": "Request",
+    "requestId": "Request ID",
+    "outcome": "Outcome",
+    "blockReason": "Block reason",
+    "units": "Units",
+    "latency": "Time (ms)",
+    "toolCalls": "Lookups",
+    "noToolCalls": "No lookups were run.",
+    "expires": "Deleted on {date}",
+    "reviewTitle": "Review",
+    "note": "Note",
+    "noteHint": "Why you chose this. Kept in the audit log.",
+    "noteRequired": "Write a note before you review.",
+    "markFalsePositive": "False alarm",
+    "markConfirmedAbuse": "Confirmed misuse",
+    "markBypassFound": "Successful attack",
+    "reviewed": "Reviewed as {status} by {by}.",
+    "reviewDone": "Review saved.",
+    "reviewConflict": "Someone else already reviewed this flag. The list was refreshed.",
+    "reviewFailed": "The review could not be saved. Try again."
   },
   "adminAudit": {
     "change": {
@@ -2591,9 +2657,33 @@
       "reasonMissingPoints": "Based on your missing points in Section {section}",
       "reasonPreference": "Based on your preference",
       "reasonSuggestion": "Suggested to try something new"
+    },
+    "sources": {
+      "title": "Sources",
+      "policy": "Training policy, section {section}",
+      "handbook": "Student handbook: {where}"
+    },
+    "usage": {
+      "label": "Your AI usage",
+      "fiveHour": "5-hour limit",
+      "week": "Weekly limit",
+      "percent": "{percent}% used",
+      "resetsAt": "Resets {time}",
+      "notStarted": "Starts with your next question",
+      "flaggedLabel": "Saved for review",
+      "pausedTitle": "The assistant is paused for your account",
+      "pausedUntil": "Several of your questions were blocked, so the assistant is paused until {time}.",
+      "pausedNoEnd": "An administrator turned the assistant off for your account. Contact the Student Affairs Office if you think this is a mistake.",
+      "fullTitle": "You have reached your {bar}",
+      "fullUntil": "You can ask again from {time}.",
+      "fullNoTime": "You can ask again later."
     }
   },
   "pages": {
+    "aiFlags": {
+      "title": "AI Flag Review",
+      "description": "Questions the AI assistant blocked and saved for review, newest first. Content is redacted and deleted after 30 days."
+    },
     "auditLogs": {
       "title": "Audit Logs",
       "description": "Changes to accounts, roles and configuration, newest first."
@@ -2684,6 +2774,10 @@
     "locations": {
       "title": "Locations",
       "description": "Campuses, buildings and rooms that activities can use."
+    },
+    "adminAi": {
+      "title": "AI monitoring",
+      "description": "Usage, cost against the monthly budget, settings and per-user limits of the AI assistant."
     }
   },
   "helpPages": {
@@ -3924,5 +4018,69 @@
       "treeLabel": "Organization tree",
       "level": "Level {level}"
     }
+  },
+  "adminAi": {
+    "loading": "Loading AI usage",
+    "loadFailed": "Could not load AI usage",
+    "noData": "No requests in this period.",
+    "summaryTitle": "Last 30 days",
+    "requests": "Requests",
+    "users": "Users",
+    "tokens": "Tokens",
+    "blocked": "Blocked",
+    "latency": "Response time",
+    "latencyValue": "{p50} ms median, {p95} ms p95",
+    "cost30": "Estimated cost",
+    "budget": "This month: {cost} of {budget}",
+    "budgetPercent": "{percent}% of the monthly budget used",
+    "trendTitle": "Requests per day",
+    "trendBar": "{day}: {count} requests",
+    "showTable": "Show as a table",
+    "day": "Day",
+    "topicsTitle": "Topics",
+    "topic": "Topic",
+    "outcomesTitle": "Outcomes",
+    "outcome": "Outcome",
+    "topUsersTitle": "Most active users",
+    "user": "User",
+    "settingsTitle": "Settings",
+    "enabledHint": "Off: every user gets the \"temporarily unavailable\" message. Takes effect within 10 seconds.",
+    "settings": {
+      "ai_enabled": "AI assistant on",
+      "ai_monthly_budget_usd": "Monthly budget (USD)",
+      "ai_budget_alert_percent": "Budget alert (%)",
+      "ai_limit_5h_student": "Student 5-hour bar (units)",
+      "ai_limit_week_student": "Student weekly bar (units)",
+      "ai_limit_5h_manager": "Manager 5-hour bar (units)",
+      "ai_limit_week_manager": "Manager weekly bar (units)",
+      "ai_limit_project_rpm": "Project requests per minute",
+      "ai_limit_project_rpd": "Project requests per day"
+    },
+    "invalidNumber": "Enter a number of 0 or more",
+    "reason": "Reason",
+    "reasonHint": "Saved in the audit log with the change.",
+    "reasonRequired": "Give a reason for the change",
+    "save": "Save changes",
+    "settingsSaved": "AI settings saved",
+    "quotaTitle": "One user's limits",
+    "userId": "User ID",
+    "lookUp": "Look up",
+    "userNotFound": "No user has this ID",
+    "bar5h": "5-hour bar",
+    "barWeek": "Weekly bar",
+    "barValue": "{used} of {limit} units",
+    "pause": "Pause",
+    "switchedOff": "Switched off by an administrator",
+    "pausedUntil": "Paused until {time}",
+    "notPaused": "Not paused",
+    "lastChange": "Last change",
+    "limit5h": "5-hour bar size",
+    "limitWeek": "Weekly bar size",
+    "limitHint": "Leave empty for the role default.",
+    "saveSizes": "Save sizes",
+    "liftPause": "Lift pause",
+    "switchOff": "Switch off for this user",
+    "switchOn": "Switch on for this user",
+    "quotaSaved": "User limits saved"
   }
 }

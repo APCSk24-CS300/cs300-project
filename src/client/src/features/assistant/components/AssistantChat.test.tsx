@@ -6,6 +6,7 @@ import { ASSISTANT_CONTENT } from "@/features/assistant/config/content";
 import { assistantService, type AssistantService } from "@/features/assistant/services/assistant.service";
 import type { AssistantReply } from "@/features/assistant/types/assistant";
 import { ApiError } from "@/libs/api-client";
+import { registrationService } from "@/features/registrations/services/registration.service";
 import { setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
@@ -165,6 +166,52 @@ describe("AssistantChat", () => {
     expect(within(log()).getByText(ASSISTANT_CONTENT.proposalFollowUp(boxes.length))).toBeInTheDocument();
     expect(within(card).getAllByText(/Registered|Waiting for approval|On the waiting list|Not registered/).length).toBe(boxes.length);
   }, 15000);
+
+  it("after registering, a failed summary says the registrations were saved, and Try again only resends the summary (MSW)", async () => {
+    signInAs("student1@example.invalid");
+    const rejection = new ApiError({ status: 400, code: "VALIDATION_FAILED",
+      body: { payload: { message: "Invalid prompt request (BAD_REQUEST)", data: { details: ["history[1].signature is invalid"], reason: "stale_history" } } } });
+    const ask = vi.fn<AssistantService["ask"]>()
+      .mockImplementationOnce((...args) => assistantService.ask(...args))
+      .mockRejectedValueOnce(rejection)
+      .mockRejectedValueOnce(rejection);
+    // Registrations succeed here whatever the mock data holds, and every call is counted.
+    const register = vi.spyOn(registrationService, "register")
+      .mockResolvedValue({ registration: { status: "confirmed" } } as Awaited<ReturnType<typeof registrationService.register>>);
+    renderWithProviders(<AssistantChat service={{ ask }} />, { route: "/student/assistant" });
+    await userEvent.type(input(), "Register me for something this week{Enter}");
+    const card = await screen.findByRole("region", { name: ASSISTANT_CONTENT.proposalTitle });
+    const boxes = within(card).getAllByRole("checkbox");
+    await userEvent.click(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(boxes.length) }));
+
+    const alert = await screen.findByRole("alert", {}, { timeout: 5000 });
+    expect(alert).toHaveTextContent("Your registrations were saved.");
+    expect(alert).toHaveTextContent("This conversation can't continue");
+    expect(alert).not.toHaveTextContent("2,000 characters");
+    expect(register).toHaveBeenCalledTimes(boxes.length);
+
+    await userEvent.click(within(alert).getByRole("button", { name: ASSISTANT_CONTENT.retryLabel }));
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(3));
+    // Try again sends the same summary with the same results; it registers nothing again.
+    expect(ask.mock.calls[2]![2]).toEqual(ask.mock.calls[1]![2]);
+    expect(register).toHaveBeenCalledTimes(boxes.length);
+    register.mockRestore();
+    expect(within(card).queryByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(boxes.length) })).not.toBeInTheDocument();
+  }, 15000);
+
+  it("asks for a shorter message only when the server says the text is too long", async () => {
+    const tooLong = new ApiError({ status: 400, code: "VALIDATION_FAILED",
+      body: { payload: { data: { details: ["message must be at most 2000 characters"], reason: "too_long" } } } });
+    const other = new ApiError({ status: 400, code: "VALIDATION_FAILED", body: { payload: { data: { details: ["x"], reason: "invalid" } } } });
+    const ask = vi.fn<AssistantService["ask"]>().mockRejectedValueOnce(tooLong).mockRejectedValueOnce(other);
+    renderWithProviders(<AssistantChat service={{ ask }} />);
+    await userEvent.type(input(), "points?{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Keep it under 2,000 characters");
+    await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: ASSISTANT_CONTENT.retryLabel }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Try again, or start a new chat."));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("2,000 characters");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("registrations were saved");
+  });
 
   it("explains an AI outage from the server", async () => {
     signInAs("student1@example.invalid");

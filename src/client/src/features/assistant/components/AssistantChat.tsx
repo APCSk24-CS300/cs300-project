@@ -173,7 +173,10 @@ export function AssistantChat({ service }: AssistantChatProps) {
         {chat.status === "error" && !limit ? (
           <Alert variant="error" title={content.errorTitle}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p>{tm(toUserMessage(chat.error, "aiChat"))}</p>
+              <div className="flex flex-col gap-1">
+                {chat.pendingOutcomes.some((o) => o.outcome !== "failed") ? <p>{content.registeredSummaryFailed}</p> : null}
+                <p>{tm(toUserMessage(chat.error, "aiChat"))}</p>
+              </div>
               <Button size="sm" onClick={chat.retry}>
                 {content.retryLabel}
               </Button>

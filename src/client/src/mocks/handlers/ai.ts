@@ -218,6 +218,11 @@ function limitResponse(message: string, data: Record<string, unknown>, retryAfte
   );
 }
 
+/** The mock's stand-in for the BE's reply signature: it covers the ids shown under the reply, like HistorySigner v2. */
+function mockSignature(shownIds: string): string {
+  return shownIds ? `mock-signature:${shownIds}` : "mock-signature";
+}
+
 /** The BE's validatePromptRequest: every problem, as plain strings in `payload.data.details`. */
 function validate(body: unknown): string[] {
   const details: string[] = [];
@@ -243,6 +248,12 @@ function validate(body: unknown): string[] {
         const t = turn as Record<string, unknown>;
         if (t.role !== "user" && t.role !== "assistant") details.push(`history[${i}].role must be "user" or "assistant"`);
         checkText(t.text, `history[${i}].text`);
+        // Like the BE's signature check (HistorySigner v2): the mock signature names the ids shown under the reply, so an
+        // assistant turn sent back without the same activity_ids is refused, as the BE refuses it.
+        if (t.role === "assistant") {
+          const ids = Array.isArray(t.activity_ids) ? t.activity_ids.join(",") : "";
+          if (t.signature !== mockSignature(ids)) details.push(`history[${i}].signature is invalid`);
+        }
       });
   }
   return details;
@@ -280,7 +291,10 @@ async function chat({ request }: Info, { db, user }: AuthContext): Promise<Respo
   }
   const details = validate(body);
   if (details.length > 0) {
-    return hubFail(400, "Invalid prompt request", details);
+    // Like the BE: `reason` says which kind of problem, for the client's message.
+    const reason = details.some((d) => d.endsWith(".signature is invalid")) ? "stale_history"
+      : details.every((d) => / must be at most \d+ characters$/.test(d)) ? "too_long" : "invalid";
+    return HttpResponse.json({ success: false, statusCode: 400, payload: { message: "Invalid prompt request (BAD_REQUEST)", data: { details, reason } } }, { status: 400 });
   }
   await delay(AI_LATENCY_MS);
   if (failures.includes("aiChat:unavailable")) {
@@ -295,7 +309,7 @@ async function chat({ request }: Info, { db, user }: AuthContext): Promise<Respo
   const cards = [...((answer.proposal as { activities?: unknown[] } | null | undefined)?.activities ?? []), ...(answer.activities ?? [])];
   const shown = [...new Set(cards.map((a) => (a as { activity_id: string }).activity_id))];
   return hubOk({ flagged: false, sources: [], ...answer, ...(shown.length > 0 ? { activity_ids: shown } : {}),
-    request_id: crypto.randomUUID(), signature: "mock-signature" }, 200);
+    request_id: crypto.randomUUID(), signature: mockSignature(shown.join(",")) }, 200);
 }
 
 /** GET /ai/me/quota: both bars, like AIService.quota. */

@@ -6133,6 +6133,11 @@ export interface components {
                 message: string;
                 data?: {
                     details?: string[];
+                    /**
+                     * @description On a 400 only. `stale_history` - an assistant turn's signature does not match, so the conversation must start again; `too_long` - every problem is a length problem; `invalid` - anything else.
+                     * @enum {string}
+                     */
+                    reason?: "stale_history" | "too_long" | "invalid";
                 };
             };
         };
@@ -6189,7 +6194,7 @@ export interface components {
         AiUsageBar: {
             /** @example 14200 */
             used: number;
-            /** @example 40000 */
+            /** @example 200000 */
             limit: number;
             /**
              * Format: date-time
@@ -14974,7 +14979,7 @@ export interface operations {
                     "application/json": components["schemas"]["AiChatResponse"];
                 };
             };
-            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. */
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. `payload.data.reason` says which kind, for the client's message - `stale_history` (an assistant turn's signature does not match, for example a reply sent back without its `activity_ids`; the conversation must start again), `too_long` (only length problems) or `invalid` (anything else). */
             400: {
                 headers: {
                     [name: string]: unknown;

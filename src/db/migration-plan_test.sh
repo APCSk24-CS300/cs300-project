@@ -100,6 +100,13 @@ assert_extensions() {
     # D3.2-v16: AI flag review (specs/003 FR-032, FR-033).
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v16' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('052_ai_flag_history','053_ai_admin_monitoring')) = 2"
+    # D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v17' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '054_ai_student_lookups') = 1"
+    # D3.2-v18: student usage bars (specs/003 FR-018).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v18' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '055_ai_student_limits') = 1"
+    assert_sql "NOT EXISTS (SELECT FROM \"SystemSetting\" WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000')))"
 }
 
 history dev

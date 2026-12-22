@@ -98,6 +98,12 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 
 	// D3.2-v16: AI flag review (specs/003 FR-032, FR-033), after the reference data release.
 	assertOrder(['051_reference_backfill', '052_ai_flag_history', '053_ai_admin_monitoring']);
+	// D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013), after the AI administration release.
+	assertOrder(['053_ai_admin_monitoring', '054_ai_student_lookups']);
+	assert.equal(plan.find(row => row.name === '054_ai_student_lookups')?.phase, 'extension');
+	// D3.2-v18: student usage bars (specs/003 FR-018), after the student lookups.
+	assertOrder(['054_ai_student_lookups', '055_ai_student_limits']);
+	assert.equal(plan.find(row => row.name === '055_ai_student_limits')?.phase, 'extension');
 	assert.equal(plan.find(row => row.name === '052_ai_flag_history')?.phase, 'extension');
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');

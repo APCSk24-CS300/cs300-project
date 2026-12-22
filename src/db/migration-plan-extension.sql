@@ -598,5 +598,61 @@ BEGIN
  END IF;
 END $ai_flag_history_receipt$;
 
+-- D3.2-v17 (054): read-only lookups of the student assistant (specs/003 FR-010, FR-013): the student's own participation
+-- results and request statuses, as narrow views for ai_gateway without free text.
+DO $ai_student_lookups$
+BEGIN
+ IF to_regrole('ai_gateway') IS NOT NULL AND (
+    (to_regclass('public."Participation"') IS NOT NULL AND (to_regclass('public.ai_my_participation_v') IS NULL
+      OR NOT has_table_privilege('ai_gateway','public.ai_my_participation_v','SELECT')))
+ OR (to_regclass('public."ManagedRequest"') IS NOT NULL AND (to_regclass('public.ai_my_request_v') IS NULL
+      OR NOT has_table_privilege('ai_gateway','public.ai_my_request_v','SELECT')
+      OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.ai_my_request_v'::regclass AND attname IN ('claim','external_subject') AND NOT attisdropped)))
+ OR has_table_privilege('ai_gateway','public."ManagedRequest"','SELECT')
+ OR has_table_privilege('ai_gateway','public."Participation"','SELECT')) THEN
+  RAISE EXCEPTION 'AI student lookup postconditions failed';
+ END IF;
+END $ai_student_lookups$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v17',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v16' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_student_lookups_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v16'
+  WHERE current_plan.version='d3.2-v17' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI student lookup release receipt is missing or incompatible';
+ END IF;
+END $ai_student_lookups_receipt$;
+
+-- D3.2-v18 (055): student usage bars default to 200,000 units per 5 hours and 1,000,000 per week (specs/003 FR-018).
+-- Values an administrator changed are kept, so the only failure is a row still holding the old default.
+DO $ai_student_limits$
+BEGIN
+ IF to_regclass('public."SystemSetting"') IS NOT NULL AND EXISTS (SELECT FROM public."SystemSetting"
+    WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000'))) THEN
+  RAISE EXCEPTION 'AI student limit postconditions failed';
+ END IF;
+END $ai_student_limits$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v18',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v17' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_student_limits_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v17'
+  WHERE current_plan.version='d3.2-v18' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI student limit release receipt is missing or incompatible';
+ END IF;
+END $ai_student_limits_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v16';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v18';

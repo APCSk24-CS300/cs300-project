@@ -69,3 +69,35 @@ test('the manager view holds counts only, never student names or ids', { skip: s
 		assert.deepEqual(Object.keys(row).sort(), ['activity_id', 'confirmed', 'manager_user_id', 'pending', 'status', 'title', 'waitlisted']);
 	}
 });
+
+test('migration 054 views: own participations and requests only, with no free text', { skip: skipReason }, async () => {
+	const repo = new AiToolViewsRepository(gateway);
+	const has = (await gateway.query(`SELECT to_regclass('public.ai_my_request_v') IS NOT NULL AS ok`)).rows[0].ok;
+	if (!has) return;   // database before migration 054
+	assert.equal((await repo.myParticipations(FIX.studentB, 10)).length, 1);
+	assert.deepEqual(await repo.myParticipations(FIX.studentA, 10), []);
+	const b = await repo.myRequests(FIX.studentB, null, 10);
+	assert.equal(b.length, 1);
+	assert.ok(!JSON.stringify(b).includes(FIX.requestSubjectB), 'the request subject (free text) is not exposed');
+	assert.deepEqual(await repo.myRequests(FIX.studentA, null, 10), []);
+	const { rows } = await gateway.query<{ column_name: string }>(
+		`SELECT column_name FROM information_schema.columns WHERE table_name = 'ai_my_request_v'`);
+	assert.ok(!rows.some(r => /claim|subject|reason|evidence|note|comment/.test(r.column_name)), rows.map(r => r.column_name).join(','));
+	await denied('SELECT * FROM "ManagedRequest" LIMIT 1');
+	await denied('SELECT * FROM "Participation" LIMIT 1');
+});
+
+test('single-purpose lookups: activity by id, own status, schedule, policy section, links and categories', { skip: skipReason }, async () => {
+	const repo = new AiToolViewsRepository(gateway);
+	assert.equal((await repo.activityById(FIX.draft)), null, 'drafts are not found');
+	assert.deepEqual((await repo.activityById(FIX.facultyBOnly))?.faculty_ids, [FIX.facultyB]);
+	assert.equal(await repo.myRegistrationStatus(FIX.studentA, FIX.registeredByB), null, 'B\'s registration is not A\'s');
+	assert.equal(await repo.myRegistrationStatus(FIX.studentB, FIX.registeredByB), 'confirmed');
+	assert.deepEqual(await repo.mySchedule(FIX.studentA, new Date(0), new Date('2100-01-01'), 50), []);
+	const sections = await repo.policySection('2');
+	assert.ok(sections.length > 0 && sections.every(s => s.section_key === '2' || s.section_key.startsWith('2.')));
+	assert.ok(!(await repo.policySection('1')).some(s => s.section_key.startsWith('12')));
+	assert.ok((await repo.serviceLinks(null, 10)).every(l => typeof l.url === 'string'));
+	assert.ok((await repo.activityCategories()).length > 0);
+});
+

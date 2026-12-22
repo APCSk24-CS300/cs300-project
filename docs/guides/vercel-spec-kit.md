@@ -3,8 +3,8 @@
 **Reviewer(s):** Trần Tôn Minh Kỳ  
 **Editor(s):** Quách Thiên Lạc
 
-**Version:** 2.0.0  
-**Amendment:** 2026/15/10
+**Version:** 2.1.0  
+**Amendment:** 2026/12/22 (updated from 2026/10/15)
 
 
 ## Introduction
@@ -53,7 +53,7 @@ This command will open a series of interactive prompts (if you have ever used CL
 ? In which directory is your code located?
   ./ → Press Enter to accept the default
 ```
-Note that for the last question, since we are using HTML/CSS/JS, **make sure** that the current directory has the file `index.html` before choosing `./` as the answer.
+Note that for this monorepo, the Next.js frontend lives in `src/client/` and the Express backend (with `Dockerfile`) lives in `src/server/` rather than a static `index.html` at `./`. Set the Vercel project root directory accordingly (e.g., `src/client` for the frontend deployment).
 
 4. Configure environment variables. Run:
 ```
@@ -146,7 +146,7 @@ Given below is the result after successfully setting up speckit at this stage:
 ![.specify folder](../assets/speckit-guide/dot-specify-folder.png)  
 ![.agents folder](../assets/speckit-guide/dot-agent-folder.png)
 
-For now, to handle the issue of members using different (and potentially conflicting) agents, I have decided that only the `.specify` folder will be shared between members, while `.agents` (or related directories) will be kept local.
+For now, to handle the issue of members using different (and potentially conflicting) agents, only `src/.specify/` is shared between members (moved from repo root in commit `50d7b8e2`), while `.agents` (or related directories) are kept local.
 
 ### Daily workflow
 ---
@@ -155,7 +155,7 @@ For now, to handle the issue of members using different (and potentially conflic
 
 The next steps describe a complete workflow for an daily SDD pipeline. It is recommended that we iterate and plan each step from 1-6 as carefully as possible before moving on to steps 7-8.
 
-We will share a `specs/` folder at the project's root level; each feature occupies a subfolder in it and will be worked on separately in each branch. This is important since working on multiple features at once can mess up the context of the agent. A normal feature specs folder will look like this:
+We share a `src/specs/` folder (`001`–`020`, renumbered in chronological creation order in commit `e0ff13aa`); each feature occupies a subfolder in it and is worked on separately in each branch. This is important since working on multiple features at once can mess up the context of the agent. A normal feature specs folder will look like this:
 
 ![feature folder](../assets/speckit-guide/feature-folder.png)
 
@@ -189,7 +189,7 @@ Commands will be used within the agent's coding environment (CLI/GUI). All comma
 ```
 /speckit-analyze
 ```
-8. Build. `/speckit-implement` orders the agent to execute `task.md` in order. Before implementation, it reads the checklist checkbox state as a gate and asks before proceeding if any checklist items are unchecked; it does not change any checklist files or markers. The built-in checklists/requirements.md checklist is maintained by `/speckit-specify` and `/speckit-clarify`, while custom checklists remain reviewer-owned. Run it once to build everything, or scope it to one phase at a time for large features. **No additional prompt is required at this step.**
+8. Build. `/speckit-implement` orders the agent to execute `tasks.md` in order. Before implementation, it reads the checklist checkbox state as a gate and asks before proceeding if any checklist items are unchecked; it does not change any checklist files or markers. The built-in checklists/requirements.md checklist is maintained by `/speckit-specify` and `/speckit-clarify`, while custom checklists remain reviewer-owned. Run it once to build everything, or scope it to one phase at a time for large features. **No additional prompt is required at this step.**
 ```
 /speckit-implement
 ```

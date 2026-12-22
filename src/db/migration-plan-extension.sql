@@ -547,5 +547,56 @@ BEGIN
  END IF;
 END $reference_data_receipt$;
 
+-- D3.2-v16 (052): AI flag review (specs/003 FR-032, FR-033). The backend reads the review queue, records a review
+-- and deletes expired flags; ai_gateway keeps INSERT only on AiFlag.
+DO $ai_flag_history$
+BEGIN
+ IF to_regclass('public."AiFlag"') IS NOT NULL AND (
+    NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."AiFlag"'::regclass AND attname='redacted_history' AND NOT attisdropped)
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','DELETE')
+ OR NOT has_column_privilege('app_runtime','public."AiFlag"','status','UPDATE')
+ OR has_column_privilege('app_runtime','public."AiFlag"','redacted_prompt','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."AiRequestLog"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiToolCall"','SELECT')
+ OR has_table_privilege('ai_gateway','public."AiFlag"','SELECT')) THEN
+  RAISE EXCEPTION 'AI flag review postconditions failed';
+ END IF;
+END $ai_flag_history$;
+
+-- D3.2-v16 (053): AI administration (specs/003 FR-025 to FR-027). The backend changes ai.* settings and per-user
+-- limits, reads the usage bars and can lift a pause.
+DO $ai_admin_monitoring$
+BEGIN
+ IF to_regclass('public."AiUserQuota"') IS NOT NULL AND (
+    NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."AiUserQuota"'::regclass AND attname='pause_cleared_at' AND NOT attisdropped)
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','INSERT')
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','UPDATE')
+ OR has_table_privilege('app_runtime','public."AiUserQuota"','DELETE')
+ OR NOT has_table_privilege('app_runtime','public."AiUsageWindow"','SELECT')
+ OR has_table_privilege('app_runtime','public."AiUsageWindow"','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."SystemSetting"','INSERT')
+ OR NOT has_table_privilege('app_runtime','public."SystemSetting"','UPDATE')
+ OR has_column_privilege('ai_gateway','public."AiUserQuota"','pause_cleared_at','UPDATE')) THEN
+  RAISE EXCEPTION 'AI administration postconditions failed';
+ END IF;
+END $ai_admin_monitoring$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v16',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v15' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_flag_history_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v15'
+  WHERE current_plan.version='d3.2-v16' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI flag review release receipt is missing or incompatible';
+ END IF;
+END $ai_flag_history_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v15';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v16';

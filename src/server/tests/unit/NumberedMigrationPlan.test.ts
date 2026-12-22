@@ -96,6 +96,10 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		Array(5).fill('extension|new')
 	);
 
+	// D3.2-v16: AI flag review (specs/003 FR-032, FR-033), after the reference data release.
+	assertOrder(['051_reference_backfill', '052_ai_flag_history', '053_ai_admin_monitoring']);
+	assert.equal(plan.find(row => row.name === '052_ai_flag_history')?.phase, 'extension');
+
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
 	assertOrder([
 		'039_private_scoring_rls_reconciliation',

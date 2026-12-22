@@ -288,7 +288,7 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv), and the [required Topic A/B sessions update](migration-plan-v14.tsv) and the [admin reference data](migration-plan-v15.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv), and the [required Topic A/B sessions update](migration-plan-v14.tsv) the [admin reference data](migration-plan-v15.tsv) and [AI flag review and administration](migration-plan-v16.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
 - The plan accepts fresh installs, the 41-entry F7/F10 and 43-entry DEV baselines, and their recorded upgrades. When upgrading the earlier Shared Runtime line, the runner preserves its v6–v10 receipts as d3.2-shared-v6 through d3.2-shared-v10 and applies the missing DEV releases. Previously applied migration basenames and timestamps carry over.
 - A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
 - For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
@@ -361,6 +361,21 @@ to `…100400_051_…`) are byte-identical copies (checked by `server/tests/unit
   refuses to run once anything outside the reference data depends on it. Hosted: restore or a reviewed forward fix.
 - Hosted: the database owner applies the five companions after 046, in order, after a backup, then runs
   `reference_data_test.sql` against it. Do not run the local numbered plan on Supabase.
+
+### AI flag review and administration (D3.2-v16, specs/003-ai-assistant-safety)
+
+Migration `052_ai_flag_history.sql` is release `d3.2-v16` (extension phase). It adds `AiFlag.redacted_history` (at most
+20 redacted turns) and lets `app_runtime` read the review queue, record a review (status and reviewer columns only) and
+delete expired flags, with read access to `AiRequestLog` and `AiToolCall`. `ai_gateway` keeps INSERT only on `AiFlag`.
+A database without the AI schema records the migration and changes nothing. The hosted companion
+`supabase/migrations/20261222100000_052_ai_flag_history.sql` adds the matching RLS policies.
+
+Migration `053_ai_admin_monitoring.sql`, in the same release, adds `AiUserQuota.pause_cleared_at` (flags before it no
+longer count toward a pause) and lets `app_runtime` change per-user limits (`AiUserQuota` SELECT, INSERT, UPDATE), read
+the usage bars (`AiUsageWindow` SELECT) and change `ai.*` settings (`SystemSetting` INSERT, UPDATE). Hosted companion:
+`supabase/migrations/20261222110000_053_ai_admin_monitoring.sql`.
+
+- Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v15 upgrades in place). Check: `sh db/migrate.sh verify`.
 
 ### Function 10 Requests preflight
 

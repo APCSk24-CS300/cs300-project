@@ -102,6 +102,11 @@ export type OperationName =
   | "uploadAvatar"
   | "removeAvatar"
   | "aiChat"
+  | "aiQuota"
+  | "listAiFlags"
+  | "reviewAiFlag"
+  | "aiUsage"
+  | "aiSettings"
   | "listTrainingSections"
   | "suggestTrainingSections";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
@@ -114,6 +119,9 @@ export type OperationId =
   | "removeAvatar:conflict"
   | "aiChat:rate-limited"
   | "aiChat:unavailable"
+  /** The BE's 429 when a usage bar is full or the assistant is paused for the student (specs/003 FR-017, FR-020). */
+  | "aiChat:quota-full"
+  | "aiChat:paused"
   | "suggestTrainingSections:rate-limited"
   | "suggestTrainingSections:unavailable";
 
@@ -204,4 +212,30 @@ export interface MockDb {
   roleVersions?: Record<string, number>;
   /** Activity Management (specs/007-activity-management). Older stores lack it; `ensureManager` adds it. */
   manager?: MockManager;
+  /** AI flags saved for review (specs/003 FR-032, FR-033). Older stores lack it. */
+  aiFlags?: MockAiFlag[];
+  /** Units used on the AI usage bars, by user id (FR-015). Older stores lack it. */
+  aiUsage?: Record<string, { fiveHour: number; fiveHourEndsAt: string | null; week: number }>;
+  /** `ai.*` settings as typed values (specs/003 FR-026). Older stores lack them; the handler fills the defaults. */
+  aiSettings?: Record<string, unknown>;
+  /** Per-user AI limits set by administrators (FR-027), by user id. */
+  aiUserQuotas?: Record<string, { limit5h: number | null; limitWeek: number | null; aiDisabled: boolean; reason: string | null; updatedAt: string | null }>;
+}
+
+/** One flagged AI request as the BE's review queue returns it (camelCase, redacted texts). */
+export interface MockAiFlag {
+  flagId: string;
+  requestId: string;
+  userId: string | null;
+  category: string;
+  severity: "low" | "medium" | "high";
+  status: "open" | "false_positive" | "confirmed_abuse" | "bypass_found";
+  redactedPrompt: string | null;
+  createdAt: string;
+  expiresAt: string;
+  reviewedAt: string | null;
+  modelReply: string | null;
+  history: { role: "user" | "assistant"; text: string }[];
+  reviewedBy: string | null;
+  reviewNote: string | null;
 }

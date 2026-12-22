@@ -24,7 +24,9 @@
  * - calendar | calendar/export                           UC-15 / UC-16 (008)
  * - activities/{id}                                                    student read of one activity (007, D-007, D-025)
  * - activities/{id}/attachments/{attachmentId}                         student download of a file or inline image (007, D-052)
- * - ai/chat                                           UC-06 AI Student Assistant (BE mounts it at /api/v1/ai too)
+ * - ai/chat | ai/me/quota                             UC-06 AI Student Assistant and its usage bars (BE mounts it at /api/v1/ai too)
+ * - admin/ai/flags[/{flagId}]                         AI flag review (FR-033)
+ * - admin/ai/{usage/summary,usage/series,usage/top-users,requests[/{uuid}],settings,users/{userId}/quota}  AI monitoring (FR-025 to FR-027)
  * - manager/training-sections[/suggestions]           training policy sections and their AI suggestions (spec 010)
  * - notifications[/unread-count|/preferences] | notifications/{id}/{read,target,delivery/retry}  UC-17
  */
@@ -52,6 +54,13 @@ const EXACT = new Set([
   "activities",
   "activities/me/followed",
   "ai/chat",
+  "ai/me/quota",
+  "admin/ai/flags",
+  "admin/ai/usage/summary",
+  "admin/ai/usage/series",
+  "admin/ai/usage/top-users",
+  "admin/ai/requests",
+  "admin/ai/settings",
   "notifications",
   "notifications/unread-count",
   "notifications/preferences",
@@ -161,6 +170,9 @@ export function isAllowedBackendPath(path: string): boolean {
   if (/^manager\/attendance-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/non-activity-score-previews\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/confirm)?$/i.test(path)) return true;
   if (/^manager\/non-activity-scores\/(?:faculties|semesters|criteria|previews)$/.test(path)) return true;
+  if (/^admin\/ai\/flags\/[1-9][0-9]{0,17}$/.test(path)) return true;
+  if (/^admin\/ai\/requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path)) return true;
+  if (/^admin\/ai\/users\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}\/quota$/.test(path)) return true;
   if (/^participation\/me(?:\/[1-9][0-9]{0,18})?$/.test(path)) return true;
   if (/^training-scores\/me(?:\/semesters|\/criteria\/[1-9][0-9]{0,18}\/contributions)?$/.test(path)) return true;
   if (segments[0] === "manager" && segments[1] === "activities" && segments[3] === "participation-review") {

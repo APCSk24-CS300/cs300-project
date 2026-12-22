@@ -1,6 +1,8 @@
 import { adminUserHandlers } from "@/mocks/handlers/admin-users";
 import { aiHandlers } from "@/mocks/handlers/ai";
 import { adminAuditHandlers } from "@/mocks/handlers/admin-audit";
+import { adminAiFlagHandlers } from "@/mocks/handlers/admin-ai-flags";
+import { adminAiHandlers } from "@/mocks/handlers/admin-ai";
 import { adminConfigHandlers } from "@/mocks/handlers/admin-config";
 import { adminReportHandlers } from "@/mocks/handlers/admin-reports";
 import { adminLookupHandlers } from "@/mocks/handlers/admin-lookups";
@@ -46,6 +48,8 @@ export const handlers = [
   ...adminRoleHandlers,
   ...adminPermissionHandlers,
   ...adminAuditHandlers,
+  ...adminAiFlagHandlers,
+  ...adminAiHandlers,
   ...adminImportHandlers,
   ...adminConfigHandlers,
   ...adminReportHandlers,

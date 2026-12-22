@@ -61,6 +61,8 @@ export function mapChatActivities(value: unknown): AssistantActivity[] {
           })
         : [],
       ...(recommendation ? { recommendation } : {}),
+      ...(typeof a.not_counting_toward_section === "string" && /^[1-6](\.\d{1,2}){0,2}$/.test(a.not_counting_toward_section)
+        ? { notCountingTowardSection: a.not_counting_toward_section } : {}),
     }];
   });
 }
@@ -128,6 +130,8 @@ export function mapChatReply(envelope: ServiceResponseEnvelope<unknown> | undefi
     blocked: dto.blocked,
     requestId: typeof dto.request_id === "string" ? dto.request_id : null,
     signature: typeof dto.signature === "string" ? dto.signature : null,
+    shownActivityIds: Array.isArray(dto.activity_ids) && dto.activity_ids.every((id) => typeof id === "string")
+      ? dto.activity_ids.slice(0, 15) : [],
     activities: dto.blocked ? [] : mapChatActivities(dto.activities),
     proposal: proposalOf(dto),
     flagged: dto.flagged === true,
@@ -173,7 +177,8 @@ export function toHistoryDTO(messages: readonly ChatMessage[]): ChatTurnDTO[] {
       // The BE rejects an assistant turn without its signature (contract R6), for example one saved before
       // replies were signed: leave it out rather than fail every follow-up of the conversation.
       if (message.blocked || !message.signature) continue;
-      turns.push({ role: "assistant", text: message.text, signature: message.signature });
+      turns.push({ role: "assistant", text: message.text, signature: message.signature,
+        ...(message.shownActivityIds && message.shownActivityIds.length > 0 ? { activity_ids: message.shownActivityIds } : {}) });
     } else {
       turns.push({ role: "user", text: message.text });
     }

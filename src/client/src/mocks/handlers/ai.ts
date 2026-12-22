@@ -30,8 +30,8 @@ export const AI_INPUT_BLOCKED =
 export const AI_FLAGGED_NOTE = "This request was blocked and saved for review.";
 
 /** Mock bar sizes: the BE's student defaults (db/ai_schema.sql). */
-const LIMIT_5H = 40000;
-const LIMIT_WEEK = 200000;
+const LIMIT_5H = 200000;
+const LIMIT_WEEK = 1000000;
 const MIN_UNITS = 500;
 const FIVE_HOURS_MS = 5 * 3_600_000;
 
@@ -73,7 +73,7 @@ const MAX_PROPOSED = 2;
 const MAX_LISTED = 3;
 
 /**
- * Like the BE's search_activities answer for a student: open activities with seats from the mock registration store,
+ * Like the BE's recommend_activities answer for a student: open activities with seats from the mock registration store,
  * named in the reply and returned as `activities` for the checklist (contract ai-chat-api.md, times in ISO UTC).
  * The BE ranks them by missing points and interests; the mock has no scores, so the reasons are fixed examples.
  */
@@ -291,7 +291,11 @@ async function chat({ request }: Info, { db, user }: AuthContext): Promise<Respo
   if (answer.flagged) saveFlag(user.id, message.trim(), answer.reply, history);
   charge(user.id, answer.reply);
   // Like the BE, every 200 carries a signature for the client to send back with the turn (not checked here).
-  return hubOk({ flagged: false, sources: [], ...answer, request_id: crypto.randomUUID(), signature: "mock-signature" }, 200);
+  // Like the BE: the ids shown under the reply (proposal first, then cards), sent back with this turn as history.
+  const cards = [...((answer.proposal as { activities?: unknown[] } | null | undefined)?.activities ?? []), ...(answer.activities ?? [])];
+  const shown = [...new Set(cards.map((a) => (a as { activity_id: string }).activity_id))];
+  return hubOk({ flagged: false, sources: [], ...answer, ...(shown.length > 0 ? { activity_ids: shown } : {}),
+    request_id: crypto.randomUUID(), signature: "mock-signature" }, 200);
 }
 
 /** GET /ai/me/quota: both bars, like AIService.quota. */

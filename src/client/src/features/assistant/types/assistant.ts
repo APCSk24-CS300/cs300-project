@@ -8,6 +8,8 @@ export type ChatMessage =
       /** The safety filter refused the question; `text` is the fixed refusal. */
       blocked: boolean;
       signature: string | null;
+      /** The BE's `activity_ids` for this answer (signed with it): sent back so "the first one" can be resolved. */
+      shownActivityIds?: string[];
       /** Activities the answer names, shown in the checklist under it. */
       activities?: AssistantActivity[];
       /** Registrations proposed for the student to confirm (UC-10 through the assistant); they start ticked. */
@@ -60,6 +62,8 @@ export interface AssistantActivity {
   sessions: { startsAt: Date; endsAt: Date }[];
   /** Set when the assistant recommended it: shown as a small "Based on your ..." line under the title. */
   recommendation?: ActivityRecommendation;
+  /** Set by the BE when the section the student asked about has no activity: "Does not count toward Section 2". */
+  notCountingTowardSection?: string;
 }
 
 /** Why the assistant recommended an activity: missing points in a score section (1 to 6), an interest, or something new. */
@@ -74,6 +78,8 @@ export interface AssistantReply {
   blocked: boolean;
   requestId: string | null;
   signature: string | null;
+  /** Activities shown under the answer, in order, as the BE signed them; empty when none. */
+  shownActivityIds: string[];
   activities: AssistantActivity[];
   proposal: AssistantActivity[] | null;
   flagged: boolean;

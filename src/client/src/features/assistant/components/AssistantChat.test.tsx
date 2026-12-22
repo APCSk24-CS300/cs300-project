@@ -9,7 +9,7 @@ import { ApiError } from "@/libs/api-client";
 import { setMockFailures } from "@/mocks/db/store";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
-const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, activities: [], proposal: null, flagged: false, sources: [] });
+const reply = (text: string, blocked = false): AssistantReply => ({ text, blocked, requestId: "r", signature: null, shownActivityIds: [], activities: [], proposal: null, flagged: false, sources: [] });
 
 /**
  * The real service over MSW, without the usage bars: a quota request still in flight when a test ends would

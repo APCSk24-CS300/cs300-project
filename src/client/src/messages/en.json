@@ -2655,6 +2655,7 @@
       "starts": "Starts {date}",
       "overlap": "Overlaps with \"{title}\"",
       "reasonMissingPoints": "Based on your missing points in Section {section}",
+      "notCountingTowardSection": "Does not count toward Section {section}",
       "reasonPreference": "Based on your preference",
       "reasonSuggestion": "Suggested to try something new"
     },

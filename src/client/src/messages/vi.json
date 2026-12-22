@@ -2655,6 +2655,7 @@
       "starts": "Bắt đầu {date}",
       "overlap": "Trùng lịch với \"{title}\"",
       "reasonMissingPoints": "Dựa trên điểm còn thiếu ở Mục {section}",
+      "notCountingTowardSection": "Không được tính vào Mục {section}",
       "reasonPreference": "Dựa trên sở thích của bạn",
       "reasonSuggestion": "Gợi ý để bạn thử điều mới"
     },

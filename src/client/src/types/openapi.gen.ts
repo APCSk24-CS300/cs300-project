@@ -6029,6 +6029,8 @@ export interface components {
             text: string;
             /** @description Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
             signature?: string;
+            /** @description Added in 1.16.0. Assistant turns only. The `activity_ids` the server returned with that reply, unchanged and in the same order (they are part of its `signature`). Lets a follow-up such as "register me for the first one" refer to the activities shown under that reply; the server looks each one up again before using it. */
+            activity_ids?: string[];
         };
         AiChatRequest: {
             /**
@@ -6054,7 +6056,9 @@ export interface components {
             request_id?: string;
             /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
             signature?: string;
-            /** @description Activities the reply names, shown as a checklist under it. Taken from `search_activities` rows only. Empty for refusals. For a student's open search they come ranked and each carries `recommendation`. */
+            /** @description Added in 1.16.0. The ids of the activities shown under this reply, proposal first, then cards, in order. Present only when there are some. Covered by `signature`; send them back unchanged in this reply's `history` turn. */
+            activity_ids?: string[];
+            /** @description Activities shown as a checklist under the reply. They are exactly the rows the activity tools (search_activities, recommend_activities, find_activities_by_section, get_activity, check_registration) returned for this question, without duplicates and at most 10; when the reply names some of them, only those. Never taken from the model's text. Empty for refusals. Rows from recommend_activities carry `recommendation`. */
             activities: components["schemas"]["AiChatActivity"][];
             /** @description Registrations the assistant proposes (`propose_registrations`); nothing is registered until the student confirms. `null` when there is no proposal. */
             proposal: {
@@ -6092,8 +6096,13 @@ export interface components {
                 ends_at: string;
             }[];
             recommendation?: components["schemas"]["AiActivityRecommendation"];
+            /**
+             * @description Added in 1.16.0. Set when the student asked about a training-policy section that no open activity is linked to; this activity is an alternative that does not count toward that section. Decided by the server from the activities' own sections, never from the reply's wording.
+             * @example 2
+             */
+            not_counting_toward_section?: string;
         };
-        /** @description Why a student's ranked search picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
+        /** @description Why recommend_activities picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
         AiActivityRecommendation: {
             /** @enum {string} */
             kind: "missing_points" | "preference" | "suggestion";

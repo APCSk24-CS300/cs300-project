@@ -8,6 +8,8 @@ export type ChatTurnDTO = {
   role: "user" | "assistant";
   text: string;
   signature?: string;
+  /** Assistant turns: the `activity_ids` of that reply, unchanged (they are part of its signature). */
+  activity_ids?: string[];
 };
 
 /** How one confirmed registration went; sent back so the assistant can follow up. */
@@ -43,6 +45,8 @@ export type ChatActivityDTO = {
     | { kind: "missing_points"; section: number; text: string }
     | { kind: "preference"; text: string }
     | { kind: "suggestion"; text: string };
+  /** The section the student asked about has no linked activity: this card is an alternative that does not count toward it. */
+  not_counting_toward_section?: string;
 };
 
 /** `payload.data` of a 200 answer. `signature` is not sent by the BE yet (contract R6). */
@@ -51,6 +55,8 @@ export type ChatReplyDTO = {
   blocked: boolean;
   request_id?: string;
   signature?: string;
+  /** The activities shown under the reply (proposal first, then cards), covered by `signature`. */
+  activity_ids?: string[];
   activities?: ChatActivityDTO[];
   /** Registrations the assistant proposes; nothing is registered until the student confirms. */
   proposal?: { kind: "registration"; activities: ChatActivityDTO[] } | null;

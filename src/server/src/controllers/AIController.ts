@@ -17,7 +17,7 @@ export class AIController {
 
 	/**
 	 * Handler for <code>/api/ai/chat</code> and its alias <code>/api/ai/prompt</code>. Requires the <code>ai.chat</code> permission. Sends the student's message (and, optionally, the earlier turns of the conversation) to the AI Student Assistant and returns its answer. The server does not store conversations, so the client must send the earlier turns with every request. Requires a Bearer access token. Each user may send at most 10 requests per minute. Supports <code>POST</code> requests.
-	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first. Every <code>assistant</code> turn must carry the <code>signature</code> the server returned with that reply, unchanged, otherwise <code>400 history[i].signature is invalid</code>.
+	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first. Every <code>assistant</code> turn must carry the <code>signature</code> the server returned with that reply, unchanged, otherwise <code>400 history[i].signature is invalid</code>. Every 400 also carries <code>reason</code>: <code>stale_history</code> (a signature did not match, so the conversation must start again), <code>too_long</code> (only length problems) or <code>invalid</code>.
 	 * @param {Response} res - Express response.
 	 * @param {NextFunction} next - Express next function.
 	 * @returns {Promise<void>}
@@ -89,7 +89,8 @@ export class AIController {
 	 *       "details": [
 	 *         "message must not be empty",
 	 *         "history[0].role must be \"user\" or \"assistant\""
-	 *       ]
+	 *       ],
+	 *       "reason": "invalid"
 	 *     }
 	 *   }
 	 * }
@@ -131,6 +132,8 @@ export class AIController {
 			(text, signature, activityIds) => this.signer.verify(identity.userId, text, signature, activityIds));
 		if (!validation.ok) {
 			const response = generate400Response('Invalid prompt request', validation.details);
+			// The client words its message from the reason: only a too-long text asks the student to shorten it.
+			response.payload.data = { details: validation.details, reason: validation.reason };
 			return void res.status(response.statusCode).json(response.get());
 		}
 

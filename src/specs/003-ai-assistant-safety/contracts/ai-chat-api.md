@@ -24,7 +24,8 @@ Validation (`400`, `data.details` lists problems), extending `002`:
 
 - `message`: required string, 1–2,000 characters after trimming.
 - `history`: optional array, at most 20 turns; `role` is `user` or `assistant`; `text` 1–2,000 characters.
-- Every `assistant` turn must have a `signature` that matches (R6), otherwise `history[i].signature is invalid`.
+- Every `assistant` turn must have a `signature` that matches (R6), otherwise `history[i].signature is invalid`. An assistant turn signed with `activity_ids` must be sent back with the same `activity_ids`, in the same order.
+- Every 400 has `payload.data.reason`: `stale_history` when a signature does not match (the client offers a new chat), `too_long` when the only problems are lengths (the client asks for a shorter message), otherwise `invalid`.
 
 ### Processing order
 

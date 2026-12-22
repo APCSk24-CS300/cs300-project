@@ -3,9 +3,17 @@ import type { ActionResult, ConversationTurn, PromptRequest, RegistrationActionR
 
 const OUTCOMES = ['confirmed', 'pending_approval', 'waitlisted', 'failed'] as const;
 
+/**
+ * Why a request was refused, for the client's message (the details are for developers):
+ * `stale_history` - an assistant turn's signature does not match (a reply from before a key change, or a client that
+ * does not send the shown activity ids back): the conversation cannot continue and a new one must start;
+ * `too_long` - a text is over its length limit; `invalid` - anything else.
+ */
+export type PromptRejection = 'stale_history' | 'too_long' | 'invalid';
+
 export type PromptValidation =
 	| { ok: true, value: PromptRequest }
-	| { ok: false, details: string[] };
+	| { ok: false, details: string[], reason: PromptRejection };
 
 function checkText(text: unknown, label: string, details: string[]): void {
 	if (typeof text !== 'string') {
@@ -83,7 +91,9 @@ export function validatePromptRequest(body: unknown, verifyAssistantTurn?: Assis
 	const actionResult = readActionResult(input.action_result, details);
 
 	if (details.length > 0) {
-		return { ok: false, details };
+		const reason: PromptRejection = details.some(d => d.endsWith('.signature is invalid')) ? 'stale_history'
+			: details.every(d => / must be at most \d+ characters$/.test(d)) ? 'too_long' : 'invalid';
+		return { ok: false, details, reason };
 	}
 	return { ok: true, value: { message: (input.message as string).trim(), history, ...(actionResult ? { actionResult } : {}) } };
 }

@@ -4,12 +4,23 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.14.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.15.0). An operation carries `x-implementation-status: planned` only while the server does not serve it; at present only the three retired participation-review operations do.
+
+## 1.15.0 - Contract brought in line with the implemented server
+
+Status: `accepted` (documentation sync, 2026-12-22). No server or client behavior changes.
+
+- Added `POST /auth/login` and `POST /auth/logout`, which the server has served under `/api/v1/auth` and the client has called since the real-auth integration. Login returns `{ success, data: { token, expiresAt } }` (a 1-hour JWT, no refresh token); the user, role and permissions come from `GET /auth/me`, so the login response is smaller than the `user` + `permissions` shape API-GAP-002 proposed. Logout only acknowledges; no token is revoked. This closes API-GAP-002.
+- Added `GET /activities/landing` (public, snake_case card fields, new schema `LandingActivityCard`) and `GET /admin/training-assessments/{studentId}/{semesterId}` (read-only preview, `reports.view`), both already served.
+- Removed `x-implementation-status: planned` from the 30 operations the server now serves: the 16 Requests operations, the seven `training-score-evidence` operations, the five `attendance-result` proposal, version and export operations, and `non-activity-scores/faculties` and `/semesters`. Three retired participation-review operations stay `planned` and `deprecated`.
+- Marked `deprecated`, with a pointer to the served replacement, the operations the server does not serve and that other operations replaced: `GET /training-scores/me`, `GET /training-scores/me/criteria/{criterionId}/contributions` (see `.../current-policy-summary`, `.../policy-summary`, `.../policy-contributions`) and the `manager/non-activity-scores` criteria and preview operations (see `manager/training-score-evidence/*`). Known gap: the client still requests `GET /training-scores/me` in `student-overview.service.ts` and `training-scores-api.ts`, which the server does not serve. The team has to decide whether to serve it again or move the client.
+- Rewrote the `info.description` and tag descriptions in present tense and listed the out-of-contract endpoints (`GET /`, `GET /health`, the `/api/v1/ai` alias, legacy `/api/auth/*`).
+- Open decision, unchanged: `newPassword.minLength` is 6 in `ChangePasswordRequest`, and BR-ACC-09 and the client say 8.
 
 ## 1.14.0 - Admin reference data: programs, academic calendars, locations, organizations
 
-Status: `accepted` (specs/011-admin-reference-data, Step 0 approved 2026-12-20). Planned: the operations are published
-before the server implements them (PR b); callers enable them only then. Database release d3.2-v15 (migrations 047-051).
+Status: `accepted` (specs/011-admin-reference-data, Step 0 approved 2026-12-20). Implemented: the operations were published
+before the server and are now served (`ReferenceDataRoute`), and the client calls them. Database release d3.2-v15 (migrations 047-051).
 
 - New admin operations (`reference.manage`, a new administrator permission): `/admin/programs`, `/admin/academic-years`,
   `/admin/term-calendars` (with `/{calendarId}/next-year-draft` for "Copy from previous year"), `/admin/terms`,
@@ -147,7 +158,7 @@ Proposed YAML shape:
 | Reason | The OpenAPI contract does not define login or logout; `getCurrentUserContext` is the only auth operation. The FE cannot claim a real login integration without this |
 | Priority | High (blocks WP-1 real-auth integration) |
 | Frontend impact | `authService` and `AuthProvider` must adapt to the contract envelope and the `Profile.role` field. The local `/api/auth/*` route remains a development mock only |
-| Status | `PROPOSED / awaiting backend agreement` — UC-01/UC-02 are outside the three groups covered by this contract |
+| Status | `accepted` — implemented and added to the contract in 1.15.0. The login response is `{ success, data: { token, expiresAt } }`; the user context comes from `GET /auth/me` |
 
 Notes:
 
@@ -268,6 +279,23 @@ Notes:
 
 Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission.code` replaces `name`; `Role.name` added; reasons required for role-permission, status and staff profile changes; response bodies defined for previously empty 200/201 responses; `nullable` `$ref` siblings wrapped in `allOf`; report filter renamed `semester` -> `semesterId`; added `PATCH /admin/organizations/{organizationId}/members/{membershipId}` to end a membership.
 
+## Version index
+
+The headings below were added over time and some version numbers repeat (1.6.0 to 1.12.0 appear in two numbering lines). Use this table as the chronological reference; `docs/api/openapi.yaml` `info.version` is the authority.
+
+| Version | Topic | Status |
+|---|---|---|
+| 1.2.0 | Review-driven changes, API-GAP-001, 003-009 | accepted |
+| 1.3.0 | System Administration, `POST /ai/chat` | accepted |
+| 1.4.0 | Semester and organization lookups | accepted |
+| 1.5.0 | Activity Management (UC-18, UC-19, UC-20) | accepted |
+| 1.6.0 | Organization-tree scope for manager operations | accepted |
+| 1.7.0 to 1.12.0 (first line) | Calendar, Function 7 increments, attendance and results, policy scoring, Requests (UC-25..UC-28) | accepted, served |
+| 1.7.0 to 1.12.0 (second line) | Activity change history, account permission model, manager list filters, paged discovery, notification preferences, training policy sections | accepted, served |
+| 1.13.0 | AI chat activity cards and ranking reasons | accepted, served |
+| 1.14.0 | Admin reference data | accepted, served |
+| 1.15.0 | Contract aligned with the implemented server | accepted |
+
 ## Change log
 
 | Date | Change |
@@ -276,6 +304,7 @@ Other fixes: removed invalid `paths.admin: null`; declared all tags; `Permission
 | 2026-11-25 | Contract 1.2.0: applied API-GAP-001, 003-009 and accepted review items; API-GAP-002 remains proposed. |
 | 2026-11-26 | Single-role model: reverted `/roles` to `/role` with `{ role, reason }`; `roles[]` -> `role`; removed multi-duty wording and BR v1.2.0 references; import resource `user-roles` -> `user-role`. |
 | 2026-11-30 | Contract 1.3.0 (System Administration, spec `src/specs/006-system-admin`): safeguard codes, category-in-use, `initialPassword`, `mustChangePassword`, import columns, credentials and impact, typed reports, temporary-password re-issue (see the section below). |
+| 2026-12-22 | Contract 1.15.0: documentation sync (login/logout, landing, training assessments, `planned` flags, deprecations). API-GAP-002 accepted. |
 | 2026-12-02 | Contract 1.4.0 (System Administration lookups): `GET /admin/semesters`, and read permissions and `400` documented on `GET /admin/organizations` (see the section below). |
 | 2026-11-30 | Contract 1.3.0: added `POST /ai/chat` (UC-06) with the `AiChat*` and `AiServiceError` schemas; see API-GAP-AI-01. |
 

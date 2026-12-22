@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.14.0
-  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
+  version: 1.15.0
+  description: 'FE-oriented API contract for the myHCMUS web client: session (UC-01, UC-02), Profile Management (UC-03), University Services Hub (UC-07), System Administration (UC-29, UC-30, UC-31), manager Activity Management (UC-18, UC-19, UC-20), Activity Discovery, Registration and Calendar (UC-04..UC-16), notifications (UC-17), attendance, participation and training scores (UC-21..UC-24), Requests (UC-25..UC-28) and the AI Student Assistant (UC-06).
 
 
     Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant organization, activity, or request assignment.
@@ -22,22 +22,25 @@ info:
 
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
-    - Function 7 attendance, participation and planned policy scoring operations are defined here. Existing criterion paths retain their published semantics. Planned operations require applicable owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
+    - Function 7 attendance, participation and policy scoring operations are defined here and are served. Existing criterion paths retain their published semantics. An operation is marked `x-implementation-status: planned` only while the server does not serve it; at present that is the three retired participation-review operations, which are also `deprecated`. Recognition, Appeals and remediation remain with Requests.
 
 
-    - Requests defines planned Student filing and tracking, assigned Manager review, Student Affairs window configuration, and separately authorized Administrator routing. All 18 operations require server implementation before client wiring. Live activation requires verified authority and data providers. Requests errors use the shared ErrorResponse and emit success false with a nonempty stable code, a nonempty safe message and optional field errors. Conceal a foreign or no-longer-visible request or file with NOT_FOUND. Reusing an idempotency key for a different operation returns 409 IDEMPOTENCY_CONFLICT. For exact retries recheck live authority, then recover the committed result before stale or consumed-stage checks. Refresh after 412 PRECONDITION_FAILED. Missing required preconditions return 428 PRECONDITION_REQUIRED. Known window restrictions return 409 APPEAL_WINDOW_CLOSED or APPEAL_WINDOW_NOT_CONFIGURED. Authorized unavailable evidence or expired staging returns 410 EVIDENCE_UNAVAILABLE. Upload failures distinguish 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE and invalid file content. An unavailable source and a verified empty result remain distinct. Scoring dependencies that cannot be verified block the affected operation or effect with SCORING_CONFIGURATION_REQUIRED, a safe DATA_INTEGRITY_VIOLATION, or SERVICE_UNAVAILABLE as appropriate.
+    - Requests defines Student filing and tracking, assigned Manager review, Student Affairs window configuration, and separately authorized Administrator routing. All 16 operations are served; live behavior depends on verified authority and data providers. Requests errors use the shared ErrorResponse and emit success false with a nonempty stable code, a nonempty safe message and optional field errors. Conceal a foreign or no-longer-visible request or file with NOT_FOUND. Reusing an idempotency key for a different operation returns 409 IDEMPOTENCY_CONFLICT. For exact retries recheck live authority, then recover the committed result before stale or consumed-stage checks. Refresh after 412 PRECONDITION_FAILED. Missing required preconditions return 428 PRECONDITION_REQUIRED. Known window restrictions return 409 APPEAL_WINDOW_CLOSED or APPEAL_WINDOW_NOT_CONFIGURED. Authorized unavailable evidence or expired staging returns 410 EVIDENCE_UNAVAILABLE. Upload failures distinguish 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE and invalid file content. An unavailable source and a verified empty result remain distinct. Scoring dependencies that cannot be verified block the affected operation or effect with SCORING_CONFIGURATION_REQUIRED, a safe DATA_INTEGRITY_VIOLATION, or SERVICE_UNAVAILABLE as appropriate.
 
-    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).'
+    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).
+
+
+    - Out of contract: operational endpoints `GET /` and `GET /health`, the `/api/v1/ai` alias of the AI routes, and the deprecated legacy `/api/auth/*` routes. Do not build new features on them.'
 
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
 tags:
 - name: Participation and Training Scores
-  description: Planned Function 7 wire contracts.
+  description: Function 7 wire contracts for participation, training-score evidence and policy scoring. Operations that are superseded or retired are marked deprecated.
 - name: Attendance & Result
 - name: Authentication & Session
-  description: Current session context (login/logout pending API-GAP-002).
+  description: Sign in, current session context and sign out (UC-01, UC-02).
 - name: Profile
   description: Current user's personal and academic profile (UC-03).
 - name: University Services Hub
@@ -83,7 +86,7 @@ tags:
 - name: Notifications
   description: Receive, list and read activity notifications (UC-17).
 - name: Requests
-  description: Planned Function 10 contracts for UC-25, UC-26, UC-27, UC-28 and UC-33.
+  description: Function 10 contracts for UC-25, UC-26, UC-27, UC-28 and UC-33.
 security:
 - bearerAuth: []
 paths:
@@ -327,7 +330,6 @@ paths:
         - Participation and Training Scores
       operationId: listNonActivityScoreFaculties
       description: UC-22, FR-009, FR-018. Requires score.submit and active explicit Student Affairs faculty assignment.
-      x-implementation-status: planned
       security:
         - bearerAuth: []
       responses:
@@ -383,7 +385,6 @@ paths:
         - Participation and Training Scores
       operationId: listNonActivityScoreSemesters
       description: UC-22, FR-009, FR-018. Requires score.submit and assignment to the selected faculty.
-      x-implementation-status: planned
       security:
         - bearerAuth: []
       parameters:
@@ -449,8 +450,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: listNonActivityScoreCriteria
-      description: UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. Superseded by `GET /manager/training-score-evidence/options`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -534,8 +535,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: createNonActivityScorePreview
-      description: UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. Superseded by `POST /manager/training-score-evidence/previews`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       requestBody:
@@ -624,8 +625,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: getNonActivityScorePreview
-      description: UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty.
-      x-implementation-status: planned
+      description: 'UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. Superseded by `GET /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -691,8 +692,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: repairNonActivityScorePreview
-      description: UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups.
-      x-implementation-status: planned
+      description: 'UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. Superseded by `PATCH /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -764,8 +765,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: cancelNonActivityScorePreview
-      description: UC-22, FR-013, FR-019. Cancel a scoped preview without score writes.
-      x-implementation-status: planned
+      description: 'UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. Superseded by `DELETE /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -836,8 +837,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: confirmNonActivityScorePreview
-      description: UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. Superseded by `POST /manager/training-score-evidence/previews/{previewId}/confirm`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1102,8 +1103,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: getOwnTrainingScores
-      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states.
-      x-implementation-status: planned
+      description: 'UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. Superseded by `GET /training-scores/me/current-policy-summary` and `GET /training-scores/me/policy-summary`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1177,8 +1178,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: listOwnScoreContributions
-      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending.
-      x-implementation-status: planned
+      description: 'UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. Superseded by `GET /training-scores/me/policy-contributions`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1905,6 +1906,84 @@ paths:
           $ref: "#/components/responses/Function7Error500"
         "503":
           $ref: "#/components/responses/Function7Error503"
+  /auth/login:
+    post:
+      tags:
+      - Authentication & Session
+      summary: Sign in
+      description: 'UC-01. Exchanges an email and password for a bearer token (HS256 JWT, valid for 1 hour, no refresh token). The client keeps the token in the browser, calls `GET /auth/me` for the role, permissions and `mustChangePassword`, and sends the token as `Authorization: Bearer`. This is the only operation that needs no token besides `GET /activities/landing`. The legacy `/api/auth/*` routes are deprecated and are not part of this contract. Closes API-GAP-002.'
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Signed in. The response is not cacheable (header `Cache-Control` is `no-store`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - token
+                    - expiresAt
+                    properties:
+                      token:
+                        type: string
+                        description: Bearer token (JWT). `sub` is the account id.
+                      expiresAt:
+                        type: string
+                        format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Email or password is incorrect (`INVALID_CREDENTIALS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The account is deactivated (`ACCOUNT_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /auth/logout:
+    post:
+      tags:
+      - Authentication & Session
+      summary: Sign out
+      description: UC-02. Acknowledges the sign-out. The server keeps no token store, so the token is not revoked and simply expires; the client discards it and the session hint.
+      operationId: logout
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/me:
     get:
       tags:
@@ -5521,6 +5600,53 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/training-assessments/{studentId}/{semesterId}:
+    get:
+      tags:
+      - Admin - Reports
+      summary: Preview a student's reviewed training-score evidence
+      description: Read-only preview of the assessment built from reviewed evidence for one student and semester. Requires `reports.view`. It never accepts browser-submitted points. `409 ASSESSMENT_REVIEW_REQUIRED` means the assessment is unavailable or its evidence needs review. The result shape is defined by the server and is not yet modelled here.
+      operationId: previewTrainingAssessment
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+      - name: semesterId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^\d{1,9}$
+      responses:
+        '200':
+          description: Assessment preview.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /admin/reports/activities:
     get:
       tags:
@@ -6959,6 +7085,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiServiceError'
+  /activities/landing:
+    get:
+      tags:
+      - Activity Discovery
+      summary: Landing page activity highlights
+      description: 'Public (no token). Up to five activities with a start and end time for the landing page, split into `featured` (the first two) and `upcoming` (the rest). The envelope has `data` only, and card fields use snake_case (`image_url`, `start_time`, `end_time`, `registration_status`); `registration_status` is `closed` when the activity is full. Used by the landing page of the client.'
+      operationId: getLandingActivities
+      security: []
+      responses:
+        '200':
+          description: Landing highlights.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - featured
+                    - upcoming
+                    properties:
+                      featured:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LandingActivityCard'
+                      upcoming:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LandingActivityCard'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /activities/open:
     get:
       tags:
@@ -7875,7 +8035,6 @@ paths:
       tags: [ Attendance & Result ]
       operationId: getActivityParticipationProposal
       description: UC-21, FR-004–007/018–020. Requires attendance.record and authorized manager activity scope. A single strong ETag covers all actual sessions, saved-list revisions and members, participant and registration identities, qualifying associations, completion and threshold, latest official version, policy and award inputs across all pages. Identity changes with unchanged counts still change the ETag.
-      x-implementation-status: planned
       security:
         - { bearerAuth: [] }
       parameters:
@@ -7922,7 +8081,6 @@ paths:
       tags: [ Attendance & Result ]
       operationId: listParticipationListVersions
       description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. List official versions newest first. Include empty versions.
-      x-implementation-status: planned
       security:
         - { bearerAuth: [] }
       parameters:
@@ -7965,7 +8123,6 @@ paths:
       tags: [ Attendance & Result ]
       operationId: confirmParticipationListVersion
       description: UC-21, FR-004–007/017–020/022. Requires attendance.record and authorized manager activity scope. Under lock, a new request returns 428 without If-Match, 412 for a proposal ETag mismatch, and 409 if the ETag matches but a business prerequisite is unmet. Exact authorized replay returns its original committed result even if the latest version changed.
-      x-implementation-status: planned
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8016,7 +8173,6 @@ paths:
       tags: [ Attendance & Result ]
       operationId: getParticipationListVersion
       description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. Read the immutable version and its participant page within activity scope.
-      x-implementation-status: planned
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8107,7 +8263,6 @@ paths:
       tags: [ Attendance & Result ]
       operationId: exportLatestParticipationList
       description: UC-21, FR-008/018/021. Requires attendance.record and authorized manager activity scope. Export only the latest official version, including during Pending Reconfirmation. Return 409 INVALID_STATE until a version is available.
-      x-implementation-status: planned
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8320,7 +8475,6 @@ paths:
       operationId: "listTrainingScoreEvidenceOptions"
       summary: "List policy evidence input options"
       description: "Supply facultyId and semesterId for non_activity or activityId for additional_award. Requires live score.submit and authoritative faculty scope or authorized activity scope and an existing official result, respectively."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8380,7 +8534,6 @@ paths:
       operationId: "listTrainingScoreEvidenceRecords"
       summary: "List effective policy evidence records"
       description: "Uses the same scope as the options operation. Returns current records and revisions for reviewed correction or revocation."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8603,7 +8756,6 @@ paths:
       operationId: "createTrainingScoreEvidencePreview"
       summary: "Create a policy evidence preview"
       description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. Preview makes no score writes."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8684,7 +8836,6 @@ paths:
       operationId: "getTrainingScoreEvidencePreview"
       summary: "Read a policy evidence preview"
       description: "Returns the creator's scoped preview and its current ETag."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8727,7 +8878,6 @@ paths:
       operationId: "repairTrainingScoreEvidencePreview"
       summary: "Repair or exclude policy evidence rows"
       description: "Revalidate and recompute the affected effective rows."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8786,7 +8936,6 @@ paths:
       operationId: "cancelTrainingScoreEvidencePreview"
       summary: "Cancel a policy evidence preview"
       description: "Close the selected revision without score effects."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -8824,7 +8973,6 @@ paths:
       operationId: "confirmTrainingScoreEvidencePreview"
       summary: "Confirm reviewed policy evidence"
       description: "Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged."
-      x-implementation-status: "planned"
       security:
         -
           bearerAuth: []
@@ -9122,7 +9270,6 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Return only owned choices and scoped options. Separate a verified empty result from unavailable term, category, faculty, window or historical scoring context. UC-26 requires a first official result and a numeric ordinary base-award subject. UC-33 requires an authorized historical subject provider.
-      x-implementation-status: planned
   /requests/evidence-uploads:
     post:
       operationId: stageRequestEvidence
@@ -9215,7 +9362,6 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Validate one private PDF, JPEG or PNG of 1 to 10,485,760 bytes. Bind the opaque handle to the caller and the intended draft, revision or reply. Return safe metadata without a public URL. Expired or unavailable authorized staging returns 410.
-      x-implementation-status: planned
   /requests:
     get:
       operationId: listMyRequests
@@ -9275,7 +9421,6 @@ paths:
       tags:
         - Requests
       description: Student owner with effective read authority. List owned legacy and managed requests with explicit availability and a stable newest-first order.
-      x-implementation-status: planned
     post:
       operationId: createRequest
       summary: Confirm a new student request
@@ -9354,7 +9499,6 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Recheck the context token and consume the private stages only on commit. Return 201 and Location. Known-empty routing commits Pending Assignment. Unavailable routing returns 503 before any write. An otherwise eligible UC-26 filing may follow a published ineligible result. Approval still requires official eligibility and valid Participation.
-      x-implementation-status: planned
   /requests/{requestId}:
     get:
       operationId: getMyRequest
@@ -9405,7 +9549,6 @@ paths:
       tags:
         - Requests
       description: Student owner with effective read authority. Include authorized status, version, history, prompts and evidence metadata. Legacy detail is a read-only projection and may carry indeterminate managed fields.
-      x-implementation-status: planned
   /requests/{requestId}/revisions:
     post:
       operationId: reviseRequest
@@ -9490,7 +9633,6 @@ paths:
       tags:
         - Requests
       description: Student owner with effective edit authority. Keep the immutable subject and owner. Save an append-only revision using the current request version and applicable appeal window and context.
-      x-implementation-status: planned
   /requests/{requestId}/replies:
     post:
       operationId: replyToRequestPrompt
@@ -9575,7 +9717,6 @@ paths:
       tags:
         - Requests
       description: Student owner with effective reply authority. Reply to the outstanding prompt on the same request, including while unassigned or after the filing period closes. Check the current version and preserve prior revisions.
-      x-implementation-status: planned
   /requests/{requestId}/withdrawal:
     post:
       operationId: withdrawRequest
@@ -9658,7 +9799,6 @@ paths:
       tags:
         - Requests
       description: Student owner with effective withdrawal authority. Closing the filing window leaves withdrawal available for unresolved requests. Require explicit confirmation and the current version.
-      x-implementation-status: planned
   /requests/{requestId}/evidence/{evidenceId}:
     get:
       operationId: getRequestEvidence
@@ -9753,7 +9893,6 @@ paths:
       tags:
         - Requests
       description: The student owner and currently authorized reviewer can access the applicable submitted revision. Former assignment and Administrator status alone confer no access. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary or scoped metadata. Foreign evidence returns 404, authorized unavailable bytes return 410, and an unavailable authority check returns 503.
-      x-implementation-status: planned
   /manager/appeals:
     get:
       operationId: listAssignedRequests
@@ -9803,7 +9942,6 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and live eligible assignment to each returned case. Include the scoped student reference and current strong request ETag.
-      x-implementation-status: planned
   /manager/appeals/{requestId}/open:
     post:
       operationId: openAssignedRequest
@@ -9886,7 +10024,6 @@ paths:
       description: Manager with effective review permission and a live eligible assignment. Obtain If-Match from the queue or review-context?view=open. Authorized exact retries yield a live detail, refresh-required summary, or closed summary. A lost assignment or permission yields a scoped error.
       tags:
         - Requests
-      x-implementation-status: planned
   /manager/appeals/{requestId}/review-context:
     get:
       operationId: getAssignedRequestReviewContext
@@ -9958,7 +10095,6 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and a live eligible assignment. View open returns only the authorized version and ETag. View review requires an open case and returns scoped context. An essential inaccessible comparator produces only a generic blocker. Withhold a decision token when its prerequisites cannot be verified.
-      x-implementation-status: planned
   /manager/appeals/{requestId}/actions:
     post:
       operationId: actOnAssignedRequest
@@ -10049,7 +10185,6 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and a live eligible assignment. Approval and Already reflected require the current decision token and verified source context. UC-25 requires approved Recognition lineage and historical policy mapping. UC-26 requires official eligibility, valid Participation and a compatible base-claim and Appeal effect. UC-33 requires historical faculty authority and a caller-owned UC-22 writer. Use 409 for known conflicts or unmet prerequisites, 412 for stale sources or revisions, and 503 for unavailable authority or sources. Unsupported scoring effects leave the request unchanged.
-      x-implementation-status: planned
   /manager/appeal-windows:
     get:
       operationId: getAppealWindowOptions
@@ -10091,7 +10226,6 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window-configuring authority for each returned faculty. Return an empty set only when scope is known. Unavailable authority or term data returns 503.
-      x-implementation-status: planned
   /manager/appeal-windows/{facultyId}/{semesterId}:
     get:
       operationId: getFacultyAppealWindow
@@ -10149,7 +10283,6 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Version 0 represents a verified unconfigured window.
-      x-implementation-status: planned
     put:
       operationId: saveFacultyAppealWindow
       summary: Create or update the scoped window
@@ -10231,7 +10364,6 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
-      x-implementation-status: planned
   /lookups/programs:
     get:
       tags:
@@ -13365,6 +13497,39 @@ components:
           nullable: true
         isActive:
           type: boolean
+    LandingActivityCard:
+      type: object
+      required:
+      - id
+      - title
+      - categories
+      - start_time
+      - end_time
+      - registration_status
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        image_url:
+          type: string
+          nullable: true
+        categories:
+          type: array
+          items:
+            type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        location:
+          type: string
+          nullable: true
+        registration_status:
+          type: string
+          description: Registration state of the activity; `closed` also covers a full activity.
     CurrentUserContextResponse:
       type: object
       required:

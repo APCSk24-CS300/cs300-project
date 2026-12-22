@@ -355,7 +355,8 @@
       "checkFailed": "Không thể kiểm tra nội dung liên quan.",
       "retry": "Thử lại",
       "retryEmail": "Gửi lại email",
-      "markRead": "Đánh dấu đã đọc"
+      "markRead": "Đánh dấu đã đọc",
+      "openAiFlags": "Mở trang duyệt cờ AI"
     },
     "toast": {
       "view": "Xem",
@@ -441,7 +442,8 @@
     "activityCategories": "Danh mục hoạt động",
     "configuration": "Cấu hình hệ thống",
     "reports": "Báo cáo và thống kê",
-    "auditLogs": "Nhật ký hệ thống"
+    "auditLogs": "Nhật ký hệ thống",
+    "aiFlags": "Duyệt cờ AI"
   },
   "errors": {
     "unavailable": "Dịch vụ hiện không khả dụng. Bạn vui lòng thử lại.",
@@ -1167,6 +1169,69 @@
       "label": "Đơn vị tổ chức",
       "under": "Đơn vị trực thuộc {name}"
     }
+  },
+  "adminAiFlags": {
+    "filters": "Lọc cờ",
+    "status": "Trạng thái",
+    "severity": "Mức độ",
+    "anySeverity": "Mọi mức độ",
+    "apply": "Áp dụng",
+    "statusOptions": {
+      "open": "Chưa duyệt",
+      "false_positive": "Báo nhầm",
+      "confirmed_abuse": "Xác nhận lạm dụng",
+      "bypass_found": "Tấn công thành công",
+      "all": "Tất cả"
+    },
+    "severityOptions": {
+      "low": "Thấp",
+      "medium": "Trung bình",
+      "high": "Cao"
+    },
+    "categories": {
+      "injection_attempt": "Cố vượt quy tắc",
+      "other_person_data": "Dữ liệu của người khác"
+    },
+    "caption": "Các yêu cầu AI bị gắn cờ",
+    "when": "Thời gian",
+    "category": "Lý do",
+    "question": "Câu hỏi (đã ẩn thông tin)",
+    "user": "Người dùng",
+    "open": "Mở",
+    "loadFailed": "Không tải được danh sách cờ",
+    "noneOpen": "Không có cờ chưa duyệt",
+    "noneOpenHint": "Các câu hỏi trợ lý chặn và lưu lại sẽ hiện ở đây.",
+    "noMatch": "Không có cờ phù hợp bộ lọc",
+    "noMatchHint": "Hãy thử trạng thái hoặc mức độ khác.",
+    "detailTitle": "Cờ #{id}",
+    "close": "Đóng",
+    "detailLoading": "Đang tải cờ…",
+    "detailFailed": "Không tải được cờ",
+    "history": "Lịch sử trò chuyện (đã ẩn thông tin)",
+    "noHistory": "Không có tin nhắn trước nào được gửi kèm câu hỏi này.",
+    "you": "Sinh viên",
+    "assistant": "Trợ lý",
+    "reply": "Câu trả lời đã gửi",
+    "metadata": "Yêu cầu",
+    "requestId": "Mã yêu cầu",
+    "outcome": "Kết quả",
+    "blockReason": "Lý do chặn",
+    "units": "Đơn vị",
+    "latency": "Thời gian (ms)",
+    "toolCalls": "Tra cứu",
+    "noToolCalls": "Không có tra cứu nào.",
+    "expires": "Xóa vào {date}",
+    "reviewTitle": "Duyệt",
+    "note": "Ghi chú",
+    "noteHint": "Lý do bạn chọn. Được lưu trong nhật ký hệ thống.",
+    "noteRequired": "Hãy viết ghi chú trước khi duyệt.",
+    "markFalsePositive": "Báo nhầm",
+    "markConfirmedAbuse": "Xác nhận lạm dụng",
+    "markBypassFound": "Tấn công thành công",
+    "reviewed": "Đã duyệt là {status} bởi {by}.",
+    "reviewDone": "Đã lưu kết quả duyệt.",
+    "reviewConflict": "Người khác đã duyệt cờ này. Danh sách đã được tải lại.",
+    "reviewFailed": "Không lưu được kết quả duyệt. Hãy thử lại."
   },
   "adminAudit": {
     "change": {
@@ -2474,9 +2539,33 @@
       "reasonMissingPoints": "Dựa trên điểm còn thiếu ở Mục {section}",
       "reasonPreference": "Dựa trên sở thích của bạn",
       "reasonSuggestion": "Gợi ý để bạn thử điều mới"
+    },
+    "sources": {
+      "title": "Nguồn",
+      "policy": "Quy chế điểm rèn luyện, mục {section}",
+      "handbook": "Sổ tay sinh viên: {where}"
+    },
+    "usage": {
+      "label": "Mức sử dụng AI của bạn",
+      "fiveHour": "Giới hạn 5 giờ",
+      "week": "Giới hạn tuần",
+      "percent": "Đã dùng {percent}%",
+      "resetsAt": "Đặt lại lúc {time}",
+      "notStarted": "Bắt đầu tính từ câu hỏi tiếp theo",
+      "flaggedLabel": "Đã lưu để duyệt",
+      "pausedTitle": "Trợ lý đang tạm dừng với tài khoản của bạn",
+      "pausedUntil": "Một số câu hỏi của bạn đã bị chặn nên trợ lý tạm dừng đến {time}.",
+      "pausedNoEnd": "Quản trị viên đã tắt trợ lý cho tài khoản của bạn. Hãy liên hệ Phòng Công tác Sinh viên nếu bạn nghĩ đây là nhầm lẫn.",
+      "fullTitle": "Bạn đã dùng hết {bar}",
+      "fullUntil": "Bạn có thể hỏi tiếp từ {time}.",
+      "fullNoTime": "Bạn có thể hỏi tiếp sau."
     }
   },
   "pages": {
+    "aiFlags": {
+      "title": "Duyệt cờ AI",
+      "description": "Các câu hỏi trợ lý AI đã chặn và lưu lại để duyệt, mới nhất trước. Nội dung đã được ẩn thông tin cá nhân và bị xóa sau 30 ngày."
+    },
     "auditLogs": {
       "title": "Nhật ký hệ thống",
       "description": "Thay đổi về tài khoản, vai trò và cấu hình, mới nhất trước."

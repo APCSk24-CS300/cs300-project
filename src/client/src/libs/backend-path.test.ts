@@ -16,7 +16,7 @@ describe("isAllowedBackendPath", () => {
       "hub/services", "hub/services/3", "admin/services", "admin/services/3",
       "auth/login", "auth/logout", "auth/me", "profile/password",
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
-      "activities/landing", "profile", "profile/avatar", "ai/chat", "calendar", "calendar/export",
+      "activities/landing", "profile", "profile/avatar", "ai/chat", "ai/me/quota", "admin/ai/flags", "admin/ai/flags/12", "calendar", "calendar/export",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
       "admin/semesters", "admin/organizations", "activities/ACT001/attachments/7", "manager/activities/ACT001/attachments", "manager/activities/ACT001/attachments/7", "admin/organizations/12/members", "admin/organizations/12/members/305", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
       "admin/activity-categories", "admin/activity-categories/2", "admin/score-criteria", "admin/score-criteria/1",
@@ -104,13 +104,15 @@ describe("isAllowedBackendPath", () => {
       if (p === "admin/reports/x") continue;
       // `/admin/organizations/${id}/members` stops at "${": the member paths are asserted above
       if (p === "admin/organizations/x") continue;
+      // `/admin/ai/flags/${id}` stops at "${": numeric flag ids are asserted above
+      if (p === "admin/ai/flags/x") continue;
       expect(isAllowedBackendPath(p), p).toBe(true);
     }
   });
 
   it("blocks everything else", () => {
     for (const p of [
-      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota", "auth/register", "auth", "profilex", "profile/avatars",
+      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota/x", "ai/me", "admin/ai", "admin/ai/flags/0", "admin/ai/flags/x", "admin/ai/flags/1/extra", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
       "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",

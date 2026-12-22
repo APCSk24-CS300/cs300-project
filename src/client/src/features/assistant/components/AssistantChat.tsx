@@ -17,7 +17,13 @@ import type { ChatMessage, RegistrationOutcome } from "@/features/assistant/type
 import { ChatComposer } from "@/features/assistant/components/ChatComposer";
 import { TypingIndicator } from "@/features/assistant/components/TypingIndicator";
 import { useAssistantChat } from "@/features/assistant/hooks/useAssistantChat";
-import type { AssistantService } from "@/features/assistant/services/assistant.service";
+import { useAssistantQuota } from "@/features/assistant/hooks/useAssistantQuota";
+import { LimitNotice } from "@/features/assistant/components/LimitNotice";
+import { SourceList } from "@/features/assistant/components/SourceList";
+import { UsageMeter } from "@/features/assistant/components/UsageMeter";
+import { limitOf } from "@/features/assistant/mappers/assistant.mapper";
+import { assistantService, type AssistantService } from "@/features/assistant/services/assistant.service";
+import { Badge } from "@/components/ui/Badge";
 import { useAuth } from "@/hooks/useAuth";
 import { toUserMessage } from "@/libs/error-messages";
 
@@ -64,9 +70,18 @@ export function AssistantChat({ service }: AssistantChatProps) {
   const content = useMessages().assistant.content;
   const tm = useMessage();
   const { user } = useAuth();
+  const tu = useTranslations("assistant.usage");
   const chat = useAssistantChat(service, user?.id ?? null);
+  const usage = useAssistantQuota(service ?? assistantService, user?.id ?? null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = chat.status === "sending";
+  const limit = chat.status === "error" ? limitOf(chat.error) : null;
+  const { refresh } = usage;
+
+  // The bars change with every answer or refusal: read them again when one arrives.
+  useEffect(() => {
+    if (chat.status === "success" || chat.status === "error") refresh();
+  }, [chat.messages.length, chat.status, refresh]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -89,6 +104,7 @@ export function AssistantChat({ service }: AssistantChatProps) {
         }
       />
       <SurfaceCard className="flex flex-col gap-4 p-4 sm:p-6">
+        {usage.quota ? <UsageMeter quota={usage.quota} /> : null}
         {/* role="log": new answers are announced without moving focus away from the question box. */}
         <div
           role="log"
@@ -123,6 +139,9 @@ export function AssistantChat({ service }: AssistantChatProps) {
                   blocked={message.role === "assistant" && message.blocked}
                   footer={
                     message.role === "assistant" ? (
+                      <>
+                      {message.flagged ? <Badge tone="warning" withDot>{tu("flaggedLabel")}</Badge> : null}
+                      {message.sources ? <SourceList sources={message.sources} /> : null}
                       <AnswerChecklist
                         message={message}
                         disabled={busy}
@@ -132,6 +151,7 @@ export function AssistantChat({ service }: AssistantChatProps) {
                         }}
                         onDismiss={() => chat.recordChecklist(message.id, { dismissed: true })}
                       />
+                      </>
                     ) : null
                   }
                 >
@@ -149,7 +169,8 @@ export function AssistantChat({ service }: AssistantChatProps) {
           <div ref={endRef} />
         </div>
 
-        {chat.status === "error" ? (
+        {limit ? <LimitNotice limit={limit} /> : null}
+        {chat.status === "error" && !limit ? (
           <Alert variant="error" title={content.errorTitle}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p>{tm(toUserMessage(chat.error, "aiChat"))}</p>

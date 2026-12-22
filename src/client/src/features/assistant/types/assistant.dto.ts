@@ -54,4 +54,28 @@ export type ChatReplyDTO = {
   activities?: ChatActivityDTO[];
   /** Registrations the assistant proposes; nothing is registered until the student confirms. */
   proposal?: { kind: "registration"; activities: ChatActivityDTO[] } | null;
+  /** The question was blocked and saved for review (FR-032). */
+  flagged?: boolean;
+  /** The policy sections and handbook passages the answer is based on (FR-034), at most 6. */
+  sources?: ChatSourceDTO[];
 };
+
+export type ChatSourceDTO =
+  | { kind: "policy"; policy_key: string; section_key: string; label: string }
+  | { kind: "handbook"; ref: string; label: string };
+
+/** One usage bar of `GET /ai/me/quota`. `resets_at` is null for the 5-hour bar when no window is running. */
+export type UsageBarDTO = { used: number; limit: number; resets_at: string | null };
+
+/** `payload.data` of `GET /ai/me/quota`. */
+export type QuotaDTO = {
+  "5h": UsageBarDTO;
+  week: UsageBarDTO;
+  paused_until: string | null;
+  enabled: boolean;
+};
+
+/** `payload.data` of a 429 that is not the per-minute limit. */
+export type LimitRefusalDTO =
+  | { reason: "paused"; resumes_at: string | null }
+  | { reason: "quota"; bar: "5h" | "week"; limit: number; used: number; resets_at: string | null };

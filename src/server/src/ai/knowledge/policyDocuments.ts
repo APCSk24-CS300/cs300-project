@@ -14,14 +14,17 @@ export interface PolicySectionRow {
 
 /** A chunk ready to embed and store in AiKnowledgeChunk: one per policy section (research R3), or a handbook piece. */
 export interface KnowledgeDocument {
-	sourceType: 'scoring_policy' | 'procedure',
-	sourceId: string,            // `<policy_key>:<section_key>`, or `stsv-2025:<unit>` for the handbook
+	sourceType: 'scoring_policy' | 'procedure' | 'faq' | 'hosting_rule' | 'venue_list',
+	sourceId: string,            // `<policy_key>:<section_key>`, `stsv-2025:<unit>` for the handbook, or an upload's id
 	chunkIndex: number,
 	title: string,
 	content: string,
 	contentHash: string,
-	audience: 'public',
-	trust: 'official'
+	audience: 'public' | 'student' | 'manager',
+	trust: 'official' | 'staff_written',
+	facultyIds?: string[] | null,     // uploads only; null = every faculty
+	validUntil?: Date | null,         // uploads only
+	authorUserId?: string | null      // uploads only: the administrator who uploaded it
 }
 
 /** Category labels of the older policy (hcmus-1028-2020-v1), used only when the view gives no category_title. */

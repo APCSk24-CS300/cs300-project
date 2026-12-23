@@ -22,6 +22,8 @@ export class FakeEmbeddingClient implements EmbeddingClient {
 	queries: string[] = [];
 	batches: string[][] = [];
 	fail: Error | null = null;
+	/** Throws `fail` only once this many document batches have succeeded (a quota running out part-way). */
+	failAfterBatches: number | null = null;
 
 	async embedQuery(text: string): Promise<EmbeddingResult> {
 		if (this.fail) throw this.fail;
@@ -29,7 +31,7 @@ export class FakeEmbeddingClient implements EmbeddingClient {
 		return { vectors: [vectorOf(text)], tokens: 7 };
 	}
 	async embedDocuments(texts: string[]): Promise<EmbeddingResult> {
-		if (this.fail) throw this.fail;
+		if (this.fail && (this.failAfterBatches === null || this.batches.length >= this.failAfterBatches)) throw this.fail;
 		this.batches.push(texts);
 		return { vectors: texts.map(vectorOf), tokens: texts.length * 10 };
 	}

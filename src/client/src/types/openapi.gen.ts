@@ -1862,7 +1862,7 @@ export interface paths {
         put?: never;
         /**
          * Upload or replace an AI knowledge document
-         * @description Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `503` when the embedding service fails. Added in 1.15.0.
+         * @description Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `429 AI_QUOTA_EXCEEDED` when the embedding quota is used up, `503` when the embedding service fails otherwise (1.16.2). Added in 1.15.0.
          */
         post: operations["uploadAiKnowledge"];
         delete?: never;
@@ -13370,7 +13370,26 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             415: components["responses"]["UnsupportedMediaType"];
-            503: components["responses"]["ServiceUnavailable"];
+            /** @description `AI_QUOTA_EXCEEDED`: the embedding quota is used up (1.16.2). The `Retry-After` header says when to try again. When some pieces were already saved before it stopped, `errors` has one entry `{ field: contentMd, code: PARTIALLY_INDEXED }` saying how many; those pieces are live and uploading the same document again embeds only the rest. Nothing is audited. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next upload may succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `SERVICE_UNAVAILABLE`: knowledge management is not configured, or the embedding service failed. May carry the same `PARTIALLY_INDEXED` entry as `429` (1.16.2). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteAiKnowledge: {

@@ -37,7 +37,7 @@ Implemented 21/12/2026: the flag endpoints are mounted at `/api/v1/admin/ai/flag
 
 | Method and path | Permission | Body | Returns |
 |---|---|---|---|
-| `POST /knowledge` | `ai.knowledge.manage` | `{ "source_type": "procedure" \| "faq" \| "hosting_rule" \| "venue_list", "source_id": "…", "title": "…", "content_md": "…", "audience": "public" \| "student" \| "manager", "faculty_ids": null, "valid_until": null, "reason": "…" }` (content ≤ 200 KB) | `{ source_id, chunks, flagged_chunks }` |
+| `POST /knowledge` | `ai.knowledge.manage` | `{ "source_type": "procedure" \| "faq" \| "hosting_rule" \| "venue_list", "source_id": "…", "title": "…", "content_md": "…", "audience": "public" \| "student" \| "manager", "faculty_ids": null, "valid_until": null, "reason": "…" }` (content ≤ 200 KB) | `{ source_id, chunks, flagged_chunks }`; `429 AI_QUOTA_EXCEEDED` with `Retry-After` when the embedding quota is used up, `503` for other embedding failures; both carry a `PARTIALLY_INDEXED` error entry when some pieces were already saved (upload again to finish) |
 | `GET /knowledge` | `ai.knowledge.manage` | `source_type`, `flagged` | List of sources with chunk counts and flags |
 | `DELETE /knowledge/:sourceType/:sourceId` | `ai.knowledge.manage` | `{ "reason": "…" }` | `204` (chunks set `is_active = false`) |
 | `POST /knowledge/reindex` | `ai.knowledge.manage` | `{ "source_type": "activity" \| null, "reason": "…" }` | `{ embedded, skipped_unchanged, deactivated }` |

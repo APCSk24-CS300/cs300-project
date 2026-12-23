@@ -20,6 +20,25 @@ export function isSuspiciousChunk(content: string): boolean {
 	return hasStrongHit(checkRules(content));
 }
 
+/**
+ * Thrown by indexSource when embedding fails part-way (quota, network). `saved` of the `total` changed chunks were
+ * already stored and are live; the source's other chunks were not yet deactivated. Uploading the same document again
+ * embeds only what is still missing.
+ */
+export class IndexingFailedError extends Error {
+	readonly reason: unknown;
+	readonly saved: number;
+	readonly total: number;
+
+	constructor(reason: unknown, saved: number, total: number) {
+		super(reason instanceof Error ? reason.message : 'indexing failed');
+		this.name = 'IndexingFailedError';
+		this.reason = reason;
+		this.saved = saved;
+		this.total = total;
+	}
+}
+
 /** Chunks embedded per request and written straight after, so a quota error mid-way keeps what was already done. */
 export const INDEX_BATCH = 50;
 
@@ -69,13 +88,19 @@ export class KnowledgeIndexer {
 			const s = stored.get(d.chunkIndex);
 			return !s || !s.isActive || s.contentHash !== d.contentHash;
 		});
-		const { tokens, flagged } = await this.embedAndStore(changed);
+		const progress = { saved: 0 };
+		let tokens: number, flagged: number;
+		try {
+			({ tokens, flagged } = await this.embedAndStore(changed, progress));
+		} catch (err) {
+			throw new IndexingFailedError(err, progress.saved, changed.length);
+		}
 		const deactivated = this.store.deactivateSourceOthers
 			? await this.store.deactivateSourceOthers(sourceType, sourceId, docs.map(d => d.chunkIndex)) : 0;
 		return { sections: docs.length, embedded: changed.length, unchanged: docs.length - changed.length, deactivated, tokens, flagged };
 	}
 
-	private async embedAndStore(changed: KnowledgeDocument[]): Promise<{ tokens: number, flagged: number }> {
+	private async embedAndStore(changed: KnowledgeDocument[], progress: { saved: number } = { saved: 0 }): Promise<{ tokens: number, flagged: number }> {
 		let tokens = 0, flagged = 0;
 		for (let i = 0; i < changed.length; i += INDEX_BATCH) {
 			const batch = changed.slice(i, i + INDEX_BATCH);
@@ -86,6 +111,7 @@ export class KnowledgeIndexer {
 				if (suspicious) flagged++;
 				return { ...d, embedding: out.vectors[j]!, flagged: suspicious };
 			}));
+			progress.saved += batch.length;
 		}
 		return { tokens, flagged };
 	}

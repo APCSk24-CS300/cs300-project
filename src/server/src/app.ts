@@ -350,6 +350,9 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
 	app.use('/api/v1/admin/training-authority',createAdminTrainingAuthorityRoute(adminAccess,
 		options.trainingAdministration ?? trainingAdministration));
+	// AI knowledge uploads take up to 200 KB of text, which JSON escaping can grow up to six times (control characters as
+	// \u00XX); parsed here first, so the app-wide parser below leaves the body alone. The service still refuses > 200 KB.
+	app.use('/api/v1/admin/ai/knowledge', bodyParser.json({ limit: '1300kb' }));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 

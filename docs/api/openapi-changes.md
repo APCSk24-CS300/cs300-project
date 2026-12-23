@@ -4,7 +4,11 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.15.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.16.2). Published planned operations require implementation before callers enable them.
+
+## 1.16.2 - Knowledge upload errors
+
+1. `POST /admin/ai/knowledge` returns `429 AI_QUOTA_EXCEEDED` with `Retry-After` when the embedding quota is used up (it was `503`). Other embedding failures stay `503 SERVICE_UNAVAILABLE`. When some pieces were saved before the failure, both carry `errors: [{ field: "contentMd", code: "PARTIALLY_INDEXED", message }]`; uploading the same document again embeds only the rest (specs/003 T076).
 
 ## 1.15.0 - AI flags, sources, usage bars, limits and administration
 

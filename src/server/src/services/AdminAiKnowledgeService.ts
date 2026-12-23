@@ -1,5 +1,7 @@
 import type { FieldError } from '../helper/adminResponses.ts';
+import { IndexingFailedError } from '../ai/knowledge/KnowledgeIndexer.ts';
 import type { KnowledgeIndexer } from '../ai/knowledge/KnowledgeIndexer.ts';
+import { LLMError } from '../clients/LLMClient.ts';
 import { UPLOAD_SOURCE_TYPES, uploadDocuments } from '../ai/knowledge/uploadDocuments.ts';
 import type { UploadSourceType } from '../ai/knowledge/uploadDocuments.ts';
 import type { KnowledgeSourceSummary, KnowledgeStore } from '../repositories/AiKnowledgeRepository.ts';
@@ -15,7 +17,11 @@ const MAX_TITLE = 200;
 export type KnowledgeOutcome =
 	| { kind: 'ok', sourceId: string, chunks: number, flaggedChunks: number }
 	| { kind: 'invalid', errors: FieldError[] }
-	| { kind: 'unavailable' };
+	/**
+	 * The embedding service failed (`quota`: out of free quota, with the wait the provider asked for when it said).
+	 * `saved` of `total` changed pieces were already stored before it failed; uploading again finishes the rest.
+	 */
+	| { kind: 'unavailable', quota: boolean, retryAfterSeconds?: number, saved: number, total: number };
 
 /**
  * Knowledge sources uploaded by administrators (specs/003 T076, contracts/ai-admin-api.md, Knowledge): procedures, FAQ,
@@ -92,8 +98,13 @@ export class AdminAiKnowledgeService {
 		let report;
 		try {
 			report = await this.indexer.indexSource(sourceType as UploadSourceType, sourceId, docs);
-		} catch {
-			return { kind: 'unavailable' };   // the embedding service failed or is out of quota; nothing was audited
+		} catch (err) {
+			// The embedding service failed or is out of quota; nothing was audited.
+			const reason = err instanceof IndexingFailedError ? err.reason : err;
+			const quota = reason instanceof LLMError && reason.kind === 'quota';
+			return { kind: 'unavailable', quota,
+				...(quota && reason.retryAfterSeconds !== undefined ? { retryAfterSeconds: reason.retryAfterSeconds } : {}),
+				saved: err instanceof IndexingFailedError ? err.saved : 0, total: err instanceof IndexingFailedError ? err.total : docs.length };
 		}
 		const flaggedChunks = report.flagged;
 		await this.audit({ actorUserId, entityType: 'AiKnowledgeChunk', entityId: `${sourceType}:${sourceId}`, action: 'ai.knowledge.upload', reason,

@@ -13,7 +13,9 @@ const { FakeAdminAiStore, FakeIdentityStore, FakeRequestLogStore } = await impor
 const { BudgetGuard, BUDGET_ALERT_NOTIFICATION_TYPE } = await import('../../src/ai/limits/BudgetGuard.ts');
 const { DISABLED_REPLY } = await import('../../src/ai/prompt/systemPrompt.ts');
 const { FakeEmbeddingClient, FakeKnowledgeStore } = await import('../helpers/ragFakes.ts');
+const { LLMError } = await import('../../src/clients/LLMClient.ts');
 const knowledge = new FakeKnowledgeStore();
+const embeddings = new FakeEmbeddingClient();
 const knowledgeAudit: { action: string, entityId: string, reason?: string }[] = [];
 
 const access = new FakeAdminAccessStore({
@@ -52,7 +54,7 @@ before(async () => {
 		adminAccessStore: access,
 		adminAiStore: store,
 		knowledgeStore: knowledge,
-		embeddingClient: new FakeEmbeddingClient(),
+		embeddingClient: embeddings,
 		aiKnowledgeAudit: async entry => { knowledgeAudit.push(entry); },
 		aiAbuseLimits: { budget: new BudgetGuard({ costs: store, alerts: store, notifications }) },
 		quiet: true
@@ -211,4 +213,58 @@ test('knowledge: upload, list with flags, replace, delete; ai.knowledge.manage o
 	assert.equal((await call('DELETE', '/admin/ai/knowledge/hosting_rule/outdoor-2026', 'admin-1', { reason: 'again' })).status, 404);
 	assert.deepEqual(knowledgeAudit.map(a => a.action), ['ai.knowledge.upload', 'ai.knowledge.upload', 'ai.knowledge.delete']);
 	assert.equal((await call('GET', '/admin/ai/knowledge', 'admin-1')).body.data.length, 0);
+});
+
+test('knowledge: embedding quota is 429 AI_QUOTA_EXCEEDED with Retry-After, other failures 503; partial indexing is reported', async () => {
+	knowledgeAudit.length = 0;
+	const doc = { sourceType: 'venue_list', sourceId: 'venues-2026', title: 'Venues', contentMd: 'Hall A: 300 seats.', reason: 'New list' };
+	try {
+		embeddings.fail = new LLMError('quota', 'Gemini embeddings returned HTTP 429', 42);
+		const res = await fetch(`${base}/admin/ai/knowledge`, { method: 'POST', headers: auth('admin-1'), body: JSON.stringify(doc) });
+		const body = await res.json() as any;
+		assert.equal(res.status, 429);
+		assert.equal(res.headers.get('retry-after'), '42');
+		assert.equal(body.code, 'AI_QUOTA_EXCEEDED');
+		assert.equal(body.errors, undefined, 'nothing was saved, so no partial entry');
+
+		embeddings.fail = new LLMError('unavailable', 'network');
+		const down = await call('POST', '/admin/ai/knowledge', 'admin-1', doc);
+		assert.equal(down.status, 503);
+		assert.equal(down.body.code, 'SERVICE_UNAVAILABLE');
+
+		// 60 pieces: the first batch of 50 is stored, then the quota runs out.
+		const long = Array.from({ length: 60 }, (_, i) => `Venue ${i}: ${'seats and rules. '.repeat(100)}`).join('\n\n');
+		embeddings.fail = new LLMError('quota', 'Gemini embeddings returned HTTP 429');
+		embeddings.failAfterBatches = embeddings.batches.length + 1;
+		const partial = await fetch(`${base}/admin/ai/knowledge`, { method: 'POST', headers: auth('admin-1'), body: JSON.stringify({ ...doc, contentMd: long }) });
+		const pb = await partial.json() as any;
+		assert.equal(partial.status, 429);
+		assert.equal(partial.headers.get('retry-after'), '60', 'a default wait when the provider gave none');
+		assert.deepEqual(pb.errors.map((e: any) => [e.field, e.code]), [['contentMd', 'PARTIALLY_INDEXED']]);
+		assert.match(pb.errors[0].message, /^50 of 60 /);
+		assert.equal(knowledgeAudit.length, 0, 'a failed upload is not audited');
+
+		embeddings.fail = null; embeddings.failAfterBatches = null;
+		const done = await call('POST', '/admin/ai/knowledge', 'admin-1', { ...doc, contentMd: long });
+		assert.equal(done.status, 201, 'uploading again finishes the rest');
+		assert.equal(done.body.data.chunks, 60);
+	} finally {
+		embeddings.fail = null; embeddings.failAfterBatches = null;
+		// 204 has no body, so not through call().
+		await fetch(`${base}/admin/ai/knowledge/venue_list/venues-2026`, { method: 'DELETE', headers: auth('admin-1'), body: JSON.stringify({ reason: 'clean up' }) });
+	}
+});
+
+test('knowledge: a 200 KB document of quotes and backslashes still reaches the service (JSON escaping doubles it)', async () => {
+	knowledgeAudit.length = 0;
+	// Every character escapes to two on the wire: about 400 KB of JSON for 200 KB of text.
+	const content = '"\\'.repeat(Math.floor((200 * 1024) / 2) - 10);
+	assert.ok(Buffer.byteLength(content, 'utf8') <= 200 * 1024);
+	assert.ok(JSON.stringify(content).length > 256 * 1024, 'the body is over the app-wide 256 KB parser limit');
+	const res = await call('POST', '/admin/ai/knowledge', 'admin-1', { sourceType: 'faq', sourceId: 'escaped-faq', title: 'Escaped', contentMd: content, reason: 'Big' });
+	assert.equal(res.status, 201);
+	const tooBig = await call('POST', '/admin/ai/knowledge', 'admin-1', { sourceType: 'faq', sourceId: 'escaped-faq', title: 'Escaped', contentMd: `${content}"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\"\\`, reason: 'Big' });
+	assert.equal(tooBig.status, 400, 'over 200 KB of text is still refused by the service, as a field error');
+	assert.equal(tooBig.body.errors[0].field, 'contentMd');
+	await fetch(`${base}/admin/ai/knowledge/faq/escaped-faq`, { method: 'DELETE', headers: auth('admin-1'), body: JSON.stringify({ reason: 'clean up' }) });
 });

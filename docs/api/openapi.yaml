@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: myHCMUS API
-  version: 1.16.1
+  version: 1.16.2
   description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
 
 
@@ -6144,7 +6144,7 @@ paths:
       tags:
       - Admin - AI Monitoring
       summary: Upload or replace an AI knowledge document
-      description: 'Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `503` when the embedding service fails. Added in 1.15.0.'
+      description: 'Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `429 AI_QUOTA_EXCEEDED` when the embedding quota is used up, `503` when the embedding service fails otherwise (1.16.2). Added in 1.15.0.'
       operationId: uploadAiKnowledge
       requestBody:
         required: true
@@ -6182,8 +6182,23 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          description: '`AI_QUOTA_EXCEEDED`: the embedding quota is used up (1.16.2). The `Retry-After` header says when to try again. When some pieces were already saved before it stopped, `errors` has one entry `{ field: contentMd, code: PARTIALLY_INDEXED }` saying how many; those pieces are live and uploading the same document again embeds only the rest. Nothing is audited.'
+          headers:
+            Retry-After:
+              description: Seconds until the next upload may succeed.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          description: '`SERVICE_UNAVAILABLE`: knowledge management is not configured, or the embedding service failed. May carry the same `PARTIALLY_INDEXED` entry as `429` (1.16.2).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /admin/ai/knowledge/{sourceType}/{sourceId}:
     delete:
       tags:

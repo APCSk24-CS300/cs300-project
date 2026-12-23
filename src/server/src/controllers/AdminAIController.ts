@@ -38,13 +38,22 @@ export class AdminAIController {
 
 	/**
 	 * <code>POST /api/v1/admin/ai/knowledge</code>: uploads or replaces one document (≤ 200 KB) and indexes it.
-	 * <code>201</code> with <code>{ sourceId, chunks, flaggedChunks }</code>; <code>503</code> when the embedding service fails.
+	 * <code>201</code> with <code>{ sourceId, chunks, flaggedChunks }</code>; <code>429 AI_QUOTA_EXCEEDED</code> (with
+	 * <code>Retry-After</code>) when the embedding quota is used up, <code>503</code> when the embedding service fails otherwise.
+	 * Either may carry an <code>errors[]</code> entry with code <code>PARTIALLY_INDEXED</code> when some pieces were already saved.
 	 */
 	uploadKnowledge = (req: Request, res: Response): Promise<void> => guarded(res, 'ai_knowledge_upload', async () => {
 		if (!this.knowledgeService) return fail(res, 503, 'SERVICE_UNAVAILABLE', 'Knowledge management is not configured');
 		const out = await this.knowledgeService.upload(req.body, actorOf(res));
 		if (out.kind === 'invalid') return fail(res, 400, 'VALIDATION_FAILED', 'Validation failed', out.errors);
-		if (out.kind === 'unavailable') return fail(res, 503, 'SERVICE_UNAVAILABLE', 'The embedding service is unavailable, please try again later');
+		if (out.kind === 'unavailable') {
+			const partial = out.saved > 0 ? [{ field: 'contentMd', code: 'PARTIALLY_INDEXED',
+				message: `${out.saved} of ${out.total} changed pieces were saved before it stopped. Upload the same document again to finish.` }] : undefined;
+			if (!out.quota) return fail(res, 503, 'SERVICE_UNAVAILABLE', 'The embedding service is unavailable, please try again later', partial);
+			const retry = Math.max(1, Math.ceil(out.retryAfterSeconds ?? 60));
+			res.set('Retry-After', String(retry));
+			return fail(res, 429, 'AI_QUOTA_EXCEEDED', `The embedding quota is used up. Try again in ${retry} seconds.`, partial);
+		}
 		ok(res, { sourceId: out.sourceId, chunks: out.chunks, flaggedChunks: out.flaggedChunks }, 201);
 	});
 

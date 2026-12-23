@@ -147,7 +147,7 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 ### Tests for User Story 4
 
 - [ ] T052 [P] [US4] Unit tests `server/tests/unit/ai/Redactor.test.ts` (emails, Vietnamese and international phone numbers, own student id)
-- [ ] T053 [P] [US4] Integration test `server/tests/integration/aiNotice.test.ts`: `428` until accepted, again after a version change; no content stored for unflagged questions
+- [x] T053 [P] [US4] Integration test `server/tests/integration/aiNotice.test.ts`: `428` until accepted, again after a version change; no content stored for unflagged questions (done as `server/tests/integration/aiNoContentStored.test.ts`: no question, search or answer text in any store, in memory and in every text column of a real database; tool-call arguments keep no free text. The `428` part was dropped with the accept-once notice, design 7.1)
 - [ ] T054 [P] [US4] Integration test for flag review and the 30-day clean-up in `server/tests/integration/aiFlags.test.ts`
 
 ### Implementation for User Story 4
@@ -157,7 +157,7 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 - [ ] T057 [US4] Create `server/src/ai/guards/Redactor.ts`; make `FlagService` store redacted content with `expires_at`; add "saved for review" to flagged replies
 - [ ] T058 [US4] Add flag endpoints to `AdminAIController` and `AdminAIRoute` with `AuditLog`
 - [ ] T059 [US4] Create `server/src/jobs/aiMaintenance.ts` (on start and every 24 h delete expired flags); start it in `server/src/index.ts`
-- [ ] T060 [P] [US4] Create `client/src/features/ai-assistant/components/AINoticeModal.tsx` and `ChatDisclaimer.tsx` with accessibility tests (axe)
+- [x] T060 [P] [US4] Create `client/src/features/ai-assistant/components/AINoticeModal.tsx` and `ChatDisclaimer.tsx` with accessibility tests (axe) (the notice modal was dropped, design 7.1: the chat always shows the privacy and accuracy lines; axe checks in `client/src/features/assistant/components/AssistantChat.test.tsx`, including cards, a proposal, sources, a flagged refusal and the usage bars)
 - [ ] T061 [P] [US4] Create `client/src/features/admin-ai/components/FlagQueue.tsx` and `client/src/app/(protected)/admin/ai/flags/page.tsx`
 - [ ] T062 [US4] Add a note to `specs/002-ai-prompt-endpoint/spec.md` FR-014 pointing to this feature's FR-031 and FR-032
 
@@ -208,7 +208,7 @@ description: "Task list for AI Assistant Safety, Usage Limits and Admin Monitori
 
 ### Implementation for User Story 6
 
-- [ ] T076 [US6] Add `POST/GET/DELETE /api/admin/ai/knowledge` (upload of procedures, FAQ, hosting rules, venue list) to `AdminAIService`, controller and route
+- [x] T076 [US6] Add `POST/GET/DELETE /api/admin/ai/knowledge` (upload of procedures, FAQ, hosting rules, venue list) to `AdminAIService`, controller and route (done; admin page `client/src/app/(protected)/admin/ai/knowledge/page.tsx`, linked from the AI monitoring page; embedding quota is `429 AI_QUOTA_EXCEEDED` and partial indexing is reported, OpenAPI 1.16.2)
 - [ ] T077 [US6] Create `get_hosting_rules`, `get_allowed_venues`, `suggest_score_criterion`, `get_my_managed_activities` in `server/src/ai/tools/manager/`; register them for the manager role with `ai.chat.manager_tools`
 - [ ] T078 [US6] Add the manager topics to `TopicClassifier` and the points-number check to `OutputGuard`
 - [ ] T079 [US6] Create `client/src/app/(protected)/organizer/assistant/page.tsx` reusing `ChatPanel`

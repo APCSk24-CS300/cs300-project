@@ -108,6 +108,8 @@ describe("isAllowedBackendPath", () => {
       if (p === "admin/ai/flags/x") continue;
       // `/admin/ai/users/${id}/quota` stops at "${": the quota paths are asserted below
       if (p === "admin/ai/users/x") continue;
+      // `/admin/ai/knowledge/${type}/${id}` stops at "${": the knowledge paths are asserted below
+      if (p === "admin/ai/knowledge/x") continue;
       expect(isAllowedBackendPath(p), p).toBe(true);
     }
   });
@@ -120,6 +122,18 @@ describe("isAllowedBackendPath", () => {
     for (const path of ["admin/ai/usage", "admin/ai/requests/12", "admin/ai/users/a/b/quota", "admin/ai/users/x", "admin/ai/users/../quota", "admin/ai/settings/x"]) {
       expect(isAllowedBackendPath(path), path).toBe(false);
     }
+  });
+
+  it("allows the AI knowledge paths (specs/003 T076), and only those shapes", () => {
+    for (const path of ["admin/ai/knowledge", "admin/ai/knowledge/hosting_rule/outdoor-2026", "admin/ai/knowledge/venue_list/venues.v2",
+      "admin/ai/knowledge/faq/faq_1", "admin/ai/knowledge/procedure/how-to-appeal"]) {
+      expect(isAllowedBackendPath(path), path).toBe(true);
+    }
+    for (const path of ["admin/ai/knowledge/blog/x", "admin/ai/knowledge/faq", "admin/ai/knowledge/faq/Upper", "admin/ai/knowledge/faq/-x",
+      "admin/ai/knowledge/faq/x/y", "admin/ai/knowledge/faq/..", "admin/ai/knowledge/reindex"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
+    }
+    expect(forwardTimeoutMs("admin/ai/knowledge")).toBeGreaterThan(60_000);
   });
 
   it("allows the admin reference data and lookup paths of specs/011, and only those shapes", () => {

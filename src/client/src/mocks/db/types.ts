@@ -107,6 +107,7 @@ export type OperationName =
   | "reviewAiFlag"
   | "aiUsage"
   | "aiSettings"
+  | "aiKnowledge"
   | "listTrainingSections"
   | "suggestTrainingSections";
 /** `:conflict` = the BE's 409 when another avatar update won the compare-and-set (UC-03 A9). */
@@ -123,7 +124,11 @@ export type OperationId =
   | "aiChat:quota-full"
   | "aiChat:paused"
   | "suggestTrainingSections:rate-limited"
-  | "suggestTrainingSections:unavailable";
+  | "suggestTrainingSections:unavailable"
+  /** The BE's 429 AI_QUOTA_EXCEEDED and 503 when embedding a knowledge upload fails (specs/003 T076); `:partial` = after some pieces were saved. */
+  | "aiKnowledge:quota"
+  | "aiKnowledge:unavailable"
+  | "aiKnowledge:partial";
 
 /** One row of an import session: what validation said about one line of the uploaded file. */
 export interface MockImportRow {
@@ -220,6 +225,21 @@ export interface MockDb {
   aiSettings?: Record<string, unknown>;
   /** Per-user AI limits set by administrators (FR-027), by user id. */
   aiUserQuotas?: Record<string, { limit5h: number | null; limitWeek: number | null; aiDisabled: boolean; reason: string | null; updatedAt: string | null }>;
+  /** AI knowledge documents uploaded by administrators (specs/003 T076). Older stores lack it. */
+  aiKnowledge?: MockKnowledgeSource[];
+}
+
+/** One uploaded knowledge document as `GET /admin/ai/knowledge` summarises it, plus its text (the BE keeps chunks, not the text). */
+export interface MockKnowledgeSource {
+  sourceType: string;
+  sourceId: string;
+  title: string;
+  audience: string;
+  chunks: number;
+  flaggedChunks: number;
+  facultyIds: string[] | null;
+  validUntil: string | null;
+  updatedAt: string;
 }
 
 /** One flagged AI request as the BE's review queue returns it (camelCase, redacted texts). */

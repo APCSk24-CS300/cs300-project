@@ -8,7 +8,7 @@ import type { AISettingsSnapshot } from './settings/AISettings.ts';
 import { UsageLogger } from './logging/UsageLogger.ts';
 import type { UsageEntry } from './logging/UsageLogger.ts';
 import { AI_MANAGER_SYSTEM_PROMPT, studentSystemPrompt, BLOCKED_REPLY, DISABLED_REPLY, FLAGGED_NOTE, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY,
-	PAUSED_MESSAGE, PROMPT_VERSION, QUOTA_MESSAGE, withCanary, withToday } from './prompt/systemPrompt.ts';
+	OUTSIDE_LINK_REPLY, PAUSED_MESSAGE, PROMPT_VERSION, QUOTA_MESSAGE, withCanary, withToday } from './prompt/systemPrompt.ts';
 import { decide } from './guards/TopicClassifier.ts';
 import type { Classification, InputClassifier, Verdict } from './guards/TopicClassifier.ts';
 import { toolsForTopic } from './tools/toolScope.ts';
@@ -18,8 +18,8 @@ import type { ActivityCard, AIOutcome, ChatRequest, ChatResult, RegistrationProp
 import type { ActionResult } from '../types/PromptRequest.ts';
 import { inSection, newToolSession } from './tools/ToolRegistry.ts';
 import { checkRules, hasStrongHit, ruleHitNames, strongVerdict } from './guards/RuleFilter.ts';
-import { checkOutput } from './guards/OutputGuard.ts';
-import type { OutputFlagCategory } from './guards/OutputGuard.ts';
+import { checkOutput, hostsIn } from './guards/OutputGuard.ts';
+import type { OutputBlockCategory } from './guards/OutputGuard.ts';
 import type { FlaggedVerdict, FlagService } from './flags/FlagService.ts';
 import { barsOf, fullBar, UsageBars } from './limits/UsageBars.ts';
 import type { Bars, UsageWindowStore } from './limits/UsageBars.ts';
@@ -491,13 +491,16 @@ export class AIGateway {
 			}
 
 			// 8. Output guard (design 4.4): a reply that leaks the prompt, contains code or another person's data is replaced
-			// by the fixed refusal and flagged; unknown links and ungrounded point values are removed, long replies cut.
+			// by the fixed refusal and flagged; a link outside the allowlist refuses the reply without a flag (FR-007);
+			// ungrounded point values are removed, long replies cut.
 			let reply = result.text;
-			let guardHit: OutputFlagCategory | undefined;
+			let guardHit: OutputBlockCategory | undefined;
 			if (!result.blocked) {
 				const results = exchanges.map(e => e.results);
+				// Earlier assistant turns are signed by the server, so their links already passed this check.
+				const historyHosts = request.history.filter(t => t.role === 'assistant').flatMap(t => hostsIn(t.text));
 				const check = checkOutput({ reply: result.text, systemPrompt, canary, userId: identity.userId,
-					groundingText: JSON.stringify(results), userMessage: request.message,
+					groundingText: JSON.stringify(results), userMessage: request.message, extraAllowedHosts: historyHosts,
 					pointsGroundingText: JSON.stringify(results, (key, value) => (key === 'description' ? undefined : value)) });
 				if (check.blocked) guardHit = check.category;
 				else reply = check.reply;
@@ -505,6 +508,12 @@ export class AIGateway {
 			}
 			const usage = { model: result.model ?? null, inputTokens, outputTokens,
 				llmLatencyMs: Math.max(0, now() - llmStartedAt), toolRounds: exchanges.length, sourceCount };
+			if (guardHit === 'outside_link') {
+				// The model wrote the link, not the student: refused and logged, never flagged (no step towards a pause).
+				return finishCharged(
+					{ statusCode: 200, requestId, outcome: 'blocked_output', blocked: true, reply: OUTSIDE_LINK_REPLY },
+					{ ...usage, units: inputTokens + outputTokens, blockReason: 'output_outside_link' }, snap);
+			}
 			if (guardHit) {
 				const flagged = this.deps.flags !== undefined;
 				const refusal = flagged ? `${BLOCKED_REPLY} ${FLAGGED_NOTE}` : BLOCKED_REPLY;

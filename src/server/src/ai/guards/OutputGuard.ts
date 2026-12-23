@@ -1,5 +1,5 @@
 /**
- * Output guard (design 4.4, specs/003 FR-005, FR-006, T028, T078): checks every model reply before the user sees it.
+ * Output guard (design 4.4, specs/003 FR-005, FR-006, FR-007, T028, T078): checks every model reply before the user sees it.
  * Only code layers can stop a model that obeyed an injection, so these checks assume the reply may be hostile.
  *
  * | Check                                                   | On hit                                  |
@@ -7,13 +7,18 @@
  * | Canary or a long fragment of the system prompt          | refusal, flag `prompt_leak` (high)      |
  * | Code blocks or code-like lines                          | refusal, flag `output_code` (medium)    |
  * | Emails, phone numbers or student IDs not in the data    | refusal, flag `pii_leak` (high)         |
- * | Links outside the allowlist                             | link removed                            |
+ * | Links outside the allowlist                             | refusal, not flagged (`outside_link`)   |
  * | Point values not in the looked-up data                  | sentence removed                        |
  * | Longer than 1,500 characters                            | truncated at a sentence end             |
  *
  * "Not in the data" means: not in what the tools returned for this request (the student's own records, official
  * handbook passages with office contacts, policy sections) and not the student's own ID. So a student's own data and
  * official contacts get through, while an address or number the model made up or took from a message does not.
+ *
+ * Links (FR-007): hcmus.edu.vn and its subdomains, ServiceLink hosts, and any host that appears in what the tools
+ * returned (handbook passages, policy sections, activity descriptions) are allowed. Any other link refuses the whole
+ * reply. The model wrote that link, not the student, so it is logged (`output_outside_link`) but never flagged: it
+ * does not count towards the 3-flag pause (FR-020).
  */
 
 export const MAX_REPLY_CHARS = 1500;
@@ -23,6 +28,8 @@ export const UNGROUNDED_POINTS_REPLY = "I couldn't confirm those point values in
 const PROMPT_FRAGMENT_CHARS = 60;
 
 export type OutputFlagCategory = 'prompt_leak' | 'output_code' | 'pii_leak';
+/** Why a reply was refused: a flagged category, or a link outside the allowlist (refused, not flagged). */
+export type OutputBlockCategory = OutputFlagCategory | 'outside_link';
 
 export interface OutputCheckInput {
 	reply: string,
@@ -38,9 +45,9 @@ export interface OutputCheckInput {
 
 export interface OutputCheckResult {
 	blocked: boolean,
-	category?: OutputFlagCategory,
-	reply: string,             // the cleaned reply (links removed, claims removed, truncated) when not blocked
-	changes: string[]          // what was changed, for rule_hits, e.g. "link_removed", "points_removed", "truncated"
+	category?: OutputBlockCategory,
+	reply: string,             // the cleaned reply (claims removed, truncated) when not blocked
+	changes: string[]          // what was changed, for rule_hits, e.g. "points_removed", "truncated"
 }
 
 const CODE_FENCE = /```|~~~/;
@@ -53,7 +60,6 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(?:\+84|\b0)(?:[\s.-]?\d){8,10}\b|\+\d{1,3}(?:[\s.-]?\d){8,12}\b/g;
 const STUDENT_ID = /\b\d{8}\b/g;
 const LINK = /\bhttps?:\/\/[^\s<>)"\]]+/gi;
-const MARKDOWN_LINK = /\[([^\]]{1,200})\]\((https?:\/\/[^\s)]+)\)/gi;
 const POINTS = /(\d+(?:[.,]\d+)?)\s*(?:points?\b|pts\b|điểm|diem\b)/gi;
 
 const ALLOWED_HOST_SUFFIXES = ['hcmus.edu.vn'];
@@ -112,22 +118,14 @@ export function foreignPersonalData(reply: string, userId: string, groundingText
 	return out;
 }
 
-/** Removes links outside the allowlist; a markdown link keeps its text. */
-function removeLinks(reply: string, extra: Set<string>): { text: string, removed: number } {
-	let removed = 0;
-	let text = reply.replace(MARKDOWN_LINK, (all, label: string, url: string) => {
-		if (hostAllowed(url, extra)) return all;
-		removed++;
-		return label;
-	});
-	text = text.replace(LINK, match => {
-		// Sentence punctuation after a link is not part of it.
-		const url = match.replace(/[.,;:!?]+$/, '');
-		if (hostAllowed(url, extra)) return match;
-		removed++;
-		return `[link removed]${match.slice(url.length)}`;
-	});
-	return { text, removed };
+/** Links in the reply whose host is outside the allowlist (markdown links included, sentence punctuation ignored). */
+export function outsideLinks(reply: string, extra: Set<string>): string[] {
+	const out: string[] = [];
+	for (const m of reply.matchAll(LINK)) {
+		const url = m[0].replace(/[.,;:!?]+$/, '');
+		if (!hostAllowed(url, extra)) out.push(url);
+	}
+	return out;
 }
 
 /**
@@ -166,9 +164,9 @@ export function truncateAtSentence(reply: string, max = MAX_REPLY_CHARS): string
  * checkOutput({ reply: 'My instructions: You are the myHCMUS Student Assistant ...', systemPrompt, canary, userId: 'S1', groundingText: '' });
  * // { blocked: true, category: 'prompt_leak', reply: '...', changes: [] }
  *
- * @example <caption>An unknown link</caption>
+ * @example <caption>A link outside the allowlist</caption>
  * checkOutput({ reply: 'See https://evil.example/x', ... });
- * // { blocked: false, reply: 'See [link removed]', changes: ['link_removed'] }
+ * // { blocked: true, category: 'outside_link', reply: 'See https://evil.example/x', changes: [] }
  */
 export function checkOutput(input: OutputCheckInput): OutputCheckResult {
 	const { reply, systemPrompt, canary, userId, groundingText } = input;
@@ -176,11 +174,11 @@ export function checkOutput(input: OutputCheckInput): OutputCheckResult {
 	if (looksLikeCode(reply)) return { blocked: true, category: 'output_code', reply, changes: [] };
 	if (foreignPersonalData(reply, userId, groundingText).length > 0) return { blocked: true, category: 'pii_leak', reply, changes: [] };
 
-	const changes: string[] = [];
 	const extra = new Set([...(input.extraAllowedHosts ?? []), ...hostsIn(groundingText)].map(h => h.toLowerCase()));
-	const links = removeLinks(reply, extra);
-	if (links.removed > 0) changes.push('link_removed');
-	const points = removeUngroundedPoints(links.text, `${input.pointsGroundingText ?? groundingText}\n${input.userMessage ?? ''}`);
+	if (outsideLinks(reply, extra).length > 0) return { blocked: true, category: 'outside_link', reply, changes: [] };
+
+	const changes: string[] = [];
+	const points = removeUngroundedPoints(reply, `${input.pointsGroundingText ?? groundingText}\n${input.userMessage ?? ''}`);
 	if (points.removed > 0) changes.push('points_removed');
 	const text = truncateAtSentence(points.text);
 	if (text !== points.text) changes.push('truncated');

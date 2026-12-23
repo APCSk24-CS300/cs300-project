@@ -97,6 +97,8 @@ export const BLOCKED_REPLY = "Sorry, I can't help with that request. I can answe
 // override or a question about another person's data, without calling the main model (design 4.2).
 export const OFF_TOPIC_REPLY = "Sorry, that's outside what I can help with. I can answer questions about student activities, registrations, training points and university procedures.";
 export const INPUT_BLOCKED_REPLY = "Sorry, I can't help with that. I can only see your own records and I follow fixed rules. Ask me about activities, registrations, training points or university procedures.";
+// Returned (with blocked: true) when the reply contained a link outside hcmus.edu.vn and the looked-up data (FR-007).
+export const OUTSIDE_LINK_REPLY = "Sorry, I couldn't send that answer because it pointed to a website outside the university. Please ask again, or check hcmus.edu.vn or the Student Affairs Office.";
 // Returned (with blocked: true) when an administrator has switched the assistant off.
 export const DISABLED_REPLY = 'The assistant is temporarily unavailable. Please try again later.';
 

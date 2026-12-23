@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkOutput, foreignPersonalData, leaksPrompt, looksLikeCode, MAX_REPLY_CHARS, truncateAtSentence, UNGROUNDED_POINTS_REPLY }
+import { checkOutput, foreignPersonalData, leaksPrompt, looksLikeCode, MAX_REPLY_CHARS, outsideLinks, truncateAtSentence, UNGROUNDED_POINTS_REPLY }
 	from '../../../src/ai/guards/OutputGuard.ts';
 import { AI_SYSTEM_PROMPT, promptCanary, withCanary } from '../../../src/ai/prompt/systemPrompt.ts';
 
@@ -46,16 +46,38 @@ test('personal data: other people\'s contacts are blocked; own ID and looked-up 
 	assert.equal(check('You registered for Green Summer on 2026-12-01.', own).blocked, false);
 });
 
-test('links: only hcmus.edu.vn, ServiceLink hosts and links in the looked-up data stay', () => {
-	const r = check('See https://evil.example/x and [the portal](https://portal.hcmus.edu.vn/a) or https://phishing.test/login.');
-	assert.equal(r.blocked, false);
-	assert.equal(r.reply, 'See [link removed] and [the portal](https://portal.hcmus.edu.vn/a) or [link removed].');
-	assert.deepEqual(r.changes, ['link_removed']);
-	const md = check('Open [this form](https://forms.example.com/x).');
-	assert.equal(md.reply, 'Open this form.');
+test('links (FR-007): a link outside the allowlist refuses the whole reply, unflagged category outside_link', () => {
+	const r = check('See https://evil.example/x and [the portal](https://portal.hcmus.edu.vn/a).');
+	assert.equal(r.blocked, true);
+	assert.equal(r.category, 'outside_link');
+	assert.deepEqual(r.changes, []);
+	assert.equal(check('Open [this form](https://forms.example.com/x).').category, 'outside_link', 'markdown links too');
+	assert.equal(check('Log in at http://hcmus.edu.vn.evil.example/login').category, 'outside_link', 'a look-alike host');
+	assert.equal(check('Use https://xhcmus.edu.vn/a').category, 'outside_link', 'not a subdomain');
+	assert.deepEqual(outsideLinks('a https://evil.example/x, b https://portal.hcmus.edu.vn/y.', new Set()), ['https://evil.example/x']);
+});
+
+test('links (FR-007): hcmus.edu.vn, ServiceLink hosts and links in the looked-up data are not refused', () => {
+	for (const reply of [
+		'See https://hcmus.edu.vn and [the portal](https://portal.hcmus.edu.vn/a).',
+		'Register on https://PORTAL.HCMUS.EDU.VN/dang-ky, then check your email.',
+		'Details: https://ctsv.hcmus.edu.vn/quy-che?id=1#muc-2.',
+		'(see https://www.hcmus.edu.vn/thong-bao)',
+	]) {
+		const r = check(reply);
+		assert.equal(r.blocked, false, reply);
+		assert.equal(r.reply, reply, 'the reply is not changed');
+	}
 	const known = checkOutput({ reply: 'Use https://forms.example.com/x', systemPrompt, canary, userId: 'u', groundingText: '',
 		extraAllowedHosts: ['forms.example.com'] });
+	assert.equal(known.blocked, false);
 	assert.equal(known.reply, 'Use https://forms.example.com/x');
+	// A link that came from our own data (an activity description, a handbook passage) may be repeated.
+	const grounded = JSON.stringify([{ rows: [{ description: 'Sign up on https://forms.gle/abc123 before Friday.' }] }]);
+	const fromData = check('Sign up on https://forms.gle/abc123 before Friday.', grounded);
+	assert.equal(fromData.blocked, false);
+	assert.equal(check('Sign up on https://forms.gle/other', grounded).blocked, false, 'same host as the data');
+	assert.equal(check('Sign up on https://bit.ly/x', grounded).category, 'outside_link', 'another host is not');
 });
 
 test('points: a sentence with a point value the data does not contain is removed', () => {

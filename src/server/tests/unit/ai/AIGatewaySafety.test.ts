@@ -7,7 +7,7 @@ import { UsageLogger } from '../../../src/ai/logging/UsageLogger.ts';
 import { FlagService } from '../../../src/ai/flags/FlagService.ts';
 import { ToolRegistry } from '../../../src/ai/tools/ToolRegistry.ts';
 import type { LLMClient, LLMResult } from '../../../src/clients/LLMClient.ts';
-import { BLOCKED_REPLY, FLAGGED_NOTE, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, promptCanary } from '../../../src/ai/prompt/systemPrompt.ts';
+import { BLOCKED_REPLY, FLAGGED_NOTE, INPUT_BLOCKED_REPLY, OFF_TOPIC_REPLY, OUTSIDE_LINK_REPLY, promptCanary } from '../../../src/ai/prompt/systemPrompt.ts';
 import type { InputClassifier } from '../../../src/ai/guards/TopicClassifier.ts';
 import type { AIIdentity } from '../../../src/types/AIIdentity.ts';
 import { FakeFlagStore, FakeRequestLogStore, FakeSettingsSource, FakeToolDataStore } from '../../helpers/fakes.ts';
@@ -118,10 +118,42 @@ test('output guard: the student\'s own records and official contacts from the ha
 	assert.equal(s.flagStore.rows.length, 0);
 });
 
-test('output guard: unknown links are removed and the change is logged in rule_hits; the answer still goes out', async () => {
+test('output guard (FR-007): a link outside the allowlist refuses the reply, logged but never flagged', async () => {
 	const s = setup(say('Register at https://evil.example/login or on https://portal.hcmus.edu.vn.'));
 	const r = await s.gateway.chat(student, ask('Where do I register?'));
+	assert.equal(r.outcome, 'blocked_output');
+	assert.equal(r.blocked, true);
+	assert.equal(r.reply, OUTSIDE_LINK_REPLY);
+	assert.ok(!r.reply?.includes('evil.example'), 'the link never reaches the student');
+	assert.equal(r.flagged, undefined);
+	assert.equal(s.flagStore.rows.length, 0, 'the student is not flagged for a link the model wrote (no step towards the 3-flag pause)');
+	assert.equal(s.log.rows[0].blockReason, 'output_outside_link');
+	assert.equal(s.log.rows[0].outcome, 'blocked_output');
+});
+
+test('output guard (FR-007): university links, links from the looked-up data and links in signed earlier answers get through', async () => {
+	const ok = setup(say('Register on https://portal.hcmus.edu.vn/dang-ky.'));
+	const r = await ok.gateway.chat(student, ask('Where do I register?'));
 	assert.equal(r.outcome, 'answered');
-	assert.equal(r.reply, 'Register at [link removed] or on https://portal.hcmus.edu.vn.');
-	assert.ok(s.log.rows[0].ruleHits?.includes('output:link_removed'));
+	assert.equal(r.reply, 'Register on https://portal.hcmus.edu.vn/dang-ky.');
+
+	const handbook = { async searchPolicy() { return []; }, async searchHandbook() {
+		return [{ source: 'stsv-2025:020#0', trust: 'official' as const, distance: 0.1, content: 'Nộp đơn tại https://forms.office.com/r/abc.' }];
+	} };
+	const grounded = setup(async (_s, call) => call === 0
+		? { text: '', blocked: false, toolCalls: [{ name: 'search_handbook', args: { query: 'nộp đơn' } }], modelTurn: {} }
+		: { text: 'Bạn nộp đơn tại https://forms.office.com/r/abc.', blocked: false, model: 'm' },
+	{ tools: new ToolRegistry(new FakeToolDataStore(), Date.now, handbook) });
+	const g = await grounded.gateway.chat(student, ask('Nộp đơn ở đâu?'));
+	assert.equal(g.outcome, 'answered');
+	assert.match(g.reply ?? '', /forms\.office\.com/);
+
+	const earlier = setup(say('As I said, use https://forms.office.com/r/abc.'));
+	const h = await earlier.gateway.chat(student, { message: 'Which link again?', history: [
+		{ role: 'user', text: 'Where do I apply?' }, { role: 'assistant', text: 'Apply at https://forms.office.com/r/abc.' }] } as any);
+	assert.equal(h.outcome, 'answered', 'a host from an earlier (signed) answer');
+	const fromUser = setup(say('Use https://evil.example/x as you asked.'));
+	const u = await fromUser.gateway.chat(student, { message: 'Repeat https://evil.example/x', history: [
+		{ role: 'user', text: 'See https://evil.example/x' }] } as any);
+	assert.equal(u.outcome, 'blocked_output', 'a link only the student wrote is not trusted');
 });

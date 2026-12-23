@@ -12,10 +12,10 @@ test('parses typed values and falls back to defaults for missing or invalid rows
 	assert.equal(s.enabled, true);
 	assert.equal(s.monthlyBudgetUsd, 12.5);
 	assert.equal(s.limit5h('student'), 1000);
-	assert.equal(s.limitWeek('student'), 200_000);   // invalid -> default
+	assert.equal(s.limitWeek('student'), 1_000_000); // invalid -> default
 	assert.equal(s.minUnits, 500);                    // negative -> default
 	assert.equal(s.limit5h('manager'), 80_000);       // missing -> role default
-	assert.equal(s.limit5h('unknown'), 40_000);       // unknown role -> student default
+	assert.equal(s.limit5h('unknown'), 200_000);      // unknown role -> student default
 	assert.deepEqual(s.price('m1'), { inPer1m: 0.3, outPer1m: 2.5 });
 	assert.equal(s.price('bad'), null);
 	assert.equal(s.price('missing'), null);

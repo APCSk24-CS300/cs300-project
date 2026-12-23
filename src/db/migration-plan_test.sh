@@ -97,6 +97,16 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
       '048_reference_locations','049_reference_organizations','050_reference_seed','051_reference_backfill')) = 5"
     sql -f "$root/reference_data_test.sql"
+    # D3.2-v16: AI flag review (specs/003 FR-032, FR-033).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v16' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('052_ai_flag_history','053_ai_admin_monitoring')) = 2"
+    # D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v17' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '054_ai_student_lookups') = 1"
+    # D3.2-v18: student usage bars (specs/003 FR-018).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v18' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '055_ai_student_limits') = 1"
+    assert_sql "NOT EXISTS (SELECT FROM \"SystemSetting\" WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000')))"
 }
 
 history dev
@@ -224,7 +234,7 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-5])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-6])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');

@@ -4,7 +4,21 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.14.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.16.2). Published planned operations require implementation before callers enable them.
+
+## 1.16.2 - Knowledge upload errors
+
+1. `POST /admin/ai/knowledge` returns `429 AI_QUOTA_EXCEEDED` with `Retry-After` when the embedding quota is used up (it was `503`). Other embedding failures stay `503 SERVICE_UNAVAILABLE`. When some pieces were saved before the failure, both carry `errors: [{ field: "contentMd", code: "PARTIALLY_INDEXED", message }]`; uploading the same document again embeds only the rest (specs/003 T076).
+
+## 1.15.0 - AI flags, sources, usage bars, limits and administration
+
+1. `AiChatReply` gains the required `flagged` (true when a blocked question was saved for admin review) and `sources` (at most 6 `AiChatSource` entries: a training policy section `{ kind: "policy", policy_key, section_key, label }` or a handbook passage `{ kind: "handbook", ref, label }`). `sources` is empty unless the question was answered.
+2. `POST /ai/chat` `429` is now `AiLimitError` or `AiServiceError`. `AiLimitError.payload.data` is `{ reason: "paused", resumes_at }` (FR-020; `resumes_at` is null when an administrator turned the assistant off for the user) or `{ reason: "quota", bar: "5h" | "week", limit, used, resets_at }` (FR-017), with `Retry-After` when the end is known. The per-minute limit keeps `AiServiceError`.
+3. New `GET /ai/me/quota` (`ai.chat`): both usage bars (`AiUsageBar`: `used`, `limit`, `resets_at`), `paused_until` and `enabled` (`AiQuotaResponse`). The 5-hour window starts at the first question; the week resets on Monday 00:00 Asia/Saigon.
+4. New `GET /admin/ai/flags`, `GET /admin/ai/flags/{flagId}` and `PATCH /admin/ai/flags/{flagId}` (`ai.flags.review`, FR-033) in the admin `{ success, data }` envelope with camelCase fields (`AiFlagSummary`, `AiFlagDetail`, `AiFlagReviewRequest`). The list is newest first, `status` defaults to `open` (`all` for every status). `PATCH` takes `{ status: "false_positive" | "confirmed_abuse" | "bypass_found", note }`; a second review is `409 INVALID_STATE`. This differs from specs/003 contracts/ai-admin-api.md (ServiceResponse, `review_note`, severity-first order), which is updated to match.
+5. `POST /ai/chat` `429` adds `{ reason: "ip_limit" }` (more than 30 requests in a minute from one client address) and `{ reason: "in_flight" }` (the caller's previous question is still being answered, `Retry-After: 2`). `503` also covers the whole-project Gemini limits (`ai.limit.project_rpm`, `ai.limit.project_rpd`, at most 5 questions talking to the model at once), with `Retry-After`. The same question from the same user within 2 minutes gets the earlier answer again (no units), unless it showed activities, a registration proposal or read live data. At the monthly budget every question gets `200` with the unavailable reply (`blocked: true`).
+6. New administration endpoints under `/admin/ai` in the admin `{ success, data }` envelope with camelCase fields (specs/003 FR-025 to FR-027): `GET /usage/summary`, `GET /usage/series`, `GET /usage/top-users`, `GET /requests`, `GET /requests/{requestId}` (`ai.usage.read`); `GET` and `PUT /settings`, `GET` and `PUT /users/{userId}/quota` (`ai.settings.manage`). Writes take a `reason` and write one `AuditLog` row. This differs from specs/003 contracts/ai-admin-api.md (ServiceResponse, snake_case bodies such as `limit_5h` and `clear_cooldown`, `pageSize` with `{ items, total }`): the request list returns `{ items, pagination }` and quota bodies use `limit5h`, `limitWeek`, `aiDisabled`, `clearCooldown`.
+7. New `GET` and `POST /admin/ai/knowledge` and `DELETE /admin/ai/knowledge/{sourceType}/{sourceId}` (`ai.knowledge.manage`, specs/003 T076): upload (at most 200 KB, camelCase body `sourceType`, `sourceId`, `title`, `contentMd`, `audience`, `facultyIds`, `validUntil`, `reason`), list and stop using procedures, FAQ, hosting rules and venue lists. Uploads are chunked and embedded; chunks with injection text are flagged and never retrieved. `POST /knowledge/reindex` of the contract is not built (T072).
 
 ## 1.14.0 - Admin reference data: programs, academic calendars, locations, organizations
 

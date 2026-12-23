@@ -8,6 +8,8 @@ export type ChatMessage =
       /** The safety filter refused the question; `text` is the fixed refusal. */
       blocked: boolean;
       signature: string | null;
+      /** The BE's `activity_ids` for this answer (signed with it): sent back so "the first one" can be resolved. */
+      shownActivityIds?: string[];
       /** Activities the answer names, shown in the checklist under it. */
       activities?: AssistantActivity[];
       /** Registrations proposed for the student to confirm (UC-10 through the assistant); they start ticked. */
@@ -16,7 +18,35 @@ export type ChatMessage =
       outcomes?: RegistrationOutcome[];
       /** The student closed this answer's proposal with "Not now". */
       dismissed?: boolean;
+      /** The question was blocked and saved for review. */
+      flagged?: boolean;
+      /** What the answer is based on, listed under it. */
+      sources?: AssistantSource[];
     };
+
+/** A policy section or handbook passage an answer is based on (FR-034). */
+export type AssistantSource =
+  | { kind: "policy"; sectionKey: string; label: string }
+  | { kind: "handbook"; ref: string; label: string };
+
+/** One usage bar (FR-015 to FR-018). `resetsAt` is null for the 5-hour bar when no window is running. */
+export interface UsageBar {
+  used: number;
+  limit: number;
+  resetsAt: Date | null;
+}
+
+export interface AssistantQuota {
+  fiveHour: UsageBar;
+  week: UsageBar;
+  pausedUntil: Date | null;
+  enabled: boolean;
+}
+
+/** Why a question was refused with 429 other than the per-minute limit. */
+export type AssistantLimit =
+  | { kind: "paused"; resumesAt: Date | null }
+  | { kind: "quota"; bar: "5h" | "week"; resetsAt: Date | null };
 
 /** An activity named in an answer. Comes from the BE's lookup rows, never from the model's text. */
 export interface AssistantActivity {
@@ -32,6 +62,8 @@ export interface AssistantActivity {
   sessions: { startsAt: Date; endsAt: Date }[];
   /** Set when the assistant recommended it: shown as a small "Based on your ..." line under the title. */
   recommendation?: ActivityRecommendation;
+  /** Set by the BE when the section the student asked about has no activity: "Does not count toward Section 2". */
+  notCountingTowardSection?: string;
 }
 
 /** Why the assistant recommended an activity: missing points in a score section (1 to 6), an interest, or something new. */
@@ -46,8 +78,12 @@ export interface AssistantReply {
   blocked: boolean;
   requestId: string | null;
   signature: string | null;
+  /** Activities shown under the answer, in order, as the BE signed them; empty when none. */
+  shownActivityIds: string[];
   activities: AssistantActivity[];
   proposal: AssistantActivity[] | null;
+  flagged: boolean;
+  sources: AssistantSource[];
 }
 
 /** What happened to one confirmed registration, sent with the next question. */

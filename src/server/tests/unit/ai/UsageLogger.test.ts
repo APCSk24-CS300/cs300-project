@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UsageLogger, estimateCostUsd } from '../../../src/ai/logging/UsageLogger.ts';
+import { UsageLogger, argumentsForLog, estimateCostUsd } from '../../../src/ai/logging/UsageLogger.ts';
 import type { UsageEntry } from '../../../src/ai/logging/UsageLogger.ts';
 import { parseSettings } from '../../../src/ai/settings/AISettings.ts';
 import { FakeRequestLogStore, captureErrors } from '../../helpers/fakes.ts';
@@ -34,4 +34,19 @@ test('a store failure never throws, is logged without details, and is remembered
 	assert.equal(logs.length, 1);
 	assert.ok(logs[0].includes('request=r1') && logs[0].includes('kind=usage_log_failed'));
 	assert.ok(logger.lastFailureAt instanceof Date);
+});
+
+test('tool arguments are stored without free text (FR-031, T053): ids, keys, dates, numbers and booleans stay', async () => {
+	assert.deepEqual(argumentsForLog({ query: 'hiến máu', event: 'blood donation day', open_only: true, limit: 5,
+		activity_ids: ['ACT-1', 'SEED-ACT-2'], section: '2.3', from: '2026-12-22', status: 'confirmed', category: 'Community Service',
+		note: 'how do I get points', nested: { query: 'x' } }), {
+		query: '[text: 8 chars]', event: '[text: 18 chars]', open_only: true, limit: 5, activity_ids: ['ACT-1', 'SEED-ACT-2'], section: '2.3',
+		from: '2026-12-22', status: 'confirmed', category: '[text: 17 chars]', note: '[text: 19 chars]', nested: { query: '[text: 1 chars]' } });
+	assert.equal(argumentsForLog({ query: 'quokka' }).query, '[text: 6 chars]', 'a one-word search is still text');
+	const store = new FakeRequestLogStore();
+	await new UsageLogger(store).log({ requestId: 'r1', userId: 'u', role: 'student', facultyId: null, topic: 't', outcome: 'answered',
+		promptVersion: 'v', inputTokens: 1, outputTokens: 1, classifierTokens: 0, embeddingTokens: 0, units: 2, latencyMs: 1,
+		toolRounds: 1, sourceCount: 0 } as UsageEntry, settings,
+		[{ toolName: 'search_activities', arguments: { query: 'my secret question', open_only: false }, allowed: true, rowCount: 0, durationMs: 1 }]);
+	assert.deepEqual(store.toolCalls[0]!.arguments, { query: '[text: 18 chars]', open_only: false });
 });

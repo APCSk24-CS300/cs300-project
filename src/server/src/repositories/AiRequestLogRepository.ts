@@ -31,7 +31,7 @@ export interface RequestLogRow {
 /** One AiToolCall row: a lookup the model asked for during a request. */
 export interface ToolCallRow {
 	toolName: string,
-	arguments: Record<string, unknown>,   // as the model sent them; never contains an identity
+	arguments: Record<string, unknown>,   // as the model sent them, free text redacted (UsageLogger.argumentsForLog, FR-031); never contains an identity
 	allowed: boolean,
 	rowCount: number | null,
 	durationMs: number

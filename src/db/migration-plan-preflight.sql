@@ -44,7 +44,7 @@ DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-8])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
@@ -220,7 +220,7 @@ BEGIN
   IF EXISTS (SELECT FROM release_ledger WHERE name = '039_private_scoring_rls_reconciliation')
     AND NOT EXISTS (SELECT FROM release_ledger WHERE name = '042_ai_confirmed_section_policy')
     AND EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|10)$') THEN
-    IF EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-(shared-v|v1[1-4]$)')
+    IF EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-(shared-v|v1[1-3]$)')
       OR EXISTS (
         SELECT FROM (VALUES (6,'039_private_scoring_rls_reconciliation'), (7,'043_backend_rbac_authority'),
           (8,'044_scoring_policy_activation'), (9,'045_shared_publisher_runtime'),

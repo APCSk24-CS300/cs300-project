@@ -90,8 +90,7 @@ assert_extensions() {
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
       '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime',
-      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory','047_activity_discovery_fold')) = 12"
-    assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
+      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory')) = 11"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
     # D3.2-v15: admin reference data (specs/011-admin-reference-data).
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v15' AND completed_at IS NOT NULL) = 1"
@@ -108,6 +107,10 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v18' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '055_ai_student_limits') = 1"
     assert_sql "NOT EXISTS (SELECT FROM \"SystemSetting\" WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000')))"
+    # D3.2-v19: accent-insensitive Activity Discovery search (#186).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
+    assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
 }
 
 history dev
@@ -220,7 +223,7 @@ plan
 [ "$f7_before" = "$(snapshot)" ]
 assert_sql "(SELECT dispositions->>'010_training_policy_sections' = 'superseded'
   AND dispositions->>'014_replace_bootstrap_academic_data' = 'profile_excluded'
-  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v14')"
+  AND (SELECT count(*) FROM jsonb_object_keys(dispositions)) = 5 FROM numbered_migration_plans WHERE version = 'd3.2-v13')"
 assert_sql "NOT EXISTS (SELECT FROM schema_migrations WHERE name IN ('010_training_policy_sections',
   '011_policy_activity_dataset','012_hcmus_organization_dataset','013_demo_account_organization_links',
   '014_replace_bootstrap_academic_data'))"
@@ -238,8 +241,7 @@ FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
 DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-6])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
-  '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy','047_activity_discovery_fold');
-DROP FUNCTION discovery_fold(text);
+  '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');
 DROP TABLE d31_prior_ledger;
 CREATE TABLE d31_prior_ledger AS TABLE schema_migrations;
 SQL

@@ -10,5 +10,5 @@ BEGIN
   END IF;
 END
 $grants$;
-INSERT INTO public.schema_migrations(name) VALUES ('047_activity_discovery_fold') ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.schema_migrations(name) VALUES ('056_activity_discovery_fold') ON CONFLICT (name) DO NOTHING;
 COMMIT;

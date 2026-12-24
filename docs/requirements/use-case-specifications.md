@@ -5,7 +5,7 @@
 
 ## 1. Purpose and modeling conventions
 
-This document specifies **all 32 use cases** in the use case model document, ordered by ID and grouped by the same four areas. Each **Basic Flow** describes a main success path as a dialogue between actor and system; **Alternative Flows** identify variations, error states and exceptional cases. A step reference refers to the numbered step in the current use-case table. An alternative stops or returns to the relevant step as described. The use cases preserve the model’s `extend` relationships (UC-13 → UC-10, UC-16 → UC-15).
+This document specifies **all 34 use cases** in the use case model document, ordered by ID and grouped by the same four areas. Each **Basic Flow** describes a main success path as a dialogue between actor and system; **Alternative Flows** identify variations, error states and exceptional cases. A step reference refers to the numbered step in the current use-case table. An alternative stops or returns to the relevant step as described. The use cases preserve the model’s `extend` relationships (UC-13 → UC-10, UC-16 → UC-15).
 
 **Interpretation of completeness:** “All alternative flows” means reasonably identifiable domain paths, validation outcomes, permissions, concurrency conflicts, and service failures grounded in the current baseline.
 
@@ -47,7 +47,8 @@ This document specifies **all 32 use cases** in the use case model document, ord
 | UC-30 | Configure criteria and categories | University Administrator |
 | UC-31 | View system reports | University Administrator |
 | UC-32 | View personalized homepage | User (Student, Activity Manager, University Administrator) |
-
+| UC-33 | Appeal non-activity training score | Student |
+| UC-34 | Record attendance via QR code | Student, Activity Manager |
 
 ## 3. Use-Case Specifications
 
@@ -384,6 +385,19 @@ This document specifies **all 32 use cases** in the use case model document, ord
 | **Alternative flows**<br>Distinguish no records, zero, incomplete assessment, unavailable configuration, integrity exception, Not assessed and Requires Review. Withhold affected authoritative totals if required inputs or integrity are unresolved. Keep designated activity semesters and earlier policy bindings. Respect student ownership. |
 | **Postconditions**<br>Show an accumulating view without changing credit or finalizing the university assessment. |
 
+#### UC-34 - Record attendance via QR code
+
+| **Use case: Record attendance via QR code** |
+| :--- |
+| **Use-case name and ID:**<br>Record attendance via QR code - UC-34 |
+| **Actor(s):**<br>Student, Activity Manager |
+| **Description:**<br>Allow Activity Managers to open QR-based attendance sessions and registered students to record their attendance by scanning a dynamically refreshed QR code. |
+| **Preconditions:**<br>Manager is authenticated and authorized to manage attendance for the activity; the selected activity session is eligible for attendance recording; Student has a confirmed registration associated with that session. |
+| **Basic flow (main success scenario):**<br>1. Manager opens a managed activity and selects the session for attendance recording.<br>2. Manager selects **Open QR Attendance**.<br>3. System validates the Manager's authority and session status, opens an attendance window, and displays a QR code that expires and automatically refreshes every 30 seconds.<br>4. Student scans the QR code using a mobile device and opens the attendance confirmation page.<br>5. System displays the activity and session information.<br>6. Student confirms attendance.<br>7. System validates the student's authenticated identity, registration status, session association, QR code validity, and attendance window.<br>8. System records the student's attendance and displays a successful check-in confirmation.<br>9. System updates the attendance list available to the Manager.<br>10. Manager selects **Close QR Attendance**; system closes the attendance window and invalidates its QR codes. |
+| **Alternative flows:**<br>A1 - Step 3: Manager lacks permission or the session is unavailable for attendance recording; system denies the operation.<br>A2 - Step 3: An attendance window is already open for the selected session; system displays the existing window instead of creating a duplicate.<br>A3 - Step 4: QR code is expired or invalid; system requests the student to scan the latest code.<br>A4 - Step 5: Student is not authenticated; system requests login before allowing attendance confirmation.<br>A5 - Step 6: Student cancels confirmation; no attendance record is created.<br>A6 - Step 7: Student does not have a confirmed registration for the selected session; system denies attendance recording.<br>A7 - Step 7: Attendance window is closed or the session is no longer eligible; system rejects the check-in.<br>A8 - Step 7: Student has already checked in; system displays the existing attendance result without creating a duplicate record.<br>A9 - Step 8: Database or network failure occurs; system prevents incomplete or duplicate records and allows retry.<br>A10 - Steps 4–8: Student cannot complete QR check-in; Manager may record attendance manually through UC-21.<br>A11 - After Step 10: Manager reopens attendance when permitted; system creates a new attendance window without reactivating previously issued QR codes. |
+| **Postconditions:**<br>Successful check-ins are recorded once per eligible student and session, and are available for subsequent participation verification through UC-21. QR attendance does not directly confirm official participation or award training scores. |
+| **Special requirements:**<br>NFR-SEC-03, SEC-04, SEC-06, REL-01, REL-03. Each QR code is valid for 30 seconds and automatically refreshes while the attendance window remains open. Expired QR codes must be rejected. Attendance recording must enforce server-side authorization, prevent duplicate records, and maintain audit history. The attendance confirmation page must support mobile browsers. |
+
 ### 3.4 Recognition, Appeals and System Administration
 
 #### UC-25 - Submit activity recognition request
@@ -518,12 +532,12 @@ This document specifies **all 32 use cases** in the use case model document, ord
 
 | Area | Covered use cases | Vision reference |
 |---|---|---|
-| Authentication and profile | UC-01–UC-03 | Features 1–2 |
-| Discovery, follow, AI and services | UC-04–UC-09 | Features 3, 11, 12; NFR-LOC-01, NFR-USA-08 |
-| Registration, waiting list, calendar, notifications | UC-10–UC-17 | Features 4, 7, 8; Workflow 1; NFR-REL-02, COM-03, COM-05 |
-| Activity / scores and reports | UC-18–UC-24 | Features 5–6 |
-Recognition, appeals and administration | UC-25–UC-31| Features 9–10; Workflow 2 |
- Homepage and overview | UC-32 | Feature 13; NFR-USA-02 |
+| Authentication and profile | UC-01-UC-03 | Features 1–2 |
+| Discovery, follow, AI and services | UC-04-UC-09 | Features 3, 11, 12; NFR-LOC-01, NFR-USA-08 |
+| Registration, waiting list, calendar, notifications | UC-10-UC-17, UC-33 | Features 4, 7, 8; Workflow 1; NFR-REL-02, COM-03, COM-05 |
+| Activity / scores and reports | UC-18-UC-24, UC-33 | Features 5–6 |
+| Recognition, appeals and administration | UC-25-UC-31, UC-34| Features 9–10; Workflow 2 |
+| Homepage and overview | UC-32 | Feature 13; NFR-USA-02 |
 
 ## 5. Interactive Prototype
 

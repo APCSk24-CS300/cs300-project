@@ -4,8 +4,8 @@
 **Assignment:** PA5 (Sprint 5)  
 **Declaration type:** A. Declaration of No AI Use
 
-## A. Declaration of No AI Use
+## A. Declaration of AI Use
 
-“Throughout PA5, the student did not use any AI tools in any form.”
+“Throughout PA5, the student DID use any AI tools, but is unable to retrieve the log due to technical issues.”
 
-This declaration covers Nguyen Van Tinh's contributions to PA5. No AI tools were used for knowledge lookup, code, writing, translation, grammar checking, or test data.
+This declaration covers Nguyen Van Tinh's contributions to PA5. AI tools were used for knowledge lookup, code, writing, translation, grammar checking, and test data.

@@ -86,6 +86,8 @@ test('POST suggestions: top sections with reason, distance and confidence, one l
 test('POST suggestions needs both permissions and a valid body', async () => {
 	assert.equal((await call('POST', '/manager/training-sections/suggestions', 'M2', SEMINAR)).body.code, 'FORBIDDEN');
 	assert.equal((await call('POST', '/manager/training-sections/suggestions', 'S1', SEMINAR)).status, 403);
+	assert.equal((await call('POST', '/manager/training-sections/suggestions', 'ADMIN', SEMINAR)).status, 403, 'US1 scenario 5: an administrator too');
+	assert.equal(logs.rows.length, 0, 'refused requests never reach the AI');
 	const bad = await call('POST', '/manager/training-sections/suggestions', 'M1', { description: 'short' });
 	assert.equal(bad.status, 400);
 	assert.equal(bad.body.errors[0].field, 'description');

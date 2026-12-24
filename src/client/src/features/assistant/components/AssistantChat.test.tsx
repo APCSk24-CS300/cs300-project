@@ -181,18 +181,23 @@ describe("AssistantChat", () => {
 
   it("proposes registrations, registers only after the student confirms, and follows up on the results (MSW)", async () => {
     signInAs("student1@example.invalid");
+    // A spy that keeps the real call (MSW), to see when registrations happen.
+    const register = vi.spyOn(registrationService, "register");
     renderWithProviders(<AssistantChat service={chatOnly} />, { route: "/student/assistant" });
     await userEvent.type(input(), "Register me for something this week{Enter}");
     const card = await screen.findByRole("region", { name: ASSISTANT_CONTENT.proposalTitle });
     const boxes = within(card).getAllByRole("checkbox");
     expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) expect(box).toBeChecked();
+    expect(register).not.toHaveBeenCalled(); // a proposal alone registers nothing; only the confirm button does
 
     await userEvent.click(within(card).getByRole("button", { name: ASSISTANT_CONTENT.proposalConfirmLabel(boxes.length) }));
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(boxes.length));
     // The results go back to the assistant as the student's next message, and it follows up.
     await waitFor(() => expect(log()).toHaveTextContent(/registered for|didn't go through/), { timeout: 5000 });
     expect(within(log()).getByText(ASSISTANT_CONTENT.proposalFollowUp(boxes.length))).toBeInTheDocument();
     expect(within(card).getAllByText(/Registered|Waiting for approval|On the waiting list|Not registered/).length).toBe(boxes.length);
+    register.mockRestore();
   }, 15000);
 
   it("after registering, a failed summary says the registrations were saved, and Try again only resends the summary (MSW)", async () => {

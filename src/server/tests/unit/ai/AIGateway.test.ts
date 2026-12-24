@@ -193,6 +193,25 @@ test('tools: a failing lookup becomes an error result, not a crash', async () =>
 	assert.equal(result.reply, 'Activity search is unavailable right now.');
 });
 
+test('FR-005, FR-013: nothing sent to the AI (prompt, turns, lookups, results) holds the user id or faculty id', async () => {
+	const who: AIIdentity = { userId: 'uid-7f3a91c2', roles: ['student'], facultyId: 'fac-5d20b8' };
+	const sent: unknown[] = [];
+	const { gateway, data } = setupTools(async (ctx, call) => call === 0
+		? { text: '', blocked: false, usage, toolCalls: [{ name: 'search_activities', args: { query: 'green' } }], modelTurn: { raw: 1 } }
+		: { text: 'Green Summer has 4 seats left.', blocked: false, usage, model: 'm' });
+	const llm = (gateway as any).deps.llm;
+	const original = llm.generate;
+	llm.generate = (t: unknown, s: string, c: unknown) => { sent.push({ t, s, c }); return original(t, s, c); };
+	const r = await gateway.chat(who, { message: 'Which activities can I still register for?', history: [] });
+	assert.equal(r.reply, 'Green Summer has 4 seats left.');
+	assert.equal(data.searches[0].userId, 'uid-7f3a91c2', 'the lookup itself uses the verified identity');
+	assert.equal(sent.length, 2);
+	const text = JSON.stringify(sent);
+	assert.ok(text.includes('Green Summer'), 'the lookup rows were captured, so the checks below see real content');
+	assert.ok(!text.includes('uid-7f3a91c2'), 'no user id reaches the AI');
+	assert.ok(!text.includes('fac-5d20b8'), 'no faculty id reaches the AI');
+});
+
 test('tools: administrators are offered no tools', async () => {
 	const { gateway, contexts } = setupTools(async () => ({ text: 'Hi', blocked: false }));
 	await gateway.chat({ userId: 'A1', roles: ['administrator'], facultyId: null }, ask);

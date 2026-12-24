@@ -21,7 +21,9 @@ const identityStore = new FakeIdentityStore({
 
 // The app uses the real clock, so fixtures are relative to now.
 const rel = (hours: number) => new Date(Date.now() + hours * 3_600_000);
-const session = (id: string, startHours: number) => ({ id, startsAt: rel(startHours), endsAt: rel(startHours + 2), location: 'Hall A', capacity: null });
+// Session capacity is the seat limit (session-authoritative capacity, ce31ebce); null means no limit.
+const session = (id: string, startHours: number, capacity: number | null = null) =>
+	({ id, startsAt: rel(startHours), endsAt: rel(startHours + 2), location: 'Hall A', capacity });
 
 let store: InstanceType<typeof FakeRegistrationStore>;
 let server: Server, base: string;
@@ -64,7 +66,7 @@ after(() => {
 beforeEach(() => {
 	store = new FakeRegistrationStore([
 		fakeActivity({ id: 'ACT001', title: 'Beach Cleanup', capacity: 2, waitlistEnabled: true,
-			registrationOpensAt: rel(-48), registrationClosesAt: rel(24 * 5), sessions: [session('11', 24 * 10)] }),
+			registrationOpensAt: rel(-48), registrationClosesAt: rel(24 * 5), sessions: [session('11', 24 * 10, 2)] }),
 		fakeActivity({ id: 'ACT002', title: 'Coding Workshop', registrationOpensAt: rel(-48), registrationClosesAt: rel(24 * 5),
 			sessions: [session('21', 24 * 12), session('22', 24 * 13)], minSessionsRequired: 2 }),
 		fakeActivity({ id: 'ACT003', title: 'Closed Talk', registrationOpensAt: rel(-96), registrationClosesAt: rel(-1),

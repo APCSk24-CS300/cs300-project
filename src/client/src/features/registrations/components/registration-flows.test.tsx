@@ -245,6 +245,17 @@ describe("MyRegistrationsView (UC-11, UC-12, UC-13 A7)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel registration for English Speaking Club" })).not.toBeInTheDocument());
   });
 
+  it("keeping the registration in the confirmation dialog changes nothing (UC-11 A1)", async () => {
+    signInAs(STUDENT);
+    renderWithProviders(<MyRegistrationsView />);
+    const before = readRegistrationDb().registrations.map((r) => [r.id, r.status]);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel registration for English Speaking Club" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(readRegistrationDb().registrations.map((r) => [r.id, r.status])).toEqual(before);
+    expect(screen.getByRole("button", { name: "Cancel registration for English Speaking Club" })).toBeInTheDocument();
+  });
+
   it("leaves the waiting list", async () => {
     signInAs(STUDENT);
     renderWithProviders(<MyRegistrationsView />);
@@ -290,6 +301,16 @@ describe("ManagerRegistrationsView (UC-14)", () => {
     expect(await screen.findByText(/Hoàng Gia Bảo's registration was cancelled/)).toBeInTheDocument();
     expect(screen.getByText(/1 student\(s\) on the waiting list were confirmed/)).toBeInTheDocument();
     expect(readRegistrationDb().audit).toEqual([expect.objectContaining({ action: "registration.cancel", reason: "Student asked by email" })]);
+  });
+
+  it("shows a retryable error when the assigned activities cannot load (SC-005)", async () => {
+    signInAs(MANAGER);
+    const listManagedActivities = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce([]);
+    renderWithProviders(<ManagerRegistrationsView service={failing({ listManagedActivities })} />);
+    expect(await screen.findByText(REGISTRATION_CONTENT.manager.errorTitle)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: REGISTRATION_CONTENT.retry }));
+    expect(await screen.findByText(REGISTRATION_CONTENT.manager.noActivitiesTitle)).toBeInTheDocument();
+    expect(listManagedActivities).toHaveBeenCalledTimes(2);
   });
 
   it("shows an empty state when the manager has no activities", async () => {

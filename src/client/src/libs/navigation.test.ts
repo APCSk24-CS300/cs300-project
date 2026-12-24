@@ -25,7 +25,7 @@ describe("navigation", () => {
     ]);
     expect(NAVIGATION.manager.map((i) => tEnglish(i.label))).toEqual([
       "Dashboard", "Activities", "Registration Management", "Notifications",
-      "Attendance and Results", "Appeals", "University Links", "Profile", "Settings",
+      "Attendance and Results", "Appeals", "AI Student Assistant", "University Links", "Profile", "Settings",
     ]);
     expect(flattenNav(NAVIGATION.manager.filter((i) => i.id === "activities")).map((i) => [tEnglish(i.label), i.href])).toEqual([
       ["Activity Discovery", "/manager/activity-discovery"],
@@ -33,8 +33,8 @@ describe("navigation", () => {
       ["Activity Reports", "/manager/reports"],
     ]);
     expect(NAVIGATION.administrator.map((i) => tEnglish(i.label))).toEqual([
-      "Dashboard", "User Management", "Organization Managers", "Activity Categories",
-      "System Configuration", "Reports and Analytics", "Audit Logs", "University Links", "Profile", "Settings",
+      "Dashboard", "User Management", "Organization Managers", "Programs & calendars", "Locations", "Activity Categories",
+      "System Configuration", "Reports and Analytics", "Audit Logs", "AI Flag Review", "AI Monitoring", "University Links", "Profile", "Settings",
     ]);
     const available = Object.values(NAVIGATION)
       .flatMap(flattenNav)
@@ -42,8 +42,8 @@ describe("navigation", () => {
       .map((i) => i.href);
     expect(available.sort()).toEqual(
       [
-        "/admin/dashboard", "/admin/users", "/manager/appeals", "/admin/organizations", "/admin/audit-logs", "/admin/configuration", "/admin/reports",
-        "/manager/dashboard", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
+        "/admin/dashboard", "/admin/users", "/manager/appeals", "/admin/organizations", "/admin/audit-logs", "/admin/ai-flags", "/admin/ai", "/admin/configuration", "/admin/reports", "/admin/calendars", "/admin/locations",
+        "/manager/dashboard", "/manager/assistant", "/manager/activity-discovery", "/manager/activities", "/manager/attendance-result", "/manager/registrations", "/manager/reports", "/student/dashboard",
         "/student/assistant", "/student/activities", "/student/participation-history", "/student/registrations", "/student/requests",
         "/notifications", "/notifications", "/student/calendar",
         "/services", "/services", "/services",

@@ -1,3 +1,6 @@
+import { mockProgramName, mockRoom } from "@/mocks/db/reference-data";
+import { mockScoringTerm } from "@/mocks/handlers/reference-data";
+import { vnDay } from "@/mocks/utils/reference-calendar";
 import { http, HttpResponse } from "msw";
 import { recordChange } from "@/mocks/db/activity-history";
 import { MOCK_ORGANIZATIONS, MOCK_SEMESTERS, semesterName } from "@/mocks/db/lookups";
@@ -95,7 +98,7 @@ function studentDetailView(m: MockManager, a: MockActivity, user: AuthContext["u
     eligibleFaculties: a.eligibility.facultyIds.map((id) => ({ id, name: db.faculties.find((f) => f.id === id)?.name ?? id })),
     // `studentVisible` already hides the activity from an ineligible student; other viewers are "unknown".
     eligible: isStudent ? true : null,
-    sessions: sessions.map((s) => ({ id: s.sessionId, startsAt: s.startsAt, endsAt: s.endsAt, location: s.location, capacity: s.capacity, confirmedCount: sessions.length === 1 ? confirmed : 0, accessMode: s.accessMode, accessLink: s.accessLink })),
+    sessions: sessions.map((s) => ({ id: s.sessionId, startsAt: s.startsAt, endsAt: s.endsAt, location: s.location, capacity: s.capacity, confirmedCount: sessions.length === 1 ? confirmed : 0, accessMode: s.accessMode, accessLink: s.accessLink, roomId: s.roomId ?? null, room: mockRoom(s.roomId)?.room ?? null })),
     minSessionsRequired: a.minAttendedSessions,
     minAttendedSessions: a.minAttendedSessions,
     cancellationDeadline: a.cancellationDeadline,
@@ -104,6 +107,8 @@ function studentDetailView(m: MockManager, a: MockActivity, user: AuthContext["u
     semester: semesters[0],
     semesters,
     scoringSemester: scoring ? { id: scoring.id, name: scoring.name } : null,
+    eligiblePrograms: (a.eligibility.programIds ?? []).map((id) => ({ id, name: mockProgramName(id) })),
+    ...(isStudent && sessions[0] ? mockScoringTerm(vnDay(new Date(sessions[0].startsAt)), user.facultyId, "vi") : { scoringTerm: null, scoringTermReason: null }),
     topic: a.topic,
     eligibleEnrollmentYears: a.eligibility.enrollmentYears,
     score: null,
@@ -194,9 +199,11 @@ function sessionsFrom(input: unknown, old: MockSession[], seq: () => string): Mo
   return (Array.isArray(input) ? input : []).map((s) => {
     const row = s as Record<string, unknown>;
     const keep = typeof row.sessionId === "string" && old.some((o) => o.sessionId === row.sessionId) ? (row.sessionId as string) : seq();
+    const place = typeof row.roomId === "string" ? mockRoom(row.roomId) : null;
     return {
       sessionId: keep, startsAt: new Date(String(row.startsAt)).toISOString(), endsAt: new Date(String(row.endsAt)).toISOString(), accessMode: row.accessMode as MockSession["accessMode"],
-      location: typeof row.location === "string" && row.location.trim() ? row.location.trim() : null, accessLink: typeof row.accessLink === "string" && row.accessLink.trim() ? row.accessLink.trim() : null,
+      roomId: place ? String(row.roomId) : null,
+      location: place ? place.label : typeof row.location === "string" && row.location.trim() ? row.location.trim() : null, accessLink: typeof row.accessLink === "string" && row.accessLink.trim() ? row.accessLink.trim() : null,
       capacity: typeof row.capacity === "number" ? row.capacity : null,
     };
   });
@@ -209,6 +216,9 @@ function unknownRefs(draft: Draft): FieldError[] {
     const v = draft[f];
     if (v && !SEMESTERS.some((s) => s.id === v)) out.push({ field: f, code: "INVALID_VALUE", message: "This semester does not exist" });
   }
+  ((draft.sessions as { roomId?: unknown }[] | undefined) ?? []).forEach((s, i) => {
+    if (typeof s?.roomId === "string" && !mockRoom(s.roomId)) out.push({ field: `sessions[${i}].roomId`, code: "INVALID_VALUE", message: "This room does not exist or is inactive" });
+  });
   const section = draft.trainingSection as SectionIn | null | undefined;
   if (section && typeof section.sectionKey === "string" && !MOCK_TRAINING_SECTIONS.some((s) => s.sectionKey === section.sectionKey)) {
     out.push({ field: "trainingSection.sectionKey", code: "INVALID_VALUE", message: "This training policy section does not exist" });
@@ -221,7 +231,7 @@ function toDraft(a: MockActivity): Draft {
     title: a.title, description: a.description, descriptionDoc: a.descriptionDoc, organizationId: a.organizationId, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId,
     secondSemesterId: a.secondSemesterId, scoringSemesterId: a.scoringSemesterId, eligibility: a.eligibility, registrationOpensAt: a.registrationOpensAt,
     registrationClosesAt: a.registrationClosesAt, waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
-    sessions: a.sessions.map((s) => ({ ...s })),
+    sessions: a.sessions.map((s) => ({ ...s, roomId: s.roomId ?? null, room: mockRoom(s.roomId)?.room ?? null })),
     trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, reason: a.trainingSection.reason } : null,
   };
 }
@@ -297,7 +307,7 @@ export const managerActivityHandlers = [
       descriptionDoc: (draft.descriptionDoc as RichDoc | null | undefined) ?? null, status: "draft",
       organizationId: orgId, categoryId: draft.categoryId ?? null, topic: (draft.topic as MockActivity["topic"]) ?? "neither", semesterId: draft.semesterId ?? null,
       secondSemesterId: draft.secondSemesterId ?? null, scoringSemesterId: draft.scoringSemesterId ?? null,
-      eligibility: { enrollmentYears: [...(elig.enrollmentYears ?? [])], facultyIds: [...(elig.facultyIds ?? [])] },
+      eligibility: { enrollmentYears: [...(elig.enrollmentYears ?? [])], facultyIds: [...(elig.facultyIds ?? [])], programIds: [...((elig as { programIds?: string[] }).programIds ?? [])] },
       registrationOpensAt: draft.registrationOpensAt ? new Date(draft.registrationOpensAt).toISOString() : null,
       registrationClosesAt: draft.registrationClosesAt ? new Date(draft.registrationClosesAt).toISOString() : null,
       createdBy: user.id, cancellationDeadline: null, waitlistEnabled: draft.waitlistEnabled === true, capacity: draft.capacity ?? null, minAttendedSessions: draft.minAttendedSessions ?? null,
@@ -368,8 +378,8 @@ export const managerActivityHandlers = [
     if (known.minAttendedSessions !== undefined) a.minAttendedSessions = known.minAttendedSessions;
     if (known.trainingSection !== undefined) a.trainingSection = nextSection(known.trainingSection, a.trainingSection);
     if (isRecord(known.eligibility)) {
-      const e = known.eligibility as { enrollmentYears?: number[]; facultyIds?: string[] };
-      a.eligibility = { enrollmentYears: [...(e.enrollmentYears ?? [])], facultyIds: [...(e.facultyIds ?? [])] };
+      const e = known.eligibility as { enrollmentYears?: number[]; facultyIds?: string[]; programIds?: string[] };
+      a.eligibility = { enrollmentYears: [...(e.enrollmentYears ?? [])], facultyIds: [...(e.facultyIds ?? [])], programIds: [...(e.programIds ?? [])] };
     }
     a.capacity = capacity;
     if (known.sessions !== undefined) a.sessions = sessionsFrom(known.sessions, a.sessions, () => `s-${id}-${++sessionSeq}`);

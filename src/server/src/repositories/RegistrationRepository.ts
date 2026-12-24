@@ -27,7 +27,7 @@ interface RegistrationRow {
 }
 
 interface StudentRow {
-	user_id: string, full_name: string, email: string, faculty_id: string, faculty_name: string, enrollment_year: number
+	user_id: string, full_name: string, email: string, faculty_id: string, faculty_name: string, enrollment_year: number, program_id?: string | null
 }
 
 const ACTIVITY_SELECT = `
@@ -55,7 +55,7 @@ const REGISTRATION_SELECT = `
 	FROM "Registration" r`;
 
 const STUDENT_SELECT = `
-	SELECT s.user_id, u.full_name, u.email, s.faculty_id, f.name AS faculty_name, s.enrollment_year
+	SELECT s.user_id, u.full_name, u.email, s.faculty_id, f.name AS faculty_name, s.enrollment_year, s.program_id::text AS program_id
 	FROM "Student" s
 	JOIN "User" u ON u.user_id = s.user_id
 	JOIN "Faculty" f ON f.faculty_id = s.faculty_id`;
@@ -79,7 +79,7 @@ function toRegistration(row: RegistrationRow): RegistrationRecord {
 function toStudent(row: StudentRow): StudentRecord {
 	return {
 		userId: row.user_id, fullName: row.full_name, email: row.email,
-		facultyId: row.faculty_id, facultyName: row.faculty_name, enrollmentYear: row.enrollment_year
+		facultyId: row.faculty_id, facultyName: row.faculty_name, enrollmentYear: row.enrollment_year, programId: row.program_id ?? null
 	};
 }
 
@@ -103,6 +103,9 @@ async function loadActivities(db: Queryable, where: string, params: unknown[]): 
 		`SELECT e.activity_id, f.faculty_id, f.name
 		 FROM "ActivityEligibility" e JOIN "Faculty" f ON f.faculty_id = e.faculty_id
 		 WHERE e.activity_id = ANY($1::text[]) ORDER BY f.name`, [ids]);
+	const programs = await db.query<{ activity_id: string, program_id: string, code: string }>(
+		`SELECT e.activity_id, e.program_id::text AS program_id, p.code FROM "ActivityEligibleProgram" e JOIN "Program" p ON p.program_id = e.program_id
+		 WHERE e.activity_id = ANY($1::text[]) ORDER BY p.code`, [ids]);
 
 	return rows.map((row) => ({
 		id: row.activity_id,
@@ -125,7 +128,8 @@ async function loadActivities(db: Queryable, where: string, params: unknown[]): 
 		sessions: sessions.rows.filter((s) => s.activity_id === row.activity_id).map((s): SessionRecord => ({
 			id: s.id, startsAt: s.starts_at, endsAt: s.ends_at, location: s.location, capacity: s.capacity, confirmedCount: s.confirmed_count
 		})),
-		eligibleFaculties: faculties.rows.filter((f) => f.activity_id === row.activity_id).map((f) => ({ id: f.faculty_id, name: f.name }))
+		eligibleFaculties: faculties.rows.filter((f) => f.activity_id === row.activity_id).map((f) => ({ id: f.faculty_id, name: f.name })),
+		eligiblePrograms: programs.rows.filter((p) => p.activity_id === row.activity_id).map((p) => ({ id: p.program_id, name: p.code }))
 	}));
 }
 

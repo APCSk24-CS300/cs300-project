@@ -16,7 +16,7 @@ describe("isAllowedBackendPath", () => {
       "hub/services", "hub/services/3", "admin/services", "admin/services/3",
       "auth/login", "auth/logout", "auth/me", "profile/password",
       "admin/users", "admin/users/7", "admin/faculties", "admin/roles", "admin/roles/r1/permissions",
-      "activities/landing", "profile", "profile/avatar", "ai/chat", "calendar", "calendar/export",
+      "activities/landing", "profile", "profile/avatar", "ai/chat", "ai/me/quota", "admin/ai/flags", "admin/ai/flags/12", "calendar", "calendar/export",
       "profile/avatar/files/4f1c2a3b-0000-4000-8000-123456789abc.png", "profile/avatar/files/a.jpg",
       "admin/semesters", "admin/organizations", "activities/ACT001/attachments/7", "manager/activities/ACT001/attachments", "manager/activities/ACT001/attachments/7", "admin/organizations/12/members", "admin/organizations/12/members/305", "admin/permissions", "admin/audit-logs", "admin/imports", "admin/imports/abc", "admin/imports/abc/confirm",
       "admin/activity-categories", "admin/activity-categories/2", "admin/score-criteria", "admin/score-criteria/1",
@@ -104,15 +104,56 @@ describe("isAllowedBackendPath", () => {
       if (p === "admin/reports/x") continue;
       // `/admin/organizations/${id}/members` stops at "${": the member paths are asserted above
       if (p === "admin/organizations/x") continue;
+      // `/admin/ai/flags/${id}` stops at "${": numeric flag ids are asserted above
+      if (p === "admin/ai/flags/x") continue;
+      // `/admin/ai/users/${id}/quota` stops at "${": the quota paths are asserted below
+      if (p === "admin/ai/users/x") continue;
+      // `/admin/ai/knowledge/${type}/${id}` stops at "${": the knowledge paths are asserted below
+      if (p === "admin/ai/knowledge/x") continue;
       expect(isAllowedBackendPath(p), p).toBe(true);
     }
   });
 
+  it("allows the AI monitoring paths (specs/003 FR-025 to FR-027), and only those shapes", () => {
+    for (const path of ["admin/ai/usage/summary", "admin/ai/usage/series", "admin/ai/usage/top-users", "admin/ai/requests",
+      "admin/ai/requests/6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10", "admin/ai/settings", "admin/ai/users/23127001/quota", "admin/ai/users/SEED-ADMIN/quota"]) {
+      expect(isAllowedBackendPath(path), path).toBe(true);
+    }
+    for (const path of ["admin/ai/usage", "admin/ai/requests/12", "admin/ai/users/a/b/quota", "admin/ai/users/x", "admin/ai/users/../quota", "admin/ai/settings/x"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
+    }
+  });
+
+  it("allows the AI knowledge paths (specs/003 T076), and only those shapes", () => {
+    for (const path of ["admin/ai/knowledge", "admin/ai/knowledge/hosting_rule/outdoor-2026", "admin/ai/knowledge/venue_list/venues.v2",
+      "admin/ai/knowledge/faq/faq_1", "admin/ai/knowledge/procedure/how-to-appeal"]) {
+      expect(isAllowedBackendPath(path), path).toBe(true);
+    }
+    for (const path of ["admin/ai/knowledge/blog/x", "admin/ai/knowledge/faq", "admin/ai/knowledge/faq/Upper", "admin/ai/knowledge/faq/-x",
+      "admin/ai/knowledge/faq/x/y", "admin/ai/knowledge/faq/..", "admin/ai/knowledge/reindex"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
+    }
+    expect(forwardTimeoutMs("admin/ai/knowledge")).toBeGreaterThan(60_000);
+  });
+
+  it("allows the admin reference data and lookup paths of specs/011, and only those shapes", () => {
+    for (const path of [
+      "admin/programs", "admin/programs/4", "admin/academic-years/3", "admin/campuses", "admin/buildings/2", "admin/rooms", "admin/rooms/12",
+      "admin/term-calendars", "admin/term-calendars/6", "admin/term-calendars/6/next-year-draft", "admin/terms", "admin/terms/21",
+      "admin/program-calendars", "admin/program-calendars/9", "admin/organizations/17",
+      "lookups/programs", "lookups/locations", "lookups/organizations", "lookups/my-terms",
+    ]) expect(isAllowedBackendPath(path), path).toBe(true);
+    for (const path of [
+      "admin/programs/abc", "admin/programs/0", "admin/programs/4/next-year-draft", "admin/terms/21/next-year-draft", "admin/rooms/1/2",
+      "admin/term-calendars/x/next-year-draft", "admin/organizations/x", "lookups", "lookups/anything", "lookups/programs/1", "admin/campuses/%2e%2e",
+    ]) expect(isAllowedBackendPath(path), path).toBe(false);
+  });
+
   it("blocks everything else", () => {
     for (const p of [
-      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota", "auth/register", "auth", "profilex", "profile/avatars",
+      "", "hub", "admin", "admin/servicesX", "ai/prompt", "ai/chat/x", "ai/me/quota/x", "ai/me", "admin/ai", "admin/ai/flags/0", "admin/ai/flags/x", "admin/ai/flags/1/extra", "auth/register", "auth", "profilex", "profile/avatars",
       "hub/../admin/users", "hub//x", "hub/%2e%2e/x", "admin/users/../../ai/chat", "health",
-      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/1", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
+      "admin/reports", "admin/reports/other", "admin/audit-logs/1", "admin/permissions/x", "admin/semesters/1", "admin/organizations/x", "admin/organizations/1/other", "admin/organizations/x/members", "admin/organizations/1/members/x", "admin/organizations/1/members/2/3", "admin/organizations/1/members/%2e%2e", "admin/imports/../users",
       "manager", "manager/other", "manager/reports", "manager/reports/other", "manager/reports/activities/other", "manager/activities/../admin/users",
       "manager/organizations/1", "manager/training-sections/3.3", "manager/training-sections/suggestions/x", "activities/ACT001/attachments", "activities/ACT001/attachments/x", "activities/ACT001/attachments/7/extra", "activities/landing/attachments/7", "activities/me/followed/extra", "activities/ACT001/extra", "activities/a b",
     ]) {

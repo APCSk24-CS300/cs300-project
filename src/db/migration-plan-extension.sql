@@ -509,5 +509,159 @@ BEGIN
  END IF;
 END $discovery_fold_receipt$;
 
+-- D3.2-v15 (047-051): admin reference data (specs/011-admin-reference-data). Additive tables with app_runtime access
+-- under RLS, the reference.manage permission for administrators and the calendar and organization rules.
+DO $reference_data$
+DECLARE relation TEXT;
+BEGIN
+ FOREACH relation IN ARRAY ARRAY['Program','AcademicYear','TermCalendar','Term','ProgramCalendar','ActivityEligibleProgram',
+   'Campus','Building','Room'] LOOP
+  IF to_regclass(format('public.%I', relation)) IS NULL
+   OR NOT EXISTS (SELECT FROM pg_class WHERE oid = to_regclass(format('public.%I', relation)) AND relrowsecurity)
+   OR NOT EXISTS (SELECT FROM pg_policy WHERE polrelid = to_regclass(format('public.%I', relation))
+     AND polname = 'app_runtime_full_access' AND polroles = ARRAY['app_runtime'::regrole::oid])
+   OR NOT has_table_privilege('app_runtime', format('public.%I', relation), 'SELECT,INSERT,UPDATE,DELETE') THEN
+   RAISE EXCEPTION 'Reference data runtime access is missing on %', relation;
+  END IF;
+ END LOOP;
+ IF to_regclass('public."ReferenceMigrationReport"') IS NULL
+  OR has_table_privilege('app_runtime', 'public."ReferenceMigrationReport"', 'SELECT')
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."Student"'::regclass AND attname = 'program_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."ActivitySchedule"'::regclass AND attname = 'room_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public."Organization"'::regclass AND attname = 'faculty_id' AND NOT attisdropped)
+  OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."Term"'::regclass AND tgname = 'term_rules' AND tgdeferrable AND tginitdeferred)
+  OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid = 'public."Organization"'::regclass AND tgname = 'organization_tree_rules')
+  OR NOT EXISTS (SELECT FROM public."RoleAllowedPermission" a JOIN public."Role" r USING (role_id)
+    WHERE r.code = 'administrator' AND a.permission_code = 'reference.manage')
+  OR EXISTS (SELECT FROM public."RoleAllowedPermission" a JOIN public."Role" r USING (role_id)
+    WHERE r.code <> 'administrator' AND a.permission_code = 'reference.manage')
+  OR (SELECT count(*) FROM public."Campus" WHERE code IN ('NVC','LT')) <> 2
+  OR (SELECT count(*) FROM public."TermCalendar") < 8 THEN
+  RAISE EXCEPTION 'Reference data postconditions failed';
+ END IF;
+END $reference_data$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v15',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v14' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $reference_data_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v14'
+  WHERE current_plan.version='d3.2-v15' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'Reference data release receipt is missing or incompatible';
+ END IF;
+END $reference_data_receipt$;
+
+-- D3.2-v16 (052): AI flag review (specs/003 FR-032, FR-033). The backend reads the review queue, records a review
+-- and deletes expired flags; ai_gateway keeps INSERT only on AiFlag.
+DO $ai_flag_history$
+BEGIN
+ IF to_regclass('public."AiFlag"') IS NOT NULL AND (
+    NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."AiFlag"'::regclass AND attname='redacted_history' AND NOT attisdropped)
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiFlag"','DELETE')
+ OR NOT has_column_privilege('app_runtime','public."AiFlag"','status','UPDATE')
+ OR has_column_privilege('app_runtime','public."AiFlag"','redacted_prompt','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."AiRequestLog"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiToolCall"','SELECT')
+ OR has_table_privilege('ai_gateway','public."AiFlag"','SELECT')) THEN
+  RAISE EXCEPTION 'AI flag review postconditions failed';
+ END IF;
+END $ai_flag_history$;
+
+-- D3.2-v16 (053): AI administration (specs/003 FR-025 to FR-027). The backend changes ai.* settings and per-user
+-- limits, reads the usage bars and can lift a pause.
+DO $ai_admin_monitoring$
+BEGIN
+ IF to_regclass('public."AiUserQuota"') IS NOT NULL AND (
+    NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public."AiUserQuota"'::regclass AND attname='pause_cleared_at' AND NOT attisdropped)
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','SELECT')
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','INSERT')
+ OR NOT has_table_privilege('app_runtime','public."AiUserQuota"','UPDATE')
+ OR has_table_privilege('app_runtime','public."AiUserQuota"','DELETE')
+ OR NOT has_table_privilege('app_runtime','public."AiUsageWindow"','SELECT')
+ OR has_table_privilege('app_runtime','public."AiUsageWindow"','UPDATE')
+ OR NOT has_table_privilege('app_runtime','public."SystemSetting"','INSERT')
+ OR NOT has_table_privilege('app_runtime','public."SystemSetting"','UPDATE')
+ OR has_column_privilege('ai_gateway','public."AiUserQuota"','pause_cleared_at','UPDATE')) THEN
+  RAISE EXCEPTION 'AI administration postconditions failed';
+ END IF;
+END $ai_admin_monitoring$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v16',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v15' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_flag_history_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v15'
+  WHERE current_plan.version='d3.2-v16' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI flag review release receipt is missing or incompatible';
+ END IF;
+END $ai_flag_history_receipt$;
+
+-- D3.2-v17 (054): read-only lookups of the student assistant (specs/003 FR-010, FR-013): the student's own participation
+-- results and request statuses, as narrow views for ai_gateway without free text.
+DO $ai_student_lookups$
+BEGIN
+ IF to_regrole('ai_gateway') IS NOT NULL AND (
+    (to_regclass('public."Participation"') IS NOT NULL AND (to_regclass('public.ai_my_participation_v') IS NULL
+      OR NOT has_table_privilege('ai_gateway','public.ai_my_participation_v','SELECT')))
+ OR (to_regclass('public."ManagedRequest"') IS NOT NULL AND (to_regclass('public.ai_my_request_v') IS NULL
+      OR NOT has_table_privilege('ai_gateway','public.ai_my_request_v','SELECT')
+      OR EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.ai_my_request_v'::regclass AND attname IN ('claim','external_subject') AND NOT attisdropped)))
+ OR has_table_privilege('ai_gateway','public."ManagedRequest"','SELECT')
+ OR has_table_privilege('ai_gateway','public."Participation"','SELECT')) THEN
+  RAISE EXCEPTION 'AI student lookup postconditions failed';
+ END IF;
+END $ai_student_lookups$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v17',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v16' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_student_lookups_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v16'
+  WHERE current_plan.version='d3.2-v17' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI student lookup release receipt is missing or incompatible';
+ END IF;
+END $ai_student_lookups_receipt$;
+
+-- D3.2-v18 (055): student usage bars default to 200,000 units per 5 hours and 1,000,000 per week (specs/003 FR-018).
+-- Values an administrator changed are kept, so the only failure is a row still holding the old default.
+DO $ai_student_limits$
+BEGIN
+ IF to_regclass('public."SystemSetting"') IS NOT NULL AND EXISTS (SELECT FROM public."SystemSetting"
+    WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000'))) THEN
+  RAISE EXCEPTION 'AI student limit postconditions failed';
+ END IF;
+END $ai_student_limits$;
+
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v18',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v17' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $ai_student_limits_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v17'
+  WHERE current_plan.version='d3.2-v18' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+  RAISE EXCEPTION 'AI student limit release receipt is missing or incompatible';
+ END IF;
+END $ai_student_limits_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v14';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v18';

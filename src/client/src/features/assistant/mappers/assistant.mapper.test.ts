@@ -29,22 +29,55 @@ describe("mapChatReply", () => {
     expect("recommendation" in reply.activities[5]!).toBe(false);
   });
 
+  it("keeps a valid not-counting section on a card and drops a malformed one", () => {
+    const card = (id: string, section: unknown) => ({ activity_id: id, title: `T ${id}`, not_counting_toward_section: section });
+    const reply = mapChatReply(envelope({ reply: "Others", blocked: false, activities: [
+      card("A1", "2"), card("A2", "2.3"), card("A3", "12"), card("A4", 2), card("A5", "<b>2</b>"), card("A6", undefined),
+    ] }));
+    expect(reply.activities.map((a) => a.notCountingTowardSection)).toEqual(["2", "2.3", undefined, undefined, undefined, undefined]);
+    expect("notCountingTowardSection" in reply.activities[5]!).toBe(false);
+  });
+
+  it("keeps the signed activity ids of a reply and sends them back with that turn only", () => {
+    const reply = mapChatReply(envelope({ reply: "Pick", blocked: false, signature: "s2", activity_ids: ["A1", "A2"] }));
+    expect(reply.shownActivityIds).toEqual(["A1", "A2"]);
+    expect(mapChatReply(envelope({ reply: "x", blocked: false, activity_ids: ["A1", 3] })).shownActivityIds).toEqual([]);
+    const history: ChatMessage[] = [
+      user("u1", "Which can I join?"),
+      { id: "a1", role: "assistant", text: "Pick", blocked: false, signature: "s2", shownActivityIds: ["A1", "A2"] },
+      user("u2", "Thanks"),
+      bot("a2", "You're welcome", false, "s1"),
+    ];
+    expect(toHistoryDTO(history)).toEqual([
+      { role: "user", text: "Which can I join?" },
+      { role: "assistant", text: "Pick", signature: "s2", activity_ids: ["A1", "A2"] },
+      { role: "user", text: "Thanks" },
+      { role: "assistant", text: "You're welcome", signature: "s1" },
+    ]);
+  });
+
   it("maps the BE answer, with or without the optional fields", () => {
     expect(mapChatReply(envelope({ reply: "Hi", blocked: false, request_id: "r1" }))).toEqual({
       text: "Hi",
       blocked: false,
       requestId: "r1",
       signature: null,
+      shownActivityIds: [],
       activities: [],
       proposal: null,
+      flagged: false,
+      sources: [],
     });
     expect(mapChatReply(envelope({ reply: "No", blocked: true, signature: "sig" }))).toEqual({
       text: "No",
       blocked: true,
       requestId: null,
       signature: "sig",
+      shownActivityIds: [],
       activities: [],
       proposal: null,
+      flagged: false,
+      sources: [],
     });
   });
 

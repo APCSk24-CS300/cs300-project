@@ -73,6 +73,13 @@ describe("/api/backend forwarder (plan 005 step 7, approved Q1)", () => {
     expect(forwarded.get("Idempotency-Key")).toBe("same-confirmation");
   });
 
+  it("passes the browser's address on for the assistant's per-IP limit (specs/003 T039)", async () => {
+    await POST(request("ai/chat", { method: "POST", body: "{}", headers: { Authorization: "Bearer u", "X-Forwarded-For": "203.0.113.7" } }), ctx("ai", "chat"));
+    expect((fetchMock.mock.lastCall![1].headers as Headers).get("X-Forwarded-For")).toBe("203.0.113.7");
+    await GET(request("hub/services", { headers: { Authorization: "Bearer u" } }), ctx("hub", "services"));
+    expect((fetchMock.mock.lastCall![1].headers as Headers).get("X-Forwarded-For")).toBeNull();
+  });
+
   it("passes the user's bearer on unchanged and never swaps in the dev token", async () => {
     vi.stubEnv("ALLOW_DEV_BACKEND_TOKEN", "true");
     await GET(request("hub/services", { headers: { Authorization: "Bearer user-token" } }), ctx("hub", "services"));

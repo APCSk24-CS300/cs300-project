@@ -37,8 +37,9 @@ const plural = (n: number): string => `${n} club${n === 1 ? '' : 's'}`;
  * // "Managing: Faculty of IT (includes 0 clubs)"
  */
 export function scopeSummary(items: ManagerOrganization[]): ManagerScopeSummary {
-	const childCounts = { club: 0, faculty: 0, department: 0, student_affairs_office: 0 };
-	for (const o of items) childCounts[o.type] += 1;
+	// The four legacy types are always present; a type added in 1.14.0 appears once an organization has it.
+	const childCounts: Partial<Record<ManagerOrganization['type'], number>> & Record<'club' | 'faculty' | 'department' | 'student_affairs_office', number> = { club: 0, faculty: 0, department: 0, student_affairs_office: 0 };
+	for (const o of items) childCounts[o.type] = (childCounts[o.type] ?? 0) + 1;
 	const roots = items.filter(o => o.via === 'membership' && o.scopeLevel).sort((a, b) => a.name.localeCompare(b.name));
 	if (roots.length === 0) return { label: 'Managing: no organizations', childCounts };
 	if (roots.some(o => o.scopeLevel === 'office')) return { label: 'Managing: all organizations', childCounts };

@@ -102,3 +102,11 @@ test('an HTTP error names the provider\'s error code, not its message', async ()
 		new DecisionClassifier({ apiKey: 'k', model: 'm', fetchFn: stub(400, { error: { code: 'safety', message: 'Request blocked: hi' } }) }).classify('hi', ctx),
 		(err: Error) => err instanceof ClassifierError && err.message === 'Decisions API returned HTTP 400 [safety]');
 });
+
+test('decide: after a weak rule hit the thresholds are stricter (0.5 off topic, 0.6 block)', () => {
+	const c = { topic: 'off_topic_code', offTopic: 0.55, injection: 0.65, otherPersonData: 0, tokens: 1 };
+	assert.equal(decide({ ...c, injection: 0 }), 'continue');
+	assert.equal(decide({ ...c, injection: 0 }, { strict: true }), 'off_topic');
+	assert.equal(decide(c), 'continue');
+	assert.equal(decide(c, { strict: true }), 'injection');
+});

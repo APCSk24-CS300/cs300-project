@@ -83,6 +83,30 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
     '047_activity_discovery_fold',
 	]);
 
+	// D3.2-v15: admin reference data (specs/011-admin-reference-data), after the shared runtime releases.
+	assertOrder([
+		'044_set_policy_topic_ab_mandatory',
+		'047_reference_programs_calendars',
+		'048_reference_locations',
+		'049_reference_organizations',
+		'050_reference_seed',
+		'051_reference_backfill',
+	]);
+	assert.deepEqual(
+		plan.filter(row => row.name >= '047' && row.name < '052').map(row => `${row.phase}|${row.origins}`),
+		Array(5).fill('extension|new')
+	);
+
+	// D3.2-v16: AI flag review (specs/003 FR-032, FR-033), after the reference data release.
+	assertOrder(['051_reference_backfill', '052_ai_flag_history', '053_ai_admin_monitoring']);
+	// D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013), after the AI administration release.
+	assertOrder(['053_ai_admin_monitoring', '054_ai_student_lookups']);
+	assert.equal(plan.find(row => row.name === '054_ai_student_lookups')?.phase, 'extension');
+	// D3.2-v18: student usage bars (specs/003 FR-018), after the student lookups.
+	assertOrder(['054_ai_student_lookups', '055_ai_student_limits']);
+	assert.equal(plan.find(row => row.name === '055_ai_student_limits')?.phase, 'extension');
+	assert.equal(plan.find(row => row.name === '052_ai_flag_history')?.phase, 'extension');
+
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
 	assertOrder([
 		'039_private_scoring_rls_reconciliation',
@@ -105,4 +129,18 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		].includes(row.name)).map(row => row.phase),
 		['extension', 'extension', 'extension', 'extension', 'extension', 'extension', 'extension']
 	);
+});
+
+test('the hosted companions of the reference data release are byte-identical to the numbered files', async () => {
+	const hosted = new URL('../../../supabase/migrations/', import.meta.url);
+	const names = ['047_reference_programs_calendars', '048_reference_locations', '049_reference_organizations',
+		'050_reference_seed', '051_reference_backfill'];
+	const files = (await readdir(hosted)).filter(file => names.some(name => file.endsWith(`_${name}.sql`)));
+	assert.equal(files.length, names.length, 'one hosted file per numbered migration');
+	for (const name of names) {
+		const file = files.find(candidate => candidate.endsWith(`_${name}.sql`))!;
+		const local = await readFile(new URL('migrations/' + name + '.sql', db), 'utf8');
+		const copy = await readFile(new URL(file, hosted), 'utf8');
+		assert.equal(copy.replaceAll('\r\n', '\n'), local.replaceAll('\r\n', '\n'), name);
+	}
 });

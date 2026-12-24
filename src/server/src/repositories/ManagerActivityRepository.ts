@@ -1,3 +1,5 @@
+import { SESSION_ROOM_COLUMNS, SESSION_ROOM_JOINS, sessionRoom } from '../helper/sessionRoom.ts';
+import type { SessionRoomRow } from '../helper/sessionRoom.ts';
 import { randomUUID } from 'node:crypto';
 import { TrainingPolicyTextRepository } from './TrainingPolicyTextRepository.ts';
 import type { Pool, PoolClient } from 'pg';
@@ -28,7 +30,7 @@ interface ActivityRow {
 	training_policy_key: string | null, training_section_key: string | null, section_classification: 'unclassified' | 'proposed' | 'confirmed',
 	section_classification_reason: string | null, training_section_title: string | null
 }
-interface SessionRow {
+interface SessionRow extends SessionRoomRow {
 	schedule_id: string, starts_at: Date, ends_at: Date, location: string | null, access_mode: 'online' | 'offline' | 'hybrid',
 	access_link: string | null, capacity: number | null, is_mandatory: boolean | null
 }
@@ -54,7 +56,7 @@ const isNumericId = (v: unknown): v is string => typeof v === 'string' && /^[0-9
 function toSession(r: SessionRow): Session {
 	return {
 		sessionId: r.schedule_id, startsAt: r.starts_at.toISOString(), endsAt: r.ends_at.toISOString(), accessMode: r.access_mode,
-		location: r.location, accessLink: r.access_link, capacity: r.capacity,
+		location: r.location, accessLink: r.access_link, capacity: r.capacity, roomId: r.room_id ?? null, room: sessionRoom(r, 'vi'),
 		...(r.is_mandatory !== null && { mandatory: r.is_mandatory })
 	};
 }
@@ -68,8 +70,8 @@ function comparable(a: Activity): Record<string, unknown> {
 		title: a.title, description: a.description, categoryId: a.categoryId, topic: a.topic, semesterId: a.semesterId, secondSemesterId: a.secondSemesterId,
 		scoringSemesterId: a.scoringSemesterId, registrationOpensAt: a.registrationOpensAt, registrationClosesAt: a.registrationClosesAt,
 		waitlistEnabled: a.waitlistEnabled, capacity: a.capacity, minAttendedSessions: a.minAttendedSessions,
-		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort() },
-		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location,
+		eligibility: { enrollmentYears: [...a.eligibility.enrollmentYears].sort(), facultyIds: [...a.eligibility.facultyIds].sort(), programIds: [...(a.eligibility.programIds ?? [])].sort() },
+		sessions: a.sessions.map(s => ({ startsAt: s.startsAt, endsAt: s.endsAt, accessMode: s.accessMode, location: s.location, roomId: s.roomId ?? null,
 			accessLink: s.accessLink, capacity: s.capacity, mandatory: s.mandatory })),
 		trainingSection: a.trainingSection ? { policyKey: a.trainingSection.policyKey, sectionKey: a.trainingSection.sectionKey, classification: a.trainingSection.classification, reason: a.trainingSection.reason } : null
 	};
@@ -139,6 +141,20 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			const ok = (await this.pool.query('SELECT 1 FROM "TrainingPolicySection" WHERE policy_key = $1 AND section_key = $2',
 				[section.policyKey, section.sectionKey])).rowCount === 1;
 			if (!ok) bad('trainingSection.sectionKey', 'This training policy section does not exist');
+		}
+		const programs = draft.eligibility?.programIds ?? [];
+		if (programs.length > 0) {
+			const { rows } = await this.pool.query<{ id: string }>('SELECT program_id::text AS id FROM "Program" WHERE is_active AND program_id = ANY($1::int[])',
+				[programs.filter(p => /^[1-9][0-9]{0,8}$/.test(p)).map(Number)]);
+			const known = new Set(rows.map(r => r.id));
+			programs.forEach((p, i) => { if (!known.has(p)) bad(`eligibility.programIds[${i}]`, 'This program does not exist or is inactive'); });
+		}
+		const rooms = (draft.sessions ?? []).map((s, i) => ({ i, id: s.roomId, sessionId: (s as { sessionId?: string }).sessionId })).filter(r => typeof r.id === 'string' && /^[1-9][0-9]{0,8}$/.test(r.id));
+		for (const r of rooms) {
+			// An active room, or the inactive room the session already uses (inactive rooms stay on old records).
+			const ok = (await this.pool.query(`SELECT 1 FROM "Room" WHERE room_id = $1 AND (is_active OR EXISTS (
+				SELECT 1 FROM "ActivitySchedule" s WHERE s.room_id = $1 AND s.schedule_id::text = $2))`, [Number(r.id), r.sessionId ?? ''])).rowCount === 1;
+			if (!ok) bad(`sessions[${r.i}].roomId`, 'This room does not exist or is inactive');
 		}
 		const faculties = draft.eligibility?.facultyIds ?? [];
 		if (faculties.length > 0) {
@@ -245,20 +261,21 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const head = await db.query<ActivityRow>(`${ACTIVITY_SELECT} WHERE a.activity_id = $1${lock ? ' FOR UPDATE OF a' : ''}`, [activityId, viewerId]);
 		const r = head.rows[0];
 		if (!r) return null;
-		const [sessions, years, faculties, attachments] = await Promise.all([
+		const [sessions, years, faculties, attachments, programs] = await Promise.all([
 			db.query<SessionRow>(
-				`SELECT schedule_id::text AS schedule_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory
-				 FROM "ActivitySchedule" WHERE activity_id = $1 ORDER BY starts_at, schedule_id`, [activityId]),
+				`SELECT s.schedule_id::text AS schedule_id, s.starts_at, s.ends_at, s.location, s.access_mode, s.access_link, s.capacity, s.is_mandatory, ${SESSION_ROOM_COLUMNS}
+				 FROM "ActivitySchedule" s ${SESSION_ROOM_JOINS} WHERE s.activity_id = $1 ORDER BY s.starts_at, s.schedule_id`, [activityId]),
 			db.query<{ y: number }>('SELECT enrollment_year AS y FROM "ActivityEligibleYear" WHERE activity_id = $1 ORDER BY enrollment_year', [activityId]),
 			db.query<{ f: string }>('SELECT faculty_id AS f FROM "ActivityEligibility" WHERE activity_id = $1 ORDER BY faculty_id', [activityId]),
-			db.query(`${ATTACHMENT_SELECT} WHERE t.activity_id = $1 AND t.deleted_at IS NULL ORDER BY t.created_at, t.attachment_id`, [activityId])
+			db.query(`${ATTACHMENT_SELECT} WHERE t.activity_id = $1 AND t.deleted_at IS NULL ORDER BY t.created_at, t.attachment_id`, [activityId]),
+			db.query<{ p: string }>('SELECT program_id::text AS p FROM "ActivityEligibleProgram" WHERE activity_id = $1 ORDER BY program_id', [activityId])
 		]);
 		const views = attachments.rows.map(a => ({ inline: a.is_inline as boolean, view: toView(a) }));
 		return {
 			activityId: r.activity_id, title: r.title, description: r.description, descriptionDoc: r.description_doc ?? (r.description ? textToDoc(r.description) : null),
 			files: views.filter(v => !v.inline).map(v => v.view), inlineImages: views.filter(v => v.inline).map(v => v.view), status: r.status, organizationId: r.organization_id, categoryId: r.category_id,
 			topic: r.topic, semesterId: r.semester_id, secondSemesterId: r.second_semester_id, scoringSemesterId: r.scoring_semester_id,
-			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f) },
+			eligibility: { enrollmentYears: years.rows.map(x => x.y), facultyIds: faculties.rows.map(x => x.f), programIds: programs.rows.map(x => x.p) },
 			registrationOpensAt: iso(r.registration_opens_at), registrationClosesAt: iso(r.registration_closes_at), cancellationDeadline: iso(r.cancellation_deadline),
 			waitlistEnabled: r.waitlist_enabled, capacity: r.capacity, minAttendedSessions: r.min_attended_sessions, sessions: sessions.rows.map(toSession),
 			confirmedCount: Number(r.confirmed_count), canManage: r.can_manage, allowedTransitions: allowedTransitions(r.status), version: r.version,
@@ -280,19 +297,25 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		const existing = await client.query<{ id: string }>('SELECT schedule_id::text AS id FROM "ActivitySchedule" WHERE activity_id = $1', [activityId]);
 		const have = new Set(existing.rows.map(r => r.id));
 		const keep = new Set<string>();
-		for (const s of incoming as (SessionInput & { sessionId?: string })[]) {
+		for (const raw of incoming as (SessionInput & { sessionId?: string })[]) {
+			// specs/011: a session in a room stores the room and its composed label; otherwise the free text and no room.
+			const roomId = raw.roomId ? Number(raw.roomId) : null;
+			const label = roomId === null ? null : (await client.query<{ label: string }>(
+				`SELECT concat_ws(' · ', r.name_vi, b.name_vi, c.name_vi) AS label FROM "Room" r JOIN "Building" b ON b.building_id = r.building_id
+				 JOIN "Campus" c ON c.campus_id = b.campus_id WHERE r.room_id = $1`, [roomId])).rows[0]?.label ?? null;
+			const s = { ...raw, location: label ?? raw.location };
 			if (s.sessionId && have.has(s.sessionId)) {
 				keep.add(s.sessionId);
 				await client.query(
 					`UPDATE "ActivitySchedule" SET starts_at = $3, ends_at = $4, location = $5, access_mode = $6, access_link = $7, capacity = $8,
-					  is_mandatory = COALESCE($9, is_mandatory)
+					  is_mandatory = COALESCE($9, is_mandatory), room_id = $10
 					 WHERE activity_id = $1 AND schedule_id = $2`,
-					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? null]);
+					[activityId, Number(s.sessionId), s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? null, label === null ? null : roomId]);
 			} else {
 				await client.query(
-					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory)
-					 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? false]);
+					`INSERT INTO "ActivitySchedule" (activity_id, starts_at, ends_at, location, access_mode, access_link, capacity, is_mandatory, room_id)
+					 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+					[activityId, s.startsAt, s.endsAt, s.location?.trim() || null, s.accessMode, s.accessLink?.trim() || null, s.capacity ?? null, s.mandatory ?? false, label === null ? null : roomId]);
 			}
 		}
 		for (const id of have) {
@@ -304,7 +327,11 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		return 'ok';
 	}
 
-	private async writeEligibility(client: Queryable, activityId: string, years: number[], faculties: string[]): Promise<void> {
+	private async writeEligibility(client: Queryable, activityId: string, years: number[], faculties: string[], programs?: string[]): Promise<void> {
+		if (programs !== undefined) {
+			await client.query('DELETE FROM "ActivityEligibleProgram" WHERE activity_id = $1', [activityId]);
+			for (const p of new Set(programs)) await client.query('INSERT INTO "ActivityEligibleProgram" (activity_id, program_id) VALUES ($1, $2)', [activityId, Number(p)]);
+		}
 		await client.query('DELETE FROM "ActivityEligibleYear" WHERE activity_id = $1', [activityId]);
 		await client.query('DELETE FROM "ActivityEligibility" WHERE activity_id = $1', [activityId]);
 		for (const y of new Set(years)) await client.query('INSERT INTO "ActivityEligibleYear" (activity_id, enrollment_year) VALUES ($1, $2)', [activityId, y]);
@@ -365,7 +392,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				jsonOrNull(draft.descriptionDoc !== undefined ? draft.descriptionDoc : draft.description?.trim() ? textToDoc(draft.description.trim()) : null),
 				...sectionColumns(draft.trainingSection ?? null, null)]);
 		await this.writeSessions(client, id, draft.sessions ?? []);
-		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? []);
+		await this.writeEligibility(client, id, draft.eligibility?.enrollmentYears ?? [], draft.eligibility?.facultyIds ?? [], draft.eligibility?.programIds ?? []);
 		await client.query('INSERT INTO "ActivityManage" (activity_id, user_id) VALUES ($1, $2)', [id, actorUserId]);
 		const created = (await this.load(client, id, actorUserId))!;
 		const origin = await originForActivity(client, actorUserId, id);
@@ -418,7 +445,7 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 				const result = await this.writeSessions(client, activityId, next.sessions);
 				if (result === 'in_use') throw new SessionInUse();
 			}
-			if (next.eligibility !== undefined) await this.writeEligibility(client, activityId, next.eligibility.enrollmentYears, next.eligibility.facultyIds);
+			if (next.eligibility !== undefined) await this.writeEligibility(client, activityId, next.eligibility.enrollmentYears, next.eligibility.facultyIds, next.eligibility.programIds);
 
 			const displaced: Displaced[] = [];
 			if (excess > 0) {

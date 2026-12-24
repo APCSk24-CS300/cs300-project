@@ -26,7 +26,7 @@ function recordingPool(confirmed: number, waitlistEnabled: boolean, failOn?: Reg
     section_classification_reason: 'Reviewed section'
    } : {}) }], rowCount: 1 };
   }
-  if (auditChanges && /FROM "ActivitySchedule" WHERE/.test(sql)) return { rows: [{
+  if (auditChanges && /FROM "ActivitySchedule"( s[\s\S]*?)? WHERE/.test(sql)) return { rows: [{
    schedule_id: '1', starts_at: new Date(0), ends_at: new Date(1000), location: 'Room',
    access_mode: 'onsite', access_link: null, capacity: null, is_mandatory: loaded > 1
   }], rowCount: 1 };

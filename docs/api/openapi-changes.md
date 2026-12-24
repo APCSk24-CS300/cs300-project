@@ -4,7 +4,53 @@
 >
 > Status values: `PROPOSED / awaiting backend agreement`, `accepted`, `rejected`, `deferred`.
 >
-> The tracked contract is `docs/api/openapi.yaml` (version 1.13.0). Published planned operations require implementation before callers enable them.
+> The tracked contract is `docs/api/openapi.yaml` (version 1.16.2). Published planned operations require implementation before callers enable them.
+
+## 1.16.2 - Knowledge upload errors
+
+1. `POST /admin/ai/knowledge` returns `429 AI_QUOTA_EXCEEDED` with `Retry-After` when the embedding quota is used up (it was `503`). Other embedding failures stay `503 SERVICE_UNAVAILABLE`. When some pieces were saved before the failure, both carry `errors: [{ field: "contentMd", code: "PARTIALLY_INDEXED", message }]`; uploading the same document again embeds only the rest (specs/003 T076).
+
+## 1.15.0 - AI flags, sources, usage bars, limits and administration
+
+1. `AiChatReply` gains the required `flagged` (true when a blocked question was saved for admin review) and `sources` (at most 6 `AiChatSource` entries: a training policy section `{ kind: "policy", policy_key, section_key, label }` or a handbook passage `{ kind: "handbook", ref, label }`). `sources` is empty unless the question was answered.
+2. `POST /ai/chat` `429` is now `AiLimitError` or `AiServiceError`. `AiLimitError.payload.data` is `{ reason: "paused", resumes_at }` (FR-020; `resumes_at` is null when an administrator turned the assistant off for the user) or `{ reason: "quota", bar: "5h" | "week", limit, used, resets_at }` (FR-017), with `Retry-After` when the end is known. The per-minute limit keeps `AiServiceError`.
+3. New `GET /ai/me/quota` (`ai.chat`): both usage bars (`AiUsageBar`: `used`, `limit`, `resets_at`), `paused_until` and `enabled` (`AiQuotaResponse`). The 5-hour window starts at the first question; the week resets on Monday 00:00 Asia/Saigon.
+4. New `GET /admin/ai/flags`, `GET /admin/ai/flags/{flagId}` and `PATCH /admin/ai/flags/{flagId}` (`ai.flags.review`, FR-033) in the admin `{ success, data }` envelope with camelCase fields (`AiFlagSummary`, `AiFlagDetail`, `AiFlagReviewRequest`). The list is newest first, `status` defaults to `open` (`all` for every status). `PATCH` takes `{ status: "false_positive" | "confirmed_abuse" | "bypass_found", note }`; a second review is `409 INVALID_STATE`. This differs from specs/003 contracts/ai-admin-api.md (ServiceResponse, `review_note`, severity-first order), which is updated to match.
+5. `POST /ai/chat` `429` adds `{ reason: "ip_limit" }` (more than 30 requests in a minute from one client address) and `{ reason: "in_flight" }` (the caller's previous question is still being answered, `Retry-After: 2`). `503` also covers the whole-project Gemini limits (`ai.limit.project_rpm`, `ai.limit.project_rpd`, at most 5 questions talking to the model at once), with `Retry-After`. The same question from the same user within 2 minutes gets the earlier answer again (no units), unless it showed activities, a registration proposal or read live data. At the monthly budget every question gets `200` with the unavailable reply (`blocked: true`).
+6. New administration endpoints under `/admin/ai` in the admin `{ success, data }` envelope with camelCase fields (specs/003 FR-025 to FR-027): `GET /usage/summary`, `GET /usage/series`, `GET /usage/top-users`, `GET /requests`, `GET /requests/{requestId}` (`ai.usage.read`); `GET` and `PUT /settings`, `GET` and `PUT /users/{userId}/quota` (`ai.settings.manage`). Writes take a `reason` and write one `AuditLog` row. This differs from specs/003 contracts/ai-admin-api.md (ServiceResponse, snake_case bodies such as `limit_5h` and `clear_cooldown`, `pageSize` with `{ items, total }`): the request list returns `{ items, pagination }` and quota bodies use `limit5h`, `limitWeek`, `aiDisabled`, `clearCooldown`.
+7. New `GET` and `POST /admin/ai/knowledge` and `DELETE /admin/ai/knowledge/{sourceType}/{sourceId}` (`ai.knowledge.manage`, specs/003 T076): upload (at most 200 KB, camelCase body `sourceType`, `sourceId`, `title`, `contentMd`, `audience`, `facultyIds`, `validUntil`, `reason`), list and stop using procedures, FAQ, hosting rules and venue lists. Uploads are chunked and embedded; chunks with injection text are flagged and never retrieved. `POST /knowledge/reindex` of the contract is not built (T072).
+
+## 1.14.0 - Admin reference data: programs, academic calendars, locations, organizations
+
+Status: `accepted` (specs/011-admin-reference-data, Step 0 approved 2026-12-20). Planned: the operations are published
+before the server implements them (PR b); callers enable them only then. Database release d3.2-v15 (migrations 047-051).
+
+- New admin operations (`reference.manage`, a new administrator permission): `/admin/programs`, `/admin/academic-years`,
+  `/admin/term-calendars` (with `/{calendarId}/next-year-draft` for "Copy from previous year"), `/admin/terms`,
+  `/admin/program-calendars`, `/admin/campuses`, `/admin/buildings`, `/admin/rooms`, and create/update/move/remove on
+  `/admin/organizations`. Updates take `If-Match` and return `ETag`. `DELETE` removes an unreferenced item and otherwise
+  deactivates it (`ReferenceRemoval`). Calendar responses carry warnings (gaps, unconfirmed or missing end dates); field
+  error codes: `TERM_OVERLAP`, `TERM_OUTSIDE_YEAR`, `TOO_MANY_REGULAR_TERMS`, `TOO_MANY_SUMMER_TERMS`,
+  `END_DATE_REQUIRED`, `DUPLICATE_MAPPING`, `CALENDAR_YEAR_MISMATCH`, `ORGANIZATION_CYCLE`, `ORGANIZATION_TOO_DEEP`,
+  `FACULTY_LINK_TYPE`, `FACULTY_ALREADY_LINKED`.
+- New read-only lookups for any signed-in account (active items only): `/lookups/programs`, `/lookups/locations`
+  (campus → building → room), `/lookups/organizations`, `/lookups/my-terms` (students: the terms of their own calendar).
+- Bilingual reference data: every item returns `nameVi`, `nameEn` and `name`, resolved from `Accept-Language` (new
+  parameter `AcceptLanguage`), falling back vi → en → code.
+- `ActivityRegistrationDetail`: optional `scoringTerm` (`ResolvedTerm`, resolved per student from the first session date,
+  the student program and faculty) and `scoringTermReason`; `scoringSemester` and every semester field are unchanged
+  (the Term ↔ Semester link is an open team decision). `eligiblePrograms` next to `eligibleFaculties`.
+- `ActivityEligibility.programIds` (manager create/update; empty means every program).
+- Sessions: `roomId` and the structured `room` (`SessionRoom`, with the campus `mapUrl`) on `ActivitySession`,
+  `ActivitySessionInput` (`roomId`) and `ActivityRegistrationSession`; `location` stays the composed label or the legacy
+  text.
+- `Organization`: `code`, `nameVi`, `nameEn`, `facultyId`, `version`, `updatedAt`; `parentOrganizationId` is no longer
+  read-only; the type enum adds `office`, `union`, `association`, `center`, `external` (the four legacy types stay).
+
+Drift fixed where touched: `GET /admin/organizations` declared the `type` query parameter twice (the second list had
+`faculty_unit`, which the server never accepted) and `Organization.type` listed `faculty_unit`; both are removed.
+`ActivityRegistrationSession` declared `campus` and `room` strings that were never implemented; `room` is now the
+structured `SessionRoom` and `campus` is removed.
 
 ## 1.13.0 - AI chat activity cards and ranking reasons
 

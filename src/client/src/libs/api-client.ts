@@ -42,6 +42,10 @@ export type ApiErrorCode =
   | "ADMINISTRATORS_MANAGE_REQUIRED"
   | "LAST_PERMISSION_HOLDER"
   | "CATEGORY_IN_USE"
+  // admin reference data (specs/011)
+  | "IN_USE"
+  | "DUPLICATE_MAPPING"
+  | "NEXT_YEAR_MISSING"
   // manager activities, announcements, import and export (spec 007)
   | "NOT_PUBLISHABLE"
   | "INVALID_TRANSITION"

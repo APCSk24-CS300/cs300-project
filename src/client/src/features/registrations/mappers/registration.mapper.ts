@@ -48,7 +48,7 @@ export function mapActivitySession(dto: ActivitySessionDTO): ActivitySession {
     capacity: dto.capacity ?? null,
     confirmedCount: dto.confirmedCount,
     isFull: dto.capacity !== null && dto.confirmedCount >= dto.capacity,
-    accessMode:dto.accessMode,accessLink:dto.accessLink,
+    accessMode:dto.accessMode,accessLink:dto.accessLink,roomId:dto.roomId??null,room:dto.room??null,
   };
 }
 
@@ -95,7 +95,7 @@ export function mapActivityDetail(dto: ActivityDetailDTO): ActivityRegistrationD
     semester:dto.semester?{...dto.semester,startsAt:toDate(dto.semester.startsAt),endsAt:toDate(dto.semester.endsAt)}:undefined,
     activityStatus:dto.activityStatus,
     semesters:dto.semesters?.map(s=>({...s,startsAt:toDate(s.startsAt),endsAt:toDate(s.endsAt)})),
-    scoringSemester:dto.scoringSemester,topic:dto.topic,eligibleEnrollmentYears:dto.eligibleEnrollmentYears,score:dto.score,
+    scoringSemester:dto.scoringSemester,scoringTerm:dto.scoringTerm??null,scoringTermReason:dto.scoringTermReason??null,eligiblePrograms:dto.eligiblePrograms??[],topic:dto.topic,eligibleEnrollmentYears:dto.eligibleEnrollmentYears,score:dto.score,
     announcements:dto.announcements?.map(a=>({...a,publishedAt:toDate(a.publishedAt)})),isFollowed:dto.isFollowed,
     files:dto.files?.map(f=>({attachmentId:f.attachmentId,fileName:f.fileName,sizeBytes:f.sizeBytes})),
   };

@@ -13,6 +13,8 @@ import { startNotificationReminderJob } from './jobs/notificationReminders.ts';
 import { startRequestEvidenceCleanup } from './jobs/requestEvidenceCleanup.ts';
 import { closePhaseCConnections, requestRuntime } from './connections/phaseC.ts';
 import { startRequestAssignmentWorker } from './services/RequestAssignmentService.ts';
+import { startAiMaintenance } from './jobs/aiMaintenance.ts';
+import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
 
 // this will be added when i make the database
 // import DbConnection from './connections/DbConnection.ts';
@@ -25,6 +27,8 @@ const stopNotificationDeliveryWorker = startNotificationDeliveryWorker(
 	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(),
 		new NotificationPreferenceRepository(DbConnection.pool),requestRuntime?.noticeAccess)
 );
+// Deletes AI flags older than 30 days (specs/003 FR-032), now and every 24 hours.
+const stopAiMaintenance = startAiMaintenance(new AdminAiFlagRepository(DbConnection.pool));
 const stopNotificationReminderJob = startNotificationReminderJob(
 	new NotificationService(new NotificationRepository(DbConnection.pool), new ExternalEmailClient(), new NotificationPreferenceRepository(DbConnection.pool))
 );
@@ -42,6 +46,7 @@ const server = app.listen(config.server.port, () => {
 async function shutdown() {
 	stopNotificationDeliveryWorker();
 	stopNotificationReminderJob();
+	stopAiMaintenance();
 	stopRequestEvidenceCleanup?.();
 	stopRequestAssignment?.();
 	server.close(async (err) => {

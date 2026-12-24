@@ -10,6 +10,8 @@ export interface MockSession {
   endsAt: string;
   accessMode: "online" | "offline" | "hybrid";
   location: string | null;
+  /** specs/011: the room; `location` then holds its composed label. */
+  roomId?: string | null;
   accessLink: string | null;
   capacity: number | null;
 }
@@ -25,7 +27,7 @@ export interface MockActivity {
   semesterId: string | null;
   secondSemesterId: string | null;
   scoringSemesterId: string | null;
-  eligibility: { enrollmentYears: number[]; facultyIds: string[] };
+  eligibility: { enrollmentYears: number[]; facultyIds: string[]; programIds?: string[] };
   registrationOpensAt: string | null;
   registrationClosesAt: string | null;
   cancellationDeadline: string | null;

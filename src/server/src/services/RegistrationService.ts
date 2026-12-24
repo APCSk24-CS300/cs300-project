@@ -112,7 +112,9 @@ export class RegistrationService {
 		return (activity.eligibleYearFrom == null || student.enrollmentYear >= activity.eligibleYearFrom)
             && (activity.eligibleYearThrough == null || student.enrollmentYear <= activity.eligibleYearThrough)
 			&& (activity.eligibleYears === undefined || activity.eligibleYears.length === 0 || activity.eligibleYears.includes(student.enrollmentYear))
-            && (activity.eligibleFaculties.length === 0 || activity.eligibleFaculties.some((f) => f.id === student.facultyId));
+            && (activity.eligibleFaculties.length === 0 || activity.eligibleFaculties.some((f) => f.id === student.facultyId))
+			&& (!activity.eligiblePrograms || activity.eligiblePrograms.length === 0
+				|| (student.programId != null && activity.eligiblePrograms.some((p) => p.id === student.programId)));
 	}
 
 	private isWindowOpen(activity: ActivityRecord, at: Date): boolean {

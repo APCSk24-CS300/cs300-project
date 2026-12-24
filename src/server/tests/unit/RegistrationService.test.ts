@@ -425,3 +425,12 @@ test('cancelled activity with wasPublished true stays readable in getActivity wh
 	assert.deepEqual(await service.register('student', 'PUB-CANCEL', {}), { kind: 'not_found' });
 	assert.equal(await service.getActivity('DRAFT-CANCEL', 'student'), null);
 });
+
+test('program eligibility (specs/011) joins the faculty and year rules for detail and registration', async () => {
+	const { service } = setup([fakeActivity({ id: 'TT_ONLY', eligibleProgramIds: ['4'] }), fakeActivity({ id: 'ANY_PROGRAM', eligibleProgramIds: [] })]);
+	assert.equal((await service.getActivity('TT_ONLY', 'student'))?.eligible, true, 'the student is in program 4');
+	assert.equal((await service.getActivity('TT_ONLY', 'student2'))?.eligible, false, 'no program known yet');
+	assert.deepEqual(await service.register('student2', 'TT_ONLY', {}), { kind: 'not_eligible' });
+	assert.equal((await service.register('student', 'TT_ONLY', {})).kind, 'ok');
+	assert.equal((await service.getActivity('ANY_PROGRAM', 'student2'))?.eligible, true, 'empty means every program');
+});

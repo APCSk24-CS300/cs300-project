@@ -52,8 +52,16 @@ const PROFILE_MESSAGES: Partial<Record<ErrorContext, Partial<Record<ApiErrorCode
   },
 };
 
+/** `payload.data.reason` of a refused chat request, if the BE sent one. */
+function rejectionReason(body: Record<string, unknown> | undefined): string | null {
+  const payload = body?.payload;
+  const data = payload && typeof payload === "object" ? (payload as Record<string, unknown>).data : null;
+  const reason = data && typeof data === "object" ? (data as Record<string, unknown>).reason : null;
+  return typeof reason === "string" ? reason : null;
+}
+
 /** UC-06 copy. The BE sends 429 (rate limit, `Retry-After`) and 503 (AI down or out of quota). */
-function aiChatMessage(error: { status: number; code: ApiErrorCode; retryAfterSeconds?: number }): string {
+function aiChatMessage(error: { status: number; code: ApiErrorCode; retryAfterSeconds?: number; body?: Record<string, unknown> }): string {
   if (error.status === 429) {
     const seconds = error.retryAfterSeconds;
     return seconds !== undefined && Number.isFinite(seconds) && seconds > 0
@@ -61,7 +69,13 @@ function aiChatMessage(error: { status: number; code: ApiErrorCode; retryAfterSe
       : msg("errors.aiRate");
   }
   if (error.code === "FORBIDDEN") return msg("errors.aiForbidden");
-  if (error.code === "VALIDATION_FAILED") return msg("errors.aiInvalid");
+  if (error.code === "VALIDATION_FAILED") {
+    // The BE says why (`payload.data.reason`): only a too-long text asks the student to shorten it.
+    const reason = rejectionReason(error.body);
+    if (reason === "too_long") return msg("errors.aiTooLong");
+    if (reason === "stale_history") return msg("errors.aiStaleHistory");
+    return msg("errors.aiInvalid");
+  }
   return msg("errors.aiUnavailable");
 }
 
@@ -99,6 +113,9 @@ const MESSAGES: Partial<Record<ApiErrorCode, string>> = {
   ADMINISTRATORS_MANAGE_REQUIRED: msg("errors.administratorsManage"),
   LAST_PERMISSION_HOLDER: msg("errors.lastPermissionHolder"),
   CATEGORY_IN_USE: msg("errors.categoryInUse"),
+  IN_USE: msg("errors.referenceInUse"),
+  DUPLICATE_MAPPING: msg("errors.duplicateMapping"),
+  NEXT_YEAR_MISSING: msg("errors.nextYearMissing"),
   NETWORK_ERROR: UNAVAILABLE,
   SERVICE_UNAVAILABLE: UNAVAILABLE,
   UNKNOWN: UNAVAILABLE,

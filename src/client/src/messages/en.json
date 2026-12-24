@@ -652,7 +652,10 @@
       "noDescription": "No description yet.",
       "files": "Files",
       "filesUnsaved": "Attachments: not saved yet. Files can be added once the draft is saved.",
-      "noFiles": "No files."
+      "noFiles": "No files.",
+      "download": "Download",
+      "downloadName": "Download {name}",
+      "downloadFailed": "Could not download the file. Please try again."
     }
   },
   "auth": {
@@ -1897,20 +1900,7 @@
     "preview": {
       "untitled": "Untitled activity",
       "noCategory": "No category yet",
-      "noOrganization": "No organization yet",
-      "notSet": "Not set",
-      "and": "{first} and {second}",
-      "range": "{from} to {to}",
-      "afterSession": "Set after a session is added",
-      "unlimited": "Unlimited",
-      "places": "{count} places",
-      "session": "Session {number}: {mode}",
-      "noLocation": "Location not set",
-      "noLink": "Link not set",
-      "everyYear": "Every enrollment year",
-      "everyFaculty": "Every faculty",
-      "waitingList": "A waiting list opens when the activity is full",
-      "noWaitingList": "No waiting list"
+      "noOrganization": "No organization yet"
     },
     "import": {
       "row": "Row",
@@ -3119,8 +3109,7 @@
     },
     "preview": {
       "note": "Preview: students register here once the activity is published.",
-      "capacity": "Capacity",
-      "registrationPeriod": "Registration period"
+      "capacityNotSet": "Capacity not set"
     }
   },
   "participationHistory": {

@@ -104,6 +104,9 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 	// D3.2-v18: student usage bars (specs/003 FR-018), after the student lookups.
 	assertOrder(['054_ai_student_lookups', '055_ai_student_limits']);
 	assert.equal(plan.find(row => row.name === '055_ai_student_limits')?.phase, 'extension');
+	// D3.2-v19: accent-insensitive Activity Discovery search (#186), after the student usage bars.
+	assertOrder(['055_ai_student_limits', '056_activity_discovery_fold']);
+	assert.equal(plan.find(row => row.name === '056_activity_discovery_fold')?.phase, 'extension');
 	assert.equal(plan.find(row => row.name === '052_ai_flag_history')?.phase, 'extension');
 
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');

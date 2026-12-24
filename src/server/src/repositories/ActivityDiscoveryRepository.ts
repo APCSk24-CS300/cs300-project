@@ -65,6 +65,9 @@ const BASE_SELECT = `
  ) mine ON true
 `;
 
+const UPCOMING_FIRST = `CASE WHEN min(s.starts_at) IS NULL THEN 1 WHEN max(s.ends_at) < now() THEN 2 ELSE 0 END,
+ CASE WHEN max(s.ends_at) >= now() THEN min(s.starts_at) END, min(s.starts_at) DESC`;
+
 function summary(row: SummaryRow): ActivityDiscoverySummary {
 	const confirmedCount = Number(row.confirmed_count ?? 0);
 	return {
@@ -108,7 +111,7 @@ export class ActivityDiscoveryRepository implements ActivityDiscoveryStore {
         if (filters.topic?.length) add(filters.topic, n => `a.topic = ANY($${n}::text[])`);
         if (filters.scoreCriterionId?.length) add(filters.scoreCriterionId, n => `EXISTS (SELECT 1 FROM activity_published_points_v pts WHERE pts.activity_id=a.activity_id AND pts.criterion_id = ANY($${n}::text[]))`);
         const having = filters.registrationStatus?.length ? ` HAVING CASE WHEN a.registration_opens_at > now() THEN 'upcoming' WHEN a.registration_closes_at <= now() THEN 'closed' WHEN NOT EXISTS (SELECT 1 FROM "ActivitySchedule" available_session WHERE available_session.activity_id = a.activity_id AND (available_session.capacity IS NULL OR (SELECT count(DISTINCT rs.registration_id) FROM "RegistrationSession" rs JOIN "Registration" session_registration ON session_registration.registration_id = rs.registration_id WHERE rs.schedule_id = available_session.schedule_id AND session_registration.status = 'confirmed') < available_session.capacity)) THEN 'full' ELSE 'open' END = ANY($${values.push(filters.registrationStatus)}::text[])` : '';
-        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY has_mandatory_sessions DESC, min(s.starts_at) NULLS LAST, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
+        const sql = `${BASE_SELECT} WHERE ${where.map(x=>`(${x})`).join(' AND ')} GROUP BY a.activity_id,c.name,o.name,sem.semester_id,sem2.semester_id,mine.registration_id,mine.status,mine.queue_sequence,viewer.user_id${having} ORDER BY CASE WHEN COALESCE(bool_or(COALESCE((to_jsonb(s)->>'is_mandatory')::boolean, false)), false) AND (max(s.ends_at) IS NULL OR max(s.ends_at) >= now()) THEN 0 ELSE 1 END, ${UPCOMING_FIRST}, lower(a.title), a.activity_id${paging ? ` LIMIT ${Math.trunc(paging.limit)} OFFSET ${Math.trunc(paging.offset)}` : ''}`;
         const { rows } = await this.pool.query<SummaryRow>(sql, values);
         return rows.map(summary);
     }

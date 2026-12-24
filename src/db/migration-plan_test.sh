@@ -107,6 +107,10 @@ assert_extensions() {
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v18' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '055_ai_student_limits') = 1"
     assert_sql "NOT EXISTS (SELECT FROM \"SystemSetting\" WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000')))"
+    # D3.2-v19: accent-insensitive Activity Discovery search (#186).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
+    assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
 }
 
 history dev

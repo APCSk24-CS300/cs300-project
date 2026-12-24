@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { ActivityRegistrationView } from "@/features/registrations/components/ActivityRegistrationView";
 import { ManagerRegistrationsView } from "@/features/registrations/components/ManagerRegistrationsView";
 import { MyRegistrationsView } from "@/features/registrations/components/MyRegistrationsView";
@@ -8,6 +9,8 @@ import { OpenActivitiesView } from "@/features/registrations/components/OpenActi
 import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { RealRegistrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
 import { readRegistrationDb, resetRegistrationDb, updateRegistrationDb } from "@/mocks/db/registration-store";
+import { server } from "@/mocks/node";
+import { apiUrl } from "@/mocks/utils/shape";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
 /**
@@ -139,6 +142,7 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
     const first = renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
     expect(await screen.findByText("Community Service")).toBeInTheDocument();
     expect(screen.getByText("Enabled when full")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Files" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Registration" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Follow/ })).not.toBeInTheDocument();
     first.unmount();
@@ -166,6 +170,27 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
     expect(screen.getByRole("button", { name: "Extra information" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", expect.stringContaining(encodeURIComponent("Linh Trung campus, Room A12")));
     await expectNoA11yViolations(container);
+  });
+
+  it("lists the files of the activity, downloads one by its name and reports a failed download", async () => {
+    signInAs(STUDENT);
+    const real = new RealRegistrationService();
+    const service = failing({ getActivity: async (id) => ({ ...(await real.getActivity(id)), files: [{ attachmentId: "800", fileName: "rules.pdf", sizeBytes: 2048 }] }) });
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:rules");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+    server.use(http.get(apiUrl("/activities/:activityId/attachments/:attachmentId"), () => new HttpResponse(new Uint8Array([1]), { headers: { "Content-Type": "application/pdf" } })));
+    renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" service={service} />);
+    const button = await screen.findByRole("button", { name: "Download rules.pdf" });
+    await userEvent.click(button);
+    await waitFor(() => expect(saved).toEqual(["rules.pdf"]));
+    server.use(http.get(apiUrl("/activities/:activityId/attachments/:attachmentId"), () => HttpResponse.json({ success: false, code: "NOT_FOUND", message: "No", errors: [] }, { status: 404 })));
+    await userEvent.click(button);
+    expect(await screen.findByText("Could not download the file. Please try again.")).toBeInTheDocument();
+    create.mockRestore();
+    revoke.mockRestore();
+    click.mockRestore();
   });
 
   it("shows pending approval, no seat limit, no schedule, few places and a cancelled activity from the detail response", async () => {

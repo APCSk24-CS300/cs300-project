@@ -66,6 +66,7 @@ export function ManagerTrainingScoreAssistant({ report, query }: { report: Manag
         ...current,
         { id: `m${id}`, role: "user", text: question },
         { id: `m${id + 1}`, role: "assistant", text: reply.text, blocked: reply.blocked, signature: reply.signature,
+          ...(reply.shownActivityIds.length > 0 ? { shownActivityIds: reply.shownActivityIds } : {}),
           activities: reply.activities, ...(reply.proposal ? { proposal: reply.proposal } : {}) },
       ]);
       if (kind === "summary" && !reply.blocked) setSummaryText(reply.text);

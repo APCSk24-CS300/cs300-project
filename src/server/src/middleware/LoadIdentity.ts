@@ -59,7 +59,8 @@ export function createLoadIdentity(store: IdentityStore): RequestHandler {
 				? claims.faculty_id
 				: (roles.includes('student') ? await store.getFacultyId(userId) : null);
 
-			const identity: AIIdentity = { userId, roles, facultyId };
+			const managerTools = roles.includes('manager') && await store.hasPermission(userId, 'ai.chat.manager_tools');
+			const identity: AIIdentity = { userId, roles, facultyId, ...(managerTools ? { managerTools } : {}) };
 			res.locals.identity = identity;
 		} catch {
 			console.error(`[AI] ${new Date().toISOString()} user=${userId} kind=identity_lookup_failed`);

@@ -15,6 +15,7 @@ export interface RetrievalQuery {
 	sourceTypes: string[],
 	audiences: string[],     // from the verified role
 	limit?: number,          // at most MAX_CHUNKS
+	facultyId?: string | null, // from the verified identity
 	threshold?: number       // drop hits farther than this; undefined keeps every hit (the caller labels them)
 }
 
@@ -58,7 +59,8 @@ export class Retriever {
 			this.remember(key, entry);
 		}
 		const limit = Math.min(Math.max(1, q.limit ?? MAX_CHUNKS), MAX_CHUNKS);
-		const hits = await this.store.search({ embedding: entry!.vector, sourceTypes: q.sourceTypes, audiences: q.audiences, limit });
+		const hits = await this.store.search({ embedding: entry!.vector, sourceTypes: q.sourceTypes, audiences: q.audiences, limit,
+			facultyId: q.facultyId ?? null });
 		const kept = q.threshold === undefined ? hits : hits.filter(h => h.distance <= q.threshold!);
 		return { hits: kept, embeddingTokens: tokens, cached };
 	}
@@ -88,8 +90,20 @@ export interface HandbookPassage {
 }
 
 /** Knowledge search for the chat: chunks within the 0.35 threshold, closest first. */
+/** One piece of an uploaded document (hosting rules, venue list, FAQ) as the chat model sees it (manager tools, US6). */
+export interface KnowledgePassage {
+	source: string,          // source type, source id and piece, e.g. hosting_rule:outdoor-2026#0
+	trust: 'official' | 'staff_written',
+	distance: number,
+	content: string
+}
+
+export type ManagerSourceType = 'hosting_rule' | 'venue_list';
+
 export interface PolicySearch {
 	searchPolicy(query: string, limit: number): Promise<PolicyPassage[]>,
+	/** Manager documents (US6). `indexed` is false when no document of the type was ever uploaded. */
+	searchManagerDocs?(sourceType: ManagerSourceType, query: string, limit: number, facultyId: string | null): Promise<{ indexed: boolean, passages: KnowledgePassage[] }>,
 	/** Optional so older fakes still work; the search_handbook tool is offered only when it exists. */
 	searchHandbook?(query: string, limit: number): Promise<HandbookPassage[]>
 }
@@ -109,6 +123,14 @@ export class RetrieverPolicySearch implements PolicySearch {
 			return { policy_key: h.sourceId.slice(0, i), section_key: h.sourceId.slice(i + 1), trust: h.trust,
 				distance: Math.round(h.distance * 1000) / 1000, content: escapeTags(h.content) };
 		});
+	}
+
+	async searchManagerDocs(sourceType: ManagerSourceType, query: string, limit: number, facultyId: string | null) {
+		if (await this.retriever.indexedCount(sourceType) === 0) return { indexed: false, passages: [] };
+		const out = await this.retriever.search({ text: query, sourceTypes: [sourceType], audiences: ['public', 'manager'], limit, facultyId,
+			threshold: MATCH_THRESHOLD });
+		return { indexed: true, passages: out.hits.map(h => ({ source: `${h.sourceType}:${h.sourceId}#${h.chunkIndex}`, trust: h.trust,
+			distance: Math.round(h.distance * 1000) / 1000, content: escapeTags(h.content) })) };
 	}
 
 	async searchHandbook(query: string, limit: number): Promise<HandbookPassage[]> {

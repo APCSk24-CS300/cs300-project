@@ -32,7 +32,7 @@
 | BR-ACT-11 | An assigned Activity Manager may publish announcements only for activities within their management scope. | R | BR `ActivityAnnouncement`; UC-19 |
 | BR-ACT-12 | Relevant updates and announcements to published activities must trigger notification handling for affected followers and registrants. | N | UC-18 A9; UC-19; UC-17 |
 | BR-ACT-13 | When an activity's capacity is reduced below its confirmed participant count, the excess most-recently registered confirmed participants must be moved to the front of the waiting list (if enabled) and notified. | N | UC-18 A8 |
-| BR-ACT-14 | For activity with multiple sessions, Activity Managers must define the schedule, capacity, location of each session and the minimum number of sessions students must attend to qualify for training scores. The total number of sessions is determined by the scheduled sessions, and the minimum required sessions must be between 1 and the total. If the number of sessions changes, the minimum attendance requirement must be revalidated and adjusted if necessary. |  |  |
+| BR-ACT-14 | For activity with multiple sessions, Activity Managers must define the schedule, capacity, location of each session and the minimum number of sessions students must attend to qualify for training scores. Individual sessions may also be marked mandatory (`ActivitySchedule.is_mandatory`), requiring attendance in addition to the minimum count. The total number of sessions is determined by the scheduled sessions, and the minimum required sessions must be between 1 and the total. If the number of sessions changes, the minimum attendance requirement must be revalidated and adjusted if necessary. |  |  |
 | BR-ACT-15 | All published activity announcements must be displayed on the corresponding activity's detail page. | N | V Feature 5; UC-19 |
 | BR-ACT-16 | An activity may span a maximum of two consecutive semesters, but its training scores must be awarded in only one designated semester. | N | Proposed |
 | BR-ACT-17 | Activities may take place within a single day or span multiple days. |  |  |
@@ -108,10 +108,10 @@
 | BR-SCO-15 | Credit for a prior activity granted through recognition must not duplicate credit already issued to the same student for that same activity and criterion. | E | BR recognition anti-duplication constraint; V NFR-REL-03 |
 | BR-SCO-16 | Only authorized Student Affairs Office Managers may issue UC-22 deductions in their assigned faculty scope. Record the rule, points and responsible Manager with audit provenance. |  |  |
 | BR-SCO-17 | Only authorized Student Affairs Office Managers may issue UC-22 awards in their assigned faculty scope. Record a stable occurrence or logical assessment, applicable rule or status and submission provenance. |  |  |
-| BR-SCO-18 | Bound six categories independently at zero and 20, 25, 20, 25, 10 and 20, then cap their sum at 100. Classify separately. |  |  |
+| BR-SCO-18 | Under the active handbook policy (`hcmus-1028-2020-handbook-v1`, Decision 1028/QĐ-KHTN-CTSV), bound five positive categories at 0 and 30, 20, 25, 25, and 30 respectively, add uncapped signed Category 6 deductions (including rule 6.4: `-20` incomplete civic orientation attendance, `-10` missing/failed assessment), and clamp the final semester total to `[0, 100]`. Legacy `hcmus-1028-2020-v1` (caps `20, 25, 20, 25, 10, 20`) applies only to historical bindings. Classify separately. |  |  |
 | BR-SCO-19 | Approved activity configuration distinguishes required base credit, participation without numeric credit and deferred outcomes. Fixed amounts follow the historical rule. Responsible Managers choose integers where a rule permits a reviewed value. |  |  |
 | BR-SCO-20 | Preserve valid signed source values. Apply eligibility, exclusivity, supplementary groups, policy limits, category bounds and orientation override at evaluation. Keep immutable correction and revocation history. |  |  |
-| BR-SCO- | New scoring policies must take effect no earlier than the start of the next semester. They must not be applied retroactively or alter scores calculated under previous policies. |  |  |
+| BR-SCO-21 | New scoring policies must take effect no earlier than the start of the next semester. They must not be applied retroactively or alter scores calculated under previous policies. |  |  |
 
 ### 2.6 Recognition requests and appeals
 
@@ -142,7 +142,7 @@
 
 | ID | Business rule | Origin | Source |
 | --- | --- | --- | --- |
-| BR-NOT-01 | Students with Confirmed registrations must receive notifications about upcoming activities (3 days before the start time), activity changes, cancellation deadlines, and activity announcements. | R | BR `Notification`; V Feature 8; V Feature 8; UC-17/19 |
+| BR-NOT-01 | Students with Confirmed registrations must receive notifications about upcoming activities (3 days before the start time), activity changes, cancellation deadlines, and activity announcements. Eligible unregistered students also receive a 72-hour closing-soon reminder for published/ongoing activities with mandatory sessions. | R | BR `Notification`; V Feature 8; UC-17/19 |
 | BR-NOT-02 | Notification recipients must be selected using the relevant follow, registration, waiting-list, or request relationship; unrelated students must not receive private updates. | N | UC-17 A1/A2; V NFR-SEC-04 |
 | BR-NOT-03 | Students and managers must be able to read in-app notifications and have their read/unread state maintained. | R | BR `Notification`; UC-17 Basic Flow |
 | BR-NOT-04 | When an applicable notification is sent by email, delivery must be handled through an external email service in addition to the in-app notification. | N | V NFR-COM-05; UC-17 |
@@ -162,7 +162,7 @@
 | BR-CAL-03 | When a registered session is rescheduled, relocated, or cancelled, the student's in-app calendar must be updated accordingly. |  |  |
 | BR-CAL-04 | Calendar exports must contain the latest eligible session information at the time of export. |  |  |
 
-### 2.8 Administration, data exchange, reports, and record integrity
+### 2.9 Administration, data exchange, reports, and record integrity
 
 | ID | Business rule | Origin | Source |
 | --- | --- | --- | --- |
@@ -179,7 +179,7 @@
 | BR-ADM-11 | Administrators must assign Student Affairs Office Managers to specific faculties. Each Manager may be responsible for one or more faculties. Activity recognition requests must be assigned to an authorized Manager responsible for the submitting student's faculty. If no eligible Manager is available, the request remains Pending Assignment. |  |  |
 | BR-ADM-12 | A user may have only one role per account. Users who need multiple roles, such as Student, Activity Manager, or University Administrator, must use separate accounts for each role. Each account must be assigned its role by an authorized Administrator and grant only the permissions associated with that role. |  |  |
 
-### 2.9 Dashboard
+### 2.10 Dashboard
 | ID | Business Rule | Action |
 |---|---|---|
 | BR-OVR-01 | The dashboard must display information relevant to the user's assigned roles and permissions.|  |  |

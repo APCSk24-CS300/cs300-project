@@ -31,7 +31,7 @@ export interface RequestLogRow {
 /** One AiToolCall row: a lookup the model asked for during a request. */
 export interface ToolCallRow {
 	toolName: string,
-	arguments: Record<string, unknown>,   // as the model sent them; never contains an identity
+	arguments: Record<string, unknown>,   // as the model sent them, free text redacted (UsageLogger.argumentsForLog, FR-031); never contains an identity
 	allowed: boolean,
 	rowCount: number | null,
 	durationMs: number
@@ -41,6 +41,9 @@ export interface RequestLogStore {
 	insert(row: RequestLogRow): Promise<void>,
 	insertToolCalls?(requestId: string, calls: ToolCallRow[]): Promise<void>
 }
+
+/** Input blocks that count toward a pause (FR-020): the classifier's and the rule filter's flagged verdicts. */
+export const PAUSE_BLOCK_REASONS = ['classifier_injection', 'classifier_other_person_data', 'rule_injection', 'rule_sql_probe'];
 
 /** RequestLogStore over the AiRequestLog table (ai_gateway role). */
 export class AiRequestLogRepository implements RequestLogStore {
@@ -81,7 +84,46 @@ export class AiRequestLogRepository implements RequestLogStore {
 			 r.latencyMs, r.llmLatencyMs ?? null, r.retrievalMs ?? null, r.toolRounds, r.sourceCount]);
 	}
 
+	/**
+	 * Times of the user's flagged requests since a moment: rows blocked by the input classifier as an injection attempt or a question about another person (FR-020). Reads only metadata, so <code>ai_gateway</code> needs no grant on AiFlag.
+	 * @param {string} userId - The verified caller.
+	 * @param {Date} since - The earliest time to include.
+	 * @returns {Promise<Date[]>} Oldest first.
+	 *
+	 * @example <caption>Usage</caption>
+	 * await repo.flaggedRequestTimes('23127001', new Date(Date.now() - FLAG_LOOKBACK_MS));
+	 */
+	async flaggedRequestTimes(userId: string, since: Date): Promise<Date[]> {
+		const { rows } = await this.pool.query<{ created_at: Date }>(
+			`SELECT created_at FROM "AiRequestLog"
+			 WHERE user_id = $1 AND outcome = 'blocked_input' AND created_at >= $2
+			   AND block_reason = ANY($3)
+			 ORDER BY created_at`,
+			[userId, since, PAUSE_BLOCK_REASONS]);
+		return rows.map(r => r.created_at);
+	}
+
 	/** Inserts the request's tool calls; call after insert() because of the foreign key. */
+	/**
+	 * Model calls made since a time, for the project day counter (ProjectLimiter): one per request that reached the
+	 * model plus one per tool round. Requests that failed at the provider count too.
+	 */
+	async modelCallsSince(since: Date): Promise<number> {
+		const { rows } = await this.pool.query<{ n: string | null }>(
+			`SELECT COALESCE(sum(1 + tool_rounds), 0) AS n FROM "AiRequestLog"
+			 WHERE created_at >= $1 AND (model IS NOT NULL OR block_reason LIKE 'llm\\_%')`, [since]);
+		return Number(rows[0]?.n ?? 0);
+	}
+
+	/**
+	 * Estimated cost of the requests made since a time (the monthly budget, design 7.4). Runs as ai_gateway.
+	 */
+	async costSince(since: Date): Promise<number> {
+		const { rows } = await this.pool.query<{ cost: string | null }>(
+			'SELECT COALESCE(sum(cost_usd), 0) AS cost FROM "AiRequestLog" WHERE created_at >= $1', [since]);
+		return Number(rows[0]?.cost ?? 0);
+	}
+
 	async insertToolCalls(requestId: string, calls: ToolCallRow[]): Promise<void> {
 		for (const c of calls) {
 			await this.pool.query(

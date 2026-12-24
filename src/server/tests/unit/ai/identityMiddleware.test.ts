@@ -18,7 +18,9 @@ function run(handler: any, user: unknown) {
 
 const store = new FakeIdentityStore({
 	s1: { roles: ['student'], facultyId: 'F2', permissions: ['ai.chat'] },
-	m1: { roles: ['manager'], permissions: ['ai.chat', 'ai.chat.manager_tools'] }
+	m1: { roles: ['manager'], permissions: ['ai.chat', 'ai.chat.manager_tools'] },
+	m2: { roles: ['manager'], permissions: ['ai.chat'] },
+	s2: { roles: ['student'], facultyId: 'F2', permissions: ['ai.chat', 'ai.chat.manager_tools'] }
 }, true);
 
 test('LoadIdentity reads roles and faculty from the database when the token has none', async () => {
@@ -32,9 +34,13 @@ test('LoadIdentity prefers role and faculty claims in the token, ignoring unknow
 	assert.deepEqual(out.locals.identity, { userId: 's1', roles: ['student'], facultyId: 'F9' });
 });
 
-test('LoadIdentity gives staff no faculty', async () => {
+test('LoadIdentity gives staff no faculty; manager tools only for managers holding ai.chat.manager_tools', async () => {
 	const out = await run(createLoadIdentity(store), { sub: 'm1' });
-	assert.deepEqual(out.locals.identity, { userId: 'm1', roles: ['manager'], facultyId: null });
+	assert.deepEqual(out.locals.identity, { userId: 'm1', roles: ['manager'], facultyId: null, managerTools: true });
+	const without = await run(createLoadIdentity(store), { sub: 'm2' });
+	assert.deepEqual(without.locals.identity, { userId: 'm2', roles: ['manager'], facultyId: null });
+	const student = await run(createLoadIdentity(store), { sub: 's2' });
+	assert.deepEqual(student.locals.identity, { userId: 's2', roles: ['student'], facultyId: 'F2' }, 'a student never gets them');
 });
 
 test('LoadIdentity: no subject -> 401; database error -> 503', async () => {

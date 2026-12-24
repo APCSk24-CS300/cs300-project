@@ -13,6 +13,8 @@ export interface AssistantChatState {
   messages: ChatMessage[];
   /** The question being answered (sending) or the one that failed (error). Not in `messages`. */
   pendingText: string | null;
+  /** The registration results sent with the pending question: they were saved even if the question fails. */
+  pendingOutcomes: readonly RegistrationOutcome[];
   error: unknown;
   /**
    * Asks a question. Ignored while another one is in flight (the BE allows one at a time) or when blank.
@@ -83,7 +85,9 @@ export function useAssistantChat(service: AssistantService = assistantService, u
             ...current,
             { id: `m${id}`, role: "user", text },
             { id: `m${id + 1}`, role: "assistant", text: reply.text, blocked: reply.blocked, signature: reply.signature,
-              activities: reply.activities, ...(reply.proposal ? { proposal: reply.proposal } : {}) },
+              ...(reply.shownActivityIds.length > 0 ? { shownActivityIds: reply.shownActivityIds } : {}),
+              activities: reply.activities, ...(reply.proposal ? { proposal: reply.proposal } : {}),
+              ...(reply.flagged ? { flagged: true } : {}), ...(reply.sources.length > 0 ? { sources: reply.sources } : {}) },
           ]);
           setPending(null);
         })
@@ -126,5 +130,6 @@ export function useAssistantChat(service: AssistantService = assistantService, u
       ? "empty"
       : "success";
 
-  return { status, messages, pendingText: pending?.text ?? null, error: pending?.error ?? null, send, retry, reset, recordChecklist };
+  return { status, messages, pendingText: pending?.text ?? null, pendingOutcomes: pending?.outcomes ?? [], error: pending?.error ?? null,
+    send, retry, reset, recordChecklist };
 }

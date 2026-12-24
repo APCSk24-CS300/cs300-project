@@ -1653,6 +1653,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ai/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List flagged AI requests
+         * @description The review queue (specs/003 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
+         */
+        get: operations["listAiFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get one flagged AI request
+         * @description The redacted question, reply and chat history, the category and severity, the request's metadata (no content) and its tool calls. Requires `ai.flags.review`.
+         */
+        get: operations["getAiFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Review a flagged AI request
+         * @description An open flag moves once to `false_positive`, `confirmed_abuse` or `bypass_found`; the note is the reason kept in `AuditLog` (action `ai.flag.review`). Requires `ai.flags.review`; the reviewer must be an administrator.
+         */
+        patch: operations["reviewAiFlag"];
+        trace?: never;
+    };
+    "/admin/ai/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI usage totals
+         * @description Requests, users, tokens, estimated cost, blocked questions, outcomes and response times for the range, and this months cost against the monthly budget (specs/003 FR-025). Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/usage/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI usage by day, topic, outcome or role
+         * @description Requests, cost and blocked questions per group, ordered by key. Days are calendar days in Asia/Saigon. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiUsageSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/usage/top-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users with the most AI requests
+         * @description The users with the most requests or blocked questions in the range. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiTopUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI request metadata
+         * @description AiRequestLog rows, newest first. Never contains a question or a reply. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["listAiRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One AI request
+         * @description The request metadata with its tool calls and flag. The flags redacted question and reply are included only when the caller also holds `ai.flags.review`. Requires `ai.usage.read`. Added in 1.15.0.
+         */
+        get: operations["getAiRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI settings
+         * @description Every `ai.*` setting as a typed value, with the keys that can be changed. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        get: operations["getAiSettings"];
+        /**
+         * Change AI settings
+         * @description Changes one or more settings in one transaction with one `AuditLog` row (`ai.settings.update`, the reason, the values before and after). Unknown, read-only or wrongly typed keys are `400`. Takes effect in the assistant within 10 s. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        put: operations["updateAiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/users/{userId}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A users AI limits
+         * @description The administrators overrides (null means the role default), both usage bars and any pause. Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        get: operations["getAiUserQuota"];
+        /**
+         * Change a users AI limits
+         * @description Sets bar sizes (null for the role default), switches the assistant off or on for the user, or lifts a pause (`clearCooldown`: earlier flagged questions stop counting). At least one change and a reason; one `AuditLog` row (`ai.user_quota.update`). Requires `ai.settings.manage`. Added in 1.15.0.
+         */
+        put: operations["updateAiUserQuota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI knowledge sources
+         * @description Uploaded procedures, FAQ, hosting rules and venue lists with their chunk counts and how many chunks were flagged for injection text (flagged chunks are never retrieved). Requires `ai.knowledge.manage`. Added in 1.15.0.
+         */
+        get: operations["listAiKnowledge"];
+        put?: never;
+        /**
+         * Upload or replace an AI knowledge document
+         * @description Chunks, embeds and indexes one document (at most 200 KB). The same `sourceType` and `sourceId` replace the earlier upload; only changed pieces are embedded again. Hosting rules and venue lists feed the manager tools (US6). One `AuditLog` row (`ai.knowledge.upload`). Requires `ai.knowledge.manage`. `429 AI_QUOTA_EXCEEDED` when the embedding quota is used up, `503` when the embedding service fails otherwise (1.16.2). Added in 1.15.0.
+         */
+        post: operations["uploadAiKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai/knowledge/{sourceType}/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop using an AI knowledge source
+         * @description Sets every chunk of the source inactive, with a reason in the body; one `AuditLog` row (`ai.knowledge.delete`). Requires `ai.knowledge.manage`. Added in 1.15.0.
+         */
+        delete: operations["deleteAiKnowledge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports/activities": {
         parameters: {
             query?: never;
@@ -2348,6 +2586,26 @@ export interface paths {
          * @description Send one question plus the earlier turns of the conversation and get the assistant's answer (UC-06). The server stores no conversations, so the client sends the history with every request. Off-topic, injection or other-person-data questions are answered `200` with `blocked: true` and a fixed refusal. Requires the `ai.chat` permission (students and managers). At most 10 requests per minute per user. Uses the backend `ServiceResponse` envelope, not `{ success, data }` (API-GAP-AI-01). Also served at the unversioned `/api/ai/chat` and its phase 1 alias `/api/ai/prompt`.
          */
         post: operations["askAiAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/me/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my AI usage bars
+         * @description The caller's two usage bars (FR-015 to FR-018): the 5-hour bar starts at the first question after the previous window ended, the weekly bar resets every Monday at 00:00 Asia/Saigon. Also any pause and whether the assistant is on for the caller. Uses no units. Requires `ai.chat`. Uses the backend `ServiceResponse` envelope (API-GAP-AI-01). Also served at `/api/ai/me/quota`.
+         */
+        get: operations["getMyAiQuota"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4432,7 +4690,7 @@ export interface components {
                 avatarUrl: string;
             };
         };
-        /** @description The request contains only currentPassword and newPassword. New-password confirmation is checked by the FE before sending. The new password must be at least 6 characters. */
+        /** @description The request contains only currentPassword and newPassword. New-password confirmation is checked by the FE before sending. The new password must be at least 8 characters. */
         ChangePasswordRequest: {
             /** Format: password */
             currentPassword: string;
@@ -5771,6 +6029,8 @@ export interface components {
             text: string;
             /** @description Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`. */
             signature?: string;
+            /** @description Added in 1.16.0. Assistant turns only. The `activity_ids` the server returned with that reply, unchanged and in the same order (they are part of its `signature`). Lets a follow-up such as "register me for the first one" refer to the activities shown under that reply; the server looks each one up again before using it. */
+            activity_ids?: string[];
         };
         AiChatRequest: {
             /**
@@ -5781,6 +6041,10 @@ export interface components {
             history?: components["schemas"]["AiChatTurn"][];
         };
         AiChatReply: {
+            /** @description True when the question was blocked as an injection attempt or a request for another person's data and saved for review (FR-032); `reply` then ends with "This request was blocked and saved for review." */
+            flagged: boolean;
+            /** @description The policy sections and handbook passages the answer is based on (FR-034), without duplicates. Empty for refusals. */
+            sources: components["schemas"]["AiChatSource"][];
             /** @example You earn training points by joining verified activities such as volunteering, clubs and academic events... */
             reply: string;
             /** @description True when the safety filter refused the question; `reply` is then a fixed refusal. */
@@ -5792,7 +6056,9 @@ export interface components {
             request_id?: string;
             /** @description Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6). */
             signature?: string;
-            /** @description Activities the reply names, shown as a checklist under it. Taken from `search_activities` rows only. Empty for refusals. For a student's open search they come ranked and each carries `recommendation`. */
+            /** @description Added in 1.16.0. The ids of the activities shown under this reply, proposal first, then cards, in order. Present only when there are some. Covered by `signature`; send them back unchanged in this reply's `history` turn. */
+            activity_ids?: string[];
+            /** @description Activities shown as a checklist under the reply. They are exactly the rows the activity tools (search_activities, recommend_activities, find_activities_by_section, get_activity, check_registration) returned for this question, without duplicates and at most 10; when the reply names some of them, only those. Never taken from the model's text. Empty for refusals. Rows from recommend_activities carry `recommendation`. */
             activities: components["schemas"]["AiChatActivity"][];
             /** @description Registrations the assistant proposes (`propose_registrations`); nothing is registered until the student confirms. `null` when there is no proposal. */
             proposal: {
@@ -5830,8 +6096,13 @@ export interface components {
                 ends_at: string;
             }[];
             recommendation?: components["schemas"]["AiActivityRecommendation"];
+            /**
+             * @description Added in 1.16.0. Set when the student asked about a training-policy section that no open activity is linked to; this activity is an alternative that does not count toward that section. Decided by the server from the activities' own sections, never from the reply's wording.
+             * @example 2
+             */
+            not_counting_toward_section?: string;
         };
-        /** @description Why a student's ranked search picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
+        /** @description Why recommend_activities picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70% of a ranked list targets the score sections the student is missing points in, the rest their preferred categories (chosen interests and categories joined at least twice), or random activities without preferences. The client shows its own translation of the line; `text` is the English line. */
         AiActivityRecommendation: {
             /** @enum {string} */
             kind: "missing_points" | "preference" | "suggestion";
@@ -5862,8 +6133,328 @@ export interface components {
                 message: string;
                 data?: {
                     details?: string[];
+                    /**
+                     * @description On a 400 only. `stale_history` - an assistant turn's signature does not match, so the conversation must start again; `too_long` - every problem is a length problem; `invalid` - anything else.
+                     * @enum {string}
+                     */
+                    reason?: "stale_history" | "too_long" | "invalid";
                 };
             };
+        };
+        /** @description A passage an answer is based on. `label` is readable English; the client may show its own translation. */
+        AiChatSource: {
+            /** @enum {string} */
+            kind: "policy";
+            /** @example hcmus-1028-2020-v1 */
+            policy_key: string;
+            /** @example 4.1 */
+            section_key: string;
+            /** @example Training policy, section 4.1 */
+            label: string;
+        } | {
+            /** @enum {string} */
+            kind: "handbook";
+            /** @example stsv-2025:042 */
+            ref: string;
+            /** @example Student handbook: Quy chế đào tạo › Điều 12. Hoãn thi (page 75) */
+            label: string;
+        };
+        /** @description 429 of `/ai/chat` when the assistant is paused for the caller or a usage bar is full. Times are ISO 8601 UTC. */
+        AiLimitError: {
+            /** @example false */
+            success: boolean;
+            /** @example 429 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage limit reached (TOO_MANY_REQUESTS) */
+                message: string;
+                data: {
+                    /** @enum {string} */
+                    reason: "paused";
+                    /**
+                     * Format: date-time
+                     * @description `null` when an administrator switched the assistant off for the caller.
+                     */
+                    resumes_at: string | null;
+                } | {
+                    /** @enum {string} */
+                    reason: "quota";
+                    /** @enum {string} */
+                    bar: "5h" | "week";
+                    limit: number;
+                    used: number;
+                    /** Format: date-time */
+                    resets_at: string | null;
+                } | {
+                    /** @enum {string} */
+                    reason: "ip_limit" | "in_flight";
+                };
+            };
+        };
+        AiUsageBar: {
+            /** @example 14200 */
+            used: number;
+            /** @example 200000 */
+            limit: number;
+            /**
+             * Format: date-time
+             * @description `null` for the 5-hour bar when no window is running (the next question starts one).
+             */
+            resets_at: string | null;
+        };
+        AiQuotaResponse: {
+            /** @example true */
+            success: boolean;
+            /** @example 200 */
+            statusCode: number;
+            payload: {
+                /** @example AI usage (OK) */
+                message: string;
+                data: {
+                    "5h": components["schemas"]["AiUsageBar"];
+                    week: components["schemas"]["AiUsageBar"];
+                    /** Format: date-time */
+                    paused_until: string | null;
+                    /** @description False when the assistant is switched off for everyone or for the caller. */
+                    enabled: boolean;
+                };
+            };
+        };
+        AiUsageSummary: {
+            requests: number;
+            uniqueUsers: number;
+            inputTokens: number;
+            outputTokens: number;
+            /** @description Estimated cost of the range in US dollars. */
+            costUsd: number;
+            /** @description Questions refused or blocked by the safety checks. */
+            blocked: number;
+            byOutcome: {
+                [key: string]: number;
+            };
+            latencyMs: {
+                p50: number | null;
+                p95: number | null;
+            };
+            budgetUsd: number;
+            /** @description Estimated cost since the first day of this month in Asia/Saigon. */
+            monthCostUsd: number;
+            budgetUsedPercent: number;
+        };
+        AiUsageSeriesPoint: {
+            /** @example 2026-12-21 */
+            key: string;
+            requests: number;
+            costUsd: number;
+            blocked: number;
+        };
+        AiTopUser: {
+            userId: string;
+            fullName: string | null;
+            requests: number;
+            blocked: number;
+            units: number;
+        };
+        /** @description One AiRequestLog row. Never holds the question or the reply. */
+        AiRequestRow: {
+            /** Format: uuid */
+            requestId: string;
+            userId: string;
+            role: string;
+            facultyId: string | null;
+            topic: string;
+            outcome: string;
+            blockReason: string | null;
+            ruleHits: string[];
+            model: string | null;
+            promptVersion: string;
+            inputTokens: number;
+            outputTokens: number;
+            classifierTokens: number;
+            embeddingTokens: number;
+            units: number;
+            costUsd: number;
+            latencyMs: number;
+            llmLatencyMs: number | null;
+            toolRounds: number;
+            sourceCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AiRequestDetail: components["schemas"]["AiRequestRow"] & {
+            toolCalls: {
+                toolName: string;
+                arguments: unknown;
+                allowed: boolean;
+                rowCount: number | null;
+                durationMs: number | null;
+            }[];
+            flag: {
+                flagId: string;
+                category: string;
+                severity: string;
+                status: string;
+                /** @description Only for callers who also hold `ai.flags.review`. */
+                redactedPrompt?: string | null;
+                /** @description Only for callers who also hold `ai.flags.review`. */
+                modelReply?: string | null;
+            } | null;
+        };
+        AiSettings: {
+            /** @description Setting key to typed value (booleans, numbers, model names, and `{ inPer1m, outPer1m }` for `ai.price.*`). */
+            settings: {
+                [key: string]: unknown;
+            };
+            editable: string[];
+            readOnly: string[];
+        };
+        AiSettingsUpdated: {
+            settings: {
+                [key: string]: unknown;
+            };
+        };
+        AiSettingsUpdateRequest: {
+            /** @description 1 to 50 settings, for example `{ "ai.enabled": false, "ai.monthly_budget_usd": 5 }`. */
+            changes: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        AiUserQuota: {
+            userId: string;
+            /** @enum {string} */
+            role: "student" | "manager" | "administrator" | "unknown";
+            /** @description Null means the role default. */
+            limit5h: number | null;
+            limitWeek: number | null;
+            aiDisabled: boolean;
+            /** Format: date-time */
+            cooldownUntil: string | null;
+            reason: string | null;
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+            bars: {
+                "5h": components["schemas"]["AiAdminUsageBar"];
+                week: components["schemas"]["AiAdminUsageBar"];
+            };
+            pause: {
+                paused: boolean;
+                /**
+                 * Format: date-time
+                 * @description Null when the assistant is switched off for the user (no end) or not paused.
+                 */
+                resumesAt: string | null;
+            };
+        };
+        AiAdminUsageBar: {
+            used: number;
+            limit: number;
+            /** Format: date-time */
+            resetsAt: string | null;
+        };
+        AiUserQuotaUpdateRequest: {
+            limit5h?: number | null;
+            limitWeek?: number | null;
+            aiDisabled?: boolean;
+            clearCooldown?: boolean;
+            reason: string;
+        };
+        AiKnowledgeSource: {
+            sourceType: string;
+            sourceId: string;
+            title: string;
+            audience: string;
+            chunks: number;
+            flaggedChunks: number;
+            facultyIds: string[] | null;
+            /** Format: date-time */
+            validUntil: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AiKnowledgeUploadRequest: {
+            /** @enum {string} */
+            sourceType: "procedure" | "faq" | "hosting_rule" | "venue_list";
+            sourceId: string;
+            title: string;
+            /** @description Markdown or plain text, at most 200 KB. */
+            contentMd: string;
+            /**
+             * @description Defaults to `manager` for hosting rules and venue lists, otherwise `public`.
+             * @enum {string}
+             */
+            audience?: "public" | "student" | "manager";
+            /** @description Null for every faculty. */
+            facultyIds?: string[] | null;
+            /** Format: date-time */
+            validUntil?: string | null;
+            reason: string;
+        };
+        AiFlagSummary: {
+            /** @example 12 */
+            flagId: string;
+            /** @example 6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10 */
+            requestId: string;
+            userId: string | null;
+            /** @example injection_attempt */
+            category: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high";
+            /** @enum {string} */
+            status: "open" | "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The question with emails, phone numbers and student ids replaced by `[email]`, `[phone]`, `[student-id]`. */
+            redactedPrompt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        AiFlagDetail: components["schemas"]["AiFlagSummary"] & {
+            modelReply: string | null;
+            /** @description The redacted turns sent with the question, oldest first. */
+            history: {
+                /** @enum {string} */
+                role: "user" | "assistant";
+                text: string;
+            }[];
+            reviewedBy: string | null;
+            reviewNote: string | null;
+            /** @description The request's AiRequestLog metadata (no content) and its tool calls. */
+            request: {
+                userId: string;
+                role: string;
+                facultyId?: string | null;
+                topic: string;
+                outcome: string;
+                blockReason?: string | null;
+                model?: string | null;
+                promptVersion: string;
+                inputTokens?: number;
+                outputTokens?: number;
+                classifierTokens?: number;
+                units: number;
+                latencyMs: number;
+                /** Format: date-time */
+                createdAt: string;
+                toolCalls: {
+                    toolName: string;
+                    arguments: unknown;
+                    allowed: boolean;
+                    rowCount?: number | null;
+                    durationMs?: number | null;
+                    /** Format: date-time */
+                    createdAt?: string;
+                }[];
+            } | null;
+        };
+        AiFlagReviewRequest: {
+            /** @enum {string} */
+            status: "false_positive" | "confirmed_abuse" | "bypass_found";
+            /** @description The reason, kept in AuditLog. Must not be blank. */
+            note: string;
         };
         /**
          * @description pending_approval and rejected exist for older data only; this API never creates them.
@@ -12308,6 +12899,531 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listAiFlags: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `open` (default), a reviewed status, or `all`. */
+                status?: "open" | "false_positive" | "confirmed_abuse" | "bypass_found" | "all";
+                severity?: "low" | "medium" | "high";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["AiFlagSummary"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    reviewAiFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiFlagReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The reviewed flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiFlagDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUsageSummary: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUsageSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUsageSeries: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                groupBy?: "day" | "topic" | "outcome" | "role";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUsageSeriesPoint"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiTopUsers: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                by?: "requests" | "blocked";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Most active first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiTopUser"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAiRequests: {
+        parameters: {
+            query?: {
+                /** @description ISO 8601 start (inclusive). Defaults to 30 days before `to`; at most 366 days before it. */
+                from?: string;
+                /** @description ISO 8601 end (exclusive). Defaults to now. */
+                to?: string;
+                userId?: string;
+                outcome?: "answered" | "refused_off_topic" | "blocked_input" | "blocked_output" | "quota_exceeded" | "budget_exceeded" | "disabled" | "busy" | "cooldown" | "notice_required" | "error";
+                topic?: string;
+                page?: components["parameters"]["Page"];
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            items: components["schemas"]["AiRequestRow"][];
+                            pagination: components["schemas"]["Pagination"];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiRequestDetail"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiSettings"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiSettingsUpdated"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getAiUserQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUserQuota"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateAiUserQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiUserQuotaUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description The limits after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiUserQuota"];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAiKnowledge: {
+        parameters: {
+            query?: {
+                sourceType?: "procedure" | "faq" | "hosting_rule" | "venue_list";
+                flagged?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active sources, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: components["schemas"]["AiKnowledgeSource"][];
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    uploadAiKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiKnowledgeUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Indexed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        success: boolean;
+                        data: {
+                            sourceId: string;
+                            chunks: number;
+                            flaggedChunks: number;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description `AI_QUOTA_EXCEEDED`: the embedding quota is used up (1.16.2). The `Retry-After` header says when to try again. When some pieces were already saved before it stopped, `errors` has one entry `{ field: contentMd, code: PARTIALLY_INDEXED }` saying how many; those pieces are live and uploading the same document again embeds only the rest. Nothing is audited. */
+            429: {
+                headers: {
+                    /** @description Seconds until the next upload may succeed. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description `SERVICE_UNAVAILABLE`: knowledge management is not configured, or the embedding service failed. May carry the same `PARTIALLY_INDEXED` entry as `429` (1.16.2). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteAiKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sourceType: "procedure" | "faq" | "hosting_rule" | "venue_list";
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The source is no longer used. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getActivityReport: {
         parameters: {
             query?: {
@@ -13882,7 +14998,7 @@ export interface operations {
                     "application/json": components["schemas"]["AiChatResponse"];
                 };
             };
-            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. */
+            /** @description Invalid body. `payload.data.details` lists every problem as a string, e.g. `message must not be empty`, `history[1].role must be "user" or "assistant"`, `history[1].signature is invalid`. `payload.data.reason` says which kind, for the client's message - `stale_history` (an assistant turn's signature does not match, for example a reply sent back without its `activity_ids`; the conversation must start again), `too_long` (only length problems) or `invalid` (anything else). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13928,10 +15044,21 @@ export interface operations {
                     "application/json": components["schemas"]["AiServiceError"];
                 };
             };
-            /** @description More than 10 requests in a minute. */
+            /** @description More than 10 requests in a minute (no `data`); more than 30 requests in a minute from the caller's address (`data.reason: ip_limit`, 1.15.0); the caller's previous question is still being answered (`data.reason: in_flight`, 1.15.0, `Retry-After: 2`); the assistant is paused for the caller (`data.reason: paused`, FR-020: 3 flagged questions within one hour pause it for 24 hours, or an administrator paused it); or a usage bar is full (`data.reason: quota`, FR-017). None of these call the model or use units. */
             429: {
                 headers: {
-                    /** @description Seconds until the next request is allowed. */
+                    /** @description Seconds until the next request is allowed, until `resumes_at` or until `resets_at`. Absent when the pause has no end. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiLimitError"] | components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI service is down, slow, out of quota or not configured; or the whole project is at its Gemini limits (more than `ai.limit.project_rpm` calls in a minute or `ai.limit.project_rpd` in a day, or 5 questions already talking to the model for 5 s; 1.15.0). No provider error text is included. */
+            503: {
+                headers: {
+                    /** @description Sent (30) when the Gemini quota is used up, and with the wait until the project limit has room. */
                     "Retry-After"?: number;
                     [name: string]: unknown;
                 };
@@ -13939,11 +15066,48 @@ export interface operations {
                     "application/json": components["schemas"]["AiServiceError"];
                 };
             };
-            /** @description The AI service is down, slow, out of quota or not configured. No provider error text is included. */
+        };
+    };
+    getMyAiQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both bars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQuotaResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller's role does not have the `ai.chat` permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description Only GET is allowed (`Allow: GET` header). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiServiceError"];
+                };
+            };
+            /** @description The AI settings or the usage rows could not be read. */
             503: {
                 headers: {
-                    /** @description Sent (30) when the Gemini quota is used up. */
-                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

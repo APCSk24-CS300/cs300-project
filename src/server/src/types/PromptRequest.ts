@@ -4,7 +4,9 @@ export type ConversationRole = 'user' | 'assistant';
 
 export interface ConversationTurn {
 	role: ConversationRole,
-	text: string
+	text: string,
+	/** Assistant turns only: the activities shown under that reply, in order, covered by its signature. */
+	activityIds?: string[]
 }
 
 /** How one confirmed registration went, as the client's registration call reported it. */

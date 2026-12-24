@@ -165,6 +165,11 @@ export function RegistrationProposal({
                   {activity.recommendation ? (
                     <span className="block text-xs italic text-primary">{tm(recommendationLine(activity.recommendation))}</span>
                   ) : null}
+                  {activity.notCountingTowardSection ? (
+                    <span className="block text-xs font-medium text-warning">
+                      {tm(msg("assistant.proposal.notCountingTowardSection", { section: activity.notCountingTowardSection }))}
+                    </span>
+                  ) : null}
                   <span className="block text-sm text-text-muted">{details(activity, locale).map((part) => tm(part)).join(" · ")}</span>
                   {closed ? <span className="block text-sm text-text-muted">{tm(closed)}</span> : null}
                   {overlap ? <span className="block text-sm font-medium text-warning">{overlap}</span> : null}

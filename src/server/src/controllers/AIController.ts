@@ -17,7 +17,7 @@ export class AIController {
 
 	/**
 	 * Handler for <code>/api/ai/chat</code> and its alias <code>/api/ai/prompt</code>. Requires the <code>ai.chat</code> permission. Sends the student's message (and, optionally, the earlier turns of the conversation) to the AI Student Assistant and returns its answer. The server does not store conversations, so the client must send the earlier turns with every request. Requires a Bearer access token. Each user may send at most 10 requests per minute. Supports <code>POST</code> requests.
-	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first. Every <code>assistant</code> turn must carry the <code>signature</code> the server returned with that reply, unchanged, otherwise <code>400 history[i].signature is invalid</code>.
+	 * @param {Request} req - Express request. The JSON body is <code>{ "message": string, "history"?: { "role": "user" | "assistant", "text": string }[] }</code>. <code>message</code> is 1-2000 characters; <code>history</code> has at most 20 turns of 1-2000 characters each, oldest first. Every <code>assistant</code> turn must carry the <code>signature</code> the server returned with that reply, unchanged, otherwise <code>400 history[i].signature is invalid</code>. Every 400 also carries <code>reason</code>: <code>stale_history</code> (a signature did not match, so the conversation must start again), <code>too_long</code> (only length problems) or <code>invalid</code>.
 	 * @param {Response} res - Express response.
 	 * @param {NextFunction} next - Express next function.
 	 * @returns {Promise<void>}
@@ -89,7 +89,8 @@ export class AIController {
 	 *       "details": [
 	 *         "message must not be empty",
 	 *         "history[0].role must be \"user\" or \"assistant\""
-	 *       ]
+	 *       ],
+	 *       "reason": "invalid"
 	 *     }
 	 *   }
 	 * }
@@ -128,9 +129,11 @@ export class AIController {
 		const identity = res.locals.identity as AIIdentity;
 		// Every assistant turn must be a reply this server signed for this user (contract R6).
 		const validation = validatePromptRequest(req.body,
-			(text, signature) => this.signer.verify(identity.userId, text, signature));
+			(text, signature, activityIds) => this.signer.verify(identity.userId, text, signature, activityIds));
 		if (!validation.ok) {
 			const response = generate400Response('Invalid prompt request', validation.details);
+			// The client words its message from the reason: only a too-long text asks the student to shorten it.
+			response.payload.data = { details: validation.details, reason: validation.reason };
 			return void res.status(response.statusCode).json(response.get());
 		}
 
@@ -138,6 +141,43 @@ export class AIController {
 		if (retryAfterSeconds !== undefined) {
 			res.set('Retry-After', String(retryAfterSeconds));
 		}
+		return void res.status(response.statusCode).json(response.get());
+	}
+
+	/**
+	 * Handler for <code>GET /api/v1/ai/me/quota</code> (also <code>/api/ai/me/quota</code>). Requires the <code>ai.chat</code> permission. Returns the caller's two usage bars (5-hour and weekly), any pause and whether the assistant is on for them. Uses no units and is not rate limited. Supports <code>GET</code> requests.
+	 * @param {Request} _req - Express request (no body or query).
+	 * @param {Response} res - Express response.
+	 * @returns {Promise<void>}
+	 *
+	 * @example <caption>cURL</caption>
+	 * curl --header 'Authorization: Bearer <access token>' http://localhost:8080/api/v1/ai/me/quota
+	 *
+	 * @example <caption>Response (200)</caption>
+	 * {
+	 *   "success": true,
+	 *   "statusCode": 200,
+	 *   "payload": {
+	 *     "message": "AI usage (OK)",
+	 *     "data": {
+	 *       "5h": { "used": 14200, "limit": 200000, "resets_at": "2026-12-21T07:30:00.000Z" },
+	 *       "week": { "used": 120500, "limit": 1000000, "resets_at": "2026-12-27T17:00:00.000Z" },
+	 *       "paused_until": null,
+	 *       "enabled": true
+	 *     }
+	 *   }
+	 * }
+	 *
+	 * @response
+	 * - `200 OK` - Both bars; `5h.resets_at` is null when no 5-hour window is running
+	 * - `401 UNAUTHORIZED` - Missing, malformed or invalid Bearer token
+	 * - `403 FORBIDDEN` - The caller's roles do not include the `ai.chat` permission
+	 * - `405 METHOD_NOT_ALLOWED` - Only GET is allowed
+	 * - `503 SERVICE_UNAVAILABLE` - The AI settings or usage rows could not be read
+	 */
+	quota = async (_req: Request, res: Response): Promise<void> => {
+		const identity = res.locals.identity as AIIdentity;
+		const { response } = await this.service.quota(identity);
 		return void res.status(response.statusCode).json(response.get());
 	}
 }

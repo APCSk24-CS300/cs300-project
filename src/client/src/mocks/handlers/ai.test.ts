@@ -57,6 +57,19 @@ describe("ai handler: POST /ai/chat", () => {
     expect((await ask({ message: "a".repeat(2001) })).status).toBe(400);
   });
 
+  it("refuses an assistant turn sent back without the activity ids it was signed with, with a reason for the message", async () => {
+    const first = (await payload(await ask({ message: "Register me for something this week" }))).data!;
+    const ids = first.activity_ids as string[];
+    expect(ids.length).toBeGreaterThan(0);
+    const turn = { role: "assistant", text: first.reply, signature: first.signature };
+    const ok = await ask({ message: "thanks", history: [{ role: "user", text: "Register me" }, { ...turn, activity_ids: ids }] });
+    expect(ok.status).toBe(200);
+    const stale = await ask({ message: "thanks", history: [{ role: "user", text: "Register me" }, turn] });
+    expect(stale.status).toBe(400);
+    expect((await payload(stale)).data).toEqual({ details: ["history[1].signature is invalid"], reason: "stale_history" });
+    expect((await payload(await ask({ message: "a".repeat(2001) }))).data!.reason).toBe("too_long");
+  });
+
   it("simulates the rate limit (429 + Retry-After) and an AI outage (503)", async () => {
     setMockFailures(["aiChat:rate-limited"]);
     const limited = await ask({ message: "hi" });

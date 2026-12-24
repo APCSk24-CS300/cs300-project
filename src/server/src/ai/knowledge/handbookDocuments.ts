@@ -59,7 +59,7 @@ function pages(first: number | null, last: number | null): string {
 }
 
 /** Cuts a unit's paragraphs into pieces of at most MAX_CHUNK_CHARS, never inside a paragraph unless it alone is too long. */
-function pieces(paragraphs: string[], room: number): string[] {
+export function pieces(paragraphs: string[], room: number): string[] {
 	const out: string[] = [];
 	let cur = '';
 	for (let p of paragraphs) {

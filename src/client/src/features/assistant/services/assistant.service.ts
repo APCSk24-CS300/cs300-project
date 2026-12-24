@@ -1,6 +1,6 @@
 import { api, type ServiceResponseEnvelope } from "@/libs/api-client";
-import { mapChatReply, toChatRequestDTO } from "@/features/assistant/mappers/assistant.mapper";
-import type { AssistantReply, ChatMessage, RegistrationOutcome } from "@/features/assistant/types/assistant";
+import { mapChatReply, mapQuota, toChatRequestDTO } from "@/features/assistant/mappers/assistant.mapper";
+import type { AssistantQuota, AssistantReply, ChatMessage, RegistrationOutcome } from "@/features/assistant/types/assistant";
 
 /** UC-06 "Chat with AI Student Assistant". */
 export interface AssistantService {
@@ -9,6 +9,8 @@ export interface AssistantService {
    * registrations the student just confirmed, so the assistant can follow up on them.
    */
   ask(message: string, history: readonly ChatMessage[], outcomes?: readonly RegistrationOutcome[]): Promise<AssistantReply>;
+  /** Both usage bars and any pause (`GET /ai/me/quota`, FR-018). Optional so older fakes still work. */
+  quota?(): Promise<AssistantQuota>;
 }
 
 /**
@@ -19,6 +21,10 @@ export class RealAssistantService implements AssistantService {
   async ask(message: string, history: readonly ChatMessage[], outcomes?: readonly RegistrationOutcome[]): Promise<AssistantReply> {
     const envelope = await api.post<ServiceResponseEnvelope<unknown>>("/ai/chat", toChatRequestDTO(message, history, outcomes));
     return mapChatReply(envelope);
+  }
+
+  async quota(): Promise<AssistantQuota> {
+    return mapQuota(await api.get<ServiceResponseEnvelope<unknown>>("/ai/me/quota"));
   }
 }
 

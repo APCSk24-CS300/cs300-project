@@ -45,6 +45,7 @@ describe("AdminServiceLinks", () => {
     await user.type(within(form).getByLabelText(/^address/i), "javascript:alert(1)");
     await user.click(within(form).getByRole("button", { name: "Add service" }));
     expect(await within(form).findByText("Use a full http:// or https:// address")).toBeInTheDocument();
+    expect(readDb().serviceLinks).toHaveLength(7); // the invalid address was never sent (US3 scenario 3)
 
     await user.clear(within(form).getByLabelText(/^address/i));
     await user.type(within(form).getByLabelText(/^address/i), "https://elearning.hcmus.edu.vn");

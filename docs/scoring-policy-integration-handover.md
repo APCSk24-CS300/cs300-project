@@ -1,8 +1,8 @@
 # Training Score Policy & Integration Handover
 
-**Project:** myHCMUS · **Audience:** all functional-group owners · **Baseline:** 13 December 2026, HandbookDemo / F7–F10 integration branch
+**Project:** myHCMUS · **Audience:** all functional-group owners · **Baseline:** 22 December 2026 (`dev` through migration `044` / `migration-plan-v9.tsv`)
 
-This document describes the implemented handbook policy, the contracts other functional groups must follow, and the remaining integration and data preparation work. It is a handover, not a claim that every consumer has already been validated. The branch to review is `fix/f7-f10-database-integration`; confirm the final PR and merge status in Git before starting integration.
+This document describes the implemented handbook policy, the contracts other functional groups must follow, and the remaining integration and data preparation work. It is a handover, not a claim that every consumer has already been validated. The `fix/f7-f10-database-integration` work has been merged into `dev`, followed by migrations `038`–`044` (handbook localization, AI policy views/published points, confirmed-section policy guard, and Topic A/B mandatory sessions).
 
 ## 1. Policy change and source of truth
 
@@ -70,7 +70,7 @@ The catalogue contains review-gated rules. Do not imply every catalogue rule can
 
 `handbook_status` accepts `temporary_leave`, `within_training_period_no_registered_courses`, `completed_program_awaiting_graduation_eligibility`, `requires_review`, or NULL. Only verified facts should establish these states.
 
-Earlier reconciliation releases also matter: 033 reconciles Activity classification fields and topic-credit storage; 034 reconciles privileges; 035 adds scoped private scoring access; 036 fixes UC21 snapshot/session eligibility. Use the numbered migration runner and [plan v4](../src/db/migration-plan-v4.tsv), release `d3.2-v4`. Do not edit applied migration files, assume all database origins have identical ledger counts, or use an old schema snapshot as a replacement for the runner. See [database migration reconciliation implementation](database-migration-reconciliation-implementation.md).
+Earlier reconciliation releases also matter: 033 reconciles Activity classification fields and topic-credit storage; 034 reconciles privileges; 035 adds scoped private scoring access; 036 fixes UC21 snapshot/session eligibility; 038 adds handbook localization; 039–042 align AI policy views and published points; 043–044 restore Topic A/B classifications and mark their sessions mandatory (`ActivitySchedule.is_mandatory = true`). Use the numbered migration runner and [plan v9](../src/db/migration-plan-v9.tsv) (loaded after v1–v8 by `src/db/migrate.sh`). Do not edit applied migration files, assume all database origins have identical ledger counts, or use an old schema snapshot as a replacement for the runner. See [database migration reconciliation implementation](database-migration-reconciliation-implementation.md).
 
 ### 2.1 Conceptual data flow (not a physical ERD)
 
@@ -98,7 +98,7 @@ Reuse the existing service instance assembled in `src/server/src/app.ts`. Do not
 | Component (under `src/server/src/`) | Responsibility |
 |---|---|
 | `services/TrainingPolicyInterpretation.ts` | Load and validate the pinned catalogue |
-| `services/TrainingPolicyEvaluator.ts` | Rule evaluation, bounds, classification, assessed-semester aggregation helper |
+| `services/TrainingPolicyEvaluator.ts` | Rule evaluation, bounds, classification, assessed-semester aggregation helper, and rule `6.4` civic-orientation deduction (`civicOrientationDeduction()`, applying `-20` for `mandatory_not_completed` without double-counting explicit `6.4.*` entries) |
 | `services/OwnedTrainingPolicyScore.ts` | Authoritative student-owned score and contribution read |
 | `services/TrainingPolicyOccurrence.ts` | Occurrence / entitlement identity and overlap handling |
 | `services/TrainingScoreReportSummary.ts` | Authorized report aggregation with coverage |

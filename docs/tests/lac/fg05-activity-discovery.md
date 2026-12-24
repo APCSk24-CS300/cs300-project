@@ -1,6 +1,6 @@
-# Functional Group #5 Test Review & Coverage (`007-activity-discovery`)
+# Functional Group #5 Test Review & Coverage (`012-activity-discovery`)
 
-- **Spec Covered**: `src/specs/007-activity-discovery/` (`UC-04` Browse/View Activity Details, `UC-05` Follow Activity, `UC-17` follower recipient handoff)
+- **Spec Covered**: `src/specs/012-activity-discovery/` (`UC-04` Browse/View Activity Details, `UC-05` Follow Activity, `UC-17` follower recipient handoff)
 - **Functional Group**: `#5` — Activity Discovery
 - **Target Branch Baseline**: `origin/dev` (`6cf8657`)
 
@@ -9,7 +9,7 @@
 ## 1. Provenance & How Tests Run
 
 ### Scope & Architecture
-Activity Discovery (`src/specs/007-activity-discovery/`) spans:
+Activity Discovery (`src/specs/012-activity-discovery/`) spans:
 - **Backend**: `ActivityDiscoveryRoute.ts`, `ActivityDiscoveryController.ts`, `ActivityDiscoveryService.ts`, `ActivityDiscoveryRepository.ts`, `validateActivityDiscoveryQuery.ts`, `ActivityDiscovery.ts`, plus shared public detail & registration boundary in `RegistrationRoute.ts` / `RegistrationController.ts` / `RegistrationService.ts` and `ActivityPublicRoute.ts`.
 - **Frontend**: `src/client/src/features/activity-discovery/` (`ActivityDiscoveryView.tsx`, `service.ts`, `types.ts`), shared detail view (`src/client/src/features/registrations/components/ActivityRegistrationView.tsx`, `registration.mapper.ts`), calendar integration (`src/client/src/features/calendar/lib/load-events.ts`), MSW mocks (`src/client/src/mocks/handlers/activity-discovery.ts`), and `backend-path.ts` / `route-access.ts`.
 

@@ -3,6 +3,30 @@ import type { AISettingsSnapshot } from '../settings/AISettings.ts';
 
 export type UsageEntry = Omit<RequestLogRow, 'costUsd'>;
 
+/** Free-text arguments of the tools (search words, an event description): the model often copies the question into them. */
+const FREE_TEXT_ARGUMENTS = new Set(['query', 'event']);
+/** Values that are ids, keys, dates, statuses or numbers in text, never prose. */
+const STRUCTURED_VALUE = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+/**
+ * Tool arguments as they may be stored in AiToolCall (FR-031: no question or answer text for requests that are not
+ * flagged). Free-text arguments, and any string that is not a short id, key, date or status, become
+ * <code>"[text: N chars]"</code>; numbers, booleans, ids and the structure stay, so an administrator still sees which
+ * lookup ran with which ids.
+ * @example
+ * argumentsForLog({ query: 'how do I get section 2 points', open_only: true, activity_ids: ['ACT-1'] });
+ * // { query: '[text: 30 chars]', open_only: true, activity_ids: ['ACT-1'] }
+ */
+export function argumentsForLog(args: Record<string, unknown>): Record<string, unknown> {
+	const value = (key: string, v: unknown): unknown => {
+		if (typeof v === 'string') return !FREE_TEXT_ARGUMENTS.has(key) && STRUCTURED_VALUE.test(v) ? v : `[text: ${[...v].length} chars]`;
+		if (Array.isArray(v)) return v.map(item => value(key, item));
+		if (v !== null && typeof v === 'object') return argumentsForLog(v as Record<string, unknown>);
+		return v;
+	};
+	return Object.fromEntries(Object.entries(args ?? {}).map(([k, v]) => [k, value(k, v)]));
+}
+
 /** Estimated cost in USD of one call, from the `ai.price.<model>` setting. 0 when no price is set. */
 /**
  * Estimates the cost in USD of one model call from the <code>ai.price.&lt;model&gt;</code> setting, rounded to 6 decimals to fit <code>AiRequestLog.cost_usd</code>. On the Gemini free tier the real cost is 0; this shows what the call would cost at paid prices (design 7.6).
@@ -70,7 +94,7 @@ export class UsageLogger {
 		try {
 			await this.store.insert(row);
 			if (toolCalls.length > 0 && this.store.insertToolCalls) {
-				await this.store.insertToolCalls(entry.requestId, toolCalls);
+				await this.store.insertToolCalls(entry.requestId, toolCalls.map(c => ({ ...c, arguments: argumentsForLog(c.arguments) })));
 			}
 		} catch (err) {
 			this.lastFailureAt = new Date();

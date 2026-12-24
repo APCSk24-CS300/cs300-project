@@ -220,6 +220,36 @@ import { normalActivityEligibility } from './services/ActivityEligibilityEvidenc
 import { ExternalEmailClient } from './clients/EmailClient.ts';
 import { NotificationController } from './controllers/NotificationController.ts';
 import { createNotificationRoute } from './routes/NotificationRoute.ts';
+import { randomBytes } from 'node:crypto';
+import { promptCanary } from './ai/prompt/systemPrompt.ts';
+import { ProjectLimiter } from './ai/limits/ProjectLimiter.ts';
+import { RepeatCache } from './ai/limits/RepeatCache.ts';
+import { InFlightGuard } from './ai/limits/InFlightGuard.ts';
+import { createIpRateLimit } from './middleware/IpRateLimit.ts';
+import { FlagService } from './ai/flags/FlagService.ts';
+import type { AILimitStores } from './ai/AIGateway.ts';
+import { AiFlagRepository } from './repositories/AiFlagRepository.ts';
+import type { FlagStore } from './repositories/AiFlagRepository.ts';
+import { AiUserQuotaRepository } from './repositories/AiUserQuotaRepository.ts';
+import { AiUsageWindowRepository } from './repositories/AiUsageWindowRepository.ts';
+import { AiFlagReviewerRepository } from './repositories/AiFlagReviewerRepository.ts';
+import type { FlagReviewerStore } from './repositories/AiFlagReviewerRepository.ts';
+import { AiFlagNotifier } from './services/AiFlagNotifier.ts';
+import { AdminAiFlagRepository } from './repositories/AdminAiFlagRepository.ts';
+import type { AdminAiFlagStore } from './repositories/AdminAiFlagRepository.ts';
+import { AdminAiFlagService } from './services/AdminAiFlagService.ts';
+import { AdminAiFlagController } from './controllers/AdminAiFlagController.ts';
+import { AI_FLAGS_REVIEW, createAdminAiFlagsRoute } from './routes/AdminAiFlagsRoute.ts';
+import { AdminAiRepository } from './repositories/AdminAiRepository.ts';
+import type { AdminAiStore } from './repositories/AdminAiRepository.ts';
+import { AdminAIService } from './services/AdminAIService.ts';
+import { AdminAIController } from './controllers/AdminAIController.ts';
+import { createAdminAIRoute } from './routes/AdminAIRoute.ts';
+import { BudgetGuard } from './ai/limits/BudgetGuard.ts';
+import { AdminAiKnowledgeService } from './services/AdminAiKnowledgeService.ts';
+import { KnowledgeIndexer } from './ai/knowledge/KnowledgeIndexer.ts';
+import { withTransaction, writeAudit } from './repositories/AdminAudit.ts';
+import type { AuditEntry } from './repositories/AdminAudit.ts';
 
 export interface AppOptions {
 	llmClient?: LLMClient,        // tests pass a fake; production uses Gemini
@@ -266,6 +296,14 @@ export interface AppOptions {
 		appeals?: AppealFilingService; mutations?: StudentRequestMutationService; staff?: RequestStaff;
 		ownedScorePool?: ConstructorParameters<typeof OwnedTrainingPolicyScoreService>[2] },
 	notificationPreferenceStore?: NotificationPreferenceStore,
+	aiLimits?: AILimitStores,            // AI pause and usage bars; production reads AiUserQuota, AiUsageWindow and AiRequestLog as ai_gateway
+	aiFlagStore?: FlagStore,             // AI flags; production inserts into AiFlag as ai_gateway
+	aiFlagReviewerStore?: FlagReviewerStore, // who to notify about a new AI flag; production reads PostgreSQL
+	adminAiFlagStore?: AdminAiFlagStore, // AI flag review queue; production reads and reviews AiFlag as app_runtime
+	/** Abuse limits of specs/003 design 7.5 (on in production; tests that pass a fake model turn them on here). */
+	aiAbuseLimits?: { ipLimitPerMinute?: number, inFlight?: boolean, project?: ProjectLimiter, repeatCache?: RepeatCache, budget?: BudgetGuard },
+	adminAiStore?: AdminAiStore,         // AI usage, settings and per-user limits for administrators; production uses app_runtime
+	aiKnowledgeAudit?: (entry: AuditEntry) => Promise<void>, // audit rows of knowledge uploads; production writes AuditLog
 	quiet?: boolean               // tests turn off request logging
 }
 
@@ -312,13 +350,35 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/manager/appeal-windows', staffRequests.windows);
 	app.use('/api/v1/admin/training-authority',createAdminTrainingAuthorityRoute(adminAccess,
 		options.trainingAdministration ?? trainingAdministration));
+	// AI knowledge uploads take up to 200 KB of text, which JSON escaping can grow up to six times (control characters as
+	// \u00XX); parsed here first, so the app-wide parser below leaves the body alone. The service still refuses > 200 KB.
+	app.use('/api/v1/admin/ai/knowledge', bodyParser.json({ limit: '1300kb' }));
 	// 256 KB: a rich document may be up to 100 KB of JSON (spec 007 D-046), the validator reports a bigger one as 400 TOO_LARGE.
 	app.use(bodyParser.json({ limit: '256kb' }));
 
 	const llm = options.llmClient ?? new GeminiClient(config.gemini);
+	const production = !options.llmClient;
+	const abuse = options.aiAbuseLimits ?? {};
 	const identityStore = options.identityStore ?? new IdentityRepository(DbConnection.pool);
+	const adminAiStore = options.adminAiStore ?? new AdminAiRepository(DbConnection.pool);
 	const aiSettings = new AISettings(options.settingsSource ?? new AiSettingsRepository(getAiPool()));
-	const usageLogger = new UsageLogger(options.requestLogStore ?? new AiRequestLogRepository(getAiPool()));
+	const requestLogRepository = options.requestLogStore ? null : new AiRequestLogRepository(getAiPool());
+	const usageLogger = new UsageLogger(options.requestLogStore ?? requestLogRepository!);
+	const notificationService = new NotificationService(
+		options.notificationStore ?? new NotificationRepository(DbConnection.pool),
+		new ExternalEmailClient(),
+		options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
+		options.requestNoticeAccess ?? requestRuntime?.noticeAccess
+	);
+	// Flags and per-user limits (specs/003 FR-015 to FR-020, FR-032). Like the classifier, tests that pass a fake model
+	// get neither unless they pass the stores too.
+	const aiLimits: AILimitStores | undefined = options.aiLimits ?? (requestLogRepository && !options.llmClient
+		? { quotas: new AiUserQuotaRepository(getAiPool()), usage: new AiUsageWindowRepository(getAiPool()), flagHistory: requestLogRepository }
+		: undefined);
+	const aiFlagStore = options.aiFlagStore ?? (!options.llmClient ? new AiFlagRepository(getAiPool()) : undefined);
+	const aiFlags = aiFlagStore && new FlagService(aiFlagStore, {
+		notifier: new AiFlagNotifier(options.aiFlagReviewerStore ?? new AiFlagReviewerRepository(DbConnection.pool), notificationService)
+	});
 	// Retrieval over the training policy (spec 010): one index and one query-embedding cache for the chat and the activity form.
 	const knowledgeStore = options.knowledgeStore ?? new AiKnowledgeRepository(getAiPool());
 	const embeddings = options.embeddingClient ?? new GeminiEmbeddingClient({
@@ -337,7 +397,18 @@ export function createApp(options: AppOptions = {}) {
 		classifier: options.classifier
 			?? (!options.llmClient && config.ai.classifierModel && config.ai.classifierModel !== 'off'
 				? new DecisionClassifier({ apiKey: config.gemini.apiKey, backupApiKeys: config.gemini.backupApiKeys, model: config.ai.classifierModel })
-				: undefined)
+				: undefined),
+		flags: aiFlags,
+		limits: aiLimits,
+		// Per deployment: derived from the history secret (or random per process without one), never the secret itself.
+		canary: promptCanary(config.ai.historySecret || randomBytes(16).toString('hex')),
+		// Whole-project Gemini limits (design 7.5 layer A), re-seeded from AiRequestLog, and the 2-minute repeat cache.
+		// Like the classifier, tests that pass a fake model get neither unless they pass them.
+		project: abuse.project ?? (production ? new ProjectLimiter({ counter: requestLogRepository ?? undefined }) : undefined),
+		repeatCache: abuse.repeatCache ?? (production ? new RepeatCache() : undefined),
+		// Monthly budget stop and alert (FR-027): cost read as ai_gateway, the alert claimed and sent as app_runtime.
+		budget: abuse.budget ?? (production && requestLogRepository ? new BudgetGuard({ costs: requestLogRepository, alerts: adminAiStore,
+			notifications: notificationService, onError: err => console.error('[AI] budget check failed', err instanceof Error ? err.name : 'error') }) : undefined)
 	});
 	// One signer for both ends: the service signs each reply, the controller checks the history turns sent back.
 	const historySigner = new HistorySigner(config.ai.historySecret);
@@ -402,14 +473,8 @@ export function createApp(options: AppOptions = {}) {
 	const managerReportController = new ManagerReportController(managerReportService);
 	const managerExportController = new ManagerExportController(new ManagerExportService(managerReportService));
 	const managerLookupController = new ManagerLookupController(new ManagerLookupService(options.managerLookupStore ?? new ManagerLookupRepository(DbConnection.pool)));
-	const notificationController = new NotificationController(
-		new NotificationService(
-			options.notificationStore ?? new NotificationRepository(DbConnection.pool),
-			new ExternalEmailClient(),
-			options.notificationPreferenceStore ?? (options.notificationStore ? undefined : new NotificationPreferenceRepository(DbConnection.pool)),
-			options.requestNoticeAccess ?? requestRuntime?.noticeAccess
-		)
-	);
+	const notificationController = new NotificationController(notificationService);
+	const adminAiFlagController = new AdminAiFlagController(new AdminAiFlagService(options.adminAiFlagStore ?? new AdminAiFlagRepository(DbConnection.pool)));
 	const managerImportStore = options.managerImportStore ?? new ManagerImportRepository(DbConnection.pool, (managerActivityRepository ?? new ManagerActivityRepository(DbConnection.pool)));
 	const managerImportController = new ManagerImportController(
 		new ManagerImportService(managerImportStore, { limits: { maxBytes: config.admin.import.maxBytes, maxRows: config.admin.import.maxRows, maxColumns: DEFAULT_COLUMN_LIMIT }, ttlMinutes: config.admin.import.ttlMinutes }),
@@ -438,6 +503,9 @@ export function createApp(options: AppOptions = {}) {
 	// One router (and one rate limiter) on both paths: /api/v1/ai is the versioned base the web client's
 	// /api/backend forwarder reaches (client specs/007 issue #6); /api/ai stays for existing callers.
 	app.use(['/api/v1/ai', '/api/ai'], createAIRoute(aiController, {
+		...(abuse.ipLimitPerMinute ?? (production ? config.ai.ipLimitPerMinute : undefined)
+			? { ipLimit: createIpRateLimit(abuse.ipLimitPerMinute ?? config.ai.ipLimitPerMinute, { proxyHops: config.ai.trustedProxyHops }) } : {}),
+		...(abuse.inFlight ?? production ? { inFlight: new InFlightGuard().middleware() } : {}),
 		rateLimit: createRateLimiter(PROMPT_LIMIT, PROMPT_WINDOW_MS),
 		loadIdentity: createLoadIdentity(identityStore),
 		requirePermission
@@ -468,6 +536,11 @@ export function createApp(options: AppOptions = {}) {
 	app.use('/api/v1/admin/roles', createAdminRolesRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/permissions', createAdminPermissionsRoute(adminRoleController, adminAccess));
 	app.use('/api/v1/admin/audit-logs', createAdminAuditRoute(adminAuditController, adminAccess));
+	app.use('/api/v1/admin/ai/flags', createAdminAiFlagsRoute(adminAiFlagController, adminAccess));
+	app.use('/api/v1/admin/ai', createAdminAIRoute(new AdminAIController(new AdminAIService(adminAiStore),
+		userId => adminAccess.has(userId, AI_FLAGS_REVIEW),
+		new AdminAiKnowledgeService(knowledgeStore, new KnowledgeIndexer(knowledgeStore, embeddings),
+			options.aiKnowledgeAudit ?? (entry => withTransaction(DbConnection.pool, client => writeAudit(client, entry))))), adminAccess));
 	// Activity Management (specs/007-activity-management)
 	app.use('/api/v1/manager/activities/:activityId/attachments', createManagerAttachmentsRoute(managerAttachmentController, adminAccess));
 	app.use('/api/v1/manager/activities/:activityId/announcements', createManagerAnnouncementsRoute(managerAnnouncementController, adminAccess));

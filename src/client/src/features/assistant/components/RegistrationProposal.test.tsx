@@ -56,6 +56,14 @@ describe("RegistrationProposal", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("marks alternatives that do not count toward the section the student asked about", async () => {
+    const cards: AssistantActivity[] = [{ ...act("N1", "Campus Clean-Up"), notCountingTowardSection: "2" }, act("N2", "Book Fair")];
+    const { container } = renderWithProviders(<RegistrationProposal activities={cards} onDone={vi.fn()} service={serviceWith(vi.fn())} />);
+    expect(screen.getByText("Does not count toward Section 2")).toBeInTheDocument();
+    expect(screen.queryAllByText(/^Does not count toward/)).toHaveLength(1);
+    await expectNoA11yViolations(container);
+  });
+
   it("Not now registers nothing and sends nothing", async () => {
     const register = vi.fn();
     const onDone = vi.fn();

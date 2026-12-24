@@ -29,6 +29,13 @@ const FORWARD_RESPONSE_HEADERS = [
 
 class BodyTooLarge extends Error {}
 
+/** The address chain to pass on: what the server or a reverse proxy in front recorded (Next.js fills it in). */
+function clientForwardedFor(request: Pick<NextRequest, "headers">): string | null {
+  const chain = request.headers.get("x-forwarded-for")?.trim();
+  if (chain) return chain.slice(0, 512);
+  return request.headers.get("x-real-ip")?.trim() || null;
+}
+
 /** Reads the body as bytes (never as text: multipart and images must stay byte-exact), within the limit. */
 async function readBoundedBody(request: NextRequest): Promise<Uint8Array | undefined> {
   const declared = Number(request.headers.get("content-length") ?? "");
@@ -108,6 +115,9 @@ async function forward(request: NextRequest, context: Context): Promise<Response
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // The backend's per-IP limit on the assistant (specs/003 T039) must see the browser's address, not this forwarder's.
+  const forwardedFor = clientForwardedFor(request);
+  if (forwardedFor) headers.set("X-Forwarded-For", forwardedFor);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   let body: Uint8Array | undefined;

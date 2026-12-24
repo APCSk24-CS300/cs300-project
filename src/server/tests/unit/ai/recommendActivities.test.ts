@@ -25,7 +25,7 @@ function registry(data: FakeToolDataStore, gaps = gapsOf([])) {
 }
 
 async function recommend(r: ToolRegistry, args: Record<string, unknown> = {}, session = newToolSession()) {
-	const out = await r.run(student, { name: 'search_activities', args }, session);
+	const out = await r.run(student, { name: 'recommend_activities', args }, session);
 	return { out, rows: (out.result as any).rows as any[], reasons: (out.activities ?? []).map(c => c.recommendation?.text) };
 }
 
@@ -109,31 +109,28 @@ test('ranked search: only open, non-clashing activities of the verified student;
 	assert.equal(data.searches.length, 1);
 });
 
-test('ranked search with a filter: matches for missing points and interests first, then the other matches in order, no line', async () => {
+test('recommend_activities takes no filter; search_activities with a filter keeps the plain order and gives no reasons', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [act('V1', null, 3), act('V2', null, 3), act('V3', '2.1', 3), act('V4', null, 7)];
 	data.interests = [7];
-	const { rows, reasons } = await recommend(registry(data, gapsOf([[2, 10]])), { query: 'volunteer', limit: 4 });
-	assert.deepEqual(rows.map(x => x.activity_id), ['V3', 'V4', 'V1', 'V2']);
-	assert.deepEqual(reasons, ['Based on your missing points in Section 2', 'Based on your preference', undefined, undefined]);
-	assert.equal(data.searches[0].query, 'volunteer');
-	assert.ok(!('recommended_because' in rows[2]));
-});
-
-test('no ranking for managers or when closed activities are asked for: the plain order, no interests read', async () => {
-	const data = new FakeToolDataStore();
-	data.activities = [act('A1', '2.1', 7), act('A2', null, 3)];
-	data.interests = [7];
 	const r = registry(data, gapsOf([[2, 10]]));
-	const asManager = await r.run(manager, { name: 'search_activities', args: {} });
-	assert.deepEqual((asManager.activities ?? []).map(c => [c.activity_id, c.recommendation]), [['A1', undefined], ['A2', undefined]]);
-	const closedToo = await recommend(r, { open_only: false });
-	assert.deepEqual(closedToo.reasons, [undefined, undefined]);
-	assert.deepEqual(data.searches.map(s => s.ranking), [undefined, undefined]);
-	assert.equal(data.interestQueries.length, 0);
+	assert.equal((await recommend(r, { query: 'volunteer' })).out.allowed, false, 'no search words');
+	assert.equal((await recommend(r, { open_only: false })).out.allowed, false, 'always open activities');
+	const out = await r.run(student, { name: 'search_activities', args: { query: 'volunteer', limit: 4 } });
+	assert.deepEqual((out.result as any).rows.map((x: any) => x.activity_id), ['V1', 'V2', 'V3', 'V4']);
+	assert.deepEqual((out.activities ?? []).map(c => c.recommendation), [undefined, undefined, undefined, undefined]);
+	assert.equal(data.interestQueries.length, 0, 'a search reads no interests');
 });
 
-test('ranked search: works without a gap source, and the cards can be shown and keep their reason', async () => {
+test('managers are not offered recommend_activities', async () => {
+	const data = new FakeToolDataStore();
+	data.activities = [act('A1', '2.1', 7)];
+	const r = registry(data, gapsOf([[2, 10]]));
+	assert.equal((await r.run(manager, { name: 'recommend_activities', args: {} })).allowed, false);
+	assert.equal(data.searches.length, 0);
+});
+
+test('ranked search: works without a gap source, and the cards keep their reason and can be proposed', async () => {
 	const data = new FakeToolDataStore();
 	data.activities = [act('P1', '2.1', 7)];
 	data.interests = [7];
@@ -143,7 +140,7 @@ test('ranked search: works without a gap source, and the cards can be shown and 
 	assert.deepEqual(reasons, ['Based on your preference']);
 	await r.run(student, { name: 'search_activities', args: { query: 'activity', open_only: false } }, session);   // found again, unranked
 	assert.equal(session.found.get('P1')!.recommendation?.text, 'Based on your preference');
-	assert.equal((await r.run(student, { name: 'show_activities', args: { activity_ids: ['P1'] } }, session)).allowed, true);
+	assert.equal((await r.run(student, { name: 'propose_registrations', args: { activity_ids: ['P1'] } }, session)).allowed, true);
 });
 
 test('missingByCategory: maximum minus effective points, no score yet means the whole section is missing', () => {

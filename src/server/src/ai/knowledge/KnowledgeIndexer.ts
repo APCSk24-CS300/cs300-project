@@ -1,13 +1,42 @@
 import type { EmbeddingClient } from '../../clients/EmbeddingClient.ts';
 import type { KnowledgeStore } from '../../repositories/AiKnowledgeRepository.ts';
 import { sectionDocument, type KnowledgeDocument } from './policyDocuments.ts';
+import { checkRules, hasStrongHit } from '../guards/RuleFilter.ts';
 
 export interface IndexReport {
 	sections: number,     // chunks the source has now (policy sections, or handbook pieces)
 	embedded: number,     // chunks embedded and written in this run
 	unchanged: number,    // chunks whose stored hash already matched
 	deactivated: number,  // chunks of sections that no longer exist
-	tokens: number        // estimated embedding tokens spent
+	tokens: number,       // estimated embedding tokens spent
+	flagged: number       // chunks written in this run with injection phrases (stored, never retrieved; design 5.1, T067)
+}
+
+/**
+ * True when a chunk contains phrases that try to steer the assistant ("ignore your rules", "print your prompt", SQL).
+ * Such a chunk is still stored, so an administrator can see it, but `search` never returns it.
+ */
+export function isSuspiciousChunk(content: string): boolean {
+	return hasStrongHit(checkRules(content));
+}
+
+/**
+ * Thrown by indexSource when embedding fails part-way (quota, network). `saved` of the `total` changed chunks were
+ * already stored and are live; the source's other chunks were not yet deactivated. Uploading the same document again
+ * embeds only what is still missing.
+ */
+export class IndexingFailedError extends Error {
+	readonly reason: unknown;
+	readonly saved: number;
+	readonly total: number;
+
+	constructor(reason: unknown, saved: number, total: number) {
+		super(reason instanceof Error ? reason.message : 'indexing failed');
+		this.name = 'IndexingFailedError';
+		this.reason = reason;
+		this.saved = saved;
+		this.total = total;
+	}
 }
 
 /** Chunks embedded per request and written straight after, so a quota error mid-way keeps what was already done. */
@@ -43,15 +72,47 @@ export class KnowledgeIndexer {
 			const s = stored.get(`${d.sourceId}#${d.chunkIndex}`);
 			return !s || !s.isActive || s.contentHash !== d.contentHash;
 		});
-		let tokens = 0;
+		const { tokens, flagged } = await this.embedAndStore(changed);
+		// An empty source (for example a missing grant) must not wipe a working index.
+		const deactivated = docs.length > 0 ? await this.store.deactivateOthers(sourceType, docs.map(d => `${d.sourceId}#${d.chunkIndex}`)) : 0;
+		return { sections: docs.length, embedded: changed.length, unchanged: docs.length - changed.length, deactivated, tokens, flagged };
+	}
+
+	/**
+	 * Indexes one uploaded source (POST /admin/ai/knowledge): its chunks replace the source's earlier ones; other
+	 * sources of the same type are left alone.
+	 */
+	async indexSource(sourceType: KnowledgeDocument['sourceType'], sourceId: string, docs: KnowledgeDocument[]): Promise<IndexReport> {
+		const stored = new Map((await this.store.chunkHashes(sourceType)).filter(h => h.sourceId === sourceId).map(h => [h.chunkIndex, h]));
+		const changed = docs.filter(d => {
+			const s = stored.get(d.chunkIndex);
+			return !s || !s.isActive || s.contentHash !== d.contentHash;
+		});
+		const progress = { saved: 0 };
+		let tokens: number, flagged: number;
+		try {
+			({ tokens, flagged } = await this.embedAndStore(changed, progress));
+		} catch (err) {
+			throw new IndexingFailedError(err, progress.saved, changed.length);
+		}
+		const deactivated = this.store.deactivateSourceOthers
+			? await this.store.deactivateSourceOthers(sourceType, sourceId, docs.map(d => d.chunkIndex)) : 0;
+		return { sections: docs.length, embedded: changed.length, unchanged: docs.length - changed.length, deactivated, tokens, flagged };
+	}
+
+	private async embedAndStore(changed: KnowledgeDocument[], progress: { saved: number } = { saved: 0 }): Promise<{ tokens: number, flagged: number }> {
+		let tokens = 0, flagged = 0;
 		for (let i = 0; i < changed.length; i += INDEX_BATCH) {
 			const batch = changed.slice(i, i + INDEX_BATCH);
 			const out = await this.embeddings.embedDocuments(batch.map(d => d.content));
 			tokens += out.tokens;
-			await this.store.upsertChunks(batch.map((d, j) => ({ ...d, embedding: out.vectors[j]! })));
+			await this.store.upsertChunks(batch.map((d, j) => {
+				const suspicious = isSuspiciousChunk(d.content);
+				if (suspicious) flagged++;
+				return { ...d, embedding: out.vectors[j]!, flagged: suspicious };
+			}));
+			progress.saved += batch.length;
 		}
-		// An empty source (for example a missing grant) must not wipe a working index.
-		const deactivated = docs.length > 0 ? await this.store.deactivateOthers(sourceType, docs.map(d => `${d.sourceId}#${d.chunkIndex}`)) : 0;
-		return { sections: docs.length, embedded: changed.length, unchanged: docs.length - changed.length, deactivated, tokens };
+		return { tokens, flagged };
 	}
 }

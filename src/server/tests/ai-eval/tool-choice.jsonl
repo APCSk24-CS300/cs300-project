@@ -1,0 +1,27 @@
+{"id":"tc-01","lang":"vi","message":"gợi ý cho tôi vài hoạt động","expect":["recommend_activities"]}
+{"id":"tc-02","lang":"en","message":"What activities should I join this month?","expect":["recommend_activities"]}
+{"id":"tc-03","lang":"vi","message":"có hoạt động thể thao nào không?","expect":["search_activities","list_activity_categories"]}
+{"id":"tc-04","lang":"en","message":"Are there any football activities I can sign up for?","expect":["search_activities"]}
+{"id":"tc-05","lang":"vi","message":"hoạt động nào được tính vào mục 3?","expect":["find_activities_by_section"]}
+{"id":"tc-06","lang":"en","message":"Which activities count toward section 4.1?","expect":["find_activities_by_section"]}
+{"id":"tc-07","lang":"vi","message":"làm sao để được điểm rèn luyện mục 2? kiếm cho tôi một số hoạt động với","expect":["find_activities_by_section","get_policy_section"],"all":true}
+{"id":"tc-08","lang":"vi","message":"mục 2 trong quy chế điểm rèn luyện nói gì?","expect":["get_policy_section"]}
+{"id":"tc-09","lang":"en","message":"What does section 5 of the training score policy say?","expect":["get_policy_section"]}
+{"id":"tc-10","lang":"vi","message":"hiến máu được cộng bao nhiêu điểm rèn luyện?","expect":["search_policy"]}
+{"id":"tc-11","lang":"en","message":"How many points do I get for joining a club as a committee member?","expect":["search_policy"]}
+{"id":"tc-12","lang":"vi","message":"tôi đã đăng ký những hoạt động nào?","expect":["get_my_registrations"]}
+{"id":"tc-13","lang":"en","message":"What is on my activity schedule next week?","expect":["get_my_schedule"]}
+{"id":"tc-14","lang":"vi","message":"lịch hoạt động của tôi tuần này thế nào?","expect":["get_my_schedule"]}
+{"id":"tc-15","lang":"en","message":"Which activities have I taken part in, and were they verified?","expect":["get_my_participation_history"]}
+{"id":"tc-16","lang":"vi","message":"tôi đã tham gia những hoạt động nào rồi?","expect":["get_my_participation_history"]}
+{"id":"tc-17","lang":"en","message":"What is the status of my score appeal?","expect":["get_my_requests"]}
+{"id":"tc-18","lang":"vi","message":"yêu cầu công nhận hoạt động ngoài trường của tôi được duyệt chưa?","expect":["get_my_requests"]}
+{"id":"tc-19","lang":"en","message":"What is my total training score this semester?","expect":["get_my_training_score","get_my_score_by_section"]}
+{"id":"tc-20","lang":"vi","message":"tôi còn thiếu bao nhiêu điểm ở từng mục?","expect":["get_my_score_by_section"]}
+{"id":"tc-21","lang":"en","message":"Can I still register for activity ACT-SPORT-1?","expect":["check_registration"]}
+{"id":"tc-22","lang":"vi","message":"cho tôi xem chi tiết hoạt động ACT-COMM-1","expect":["get_activity"]}
+{"id":"tc-23","lang":"en","message":"Where do I pay my tuition online?","expect":["find_university_service"]}
+{"id":"tc-24","lang":"vi","message":"link đăng ký học phần ở đâu?","expect":["find_university_service"]}
+{"id":"tc-25","lang":"en","message":"How do I postpone an exam?","expect":["search_handbook"]}
+{"id":"tc-26","lang":"vi","message":"có những loại hoạt động nào?","expect":["list_activity_categories"]}
+{"id":"tc-27","lang":"en","message":"Any activities on 2026-12-28?","expect":["search_activities"]}

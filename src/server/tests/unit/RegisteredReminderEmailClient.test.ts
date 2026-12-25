@@ -24,6 +24,7 @@ function setEnvironment(t: TestContext, values: Record<string, string | undefine
 test('the registered reminder sends to the resolved account with Vietnam time and a stable delivery key', async t => {
 	setEnvironment(t, {
 		RESEND_API_KEY: 'test-key', ACTIVITY_REMINDER_EMAIL_FROM: 'Demo <reminder@example.test>',
+		ACTIVITY_REMINDER_APP_URL: 'https://myhcmus.example.test',
 		ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT: undefined
 	});
 	const keys: string[] = [];
@@ -38,6 +39,10 @@ test('the registered reminder sends to the resolved account with Vietnam time an
 		assert.equal(body.subject, 'myHCMUS reminder: Campus volunteering');
 		assert.match(body.text, /09:00 \(Vietnam time\)/);
 		assert.match(body.text, /confirmed registration/);
+		assert.match(body.text, /https:\/\/myhcmus\.example\.test\/student\/registrations/);
+		assert.match(body.html, /<h1[^>]*>Campus volunteering<\/h1>/);
+		assert.match(body.html, /09:00 Vietnam time/);
+		assert.match(body.html, /href="https:\/\/myhcmus\.example\.test\/student\/registrations"/);
 		return Response.json({ id: 'test-message' });
 	});
 	assert.deepEqual(await client.send('42', recipient), { sent: true });
@@ -45,6 +50,23 @@ test('the registered reminder sends to the resolved account with Vietnam time an
 	assert.equal(keys.length, 2);
 	assert.match(keys[0]!, /registered-reminder\//);
 	assert.equal(keys[0], keys[1]);
+});
+
+test('the HTML escapes the activity title and omits the button for an unsuitable app URL', async t => {
+	setEnvironment(t, {
+		RESEND_API_KEY: 'test-key', ACTIVITY_REMINDER_EMAIL_FROM: 'reminder@example.test',
+		ACTIVITY_REMINDER_APP_URL: 'javascript:alert(1)', ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT: undefined
+	});
+	const title = 'First aid & <img src=x onerror="alert(1)">';
+	const client = new RegisteredReminderEmailClient(async (_url, request) => {
+		const body = JSON.parse(request?.body as string);
+		assert.match(body.html, /First aid &amp; &lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+		assert.doesNotMatch(body.html, /<img\b|href=/);
+		assert.ok(body.text.includes(title));
+		assert.match(body.text, /Open My Registrations in myHCMUS/);
+		return Response.json({ id: 'test-message' });
+	});
+	assert.deepEqual(await client.send('42', { ...recipient, title }), { sent: true });
 });
 
 test('the demo recipient restriction stops out-of-scope messages before provider contact', async t => {

@@ -4,6 +4,8 @@ Students can enable **Activity reminders → Email** in Notification Preferences
 
 Set `RESEND_API_KEY` and `ACTIVITY_REMINDER_EMAIL_FROM` in the backend environment. Use a sender authorized in Resend. The Resend test domain can send to the email address associated with that Resend account. For previews, set `ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT` to the demo mailbox to limit email delivery to that address. A preview should use its own test data, or its own clearly identified test activity and account in the shared database.
 
+Set `ACTIVITY_REMINDER_APP_URL` to the HTTPS frontend URL to enable the **View My Registrations** link in the HTML and plain-text versions.
+
 For Supabase deployments, apply the [notification preference runtime migration](../../src/supabase/migrations/20261225070000_notification_preference_runtime_access.sql) with the migration owner. It gives the backend access to read and save Notification Preferences under row-level security.
 
 ## Live demo

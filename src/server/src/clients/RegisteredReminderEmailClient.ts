@@ -1,8 +1,5 @@
 import type { EmailDeliveryResult, RegisteredReminderRecipient } from '../types/Notification.ts';
-
-const startTime = new Intl.DateTimeFormat('en-GB', {
-	dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh'
-});
+import { registeredReminderEmailContent } from './registeredReminderEmailContent.ts';
 
 export class RegisteredReminderEmailClient {
 	readonly testRecipient = process.env.ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT?.trim().toLowerCase() || undefined;
@@ -21,13 +18,7 @@ export class RegisteredReminderEmailClient {
 			return { sent: false, error: 'Recipient outside the reminder email test scope', retryable: false };
 		}
 
-		const subject = 'myHCMUS reminder: ' + recipient.title.replace(/[\r\n]+/g, ' ').slice(0, 160);
-		const text = [
-			'You have a confirmed registration for this upcoming activity.',
-			recipient.title,
-			`Starts: ${startTime.format(recipient.startsAt)} (Vietnam time)`,
-			'Open My Registrations in myHCMUS to review the activity and its sessions.'
-		].join('\n\n');
+		const content = registeredReminderEmailContent(recipient.title, recipient.startsAt, process.env.ACTIVITY_REMINDER_APP_URL);
 
 		try {
 			const response = await this.sendRequest('https://api.resend.com/emails', {
@@ -37,7 +28,7 @@ export class RegisteredReminderEmailClient {
 					'content-type': 'application/json',
 					'idempotency-key': `registered-reminder/${recipient.queuedAt.toISOString()}/${notificationId}`
 				},
-				body: JSON.stringify({ from, to: [recipient.email], subject, text }),
+				body: JSON.stringify({ from, to: [recipient.email], ...content }),
 				redirect: 'error',
 				signal: AbortSignal.timeout(15_000)
 			});

@@ -41,7 +41,7 @@ it("recovers a lost response with the same request, then reloads the saved detai
   await userEvent.click(retry);
   await screen.findByText("Request saved");
   expect(screen.getByRole("link", { name: "View saved request" })).toHaveAttribute("href", "/student/requests/m-1");
-  expect((await requestsApi.list()).items).toHaveLength(1);
+  expect((await requestsApi.list()).items.map(item=>item.requestId)).toEqual(["m-1"]);
   view.unmount();
   const list = render(<StudentRequestList />);
   expect(await screen.findByRole("link", { name: "External workshop" })).toBeInTheDocument();

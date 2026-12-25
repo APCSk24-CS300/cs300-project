@@ -35,6 +35,9 @@ export function createRequestStaffRoutes(access: AdminAccess, staff?: RequestSta
 		withEtag(res,result.requestVersion);
 		ok(res,result);
 	}));
+	review.post<Params>('/:requestId/review-context',noRequestCache,...manager,...body('POST'),protect(async (req,res) => {
+		ok(res,await (staff?.review ?? requestUnavailable()).previewProof(actor(res),req.params.requestId,requestVersion(req),req.body));
+	}));
 	review.post<Params>('/:requestId/open',noRequestCache,...manager,...body('POST'),protect(async (req,res) => {
 		const result = await (staff?.decisions ?? requestUnavailable()).open(actor(res),req.params.requestId,
 			requestKey(req),requestVersion(req),req.body);

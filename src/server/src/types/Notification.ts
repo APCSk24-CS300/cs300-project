@@ -35,6 +35,7 @@ export interface NotificationDeliveryView {
 }
 
 export interface ClaimedNotificationDelivery {
+	type: string;
 	deliveryId: string;
 	notificationId: string;
 	recipientUserId: string;
@@ -111,4 +112,5 @@ export interface NotificationStore {
 		includeManagers?: boolean;
 	}): Promise<string[]>;
 	resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean>;
+	resolveVerificationActivity?(recipientUserId: string, activityId: string): Promise<boolean>;
 }

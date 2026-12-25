@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forwardTimeoutMs, isAllowedBackendPath, isAuthPath } from "@/libs/backend-path";
+import { forwardTimeoutMs, isAllowedBackendPath, isAuthPath, requestForwardMethods } from "@/libs/backend-path";
 import { isActivityIdSegment } from "@/libs/backend-path";
 
 describe("isAllowedBackendPath", () => {
@@ -68,6 +68,31 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
+  it("allows only canonical Activity score finalization paths", () => {
+    const root = "manager/training-score-evidence/activities/";
+    for (const id of ["F7-ACT", "a".repeat(64)]) {
+      expect(isAllowedBackendPath(root + id + "/finalization")).toBe(true);
+    }
+    for (const path of [root + "F7-ACT", root + "F7-ACT/finalization/extra",
+      root + "-bad/finalization", root + "a%2Fb/finalization", root + "../finalization",
+      root + "a".repeat(65) + "/finalization", root + "F7-ACT/other"]) {
+      expect(isAllowedBackendPath(path), path).toBe(false);
+    }
+  });
+
+  it("forwards both scoped Request review-context operations and no unrelated methods", () => {
+    const path = "manager/appeals/42/review-context";
+    expect(isAllowedBackendPath(path)).toBe(true);
+    expect(requestForwardMethods(path)).toEqual(["GET", "POST"]);
+    expect(requestForwardMethods("manager/appeals/42/open")).toEqual(["POST"]);
+    expect(requestForwardMethods("manager/appeals/42/actions")).toEqual(["POST"]);
+    for (const invalid of [path + "/extra", "manager/appeals/0/review-context",
+      "manager/appeals/../review-context", "manager/appeals/42/other"]) {
+      expect(requestForwardMethods(invalid), invalid).toEqual([]);
+      expect(isAllowedBackendPath(invalid), invalid).toBe(false);
+    }
+  });
+
   it("keeps the student activity id apart from the landing operation (D-025)", () => {
     expect(isActivityIdSegment("ACT001")).toBe(true);
     expect(isActivityIdSegment("SEED-ACT-COMPLETED")).toBe(true);
@@ -114,7 +139,7 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
-  it("allows the AI monitoring paths (specs/003 FR-025 to FR-027), and only those shapes", () => {
+  it("allows the AI monitoring paths (specs/005 FR-025 to FR-027), and only those shapes", () => {
     for (const path of ["admin/ai/usage/summary", "admin/ai/usage/series", "admin/ai/usage/top-users", "admin/ai/requests",
       "admin/ai/requests/6f1c2a9e-0b7d-4a51-9c43-2f8e1d5a7b10", "admin/ai/settings", "admin/ai/users/23127001/quota", "admin/ai/users/SEED-ADMIN/quota"]) {
       expect(isAllowedBackendPath(path), path).toBe(true);
@@ -124,7 +149,7 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
-  it("allows the AI knowledge paths (specs/003 T076), and only those shapes", () => {
+  it("allows the AI knowledge paths (specs/005 T076), and only those shapes", () => {
     for (const path of ["admin/ai/knowledge", "admin/ai/knowledge/hosting_rule/outdoor-2026", "admin/ai/knowledge/venue_list/venues.v2",
       "admin/ai/knowledge/faq/faq_1", "admin/ai/knowledge/procedure/how-to-appeal"]) {
       expect(isAllowedBackendPath(path), path).toBe(true);
@@ -136,7 +161,7 @@ describe("isAllowedBackendPath", () => {
     expect(forwardTimeoutMs("admin/ai/knowledge")).toBeGreaterThan(60_000);
   });
 
-  it("allows the admin reference data and lookup paths of specs/011, and only those shapes", () => {
+  it("allows the admin reference data and lookup paths of specs/020, and only those shapes", () => {
     for (const path of [
       "admin/programs", "admin/programs/4", "admin/academic-years/3", "admin/campuses", "admin/buildings/2", "admin/rooms", "admin/rooms/12",
       "admin/term-calendars", "admin/term-calendars/6", "admin/term-calendars/6/next-year-draft", "admin/terms", "admin/terms/21",
@@ -161,7 +186,7 @@ describe("isAllowedBackendPath", () => {
     }
   });
 
-  it("allows exactly the Activity Registration operations (spec 006)", () => {
+  it("allows exactly the Activity Registration operations (spec 009)", () => {
     for (const p of [
       "activities", "activities/open", "activities/me/followed", "activities/ACT001", "activities/ACT001/follow", "activities/ACT001/registrations",
       "registrations/me", "registrations/42", "registrations/42/cancel",

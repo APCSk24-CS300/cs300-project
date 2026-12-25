@@ -11,7 +11,7 @@ import { ParticipationVerificationService } from '../../src/services/Participati
 import { calculateStudentTrainingScores, type ScoreEvidence } from '../../src/services/StudentTrainingScoreService.ts';
 import { fixtureAppealAward, historicalPolicy, seedConfirmationFixture } from '../helpers/function7C2bFixture.ts';
 import { function7Http } from '../helpers/function7Http.ts';
-import { databaseUrl, disposableFunction7Database } from '../helpers/function7Postgres.ts';
+import { databaseUrl, disposableFunction7PublicDatabase } from '../helpers/function7Postgres.ts';
 
 const activity = '/manager/attendance-result/activities/F7-ACT';
 const localMigration = '../../../db/migrations/017_function7_official_ai_readers.sql';
@@ -75,9 +75,15 @@ async function scoreFor(pool: Pool, student: string) {
 }
 
 test('E1 readers see committed versions, retain independent credit, and survive rollback after publication writes', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7PublicDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await seedConfirmationFixture(db.pool);
+	// The authoritative reader expects the catalogue and binding schema even for
+	// historical awards without an approved semester policy. Leave bindings empty.
+	for (const name of ['019_function7_training_policy', '020_function7_semester_training_policy']) {
+		await db.pool.query(await read(`../../../db/migrations/${name}.sql`));
+	}
+	assert.equal((await db.pool.query('SELECT FROM "SemesterTrainingPolicy"')).rowCount, 0);
 	await seedRecognition(db.pool);
 	await installExistingAiViews(db.pool, '../../../db/ai_schema.sql');
 	await db.pool.query(`GRANT SELECT ON ai_my_registration_v, ai_my_score_v TO PUBLIC`);
@@ -137,6 +143,7 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	assert.equal((await proposal()).body.data.participantCount, 2);
 	const before = await readers();
 	assert.equal(before.history.outcome, 'pending_verification');
+	assert.equal(before.history.officialVersion, null);
 	assert.deepEqual(before.history.attendance, { countedSessions: null, minimumAttendedSessions: 1 });
 	assert.equal(before.manager.participation.verified, 0);
 	assert.equal(before.admin.totals.verifiedParticipations, 0);
@@ -153,6 +160,8 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	const dependent = storedFirst.scores.find((row: { participation_id: number | null; score_id: number }) =>
 		row.participation_id !== null && String(row.score_id) !== independent.scoreId);
 	assert.equal(first.history.outcome, 'verified');
+	assert.equal(first.history.officialVersion.version, 1);
+	assert.equal(first.history.officialVersion.state, 'current');
 	assert.equal(first.history.attendance.countedSessions, 1);
 	assert.equal(first.manager.participation.verified, 2);
 	assert.equal(first.admin.totals.verifiedParticipations, 2);
@@ -166,11 +175,13 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 
 	await save(1, [], 'replace');
 	assert.equal((await proposal()).body.data.activity.resultState, 'pending_reconfirmation');
-	assert.deepEqual(await readers(), first);
+	const pending = { ...first, history: { ...first.history,
+		officialVersion: { ...first.history.officialVersion, state: 'pending_reconfirmation' } } };
+	assert.deepEqual(await readers(), pending);
 	const s2 = await http.call('GET', activity + '/sessions/2', 200);
 	await http.call('POST', activity + '/sessions/2/delete-list', 200, { etag: s2.etag, data: { confirmed: true, reason: 'E1 fixture' } });
 	assert.equal((await proposal()).body.data.hasProposal, false);
-	assert.deepEqual(await readers(), first);
+	assert.deepEqual(await readers(), pending);
 	assert.deepEqual(await official(), storedFirst);
 	await save(2, []);
 	await db.pool.query(`UPDATE "Registration" SET status='cancelled', confirmed_at=NULL WHERE registration_id=3;
@@ -219,6 +230,8 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 	assert.equal(empty.retainedIndependentCredits, 1);
 	const second = await readers();
 	assert.equal(second.history.outcome, 'not_eligible');
+	assert.equal(second.history.officialVersion.version, 2);
+	assert.equal(second.history.officialVersion.state, 'current');
 	assert.equal(second.history.corrected, true);
 	assert.equal(second.history.attendance.countedSessions, 0);
 	assert.equal((await history(4)).outcome, 'not_eligible');
@@ -251,9 +264,15 @@ test('E1 readers see committed versions, retain independent credit, and survive 
 });
 
 test('E1 keeps legacy staff and AI scope while unresolved or duplicate awards block authoritative publication and totals', { skip: !databaseUrl }, async t => {
-	const db = await disposableFunction7Database(databaseUrl!);
+	const db = await disposableFunction7PublicDatabase(databaseUrl!);
 	t.after(() => db.close());
 	await seedConfirmationFixture(db.pool);
+	// The authoritative reader expects the catalogue and binding schema even for
+	// historical awards without an approved semester policy. Leave bindings empty.
+	for (const name of ['019_function7_training_policy', '020_function7_semester_training_policy']) {
+		await db.pool.query(await read(`../../../db/migrations/${name}.sql`));
+	}
+	assert.equal((await db.pool.query('SELECT FROM "SemesterTrainingPolicy"')).rowCount, 0);
 	const migration = await read(localMigration);
 	await db.pool.query(migration); // optional AI schema is absent
 	await installExistingAiViews(db.pool, '../../../db/ai_schema.sql');

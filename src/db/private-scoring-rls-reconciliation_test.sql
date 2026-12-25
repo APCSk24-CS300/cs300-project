@@ -38,5 +38,58 @@ BEGIN
 END
 $runtime$;
 RESET SESSION AUTHORIZATION;
+SELECT EXISTS (SELECT FROM public.schema_migrations WHERE name = '047_trusted_training_policy_publication') AS policy_storage_installed \gset
+\if :policy_storage_installed
+DO $policy_grants$
+DECLARE
+  outsider text;
+BEGIN
+  FOR outsider IN SELECT rolname FROM pg_roles
+    WHERE rolname IN ('ai_gateway','phase_c_requests','phase_c_publisher','anon','authenticated','service_role')
+  LOOP
+    IF has_function_privilege(outsider,'public.read_training_policy_binding_seal_v1(integer)','EXECUTE')
+      OR has_column_privilege(outsider,'public."TrainingPolicy"','publication_receipt','SELECT') THEN
+      RAISE EXCEPTION 'Unexpected protected policy data grant for %',outsider;
+    END IF;
+  END LOOP;
+  IF to_regprocedure('public.publish_training_policy_v1(text,text,text)') IS NOT NULL
+    OR to_regprocedure('public.bind_training_policy_v1(integer,text,text,text)') IS NOT NULL
+    OR to_regprocedure('public.training_policy_command_v1(text,text)') IS NOT NULL
+    OR NOT has_function_privilege('app_runtime','public.read_training_policy_binding_seal_v1(integer)','EXECUTE')
+    OR NOT has_column_privilege('phase_c_publisher','public."TrainingPolicy"','definition','SELECT')
+    OR pg_has_role('app_runtime','training_policy_publisher','MEMBER')
+    OR EXISTS (SELECT FROM unnest(ARRAY['TrainingPolicy','TrainingPolicySection','TrainingPolicyRule']) AS relations(name)
+      WHERE has_any_column_privilege('app_runtime',format('public.%I',name),'INSERT,UPDATE'))
+    OR EXISTS (SELECT FROM unnest(ARRAY['TrainingPolicy','TrainingPolicySection','TrainingPolicyRule','SemesterTrainingPolicy','AuditLog']) AS relations(name)
+      WHERE has_any_column_privilege('training_policy_publisher',format('public.%I',name),'INSERT,UPDATE')
+        OR has_table_privilege('training_policy_publisher',format('public.%I',name),'DELETE,TRUNCATE')) THEN
+    RAISE EXCEPTION 'Unexpected training policy write path or read privileges';
+  END IF;
+  RAISE NOTICE 'PASS: protected seal reads and closed declarative writes';
+END
+$policy_grants$;
+DO $policy_guards$
+BEGIN
+  BEGIN
+    INSERT INTO public."TrainingPolicy"(policy_key,definition)
+      VALUES ('untrusted-fixture','{"schemaVersion":"training-policy-schema-1"}');
+    RAISE EXCEPTION 'Raw declarative catalogue insert succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public."AuditLog"(actor_user_id,entity_type,entity_id,action,reason)
+      VALUES ('SEED-ADMIN','SemesterTrainingPolicy','20261','training_policy.semester_bind_v1','forged seal');
+    RAISE EXCEPTION 'Raw policy seal insert succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    TRUNCATE public."AuditLog" CASCADE;
+    RAISE EXCEPTION 'Raw policy seal truncation succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RAISE NOTICE 'PASS: raw declarative insert, policy seal forgery and truncation are closed';
+END
+$policy_guards$;
+\endif
 SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;

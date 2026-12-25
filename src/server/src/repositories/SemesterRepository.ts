@@ -14,11 +14,17 @@ export async function verifiedPolicyOccurrenceInSemester(db: Pick<PoolClient, 'q
 		AND ${policySemesterContains('$2::timestamptz')}`, [semesterId, instant])).rowCount === 1;
 }
 
-export async function verifiedPolicyActivityInSemester(db: Pick<PoolClient, 'query'>, semesterId: string, activityId: string) {
-	return (await db.query<{ verified: boolean }>(`SELECT coalesce(bool_and(
-		${policySemesterContains('a.starts_at')} AND ${policySemesterContains("(a.ends_at - interval '1 microsecond')")}
-		),false) AS verified FROM "ActivitySchedule" a JOIN "Semester" s ON s.semester_id=$1
-		WHERE a.activity_id=$2`, [semesterId, activityId])).rows[0].verified;
+export async function verifiedDesignatedActivitySemester(db: Pick<PoolClient, 'query'>, semesterId: string, activityId: string) {
+	const { rows: [row] } = await db.query<{ verified: boolean }>(`SELECT EXISTS (
+		SELECT FROM "Activity" a JOIN "ActivityTrainingPolicy" b USING (activity_id)
+		JOIN "SemesterTrainingPolicy" p ON (p.semester_id,p.policy_key,p.interpretation_revision)=
+			(b.semester_id,b.policy_key,b.interpretation_revision)
+		WHERE a.activity_id=$2 AND a.scoring_semester_id=$1 AND b.semester_id=$1
+			AND b.published_at<=statement_timestamp()
+			AND (SELECT coalesce(bool_and(isfinite(s.starts_at) AND isfinite(s.ends_at) AND s.starts_at<s.ends_at),false)
+				FROM "ActivitySchedule" s WHERE s.activity_id=a.activity_id)
+	) AS verified`, [semesterId, activityId]);
+	return row.verified;
 }
 export const semesterContainsToday = `(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
 	BETWEEN s.starts_at AND s.ends_at AND isfinite(s.starts_at) AND isfinite(s.ends_at)`;

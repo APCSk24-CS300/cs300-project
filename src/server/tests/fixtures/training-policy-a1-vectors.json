@@ -1,0 +1,1969 @@
+{
+  "source": "R1B acceptance vectors, A1 subset with v3 representative-team correction",
+  "defaultContext": {
+    "assessment.discipline": "none",
+    "assessment.specialStatus": "ordinary",
+    "assessment.suspended": false,
+    "assessment.expelled": false
+  },
+  "policies": {
+    "A": {
+      "definition": {
+        "id": "fixture.a.corrected-handbook",
+        "schemaVersion": "training-policy-schema-1",
+        "evaluator": "training-policy-declarative-1",
+        "source": {
+          "documentRef": "synthetic-test-vector",
+          "interpretationRef": "r1b-synthetic-only"
+        },
+        "populationRef": "standard-full-time",
+        "effectiveFromSemesterId": "5101",
+        "categories": [
+          {
+            "category": 1,
+            "order": 1,
+            "cap": 30,
+            "polarity": "award"
+          },
+          {
+            "category": 2,
+            "order": 2,
+            "cap": 20,
+            "polarity": "award"
+          },
+          {
+            "category": 3,
+            "order": 3,
+            "cap": 25,
+            "polarity": "award"
+          },
+          {
+            "category": 4,
+            "order": 4,
+            "cap": 25,
+            "polarity": "award"
+          },
+          {
+            "category": 5,
+            "order": 5,
+            "cap": 30,
+            "polarity": "award"
+          },
+          {
+            "category": 6,
+            "order": 6,
+            "cap": null,
+            "polarity": "deduction"
+          }
+        ],
+        "groups": [
+          {
+            "key": "3.2",
+            "sectionKey": "3.2",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "health_title"
+          },
+          {
+            "key": "3.6",
+            "sectionKey": "3.6",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "competition"
+          },
+          {
+            "key": "4.2",
+            "sectionKey": "4.2",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "donation"
+          },
+          {
+            "key": "5.1",
+            "sectionKey": "5.1",
+            "scope": "occurrence",
+            "outcome": "highest",
+            "occurrenceKind": "prize"
+          },
+          {
+            "key": "5.2",
+            "sectionKey": "5.2",
+            "scope": "occurrence",
+            "outcome": "highest",
+            "occurrenceKind": "prize"
+          },
+          {
+            "key": "6.2",
+            "sectionKey": "6.2",
+            "scope": "semester",
+            "outcome": "single"
+          }
+        ],
+        "assessment": {
+          "minimum": 0,
+          "maximum": 100,
+          "gradeBands": [
+            {
+              "gradeKey": "poor",
+              "minimumInclusive": 0
+            },
+            {
+              "gradeKey": "weak",
+              "minimumInclusive": 35
+            },
+            {
+              "gradeKey": "average",
+              "minimumInclusive": 50
+            },
+            {
+              "gradeKey": "fairly_good",
+              "minimumInclusive": 65
+            },
+            {
+              "gradeKey": "good",
+              "minimumInclusive": 80
+            },
+            {
+              "gradeKey": "excellent",
+              "minimumInclusive": 90
+            }
+          ],
+          "ceilings": [
+            {
+              "discipline": "reprimand",
+              "gradeKey": "fairly_good"
+            },
+            {
+              "discipline": "warning",
+              "gradeKey": "average"
+            }
+          ],
+          "exceptions": [
+            {
+              "key": "leave",
+              "when": [
+                {
+                  "fact": "assessment.specialStatus",
+                  "op": "eq",
+                  "value": "temporary_leave"
+                }
+              ],
+              "outcome": "fixed_total",
+              "points": 50
+            },
+            {
+              "key": "no-courses",
+              "when": [
+                {
+                  "fact": "assessment.specialStatus",
+                  "op": "eq",
+                  "value": "within_training_period_no_registered_courses"
+                }
+              ],
+              "outcome": "fixed_total",
+              "points": 50
+            },
+            {
+              "key": "suspended",
+              "when": [
+                {
+                  "fact": "assessment.suspended",
+                  "op": "eq",
+                  "value": true
+                }
+              ],
+              "outcome": "not_assessed"
+            },
+            {
+              "key": "expelled",
+              "when": [
+                {
+                  "fact": "assessment.expelled",
+                  "op": "eq",
+                  "value": true
+                }
+              ],
+              "outcome": "not_assessed"
+            },
+            {
+              "key": "awaiting-grad",
+              "when": [
+                {
+                  "fact": "assessment.specialStatus",
+                  "op": "eq",
+                  "value": "completed_program_awaiting_graduation_eligibility"
+                }
+              ],
+              "outcome": "not_assessed"
+            },
+            {
+              "key": "hold",
+              "when": [
+                {
+                  "fact": "assessment.specialStatus",
+                  "op": "eq",
+                  "value": "requires_review"
+                }
+              ],
+              "outcome": "requires_review"
+            }
+          ],
+          "aggregation": "assessed_semester_mean"
+        },
+        "relationships": [
+          {
+            "op": "priority",
+            "sourceGroup": "5.1",
+            "targetGroup": "5.2",
+            "scope": "same_achievement"
+          }
+        ],
+        "localization": [
+          {
+            "kind": "category",
+            "key": "1",
+            "vi": {
+              "label": "1"
+            },
+            "en": {
+              "label": "1"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "2",
+            "vi": {
+              "label": "2"
+            },
+            "en": {
+              "label": "2"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "3",
+            "vi": {
+              "label": "3"
+            },
+            "en": {
+              "label": "3"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "4",
+            "vi": {
+              "label": "4"
+            },
+            "en": {
+              "label": "4"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "5",
+            "vi": {
+              "label": "5"
+            },
+            "en": {
+              "label": "5"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "6",
+            "vi": {
+              "label": "6"
+            },
+            "en": {
+              "label": "6"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "3.2",
+            "vi": {
+              "label": "3.2"
+            },
+            "en": {
+              "label": "3.2"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "3.6",
+            "vi": {
+              "label": "3.6"
+            },
+            "en": {
+              "label": "3.6"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "4.2",
+            "vi": {
+              "label": "4.2"
+            },
+            "en": {
+              "label": "4.2"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "5.1",
+            "vi": {
+              "label": "5.1"
+            },
+            "en": {
+              "label": "5.1"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "5.2",
+            "vi": {
+              "label": "5.2"
+            },
+            "en": {
+              "label": "5.2"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "6.2",
+            "vi": {
+              "label": "6.2"
+            },
+            "en": {
+              "label": "6.2"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "3.2",
+            "vi": {
+              "label": "3.2"
+            },
+            "en": {
+              "label": "3.2"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "3.6",
+            "vi": {
+              "label": "3.6"
+            },
+            "en": {
+              "label": "3.6"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "4.2",
+            "vi": {
+              "label": "4.2"
+            },
+            "en": {
+              "label": "4.2"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "5.1",
+            "vi": {
+              "label": "5.1"
+            },
+            "en": {
+              "label": "5.1"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "5.2",
+            "vi": {
+              "label": "5.2"
+            },
+            "en": {
+              "label": "5.2"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "6.2",
+            "vi": {
+              "label": "6.2"
+            },
+            "en": {
+              "label": "6.2"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "3.2.health-title",
+            "vi": {
+              "label": "3.2.health-title"
+            },
+            "en": {
+              "label": "3.2.health-title"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "3.6.representative-team",
+            "vi": {
+              "label": "3.6.representative-team"
+            },
+            "en": {
+              "label": "3.6.representative-team"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "4.2.blood-donation",
+            "vi": {
+              "label": "4.2.blood-donation"
+            },
+            "en": {
+              "label": "4.2.blood-donation"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "5.1.international-medal",
+            "vi": {
+              "label": "5.1.international-medal"
+            },
+            "en": {
+              "label": "5.1.international-medal"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "5.2.highest-prize",
+            "vi": {
+              "label": "5.2.highest-prize"
+            },
+            "en": {
+              "label": "5.2.highest-prize"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "5.2.other-prize",
+            "vi": {
+              "label": "5.2.other-prize"
+            },
+            "en": {
+              "label": "5.2.other-prize"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "6.2.residence-failure",
+            "vi": {
+              "label": "6.2.residence-failure"
+            },
+            "en": {
+              "label": "6.2.residence-failure"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "poor",
+            "vi": {
+              "label": "poor"
+            },
+            "en": {
+              "label": "poor"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "weak",
+            "vi": {
+              "label": "weak"
+            },
+            "en": {
+              "label": "weak"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "average",
+            "vi": {
+              "label": "average"
+            },
+            "en": {
+              "label": "average"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "fairly_good",
+            "vi": {
+              "label": "fairly_good"
+            },
+            "en": {
+              "label": "fairly_good"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "good",
+            "vi": {
+              "label": "good"
+            },
+            "en": {
+              "label": "good"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "excellent",
+            "vi": {
+              "label": "excellent"
+            },
+            "en": {
+              "label": "excellent"
+            }
+          }
+        ]
+      },
+      "sections": [
+        {
+          "sectionKey": "3.2",
+          "category": 3
+        },
+        {
+          "sectionKey": "3.6",
+          "category": 3
+        },
+        {
+          "sectionKey": "4.2",
+          "category": 4
+        },
+        {
+          "sectionKey": "5.1",
+          "category": 5
+        },
+        {
+          "sectionKey": "5.2",
+          "category": 5
+        },
+        {
+          "sectionKey": "6.2",
+          "category": 6
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "3.2.health-title",
+          "sectionKey": "3.2",
+          "metadata": {
+            "id": "3.2.health-title",
+            "section": "3.2",
+            "points": 5,
+            "scoring": {
+              "group": "3.2",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "reviewed_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "health.titleVerified",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "3.6.representative-team",
+          "sectionKey": "3.6",
+          "metadata": {
+            "id": "3.6.representative-team",
+            "section": "3.6",
+            "points": 15,
+            "scoring": {
+              "group": "3.6",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "reviewed_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "team.representativeMember",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "fact": "team.representativeLevel",
+                  "op": "in",
+                  "value": [
+                    "university",
+                    "vnu",
+                    "provincial",
+                    "national",
+                    "international"
+                  ]
+                },
+                {
+                  "fact": "competition.teamCount",
+                  "op": "gte",
+                  "value": 4
+                }
+              ],
+              "attestationRequired": true
+            }
+          }
+        },
+        {
+          "ruleKey": "4.2.blood-donation",
+          "sectionKey": "4.2",
+          "metadata": {
+            "id": "4.2.blood-donation",
+            "section": "4.2",
+            "points": 10,
+            "scoring": {
+              "group": "4.2",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "base_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "participation.officialEligible",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "fact": "donation.successful",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "fact": "donation.certificateVerified",
+                  "op": "eq",
+                  "value": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "5.1.international-medal",
+          "sectionKey": "5.1",
+          "metadata": {
+            "id": "5.1.international-medal",
+            "section": "5.1",
+            "points": 20,
+            "scoring": {
+              "group": "5.1",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "recognition"
+              ],
+              "allOf": [
+                {
+                  "fact": "competition.prizeLevel",
+                  "op": "in",
+                  "value": [
+                    "gold",
+                    "silver",
+                    "bronze"
+                  ]
+                },
+                {
+                  "fact": "event.organizingLevel",
+                  "op": "eq",
+                  "value": "international"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "5.2.highest-prize",
+          "sectionKey": "5.2",
+          "metadata": {
+            "id": "5.2.highest-prize",
+            "section": "5.2",
+            "points": 5,
+            "scoring": {
+              "group": "5.2",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "reviewed_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "competition.prizeLevel",
+                  "op": "in",
+                  "value": [
+                    "championship",
+                    "special",
+                    "first"
+                  ]
+                },
+                {
+                  "fact": "event.organizingLevel",
+                  "op": "in",
+                  "value": [
+                    "faculty",
+                    "university",
+                    "vnu",
+                    "provincial",
+                    "national",
+                    "international"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "5.2.other-prize",
+          "sectionKey": "5.2",
+          "metadata": {
+            "id": "5.2.other-prize",
+            "section": "5.2",
+            "points": 3,
+            "scoring": {
+              "group": "5.2",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "reviewed_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "competition.prizeLevel",
+                  "op": "in",
+                  "value": [
+                    "second",
+                    "third",
+                    "consolation",
+                    "supplementary"
+                  ]
+                },
+                {
+                  "fact": "event.organizingLevel",
+                  "op": "in",
+                  "value": [
+                    "faculty",
+                    "university",
+                    "vnu",
+                    "provincial",
+                    "national",
+                    "international"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "6.2.residence-failure",
+          "sectionKey": "6.2",
+          "metadata": {
+            "id": "6.2.residence-failure",
+            "section": "6.2",
+            "points": -15,
+            "scoring": {
+              "group": "6.2",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "non_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "compliance.residenceConfirmed",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "B": {
+      "definition": {
+        "id": "fixture.b.changed-scale",
+        "schemaVersion": "training-policy-schema-1",
+        "evaluator": "training-policy-declarative-1",
+        "source": {
+          "documentRef": "synthetic-test-vector",
+          "interpretationRef": "r1b-synthetic-only"
+        },
+        "populationRef": "standard-full-time",
+        "effectiveFromSemesterId": "5102",
+        "categories": [
+          {
+            "category": 1,
+            "order": 1,
+            "cap": 24,
+            "polarity": "award"
+          },
+          {
+            "category": 2,
+            "order": 2,
+            "cap": 60,
+            "polarity": "award"
+          },
+          {
+            "category": 6,
+            "order": 3,
+            "cap": null,
+            "polarity": "deduction"
+          }
+        ],
+        "groups": [
+          {
+            "key": "bonus",
+            "sectionKey": "1.1",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "reviewed_occurrence"
+          },
+          {
+            "key": "feedback",
+            "sectionKey": "2.2",
+            "scope": "semester",
+            "outcome": "single",
+            "assessment": {
+              "required": true,
+              "measurement": {
+                "fact": "academic.courseFeedbackRatio",
+                "unit": "ratio",
+                "domain": {
+                  "minimum": "0",
+                  "maximum": "1"
+                }
+              }
+            }
+          },
+          {
+            "key": "deduction",
+            "sectionKey": "6.1",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "disciplinary_decision"
+          }
+        ],
+        "assessment": {
+          "minimum": 0,
+          "maximum": 120,
+          "gradeBands": [
+            {
+              "gradeKey": "poor",
+              "minimumInclusive": 0
+            },
+            {
+              "gradeKey": "weak",
+              "minimumInclusive": 30
+            },
+            {
+              "gradeKey": "average",
+              "minimumInclusive": 54
+            },
+            {
+              "gradeKey": "fairly_good",
+              "minimumInclusive": 75
+            },
+            {
+              "gradeKey": "good",
+              "minimumInclusive": 95
+            },
+            {
+              "gradeKey": "excellent",
+              "minimumInclusive": 110
+            }
+          ],
+          "aggregation": "assessed_semester_mean"
+        },
+        "relationships": [],
+        "localization": [
+          {
+            "kind": "category",
+            "key": "1",
+            "vi": {
+              "label": "1"
+            },
+            "en": {
+              "label": "1"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "2",
+            "vi": {
+              "label": "2"
+            },
+            "en": {
+              "label": "2"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "6",
+            "vi": {
+              "label": "6"
+            },
+            "en": {
+              "label": "6"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "1.1",
+            "vi": {
+              "label": "1.1"
+            },
+            "en": {
+              "label": "1.1"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "2.2",
+            "vi": {
+              "label": "2.2"
+            },
+            "en": {
+              "label": "2.2"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "6.1",
+            "vi": {
+              "label": "6.1"
+            },
+            "en": {
+              "label": "6.1"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "bonus",
+            "vi": {
+              "label": "bonus"
+            },
+            "en": {
+              "label": "bonus"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "feedback",
+            "vi": {
+              "label": "feedback"
+            },
+            "en": {
+              "label": "feedback"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "deduction",
+            "vi": {
+              "label": "deduction"
+            },
+            "en": {
+              "label": "deduction"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "bonus.fixed",
+            "vi": {
+              "label": "bonus.fixed"
+            },
+            "en": {
+              "label": "bonus.fixed"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "feedback.zero",
+            "vi": {
+              "label": "feedback.zero"
+            },
+            "en": {
+              "label": "feedback.zero"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "feedback.high",
+            "vi": {
+              "label": "feedback.high"
+            },
+            "en": {
+              "label": "feedback.high"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "deduction.fixed",
+            "vi": {
+              "label": "deduction.fixed"
+            },
+            "en": {
+              "label": "deduction.fixed"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "poor",
+            "vi": {
+              "label": "poor"
+            },
+            "en": {
+              "label": "poor"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "weak",
+            "vi": {
+              "label": "weak"
+            },
+            "en": {
+              "label": "weak"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "average",
+            "vi": {
+              "label": "average"
+            },
+            "en": {
+              "label": "average"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "fairly_good",
+            "vi": {
+              "label": "fairly_good"
+            },
+            "en": {
+              "label": "fairly_good"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "good",
+            "vi": {
+              "label": "good"
+            },
+            "en": {
+              "label": "good"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "excellent",
+            "vi": {
+              "label": "excellent"
+            },
+            "en": {
+              "label": "excellent"
+            }
+          }
+        ]
+      },
+      "sections": [
+        {
+          "sectionKey": "1.1",
+          "category": 1
+        },
+        {
+          "sectionKey": "2.2",
+          "category": 2
+        },
+        {
+          "sectionKey": "6.1",
+          "category": 6
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "bonus.fixed",
+          "sectionKey": "1.1",
+          "metadata": {
+            "id": "bonus.fixed",
+            "section": "1.1",
+            "points": 14,
+            "scoring": {
+              "group": "bonus",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "reviewed_activity"
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "feedback.zero",
+          "sectionKey": "2.2",
+          "metadata": {
+            "id": "feedback.zero",
+            "section": "2.2",
+            "points": 0,
+            "scoring": {
+              "group": "feedback",
+              "calculation": "measurement_band",
+              "allowedLanes": [
+                "non_activity"
+              ],
+              "measurement": {
+                "lower": "0",
+                "upper": "0.8",
+                "lowerInclusive": true,
+                "upperInclusive": false
+              }
+            }
+          }
+        },
+        {
+          "ruleKey": "feedback.high",
+          "sectionKey": "2.2",
+          "metadata": {
+            "id": "feedback.high",
+            "section": "2.2",
+            "points": 34,
+            "scoring": {
+              "group": "feedback",
+              "calculation": "measurement_band",
+              "allowedLanes": [
+                "non_activity"
+              ],
+              "measurement": {
+                "lower": "0.8",
+                "upper": "1",
+                "lowerInclusive": true,
+                "upperInclusive": true
+              }
+            }
+          }
+        },
+        {
+          "ruleKey": "deduction.fixed",
+          "sectionKey": "6.1",
+          "metadata": {
+            "id": "deduction.fixed",
+            "section": "6.1",
+            "points": -4,
+            "scoring": {
+              "group": "deduction",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "non_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "discipline.decisionLevel",
+                  "op": "eq",
+                  "value": "reprimand"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "C": {
+      "definition": {
+        "id": "fixture.c.keyed-categories",
+        "schemaVersion": "training-policy-schema-1",
+        "evaluator": "training-policy-declarative-1",
+        "source": {
+          "documentRef": "synthetic-test-vector",
+          "interpretationRef": "r1b-synthetic-only"
+        },
+        "populationRef": "standard-full-time",
+        "effectiveFromSemesterId": "5103",
+        "categories": [
+          {
+            "category": 30,
+            "order": 1,
+            "cap": 45,
+            "polarity": "award"
+          },
+          {
+            "category": 10,
+            "order": 2,
+            "cap": 20,
+            "polarity": "award"
+          },
+          {
+            "category": 70,
+            "order": 3,
+            "cap": null,
+            "polarity": "deduction"
+          }
+        ],
+        "groups": [
+          {
+            "key": "community",
+            "sectionKey": "community",
+            "scope": "occurrence",
+            "outcome": "single",
+            "occurrenceKind": "reviewed_occurrence"
+          },
+          {
+            "key": "learning",
+            "sectionKey": "learning",
+            "scope": "semester",
+            "outcome": "single"
+          },
+          {
+            "key": "conduct",
+            "sectionKey": "conduct",
+            "scope": "semester",
+            "outcome": "single"
+          }
+        ],
+        "assessment": {
+          "minimum": 0,
+          "maximum": 60,
+          "gradeBands": [
+            {
+              "gradeKey": "beginning",
+              "minimumInclusive": 0
+            },
+            {
+              "gradeKey": "developing",
+              "minimumInclusive": 20
+            },
+            {
+              "gradeKey": "high",
+              "minimumInclusive": 45
+            }
+          ],
+          "aggregation": "none"
+        },
+        "relationships": [],
+        "localization": [
+          {
+            "kind": "category",
+            "key": "30",
+            "vi": {
+              "label": "30"
+            },
+            "en": {
+              "label": "30"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "10",
+            "vi": {
+              "label": "10"
+            },
+            "en": {
+              "label": "10"
+            }
+          },
+          {
+            "kind": "category",
+            "key": "70",
+            "vi": {
+              "label": "70"
+            },
+            "en": {
+              "label": "70"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "community",
+            "vi": {
+              "label": "community"
+            },
+            "en": {
+              "label": "community"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "learning",
+            "vi": {
+              "label": "learning"
+            },
+            "en": {
+              "label": "learning"
+            }
+          },
+          {
+            "kind": "section",
+            "key": "conduct",
+            "vi": {
+              "label": "conduct"
+            },
+            "en": {
+              "label": "conduct"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "community",
+            "vi": {
+              "label": "community"
+            },
+            "en": {
+              "label": "community"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "learning",
+            "vi": {
+              "label": "learning"
+            },
+            "en": {
+              "label": "learning"
+            }
+          },
+          {
+            "kind": "scoring_group",
+            "key": "conduct",
+            "vi": {
+              "label": "conduct"
+            },
+            "en": {
+              "label": "conduct"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "community.award",
+            "vi": {
+              "label": "community.award"
+            },
+            "en": {
+              "label": "community.award"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "learning.award",
+            "vi": {
+              "label": "learning.award"
+            },
+            "en": {
+              "label": "learning.award"
+            }
+          },
+          {
+            "kind": "rule",
+            "key": "conduct.deduction",
+            "vi": {
+              "label": "conduct.deduction"
+            },
+            "en": {
+              "label": "conduct.deduction"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "beginning",
+            "vi": {
+              "label": "beginning"
+            },
+            "en": {
+              "label": "beginning"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "developing",
+            "vi": {
+              "label": "developing"
+            },
+            "en": {
+              "label": "developing"
+            }
+          },
+          {
+            "kind": "grade",
+            "key": "high",
+            "vi": {
+              "label": "high"
+            },
+            "en": {
+              "label": "high"
+            }
+          }
+        ]
+      },
+      "sections": [
+        {
+          "sectionKey": "community",
+          "category": 10
+        },
+        {
+          "sectionKey": "learning",
+          "category": 30
+        },
+        {
+          "sectionKey": "conduct",
+          "category": 70
+        }
+      ],
+      "rules": [
+        {
+          "ruleKey": "community.award",
+          "sectionKey": "community",
+          "metadata": {
+            "id": "community.award",
+            "section": "community",
+            "points": 19,
+            "scoring": {
+              "group": "community",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "non_activity"
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "learning.award",
+          "sectionKey": "learning",
+          "metadata": {
+            "id": "learning.award",
+            "section": "learning",
+            "points": 46,
+            "scoring": {
+              "group": "learning",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "non_activity"
+              ]
+            }
+          }
+        },
+        {
+          "ruleKey": "conduct.deduction",
+          "sectionKey": "conduct",
+          "metadata": {
+            "id": "conduct.deduction",
+            "section": "conduct",
+            "points": -4,
+            "scoring": {
+              "group": "conduct",
+              "calculation": "fixed_integer",
+              "allowedLanes": [
+                "non_activity"
+              ],
+              "allOf": [
+                {
+                  "fact": "compliance.academicSatisfied",
+                  "op": "eq",
+                  "value": false
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "id": "A01",
+      "policy": "A",
+      "operation": "resolve",
+      "input": {
+        "contributors": [
+          {
+            "id": "d1",
+            "sourceRevision": 1,
+            "ruleKey": "4.2.blood-donation",
+            "occurrenceId": "donation-1",
+            "achievementId": "donation-1",
+            "activityId": "blood-1",
+            "facts": {
+              "participation.officialEligible": true,
+              "donation.successful": true,
+              "donation.certificateVerified": true
+            }
+          },
+          {
+            "id": "d2",
+            "sourceRevision": 1,
+            "ruleKey": "4.2.blood-donation",
+            "occurrenceId": "donation-2",
+            "achievementId": "donation-2",
+            "activityId": "blood-2",
+            "facts": {
+              "participation.officialEligible": true,
+              "donation.successful": true,
+              "donation.certificateVerified": true
+            }
+          },
+          {
+            "id": "d3",
+            "sourceRevision": 1,
+            "ruleKey": "4.2.blood-donation",
+            "occurrenceId": "donation-3",
+            "achievementId": "donation-3",
+            "activityId": "blood-3",
+            "facts": {
+              "participation.officialEligible": true,
+              "donation.successful": false,
+              "donation.certificateVerified": true
+            }
+          },
+          {
+            "id": "h1",
+            "sourceRevision": 1,
+            "ruleKey": "3.2.health-title",
+            "occurrenceId": "title-1",
+            "achievementId": "title-1",
+            "activityId": "sports-1",
+            "facts": {
+              "health.titleVerified": true
+            }
+          },
+          {
+            "id": "h2",
+            "sourceRevision": 1,
+            "ruleKey": "3.2.health-title",
+            "occurrenceId": "title-2",
+            "achievementId": "title-2",
+            "activityId": "sports-2",
+            "facts": {
+              "health.titleVerified": true
+            }
+          },
+          {
+            "id": "r1",
+            "sourceRevision": 1,
+            "ruleKey": "3.6.representative-team",
+            "occurrenceId": "team-1",
+            "achievementId": "team-1",
+            "activityId": "teams-1",
+            "facts": {
+              "team.representativeMember": true,
+              "competition.teamCount": 4,
+              "team.representativeLevel": "university"
+            },
+            "attestation": true
+          },
+          {
+            "id": "p51",
+            "sourceRevision": 1,
+            "ruleKey": "5.1.international-medal",
+            "occurrenceId": "medal-1",
+            "achievementId": "award-1",
+            "activityId": null,
+            "facts": {
+              "competition.prizeLevel": "silver",
+              "event.organizingLevel": "international"
+            }
+          },
+          {
+            "id": "p52a",
+            "sourceRevision": 1,
+            "ruleKey": "5.2.highest-prize",
+            "occurrenceId": "event-award-1",
+            "achievementId": "award-1",
+            "activityId": "prizes-1",
+            "facts": {
+              "competition.prizeLevel": "first",
+              "event.organizingLevel": "faculty"
+            }
+          },
+          {
+            "id": "p52b",
+            "sourceRevision": 1,
+            "ruleKey": "5.2.other-prize",
+            "occurrenceId": "event-award-1",
+            "achievementId": "award-1",
+            "activityId": "prizes-1",
+            "facts": {
+              "competition.prizeLevel": "second",
+              "event.organizingLevel": "faculty"
+            }
+          },
+          {
+            "id": "p52c",
+            "sourceRevision": 1,
+            "ruleKey": "5.2.other-prize",
+            "occurrenceId": "event-award-2",
+            "achievementId": "award-2",
+            "activityId": "prizes-2",
+            "facts": {
+              "competition.prizeLevel": "third",
+              "event.organizingLevel": "faculty"
+            }
+          },
+          {
+            "id": "residence",
+            "sourceRevision": 1,
+            "ruleKey": "6.2.residence-failure",
+            "occurrenceId": null,
+            "achievementId": null,
+            "activityId": null,
+            "facts": {
+              "compliance.residenceConfirmed": false
+            }
+          }
+        ],
+        "permuteAll": [
+          "p51",
+          "p52a",
+          "p52b"
+        ]
+      },
+      "expected": {
+        "status": "available",
+        "total": 53,
+        "gradeKey": "average",
+        "categoryEffective": {
+          "3": 25,
+          "4": 20,
+          "5": 23,
+          "6": -15
+        },
+        "excluded": {
+          "d3": "VERIFIED_INELIGIBLE",
+          "p52b": "LOWER_VARIANT",
+          "p52a": "PRIORITY_SUPPRESSED"
+        }
+      }
+    },
+    {
+      "id": "B01",
+      "policy": "B",
+      "operation": "resolve",
+      "input": {
+        "contributors": [
+          {
+            "id": "b1",
+            "sourceRevision": 1,
+            "ruleKey": "bonus.fixed",
+            "occurrenceId": "b-event-1",
+            "achievementId": "b-event-1",
+            "activityId": "b-act-1",
+            "facts": {}
+          },
+          {
+            "id": "b2",
+            "sourceRevision": 1,
+            "ruleKey": "bonus.fixed",
+            "occurrenceId": "b-event-2",
+            "achievementId": "b-event-2",
+            "activityId": "b-act-2",
+            "facts": {}
+          },
+          {
+            "id": "bf",
+            "sourceRevision": 1,
+            "ruleKey": "feedback.high",
+            "occurrenceId": null,
+            "achievementId": null,
+            "activityId": null,
+            "facts": {
+              "academic.courseFeedbackRatio": "0.8"
+            }
+          },
+          {
+            "id": "bd",
+            "sourceRevision": 1,
+            "ruleKey": "deduction.fixed",
+            "occurrenceId": "b-case-1",
+            "achievementId": "b-case-1",
+            "activityId": null,
+            "facts": {
+              "discipline.decisionLevel": "reprimand"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "available",
+        "total": 54,
+        "maximum": 120,
+        "gradeKey": "average",
+        "categoryEffective": {
+          "1": 24,
+          "2": 34,
+          "6": -4
+        }
+      }
+    },
+    {
+      "id": "B02",
+      "policy": "B",
+      "operation": "resolve",
+      "input": {
+        "contributors": [
+          {
+            "id": "feedback",
+            "sourceRevision": 1,
+            "ruleKey": "feedback.zero",
+            "occurrenceId": null,
+            "achievementId": null,
+            "activityId": null,
+            "facts": {
+              "academic.courseFeedbackRatio": "0.799999"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "available",
+        "total": 0,
+        "gradeKey": "poor",
+        "effectState": "confirmed_zero"
+      }
+    },
+    {
+      "id": "C01",
+      "policy": "C",
+      "operation": "resolve",
+      "input": {
+        "contributors": [
+          {
+            "id": "community",
+            "sourceRevision": 1,
+            "ruleKey": "community.award",
+            "occurrenceId": "c-event",
+            "achievementId": "c-event",
+            "activityId": null,
+            "facts": {}
+          },
+          {
+            "id": "learning",
+            "sourceRevision": 1,
+            "ruleKey": "learning.award",
+            "occurrenceId": null,
+            "achievementId": null,
+            "activityId": null,
+            "facts": {}
+          },
+          {
+            "id": "conduct",
+            "sourceRevision": 1,
+            "ruleKey": "conduct.deduction",
+            "occurrenceId": null,
+            "achievementId": null,
+            "activityId": null,
+            "facts": {
+              "compliance.academicSatisfied": false
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "available",
+        "total": 60,
+        "maximum": 60,
+        "gradeKey": "high",
+        "categoryOrder": [
+          30,
+          10,
+          70
+        ],
+        "categoryEffective": {
+          "10": 19,
+          "30": 45,
+          "70": -4
+        }
+      }
+    },
+    {
+      "id": "N02",
+      "policy": "B",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "replace",
+            "path": "/rules/0/metadata/scoring/calculation",
+            "value": "unregistered_operation"
+          }
+        ]
+      },
+      "expected": {
+        "code": "UNSUPPORTED_OPERATION",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    },
+    {
+      "id": "N03",
+      "policy": "A",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "add",
+            "path": "/definition/relationships/-",
+            "value": {
+              "op": "priority",
+              "sourceGroup": "5.2",
+              "targetGroup": "5.1",
+              "scope": "same_achievement"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "code": "CONTRADICTORY_RELATION",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    },
+    {
+      "id": "N04",
+      "policy": "A",
+      "operation": "commit",
+      "input": {
+        "candidate": {
+          "id": "dm",
+          "sourceRevision": 1,
+          "ruleKey": "4.2.blood-donation",
+          "occurrenceId": "donation-m",
+          "achievementId": "donation-m",
+          "activityId": "blood-m",
+          "facts": {
+            "participation.officialEligible": true,
+            "donation.successful": true
+          }
+        }
+      },
+      "expected": {
+        "code": "FACT_REQUIRED",
+        "effectState": "unavailable",
+        "scoreWrites": 0
+      }
+    },
+    {
+      "id": "N05",
+      "policy": "A",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "add",
+            "path": "/sections/-",
+            "value": {
+              "sectionKey": "3.2",
+              "category": 3
+            }
+          }
+        ]
+      },
+      "expected": {
+        "code": "DUPLICATE_ID",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    },
+    {
+      "id": "N07",
+      "policy": "C",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "replace",
+            "path": "/sections/0/category",
+            "value": 40
+          }
+        ]
+      },
+      "expected": {
+        "code": "INVALID_REFERENCE",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    },
+    {
+      "id": "N08",
+      "policy": "A",
+      "operation": "resolve",
+      "input": {
+        "context": {
+          "assessment.specialStatus": "temporary_leave",
+          "assessment.discipline": "warning",
+          "assessment.suspended": true,
+          "assessment.expelled": false
+        }
+      },
+      "expected": {
+        "status": "incomplete",
+        "code": "ASSESSMENT_EXCEPTION_CONFLICT",
+        "total": null
+      }
+    },
+    {
+      "id": "N12",
+      "policy": "A",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "replace",
+            "path": "/definition/relationships",
+            "value": [
+              {
+                "op": "requires",
+                "sourceGroup": "5.2",
+                "targetGroup": "3.2",
+                "scope": "same_achievement"
+              },
+              {
+                "op": "requires",
+                "sourceGroup": "3.2",
+                "targetGroup": "5.1",
+                "scope": "same_achievement"
+              },
+              {
+                "op": "requires",
+                "sourceGroup": "5.1",
+                "targetGroup": "5.2",
+                "scope": "same_achievement"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "code": "RELATION_CYCLE",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    },
+    {
+      "id": "N13",
+      "policy": "B",
+      "operation": "validate",
+      "input": {
+        "mutations": [
+          {
+            "op": "replace",
+            "path": "/rules/1/metadata/scoring/measurement/upper",
+            "value": "0.9"
+          }
+        ]
+      },
+      "expected": {
+        "code": "OVERLAPPING_BANDS",
+        "scoreWrites": 0,
+        "policyWrites": 0
+      }
+    }
+  ]
+}

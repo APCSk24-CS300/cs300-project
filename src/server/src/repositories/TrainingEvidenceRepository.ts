@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import type { PolicyEntry } from '../services/TrainingPolicyEvaluator.ts';
+import type { PolicyProof, PolicyProofInput } from '../services/TrainingEvidenceProof.ts';
 
 export type EvidenceScope =
 	| { kind: 'faculty'; semesterId: string; facultyId: string }
@@ -16,6 +17,7 @@ interface EvidenceReviewRowBase extends EvidenceIdentity {
 	rowId: string;
 	inputRows: readonly number[];
 	expectedRevision: number;
+	policyProofInput?: PolicyProofInput;
 }
 
 export type EvidenceReviewRow = EvidenceReviewRowBase & (
@@ -29,6 +31,9 @@ export interface ReviewedEvidenceRow {
 	ruleKey: string | null;
 	points: number | null;
 	status: CurrentTrainingEvidence['status'];
+	policyProof?: PolicyProof;
+	entry?: PolicyEntry;
+	comparison?: { fingerprint: string; reason: string | null };
 }
 
 export interface CurrentTrainingEvidence extends Omit<EvidenceIdentity, 'occurrenceRef'> {
@@ -41,6 +46,7 @@ export interface CurrentTrainingEvidence extends Omit<EvidenceIdentity, 'occurre
 	revision: number;
 	status: 'confirmed' | 'unknown' | 'revoked';
 	entry: PolicyEntry | null;
+	previousProof?: PolicyProof | null;
 	ruleKey: string | null;
 	points: number | null;
 	evidenceId: string | null;
@@ -77,14 +83,15 @@ const currentFields = `
 type Queryable = Pick<PoolClient, 'query'>;
 
 /** Student ID comes from the authorized subject or staff scope. The caller owns the read snapshot. */
-export async function readEffectiveTrainingEvidence(db: Queryable, studentId: string, semesterId: string) {
+export async function readEffectiveTrainingEvidence(db: Queryable, studentId: string, semesterId: string, includeProofOnly = false) {
 	const { rows } = await db.query<CurrentTrainingEvidence & { recordedOn: string }>(`
 		SELECT ${currentFields}, to_char(e.recorded_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS "recordedOn"
 		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
 		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
 		WHERE s.student_user_id = $1 AND s.semester_id = $2 AND e.effect_status <> 'revoked'
+		  AND ($3::boolean OR e.entry->>'kind' IS DISTINCT FROM 'fact_attestation')
 		ORDER BY s.record_id
-	`, [studentId, semesterId]);
+	`, [studentId, semesterId, includeProofOnly]);
 	return rows;
 }
 
@@ -120,7 +127,8 @@ export async function lockTrainingEvidenceReview(db: Queryable, actor: string, r
 			CASE WHEN activity_id IS NULL THEN jsonb_build_object('kind','faculty','facultyId',faculty_id,
 				'semesterId',semester_id::text) ELSE jsonb_build_object('kind','activity','activityId',activity_id,
 				'semesterId',semester_id::text) END AS scope,
-			authorization_fence AS fence, coalesce(reviewed_rows->0->'rows',reviewed_rows) AS rows,
+		authorization_fence AS fence, CASE WHEN reviewed_rows->0 ? 'prepared' AND NOT (reviewed_rows->0 ? 'rows')
+			THEN reviewed_rows - 0 ELSE coalesce(reviewed_rows->0->'rows',reviewed_rows) END AS rows,
 			request_fingerprint AS fingerprint, receipt
 		FROM "TrainingEvidenceReview" WHERE review_id = $1 AND actor_user_id = $2 FOR UPDATE
 	`, [reviewId, actor]);
@@ -140,12 +148,17 @@ export async function readTrainingEvidenceForStudents(db: Queryable, semesterId:
 	return rows;
 }
 
-export async function readActivityTrainingEvidence(db: Queryable, activityId: string, semesterId: string, studentId?: string, verifiedOnly = false) {
+export async function readActivityTrainingEvidence(db: Queryable, activityId: string, semesterId: string, studentId?: string, verifiedOnly = false, includeBaseProof = false) {
 	const { rows } = await db.query<CurrentTrainingEvidence>(`
-		SELECT ${currentFields}
+		SELECT ${currentFields}${includeBaseProof ? `, CASE WHEN e.effect_status='revoked' THEN (
+			SELECT earlier.entry->'policyProof' FROM "TrainingEvidenceEvent" earlier
+			WHERE earlier.record_id=s.record_id AND earlier.revision<e.revision AND earlier.entry ? 'policyProof'
+			ORDER BY earlier.revision DESC LIMIT 1) END AS "previousProof"` : ''}
 		FROM "TrainingEvidenceState" s JOIN "TrainingEvidenceEvent" e
 		  ON (s.record_id, s.current_revision) = (e.record_id, e.revision)
 		WHERE s.activity_id=$1 AND s.semester_id=$2 AND ($3::text IS NULL OR s.student_user_id=$3)
+			AND (${includeBaseProof ? 'true' : `e.entry->>'kind' IS DISTINCT FROM 'fact_attestation' OR
+				e.entry->'policyProof'->>'lane'='reviewed_activity'`})
 			${verifiedOnly ? `AND e.effect_status='confirmed' AND nullif(btrim(e.reason),'') IS NOT NULL AND EXISTS (
 				SELECT FROM "TrainingPolicyEvidence" proof WHERE proof.evidence_id=e.evidence_id
 					AND (proof.activity_id,proof.semester_id,proof.student_user_id,proof.policy_key,proof.rule_key) =

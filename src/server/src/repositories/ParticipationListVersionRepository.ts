@@ -10,12 +10,22 @@ export interface VersionParticipant {
 	attendedSessionIds: string[];
 	attendedCount: number;
 }
+export interface BaseScoreDecision {
+	studentId: string;
+	ruleKey: string;
+	state: 'effective' | 'held' | 'ineligible' | 'not_applicable' | 'suppressed' | 'duplicate';
+	points: number | null;
+	reason?: string;
+	recordId?: string;
+	eventRevision?: number;
+}
 export interface VersionSnapshot {
 	schemaVersion: 1;
 	evidence: ProposalEvidence;
 	sessions: { sessionId: string; startsAt: string; endsAt: string; location: string | null; registeredCount: number; attendedCount: number }[];
 	participants: VersionParticipant[];
-	confirmation?: { evidenceKey: string; counts: ConfirmationCounts; correctedRegistrationIds: string[]; credits: CreditDisposition[] };
+	confirmation?: { evidenceKey: string; counts: ConfirmationCounts; correctedRegistrationIds: string[]; credits: CreditDisposition[];
+		baseScores?: BaseScoreDecision[] };
 }
 
 export interface ConfirmationCounts {

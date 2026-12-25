@@ -46,14 +46,16 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	assert.ok(Buffer.isBuffer(scope?.secret) && scope.secret.length === 32,'Expected disposable scoring signing key');
 	process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 	const { createApp } = await import('../../src/app.ts');
-	const { closePhaseCConnections,requestRuntime } = await import('../../src/connections/phaseC.ts');
+	const { closePhaseCConnections,requestRuntime,verifyRestrictedRuntime } = await import('../../src/connections/phaseC.ts');
 	const { default: runtime } = await import('../../src/connections/db.ts');
 	assert.equal((await runtime.pool.query('SELECT session_user AS role')).rows[0].role,'app_runtime');
 	assert.equal((await admin.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_publisher'")).rows[0].rolcanlogin,false);
 	assert.equal(process.env.PHASE_C_PUBLISHER_PASSWORD,undefined);
  assert.equal(requestRuntime!.ownedScorePool,runtime.pool);
  assert.equal((await admin.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_requests'")).rows[0].rolcanlogin,false);
-	const server = createApp({ quiet:true }).listen(0,'127.0.0.1');
+	const verifiedRestrictedRuntime = await verifyRestrictedRuntime();
+	assert.equal(verifiedRestrictedRuntime,true);
+	const server = createApp({ quiet:true,verifiedRestrictedRuntime }).listen(0,'127.0.0.1');
 	await once(server,'listening');
 	t.after(async () => {
 		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
@@ -260,6 +262,9 @@ test('Phase C normal routes use restricted accounts for publication, manual evid
 	await json(administrator,file,403);
 
 	const unused = await staged('unused-fixture');
+	assert.equal((await admin.query(`
+		SELECT has_function_privilege('ai_gateway','public.phase_c_clean_expired_evidence(integer)','EXECUTE') AS allowed
+	`)).rows[0].allowed,false);
 	await admin.query(`UPDATE "RequestEvidenceStage" SET created_at=now()-interval '25 hours',expires_at=now()-interval '1 hour'
 		WHERE handle=$1`,[unused]);
 	const locked = await admin.connect();

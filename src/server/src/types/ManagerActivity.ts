@@ -191,6 +191,7 @@ export type UpdateOutcome =
 	| { kind: 'precondition_failed', current: Activity }
 	| { kind: 'closed', status: ActivityStatus }
 	| { kind: 'session_in_use' }
+	| { kind: 'scoring_semester_bound' }
 	| { kind: 'eligibility_change_blocked', activeRegistrationCount: number }
 	| { kind: 'capacity_confirmation_required', confirmedCount: number, excessCount: number };
 

@@ -3,11 +3,17 @@ import type { Pool, PoolClient } from 'pg';
 import jwt from 'jsonwebtoken';
 import { RequestError, readRequestActor, requireRequestActor, requestUnavailable } from '../middleware/RequireRequestAccess.ts';
 import { withTransaction } from '../repositories/AdminAudit.ts';
-import { parseRequestId, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
+import { parseRequestId, requestFingerprint, type ManagedRequest, type RequestStatus } from '../repositories/RequestWorkflowRepository.ts';
 import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowService.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
 import { activeActivityCategories } from '../repositories/ManagerLookupRepository.ts';
-import { readCurrentTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
+import { readCurrentTrainingPolicy, readDeclarativeWorkflowPolicy, readHistoricalTrainingPolicy,
+	trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
+import { declarativeRecognitionRules } from './RecognitionApproval.ts';
+import { requestSemester } from './RequestInputs.ts';
+import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { bindPrivateScoringScope } from '../repositories/PrivateScoringScope.ts';
+import { hasCertifiedSchoolMembership } from './DeclarativeTrainingScore.ts';
 
 type Ref = { id: string; label: string };
 type Rule = { policyKey: string; ruleKey: string };
@@ -19,17 +25,40 @@ export type RecognitionReferences = {
 	rules: readonly RuleOption[];
 };
 export type RecognitionAuthority = {
-	references(db: PoolClient, actor: string): Promise<RecognitionReferences | null>;
+	references(db: PoolClient, actor: string, target?: string): Promise<RecognitionReferences | null>;
 	verifySubject(db: PoolClient, actor: string, input: { subject: string; description: string }):
 		Promise<'eligible' | 'internal' | 'invalid' | 'unavailable'>;
 };
 
 /** Filing uses the shared category catalogue and the published policy independently. */
-export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['references'] = async db => {
-	const { term, policy } = await readCurrentTrainingPolicy(db);
-	if (term.kind !== 'resolved' || policy?.kind !== 'resolved' ||
-		await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) return null;
-	const { id, code } = term.semester;
+export const recognitionReferencesFromCurrentPolicy: RecognitionAuthority['references'] = async (db,actor,target) => {
+	const current = await readCurrentTrainingPolicy(db);
+	const lifecycle = await hasScoringRoutine(db,'public.d2b_feedback(text,integer,text)');
+	const selected = current.term.kind === 'resolved' ? current.term.semester : null;
+	const term = target && target !== selected?.id && lifecycle
+		? (await db.query<{ id: string; code: string }>(
+			'SELECT semester_id::text AS id,btrim(quarter_academic_year) AS code FROM "Semester" WHERE semester_id=$1',[target])).rows[0]
+		: selected;
+	if (!term) return null;
+	const { id, code } = term;
+	if (lifecycle) {
+		if (id !== selected?.id && !await hasCertifiedSchoolMembership(db,actor,id)) return null;
+		if (!await bindPrivateScoringScope(db,{ operation:'student_subject',actor,student:actor,semester:id })) return null;
+		const { rows: [feedback] } = await db.query<{ finalized: boolean; applicable: boolean }>(
+			'SELECT finalized,applicable FROM public.d2b_feedback($1,$2,NULL)',[actor,id]);
+		if (feedback?.finalized || id !== selected?.id && !feedback?.applicable) return null;
+	}
+	const bound = await readDeclarativeWorkflowPolicy(db,id);
+	if (bound) {
+		if (bound.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db,bound.binding.policyKey)) return null;
+		const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label:name }));
+		const rules = declarativeRecognitionRules(bound.compiled).map(({ rule }) => ({
+			rule:{ policyKey:bound.binding.policyKey,ruleKey:rule.ruleKey },label:rule.metadata.description ?? rule.ruleKey }));
+		// Keep the signed filing token bounded when the seal carries a full projection inventory.
+		return { categories,rules,semester:{ id,label:semesterName(code) },revision:requestFingerprint([bound.binding,categories]) };
+	}
+	const policy = id === selected?.id ? current.policy : await readHistoricalTrainingPolicy(db,id);
+	if (policy?.kind !== 'resolved' || await trainingPolicyRetiredForWrites(db, policy.binding.policyKey)) return null;
 	const categories = (await activeActivityCategories(db)).map(({ id, name }) => ({ id, label: name }));
 	const rules = [...policy.policy.rules.values()].filter(rule => rule.scope === 'occurrence' && !rule.override &&
 		(!rule.config || rule.config.eligibility !== 'review_required' && rule.points! >= 0))
@@ -127,7 +156,7 @@ export class RecognitionFilingService {
 		}
 		return withTransaction(this.pool, async db => {
 			requireRequestActor(await readRequestActor(db, actor), 'student', 'appeal.submit');
-			const refs = await this.readReferences(db, actor);
+			const refs = await this.readReferences(db, actor,query.semesterId === undefined ? undefined : requestSemester(query.semesterId));
 			if (query.semesterId !== undefined && query.semesterId !== refs.semester.id) {
 				throw new RequestError(412, 'PRECONDITION_FAILED', 'Reload the current submission semester');
 			}
@@ -168,8 +197,8 @@ export class RecognitionFilingService {
 		return { replayed: result.replayed, original: project(result.original), current: project(result.current) };
 	}
 
-	private async readReferences(db: PoolClient, actor: string) {
-		const refs = await this.authority.references(db, actor);
+	private async readReferences(db: PoolClient, actor: string, target?: string) {
+		const refs = await this.authority.references(db, actor,target);
 		if (!refs || !refs.revision || !/^[1-9]\d{0,9}$/.test(refs.semester.id) ||
 			Number(refs.semester.id) > 2147483647) return requestUnavailable();
 		return refs;
@@ -188,8 +217,8 @@ export class RecognitionFilingService {
 
 	private async authorize(db: PoolClient, actor: string, input: RequestFiling) {
 		if (input.subject.kind !== 'external_recognition') return requestUnavailable();
-		const refs = await this.readReferences(db, actor);
 		const context = this.context(actor, input.contextToken, false);
+		const refs = await this.readReferences(db, actor,context.semester);
 		if (refs.semester.id !== context.semester || refs.revision !== context.revision) {
 			throw new RequestError(412, 'PRECONDITION_FAILED', 'The filing context changed. Review the current options.');
 		}

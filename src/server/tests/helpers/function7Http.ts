@@ -7,6 +7,7 @@ import type { TrainingEvidenceReviewService } from '../../src/services/TrainingE
 import type { OwnedTrainingPolicyScoreService } from '../../src/services/OwnedTrainingPolicyScore.ts';
 import type { ActivityPolicySource } from '../../src/services/Function7Policy.ts';
 import type { ParticipationVerificationService } from '../../src/services/ParticipationVerificationService.ts';
+import type { ActivityPolicyPublisher } from '../../src/services/ActivityPolicyPublisher.ts';
 import { TrainingPolicyTextRepository } from '../../src/repositories/TrainingPolicyTextRepository.ts';
 
 process.env.JWT_SECRET ??= 'function7-local-contract-test';
@@ -28,7 +29,7 @@ const { assertFileResponse, assertMatchesContract } = await import('./openapiCon
 
 export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, clock?: () => Date,
 	policySource?: ActivityPolicySource, verification?: ParticipationVerificationService,
-	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService) {
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher) {
 	const access = createRequireAccess(new AdminAccessRepository(pool));
 	if (evidence) app.use('/api/v1/manager',createTrainingEvidenceRoute(evidence,access));
 	if (owned) app.use('/api/v1',createStudentTrainingPolicyScoreRoute(owned,access,new TrainingPolicyTextRepository(pool)));
@@ -37,15 +38,15 @@ export function mountFunction7Http(app: ReturnType<typeof express>, pool: Pool, 
 	app.use('/api/v1/manager', createManagerAttendanceRoute(attendance, access));
 	app.use('/api/v1/manager', createAttendanceListRoute(new AttendanceListController(new AttendanceListService(pool, 30, clock), limits), access));
 	app.use('/api/v1/manager', createManagerParticipationReviewRoute(
-		new ParticipationReviewController(new ParticipationReviewService(pool, clock, policySource, verification)), access, verification));
+		new ParticipationReviewController(new ParticipationReviewService(pool, clock, policySource, verification)), access, verification, publication));
 	app.use('/api/v1', createStudentParticipationRoute(new StudentParticipationController(pool, clock), access));
 }
 
 export async function function7Http(pool: Pool, clock?: () => Date, policySource?: ActivityPolicySource,
 	verification?: ParticipationVerificationService,
-	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService) {
+	evidence?: TrainingEvidenceReviewService, owned?: OwnedTrainingPolicyScoreService, publication?: ActivityPolicyPublisher) {
 	const app = express();
-	mountFunction7Http(app, pool, clock, policySource, verification,evidence,owned);
+	mountFunction7Http(app, pool, clock, policySource, verification,evidence,owned,publication);
 	const server = app.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;

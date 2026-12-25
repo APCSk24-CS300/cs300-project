@@ -1,8 +1,7 @@
 import { bindF7ScoringSubjects } from '../repositories/PrivateScoringScope.ts';
 import type { PoolClient } from 'pg';
 import { distributionOf } from '../helper/reportBands.ts';
-import { readOwnedTrainingPolicySnapshot } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
-import { evaluateOwnedTrainingPolicy } from './OwnedTrainingPolicyScore.ts';
+import { readAuthoritativeTrainingScore } from './OwnedTrainingPolicyScore.ts';
 import { readRequestScoringContext } from './RequestScoringContext.ts';
 import { boundPolicyCategories } from './TrainingPolicyEvaluator.ts';
 
@@ -29,15 +28,21 @@ async function scoreSubject(db: PoolClient, subject: ReportScoreSubject, dates?:
 	const { studentId,semesterId,activityIds } = subject;
 	if (!semesterId) return { ...empty,status:'unavailable' };
 	await bindF7ScoringSubjects(db,[studentId],'staff_report');
- const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,readRequestScoringContext);
-	const { summary,items,reportItems,policy } = evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+	const score = await readAuthoritativeTrainingScore(db,studentId,semesterId,readRequestScoringContext);
+	const { summary,items,reportItems } = score;
 	if (summary.total === null) {
 		const status = summary.status === 'no_records' ? 'noRecords' : summary.status === 'not_assessed' ? 'notAssessed'
 			: summary.status === 'incomplete' ? 'incomplete' : 'unavailable';
 		return { ...empty,status };
 	}
+	// The existing report bands use a 0–100 scale. Scoped declarative metrics need
+	// an owner definition for shared caps and assessment exceptions.
+	if (score.profile === 'declarative' && (activityIds || dates || summary.minimum !== 0 || summary.maximum !== 100)) {
+		return { ...empty,status:'unavailable' };
+	}
 	if (!activityIds && !dates) return { status:'scored',total:summary.total,contributions:0 };
 
+	if (score.profile !== 'legacy') return { ...empty,status:'unavailable' };
 	const selected = items.filter(item => {
 		const source = reportItems.get(item.contributionId)!;
 		return item.rawPoints !== null && item.state !== 'excluded' &&
@@ -54,7 +59,7 @@ async function scoreSubject(db: PoolClient, subject: ReportScoreSubject, dates?:
 		const index = item.category-1;
 		subtotals[index] = (subtotals[index] ?? 0n)+BigInt(item.effectivePoints);
 	}
-	const total = boundPolicyCategories(subtotals,'not_applicable',policy).total;
+	const total = boundPolicyCategories(subtotals,'not_applicable',score.policy).total;
 	return { status:'scored',total,contributions:selected.length };
 }
 

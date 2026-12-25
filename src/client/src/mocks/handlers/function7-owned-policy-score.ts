@@ -46,8 +46,9 @@ function read(detail:boolean,current=false):HttpResponseResolver {
       !Number.isSafeInteger(page)||page<1||!Number.isInteger(limit)||limit<1||limit>100) return problem(400,"VALIDATION_FAILED");
     if (!mockStudentSemesters.some(term=>term.semesterId===semesterId)) return problem(404,"NOT_FOUND");
     const active=user.id==="user-001"&&semesterId==="20261", held=user.id==="user-001"&&semesterId==="20262";
-    const summary:Summary={ semesterId,policyKey:"hcmus-1028-2020-v1",interpretationRevision:"function7-v2.2",
+    const summary:Summary={ semesterId,policyKey:"hcmus-1028-2020-v1",interpretationRevision:"function7-v2.2",resultStage:"live",
       status:held?"integrity_exception":active?"available":"no_records",total:active?25:null,semesterCapExcess:active?0:null,
+      minimum:0,maximum:100,provisionalTotal:null,confirmedZero:false,
       classificationStatus:active?"classified":held?"unavailable":"incomplete",classification:active?"poor":null,
       categories:[20,25,20,25,10,20].map((maximum,index)=>category(index+1,maximum,active)),
       reasonCodes:held?["conflicting_entitlement"]:[] };
@@ -55,7 +56,7 @@ function read(detail:boolean,current=false):HttpResponseResolver {
     if (ruleKey&&!fixtures.some(item=>item.ruleKey===ruleKey)) return problem(404,"NOT_FOUND");
     const items=(active?fixtures:[]).filter(item=>(!categoryId||item.category===Number(categoryId))&&
       (!section||item.sectionKey===section)&&(!ruleKey||item.ruleKey===ruleKey));
-    return ok({ semesterId,policyKey:summary.policyKey,interpretationRevision:summary.interpretationRevision,status:summary.status,
+    return ok({ semesterId,policyKey:summary.policyKey,interpretationRevision:summary.interpretationRevision,resultStage:summary.resultStage,status:summary.status,
       reasonCodes:summary.reasonCodes,items:items.slice((page-1)*limit,page*limit),
       pagination:{ page,limit,totalItems:items.length,totalPages:Math.ceil(items.length/limit) } },200,headers);
   },{requireRole:"student"});

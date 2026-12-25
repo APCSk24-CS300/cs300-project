@@ -57,7 +57,7 @@ test('DB-02B faculty facts, restricted grants, automatic routing and authority r
 			ON CONFLICT DO NOTHING`, [manager]);
 	}
 	const auth = new FacultyAuthority(office.id);
-	const publisher = new FacultyAuthorityPublisher(owner, { managerAssignments: new Set([admin]), academicFacts: new Set([admin]) });
+	const publisher = new FacultyAuthorityPublisher(runtime, { managerAssignments: new Set([admin]), academicFacts: new Set([admin]) }, office.id);
 	const publication = { actor: admin, source: 'disposable-acceptance', reason: 'DB-02B synthetic fixture' };
 	const assign = (manager: string, faculty = historical, revoke = false, expectedRevision = 0) =>
 		publisher.managerAssignment({ ...publication, manager, faculty, revoke, expectedRevision });
@@ -66,16 +66,40 @@ test('DB-02B faculty facts, restricted grants, automatic routing and authority r
 	const request = (semesterId: number, kind: ManagedRequest['kind'] = 'non_activity_score_appeal', activityId: string | null = null) =>
 		({ kind, ownerId: student, semesterId, activityId } as ManagedRequest);
 	const tx = <T>(run: Parameters<typeof withTransaction<T>>[1]) => withTransaction(runtime, run);
-	await assert.rejects(new FacultyAuthorityPublisher(owner, { managerAssignments: new Set(), academicFacts: new Set() })
+	await assert.rejects(new FacultyAuthorityPublisher(runtime, { managerAssignments: new Set(), academicFacts: new Set() })
 		.certifySemester({ ...publication, student, semester: term, faculty: historical, expectedRevision: 0 }), { status: 403 });
-	await assert.rejects(runtime.query('SELECT * FROM "ManagerFaculty"'), { code: '42501' });
-	await assert.rejects(runtime.query('DELETE FROM "StudentSemesterFaculty" WHERE false'), { code: '42501' });
+	// Migration 045 shares the backend runtime; DB privilege is not actor authority.
+	assert.deepEqual((await runtime.query(`SELECT current_user::text AS role, session_user::text AS login,
+		row_security_active('public."ManagerFaculty"'::regclass) AS manager_rls,
+		row_security_active('public."StudentSemesterFaculty"'::regclass) AS roster_rls`)).rows[0],
+		{ role:'app_runtime', login:'app_runtime', manager_rls:true, roster_rls:true });
+	for (const relation of ['ManagerFaculty','StudentSemesterFaculty']) {
+		await runtime.query(`SELECT * FROM "${relation}" WHERE false`);
+		await assert.rejects(runtime.query(`DELETE FROM "${relation}" WHERE false`), { code:'42501' });
+	}
+	await assert.rejects(runtime.query('UPDATE "ManagerFaculty" SET manager_user_id=manager_user_id WHERE false'), { code:'42501' });
+	await assert.rejects(runtime.query('UPDATE "StudentSemesterFaculty" SET student_user_id=student_user_id WHERE false'), { code:'42501' });
+	const sharedPublisher = new FacultyAuthorityPublisher(runtime, { managerAssignments:null, academicFacts:null }, office.id);
+	await assert.rejects(sharedPublisher.managerAssignment({ ...publication, actor:primary, manager:backup,
+		faculty:historical, revoke:false, expectedRevision:0 }), { status:403 });
+	await assert.rejects(sharedPublisher.certifySemester({ ...publication, actor:student, student,
+		semester:term, faculty:historical, expectedRevision:0 }), { status:403 });
+	await assert.rejects(assign(outsider), { status:403 });
 	await assign(primary);
 	await assign(primary, current);
-	await assign(outsider);
+	// Deliberately install an out-of-office grant using the fixture owner, so
+	// the consumer must still reject it. The office-aware publisher refused it above.
+	await new FacultyAuthorityPublisher(owner, { managerAssignments:new Set([admin]), academicFacts:new Set([admin]) })
+		.managerAssignment({ ...publication, manager:outsider, faculty:historical, revoke:false, expectedRevision:0 });
 	await assign(noPermission);
 	await certify(term, historical);
 	await certify(next, current);
+	assert.deepEqual((await runtime.query(`SELECT faculty_id,revision,revoked_at IS NULL AS active
+		FROM "ManagerFaculty" WHERE manager_user_id=$1 ORDER BY faculty_id`,[primary])).rows,
+		[{ faculty_id:current,revision:1,active:true },{ faculty_id:historical,revision:1,active:true }]);
+	assert.deepEqual((await runtime.query(`SELECT semester_id,faculty_id,revision FROM "StudentSemesterFaculty"
+		WHERE student_user_id=$1 AND semester_id=ANY($2::int[]) ORDER BY semester_id`,[student,[term,next]])).rows,
+		[{ semester_id:term,faculty_id:historical,revision:1 },{ semester_id:next,faculty_id:current,revision:1 }]);
 	const makeEvidence = (actor: string, semester = term) => ({ actor, facultyId: historical, semesterId: String(semester), studentIds: [student] });
 	const preview = await tx(db => authorizeTrainingEvidenceFaculty(db, makeEvidence(primary), auth.scoreEvidence));
 	await tx(async db => {
@@ -126,8 +150,8 @@ test('DB-02B faculty facts, restricted grants, automatic routing and authority r
 	await assign(primary, historical, false, 2);
 	assert.equal(matchesFacultyFence(preview, await tx(db => authorizeTrainingEvidenceFaculty(db, makeEvidence(primary), auth.scoreEvidence))), false);
 
-	// Managed writes here use the fixture owner connection. DB-02B gives the runtime
-	// neither Requests writes nor private payload access.
+	// This legacy routing/custody section still uses the fixture owner connection.
+	// It is not restricted-runtime Requests acceptance; see the R7A mixed suite.
 	const assignments = new RequestAssignmentService(owner, auth.routing, { pollSeconds: 10, maxBackoffSeconds: 20 });
 	const evidence = new RequestEvidenceService(owner, 600);
 	const reads = new StudentRequestReadService(owner, evidence, { reviewScope: auth.reviewScope });

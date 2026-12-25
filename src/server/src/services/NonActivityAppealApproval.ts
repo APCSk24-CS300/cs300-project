@@ -6,20 +6,27 @@ import { hasActivityPolicyAccess } from '../repositories/ActivityTrainingPolicyR
 import {
 	readTrainingEvidenceIdentity, type CurrentTrainingEvidence, type EvidenceIdentity, type EvidenceReviewRow, type EvidenceScope,
 } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readDeclarativeWorkflowPolicy, readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { Function7Error } from './Function7Access.ts';
 import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
 import { invalidRequest, type RequestSchemas } from './RequestInputs.ts';
 import { authorizeTrainingEvidenceFaculty, type FacultyEvidenceProvider } from './TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
-import { findEvidenceOccurrenceConflicts, lockTrainingPolicyOccurrences, readRecognitionOccurrenceComparison, trainingEvidenceLockKey } from './TrainingEvidenceOccurrence.ts';
+import { findEvidenceOccurrenceConflicts, lockTrainingPolicyOccurrences, readRecognitionOccurrenceComparison, readTrainingPolicyEntitlements, trainingEvidenceLockKey } from './TrainingEvidenceOccurrence.ts';
 import { validateTrainingPolicyEntry, type PolicyEntry } from './TrainingPolicyEvaluator.ts';
-import { reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
+import { policyOccurrenceKey, reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
+import { policyProofContext, policyProofFactControls, verifyReviewedPolicyProof, type BoundEvidencePolicy } from './TrainingEvidenceProof.ts';
+import { selectBand, validateDeclarativePolicyEntry } from './TrainingPolicyDeclarativeEvaluation.ts';
+import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
+import { actualInstant } from './RecognitionApproval.ts';
+import { bindRequestScoringScope } from '../repositories/PrivateScoringScope.ts';
+import { assessmentContextSubject, isManualAssessment, readCurrentAssessment, TrainingAssessmentPublisher } from './TrainingAssessmentPublisher.ts';
 
 type Submission = {
 	decisionToken: string; verificationBasis: string; evidenceIds: string[]; recordChange: RequestSchemas['UC22RecordChange'];
 };
+export type NonActivityProofReview = Omit<Submission,'decisionToken'>;
 export type NonActivityAppealCommand = Submission & (
 	| { kind: 'approve'; note?: string }
 	| { kind: 'already_reflected'; reason: string; relatedResultRef: string }
@@ -51,6 +58,29 @@ const unavailable = (): Comparison => ({ record:{ state:'unavailable' } });
 const blocked = () => new RequestError(409,'SCORING_CONFIGURATION_REQUIRED','The scoring effect cannot be verified');
 const stale = () => new RequestError(412,'PRECONDITION_FAILED','Reload the current scoring context');
 export const nonActivityResultRef = (recordId: string) => 'training-evidence:' + recordId;
+export const nonActivityRevisionRef = (row:Pick<CurrentTrainingEvidence,'recordId'|'revision'>) => `${nonActivityResultRef(row.recordId)}:${row.revision}`;
+
+export function nonActivityRules(bound: Pick<BoundEvidencePolicy,'compiled'>, group?:string) {
+	return Object.values(bound.compiled.interpretation.rules).filter(item => item !== undefined).filter(item =>
+		(!group || item.group.key === group) && item.group.key !== '2.2' && item.rule.metadata.scoring.eligibility === 'reviewed' &&
+		item.rule.metadata.scoring.allowedLanes.includes('non_activity'));
+}
+
+export function declarativeNonActivityRecord(bound:BoundEvidencePolicy,current:CurrentTrainingEvidence|undefined,
+	resolution:Pick<Awaited<ReturnType<typeof readTrainingPolicyEntitlements>>,'kind'|'outcomes'>):EffectiveRecord {
+	if (resolution.kind !== 'resolved') return { state:'unavailable' };
+	if (!current) return { state:'missing' };
+	if (current.policyKey !== bound.binding.policyKey || current.interpretationRevision !== bound.binding.interpretationRevision) {
+		return { state:'integrity_conflict' };
+	}
+	const ref = nonActivityResultRef(current.recordId), revision = String(current.revision);
+	if (current.status === 'revoked') return { state:'revoked',ref,revision };
+	const outcome = resolution.outcomes.find(item => item.id === current.recordId);
+	if (current.entry?.kind !== 'rule' || current.entry.policyProof?.lane !== 'non_activity' ||
+		!current.ruleKey || !nonActivityRules(bound,current.group).some(item => item.rule.ruleKey === current.ruleKey) ||
+		outcome?.state !== 'effective' || outcome.points === null || current.points !== outcome.points) return { state:'unknown' };
+	return { state:'recorded',ref,revision,rule:{ policyKey:current.policyKey,ruleKey:current.ruleKey },effectivePoints:String(outcome.points) };
+}
 
 async function reviewProof(db: PoolClient, current: CurrentTrainingEvidence, lock: boolean): Promise<Proof | undefined> {
 	const { rows:[proof] } = await db.query<Proof & { actor: string; inputRows: number[] }>(`
@@ -78,13 +108,15 @@ async function reviewProof(db: PoolClient, current: CurrentTrainingEvidence, loc
 
 export class NonActivityAppealApproval {
 	private readonly lifecycle: TrainingEvidenceLifecycle;
+	private readonly assessment: TrainingAssessmentPublisher;
 
 	constructor(pool: Pick<Pool,'connect'>, private readonly authority: NonActivityAppealAuthority, private readonly signingKey: string) {
 		if (!signingKey) throw new Error('Non-activity Appeal approval requires a signing key');
 		this.lifecycle = new TrainingEvidenceLifecycle(pool,authority);
+		this.assessment = new TrainingAssessmentPublisher(pool,authority.faculty);
 	}
 
-	private async target(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command?: NonActivityAppealCommand): Promise<Target | undefined> {
+	private async target(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command?: NonActivityProofReview): Promise<Target | undefined> {
 		if (head.kind !== 'non_activity_score_appeal' || head.appealId !== null || assignment.scope.kind !== 'faculty') return;
 		const { rows:[filed] } = await db.query<FiledSubject>(`SELECT policy_subject AS "subjectRef",claim,disputed_result_ref AS "disputedRef"
 			FROM "ManagedRequest" WHERE request_id=$1`,[head.id]);
@@ -105,13 +137,166 @@ export class NonActivityAppealApproval {
 			}
 		}
 		const identity = { studentId:head.ownerId,group:subject.group,occurrenceRef };
-		return { subject,filed,scope,identity,lockKey:trainingEvidenceLockKey(scope,identity) };
+		return { subject,filed,scope,identity,lockKey:filed.subjectRef === assessmentContextSubject
+			? JSON.stringify([assessmentContextSubject,head.ownerId,semesterId]) : trainingEvidenceLockKey(scope,identity) };
+	}
+
+	private async statusContext(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,heldKey?:string) {
+		if (head.status !== 'under_review' && head.status !== 'additional_information_required') return;
+		const target = await this.target(db,head,assignment);
+		if (target?.filed.subjectRef !== assessmentContextSubject || target.filed.claim !== 'incorrect' ||
+			(heldKey !== undefined && heldKey !== target.lockKey)) return;
+		const { scope } = target;
+		const fence = await authorizeTrainingEvidenceFaculty(db,{ actor:assignment.managerId,facultyId:scope.facultyId,
+			semesterId:scope.semesterId,studentIds:[head.ownerId] },this.authority.faculty).catch(error => {
+			if (error instanceof Function7Error) return null;
+			throw error;
+		});
+		if (!fence) return;
+		const current = await readCurrentAssessment(db,head.ownerId,scope.semesterId);
+		if (!current || !isManualAssessment(current) || target.filed.disputedRef !== assessmentContextSubject+':'+current.verifiedAt) return;
+		return { scope,fence,current,facts:{ discipline:current.discipline,disability:current.disability,suspended:current.suspended,
+			expelled:current.expelled,handbookStatus:current.handbookStatus ?? null } };
+	}
+
+	private async selectAssessment(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,bound:BoundEvidencePolicy,
+		command:NonActivityProofReview,heldKey?:string) {
+		const ready = await this.statusContext(db,head,assignment,heldKey);
+		if (!ready || await trainingPolicyRetiredForWrites(db,bound.binding.policyKey)) throw stale();
+		const change = command.recordChange;
+		if (change.operation !== 'correct' || change.value.kind !== 'assessment_context' || !change.policyProof?.eligible ||
+			!command.evidenceIds.includes(change.policyProof.evidenceId)) return invalidRequest('Verify the supported assessment context and evidence');
+		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
+		if (requestFingerprint(ready.facts) === requestFingerprint(change.value.facts)) throw blocked();
+		const comparison = requestFingerprint([head.id,head.version,head.revision,assignment,bound.binding,ready,
+			change.value.facts,change.policyProof.evidenceId,[...command.evidenceIds].sort(),command.verificationBasis]);
+		const decisionToken = createHmac('sha256',this.signingKey).update('assessment-context:'+comparison).digest('base64url');
+		return { ...ready,updated:change.value.facts,evidenceId:change.policyProof.evidenceId,comparison,decisionToken };
 	}
 
 	async lock(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command?: NonActivityAppealCommand) {
 		const target = await this.target(db,head,assignment,command);
-		if (target) await lockTrainingPolicyOccurrences(db,[target.lockKey]);
+		if (target) {
+			const change = command?.recordChange;
+			const proof = change?.policyProof;
+			const prior = proof && change?.operation === 'revoke' ? await readTrainingEvidenceIdentity(db,target.scope,target.identity) : undefined;
+			const ref = change?.operation === 'revoke' && prior?.entry?.kind === 'rule'
+				? prior.entry.policyProof?.achievementRef : reviewedOccurrenceRef(proof?.achievementReference);
+			await lockTrainingPolicyOccurrences(db,[target.lockKey,...(proof ? [JSON.stringify([head.ownerId,'declarative-evidence']),
+				JSON.stringify([head.ownerId,target.scope.semesterId,'declarative-evidence']),...(ref ? [policyOccurrenceKey(head.ownerId,ref)] : [])] : [])]);
+		}
 		return target?.lockKey;
+	}
+
+	private async declarativeContext(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,bound:BoundEvidencePolicy,
+		command?:NonActivityProofReview, heldKey?:string) {
+		if (head.status !== 'under_review' && head.status !== 'additional_information_required') return;
+		const target = await this.target(db,head,assignment,command);
+		if (!target) return;
+		if (heldKey !== undefined && target.lockKey !== heldKey) throw stale();
+		const { scope,identity,subject,filed } = target;
+		let fence:string;
+		try {
+			fence = await authorizeTrainingEvidenceFaculty(db,{ actor:assignment.managerId,facultyId:scope.facultyId,
+				semesterId:scope.semesterId,studentIds:[head.ownerId] },this.authority.faculty);
+		} catch (error) {
+			if (error instanceof Function7Error) return;
+			throw error;
+		}
+		const choices = nonActivityRules(bound,identity.group).filter(item => subject.ruleKeys.includes(item.rule.ruleKey) &&
+			(filed.claim !== 'missing' || !item.group.assessment?.measurement) &&
+			item.group.scope === (subject.newOccurrence || identity.occurrenceRef !== undefined ? 'occurrence' : 'semester'));
+		if (!choices.length) return;
+		const resolution = await readTrainingPolicyEntitlements(db,bound,head.ownerId,{ kind:'read',semesterId:scope.semesterId });
+		const current = subject.newOccurrence && !identity.occurrenceRef ? undefined :
+			await readTrainingEvidenceIdentity(db,scope,identity,heldKey !== undefined);
+		const record = declarativeNonActivityRecord(bound,current,resolution);
+		const disputed = filed.disputedRef;
+		if (filed.claim !== 'missing' && (!current || disputed !== nonActivityRevisionRef(current))) {
+			return { target,fence,choices:[],current,record:{ state:'integrity_conflict' } as EffectiveRecord };
+		}
+		return { target,fence,choices,current,record };
+	}
+
+	private async selectDeclarativeProof(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,bound:BoundEvidencePolicy,
+		command:NonActivityProofReview,heldKey?:string) {
+		const ready = await this.declarativeContext(db,head,assignment,bound,command,heldKey);
+		if (!ready) throw blocked();
+		const { target,current,record,fence } = ready;
+		const { scope,identity,subject,filed } = target;
+		const change = command.recordChange;
+		if (change.operation !== ({ missing:'record_missing',incorrect:'correct',revoke:'revoke' } as const)[filed.claim] ||
+			(change.operation !== 'revoke' && (change.value.kind !== 'rule' || change.value.rule.policyKey !== bound.binding.policyKey ||
+				change.value.requestedPoints !== undefined)) ||
+			!change.policyProof?.eligible || !command.evidenceIds.includes(change.policyProof.evidenceId)) {
+			return invalidRequest('Provide the structured proof and operation for the filed subject');
+		}
+		if (record.state !== 'missing' && record.state !== 'recorded' || filed.claim !== 'missing' && !current) throw blocked();
+		const revoking = change.operation === 'revoke';
+		const prior = current?.entry?.kind === 'rule' ? current.entry.policyProof : undefined;
+		if (revoking && !prior) throw blocked();
+		const eligibleChoice = !revoking && change.value.kind === 'rule' ? change.value.rule.ruleKey : current?.ruleKey;
+		const choice = ready.choices.find(item => item.rule.ruleKey === eligibleChoice);
+		if (!choice) throw blocked();
+		const facts = (revoking ? prior!.facts : change.policyProof.facts) as Parameters<typeof verifyReviewedPolicyProof>[1]['facts'];
+		const band = !revoking && choice.group.assessment?.measurement && selectBand(bound.compiled.interpretation,choice.group.key,facts);
+		if (band && !('capability' in band)) throw blocked();
+		const ruleKey = band && 'capability' in band ? band.capability.rule.ruleKey : choice.rule.ruleKey;
+		if (!ready.choices.some(item => item.rule.ruleKey === ruleKey)) throw blocked();
+		const occurrence = identity.occurrenceRef;
+		const occurredAt = actualInstant(revoking ? prior!.occurredAt : change.policyProof.occurredAt);
+		const achievementRef = revoking ? prior!.achievementRef : reviewedOccurrenceRef(change.policyProof.achievementReference);
+		if (!revoking && (occurrence && (!occurredAt || !change.occurrenceBasis) || !occurrence && change.policyProof.occurredAt !== undefined ||
+			change.occurrenceReference && (!occurrence || reviewedOccurrenceRef(change.occurrenceReference) !== occurrence) ||
+			change.policyProof.achievementReference && !achievementRef)) return invalidRequest('Verify the exact occurrence and applicable instant');
+		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
+		const input = {
+			ruleKey,packageDigest:bound.compiled.digest,populationRef:bound.binding.populationRef,lane:'non_activity' as const,eligible:true,
+			unit:occurrence ? { kind:'occurrence' as const,occurrenceKind:choice.group.occurrenceKind!,occurrenceRef:occurrence } : { kind:'semester' as const },
+			...(occurredAt && { occurredAt }),...(achievementRef && { achievementRef }),
+			source:{ kind:'request_evidence' as const,evidenceId:change.policyProof.evidenceId,requestId:head.id,revision:String(head.revision) },
+			facts,
+		};
+		const proof = await verifyReviewedPolicyProof(db,input,bound,{ studentId:head.ownerId,semesterId:scope.semesterId,
+			activityId:null,lane:'non_activity',reviewId:head.id,reviewRevision:head.revision,actor:assignment.managerId },head);
+		const entry = { kind:'rule' as const,ruleKey };
+		const proposed = validateDeclarativePolicyEntry(bound.compiled.interpretation,entry,policyProofContext(proof));
+		if (!revoking && proposed.status !== 'eligible' && proposed.status !== 'confirmed_zero') throw blocked();
+		const points = !revoking && 'points' in proposed ? proposed.points : null;
+		const base = { ...identity,rowId:'1',inputRows:[1],expectedRevision:current?.revision ?? 0,policyProofInput:input,reason:command.verificationBasis };
+		const row:EvidenceReviewRow = revoking ? { ...base,operation:'revoke' } : { ...base,entry,operation:current ? 'correct' : 'confirm' };
+		const comparison = await readTrainingPolicyEntitlements(db,bound,head.ownerId,scope,[{
+			row,ruleKey:revoking ? null : ruleKey,points,status:revoking ? 'revoked' : 'confirmed',policyProof:proof,
+		}]);
+		const outcome = comparison.outcomes.find(item => item.id === row.rowId);
+		if (comparison.kind !== 'resolved' || !revoking && (outcome?.state !== 'effective' || outcome.points !== points)) throw blocked();
+		const semantic = (value:typeof proof) => [value.ruleKey,value.unit,value.achievementRef ?? null,
+			actualInstant(value.occurredAt) ?? null,value.facts,value.eligible];
+		const matching = !revoking && !!prior && current?.points === points && canonicalPolicyJson(semantic(prior)) === canonicalPolicyJson(semantic(proof));
+		if (filed.claim === 'missing' && current && !matching || !matching && await trainingPolicyRetiredForWrites(db,bound.binding.policyKey)) throw blocked();
+		const beforeProof = current && await reviewProof(db,current,heldKey !== undefined);
+		if (current && !beforeProof) throw blocked();
+		const fingerprint = requestFingerprint([head.id,head.version,head.revision,assignment,target,bound.binding,fence,
+			current,beforeProof,proof,comparison.comparison,outcome,command.verificationBasis,revoking ? null : change.occurrenceBasis,[...command.evidenceIds].sort()]);
+		const token = createHmac('sha256',this.signingKey).update('non-activity-appeal-proof:'+fingerprint).digest('base64url');
+		return { token,row,proof,matching,record,current,beforeProof,target,fence,comparison:comparison.comparison,points };
+	}
+
+	async preview(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,command:NonActivityProofReview) {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound?.kind !== 'resolved') throw blocked();
+		if (command.recordChange.operation === 'correct' && command.recordChange.value.kind === 'assessment_context') {
+			const preview = await this.selectAssessment(db,head,assignment,bound,command);
+			return { decisionToken:preview.decisionToken,points:null };
+		}
+		try {
+			const result = await this.selectDeclarativeProof(db,head,assignment,bound,command);
+			return { decisionToken:result.token,points:result.points,
+				...(result.matching && 'ref' in result.record && { relatedResultRef:result.record.ref }) };
+		} catch (error) {
+			if (error instanceof Function7Error) return invalidRequest('Supply valid rule facts and verify the current evidence');
+			throw error;
+		}
 	}
 
 	private async compare(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, heldKey?: string,
@@ -176,6 +361,24 @@ export class NonActivityAppealApproval {
 	}
 
 	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, includeDisplay = true) {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound) {
+			const status = bound.kind === 'resolved' ? await this.statusContext(db,head,assignment) : undefined;
+			if (status) return { context:{ nonActivityProofRequired:true,assessmentContext:status.facts,relatedSourceState:'recorded' as const,
+				blockerCodes:[],duplicateReview:{ priorResults:[],comparators:'available' as const } },canApprove:true };
+			const ready = bound.kind === 'resolved' ? await this.declarativeContext(db,head,assignment,bound) : undefined;
+			const record = ready?.record ?? { state:'unavailable' as const };
+			const available = !!ready?.choices.length && (record.state === 'missing' || record.state === 'recorded');
+			const text = available && includeDisplay && bound.kind === 'resolved' ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
+			const context: Partial<RequestSchemas['ReviewContext']> = { nonActivityProofRequired:true,effectiveRecord:record,
+				relatedSourceState:record.state,blockerCodes:available ? [] : ['SCORING_CONFIGURATION_REQUIRED'],
+				duplicateReview:{ priorResults:[],comparators:available ? 'available' : 'essential_unavailable' },
+				...(available && bound.kind === 'resolved' && { policyChoices:ready.choices.map(({ rule }) => ({
+					rule:{ policyKey:bound.binding.policyKey,ruleKey:rule.ruleKey },semesterId:bound.binding.semesterId,
+					label:rule.metadata.description ?? rule.ruleKey,display:text?.display('rule',rule.ruleKey),proofFacts:policyProofFactControls(rule,'non_activity',bound.compiled.interpretation.rules[rule.ruleKey]?.group),
+				})) }),...('ref' in record && { relatedResultRef:record.ref }) };
+			return { context,canApprove:available && (ready.target.filed.claim === 'missing' ? record.state === 'missing' : record.state === 'recorded') };
+		}
 		const { record,ready } = await this.compare(db,head,assignment);
 		const text = ready && includeDisplay ? await new TrainingPolicyTextRepository(db).load(ready.historical.binding.policyKey) : undefined;
 		const context: Pick<RequestSchemas['ReviewContext'], 'relatedSourceState' | 'relatedResultRef' | 'effectiveRecord' |
@@ -196,6 +399,24 @@ export class NonActivityAppealApproval {
 	}
 
 	async decide(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command: NonActivityAppealCommand, heldKey: string) {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound) {
+			if (bound.kind !== 'resolved') throw stale();
+			if (command.recordChange.operation === 'correct' && command.recordChange.value.kind === 'assessment_context') {
+				if (command.kind !== 'approve') throw blocked();
+				const selected = await this.selectAssessment(db,head,assignment,bound,command,heldKey);
+				const supplied = Buffer.from(command.decisionToken);
+				if (supplied.length !== selected.decisionToken.length || !timingSafeEqual(supplied,Buffer.from(selected.decisionToken))) throw stale();
+				const after = await this.assessment.publishInTransaction(db,{ ...selected.scope,actor:assignment.managerId,
+					studentId:head.ownerId,reason:command.verificationBasis,expectedVerifiedAt:selected.current.verifiedAt,facts:selected.updated });
+				if (!await bindRequestScoringScope(db,head,assignment,true)) throw stale();
+				return { outcome:'approved' as const,disposition:'approved',reason:null,note:command.note ?? null,
+					effectRef:assessmentContextSubject+':'+after.sourceRef,basis:{ evidenceIds:command.evidenceIds,
+						assessmentEvidenceId:selected.evidenceId,comparison:selected.comparison,scope:selected.scope,authorityFence:selected.fence,
+						before:selected.current,after,policyKey:bound.binding.policyKey,interpretationRevision:bound.binding.interpretationRevision } };
+			}
+			return this.decideDeclarative(db,head,assignment,command,bound,heldKey);
+		}
 		const { ready,record } = await this.compare(db,head,assignment,heldKey,command);
 		const supplied = Buffer.from(command.decisionToken);
 		if (!ready || supplied.length !== ready.token.length || !timingSafeEqual(supplied,Buffer.from(ready.token))) throw stale();
@@ -215,6 +436,7 @@ export class NonActivityAppealApproval {
 		} else {
 			if (identity.occurrenceRef !== undefined && !change.occurrenceBasis) return invalidRequest('Document the verified occurrence');
 			const value = change.value;
+			if (value.kind === 'assessment_context') throw blocked();
 			let entry: PolicyEntry;
 			if (value.kind === 'status') {
 				const status = subject.statusValues && Object.hasOwn(subject.statusValues,value.statusValueRef)
@@ -279,6 +501,50 @@ export class NonActivityAppealApproval {
 			if (!afterProof || afterProof.reviewId !== receipt.reviewId) throw blocked();
 			return { outcome:'approved' as const,disposition:'approved',reason:null,note:command.note ?? null,
 				effectRef:nonActivityResultRef(effect.recordId)+':'+effect.revision,basis:{ ...basis,after:effect.record,afterProof } };
+		} catch (error) {
+			if (error instanceof Function7Error) throw blocked();
+			throw error;
+		}
+	}
+
+	private async decideDeclarative(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,command:NonActivityAppealCommand,
+		bound:BoundEvidencePolicy,heldKey:string) {
+		try {
+			const selected = await this.selectDeclarativeProof(db,head,assignment,bound,command,heldKey).catch(error => {
+				if (error instanceof Function7Error || error instanceof RequestError && error.status === 409) throw stale();
+				throw error;
+			});
+			const supplied = Buffer.from(command.decisionToken);
+			if (supplied.length !== selected.token.length || !timingSafeEqual(supplied,Buffer.from(selected.token))) throw stale();
+			const { row,proof,matching,record,current,beforeProof,target,fence,comparison,points } = selected;
+			const { scope,identity,subject,filed } = target;
+			const { binding } = bound;
+			const basis = { verificationBasis:command.verificationBasis,evidenceIds:command.evidenceIds,recordChange:command.recordChange,
+				subjectRef:filed.subjectRef,scope,identity,authorityFence:fence,subjectRevision:subject.revision,policyKey:binding.policyKey,
+				interpretationRevision:binding.interpretationRevision,policyApprovalRef:binding.approvalRef,
+				before:current ?? null,beforeProof:beforeProof ?? null,comparison,points };
+			if (command.kind === 'already_reflected') {
+				if (!matching || record.state !== 'recorded') throw blocked();
+				if (command.relatedResultRef !== record.ref) return requestNotFound();
+				return { outcome:'rejected' as const,disposition:'already_reflected',reason:command.reason,note:null,effectRef:null,
+					basis:{ ...basis,policyProof:proof,relatedResultRef:record.ref } };
+			}
+			if (matching) throw blocked();
+			const review = await this.lifecycle.createReviewInTransaction(db,assignment.managerId,scope,[row],head);
+			const confirmation = await this.lifecycle.confirmInTransaction(db,assignment.managerId,{
+				reviewId:review.reviewId,revision:review.revision,confirmationKey:'requests-uc33:'+review.reviewId,
+				rowIds:[row.rowId],acknowledgeChanges:true,
+			},head);
+			const [effect] = confirmation.rows;
+			if (confirmation.rows.length !== 1 || !effect.changed || effect.revision !== row.expectedRevision+1 ||
+				current && effect.recordId !== current.recordId) throw stale();
+			const afterProof = await reviewProof(db,effect.record,true);
+			const entry = effect.record.entry;
+			const materializedProof = row.operation === 'revoke' ? review.rows[0]?.policyProof : entry?.kind === 'rule' ? entry.policyProof : undefined;
+			if (!afterProof || afterProof.reviewId !== review.reviewId || !materializedProof || effect.record.points !== points ||
+				(row.operation === 'revoke' ? effect.record.status !== 'revoked' : effect.record.status !== 'confirmed')) throw blocked();
+			return { outcome:'approved' as const,disposition:'approved',reason:null,note:command.note ?? null,
+				effectRef:nonActivityRevisionRef(effect),basis:{ ...basis,policyProof:materializedProof,after:effect.record,afterProof } };
 		} catch (error) {
 			if (error instanceof Function7Error) throw blocked();
 			throw error;

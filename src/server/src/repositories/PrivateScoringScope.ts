@@ -3,6 +3,9 @@ import type { PoolClient } from 'pg';
 import type { ManagedRequest, RequestAssignment } from './RequestWorkflowRepository.ts';
 
 type Subject = { actor: string; student: string; semester: string | null };
+type LifecycleScope = { operation: 'lifecycle_scan' } |
+	{ operation: 'lifecycle_subject' | 'lifecycle_finalize'; student: string; semester: string };
+type ActivityClosureScope = { operation: 'activity_closure'; activity: string; actor: string; reviewToken?: string };
 type Scope = Subject & (
 	{ operation: 'assessment'; faculty: string } |
 	{ operation: 'student_subject' | 'owned_score' } |
@@ -24,7 +27,7 @@ export async function privateScoringScopeRequired(db: PoolClient, assessment = f
  */
 type EvidenceScope = { operation:'evidence_stage'; actor:string } |
  { operation:'evidence_read'; actor:string; request:string; revision:number; evidence:string };
-async function bindSignedScope(db: PoolClient, scope: Scope | EvidenceScope | StaffScoringScope, expectedRole: string) {
+async function bindSignedScope(db: PoolClient, scope: Scope | EvidenceScope | StaffScoringScope | LifecycleScope | ActivityClosureScope, expectedRole: string) {
 	const key = process.env.D3_SCORING_SCOPE_KEY;
 	if (!key || !/^[a-f0-9]{64}$/i.test(key)) return false;
 	const { rows: [binding] } = await db.query<{
@@ -44,6 +47,15 @@ async function bindSignedScope(db: PoolClient, scope: Scope | EvidenceScope | St
 	await db.query(`SELECT set_config('myhcmus.scoring_scope',$1,true), set_config('myhcmus.scoring_scope_mac',$2,true)`,
 		[message,signature]);
  return true;
+}
+export async function bindTrainingScoreLifecycleScope(db: PoolClient, scope: LifecycleScope) {
+	if (!await bindSignedScope(db,scope,'app_runtime')) return false;
+	const { rows: [row] } = await db.query<{ allowed: boolean }>(
+		"SELECT public.phase_d_scoring_claims()->>'operation'=$1 AS allowed",[scope.operation]);
+	return row?.allowed === true;
+}
+export function bindActivityClosureScope(db: PoolClient, actor: string, activity: string, reviewToken?: string) {
+	return bindSignedScope(db,{ operation:'activity_closure',activity,actor,reviewToken },'app_runtime');
 }
 export async function bindSharedEvidenceScope(db: PoolClient, scope: EvidenceScope) {
  if (!await bindSignedScope(db,scope,'app_runtime')) return false;

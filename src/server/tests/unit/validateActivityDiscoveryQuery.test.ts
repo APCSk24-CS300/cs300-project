@@ -36,9 +36,9 @@ test('accepts and trims all supported filters with valid paging bounds', () => {
 			facultyId: 'FIT_2026-1',
 			date: '2028-02-29',
 			location: 'Linh Trung',
-			topic: 'neither',
-			scoreCriterionId: '123456789012345678',
-			registrationStatus: 'upcoming',
+			topic: ['neither'],
+			scoreCriterionId: ['123456789012345678'],
+			registrationStatus: ['upcoming'],
 			category: 'Volunteer',
 			semester: '2026-2027/1',
 		},
@@ -46,7 +46,15 @@ test('accepts and trims all supported filters with valid paging bounds', () => {
 	});
 });
 
-test('enforces string length limits, whitespace-only rejection, and rejects array values', () => {
+test('normalizes repeated and comma-separated discovery filters', () => {
+	assert.deepEqual(validateActivityDiscoveryQuery({ topic: ['a', 'b,a'] }), {
+		ok: true,
+		value: { topic: ['a', 'b'] },
+		paging: { page: 1, limit: DISCOVERY_DEFAULT_LIMIT },
+	});
+});
+
+test('enforces string length limits, whitespace-only rejection, and rejects arrays on scalar filters', () => {
 	assert.equal(validateActivityDiscoveryQuery({ q: 'x'.repeat(100), location: 'y'.repeat(80) }).ok, true);
 
 	const tooLong = validateActivityDiscoveryQuery({ q: 'x'.repeat(101), location: 'y'.repeat(81) });
@@ -58,12 +66,12 @@ test('enforces string length limits, whitespace-only rejection, and rejects arra
 		]);
 	}
 
-	const blankAndArray = validateActivityDiscoveryQuery({ q: '   ', topic: ['a', 'b'] });
+	const blankAndArray = validateActivityDiscoveryQuery({ q: '   ', location: ['a', 'b'] });
 	assert.equal(blankAndArray.ok, false);
 	if (!blankAndArray.ok) {
 		assert.deepEqual(blankAndArray.errors.map((e) => [e.field, e.code]), [
 			['q', 'INVALID_FILTER'],
-			['topic', 'INVALID_FILTER'],
+			['location', 'INVALID_FILTER'],
 		]);
 	}
 });

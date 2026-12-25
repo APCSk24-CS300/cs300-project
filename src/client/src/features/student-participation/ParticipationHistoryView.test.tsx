@@ -31,6 +31,9 @@ it("shows four outcomes, separates Corrected and Missing Record, and filters own
   for (const label of ["Pending Verification", "Overdue", "Verified", "Not Eligible", "Corrected", "Missing Record"]) {
     expect(within(table).getByText(label)).toBeVisible();
   }
+  const official = within(table).getByRole("row", { name: /Community service day/ });
+  expect(within(official).getByText(/Official version 1/)).toBeVisible();
+  expect(within(official).getByText(/Changes are pending reconfirmation/)).toBeVisible();
   expect(screen.queryByText("Private second-student activity")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View details: Mentoring programme" }));
   const detail = screen.getByRole("dialog", { name: "Participation details" });

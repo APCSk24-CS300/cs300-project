@@ -8,7 +8,7 @@ export function startRequestEvidenceCleanup(pool: Pick<Pool,'query'>, intervalMs
 		try {
 			const { rows:[capability] } = await pool.query<{ available: boolean }>(`
 				SELECT coalesce(has_function_privilege(to_regprocedure('public.phase_c_clean_expired_evidence(integer)'),'EXECUTE'),false) AS available`);
-			if (capability.available) await pool.query('SELECT public.phase_c_clean_expired_evidence(100)');
+			if (capability?.available === true) await pool.query('SELECT public.phase_c_clean_expired_evidence(100)');
 		} catch (error) {
 			console.error('[REQUESTS] Evidence cleanup failed', error instanceof Error ? error.name : 'unknown');
 		} finally {

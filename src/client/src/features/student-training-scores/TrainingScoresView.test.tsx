@@ -25,7 +25,7 @@ const semesters = [
   {semesterId:"20252",academicYear:"2025-2026",name:"Q1/2026",startsOn:"2026-02-01",endsOn:"2026-06-30"},
 ];
 const display = (en: string, vi: string) => ({ en:{label:en,description:null},vi:{label:vi,description:null} });
-const policy = {semesterId:"20261",policyKey:"hcmus-1028-2020-handbook-v1",interpretationRevision:"training-policy-config-v1",status:"available",reasonCodes:[]};
+const policy = {semesterId:"20261",policyKey:"hcmus-1028-2020-handbook-v1",interpretationRevision:"training-policy-config-v1",resultStage:"live",status:"available",reasonCodes:[]};
 const firstRule = {ruleKey:"1.9.activity",rawPoints:"5",effectivePoints:"5",reasonCodes:[],display:display("Academic event","Hoạt động học tập")};
 const categories = [
   {category:1,maximum:30,label:"Academic",display:display("Academic","Học tập"),rawPoints:"10",effectivePoints:"10",reasonCodes:[],sections:[{sectionKey:"1.9",display:display("Academic events","Hoạt động học tập"),rawPoints:"10",effectivePoints:"10",reasonCodes:[],rules:[firstRule]}]},
@@ -35,7 +35,8 @@ const categories = [
   {category:5,maximum:30,label:"Incentives",rawPoints:null,effectivePoints:null,reasonCodes:[],sections:[]},
   {category:6,maximum:null,label:"Deductions",rawPoints:"-5",effectivePoints:"-5",reasonCodes:[],sections:[{sectionKey:"6.1",rawPoints:"-5",effectivePoints:"-5",reasonCodes:[],rules:[]}]},
 ];
-const available = {...policy,total:5,semesterCapExcess:0,classificationStatus:"classified",classification:"poor",categories};
+const available = {...policy,total:5,minimum:0,maximum:100,provisionalTotal:null,confirmedZero:false,
+  semesterCapExcess:0,classificationStatus:"classified",classification:"poor",categories};
 const withheld = (status: string, reasonCodes: string[] = []) => ({...policy,semesterId:"20252",policyKey:null,interpretationRevision:null,status,total:null,semesterCapExcess:null,classificationStatus:status,classification:null,categories:[],reasonCodes});
 function fixture() {
   server.use(
@@ -54,6 +55,7 @@ function fixture() {
 it("defaults to the authoritative current term, renders separate activity rows, and preserves zero and negative values",async()=>{
   signIn(); fixture(); render(<TrainingScoresView language="en"/>);
   expect(await screen.findByText("5 / 100")).toBeVisible();
+  expect(screen.getByRole("heading",{name:en.liveScore})).toBeVisible();
   await waitFor(()=>expect(screen.getByRole("combobox",{name:scoreMessages.en.semester})).toHaveValue("20261"));
   const table=screen.getByRole("table",{name:en.categories});
   expect(within(table).getAllByRole("button")).toHaveLength(3);
@@ -78,11 +80,47 @@ it("switches to a historical year without retaining the previous score",async()=
   expect(screen.getByRole("combobox",{name:scoreMessages.vi.semester})).toHaveValue("20252");
 });
 
+it.each(["preliminary","pending_finalization","final"] as const)("shows the %s publication stage",async resultStage=>{
+  signIn(); fixture();
+  server.use(http.get(endpoint+"/policy-summary",()=>ok({
+    ...available,resultStage,feedbackUntil:"2027-01-25T07:30:00Z",
+  })));
+  render(<TrainingScoresView language="en"/>);
+  expect(await screen.findByText(en[resultStage])).toBeVisible();
+  if (resultStage !== "final") expect(screen.getByRole("heading",{name:en.liveScore})).toBeVisible();
+  if (resultStage === "preliminary") expect(screen.getByText(/Feedback deadline/)).toBeVisible();
+  else expect(screen.queryByText(/Feedback deadline/)).toBeNull();
+});
+
 it.each(["incomplete","unavailable","not_assessed","integrity_exception"] as const)("withholds a %s result",async status=>{
-  signIn(); fixture(); server.use(http.get(endpoint+"/current-policy-summary",()=>ok({...withheld(status),semesterId:"20261"})));
+  signIn(); fixture(); server.use(http.get(endpoint+"/policy-summary",()=>ok({...withheld(status),semesterId:"20261"})));
   render(<TrainingScoresView language="en"/>);
   for (const notice of await screen.findAllByText(en.states[status])) expect(notice).toBeVisible();
   expect(screen.getByText(scoreMessages.en.totalUnavailable)).toBeVisible();
+});
+
+it("shows a verified provisional subtotal and uses admitted category and grade labels",async()=>{
+  signIn(); fixture();
+  const category = {...categories[0],category:30,display:display("Custom academic","Học tập tùy chỉnh")};
+  server.use(http.get(endpoint+"/policy-summary",()=>ok({
+    ...available,status:"incomplete",total:null,provisionalTotal:41,maximum:60,classification:null,
+    classificationStatus:"incomplete",categories:[category],
+  })));
+  const view=render(<TrainingScoresView language="en"/>);
+  expect(await screen.findByText("41 / 60")).toBeVisible();
+  expect(screen.getByText(en.provisional)).toBeVisible();
+  expect(screen.queryByText(en.liveScore)).not.toBeInTheDocument();
+  expect(screen.getByText(en.classificationStates.incomplete)).toBeVisible();
+  expect(screen.getByRole("button",{name:"Custom academic"})).toBeVisible();
+  view.unmount();
+  server.use(http.get(endpoint+"/policy-summary",()=>ok({
+    ...available,total:41,maximum:60,classification:"developing",
+    classificationDisplay:display("Developing","Đang phát triển"),categories:[category],
+  })));
+  render(<TrainingScoresView language="vi"/>);
+  expect(await screen.findByText("Đang phát triển")).toBeVisible();
+  expect(screen.getByRole("heading",{name:viCopy.liveScore})).toBeVisible();
+  expect(screen.getByRole("button",{name:"Học tập tùy chỉnh"})).toBeVisible();
 });
 
 it("preserves the owned API detail filters and legacy paths",async()=>{
@@ -115,4 +153,40 @@ it("offers an authorized appeal entry scoped to the selected semester",async()=>
   await waitFor(()=>expect(screen.getByRole("button",{name:"Appeal"})).toBeEnabled());
   fireEvent.click(screen.getByRole("button",{name:"Appeal"}));
   expect(screen.getByRole("link",{name:"Other score appeal"})).toHaveAttribute("href","/student/requests/new?type=non_activity_score_appeal&semesterId=20261");
+});
+
+it("shows a cumulative zero from finalized results alongside ongoing and incomplete coverage", async()=>{
+  signIn(); fixture();
+  const queries:string[]=[];
+  const finalZero={status:"incomplete",mean:{numerator:"0",denominator:"1"},
+    scale:{ref:"fixture",minimum:0,maximum:100},assessedSemesters:1,reason:null,
+    coverage:[
+      {termRef:"pending",semesterId:"20261",status:"ended_pending"},
+      {termRef:"final",semesterId:"20262",status:"assessed"},
+      {termRef:"current",semesterId:"20263",status:"ongoing"},
+      {termRef:"unmapped",semesterId:null,status:"missing_term"},
+    ]};
+  const unavailable={status:"unavailable",mean:null,scale:null,assessedSemesters:0,coverage:[],reason:"incompatible_scales"};
+  server.use(http.get(endpoint+"/policy-summary",({request})=>{
+    const query=new URL(request.url).searchParams;
+    queries.push(query.get("includeFinalAggregates") ?? "missing");
+    return ok(query.get("semesterId")==="20261" ? {...available,finalAggregates:{academicYear:"2026-2027",annual:finalZero,degree:unavailable}} :
+      {...withheld("unavailable",["historical_policy"]),finalAggregates:{academicYear:null,degree:unavailable}});
+  }));
+  render(<TrainingScoresView language="en"/>);
+  const section=within(await screen.findByRole("region",{name:"Final-result averages"}));
+  expect(section.getByText("0 / 100")).toBeVisible();
+  expect(section.getByRole("heading",{name:"Cumulative academic-year average · 2026-2027"})).toBeVisible();
+  expect(section.getByRole("heading",{name:"Cumulative degree average"})).toBeVisible();
+  expect(section.getByText("Incomplete final-result coverage")).toBeVisible();
+  expect(section.getByText("Finalized, assessed semesters: 1")).toBeVisible();
+  expect(section.getByText("Ended semesters awaiting final results: 1")).toBeVisible();
+  expect(section.getByText("Ongoing semesters: 1")).toBeVisible();
+  expect(section.getByText("Terms without a semester mapping: 1")).toBeVisible();
+  expect(section.getByText("Final results use incompatible score scales.")).toBeVisible();
+  expect(queries).toEqual(["true"]);
+  fireEvent.change(screen.getByRole("combobox",{name:"Academic year"}),{target:{value:"2025-2026"}});
+  await screen.findByText("No training-score policy is available for this semester.");
+  expect(screen.queryByText("0 / 100")).toBeNull();
+  expect(queries).toEqual(["true","true"]);
 });

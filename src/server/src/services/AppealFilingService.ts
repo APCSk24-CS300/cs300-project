@@ -6,6 +6,7 @@ import { requestFingerprint, type ManagedRequest, type RequestStatus, type Reque
 import { inspectActivityAward } from '../repositories/ActivityAwardRepository.ts';
 import { hasActivityPolicyAccess, readApprovedActivityBaseConfiguration } from '../repositories/ActivityTrainingPolicyRepository.ts';
 import { readParticipationListVersion } from '../repositories/ParticipationListVersionRepository.ts';
+import { readDeclarativeActivityAppeal } from './ActivityAppealApproval.ts';
 import type { FacultyAppealWindowService } from './FacultyAppealWindowService.ts';
 import { invalidRequest, optionalRequestText, requestBody, requestIdList, requestSemester, requestText, type RequestSchemas } from './RequestInputs.ts';
 import { RequestWorkflowService, type RequestFiling } from './RequestWorkflowService.ts';
@@ -17,7 +18,7 @@ type EffectiveRecord = RequestSchemas['EffectiveRecordContext'];
 type Subject = Exclude<RequestSubject, { kind: 'external_recognition' }>;
 type Registration = { id: string; title: string; semester: string; registration: string };
 type ActivityRead = Pick<ActivityOption, 'officialResult' | 'awardState' | 'baseRule'> & { revision: string; relatedReference?: string };
-type PolicySubjectRead = { subject: SubjectOption; record: EffectiveRecord };
+type PolicySubjectRead = { subject: SubjectOption; record: EffectiveRecord; disputedRevisionRef?:string };
 export type AppealAuthority = {
 	activityResult(db: PoolClient, actor: string, activity: Registration): Promise<ActivityRead | null>;
 	semesters(db: PoolClient, actor: string): Promise<RequestSchemas['Ref'][] | null>;
@@ -31,6 +32,15 @@ type Selection = { subject: Subject; options: RequestSchemas['FilingOptions']; w
 export async function readActivityAppealResult(db: PoolClient, actor: string, activity: Registration): Promise<ActivityRead | null> {
 	if (!await hasActivityPolicyAccess(db, ['ParticipationListVersion','ActivityAwardCandidate','ActivityScoreAwardClaim',
 		'TrainingScore','Participation','ScoreChange','Appeal'])) return null;
+	const declarative = await readDeclarativeActivityAppeal(db,{ activityId:activity.id,studentId:actor,
+		semesterId:activity.semester,registrationId:activity.registration },{ ownerRead:true });
+	if (declarative) {
+		const { official,source,rule,version,fence } = declarative;
+		return { officialResult:official === 'missing_participation' ? 'integrity_conflict' : official,
+			awardState:source === 'recorded' ? 'present' : source === 'missing' ? 'missing' : source === 'unavailable' ? 'unavailable' :
+				source === 'not_applicable' ? 'not_applicable' : 'integrity_conflict',
+			baseRule:rule,revision:fence ?? String(version ?? official) };
+	}
 	const first = await readParticipationListVersion(db, activity.id, 1);
 	if (!first) return { officialResult: 'not_published', awardState: 'unavailable', revision: 'none' };
 	const latest = await readParticipationListVersion(db, activity.id);
@@ -177,7 +187,8 @@ export class AppealFilingService {
 			if (!matches) options.blockerCodes = [`RECORD_${found.record.state.toUpperCase()}`];
 			subject = { kind, policySubject:id, claim:'missing' };
 		}
-		const window = await this.windows.student(db, actor, term, kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current', lock);
+		const window = await this.windows.student(db, actor, term, kind === 'non_activity_score_appeal' ? 'scoring_semester' : 'current',
+			lock,kind === 'activity_score_appeal' ? id : undefined);
 		options.window = window.window;
 		if (matches) {
 			options.availability = window.state;
@@ -223,7 +234,8 @@ export class AppealFilingService {
 		if (supplied.claim === 'missing' ? record.state !== 'missing' : record.state !== 'recorded') {
 			return invalidRequest('The claim does not match the effective record state');
 		}
-		return supplied;
+		return current.snapshot.disputedRevisionRef && supplied.claim !== 'missing'
+			? { ...supplied,disputedResultRef:current.snapshot.disputedRevisionRef } : supplied;
 	}
 
 	async subjectOption(db: PoolClient, student: string, term: string, ref: string, ownerRead: boolean) {

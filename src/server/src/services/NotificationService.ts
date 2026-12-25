@@ -8,7 +8,7 @@ import type {
 } from '../types/Notification.ts';
 import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
 import type { RequestNoticeAccess } from './RequestNotificationAccess.ts';
-import { isManagedRequestNotice } from '../helper/notificationNotices.ts';
+import { isManagedRequestNotice, isVerificationDeadlineNotice } from '../helper/notificationNotices.ts';
 import {
 	applyPatch,
 	defaultPreferences,
@@ -131,7 +131,7 @@ export class NotificationService {
 		}
 		const result = this.emailClient
 			? await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message,
-				...(managed && { idempotencyKey:'notification-email:'+attempt.notificationId }) })
+				...((managed || isVerificationDeadlineNotice(attempt.type)) && { idempotencyKey:'notification-email:'+attempt.notificationId }) })
 			: { sent: false, error: 'External Email Service is not configured' };
 		const delivery = await this.store.finishEmailAttempt(attempt.notificationId,attempt.claimToken,
 			managed && !result.sent ? { sent:false,error:'External Email Service failed' } : result);
@@ -147,6 +147,11 @@ export class NotificationService {
 			return { available:!!target,href:target?.href ?? null };
 		}
 		if (!item.targetType || !item.targetId) return { available: false, href: null };
+		if (item.targetType === 'activity' && isVerificationDeadlineNotice(item.type)) {
+			const available = role === 'manager' && item.targetId === item.activityId &&
+				await this.store.resolveVerificationActivity?.(recipientUserId, item.targetId) === true;
+			return { available, href: available ? `/manager/attendance-result/activities/${encodeURIComponent(item.targetId)}` : null };
+		}
 		if (!await this.store.resolveTarget(recipientUserId, item.targetType, item.targetId)) return { available: false, href: null };
 		if (['activity', 'announcement'].includes(item.targetType)) {
 			return { available: true, href: role === 'student' ? `/student/activities/${encodeURIComponent(item.targetId)}` : `/manager/activities/${encodeURIComponent(item.targetId)}` };

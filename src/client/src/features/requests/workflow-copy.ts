@@ -6,6 +6,10 @@ export const workflowCopy = {
   en: en.requestWorkflow,
   vi: vi.requestWorkflow,
 };
+export const proofFactLabels:Record<keyof typeof workflowCopy,Record<string,string>> = {
+  en: en.nonActivityScores.factLabels,
+  vi: vi.nonActivityScores.factLabels,
+};
 
 export function appealSubjectLabel(locale: keyof typeof workflowCopy,
   subject: RequestSchemas["PolicySubjectOption"] | undefined, fallback: string): string {

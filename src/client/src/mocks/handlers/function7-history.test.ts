@@ -21,6 +21,8 @@ it("serves scoped list, detail and semester contracts", async () => {
   expect(result.items.map((item: { registrationId: string }) => item.registrationId)).toEqual(["103", "102"]);
   const filtered = await get("/participation/me?semesterId=20262&activityId=HISTORY-101", 200, "user-001");
   expect(filtered.items).toHaveLength(1);
+  expect(filtered.items[0].activity).toMatchObject({ activityId: "HISTORY-101", scoringSemesterId: "20261" });
+  expect(filtered.items[0].semesterIds).toContain("20262");
   const detail = await get("/participation/me/102", 200, "user-001");
   expect(detail).toMatchObject({ outcome: null, verifiedAt: null, integrityIssue: "MISSING_VERIFIED_PARTICIPATION" });
   const semesters = await get("/training-scores/me/semesters?academicYear=2026-2027", 200, "user-001");

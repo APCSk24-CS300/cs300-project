@@ -157,7 +157,7 @@ const reflected = (command: ReturnType<typeof approve>, relatedResultRef: string
 });
 
 test('handbook UC-33 approves a signed deduction in the existing evidence ledger', { skip:!requestsDatabaseUrl }, async t => {
-	const { pool,file } = await fixture(t,true);
+	const { pool,file,snapshot } = await fixture(t,true);
 	const request = await file('donation');
 	const review = await request.context();
 	const etag = review.response.headers.get('etag');
@@ -165,8 +165,12 @@ test('handbook UC-33 approves a signed deduction in the existing evidence ledger
 		value:{ kind:'rule',rule:{ policyKey:handbookPolicyKey,ruleKey:'6.4.failed-assessment' },requestedPoints:-10 },
 	} as const;
 	const command = write(approve(review.data,request.evidenceId,change),etag);
-	await request.act(200,command);
-	assert.equal((await request.act(200,command)).data.replayed,true);
+	const first = await request.act(200,command);
+	const committed = await snapshot();
+	const replay = await request.act(200,command);
+	assert.equal(replay.data.replayed,true);
+	assert.deepEqual(replay.data.original,first.data.original);
+	assert.deepEqual(await snapshot(),committed);
 	const persisted = await readEffectiveTrainingEvidence(pool,student,'1');
 	assert.equal(persisted.length,1);
 	assert.equal(persisted[0].points,-10);

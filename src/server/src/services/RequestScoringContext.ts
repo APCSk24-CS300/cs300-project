@@ -212,6 +212,7 @@ async function checkEvidenceEffect(db: PoolClient, studentId: string, row: Decis
 			AND e.rule_key IS NOT DISTINCT FROM ($4::jsonb#>>'{after,ruleKey}')
 			AND e.evidence_id::text IS NOT DISTINCT FROM ($4::jsonb#>>'{after,evidenceId}')
 			AND e.entry IS NOT DISTINCT FROM nullif($4::jsonb#>'{after,entry}','null'::jsonb)
+			AND (NOT ($4::jsonb ? 'policyProof') OR e.entry->'policyProof'=$4::jsonb->'policyProof')
 			AND e.review_id::text=$4::jsonb#>>'{afterProof,reviewId}' AND e.audit_id::text=$4::jsonb#>>'{afterProof,auditId}'
 			AND r.confirmation_key='requests-uc33:'||r.review_id::text
 			AND r.receipt->'rows' @> jsonb_build_array(jsonb_build_object('recordId',s.record_id::text,'revision',e.revision,'changed',true))

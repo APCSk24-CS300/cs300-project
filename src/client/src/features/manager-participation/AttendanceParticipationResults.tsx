@@ -18,12 +18,15 @@ import { officialConfirmationMockActivityId } from "@/mocks/db/function7-verific
 import type { components } from "@/types/openapi.gen";
 import type { ParticipationLocale } from "../participation-shared/locale";
 import { OfficialParticipationList } from "./OfficialParticipationList";
+import { ActivityScoringPublication } from "./ActivityScoringPublication";
+import { NonActivityTrainingScoresView } from "../non-activity-scores/NonActivityTrainingScoresView";
+import { evidenceMessages } from "../non-activity-scores/messages";
 import { AttendanceResource } from "./AttendanceScreen";
 import { ParticipationPager } from "./ParticipationPager";
 import { attendanceApi, type ParticipationConfirmationResult } from "./attendance-api";
 import { attendanceB2 } from "./attendance-b2-messages";
 
-type ProposalRow = components["schemas"]["UC21ProposalRow"];
+type ProposalRow = Awaited<ReturnType<typeof attendanceApi.proposal>>["data"]["items"][number];
 type Blocker = components["schemas"]["UC21EvidenceBlocker"];
 
 const copy = {
@@ -44,6 +47,7 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   const result = copy[locale];
   const confirmation = confirmationCopy[locale];
   const [page, setPage] = useState(1);
+  const [showProof,setShowProof] = useState(false);
   const [intent, setIntent] = useState<Awaited<ReturnType<typeof attendanceApi.proposal>> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -54,6 +58,13 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
   const sourceAllowsConfirmation = isMockDataSource() ? activityId === officialConfirmationMockActivityId : true;
   const canConfirm = Boolean(sourceAllowsConfirmation && proposal?.canConfirm && resource.data?.etag);
   const verb = proposal?.activity.latestVersion ? confirmation.reconfirm : confirmation.confirm;
+  const proof = evidenceMessages[locale];
+
+  function refreshAfterScoringChange() {
+    setIntent(null);
+    setUncertain(false);
+    resource.retry();
+  }
 
   async function submit() {
     if (!intent || inFlight.current) return;
@@ -96,10 +107,15 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
     } },
     { key: "change", header: result.change, cell: row => row.difference === "unchanged" && row.confirmedAttendedCount === null ? "—" : m[row.difference] },
   ];
+  if (proposal?.ruleBoundScoring && proposal.scoringMode === "required_numeric_base") {
+    columns.push({ key:"score",header:proof.points,cell:row=>!row.score ? m.unavailable : row.score.state === "effective" ? row.score.points :
+      row.score.state === "held" ? proof.held : row.score.state === "not_applicable" ? proof.notApplicable : proof.deniedFacts });
+  }
 
   return <section aria-label={m.results}><SurfaceCard className="space-y-4 p-5">
     <h2 className="text-xl font-semibold text-heading">{m.results}</h2>
     <OfficialParticipationList activityId={activityId} locale={locale} hasOfficialVersion={Boolean(latestVersion || proposal?.activity.latestVersion)} />
+    <ActivityScoringPublication activityId={activityId} locale={locale} onRefreshProposal={refreshAfterScoringChange} />
     {!canConfirm && <p className="text-sm text-text-muted">{m.resultsUnavailable}</p>}
     {problem && <Alert variant="error">{confirmation[problem]}</Alert>}
     <AttendanceResource resource={resource} copy={m}>
@@ -121,6 +137,10 @@ export function AttendanceParticipationResults({ activityId, locale, latestVersi
         <Button type="button" variant="activity" disabled={!canConfirm || submitting} onClick={() => {
           setIntent(resource.data); setProblem(""); setUncertain(false);
         }}>{verb}</Button>
+        {proposal.ruleBoundScoring && proposal.scoringMode === "required_numeric_base" && <>
+          <Button type="button" aria-expanded={showProof} onClick={()=>setShowProof(!showProof)}>{proof.activityBase}</Button>
+          {showProof && <NonActivityTrainingScoresView activityId={activityId} baseActivity language={locale} onRecorded={resource.retry}/>}
+        </>}
       </>}
     </AttendanceResource>
     <ConfirmDialog open={Boolean(intent)} title={intent?.data.activity.latestVersion ? confirmation.reconfirm : confirmation.confirm}

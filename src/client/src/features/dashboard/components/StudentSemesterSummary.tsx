@@ -1,13 +1,13 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { registrationService } from "@/features/registrations/services/registration.service";
 import type { ActivityRegistrationDetail } from "@/features/registrations/types/registration";
 import { trainingScoresApi } from "@/features/student-training-scores/training-scores-api";
 import { policyScoreMessages } from "@/features/student-training-scores/messages";
-import { useLocale } from "next-intl";
 
 type SemesterSummary = {
   semesterName: string | null;
@@ -58,7 +58,7 @@ async function loadSemesterSummary(): Promise<SemesterSummary> {
   };
 }
 
-function MetricCard({ title, value, detail, href, actionLabel }: { title: string; value: string; detail: string; href: string; actionLabel: string }) {
+function MetricCard({ title, value, detail, href, actionLabel }: { title: string; value: string; detail: ReactNode; href: string; actionLabel: string }) {
   return (
     <article className="flex min-h-40 flex-col justify-between gap-4 rounded-card border border-divider bg-surface p-5 shadow-card">
       <div>
@@ -80,11 +80,25 @@ export function StudentSemesterSummary() {
   const summary = useAsyncResource(loadSemesterSummary, ["student-current-semester-summary"]);
   const score = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const scoreCopy = policyScoreMessages[locale === "vi" ? "vi" : "en"];
-  const total = score.data?.total ?? null;
-  const detail = score.status === "loading" ? "Loading your current-semester training score."
-    : total === 0 ? scoreCopy.effects.confirmed_zero : scoreCopy.states[score.data?.status ?? "unavailable"];
-  const scores = <MetricCard title="Training scores" value={total === null ? "—" : `${total} / 100`} detail={detail}
-    href="/student/training-scores" actionLabel="View training scores" />;
+  const provisional = score.data?.provisionalTotal;
+  const total = provisional ?? (score.data?.classificationStatus === "requires_review" ? null : score.data?.total) ?? null;
+  const maximum = score.data?.maximum;
+  const stage = score.data?.resultStage;
+  const detail = score.status === "loading" ? scoreCopy.loadingCurrent
+    : stage === "final" ? <>{scoreCopy.final}
+      {score.data?.confirmedZero && <> · <span>{scoreCopy.effects.confirmed_zero}</span></>}</>
+    : provisional != null ? scoreCopy.provisional
+    : total !== null && stage ? <>
+      <span>{scoreCopy.liveScore}</span>
+      {stage !== "live" && <> · <span>{scoreCopy[stage]}</span></>}
+      {score.data?.confirmedZero && <> · <span>{scoreCopy.effects.confirmed_zero}</span></>}
+    </>
+    : score.data?.confirmedZero ? scoreCopy.effects.confirmed_zero
+    : score.data?.classificationStatus === "requires_review" ? scoreCopy.classificationStates.requires_review
+    : scoreCopy.states[score.data?.status ?? "unavailable"];
+  const value = total === null ? "—" : String(total) + (maximum == null ? "" : ` / ${maximum}`);
+  const scores = <MetricCard title={scoreCopy.dashboardTitle} value={value} detail={detail}
+    href="/student/training-scores" actionLabel={scoreCopy.dashboardAction} />;
   if (summary.status === "loading") {
     return <>
       <MetricCard title={t("registered")} value="…" detail={t("loadingRegistrations")} href="/student/registrations" actionLabel={t("viewRegistrations")} />

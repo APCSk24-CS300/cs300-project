@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 import type { PageParams } from '../helper/adminResponses.ts';
-import { completedTransition, reliableCompletion } from './ParticipationReviewRepository.ts';
+import { completedTransition, reliableCompletion, savedParticipationEvidence } from './ParticipationReviewRepository.ts';
+import { matchesOfficialParticipationEvidence } from '../services/ParticipationProposal.ts';
+import { withTransaction } from './AdminAudit.ts';
 
 interface HistoryFilter { semesterId?: string; activityId?: string; registrationId?: string }
 
@@ -21,11 +23,39 @@ export interface HistoryEvidence {
 	corrected: boolean;
 	revisedAttendance: boolean;
 	official: { evaluated: boolean; eligible: boolean; attended: number } | null;
+	officialVersion?: { version: number; confirmedAt: string; state: 'current' | 'pending_reconfirmation' | 'unavailable' };
 }
 
 export async function readParticipationHistory(pool: Pool, subject: string, filter: HistoryFilter, { page, limit }: PageParams) {
+	return withTransaction(pool, async db => {
+		await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+		const result = await selectOwnedHistory(db, subject, filter, { page, limit });
+		const revisions = new Map<string, HistoryEvidence['officialVersion']>();
+		const rows: HistoryEvidence[] = [];
+		for (const { evidence, revision } of result.rows) {
+			if (!evidence) continue;
+			if (revision && !revisions.has(evidence.activityId)) {
+				const { version, confirmedAt, evidenceKey } = revision;
+				let state: NonNullable<HistoryEvidence['officialVersion']>['state'] = 'unavailable';
+				if (evidenceKey && evidence.revisedAttendance) {
+					const current = await savedParticipationEvidence(db, evidence.activityId);
+					if (current.completion.length === 1 && current.completion[0].completedAt) {
+						state = matchesOfficialParticipationEvidence(current, evidenceKey) ? 'current' : 'pending_reconfirmation';
+					}
+				}
+				revisions.set(evidence.activityId, { version, confirmedAt, state });
+			}
+			const officialVersion = revisions.get(evidence.activityId);
+			rows.push({ ...evidence, officialVersion });
+		}
+		return { total: result.rows[0].total, rows };
+	});
+}
+
+async function selectOwnedHistory(db: Pick<Pool, 'query'>, subject: string, filter: HistoryFilter, { page, limit }: PageParams) {
 	// Page the student's current or officially evaluated registrations before reading private evidence.
-	const result = await pool.query<{ total: number; evidence: HistoryEvidence | null }>(`
+	return db.query<{ total: number; evidence: HistoryEvidence | null;
+		revision: { version: number; confirmedAt: string; evidenceKey: string } | null }>(`
 		WITH owned AS (
 			SELECT r.registration_id, a.activity_id, a.title, a.semester_id, a.second_semester_id,
 				a.scoring_semester_id, a.min_attended_sessions
@@ -41,12 +71,14 @@ export async function readParticipationHistory(pool: Pool, subject: string, filt
 				AND ($3::text IS NULL OR a.activity_id = $3)
 				AND ($4::bigint IS NULL OR r.registration_id = $4)
 		), selected AS (
-			SELECT owned.*, latest.snapshot, latest.audit_id, latest.scoring_semester_id AS official_semester_id,
+			SELECT owned.*, latest.snapshot, latest.audit_id, latest.version, latest.confirmed_at, latest.evidence_key,
+				latest.scoring_semester_id AS official_semester_id,
 				latest.activity_title AS official_title, latest.minimum_attended_sessions AS official_minimum,
 				COALESCE(latest.completed_at, transition.completed_at) AS completed_at, transition.revised_attendance
 			FROM owned
 			LEFT JOIN LATERAL (
-				SELECT snapshot, audit_id, scoring_semester_id, activity_title, minimum_attended_sessions, completed_at
+				SELECT snapshot, audit_id, version, confirmed_at, evidence_key,
+					scoring_semester_id, activity_title, minimum_attended_sessions, completed_at
 				FROM "ParticipationListVersion" WHERE activity_id = owned.activity_id ORDER BY version DESC LIMIT 1
 			) latest ON true
 			LEFT JOIN LATERAL (
@@ -60,7 +92,9 @@ export async function readParticipationHistory(pool: Pool, subject: string, filt
 			ORDER BY completed_at DESC NULLS LAST, registration_id DESC
 			LIMIT $5 OFFSET $6
 		)
-		SELECT totals.total, row_to_json(evidence) AS evidence
+		SELECT totals.total, row_to_json(evidence) AS evidence,
+			CASE WHEN s.version IS NOT NULL THEN jsonb_build_object(
+				'version', s.version, 'confirmedAt', s.confirmed_at, 'evidenceKey', s.evidence_key) END AS revision
 		FROM (SELECT count(*)::int AS total FROM owned) totals
 		LEFT JOIN selected s ON true
 		LEFT JOIN LATERAL (
@@ -116,5 +150,4 @@ export async function readParticipationHistory(pool: Pool, subject: string, filt
 		) evidence ON true
 		ORDER BY s.completed_at DESC NULLS LAST, s.registration_id DESC`,
 	[subject, filter.semesterId ?? null, filter.activityId ?? null, filter.registrationId ?? null, limit, (page - 1) * limit]);
-	return { total: result.rows[0].total, rows: result.rows.flatMap(row => row.evidence ? [row.evidence] : []) };
 }

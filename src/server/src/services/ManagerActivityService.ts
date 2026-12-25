@@ -21,6 +21,7 @@ export type ActivityResult =
 	| { kind: 'invalid_transition', status: ActivityStatus, allowed: ActivityStatus[] }
 	| { kind: 'closed', status: ActivityStatus }
 	| { kind: 'session_in_use' }
+	| { kind: 'scoring_semester_bound' }
 	| { kind: 'eligibility_change_blocked', activeRegistrationCount: number }
 	| { kind: 'capacity_confirmation_required', confirmedCount: number, excessCount: number };
 
@@ -186,6 +187,7 @@ export class ManagerActivityService {
 			case 'precondition_failed': return out;
 			case 'closed': return out;
 			case 'session_in_use': return out;
+			case 'scoring_semester_bound': return out;
 			case 'eligibility_change_blocked': return out;
 			case 'capacity_confirmation_required': return out;
 		}

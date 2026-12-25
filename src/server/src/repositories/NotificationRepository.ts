@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 import { managedRequestNoticePattern } from '../helper/notificationNotices.ts';
+import { hasVerificationNoticeAccess } from '../services/Function7Access.ts';
+import { withTransaction } from './AdminAudit.ts';
 import type {
 	NotificationStore,
 	NotificationView,
@@ -143,7 +145,7 @@ export class NotificationRepository implements NotificationStore {
 			   AND d.status IN ('pending','retrying') AND d.attempt_count<3
 			   AND (d.claimed_until IS NULL OR d.claimed_until<=CURRENT_TIMESTAMP)
 			 RETURNING d.delivery_id::text AS "deliveryId", d.notification_id::text AS "notificationId",
-			           n.recipient_user_id AS "recipientUserId", n.message, n.event_key AS "eventKey",
+			           n.recipient_user_id AS "recipientUserId", n.type, n.message, n.event_key AS "eventKey",
 			           d.attempt_count AS "attemptCount", d.claim_token AS "claimToken"`,
 			[recipientUserId, notificationId,includeManagedRequests]
 		);
@@ -172,7 +174,7 @@ export class NotificationRepository implements NotificationStore {
 			 FROM candidates c, "Notification" n
 			 WHERE d.delivery_id=c.delivery_id AND n.notification_id=d.notification_id
 			 RETURNING d.delivery_id::text AS "deliveryId", d.notification_id::text AS "notificationId",
-			           n.recipient_user_id AS "recipientUserId", n.message, n.event_key AS "eventKey",
+			           n.recipient_user_id AS "recipientUserId", n.type, n.message, n.event_key AS "eventKey",
 			           d.attempt_count AS "attemptCount", d.claim_token AS "claimToken"`,
 			[Math.max(1, Math.min(500, limit)),includeManagedRequests]
 		);
@@ -367,6 +369,13 @@ export class NotificationRepository implements NotificationStore {
 			[input.activityId ?? '', statuses, Boolean(input.includeFollowers), Boolean(input.includeManagers), input.requestOwnerId ?? null, input.managerUserId ?? null]
 		);
 		return rows.map(row => row.user_id);
+	}
+
+	resolveVerificationActivity(recipientUserId: string, activityId: string) {
+		return withTransaction(this.pool, async db => {
+			await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+			return hasVerificationNoticeAccess(db, recipientUserId, activityId, false);
+		});
 	}
 
 	async resolveTarget(recipientUserId: string, targetType: NotificationTargetType, targetId: string): Promise<boolean> {

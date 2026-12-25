@@ -46,7 +46,10 @@ test('owner reload and private evidence enforce ownership, retention availabilit
 			FROM generate_series(1,22)`);
 		const first = (await http.json('/requests', 200)).data;
 		const second = (await http.json('/requests?cursor=' + first.nextCursor, 200)).data;
-		assert.equal(new Set([...first.items, ...second.items].map(item => item.requestId)).size, 24);
+		const ids = [...first.items, ...second.items].map(item => item.requestId);
+		assert.equal(ids.length, 24);
+		assert.equal(new Set(ids).size, 24);
+		assert.ok(ids.includes(original.requestId));
 		assert.equal(second.nextCursor, null);
 		await db.pool.query(`DELETE FROM "UserPermission" WHERE user_id='f7-s1'
 			AND permission_id=(SELECT permission_id FROM "Permission" WHERE code='appeal.submit')`);

@@ -11,6 +11,49 @@ import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePoli
 import { activityAwardEligible, activityAwardRule } from './ActivityAwardEligibility.ts';
 import { isActivityBaseReplacement, policyOccurrenceEntitlementRef, policyOccurrenceKey, spansScoringSemesters } from './TrainingPolicyOccurrence.ts';
 import { readCurrentSemester } from '../repositories/SemesterRepository.ts';
+import { readBoundDeclarativeTrainingPolicy, readDeclarativeWorkflowPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { schoolWidePopulation } from './TrainingPolicyDeclarativeModel.ts';
+import { hasCertifiedSchoolMembership, presentDeclarativeTrainingScore, readDeclarativeScoreAssessment,
+	readDeclarativeScoreEntitlements } from './DeclarativeTrainingScore.ts';
+import { hasScoringRoutine } from '../repositories/ScoringInventory.ts';
+import { aggregateFinalTrainingScores, type ConductCalendarTerm } from './FinalTrainingScoreAggregate.ts';
+
+/** Staff and owned readers call this inside their authorized scoring snapshot with certified applicability. */
+export async function readResolvedDeclarativeContributions(db: PoolClient, studentId: string, semesterId: string,
+	certifiedPopulationRef: string) {
+	const binding = await readBoundDeclarativeTrainingPolicy(db, semesterId, certifiedPopulationRef);
+	if (binding.kind !== 'resolved') return binding;
+	if (binding.binding.populationRef === schoolWidePopulation && !await hasCertifiedSchoolMembership(db,studentId,semesterId)) {
+		return { kind:'unavailable', reason:'policy_applicability_unavailable' } as const;
+	}
+	return readDeclarativeScoreEntitlements(db,binding,studentId,semesterId);
+}
+
+export type OwnedContributionPopulation = (db:PoolClient,studentId:string,semesterId:string) => Promise<string|null>;
+export type TrainingResultStage = 'live' | 'preliminary' | 'pending_finalization' | 'final';
+
+/** Caller owns identity authorization and the repeatable-read scoring scope. */
+export async function readAuthoritativeTrainingScore(db: PoolClient, studentId: string, semesterId: string,
+	sources?: ApprovedPolicySourceReader, certifiedPopulation?: OwnedContributionPopulation) {
+	const bound = await readDeclarativeWorkflowPolicy(db,semesterId);
+	if (!bound) {
+		const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,sources);
+		const result = evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
+		return { ...result, profile:'legacy' as const, ruleKeys:result.policy && new Set(result.policy.rules.keys()) };
+	}
+	if (bound.kind !== 'resolved') {
+		return presentDeclarativeTrainingScore(semesterId,null,null,{ kind:'unavailable',reason:'policy_binding_unavailable' });
+	}
+	const { populationRef } = bound.binding;
+	const eligible = populationRef === schoolWidePopulation ? await hasCertifiedSchoolMembership(db,studentId,semesterId)
+		: await certifiedPopulation?.(db,studentId,semesterId) === populationRef;
+	if (!eligible) {
+		return presentDeclarativeTrainingScore(semesterId,bound,null,{ kind:'unavailable',reason:'policy_applicability_unavailable' });
+	}
+	const result = await readDeclarativeScoreEntitlements(db,bound,studentId,semesterId);
+	const assessment = result.kind === 'resolved' ? await readDeclarativeScoreAssessment(db,studentId,semesterId) : null;
+	return presentDeclarativeTrainingScore(semesterId,bound,assessment,result);
+}
 
 type Normalized = { input: EffectivePolicyInput; kind: PolicyContributionSource; raw: string | null; adjustment: string | null;
 	activityBase?: boolean; activityId?: string | null; recordedOn?: string };
@@ -79,7 +122,8 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 	const add = (status: Finding['status'], reason: string) => findings.push({ status,reason });
 	const normalized: Normalized[] = [];
 	const legacy = new Map(snapshot.awards.map(award => [award.id,award]));
-	const evidence = new Map(snapshot.evidence.filter(item => item.evidenceId).map(item => [item.evidenceId!,item]));
+	const contributions = snapshot.evidence.filter(item => item.entry?.kind !== 'fact_attestation');
+	const evidence = new Map(contributions.filter(item => item.evidenceId).map(item => [item.evidenceId!,item]));
 	const legacyDuplicates = conflictIds(snapshot.awards.flatMap(award => {
 		const key = award.activityId ? 'activity:' + award.activityId : award.recognitionId ? 'recognition:' + award.recognitionId : null;
 		return [{ id:award.id,key,semesterId:award.semesterId },{ id:award.id,key,semesterId:award.targetSemesterId ?? award.semesterId }];
@@ -95,7 +139,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 			.filter((key): key is string => !!key)
 			.map(key => ({ id:String(index),key,semesterId:externalRelevant(effect) ? semesterId : effect.input.semesterId }))),semesterId);
 	const occurrences = new Map<string, typeof snapshot.evidence[number][]>();
-	for (const row of snapshot.evidence) {
+	for (const row of contributions) {
 		const ref = row.occurrenceRef ?? row.activityId;
 		if (!ref || row.status !== 'confirmed' || !row.ruleKey) continue;
 		const key = policyOccurrenceKey(row.studentId, ref);
@@ -184,7 +228,7 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 	const recognitionRefs = new Set(normalized.flatMap(row => row.kind === 'approved_recognition' && row.input.occurrenceRef ? [row.input.occurrenceRef] : []));
 	const requestEvidence = new Map(snapshot.approved.evidenceProvenance?.map(row => [row.recordId,row]));
 	const heldEvidence = new Set(snapshot.approved.heldNative?.evidence.map(row => `${row.recordId}:${row.revision}`));
-	for (const row of snapshot.evidence) {
+	for (const row of contributions) {
 		const occurrenceRef = row.occurrenceRef ?? row.activityId ?? undefined;
 		if (row.semesterId !== semesterId || localDuplicates.has(row.recordId) || row.evidenceId && linked.has(row.evidenceId) ||
 			occurrenceRef && crossTermRecognitionRefs.has(occurrenceRef) || heldEvidence.has(`${row.recordId}:${row.revision}`)) continue;
@@ -263,6 +307,11 @@ export function evaluateOwnedTrainingPolicy(studentId: string, semesterId: strin
 	const totals = status === 'available' ? result.total : null;
 	const summary = {
 		semesterId,policyKey:policy?.policyKey ?? null,interpretationRevision:policy?.revision ?? null,status,total:totals,
+		minimum:policy ? policy.config?.assessment.minimum ?? 0 : null,
+		maximum:policy ? policy.config?.assessment.maximum ?? 100 : null,
+		provisionalTotal:totals !== null && result.classification.status === 'incomplete' ? totals
+			: status === 'incomplete' ? result.verifiedSubtotal : null,
+		confirmedZero:totals === 0 && result.classification.status === 'classified',
 		semesterCapExcess:totals === null ? null : result.semesterCapExcess,
 		classificationStatus:result.classification.status === 'not_assessed' ? 'not_assessed'
 			: status === 'integrity_exception' || status === 'unavailable' ? 'unavailable' : result.classification.status,
@@ -320,39 +369,108 @@ function validLink(row: OwnedTrainingPolicySnapshot['evidence'][number],snapshot
 
 export class OwnedTrainingPolicyScoreService {
 	constructor(private readonly pool: Pick<Pool,'connect'>, private readonly sources?: ApprovedPolicySourceReader,
-		private readonly scopedPool?: Pick<Pool,'connect'>) {}
+		private readonly scopedPool?: Pick<Pool,'connect'>, private readonly contributionPopulation?:OwnedContributionPopulation) {}
 
-	async read(actor: string, semesterId: string) {
+	async read(actor: string, semesterId: string, includeFinalAggregates = false) {
 		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
 			const exists = await db.query('SELECT semester_id FROM "Semester" WHERE semester_id=$1',[semesterId]);
 			if (!exists.rowCount) return missing();
-			const evaluated = await this.evaluate(db,studentId,semesterId);
-			// Only resolve titles for contributions already admitted by the owned evaluator.
-			// Keep internal activity IDs and report metadata off the student response.
-			const activityIds = [...new Set(evaluated.items.flatMap(item => {
-				const id = evaluated.reportItems.get(item.contributionId)?.activityId;
-				return id ? [id] : [];
-			}))];
-			if (!activityIds.length) return evaluated;
-			const { rows: [access] } = await db.query<{ readable: boolean }>(`
-				SELECT coalesce(has_column_privilege(to_regclass('public."Activity"'),'activity_id','SELECT')
-					AND has_column_privilege(to_regclass('public."Activity"'),'title','SELECT'),false) AS readable`);
-			if (!access?.readable) return evaluated;
-			const { rows } = await db.query<{ activityId: string; title: string }>(`
-				SELECT activity_id AS "activityId", title FROM "Activity" WHERE activity_id=ANY($1::text[])`, [activityIds]);
-			const titles = new Map(rows.map(row => [row.activityId,row.title?.trim()]));
-			return { ...evaluated, items:evaluated.items.map(item => {
-				const id = evaluated.reportItems.get(item.contributionId)?.activityId;
-				const title = id ? titles.get(id) : undefined;
-				return title ? { ...item, sourceLabel:title } : item;
-			}) };
+			const score = await this.readStage(db,studentId,semesterId);
+			return includeFinalAggregates ? { ...score,finalAggregates:await this.readAggregates(db,studentId,semesterId) } : score;
 		});
+	}
+
+	async contributions(actor:string,semesterId:string) {
+		return this.read(actor,semesterId);
+	}
+
+	private async readAggregates(db: PoolClient, student: string, semester: string) {
+		const available = await hasScoringRoutine(db,'public.d2b_owned_aggregate(text)');
+		type Row = { term_ref: string; academic_year: string; term_code: ConductCalendarTerm['kind'];
+			semester_id: string; ended: boolean; final_summary: null | {
+				status: string; total: number | null; minimum: number; maximum: number;
+				policyKey: string; interpretationRevision: string;
+			} };
+		const rows = available ? (await db.query<Row>('SELECT * FROM public.d2b_owned_aggregate($1)',[student])).rows : [];
+		const terms: ConductCalendarTerm[] = rows.map(row => ({
+			termRef:row.term_ref,academicYear:row.academic_year,kind:row.term_code,semesterId:row.semester_id,
+			applicability:'applicable',timing:row.ended ? 'ended' : 'ongoing',
+		}));
+		const results = rows.flatMap(({ semester_id:semesterId, final_summary:result }):
+			Parameters<typeof aggregateFinalTrainingScores>[0]['results'][number][] => {
+			if (!result) return [];
+			if (result.status === 'not_assessed') return [{ semesterId,status:'not_assessed' }];
+			if (result.status !== 'available' || result.total === null) return [{ semesterId,status:'unavailable' }];
+			return [{ semesterId,status:'assessed',total:result.total,scale:{
+				ref:JSON.stringify([result.policyKey,result.interpretationRevision]),
+				minimum:result.minimum,maximum:result.maximum,
+			} }];
+		});
+		// Individual pinned terms establish known coverage. There is no certified complete curriculum list.
+		const aggregate = (scope: Parameters<typeof aggregateFinalTrainingScores>[1]) => {
+			const value = aggregateFinalTrainingScores({ calendar:rows.length ? 'incomplete' : 'unavailable',terms,results }, scope);
+			return { ...value,mean:value.mean && {
+				numerator:String(value.mean.numerator),denominator:String(value.mean.denominator),
+			} };
+		};
+		const year = rows.find(row => row.semester_id === semester)?.academic_year ?? null;
+		return { academicYear:year,...(year ? { annual:aggregate({ kind:'year',academicYear:year }) } : {}),
+			degree:aggregate({ kind:'degree' }) };
+	}
+
+	private async readStage(db: PoolClient, student: string, semester: string) {
+		type Evaluation = Awaited<ReturnType<typeof readAuthoritativeTrainingScore>>;
+		type Snapshot = { published_at: Date; feedback_until: Date; feedback_open: boolean } & (
+			{ stage:'final'; summary:Evaluation['summary']; contributions:Evaluation['items'] } |
+			{ stage:'preliminary'; summary:null; contributions:null });
+		let publication: { resultStage: TrainingResultStage; publishedAt?: string; feedbackUntil?: string } = { resultStage:'live' };
+		if (await hasScoringRoutine(db,'public.d2b_owned_result(text,integer)')) {
+			const { rows: [result] } = await db.query<Snapshot>(
+				'SELECT * FROM public.d2b_owned_result($1,$2)',[student,semester]);
+			if (result) {
+				const resultStage: TrainingResultStage = result.stage === 'final' ? 'final'
+					: result.feedback_open ? 'preliminary' : 'pending_finalization';
+				publication = { resultStage,publishedAt:result.published_at.toISOString(),feedbackUntil:result.feedback_until.toISOString() };
+				if (result.stage === 'final') return {
+					summary: { ...result.summary,...publication },
+					profile:'declarative' as const, items:result.contributions,
+					ruleKeys:undefined, reportItems:new Map<string,{activityId:string|null}>(),
+				};
+			}
+		}
+		const live = await this.withActivityLabels(db,
+			await readAuthoritativeTrainingScore(db,student,semester,this.sources,this.contributionPopulation));
+		return { ...live,summary:{ ...live.summary,...publication } };
+	}
+
+	private async withActivityLabels<T extends { items:{ contributionId:string; sourceLabel:string }[];
+		reportItems:ReadonlyMap<string,{ activityId:string|null }> }>(db:PoolClient,evaluated:T):Promise<T> {
+		// Only resolve titles for contributions already admitted by the owned evaluator.
+		// Keep internal activity IDs and report metadata off the student response.
+		const activityIds = [...new Set(evaluated.items.flatMap(item => {
+			const id = evaluated.reportItems.get(item.contributionId)?.activityId;
+			return id ? [id] : [];
+		}))];
+		if (!activityIds.length) return evaluated;
+		const { rows: [access] } = await db.query<{ readable: boolean }>(`
+			SELECT coalesce(has_column_privilege(to_regclass('public."Activity"'),'activity_id','SELECT')
+				AND has_column_privilege(to_regclass('public."Activity"'),'title','SELECT'),false) AS readable`);
+		if (!access?.readable) return evaluated;
+		const { rows } = await db.query<{ activityId: string; title: string }>(`
+			SELECT activity_id AS "activityId", title FROM "Activity" WHERE activity_id=ANY($1::text[])`, [activityIds]);
+		const titles = new Map(rows.map(row => [row.activityId,row.title?.trim()]));
+		return { ...evaluated, items:evaluated.items.map(item => {
+			const id = evaluated.reportItems.get(item.contributionId)?.activityId;
+			const title = id ? titles.get(id) : undefined;
+			return title ? { ...item, sourceLabel:title } : item;
+		}) };
 	}
 
 	async current(actor: string) {
 		return this.withOwnedSnapshot(actor,async (db,studentId)=>{
 			const term = await readCurrentSemester(db);
-			return term.kind === 'resolved' ? (await this.evaluate(db,studentId,term.semester.id)).summary : null;
+			return term.kind === 'resolved'
+				? (await this.readStage(db,studentId,term.semester.id)).summary : null;
 		});
 	}
 
@@ -378,8 +496,4 @@ export class OwnedTrainingPolicyScoreService {
 		});
 	}
 
-	private async evaluate(db: PoolClient,studentId: string,semesterId: string) {
-		const snapshot = await readOwnedTrainingPolicySnapshot(db,studentId,semesterId,this.sources);
-		return evaluateOwnedTrainingPolicy(studentId,semesterId,snapshot);
-	}
 }

@@ -22,4 +22,11 @@ The local rehearsal on 24 December 2026 exercised the running API and worker aga
 | Reminder | Notification `5` reached the test receiver at 16:42:02 UTC on the first attempt. The receiver verified the destination address, activity title and Vietnam-time start. |
 | Repeat sweep | One captured reminder for the demo registration. |
 
-The test receiver verifies the application’s outbound request. Inbox receipt on the local and hosted environments requires a configured sender.
+The test receiver verifies the application’s outbound request.
+
+## Live sender rehearsal
+
+On 25 December 2026, the local app confirmed registration `7` for activity `ACT-9963448B` with reminder email enabled. The scheduled worker submitted notification `9` to Resend on its first attempt. The app recorded `sent` at **08:15:44 Vietnam time** after Resend returned a message ID.
+
+- **Subject** — `myHCMUS reminder: DEMO · Registered activity email reminder · 011520`
+- **Delivery verification** — The sending-only key could submit the reminder. Confirm its final delivery event in the Resend dashboard or open the matching message in the recipient inbox.

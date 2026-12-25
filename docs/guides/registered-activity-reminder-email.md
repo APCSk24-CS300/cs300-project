@@ -32,3 +32,9 @@ On 25 December 2026, the local app confirmed registration `7` for activity `ACT-
 
 - **Subject** — `myHCMUS reminder: DEMO · Registered activity email reminder · 011520`
 - **Delivery verification** — The sending-only key could submit the reminder. Confirm its final delivery event in the Resend dashboard or open the matching message in the recipient inbox.
+
+## Hosted preview
+
+The [hosted preview](https://cs300-email-demo.onrender.com) uses the existing Supabase activity data and deploys the feature branch at `a19575f4`. The [presentation activity](https://cs300-email-demo.onrender.com/student/activities/ADDITIONAL-02) is **An toàn số và bảo vệ dữ liệu cá nhân**. Its registration was open and the demo student was eligible at verification. Registration closes on 26 December 2026 at 14:00 Vietnam time.
+
+On 25 December 2026, the hosted rehearsal confirmed registration `15` for `ADDITIONAL-03` (**Sơ cấp cứu trong môi trường học đường**). Resend accepted reminder `22` at **17:37:39 Vietnam time** on the second attempt. The hosted frontend returned the same registration and reminder state, and the presentation activity was still available for a fresh registration.

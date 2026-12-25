@@ -88,6 +88,24 @@ describe("AccountDetailsView (UC-29)", () => {
     expect(readDb().users.find((u) => u.id === STUDENT)?.role).toBe("student");
   });
 
+  it("edits the full name and phone number after a reason and shows the saved values", async () => {
+    setup(STUDENT);
+    await screen.findByRole("heading", { name: "Nguyễn Văn An" });
+    const form = screen.getByRole("form", { name: "Edit details" });
+    const fullName = within(form).getByLabelText(/Full name/);
+    await userEvent.clear(fullName);
+    await userEvent.type(fullName, "Nguyễn Văn Bình");
+    await userEvent.type(within(form).getByLabelText(/Phone number/), "0901234567");
+    await userEvent.type(within(form).getByLabelText(/Reason for the change/), "Corrected the name and added a phone");
+    await userEvent.click(within(form).getByRole("button", { name: "Save details" }));
+    expect(await screen.findByText("Details saved.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nguyễn Văn Bình" })).toBeInTheDocument();
+    expect(screen.getByText("0901234567")).toBeInTheDocument();
+    const saved = readDb().users.find((u) => u.id === STUDENT)!;
+    expect(saved.fullName).toBe("Nguyễn Văn Bình");
+    expect(saved.phoneNumber).toBe("0901234567");
+  });
+
   it("disables an account after confirmation", async () => {
     setup(MANAGER);
     await screen.findByRole("heading", { name: "Trần Thị Bích" });
@@ -98,6 +116,25 @@ describe("AccountDetailsView (UC-29)", () => {
     expect(await screen.findByText(/Account disabled/)).toBeInTheDocument();
     expect(screen.getByText("Inactive")).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Enable account" })).toBeInTheDocument();
+  });
+
+  it("enables an inactive account after a reason and confirmation", async () => {
+    updateDb((db) => {
+      const user = db.users.find((u) => u.id === MANAGER)!;
+      user.status = "inactive";
+    });
+    setup(MANAGER);
+    await screen.findByRole("heading", { name: "Trần Thị Bích" });
+    expect(screen.getByText("Inactive")).toBeInTheDocument();
+    const form = screen.getByRole("form", { name: "Enable account" });
+    await userEvent.type(within(form).getByLabelText(/Reason for the change/), "Returning to work");
+    await userEvent.click(within(form).getByRole("button", { name: "Review: enable account" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Enable this account?")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Enable" }));
+    expect(await screen.findByText("Account enabled.")).toBeInTheDocument();
+    expect(readDb().users.find((u) => u.id === MANAGER)?.status).toBe("active");
+    expect(screen.getByRole("form", { name: "Disable account" })).toBeInTheDocument();
   });
 
   it("explains why you cannot disable your own account", async () => {

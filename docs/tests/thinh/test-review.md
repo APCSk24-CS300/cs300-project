@@ -60,6 +60,47 @@ Not changed on purpose:
 - Test-only changes except `ChatMarkdown.tsx` (two class names, teammate's file) and two config values in `vitest.config.ts` and `tests/setup.ts`.
 - Fixtures touched that other people own: `registration.test.ts`, `activityDiscovery.test.ts`, `validateActivityDiscoveryQuery.test.ts`, `load-events.test.ts`, `ActivityDiscoveryView.test.tsx`, `AttendanceImportView.test.tsx`, `AttendanceResultView.test.tsx`.
 
+## 4. Continuation: added coverage and housekeeping
+
+A second pass added 10 behaviour tests for uncovered Thịnh-owned requirements, without changing production source code. These edits supersede the "not changed on purpose" notes in section 1.2 about duplicate titles and weak matchers.
+
+### 4.1 New tests
+
+| File | Requirement | Added behaviour |
+|---|---|---|
+| `features/admin-users/components/CreateAccountWizard.test.tsx` | FR-036a | Editing the full name or student number regenerates the student password on review (`KHTN@NVA7555` → `KHTN@NVAB7555` → `KHTN@NVAB7999`); a staff/manager password suffix is random and stays fixed across edits in the same session. |
+| `features/admin-users/components/CreateAccountWizard.test.tsx` | FR-036a | Duplicate student number returns to the form, shows the duplicate alert and the `studentNumber` field error, keeps the typed values, and creates no account. |
+| `features/admin-users/components/CreateAccountWizard.test.tsx` | FR-036c | The result shows the temporary password once, links back to `/admin/users`; the user list response exposes neither `passwordPlain` nor `temporaryPassword`; "Create another" clears the result and all form fields. |
+| `features/admin-users/components/AccountDetailsView.test.tsx` | FR-002 | Editing full name and phone number with a reason saves and shows the updated heading, phone and stored account values. |
+| `features/admin-users/components/AccountDetailsView.test.tsx` | FR-003 | Enabling an inactive account asks for a reason and confirmation, shows `Account enabled.`, persists `status: active`, and switches the form to "Disable account". |
+| `features/admin-users/components/UserListView.test.tsx` | FR-029 | Explicit search by student number (`23127001`) and by name (`Trần Thị Bích`) narrows the table to the matching account and mirrors the search in the URL. |
+| `features/admin-config/components/ConfigurationView.test.tsx` | UC-30 / 006-system-admin | Adding a criterion creates it active, renders its `Name (code)` heading, and clears the add form. |
+| `features/admin-config/components/ConfigurationView.test.tsx` | UC-30 / 006-system-admin | Deactivating `Academic development` confirms first, hides it from the active list, persists `active: false`, and shows it with an `Inactive` badge when "Show inactive" is checked. |
+| `features/manager-activities/components/ActivityDetailView.test.tsx` | UC-18 / 007-activity-management | A simulated `409 CAPACITY_CONFIRMATION_REQUIRED` opens the "Reduce the capacity?" dialog with the confirmed/excess counts; confirming resends the PATCH with `confirmCapacityReduction: true` and closes with `Saved.`. |
+
+### 4.2 Refinements and housekeeping
+
+| File | Change |
+|---|---|
+| `features/notification-settings/notification-settings.test.tsx` | Replaced 4 `toBeTruthy` assertions with `toBeInTheDocument`. |
+| `features/notifications/notification-bell.test.tsx` | Replaced `toBeTruthy` assertions with `toBeInTheDocument` and `queryByText(...).toBeNull()` with `not.toBeInTheDocument()`. |
+| `features/admin-lookups/components/LookupSelect.test.tsx` | Prefixed duplicate `empty:`, `error:` and `401:` titles with `SemesterSelect` / `OrganizationSelect` so failures name one component. |
+| `mocks/handlers/admin-roles-audit.test.ts` | Renamed both `is for administrators only` titles to identify the permission endpoints and the audit log. |
+
+### 4.3 Verification
+
+- Targeted client run from `src/client`: `npx vitest run` on the 9 edited test files → **9 files, 105 tests passed, 0 failed** (23.9 s).
+- `npx eslint` on the same 9 files → **clean**.
+- The full client suite was not re-run after these additions (the previous full run in section 1.1 had 1,592 passing tests; these 10 additions bring the expected count to 1,602).
+
+### 4.4 Finding: activity capacity confirmation cannot be reached from the current form
+
+`ActivityForm.tsx` no longer has an activity-level capacity input (removed in commit `209db387`); it exposes only `Session capacity`, and `toPayload` always sends `capacity: null`. The mock PATCH handler checks the confirmation rule against activity-level `capacity`, so changing a session capacity in the UI cannot trigger its own `CAPACITY_CONFIRMATION_REQUIRED` response. The new client test therefore overrides the PATCH response with MSW to exercise the dialog and the confirmed resend; the mock handler's own capacity-reduction logic and the server-side rule remain covered elsewhere. If managers are expected to reduce activity capacity from this screen, that is a product/UI gap rather than a missing test.
+
+### 4.5 Still open
+
+The non-automatable gaps listed in section 4.1 of the earlier review remain unchanged: database-backed SQL checks, the 16 manual real-mode/browser tasks, timing success criteria (SC-007, FR-053, NFR-PER-01), and the missing `spec.md`/`tasks.md` for `011-admin-reference-data`.
+
 ---
 
 # Review (before the fixes)

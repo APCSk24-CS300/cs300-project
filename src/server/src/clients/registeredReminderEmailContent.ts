@@ -34,8 +34,8 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 
 	const action = url
 		? `<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
-			<td bgcolor="#1f4fa3" style="border-radius:8px;">
-				<a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 20px;border:1px solid #1f4fa3;border-radius:8px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;">View My Registrations</a>
+			<td bgcolor="#1f4fa3" style="border-radius:8px;background-color:#1f4fa3;">
+				<a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 20px;border:1px solid #1f4fa3;border-radius:8px;background-color:#1f4fa3;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;">View My Registrations</a>
 			</td>
 		</tr></table>`
 		: `<p style="margin:0;font-size:15px;line-height:23px;color:#4d586b;">${instructions}</p>`;
@@ -50,12 +50,13 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 <body style="margin:0;background-color:#edf2fa;color:#131a2b;font-family:Arial,Helvetica,sans-serif;">
 	<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#edf2fa" style="width:100%;background-color:#edf2fa;">
 		<tr><td align="center" style="padding:24px 12px;">
-			<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:580px;">
+			<div style="max-width:580px;margin:0 auto;text-align:left;">
+			<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;">
 				<tr><td bgcolor="#0f2557" style="padding:22px 26px;border-top:4px solid #f2b31b;border-radius:12px 12px 0 0;background-color:#0f2557;color:#ffffff;">
 					<p style="margin:0;font-size:20px;line-height:26px;font-weight:bold;">myHCMUS</p>
 					<p style="margin:2px 0 0;color:#c5d9fc;font-size:13px;line-height:20px;">Activity reminder</p>
 				</td></tr>
-				<tr><td bgcolor="#ffffff" style="padding:26px;border:1px solid #dae3f2;border-top:0;border-radius:0 0 12px 12px;">
+				<tr><td bgcolor="#ffffff" style="padding:26px;border:1px solid #dae3f2;border-top:0;border-radius:0 0 12px 12px;background-color:#ffffff;">
 					<h1 style="margin:0 0 12px;color:#0f2557;font-size:26px;line-height:32px;overflow-wrap:anywhere;">${escapeHtml(title)}</h1>
 					<p style="margin:0 0 22px;color:#4d586b;font-size:15px;line-height:23px;">${intro}</p>
 					<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef4ff" style="width:100%;border-radius:8px;background-color:#eef4ff;">
@@ -70,6 +71,7 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 					</table>
 				</td></tr>
 			</table>
+			</div>
 		</td></tr>
 	</table>
 </body>

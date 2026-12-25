@@ -408,6 +408,13 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 			if (!before) return { kind: 'not_found' };
 			if (input.expectedVersion !== null && input.expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
 			if (before.status === 'completed' || before.status === 'cancelled') return { kind: 'closed', status: before.status };
+			if (next.scoringSemesterId !== undefined && next.scoringSemesterId !== before.scoringSemesterId) {
+				const { rows: [storage] } = await client.query<{ available: boolean }>(
+					`SELECT has_table_privilege(to_regclass('"ActivityTrainingPolicy"'),'SELECT') AS available`);
+				if (storage.available && (await client.query('SELECT FROM "ActivityTrainingPolicy" WHERE activity_id=$1', [activityId])).rowCount) {
+					return { kind: 'scoring_semester_bound' };
+				}
+			}
 
 			const confirmed = Number((await client.query<{ n: string }>('SELECT COUNT(*) AS n FROM "Registration" WHERE activity_id = $1 AND status = \'confirmed\'', [activityId])).rows[0]!.n);
 			const capacity = next.capacity === undefined ? before.capacity : next.capacity;

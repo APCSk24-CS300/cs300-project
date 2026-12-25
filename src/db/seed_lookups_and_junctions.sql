@@ -76,13 +76,19 @@ INSERT INTO "AppealStatus" (code, name) VALUES
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO "Semester" (semester_id, quarter_academic_year, starts_at, ends_at)
 VALUES (20261, '12026', '2026-09-01', '2027-01-31');
+\if :handbook_d1_demo
+-- Synthetic calendar anchor in the YYYYt / tYYYY demo convention.
+-- This supplies an effective-from reference, with no historical tuple or binding.
+INSERT INTO "Semester" (semester_id, quarter_academic_year, starts_at, ends_at)
+VALUES (20201, '12020', '2020-09-01', '2021-01-31');
+\endif
 INSERT INTO "ScoreCriterion" (code, name, description) VALUES
  ('SEED-COMMUNITY', 'Community engagement', 'Demo community-service scoring criterion.'),
  ('SEED-ACADEMIC', 'Academic development', 'Demo academic-development scoring criterion.');
 INSERT INTO "ScoringPolicyVersion"
  (criterion_id, semester_id, activation_at, weight, min_points, max_points, semester_cap)
-SELECT criterion_id, 20261, '2026-09-01 00:00+07', 1, 0, 10, 30
-FROM "ScoreCriterion" WHERE code LIKE 'SEED-%';
+SELECT criterion_id, 20261, '2026-09-01 00:00+07', 1, 0, :demo_award_max, 30
+FROM "ScoreCriterion" WHERE code IN ('SEED-COMMUNITY', 'SEED-ACADEMIC');
 
 
 INSERT INTO "ServiceLink" (name, url, description, display_order) VALUES

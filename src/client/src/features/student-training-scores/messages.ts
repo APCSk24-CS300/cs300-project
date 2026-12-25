@@ -35,3 +35,28 @@ export const scoreTableMessages = {
     raw: "Điểm gốc", unverifiedTitle: "Chưa có tên hoạt động",
   },
 } as const;
+
+export const aggregateScoreMessages = {
+  en: {
+    title: "Final-result averages", annual: "Cumulative academic-year average", degree: "Cumulative degree average",
+    complete: "Complete final-result coverage", incomplete: "Incomplete final-result coverage",
+    unavailable: "Aggregate unavailable", no_assessed_terms: "No assessed terms",
+    assessed: "Finalized, assessed semesters",
+    gaps: {
+      ongoing: "Ongoing semesters", ended_pending: "Ended semesters awaiting final results",
+      missing_term: "Terms without a semester mapping", unavailable: "Terms with unavailable coverage or results",
+    },
+    incompatible: "Final results use incompatible score scales.",
+  },
+  vi: {
+    title: "Điểm trung bình từ kết quả đã chốt", annual: "Điểm trung bình tích lũy năm học", degree: "Điểm trung bình tích lũy toàn khóa",
+    complete: "Đã đủ kết quả đã chốt", incomplete: "Dữ liệu kết quả đã chốt chưa đầy đủ",
+    unavailable: "Chưa xác định được điểm trung bình", no_assessed_terms: "Không có học kỳ được đánh giá",
+    assessed: "Số học kỳ đã chốt và có đánh giá",
+    gaps: {
+      ongoing: "Học kỳ đang diễn ra", ended_pending: "Học kỳ đã kết thúc đang chờ chốt kết quả",
+      missing_term: "Kỳ chưa được liên kết với học kỳ", unavailable: "Kỳ chưa xác định được phạm vi hoặc kết quả đánh giá",
+    },
+    incompatible: "Các kết quả đã chốt sử dụng thang điểm không tương thích.",
+  },
+} as const;

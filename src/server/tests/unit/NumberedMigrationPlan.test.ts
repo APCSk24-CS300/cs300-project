@@ -33,6 +33,24 @@ const plan = manifests.join('').trim().split(/\r?\n/)
 		return { name, phase, origins, hash };
 	});
 
+test('v26 pins the same verification notice migration for numbered and hosted databases', async () => {
+	const name = '054_verification_notice_runtime.sql';
+	const [numbered, hosted] = await Promise.all([
+		readFile(new URL('migrations/' + name, db), 'utf8'),
+		readFile(new URL('../supabase/migrations/20261222140000_' + name, db), 'utf8'),
+	]);
+	assert.equal(hosted.replaceAll('\r\n','\n'), numbered.replaceAll('\r\n','\n'));
+});
+
+test('v27 pins the same evidence cleanup grant for numbered and hosted databases', async () => {
+	const name = '055_evidence_cleanup_writer_barrier.sql';
+	const [numbered, hosted] = await Promise.all([
+		readFile(new URL('migrations/' + name, db)),
+		readFile(new URL('../supabase/migrations/20261222150000_' + name, db)),
+	]);
+	assert.deepEqual(hosted, numbered);
+});
+
 test('the numbered release pins every artifact and recognizes the assessed histories', async () => {
 	const directory = new URL('migrations/', db);
 	const files = (await readdir(directory)).filter(name => /^\d{3}_.*\.sql$/.test(name));
@@ -68,57 +86,35 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 	assert.deepEqual(plan.filter(row => row.phase === 'ai').map(row => row.name), [
 		'026_ai_activity_training_section', '027_ai_participated_categories',
 	]);
-	assertOrder([
-    '035_scoped_private_scoring',
-    '036_uc21_snapshot_session_eligibility',
-    '037_handbook_training_policy',
-    '038_handbook_policy_localization',
-    '039_private_scoring_rls_reconciliation',
-    '043_backend_rbac_authority',
-    '044_scoring_policy_activation',
-    '045_shared_publisher_runtime',
-    '046_shared_requests_runtime',
-    '043_required_topic_ab_sessions',
-    '044_set_policy_topic_ab_mandatory',
-	]);
-
-	// D3.2-v15: admin reference data (specs/011-admin-reference-data), after the shared runtime releases.
-	assertOrder([
-		'044_set_policy_topic_ab_mandatory',
-		'047_reference_programs_calendars',
-		'048_reference_locations',
-		'049_reference_organizations',
-		'050_reference_seed',
-		'051_reference_backfill',
-	]);
-	assert.deepEqual(
-		plan.filter(row => row.name >= '047' && row.name < '052').map(row => `${row.phase}|${row.origins}`),
-		Array(5).fill('extension|new')
-	);
-
-	// D3.2-v16: AI flag review (specs/003 FR-032, FR-033), after the reference data release.
-	assertOrder(['051_reference_backfill', '052_ai_flag_history', '053_ai_admin_monitoring']);
-	// D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013), after the AI administration release.
-	assertOrder(['053_ai_admin_monitoring', '054_ai_student_lookups']);
-	assert.equal(plan.find(row => row.name === '054_ai_student_lookups')?.phase, 'extension');
-	// D3.2-v18: student usage bars (specs/003 FR-018), after the student lookups.
-	assertOrder(['054_ai_student_lookups', '055_ai_student_limits']);
-	assert.equal(plan.find(row => row.name === '055_ai_student_limits')?.phase, 'extension');
-	// D3.2-v19: accent-insensitive Activity Discovery search (#186), after the student usage bars.
-	assertOrder(['055_ai_student_limits', '056_activity_discovery_fold']);
-	assert.equal(plan.find(row => row.name === '056_activity_discovery_fold')?.phase, 'extension');
-	assert.equal(plan.find(row => row.name === '052_ai_flag_history')?.phase, 'extension');
-
+	const releases = [
+		['043_required_topic_ab_sessions', '044_set_policy_topic_ab_mandatory'],
+		['047_reference_programs_calendars', '048_reference_locations', '049_reference_organizations',
+			'050_reference_seed', '051_reference_backfill'],
+		['052_ai_flag_history', '053_ai_admin_monitoring'],
+		['054_ai_student_lookups'],
+		['055_ai_student_limits'],
+		['056_activity_discovery_fold'],
+		['047_trusted_training_policy_publication'],
+		['048_rule_bound_training_evidence'],
+		['049_f7_declarative_scoring_effects'],
+		['050_c4_request_scoring_effects'],
+		['052_training_score_lifecycle'],
+		['053_complete_training_score_lifecycle'],
+		['054_verification_notice_runtime'],
+		['055_evidence_cleanup_writer_barrier'],
+	];
+	assert.equal(manifests.length, 27);
+	assert.equal(plan.length, 85);
+	assertOrder(['035_scoped_private_scoring', '036_uc21_snapshot_session_eligibility',
+		'037_handbook_training_policy', '038_handbook_policy_localization', '039_private_scoring_rls_reconciliation',
+		'043_backend_rbac_authority', '044_scoring_policy_activation', '045_shared_publisher_runtime',
+		'046_shared_requests_runtime', ...releases.flat()]);
+	for (const [index, names] of releases.entries()) {
+		assert.deepEqual(manifests[13 + index].trim().split(/\r?\n/).map(line => line.split('|').slice(0, 3)),
+			names.map(name => [name, 'extension', 'new']));
+	}
 	assert.equal(plan.find(row => row.name === '045_shared_publisher_runtime')?.phase, 'extension');
-	assertOrder([
-		'039_private_scoring_rls_reconciliation',
-		'043_backend_rbac_authority',
-		'044_scoring_policy_activation',
-		'045_shared_publisher_runtime',
-		'046_shared_requests_runtime',
-		'043_required_topic_ab_sessions',
-		'044_set_policy_topic_ab_mandatory',
-	]);
+	assert.equal(plan.at(-1)?.phase, 'extension');
 	assert.deepEqual(
 		plan.filter(row => [
 			'035_scoped_private_scoring',
@@ -145,4 +141,61 @@ test('the hosted companions of the reference data release are byte-identical to 
 		const copy = await readFile(new URL(file, hosted), 'utf8');
 		assert.equal(copy.replaceAll('\r\n', '\n'), local.replaceAll('\r\n', '\n'), name);
 	}
+});
+
+test('048 adds identical deferred proof guards on both migration tracks', async () => {
+	const numbered = await readFile(new URL('migrations/048_rule_bound_training_evidence.sql', db), 'utf8');
+	const hosted = await readFile(new URL('../supabase/migrations/20261217150300_048_rule_bound_training_evidence.sql', db), 'utf8');
+	assert.equal(hosted.replaceAll('\r\n','\n'), numbered.replaceAll('\r\n','\n'));
+	assert.equal(numbered.match(/DEFERRABLE INITIALLY DEFERRED/g)?.length, 5);
+	assert.match(numbered,/training-policy-declarative-1/);
+});
+
+test('049 follows rule-bound proof on both tracks and is included in the numbered runner', async () => {
+	const file = '049_f7_declarative_scoring_effects.sql';
+	const numbered = await readFile(new URL('migrations/' + file,db),'utf8');
+	const hosted = await readFile(new URL('../supabase/migrations/20261217150400_' + file,db),'utf8');
+	assert.equal(hosted.replaceAll('\r\n','\n'), numbered.replaceAll('\r\n','\n'));
+	assert.match(numbered,/CREATE CONSTRAINT TRIGGER declarative_native_award_lineage[\s\S]*?DEFERRABLE INITIALLY DEFERRED/);
+	assert.match(numbered,/CREATE POLICY declarative_activity_occurrence_write[\s\S]*?scope\.claim->>'operation'='staff_scoring'[\s\S]*?phase_d_live_manager\(manager\.user_id,'score\.submit'\)/);
+	assert.doesNotMatch(numbered,/DROP TRIGGER declarative_(?:recognition|decision)_lineage/);
+	assert.match(await readFile(new URL('migrate.sh',db),'utf8'),/migration-plan-v22\.tsv/);
+});
+
+test('050 preserves deferred Request lineage on both tracks and admits v23 receipts', async () => {
+	const file = '050_c4_request_scoring_effects.sql';
+	const numbered = await readFile(new URL('migrations/' + file,db),'utf8');
+	const hosted = await readFile(new URL('../supabase/migrations/20261217150500_' + file,db),'utf8');
+	assert.equal(hosted.replaceAll('\r\n','\n'),numbered.replaceAll('\r\n','\n'));
+	assert.equal(numbered.match(/DEFERRABLE INITIALLY DEFERRED/g)?.length,2);
+	assert.match(numbered,/head\.kind NOT IN \('external_recognition','activity_score_appeal','non_activity_score_appeal'\)/);
+	assert.match(numbered,/Declarative Non-Activity Appeal requires exact UC-22 evidence lineage/);
+	assert.match(numbered,/s\.group_key<>'2\.2'/);
+	assert.match(await readFile(new URL('migrate.sh',db),'utf8'),/migration-plan-v23\.tsv/);
+	assert.match(await readFile(new URL('migration-plan-preflight.sql',db),'utf8'),/2\[0-7\]/);
+	assert.match(await readFile(new URL('migration-plan-extension.sql',db),'utf8'),/d3\.2-v23/);
+});
+
+test('A2 follows the 046 baseline on both tracks and preflight compares the original column set', async () => {
+	const hosted = new URL('../supabase/migrations/', db);
+	const hostedFiles = (await readdir(hosted)).sort();
+	const numbered = (await readFile(new URL('migrations/047_trusted_training_policy_publication.sql', db), 'utf8')).replaceAll('\r\n', '\n');
+	const companion = hostedFiles.find(name => name.endsWith('047_trusted_training_policy_publication.sql'));
+	assert.ok(companion);
+	assert.ok(hostedFiles.indexOf(companion) > hostedFiles.indexOf('20261217150100_046_shared_requests_runtime.sql'));
+	const hostedSQL = (await readFile(new URL(companion, hosted), 'utf8')).replaceAll('\r\n', '\n');
+	const schemaAndRoutines = (sql: string) => sql.slice(sql.indexOf('ALTER TABLE public."TrainingPolicy"'),
+		sql.indexOf('REVOKE ALL ON FUNCTION public.guard_training_policy_catalogue_v1()'))
+		.replace(/-- Hosted receipt boundary BEGIN\n[\s\S]*?-- Hosted receipt boundary END\n/, '');
+	assert.equal(schemaAndRoutines(hostedSQL), schemaAndRoutines(numbered));
+	for (const sql of [numbered, hostedSQL]) {
+		assert.match(sql, /CREATE FUNCTION public\.read_training_policy_binding_seal_v1\(term_id integer\)/);
+		assert.doesNotMatch(sql, /CREATE FUNCTION public\.(?:publish_training_policy_v1|bind_training_policy_v1|training_policy_command_v1)\(/);
+		assert.doesNotMatch(sql, /GRANT\s+[^;]*\b(?:INSERT|UPDATE|DELETE|TRUNCATE)\b[^;]*TO training_policy_publisher;/i);
+	}
+	const preflight = await readFile(new URL('migration-plan-preflight.sql', db), 'utf8');
+	assert.match(preflight, /SELECT policy_key,section_key,category\s+FROM public\."TrainingPolicySection"/);
+	assert.match(preflight, /to_jsonb\(s\)->>'storage_profile','0'/);
+	const runner = await readFile(new URL('migrate.sh', db), 'utf8');
+	assert.match(runner, /migration-plan-v20\.tsv/);
 });

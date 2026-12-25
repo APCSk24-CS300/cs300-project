@@ -288,8 +288,9 @@ For AI table fixtures, apply `ai_schema.sql` before `seed.sql` on a server with 
 
 Numbered schema changes live in `src/db/migrations/NNN_<feature>.sql`. Each file records its genuine execution and timestamp in the transaction that applies its changes. Fix published migrations by adding a new file.
 
-- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv), and the [required Topic A/B sessions update](migration-plan-v14.tsv) the [admin reference data](migration-plan-v15.tsv), [AI flag review and administration](migration-plan-v16.tsv), [student assistant lookups](migration-plan-v17.tsv), [student usage bars](migration-plan-v18.tsv) and [Activity Discovery search](migration-plan-v19.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
+- `sh db/migrate.sh` applies the [D3.1 local plan](migration-plan-v1.tsv), the [D3.2 extension](migration-plan-v2.tsv), the [UC-21 snapshot repair](migration-plan-v3.tsv), the [handbook policy](migration-plan-v4.tsv), its [localization](migration-plan-v5.tsv), the [AI policy binding view](migration-plan-v6.tsv), [published activity points and handbook AI knowledge](migration-plan-v7.tsv), the [confirmed-section policy check](migration-plan-v8.tsv), [private scoring reconciliation](migration-plan-v9.tsv), [backend RBAC](migration-plan-v10.tsv), [scoring activation](migration-plan-v11.tsv), [Shared Publisher](migration-plan-v12.tsv), [Shared Requests](migration-plan-v13.tsv), and the [required Topic A/B sessions update](migration-plan-v14.tsv), the [admin reference data](migration-plan-v15.tsv), [AI flag review and administration](migration-plan-v16.tsv), [student assistant lookups](migration-plan-v17.tsv), [student usage bars](migration-plan-v18.tsv) and [Activity Discovery search](migration-plan-v19.tsv) from a local socket or loopback. It uses libpq variables and `MIGRATE_DB` (default `myHCMUS`). The plans pin the source bytes with LF normalization, record release progress separately and validate the supported origin before executing pending files. Reuse the command to resume and pass `verify` to check the completed release. Hosted migrations have a separate release process.
 - The plan accepts fresh installs, the 41-entry F7/F10 and 43-entry DEV baselines, and their recorded upgrades. When upgrading the earlier Shared Runtime line, the runner preserves its v6–v10 receipts as d3.2-shared-v6 through d3.2-shared-v10 and applies the missing DEV releases. Previously applied migration basenames and timestamps carry over.
+- Numbered v20–v27 follow dev v19 in this order. [Trusted policy storage and binding seals](migration-plan-v20.tsv), [rule-bound evidence](migration-plan-v21.tsv), [declarative F7 effects](migration-plan-v22.tsv), [declarative Request effects](migration-plan-v23.tsv), [lifecycle](migration-plan-v24.tsv), [completion](migration-plan-v25.tsv), [verification notices](migration-plan-v26.tsv) and [cleanup barrier](migration-plan-v27.tsv). Full basenames identify the SQL even when numeric prefixes repeat. Each existing v14–v27 receipt must agree with its predecessor and have matching ledger entries dating from before or at completion. Scoring-only fork receipts v14–v23 are incompatible with this line.
 - A fresh database runs `schema.sql`, `ai_schema.sql` (optional), `seed.sql`, `hub_schema.sql`, `registration_schema.sql`, `MIGRATE_STAGE=base sh db/migrate.sh`, `activity_discovery_schema.sql`, then `sh db/migrate.sh`. Both Compose initializers use the same order on an empty volume.
 - For standard Compose, set distinct `F7_F10_RUNTIME_PASSWORD` and `F7_F10_AI_PASSWORD` values in the ignored `db/.env`. Set matching `DB_PASSWORD` and `AI_DB_PASSWORD` values in the ignored `server/.env`. Keep the PostgreSQL bootstrap credentials in `db/.env`. The isolated F7/F10 launcher already generates separate credentials. The fresh runtime initializer promotes the verified `009` placeholder once.
 - Use `migration-plan_test.sh` only inside a disposable cluster without a network connection to other databases. The schema fixture test requires a scratch database with `schema.sql` plus migrations `001`, `019` and `033`. Neither test runs during initialization.
@@ -307,12 +308,12 @@ credentials are installed. The scoped workflows require the matching key.
 | File | Content |
 |---|---|
 | `001_schema_migrations.sql` | the `schema_migrations` table |
-| `002_system_admin.sql` | System Administration (spec 006), formerly `admin_schema.sql` |
-| `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 007), formerly `activity_schema.sql` |
-| `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 007 D-053, D-054) |
+| `002_system_admin.sql` | System Administration (spec 010), formerly `admin_schema.sql` |
+| `003_activity_management.sql` | Activity Management columns, tables, indexes, permission `activity.reports.view` (spec 011), formerly `activity_schema.sql` |
+| `004_activity_organization_hierarchy.sql` | `Organization.parent_organization_id`, `OrganizationMember.scope_level`, level back-fill (spec 011 D-053, D-054) |
 | `005_activity_organization_parents.sql` | data: the PROVISIONAL parents of the seeded organizations (D-082) |
-| `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 007 D-046) |
-| `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 007 D-050, D-051) |
+| `006_activity_rich_content.sql` | `Activity.description_doc` and `ActivityAnnouncement.body_doc` (JSONB, optional; the plain-text columns stay, spec 011 D-046) |
+| `007_activity_attachments.sql` | table `ActivityAttachment` (file records; the bytes live in the server's storage directory, spec 011 D-050, D-051) |
 | `008_calendar_participation_windows.sql` | stores confirmed registration-owned calendar intervals (UC-15/16) |
 | `008_function7_legacy_permission_ceiling.sql` | prepares the approved Student ceiling before 008 copies legacy E2 role defaults on upgrade |
 | `008_notification_management.sql` | adds notification event and target metadata (UC-17) |
@@ -324,7 +325,7 @@ credentials are installed. The scoped workflows require the matching key.
 | `009_notification_attempt_timestamp.sql` | records delivery attempts and retry lease metadata |
 | `010_function7_attendance.sql` | adds a revision for stale attendance preview detection |
 | `011_function7_verification.sql` | adds nullable participation invalidation metadata |
-| `012_ai_policy_knowledge.sql` | table `TrainingPolicySectionText` (title, summary, keywords of the 29 policy sections), view `ai_training_section_v`, and `INSERT`/`UPDATE` on `AiKnowledgeChunk` for `ai_gateway` so the server can index the policy for the AI assistant (spec 010). Supabase copy: `supabase/migrations/20261207090000_ai_policy_knowledge.sql`. Re-running `ai_schema.sql` revokes these grants: run `psql -f migrations/012_ai_policy_knowledge.sql` again afterwards |
+| `012_ai_policy_knowledge.sql` | table `TrainingPolicySectionText` (title, summary, keywords of the 29 policy sections), view `ai_training_section_v`, and `INSERT`/`UPDATE` on `AiKnowledgeChunk` for `ai_gateway` so the server can index the policy for the AI assistant (spec 019). Supabase copy: `supabase/migrations/20261207090000_ai_policy_knowledge.sql`. Re-running `ai_schema.sql` revokes these grants: run `psql -f migrations/012_ai_policy_knowledge.sql` again afterwards |
 | `012_function7_attendance_lists.sql` | adds list and attendee membership tables, isolated list previews and audit indexes. Preserves all legacy evidence and begins with no saved lists |
 | `013_function7_participation_versions.sql` | adds immutable activity-scoped Participation List versions with confirmation audit references, predecessor ordering and reproducible evidence snapshots. Applies after 012 and starts with empty version storage |
 | `014_function7_activity_award_claims.sql` | adds immutable student/activity award claims and quarantines established duplicate Participation-backed awards without changing score or participation rows. Applies after 013. Shared writer activation and runtime grants require coordinated Requests rollout |
@@ -335,9 +336,9 @@ credentials are installed. The scoped workflows require the matching key.
 
 The runner follows the versioned plan and records each complete basename in the transaction that applies the SQL. Shared numeric prefixes are intentional. Keep previously recorded basenames, especially the seed-replacement 008. The standard seeded Docker flow applies 001–007, the discovery schema and the remaining planned migrations. The combined AI lookup migration requires the baseline AI schema. Use a disposable database for fresh setup, and run schema fixtures serially because migration 002 checks catalogs across schemas.
 
-The original hosted SQL rehearsal applied the 30 then-active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+The original hosted SQL rehearsal applied the 30 then-active timestamped files first, then the Function 7 compatibility catalogue before the original 009 and its 010?016 prerequisites in numbered order. The pending catalogue and AI reader SQL stays in `supabase/pending/`. Migration 018 is useful for a pre-merge E2 AI reader upgraded in the opposite order. Runtime grants and RLS for the Function 7 relations require separate target approval. [M2/M3 acceptance](../specs/016-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
 
-### Admin reference data (D3.2-v15, specs/011-admin-reference-data)
+### Admin reference data (D3.2-v15, specs/020-admin-reference-data)
 
 Migrations 047-051 are release `d3.2-v15` (extension phase). They are additive: no existing column or row is removed,
 `"Semester"` and every `semester_id` stay as they are, and `"Department"` / `"Club"` are not changed.
@@ -362,7 +363,7 @@ to `…100400_051_…`) are byte-identical copies (checked by `server/tests/unit
 - Hosted: the database owner applies the five companions after 046, in order, after a backup, then runs
   `reference_data_test.sql` against it. Do not run the local numbered plan on Supabase.
 
-### AI flag review and administration (D3.2-v16, specs/003-ai-assistant-safety)
+### AI flag review and administration (D3.2-v16, specs/005-ai-assistant-safety)
 
 Migration `052_ai_flag_history.sql` is release `d3.2-v16` (extension phase). It adds `AiFlag.redacted_history` (at most
 20 redacted turns) and lets `app_runtime` read the review queue, record a review (status and reviewer columns only) and
@@ -377,7 +378,7 @@ the usage bars (`AiUsageWindow` SELECT) and change `ai.*` settings (`SystemSetti
 
 - Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v15 upgrades in place). Check: `sh db/migrate.sh verify`.
 
-### Student assistant lookups (D3.2-v17, specs/003 FR-010, FR-013)
+### Student assistant lookups (D3.2-v17, specs/005 FR-010, FR-013)
 
 Migration `054_ai_student_lookups.sql` adds two narrow read-only views for `ai_gateway`: `ai_my_participation_v`
 (the student's verified or invalidated participations, with activity title and category) and `ai_my_request_v` (kind,
@@ -388,7 +389,7 @@ Hosted companion: `supabase/migrations/20261222120000_054_ai_student_lookups.sql
 
 - Apply locally: `sh db/migrate.sh` (an existing database at d3.2-v16 upgrades in place). Check: `sh db/migrate.sh verify`.
 
-### Student usage bars (D3.2-v18, specs/003 FR-018)
+### Student usage bars (D3.2-v18, specs/005 FR-018)
 
 Migration `055_ai_student_limits.sql` raises the default student bars to 200,000 units per 5 hours and 1,000,000 per
 week (a question with lookups costs about 14,000 units, so 40,000 allowed about 3). Only `SystemSetting` rows that still
@@ -409,14 +410,14 @@ folds Vietnamese diacritics, so the discovery search matches "ngay hoi" to "Ngà
 
 ### Function 10 Requests preflight
 
-Increment B uses `023_function10_requests.sql` for authorized disposable development. The collision check found no previous 023 in the integration tree, other local worktrees or cached `origin/dev` migration inventory. The existing 29 numbered SQL files through 022 are preserved. Shared reservation, order, packaging and grants still require Database approval and the managed-target ledger. The local migration enables RLS on the additive relations and installs no runtime policies or grants. The active hosted equivalent is `20261213001900_023_function10_requests.sql`. [Local migration](migrations/023_function10_requests.sql) · [Increment A notes](../specs/010-requests-system/pr-notes.md#t002--additive-schema-preflight) · [Increment B notes](../specs/010-requests-system/pr-notes.md#increment-b--2026-12-07)
+Increment B uses `023_function10_requests.sql` for authorized disposable development. The collision check found no previous 023 in the integration tree, other local worktrees or cached `origin/dev` migration inventory. The existing 29 numbered SQL files through 022 are preserved. Shared reservation, order, packaging and grants still require Database approval and the managed-target ledger. The local migration enables RLS on the additive relations and installs no runtime policies or grants. The active hosted equivalent is `20261213001900_023_function10_requests.sql`. [Local migration](migrations/023_function10_requests.sql) · [Increment A notes](../specs/018-requests-system/pr-notes.md#t002--additive-schema-preflight) · [Increment B notes](../specs/018-requests-system/pr-notes.md#increment-b--2026-12-07)
 
 | Track | Ordered prerequisites and evidence |
 | --- | --- |
-| Numbered | Use the baseline and discovery initialization order above, including the AI schema where the 009/017/018 view prerequisites are used. Retain the account catalogue and notification migrations. Preserve 012 attendance lists → 013 official versions → 014 award claims → 015 confirmation replays → 016 verification notices → 017/018 AI compatibility. Then use 019 policy schema/metadata, 020 immutable semester bindings, 021 review/state/event lifecycle, and 022 Activity policy and score-rule links, in that order. [Runner](migrate.sh) · [Function 7 final ledger evidence](../specs/001-participation-training-scores/pr-notes.md#i-final-integration-checkpoint) |
+| Numbered | Use the baseline and discovery initialization order above, including the AI schema where the 009/017/018 view prerequisites are used. Retain the account catalogue and notification migrations. Preserve 012 attendance lists → 013 official versions → 014 award claims → 015 confirmation replays → 016 verification notices → 017/018 AI compatibility. Then use 019 policy schema/metadata, 020 immutable semester bindings, 021 review/state/event lifecycle, and 022 Activity policy and score-rule links, in that order. [Runner](migrate.sh) · [Function 7 final ledger evidence](../specs/016-participation-training-scores/pr-notes.md#i-final-integration-checkpoint) |
 | Hosted | Use the active timestamped Function 7 chain, including 012 attendance lists, 013 official versions, 014 award claims, and 017/018 AI readers, then 019–022 and 023 Requests. The original rehearsal used the pending compatibility files where active counterparts were absent. For a previously staged target, reconcile the ledger before selecting an equivalent for each logical migration. [Active migrations](../supabase/migrations) · [Pending migrations](../supabase/pending) |
 
-Function 7's disposable final rehearsal initialized 29 numbered files, applied zero on ledger replay and verified one ledger entry each for 020–022 on both tracks. Hosted policy metadata has RLS and `app_runtime` SELECT. Reused hosted-style evidence shows missing runtime SELECT on official versions, award claims and verification notices under the active baseline, denied default rule-link writes, and denied anonymous evidence reads. For the managed target, obtain ledger and relation ownership, RLS policies, schema and per-table/column/sequence privileges, including the narrow privileges required for row locking. Verify with the intended restricted role before activating affected operations. [Hosted policy grants](../supabase/migrations/20261205180400_training_policy_sections.sql) · [Restricted rehearsal](../specs/001-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
+Function 7's disposable final rehearsal initialized 29 numbered files, applied zero on ledger replay and verified one ledger entry each for 020–022 on both tracks. Hosted policy metadata has RLS and `app_runtime` SELECT. Reused hosted-style evidence shows missing runtime SELECT on official versions, award claims and verification notices under the active baseline, denied default rule-link writes, and denied anonymous evidence reads. For the managed target, obtain ledger and relation ownership, RLS policies, schema and per-table/column/sequence privileges, including the narrow privileges required for row locking. Verify with the intended restricted role before activating affected operations. [Hosted policy grants](../supabase/migrations/20261205180400_training_policy_sections.sql) · [Restricted rehearsal](../specs/016-participation-training-scores/pr-notes.md#m2m3-isolated-dev-integration)
 
 The local managed tables can reference genuine legacy anchors without changing them. The local workflow exercises unanchored requests, including the independent UC-33 identity. Database must approve the managed head, compatible projections and separate UC-33 identity for shared use. Migration 014 requires an approved matching legacy Appeal for an internal award. Migration 022 limits its rule link to a participation-origin claim. The internal Appeal mapping and effect lineage remain blocked.
 
@@ -433,7 +434,7 @@ The files `admin_schema.sql` and `activity_schema.sql` no longer exist: their co
 
 ## Admin schema (System Administration)
 
-Migration `migrations/002_system_admin.sql` (formerly `admin_schema.sql`) adds what the administrator area needs (spec `src/specs/006-system-admin`). It is additive and safe to run more than once. Run it through `migrate.sh` (see "Numbered migrations" above).
+Migration `migrations/002_system_admin.sql` (formerly `admin_schema.sql`) adds what the administrator area needs (spec `src/specs/010-system-admin`). It is additive and safe to run more than once. Run it through `migrate.sh` (see "Numbered migrations" above).
 
 It stops before changing anything if an account has more than one role, two category names differ only by case or spaces, or two policy versions share criterion, semester and activation time. What it adds:
 
@@ -448,7 +449,7 @@ It stops before changing anything if an account has more than one role, two cate
 
 ## Activity schema (Activity Management)
 
-Migration `migrations/003_activity_management.sql` (formerly `activity_schema.sql`) adds what the manager's activity area needs (spec `src/specs/007-activity-management`). It is additive and safe to run more than once, and runs after migration 002.
+Migration `migrations/003_activity_management.sql` (formerly `activity_schema.sql`) adds what the manager's activity area needs (spec `src/specs/011-activity-management`). It is additive and safe to run more than once, and runs after migration 002.
 
 It stops before changing anything if `"ImportSession"` does not exist, an activity has a non-positive capacity, or a person has two notifications for one announcement. What it adds:
 
@@ -675,7 +676,7 @@ All non-AI junction inserts live in `seed_lookups_and_junctions.sql`. Its tempor
 
 AI associations, including `AiConsent` and `AiUsageWindow`, remain with all other AI data in `seed_ai.sql`.
 
-### Organization hierarchy and scope level (spec 007, D-053, D-054, D-082)
+### Organization hierarchy and scope level (spec 011, D-053, D-054, D-082)
 
 Migrations 004 and 005 add `Organization.parent_organization_id` (nullable, no self-parent), `OrganizationMember.scope_level` (`club`, `faculty`, `office`; NULL grants no management scope), an index on the parent, a back-fill of the scope level for active manager memberships from the organization type, and the parents of the seeded organizations (a PROVISIONAL mapping matched by name, only where no parent is set). Re-running them never overwrites a parent that was changed later. `activity_schema_test.sql` check 7 covers all of this.
 
@@ -692,10 +693,7 @@ The active Function 7 migrations for semester policy (020), Activity bindings
 (022), and participation invalidation (011), together with the earlier Activity section
 columns, precede 20261213120000. The access/scoring chain through 038 precedes
 20261214090000 (Discovery points) and 20261214090100 (AI handbook knowledge).
-Hosted 043 → 044 → 045 → 046 follows those files, then 047 → 051 (admin reference data, byte-identical to the numbered files). The hosted 046 package includes
-its own reviewed-evidence lock policy. Check the target ledger and prerequisites
-before applying the hosted packages, especially if earlier AI migrations ran
-while their conditional dependencies were absent.
+Hosted backend RBAC 043 → scoring activation 044 → Shared Publisher 045 → Shared Requests 046 follows those files. Hosted 046 includes its own reviewed-evidence lock policy. On a fresh hosted track, timestamp order then puts the four `20261217150[2-5]00` scoring companions before the `20261220` Topic A/B and reference-data releases. The scoring companions require 046 and each preceding scoring companion. The reference-data chain requires Topic A/B to precede reference 047–051 in the dev release sequence. Hosted targets already at dev v15 require an owner-reviewed application of the older-timestamp scoring companions, with target ledger checks and a rehearsal on a disposable hosted-shaped restore. Use the hosted release mechanism to record genuine application. Check the earlier AI dependencies as part of that review.
 
 ### Activity replacement in migration 008
 

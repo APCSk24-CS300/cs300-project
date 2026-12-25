@@ -244,28 +244,7 @@ async function main() {
     assert.deepEqual(await official(), before);
     assert.ok(responses.some(r => r.status === 409 && r.path.endsWith("/confirm")));
     assert.ok(responses.every(r => !/\/attendance-previews\/|\/attendance\/previews/.test(r.path)));
-    if (process.env.FUNCTION7_E2_BROWSER === "1") {
-      const settled = await apiRequest(api + "/sessions/2/previews", "POST", auth, { operation: "create", registrationIds: [] });
-      assert.equal(settled.status, 201);
-      const saved = await apiRequest(root + "/previews/" + settled.data.previewId + "/confirm", "POST",
-        { ...auth, "If-Match": settled.etag }, { confirmed: true });
-      assert.equal(saved.status, 200);
-      const proposal = await apiRequest(api + "/proposal", "GET", auth);
-      assert.equal(proposal.data.hasProposal, true);
-      assert.equal(proposal.data.canConfirm, false);
-      assert.equal((await apiRequest(api + "/versions", "POST", { ...auth, "If-Match": proposal.etag }, { confirmed: true })).status, 405);
-      const old = await fetch(`${host}/api/backend/manager/activities/F7-ACT/participation-review/verify`, {
-        method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: "{}",
-      });
-      assert.equal(old.status, 404);
-      const nonActivity = await apiRequest("/manager/non-activity-scores/previews", "POST", auth,
-        { facultyId: "F7", semesterId: "1", rows: [] });
-      assert.equal(nonActivity.status, 404);
-      assert.equal((await apiRequest(api + "/export?language=en", "GET", auth)).status, 409);
-      assert.deepEqual((await apiRequest(api + "/versions", "GET", auth)).data.items, []);
-      assert.deepEqual(await official(), before);
-      console.log("PASS normal confirmation gate. Complete proposal, disabled confirmation, deprecated writer and real UC-22 preview absent, no official versions or award changes.");
-    }
+    // Historical E2 unmounted-writer gate is superseded; normal-runtime publication is tested separately.
     console.log("PASS B3 Chrome through the Next proxy, B1 API and PostgreSQL. Both templates downloaded and imported. Vietnamese Create and English Add, Remove, Replace, repair, exclusion, cancellation, stale review, history, reload and progress verified.");
     console.log("PASS PostgreSQL. Exact leading zeros, expected persisted members, six scoped audit deltas and unchanged Participation and TrainingScore rows. Captured "
       + responses.filter(r => r.path.startsWith("/api/backend" + root)).length + " revised proxy responses.");

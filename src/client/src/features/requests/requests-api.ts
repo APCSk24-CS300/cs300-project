@@ -59,6 +59,13 @@ export const requestsApi = {
   },
   reviewVersion(id: string) { return get<Schemas["OpenContext"]>(`${staffReview(id)}/review-context?view=open`); },
   reviewContext(id: string) { return get<Schemas["ReviewContext"]>(`${staffReview(id)}/review-context?view=review`); },
+  async previewRecognition(id:string, body:Schemas["RecognitionProofReview"], version:number) {
+    return requestsApi.previewScoringProof(id,body,version);
+  },
+  async previewScoringProof(id:string, body:Schemas["RecognitionProofReview"]|Schemas["NonActivityProofReview"], version:number) {
+    return (await api.post<Success<Schemas["RecognitionProofResult"]>>(`${staffReview(id)}/review-context`,body,
+      { headers:{ "If-Match":`"${version}"` } })).data;
+  },
   async open(id: string, key: string, version: number) {
     return (await api.post<Success<Schemas["OpenResult"]>>(`${staffReview(id)}/open`,{open:true},mutation(key,version))).data;
   },

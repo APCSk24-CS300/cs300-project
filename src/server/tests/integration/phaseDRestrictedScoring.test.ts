@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import type { RecognitionApprovalAuthority } from '../../src/services/RecognitionApproval.ts';
@@ -9,6 +10,7 @@ import { FakeRequestLogStore, FakeSettingsSource } from '../helpers/fakes.ts';
 import { assertMatchesContract } from '../helpers/openapiContract.ts';
 
 const connection = process.env.PHASE_D_TEST_DATABASE_URL;
+const poolerPort = process.env.PHASE_D_TEST_POOLER_PORT;
 
 test('normal restricted scoring confirms Activity credit, reconciles awards, and records approved Request effects', {
 	skip:!connection,
@@ -18,6 +20,15 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	assert.ok(['15434','15435'].includes(url.port),'Use a disposable local fixture port');
 	assert.match(url.pathname,/^\/phase_d_test(?:_[a-z0-9]+)?$/);
 	const database = url.pathname.slice(1);
+	const runtimeUser = process.env.PHASE_D_TEST_POOLER_USER ?? 'app_runtime';
+	if (poolerPort !== undefined) {
+		assert.match(poolerPort,/^\d{1,5}$/);
+		assert.ok(Number(poolerPort) > 0 && Number(poolerPort) <= 65535 && poolerPort !== url.port);
+		assert.match(runtimeUser,/^app_runtime\.[a-z0-9]+$/);
+	} else {
+		assert.equal(runtimeUser,'app_runtime');
+	}
+	assert.ok(process.env.PHASE_D_TEST_RUNTIME_PASSWORD,'Expected disposable runtime password');
 	const owner = new Pool({ connectionString:connection });
 	t.after(() => owner.end());
 	const migration = await owner.query("SELECT FROM schema_migrations WHERE name='031_phase_d_shared_scoring'");
@@ -73,7 +84,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	const { rows:[office] } = await owner.query<{ id:string }>(`SELECT organization_id::text AS id FROM "Organization"
 		WHERE type='student_affairs_office' AND is_active`);
 	Object.assign(process.env,{
-		DB_HOST:url.hostname,DB_PORT:url.port,DB_NAME:database,DB_USER:'app_runtime',DB_PASSWORD:process.env.PHASE_D_TEST_RUNTIME_PASSWORD,
+		DB_HOST:url.hostname,DB_PORT:poolerPort ?? url.port,DB_NAME:database,DB_USER:runtimeUser,DB_PASSWORD:process.env.PHASE_D_TEST_RUNTIME_PASSWORD,
 		AI_DB_HOST:url.hostname,AI_DB_PORT:url.port,AI_DB_NAME:database,JWT_SECRET:secret,STUDENT_AFFAIRS_OFFICE_ID:office.id,
 	});
 	// Reuse the singleton provisioned by the disposable full-schema runner.
@@ -83,20 +94,65 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	process.env.D3_SCORING_SCOPE_KEY = scope.secret.toString('hex');
 	const { createApp } = await import('../../src/app.ts');
 	const { default:runtime } = await import('../../src/connections/db.ts');
+	const { verifyRestrictedRuntime } = await import('../../src/connections/phaseC.ts');
+	const verifiedRestrictedRuntime = await verifyRestrictedRuntime();
+	assert.equal(verifiedRestrictedRuntime,true);
+	if (process.env.PHASE_D_R6D_P2_TEST === 'yes') await t.test('P2 verified runtime sweeps multiple pages and resolves and delivers the creator notice', async () => {
+		const { startRuntimeParticipationNotices } = await import('../../src/jobs/notificationReminders.ts');
+		const { NotificationRepository } = await import('../../src/repositories/NotificationRepository.ts');
+		const { NotificationService } = await import('../../src/services/NotificationService.ts');
+		const ids = ['00-P2-VERIFY-01','00-P2-VERIFY-02'];
+		await owner.query(`INSERT INTO "Activity"(activity_id,organization_id,title,category_id,semester_id,scoring_semester_id,
+			capacity,registration_opens_at,registration_closes_at,status,created_by_user_id)
+			SELECT id,a.organization_id,id,a.category_id,a.semester_id,a.scoring_semester_id,
+				10,now()-interval '8 days',now()-interval '7 days','completed',$3
+			FROM "Activity" a CROSS JOIN unnest($1::text[]) id WHERE a.activity_id=$2`,[ids,activity,manager]);
+		await owner.query(`INSERT INTO "ActivityManage"(activity_id,user_id) SELECT id,$2 FROM unnest($1::text[]) id`,[ids,manager]);
+		await owner.query(`INSERT INTO "AuditLog"(actor_user_id,entity_type,entity_id,action,reason,before_values,after_values)
+			SELECT $2,'Activity',id,'activity.transition','P2 isolated scheduler fixture','{"status":"ongoing"}',
+				jsonb_build_object('status','completed','completedAt',clock_timestamp()-interval '100 hours')
+			FROM unnest($1::text[]) id`,[ids,manager]);
+		assert.equal(await startRuntimeParticipationNotices(runtime.pool,false,25,1),undefined);
+		const stop = await startRuntimeParticipationNotices(runtime.pool,verifiedRestrictedRuntime,25,1);
+		assert.ok(stop,'Expected the restricted v22 verification-notice capability');
+		const queued = async () => (await owner.query<{ id:string; recipient:string; status:string }>(`SELECT
+			v.notification_id::text AS id,v.recipient_user_id AS recipient,d.status FROM "VerificationNotice" v
+			JOIN "NotificationDelivery" d USING (notification_id)
+			WHERE v.activity_id=ANY($1) AND v.kind='reminder' ORDER BY v.activity_id`,[ids])).rows;
+		try {
+			for (let count=0; count<100 && (await queued()).length<2; count++) await delay(25);
+		} finally {
+			await stop();
+		}
+		const records = await queued();
+		assert.deepEqual(records.map(({ recipient,status }) => [recipient,status]),[[manager,'pending'],[manager,'pending']]);
+		const keys: (string | undefined)[] = [];
+		const service = new NotificationService(new NotificationRepository(runtime.pool), {
+			async send(request) {
+				assert.equal(request.recipientUserId,manager);
+				keys.push(request.idempotencyKey);
+				return keys.length===1 ? { sent:false,error:'controlled transient failure' } : { sent:true };
+			},
+		});
+		const { id } = records[0];
+		assert.deepEqual(await service.resolveNotificationTarget(manager,'manager',id),
+			{ available:true,href:`/manager/attendance-result/activities/${ids[0]}` });
+		await service.retryEmail(manager,id);
+		await service.retryEmail(manager,id);
+		assert.deepEqual(keys,[`notification-email:${id}`,`notification-email:${id}`]);
+		assert.equal((await queued())[0].status,'sent');
+	});
 	const { ActivityDiscoveryRepository } = await import('../../src/repositories/ActivityDiscoveryRepository.ts');
 	const { FacultyAuthority } = await import('../../src/services/FacultyAuthority.ts');
 	const { normalRequests } = await import('../../src/services/NormalRequests.ts');
 	const { hasCompleteScoringInventory } = await import('../../src/repositories/ScoringInventory.ts');
-	const requestUrl = new URL(url);
-	requestUrl.username = 'app_runtime';
- requestUrl.password = process.env.DB_PASSWORD!;
  const requestsPool = runtime.pool;
  assert.equal((await owner.query("SELECT rolcanlogin FROM pg_roles WHERE rolname='phase_c_requests'")).rows[0].rolcanlogin,false);
 	const verified = new Map<string,NonNullable<Awaited<ReturnType<RecognitionApprovalAuthority>>>>();
 	const requests = normalRequests(requestsPool,runtime.pool,new FacultyAuthority(office.id),secret,async (_db,{ head }) =>
 		verified.get(head.id) ?? null);
 	const aiScoreResults: unknown[] = [];
-	const server = createApp({ quiet:true,requests,settingsSource:new FakeSettingsSource(),requestLogStore:new FakeRequestLogStore(),
+	const server = createApp({ quiet:true,verifiedRestrictedRuntime,requests,settingsSource:new FakeSettingsSource(),requestLogStore:new FakeRequestLogStore(),
 		llmClient:{ async generate(_turns,_system,tools) {
 			const result = tools?.exchanges[0]?.results[0];
 			if (!result) return { text:'',blocked:false,toolCalls:[{ name:'get_my_training_score',args:{} }] };
@@ -108,6 +164,62 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 	t.after(async () => {
 		await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()));
 		await runtime.pool.end();
+	});
+	await t.test('restricted evidence cleanup preserves custody, scope and writer synchronization', async () => {
+		const { bindTrainingScoreLifecycleScope } = await import('../../src/repositories/PrivateScoringScope.ts');
+		const handles = Array.from({ length:4 }, () => randomUUID());
+		const cleanup = 'SELECT public.phase_c_clean_expired_evidence(100) AS n';
+		assert.deepEqual((await runtime.pool.query('SELECT current_user, session_user')).rows,
+			[{ current_user:'app_runtime',session_user:'app_runtime' }]);
+		assert.equal((await runtime.pool.query(cleanup)).rows[0].n,0);
+		await owner.query(`INSERT INTO "RequestEvidenceStage"
+			(handle,owner_id,operation,draft_key,file_name,mime_type,size_bytes,digest,created_at,expires_at,consumed_at,payload)
+			SELECT handle,$2,'create',handle::text,'cleanup.pdf','application/pdf',octet_length(payload),
+				encode(sha256(payload),'hex'),now()-age,now()+expiry,
+				CASE WHEN n=3 THEN now()-interval '2 days' END,CASE WHEN n<>3 THEN payload END
+			FROM unnest($1::uuid[]) WITH ORDINALITY AS h(handle,n)
+			JOIN (VALUES (1,interval '3 days',interval '-1 day'), (2,interval '3 days',interval '1 day'),
+				(3,interval '3 days',interval '-1 day'), (4,interval '2 hours',interval '-1 hour')) AS d(i,age,expiry) ON n=i
+			CROSS JOIN (SELECT convert_to('%PDF-1.4 cleanup fixture','UTF8') AS payload) bytes`,[handles,student]);
+		const staged = 'SELECT to_jsonb(s) AS evidence FROM "RequestEvidenceStage" s WHERE handle=ANY($1::uuid[]) ORDER BY array_position($1::uuid[],handle)';
+		const before = (await owner.query(staged,[handles])).rows;
+		assert.equal(before.length,4);
+		assert.ok(before[0].evidence.payload && before[1].evidence.payload &&
+			before[2].evidence.consumed_at && before[3].evidence.payload);
+		assert.equal((await runtime.pool.query('SELECT payload FROM "RequestEvidenceStage" WHERE handle=ANY($1::uuid[])',[handles])).rowCount,0);
+		assert.equal((await runtime.pool.query('UPDATE "RequestEvidenceStage" SET payload=NULL WHERE handle=ANY($1::uuid[])',[handles])).rowCount,0);
+		await assert.rejects(runtime.pool.query('SELECT payload FROM "ManagedRequestEvidencePayload"'),{ code:'42501' });
+		await assert.rejects(runtime.pool.query('SELECT secret FROM phase_d_scope.signing_key'),{ code:'42501' });
+
+		const writer = await runtime.pool.connect();
+		const finalizer = await owner.connect();
+		try {
+			await writer.query('BEGIN');
+			assert.ok(await bindTrainingScoreLifecycleScope(writer,{ operation:'lifecycle_scan' }));
+			await assert.rejects(writer.query(cleanup),{ code:'42501',message:'Lifecycle scope cannot modify scoring sources' });
+			await writer.query('ROLLBACK');
+			assert.deepEqual((await owner.query(staged,[handles])).rows,before);
+
+			await finalizer.query('BEGIN');
+			await finalizer.query('SELECT pg_advisory_xact_lock(20261222,20)');
+			await writer.query('BEGIN');
+			await writer.query("SET LOCAL lock_timeout = '250ms'");
+			await assert.rejects(writer.query(cleanup),{ code:'55P03' });
+			await writer.query('ROLLBACK');
+			await finalizer.query('ROLLBACK');
+
+			await writer.query('BEGIN');
+			assert.equal((await writer.query(cleanup)).rows[0].n,1);
+			assert.equal((await finalizer.query('SELECT pg_try_advisory_xact_lock(20261222,20) AS locked')).rows[0].locked,false);
+			await writer.query('COMMIT');
+		} finally {
+			await writer.query('ROLLBACK').finally(() => writer.release());
+			await finalizer.query('ROLLBACK').finally(() => finalizer.release());
+		}
+		assert.deepEqual((await owner.query(staged,[handles])).rows,[
+			{ evidence:{ ...before[0].evidence,payload:null } },...before.slice(1),
+		]);
+		assert.equal((await runtime.pool.query(cleanup)).rows[0].n,0);
 	});
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Missing HTTP address');
@@ -125,8 +237,21 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 		ruleKey:'1.9.seminar',criterionId:'1',policyVersionId:'1',publicationRef:'phase-d-fixture',reason:'Verified organizer selection' };
 	const policyPath = '/manager/activities/'+activity+'/training-policy';
 	await call(student,policyPath,403,publication);
-	assert.deepEqual(await call(manager,policyPath,200,publication),await call(manager,policyPath,200,publication));
-	await call(manager,policyPath,409,{ ...publication,publicationRef:'replacement' });
+	await call(manager,policyPath,409,publication);
+	// Seed historical receipts as the disposable owner. Shared runtime can consume them.
+	const bindLegacyFixture = async (activityId:string, publicationRef:string, numeric:boolean) => {
+		await owner.query(`WITH existing_or_seeded_score AS (
+			INSERT INTO "ActivityScore"(activity_id,policy_version_id,base_points)
+			SELECT $1,1,5 WHERE $7 ON CONFLICT DO NOTHING
+		)
+		INSERT INTO "ActivityTrainingPolicy"(activity_id,semester_id,policy_key,interpretation_revision,mode,
+			base_rule_key,criterion_id,policy_version_id,approved_by_user_id,approval_ref,publication_ref,approved_at,published_at)
+		VALUES ($1,20261,$2,$3,CASE WHEN $7 THEN 'required_numeric_base' ELSE 'participation_only' END,
+			CASE WHEN $7 THEN $4 END,CASE WHEN $7 THEN 1 END,CASE WHEN $7 THEN 1 END,
+			$5,'phase-d-fixture-owner',$6,now(),now())`,
+		[activityId,policyKey,interpretationRevision,publication.ruleKey,manager,publicationRef,numeric]);
+	};
+	await bindLegacyFixture(activity,publication.publicationRef,true);
 	const discovery = new ActivityDiscoveryRepository(runtime.pool);
 	const [discovered] = await discovery.list(student,{ scoreCriterionId:[publication.criterionId] },activity);
 	assert.ok(discovered?.score);
@@ -181,9 +306,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 		RETURNING registration_id::text AS id`,[awardActivity,student]);
 	await owner.query('INSERT INTO "RegistrationSession"(activity_id,registration_id,schedule_id) VALUES($1,$2,$3)',
 		[awardActivity,awardRegistration.id,awardSession.id]);
-	await call(manager,'/manager/activities/'+awardActivity+'/training-policy',200,{
-		semesterId:'20261',policyKey,interpretationRevision,mode:'participation_only',
-		publicationRef:'phase-d-independent-award',reason:'Competition role assessed separately' });
+	await bindLegacyFixture(awardActivity,'phase-d-independent-award',false);
 	const awardPath = '/manager/attendance-result/activities/'+awardActivity;
 	const awardDraft = await call(manager,awardPath+'/sessions/'+awardSession.id+'/previews',201,
 		{ operation:'create',registrationIds:[awardRegistration.id] });
@@ -302,7 +425,7 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 		RETURNING registration_id::text AS id`,[historical,student]);
 	await owner.query('INSERT INTO "RegistrationSession" (activity_id,registration_id,schedule_id) VALUES ($1,$2,$3)',
 		[historical,historicalRegistration.id,historicalSession.id]);
-	await call(manager,'/manager/activities/'+historical+'/training-policy',200,{ ...publication,publicationRef:'historical-fixture' });
+	await bindLegacyFixture(historical,'historical-fixture',true);
 	const historicalDraft = await call(manager,'/manager/attendance-result/activities/'+historical+'/sessions/'+historicalSession.id+'/previews',
 		201,{ operation:'create',registrationIds:[historicalRegistration.id] });
 	await call(manager,'/manager/attendance-result/previews/'+historicalDraft.data.previewId+'/confirm',200,
@@ -362,7 +485,9 @@ test('normal restricted scoring confirms Activity credit, reconciles awards, and
 		const { data } = await call(actor,currentScore,200);
 		assertMatchesContract('GET',currentScore,200,{ success:true,data });
 		assert.deepEqual([data.status,data.total],[status,total]);
+		const previousResults = aiScoreResults.length;
 		await call(actor,'/ai/chat',200,{ message:'What is my training score?' });
+		assert.equal(aiScoreResults.length,previousResults+1,'Expected a fresh AI tool result for this request');
 		assert.deepEqual(aiScoreResults.at(-1),[{ semester_id:'20261',status,total }]);
 	};
 	await assertScore(student,'available',22);

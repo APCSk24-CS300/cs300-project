@@ -31,6 +31,9 @@ export function historyView(row: HistoryEvidence, now: Date) {
 			scoringSemesterId: row.scoringSemesterId },
 		semesterIds: row.semesterIds.filter((id): id is string => id !== null),
 		...status, corrected: row.corrected,
+		officialVersion: row.officialVersion ? {
+			...row.officialVersion, confirmedAt: new Date(row.officialVersion.confirmedAt).toISOString(),
+		} : null,
 		verifiedAt: status.outcome === 'verified' && row.verifiedAt ? new Date(row.verifiedAt).toISOString() : null,
 		deadlineAt: deadline?.toISOString() ?? null,
 		attendance: { countedSessions: row.official ? (row.official.evaluated ? row.official.attended : null) :

@@ -1,11 +1,11 @@
 import { http } from "msw";
-import type { components } from "@/types/openapi.gen";
+import type { components, operations } from "@/types/openapi.gen";
 import { officialConfirmationMockActivityId } from "@/mocks/db/function7-verification";
 import { ensureManager, scopeOf } from "@/mocks/db/manager-activities";
-import type { AuthContext } from "@/mocks/handlers/guards";
+import { withAuth, type AuthContext } from "@/mocks/handlers/guards";
 import { mockPage, withMockAttendance } from "@/mocks/handlers/function7-attendance";
 import { fail, ok } from "@/mocks/utils/envelope";
-import { apiUrl } from "@/mocks/utils/shape";
+import { apiUrl, permissionsOf } from "@/mocks/utils/shape";
 import { mockParticipationPdf } from "@/mocks/utils/participation-pdf";
 import { parseMockAttendanceFile } from "./function7-attendance-upload";
 
@@ -17,6 +17,7 @@ type Receipt = Schema["UC21Receipt"];
 type HistoryEvent = Schema["UC21OperationEvent"];
 type Version = Omit<Schema["UC21Version"], "pagination">;
 type VersionResult = Schema["UC21VersionResult"];
+type ScoringPublication = operations["publishActivityTrainingPolicy"]["requestBody"]["content"]["application/json"];
 type Input = { registrationId?: string; studentNumber?: string; excluded?: boolean };
 type Draft = {
   id: string; owner: string; activityId: string; sessionId: string; version: number; before: List;
@@ -62,6 +63,7 @@ const history = new Map<string, HistoryEvent[]>();
 const versionFixtures = new Map<string, { versions: Version[]; revisions: number[] }>();
 const versionResults = new Map<string, VersionResult>();
 const versionReplays = new Map<string, VersionResult>();
+const scoringPublications = new Map<string, { input: ScoringPublication; publishedAt: string }>();
 let nextAuditId = 0;
 const previouslyVerified = (activityId: string) => officialVersions(activityId).length > 0;
 const headers = { "Cache-Control": "no-store" };
@@ -78,6 +80,7 @@ export function resetAttendanceListMock() {
   lists.clear(); drafts.clear(); deletions.clear(); history.clear(); nextAuditId = 0;
   versionFixtures.clear();
   versionResults.clear(); versionReplays.clear();
+  scoringPublications.clear();
 }
 
 export function setAttendanceVersionMock(activityId: string, versions: Version[]) {
@@ -153,6 +156,7 @@ function proposal(fixture: Fixture) {
   const complete = activity.progress.savedSessions === activity.progress.totalSessions;
   const hasProposal = complete && rosterAvailable;
   const writerAvailable = fixture.id === officialConfirmationMockActivityId;
+  const scoring = scoringPublications.get(fixture.id)?.input;
   const students = new Map(fixture.sessions.flatMap(roster).map(student => [student.registrationId, student]));
   const confirmed = new Map(officialVersions(fixture.id)[0]?.items.map(row => [row.student.studentNumber, row]));
   const participants: Version["items"] = [];
@@ -173,11 +177,13 @@ function proposal(fixture: Fixture) {
     ...(!complete ? ["INCOMPLETE_ATTENDANCE"] as const : []),
     ...(!rosterAvailable ? ["REGISTRATION_EVIDENCE_UNAVAILABLE"] as const : []),
     ...(!activity.completedAt ? ["COMPLETION_UNAVAILABLE"] as const : []),
-    ...(!writerAvailable ? ["SCORING_CONFIGURATION_REQUIRED", "AWARD_INTEGRATION_UNAVAILABLE"] as const : []),
+    ...(!writerAvailable && !scoring ? ["SCORING_CONFIGURATION_REQUIRED"] as const : []),
+    ...(!writerAvailable ? ["AWARD_INTEGRATION_UNAVAILABLE"] as const : []),
   ];
   const revision = encodeURIComponent(JSON.stringify([fixture.id, fixture.completion, activity.latestVersion,
-    fixture.sessions.map((id, i) => [card(id, i), current(id), roster(id)])]));
+    fixture.sessions.map((id, i) => [card(id, i), current(id), roster(id)]), ...(scoring ? [scoring.publicationRef] : [])]));
   const data = { activity, hasProposal, canConfirm: hasProposal && blockers.length === 0, blockers,
+    ...(scoring && { scoringMode: scoring.mode }),
     participantCount: hasProposal ? participants.length : null,
     addedCount: hasProposal ? items.filter(row => row.difference === "added").length : null,
     removedCount: hasProposal ? items.filter(row => row.difference === "removed").length : null,
@@ -339,8 +345,55 @@ const root = "/manager/attendance-result";
 const activityPath = root + "/activities/:activityId";
 const sessionPath = activityPath + "/sessions/:sessionId";
 const draftPath = root + "/previews/:draftId";
+const scoringPath = apiUrl("/manager/activities/:activityId/training-policy");
+const workshopScoring = {
+  state: "available", semesterId: "20261", semesterName: "Q3/2026", policyKey: "mock-workshop-policy",
+  interpretationRevision: "mock-workshop-revision",
+  rules: [{ ruleKey: "3.1.workshop", points: 5, en: { label: "Lab workshop" }, vi: { label: "Buổi thực hành" } }],
+  suggestedRuleKeys: ["3.1.workshop"],
+  tuples: [{ ruleKey: "3.1.workshop", criterionId: "3", policyVersionId: "30", name: "Activity participation", code: "ACTIVITY", version: 1 }],
+} satisfies Schema["ActivityTrainingPolicyOptions"];
+
+function scoringOptions(fixture: Fixture): Schema["ActivityTrainingPolicyOptions"] {
+  const publication = scoringPublications.get(fixture.id);
+  if (publication) {
+    const { input, publishedAt } = publication;
+    return { state: "bound", binding: { mode: input.mode, semesterId: input.semesterId, ruleKey: input.ruleKey ?? null,
+      publicationRef: input.publicationRef, publishedAt } };
+  }
+  if (previouslyVerified(fixture.id)) return { state: "closed" };
+  return fixture.id === "UC21-B2-WORKSHOP" ? workshopScoring : { state: "unavailable" };
+}
+
+const withScoringOrganizer = (resolve: (fixture: Fixture, request: Request) => Response | Promise<Response>) =>
+  withAuth(({ params, request }, ctx) => {
+    if (!permissionsOf(ctx.db, ctx.user).includes("activity.manage")) return error(403, "FORBIDDEN");
+    const fixture = scoped(ctx).find(item => item.id === params.activityId);
+    if (!fixture) return unknown();
+    return fixture.owner === ctx.user.id ? resolve(fixture, request) : error(403, "FORBIDDEN");
+  }, { requireRole: "manager" });
 
 export const function7AttendanceListHandlers = [
+  http.get(scoringPath, withScoringOrganizer(fixture => ok(scoringOptions(fixture), 200, headers))),
+  http.post(scoringPath, withScoringOrganizer(async (fixture, request) => {
+    const input = await request.json().catch(() => null) as ScoringPublication | null;
+    if (!input || ![input.reason, input.publicationRef].every(value => typeof value === "string" && !!value.trim() && value.length <= 200)) {
+      return error(422, "VALIDATION_FAILED");
+    }
+    const receipt = { activityId: fixture.id, publicationRef: input.publicationRef };
+    if (JSON.stringify(scoringPublications.get(fixture.id)?.input) === JSON.stringify(input)) return ok(receipt, 200, headers);
+    const options = scoringOptions(fixture);
+    if (options.state !== "available" || input.semesterId !== options.semesterId ||
+      input.policyKey !== options.policyKey || input.interpretationRevision !== options.interpretationRevision) return error(409, "INVALID_STATE");
+    const valid = input.mode === "required_numeric_base"
+      ? options.tuples.some(tuple => tuple.ruleKey === input.ruleKey && tuple.criterionId === input.criterionId &&
+          tuple.policyVersionId === input.policyVersionId)
+      : (input.mode === "participation_only" || input.mode === "outcome_deferred") &&
+        input.ruleKey === undefined && input.criterionId === undefined && input.policyVersionId === undefined;
+    if (!valid) return error(422, "VALIDATION_FAILED");
+    scoringPublications.set(fixture.id, { input, publishedAt: new Date().toISOString() });
+    return ok(receipt, 200, headers);
+  })),
   http.get(apiUrl(root + "/activities"), withMockAttendance(({ request }, ctx) => {
     const q = new URL(request.url).searchParams;
     const rows = scoped(ctx).map(summary).filter(row =>

@@ -25,6 +25,15 @@ function status(item: HistoryItem, t: HistoryTranslator) {
   return item.integrityIssue ? t("missing") : item.outcome ? t(item.outcome) : t("unavailable");
 }
 
+function OfficialVersion({ version, locale }: { version: NonNullable<HistoryItem["officialVersion"]>; locale: ReturnType<typeof parseLocale> }) {
+  const t = useTranslations("participationHistory");
+  return <p>
+    {t("officialVersion", { version: version.version, time: participationInstant(version.confirmedAt, locale) })}
+    {version.state === "pending_reconfirmation" && <><br />{t("pendingReconfirmation")}</>}
+    {version.state === "unavailable" && <><br />{t("revisionUnavailable")}</>}
+  </p>;
+}
+
 function ResourceNotice<T>({ resource }: { resource: Resource<T> }) {
   const t = useTranslations("participationHistory");
   if (resource.status === "loading") return <LoadingState label={t("loading")} />;
@@ -78,7 +87,8 @@ export function ParticipationHistoryView() {
         empty={<EmptyState title={semester || activity ? t("noMatches") : t("empty")} />} columns={[
           { key: "activity", header: t("activity"), cell: row => <>{row.activity.title}<p className="text-text-muted">{row.activity.activityId}</p></> },
           { key: "semester", header: t("semester"), cell: row => row.semesterIds.map(termName).join(", ") },
-          { key: "state", header: t("status"), cell: row => <>{status(row, t)}{row.corrected && <p>{t("corrected")}</p>}</> },
+          { key: "state", header: t("status"), cell: row => <>{status(row, t)}{row.corrected && <p>{t("corrected")}</p>}
+            {row.officialVersion && <OfficialVersion version={row.officialVersion} locale={locale} />}</> },
           { key: "completed", header: t("completed"), cell: row => participationInstant(row.activity.completedAt, locale) },
           { key: "detail", header: t("detail"), cell: row => (
             <Button variant="ghost" aria-label={t("openActivity", { title: row.activity.title })} onClick={() => setDetailId(row.registrationId)}>{t("open")}</Button>
@@ -94,6 +104,7 @@ export function ParticipationHistoryView() {
       {detail.data && <>
         <h3 className="font-semibold">{detail.data.activity.title}</h3>
         <p>{status(detail.data, t)}{detail.data.corrected && <> · {t("corrected")}</>}</p>
+        {detail.data.officialVersion && <OfficialVersion version={detail.data.officialVersion} locale={locale} />}
         {detail.data.integrityIssue && <Alert variant="warning">{t("integrity")}</Alert>}
         {detail.data.dependencyCode && <Alert>{detail.data.dependencyCode === "COMPLETION_ANCHOR_UNAVAILABLE" ? t("completion") : t("evidence")}</Alert>}
         <dl className="grid grid-cols-2 gap-3">

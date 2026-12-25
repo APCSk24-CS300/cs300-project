@@ -178,8 +178,9 @@ export class RequestWorkflowService {
 				const blocked = () => new RequestError(409, 'SCORING_CONFIGURATION_REQUIRED', 'The scoring effect cannot be verified');
 				if (!('decisionToken' in action)) throw blocked();
 				if (!assignment || (head.status !== 'under_review' && head.status !== 'additional_information_required')) return invalidState();
+				const structuredEvidence = 'recordChange' in action && !!action.recordChange.policyProof;
 				if (this.authority.bindScoringScope &&
-					!await this.authority.bindScoringScope(db,head,assignment,action.kind === 'approve')) throw blocked();
+					!await this.authority.bindScoringScope(db,head,assignment,action.kind === 'approve' || structuredEvidence)) throw blocked();
 				let decision;
 				if ('recognition' in action && recognition && evidenceLock !== undefined) {
 					decision = await recognition.decide(db,head,assignment,action,evidenceLock);

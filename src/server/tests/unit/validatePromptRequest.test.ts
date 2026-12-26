@@ -50,7 +50,7 @@ test('rejects bad history: not an array, too many turns, bad role, bad text', ()
 
 test('reports every problem at once', () => {
 	const d = details({ message: '', history: [{ role: 'bot', text: 3 }] });
-	assert.equal(d.length, 3);
+	assert.deepEqual(d, ['message must not be empty', 'history[0].role must be "user" or "assistant"', 'history[0].text must be a non-empty string']);
 });
 
 test('action_result: optional, kind registration, 1 to 5 results with known outcomes', () => {

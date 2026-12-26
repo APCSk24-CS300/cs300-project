@@ -1,6 +1,6 @@
-# Functional Group #13 Test Review & Coverage (`010-homepage-overview`)
+# Functional Group #13 Test Review & Coverage (`017-homepage-overview`)
 
-- **Spec Covered**: `src/specs/010-homepage-overview/` (`UC-32` Role-Personalized Homepage & Overview, `FR-025`)
+- **Spec Covered**: `src/specs/017-homepage-overview/` (`UC-32` Role-Personalized Homepage & Overview, `FR-025`)
 - **Functional Group**: `#13` — Personalized Homepage and Overview
 - **Target Branch Baseline**: `origin/dev` (`6cf8657`)
 

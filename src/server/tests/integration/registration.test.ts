@@ -21,8 +21,9 @@ const identityStore = new FakeIdentityStore({
 
 // The app uses the real clock, so fixtures are relative to now.
 const rel = (hours: number) => new Date(Date.now() + hours * 3_600_000);
-// Capacity belongs to the session; the activity-level value is legacy and ignored (RegistrationService.freeSeats).
-const session = (id: string, startHours: number, capacity: number | null = null) => ({ id, startsAt: rel(startHours), endsAt: rel(startHours + 2), location: 'Hall A', capacity });
+// Session capacity is the seat limit (session-authoritative capacity, ce31ebce); null means no limit.
+const session = (id: string, startHours: number, capacity: number | null = null) =>
+	({ id, startsAt: rel(startHours), endsAt: rel(startHours + 2), location: 'Hall A', capacity });
 
 let store: InstanceType<typeof FakeRegistrationStore>;
 let server: Server, base: string;

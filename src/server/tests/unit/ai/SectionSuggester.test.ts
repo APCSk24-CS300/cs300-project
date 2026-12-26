@@ -132,8 +132,10 @@ test('a repeated description is answered from the cache; one log row per request
 	assert.ok(!JSON.stringify(s.logs.rows).includes('scientific paper'));
 });
 
-test('confidence bands and JSON parsing', () => {
+test('confidence bands, including the exact 0.25 and 0.35 limits, and JSON parsing', () => {
 	assert.deepEqual([confidenceOf(0.2), confidenceOf(0.3), confidenceOf(0.5)], ['high', 'medium', 'low']);
+	// FR-005 boundaries: high <= 0.25, medium <= 0.35, low above.
+	assert.deepEqual([confidenceOf(0.25), confidenceOf(0.2501), confidenceOf(0.35), confidenceOf(0.3501)], ['high', 'medium', 'medium', 'low']);
 	assert.deepEqual(parseModelSuggestions('```json\n{"suggestions":[{"section_key":" 3.3 ","reason":"r"}]}\n```'), [{ sectionKey: '3.3', reason: 'r' }]);
 	assert.deepEqual(parseModelSuggestions('not json'), []);
 });

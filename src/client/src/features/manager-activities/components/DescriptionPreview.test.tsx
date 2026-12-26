@@ -5,7 +5,7 @@ import { RichTextView } from "@/components/ui/RichTextView";
 import { ActivityDetailView } from "@/features/manager-activities/components/ActivityDetailView";
 import { CreateActivityView } from "@/features/manager-activities/components/CreateActivityView";
 import { previewCancellationDeadline } from "@/features/manager-activities/mappers/activity-preview";
-import { vnDateTime } from "@/features/manager-activities/mappers/format";
+import { formatDateTime } from "@/features/registrations/mappers/registration.format";
 import { getToken } from "@/libs/token-store";
 import type { RichDoc } from "@/libs/rich-document";
 import { ensureManager } from "@/mocks/db/manager-activities";
@@ -99,12 +99,11 @@ describe("description previews and source (D-093, D-095)", { timeout: 40_000 }, 
     const { user, container } = await openDraft();
     await user.click(tab("Preview page"));
     const text = panel().textContent!;
-    const deadline = vnDateTime("2026-11-07T01:00:00.000Z", "en");
-    // The same layout as the student page: hero, key facts, About, Extra information (open in the preview), sessions, files.
+    const deadline = formatDateTime(new Date("2026-11-07T01:00:00.000Z"), "en");
     const expected = [
-      "No category yet", "Draft workshop", "(faculty)", "Description", "Bring a <laptop>", "Semesters", "Training score counted in", "Registration period",
-      vnDateTime("2026-10-01T01:00:00.000Z", "en"), "Cancellation deadline", deadline, "Capacity", "Unlimited", "Enrollment years", "2024, 2025", "Faculties",
-      "Waiting list", "No waiting list", "Sessions", "Session 1: Hybrid", "Hall I", "https://meet.example.com/x", "Files", "rules.pdf",
+      "No category yet", "Draft workshop", "Date and time", "08:00 – 10:00 · 2 hours", "Location", "Hall I", "Registration closes", "About this activity", "Bring a <laptop>",
+      "Extra information", "Registration opens", formatDateTime(new Date("2026-10-01T01:00:00.000Z"), "en"), "Cancel before", deadline, "Who can join", "Waiting list", "Not available",
+      "Eligible enrollment years", "2024, 2025", "Session 1 · 08:00 – 10:00", "Hall I · hybrid", "Join online session", "Files", "rules.pdf", "Announcements", "No seat limit",
     ];
     let at = 0;
     for (const piece of expected) {

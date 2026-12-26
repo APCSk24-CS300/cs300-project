@@ -16,9 +16,10 @@ import { isApiError } from "@/libs/api-client";
 import { RequestLayout, RequestResourceNotice } from "./RequestLayout";
 import { requestsApi, type RequestReceipt, type RequestSchemas, type ReviewAction } from "./requests-api";
 import { requestMessages, requestStatus, type RequestsLocale } from "./messages";
-import { appealSubjectLabel, workflowCopy } from "./workflow-copy";
+import { appealSubjectLabel, proofFactLabels, workflowCopy } from "./workflow-copy";
 import { useRequestCommand } from "./useRequestCommand";
 import { TextInput } from "@/components/ui/TextInput";
+import { AssessmentContextFields, completeAssessment, type AssessmentFacts } from "@/features/non-activity-scores/AssessmentContextFields";
 
 const queuePath = "/manager/appeals";
 
@@ -96,6 +97,15 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
   const [occurrenceBasis,setOccurrenceBasis]=useState("");
   const [occurrenceReference,setOccurrenceReference]=useState("");
   const [requiredSessionsMet,setRequiredSessionsMet]=useState(false);
+  const [firstRoundCompleted,setFirstRoundCompleted]=useState(false);
+  const [assessmentDraft,setAssessmentDraft]=useState<Partial<AssessmentFacts>>();
+  const [proofEvidence,setProofEvidence]=useState("");
+  const [externalVerified,setExternalVerified]=useState(false);
+  const [achievementReference,setAchievementReference]=useState("");
+  const [facts,setFacts]=useState<Record<string,string>>({});
+  const [proofCheck,setProofCheck]=useState<{ key:string; result:RequestSchemas["RecognitionProofResult"] }>();
+  const [checkingProof,setCheckingProof]=useState(false);
+  const [proofError,setProofError]=useState(false);
   const [ruleBasis,setRuleBasis]=useState("");
   const [entitlementBasis,setEntitlementBasis]=useState("");
   const [checked,setChecked]=useState<string[]>([]);
@@ -108,19 +118,56 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
   const blocked=command.busy||command.retryable||!!command.result;
   const subject="type" in detail.subjectDetails ? detail.subjectDetails : undefined;
   const review=context.data?.requestVersion===detail.request.version ? context.data : undefined;
-  const token=review?.decisionToken;
-  const canApprove=!!token && detail.actions.includes("approve");
-  const canReflect=!!token && !!review?.relatedResultRef && subject && subject.type!=="external_recognition" &&
-    (review.relatedSourceState==="recorded" || review.relatedSourceState==="revoked");
-  const scored=mode==="approve" || mode==="reflected";
   const recognition=subject?.type==="external_recognition";
   const nonActivity=subject?.type==="non_activity_score_appeal";
-  const rule=review?.policyChoices?.find(option=>option.rule.ruleKey===ruleKey)?.rule;
-  const requestedPoints=points==="" ? undefined : Number(points);
-  const validPoints=requestedPoints===undefined || Number.isSafeInteger(requestedPoints);
   const statusSubject=nonActivity && subject.policySubject.kind==="status";
   const occurrenceSubject=nonActivity && subject.policySubject.kind==="occurrence";
   const firstOccurrence=occurrenceSubject && subject.policySubject.subjectRef.startsWith("achievement:");
+  const nonActivityProof=review?.nonActivityProofRequired;
+  const assessment=review?.assessmentContext;
+  const assessmentFacts=assessmentDraft ?? assessment;
+  const revoking=nonActivity && subject.claim==="revoke";
+  const needsProof=review?.recognitionProofRequired || nonActivityProof;
+  const ruleChoice=review?.policyChoices?.find(option=>option.rule.ruleKey===ruleKey);
+  const rule=ruleChoice?.rule;
+  const occurrenceVerification={occurredAt,verificationBasis:occurrenceBasis,sourceReference:occurrenceReference,
+    ...(needsProof ? {} : { requiredSessionsMet,firstRoundCompleted })};
+  const validOccurrence=occurrenceBasis.trim() && occurrenceReference.trim() &&
+    Number.isFinite(Date.parse(occurredAt)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(occurredAt);
+  const proofFields = needsProof && (ruleChoice || assessment || revoking) && externalVerified && checked.includes(proofEvidence) ? {
+        evidenceId:proofEvidence,eligible:true as const,
+        achievementReference:achievementReference.trim() || undefined,
+        facts:Object.fromEntries((ruleChoice?.proofFacts ?? []).filter(fact=>facts[fact.id]?.trim()).map(fact=>{
+          const value=facts[fact.id].trim();
+          return [fact.id,{ status:"verified",value:fact.type==="boolean" ? value==="true" : fact.type==="integer" ? Number(value) : value }];
+        })) as RequestSchemas["NonActivityProof"]["facts"],
+    } : undefined;
+  const proofInput:RequestSchemas["RecognitionProofReview"]|undefined = recognition && proofFields && rule && validOccurrence
+    ? { rule,evidenceIds:checked,occurrenceVerification,recognitionProof:{ ...proofFields,externalSubjectVerified:true } } : undefined;
+  let structuredChange:RequestSchemas["UC22RecordChange"]|undefined;
+  if (nonActivity && nonActivityProof && proofFields && basis.trim()) {
+    if (revoking) structuredChange={operation:"revoke",policyProof:proofFields};
+    else if (assessment && assessmentFacts && completeAssessment(assessmentFacts)) {
+      structuredChange={operation:"correct",value:{kind:"assessment_context",facts:assessmentFacts},policyProof:proofFields};
+    } else if (rule && (!occurrenceSubject || occurrenceBasis.trim() && Number.isFinite(Date.parse(occurredAt)) &&
+        /(?:Z|[+-]\d\d:\d\d)$/i.test(occurredAt) && (!firstOccurrence || occurrenceReference.trim()))) {
+      structuredChange={operation:subject.claim==="missing" ? "record_missing" : "correct",value:{kind:"rule",rule},
+        occurrenceBasis:occurrenceSubject ? occurrenceBasis : undefined,occurrenceReference:firstOccurrence ? occurrenceReference : undefined,
+        policyProof:{...proofFields,occurredAt:occurrenceSubject ? occurredAt : undefined}};
+    }
+  }
+  const nonActivityInput:RequestSchemas["NonActivityProofReview"]|undefined = structuredChange ?
+    {verificationBasis:basis,evidenceIds:checked,recordChange:structuredChange} : undefined;
+  const proofKey=JSON.stringify(proofInput ?? nonActivityInput);
+  const currentProof=proofCheck?.key===proofKey ? proofCheck?.result : undefined;
+  const token=needsProof ? currentProof?.decisionToken : review?.decisionToken;
+  const canApprove=(needsProof ? !!review.policyChoices?.length || !!assessment : !!token) && detail.actions.includes("approve");
+  const canReflect=nonActivityProof ? !assessment && !revoking && !!review?.policyChoices?.length && (firstOccurrence || review.relatedSourceState==="recorded") :
+    !!token && !!review?.relatedResultRef && subject && subject.type!=="external_recognition" &&
+    (review.relatedSourceState==="recorded" || review.relatedSourceState==="revoked");
+  const scored=mode==="approve" || mode==="reflected";
+  const requestedPoints=points==="" ? undefined : Number(points);
+  const validPoints=requestedPoints===undefined || Number.isSafeInteger(requestedPoints);
   const decisionOptions:{value:Decision;label:string}[]=[
     {value:"reject",label:d.reject},{value:"duplicate",label:d.duplicate},
     ...(detail.actions.includes("ask") ? [{value:"ask" as const,label:d.ask}] : []),
@@ -132,19 +179,25 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
     if (!subject || !token || !basis.trim() || !checked.length) return;
     const common={decisionToken:token,verificationBasis:basis,evidenceIds:checked};
     const approval={action:"approve" as const,note:text.trim() || undefined,...common};
-    const reflected=review?.relatedResultRef && text.trim() ? {
-      action:"reject" as const,disposition:"already_reflected" as const,reason:text,relatedResultRef:review.relatedResultRef,...common,
+    const relatedResultRef = nonActivityProof ? currentProof?.relatedResultRef : review?.relatedResultRef;
+    const reflected=relatedResultRef && text.trim() ? {
+      action:"reject" as const,disposition:"already_reflected" as const,reason:text,relatedResultRef,...common,
     } : undefined;
     if (subject.type==="activity_score_appeal") {
       if (mode==="approve" && canApprove) return {...approval,type:subject.type};
       if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type};
     }
-    if (recognition && mode==="approve" && canApprove && rule && validPoints && occurrenceBasis.trim() && occurrenceReference.trim() &&
-        ruleBasis.trim() && entitlementBasis.trim() && Number.isFinite(Date.parse(occurredAt)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(occurredAt)) {
-      return {...approval,type:subject.type,rule,requestedPoints,ruleSelectionBasis:ruleBasis,entitlementBasis,
-        occurrenceVerification:{occurredAt,verificationBasis:occurrenceBasis,sourceReference:occurrenceReference,requiredSessionsMet}};
+    if (recognition && mode==="approve" && canApprove && rule && validPoints && validOccurrence && ruleBasis.trim() && entitlementBasis.trim()) {
+      return {...approval,type:subject.type,rule,requestedPoints:needsProof ? undefined : requestedPoints,
+        ruleSelectionBasis:ruleBasis,entitlementBasis,occurrenceVerification,recognitionProof:proofInput?.recognitionProof};
     }
     if (!nonActivity) return;
+    if (nonActivityProof) {
+      if (!nonActivityInput) return;
+      if (mode==="approve" && canApprove && !relatedResultRef) return {...approval,type:subject.type,recordChange:nonActivityInput.recordChange};
+      if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type,recordChange:nonActivityInput.recordChange};
+      return;
+    }
     const value:RequestSchemas["UC22RuleValue"]|RequestSchemas["UC22StatusValue"]|undefined =
       statusSubject && statusValueRef ? {kind:"status",statusValueRef} : rule && validPoints ? {kind:"rule",rule,requestedPoints} : undefined;
     const recordChange:RequestSchemas["UC22RecordChange"]|undefined = subject.claim==="revoke" ? {operation:"revoke"}
@@ -155,6 +208,17 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
     if (!recordChange) return;
     if (mode==="approve" && canApprove) return {...approval,type:subject.type,recordChange};
     if (mode==="reflected" && canReflect && reflected) return {...reflected,type:subject.type,recordChange};
+  }
+
+  async function verifyProof() {
+    if ((!proofInput && !nonActivityInput) || !proofKey) return;
+    setProofError(false);
+    setProofCheck(undefined);
+    setCheckingProof(true);
+    try { setProofCheck({ key:proofKey,result:proofInput ? await requestsApi.previewRecognition(detail.request.requestId,proofInput,detail.request.version) :
+      await requestsApi.previewScoringProof(detail.request.requestId,nonActivityInput!,detail.request.version) }); }
+    catch { setProofError(true); }
+    finally { setCheckingProof(false); }
   }
 
   async function download(file:RequestSchemas["Evidence"]) {
@@ -224,16 +288,17 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
               [...previous,file.evidenceId] : previous.filter(id=>id!==file.evidenceId))} />{file.file.fileName}
           </label>)}
         </>}
-        {scored && statusSubject && subject.claim!=="revoke" && <FormField label={d.statusValue} required hideRequirementBadge>
+        {scored && assessment && assessmentFacts && <AssessmentContextFields facts={assessmentFacts} change={setAssessmentDraft} locale={locale} />}
+        {scored && statusSubject && !assessment && subject.claim!=="revoke" && <FormField label={d.statusValue} required hideRequirementBadge>
           <Select value={statusValueRef} onChange={event=>setStatusValue(event.target.value)} options={[
             {value:"",label:d.select},{value:"completed",label:d.completed},{value:"mandatory_not_completed",label:d.notCompleted}]} />
         </FormField>}
         {scored && (recognition || nonActivity && !statusSubject && subject.claim!=="revoke") && <>
           <FormField label={d.policyRule} required hideRequirementBadge><Select value={ruleKey} onChange={event=>setRuleKey(event.target.value)}
             options={[{value:"",label:d.select},...(review?.policyChoices ?? []).map(choice=>({value:choice.rule.ruleKey,label:policyDisplay(locale,choice.display,"label",choice.label)}))]} /></FormField>
-          <FormField label={d.reviewedPoints} hideRequirementBadge>
+          {!needsProof && <FormField label={d.reviewedPoints} hideRequirementBadge>
             <TextInput type="number" step={1} value={points} onChange={event=>setPoints(event.target.value)} />
-          </FormField>
+          </FormField>}
         </>}
         {scored && (recognition || occurrenceSubject && subject.claim!=="revoke") && <FormField label={d.occurrenceBasis} required hideRequirementBadge>
           <TextInput value={occurrenceBasis} onChange={event=>setOccurrenceBasis(event.target.value)} />
@@ -241,16 +306,45 @@ function ReviewPanel({detail,locale,refresh}:{detail:RequestSchemas["ManagerDeta
         {scored && (recognition || firstOccurrence) && <FormField label={d.occurrenceReference} hint={d.occurrenceReferenceHint} required hideRequirementBadge>
           <TextInput value={occurrenceReference} maxLength={200} onChange={event=>setOccurrenceReference(event.target.value)} />
         </FormField>}
-        {scored && recognition && <>
+        {scored && (recognition || nonActivityProof && occurrenceSubject && !revoking) &&
           <FormField label={d.occurrenceTime} required hideRequirementBadge>
             <TextInput value={occurredAt} onChange={event=>setOccurredAt(event.target.value)} placeholder="2026-09-14T09:00:00+07:00" />
-          </FormField>
+          </FormField>}
+        {scored && recognition && <>
           <FormField label={d.ruleBasis} required hideRequirementBadge><TextInput value={ruleBasis} onChange={event=>setRuleBasis(event.target.value)} /></FormField>
           <FormField label={d.entitlementBasis} required hideRequirementBadge>
             <TextInput value={entitlementBasis} onChange={event=>setEntitlementBasis(event.target.value)} />
           </FormField>
+          {!needsProof && <label className="flex gap-2"><input type="checkbox" checked={firstRoundCompleted}
+            onChange={event=>setFirstRoundCompleted(event.target.checked)} />{d.firstRoundCompleted}</label>}
         </>}
-        {scored && (recognition || occurrenceSubject && subject.claim!=="revoke") && <label className="flex gap-2">
+        {scored && needsProof && <>
+            <label className="flex gap-2"><input type="checkbox" checked={externalVerified}
+              onChange={event=>setExternalVerified(event.target.checked)} />{recognition ? d.verifiedExternalSubject :
+                revoking || assessment ? d.verifiedCorrectionEvidence : d.verifiedAppealEligibility}</label>
+            <FormField label={d.proofEvidence} required hideRequirementBadge><Select value={proofEvidence}
+              onChange={event=>setProofEvidence(event.target.value)} options={[{ value:"",label:d.select },...evidence
+                .filter(file=>checked.includes(file.evidenceId)).map(file=>({ value:file.evidenceId,label:file.file.fileName }))]} /></FormField>
+            {(recognition || occurrenceSubject && !revoking) && <FormField label={d.achievementReference} hideRequirementBadge><TextInput value={achievementReference} maxLength={200}
+              onChange={event=>setAchievementReference(event.target.value)} /></FormField>}
+            {ruleChoice?.proofFacts?.map(fact=>{
+              const change=(value:string)=>setFacts(previous=>({...previous,[fact.id]:value}));
+              const label=proofFactLabels[locale][fact.id.replaceAll(".","_")] ?? fact.id;
+              const options=fact.type==="enum" ? (fact.values ?? []).map(value=>({ value,label:value.replaceAll("_"," ") })) :
+                [{ value:"true",label:d.verifiedYes },{ value:"false",label:d.verifiedNo }];
+              return <FormField label={label} key={fact.id} required hideRequirementBadge>
+                {fact.type==="boolean" || fact.type==="enum" ? <Select value={facts[fact.id] ?? ""}
+                  onChange={event=>change(event.target.value)} options={[{ value:"",label:d.select },...options]} /> :
+                  <TextInput value={facts[fact.id] ?? ""} inputMode={fact.type==="integer" ? "numeric" : "decimal"}
+                    onChange={event=>change(event.target.value)} />}
+              </FormField>;
+            })}
+            <Button type="button" variant="outline" disabled={(!proofInput && !nonActivityInput) || checkingProof} onClick={()=>void verifyProof()}>{d.verifyProof}</Button>
+            {currentProof && currentProof.points !== null && <p>{d.policyAward} {currentProof.points}</p>}
+            {nonActivityProof && currentProof?.relatedResultRef && <Alert>{d.alreadyReflected}</Alert>}
+            {proofError && <Alert variant="warning">{d.proofBlocked}</Alert>}
+        </>}
+        {scored && !needsProof && (recognition || occurrenceSubject && subject.claim!=="revoke") && <label className="flex gap-2">
           <input type="checkbox" checked={requiredSessionsMet} onChange={event=>setRequiredSessionsMet(event.target.checked)} />
           {d.requiredSessionsMet}
         </label>}

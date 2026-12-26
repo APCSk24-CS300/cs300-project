@@ -15,7 +15,7 @@ import { participationLocale, type ParticipationLocale } from "@/features/partic
 import { useAsyncResource, type Resource } from "@/hooks/useAsyncResource";
 import { useAuth } from "@/hooks/useAuth";
 import { isApiError } from "@/libs/api-client";
-import { policyScoreMessages, scoreMessages, scoreTableMessages } from "./messages";
+import { aggregateScoreMessages, policyScoreMessages, scoreMessages, scoreTableMessages } from "./messages";
 import { requestsApi } from "@/features/requests/requests-api";
 import { trainingScoresApi, type PolicySummary } from "./training-scores-api";
 
@@ -145,7 +145,8 @@ function ScoreTable({ score, locale }: { score: PolicySummary; locale: Participa
         <th scope="col" className="w-24 px-3 py-3 text-right">{c.points}</th>
       </tr></thead>
       <tbody>{score.categories.map(category => {
-        const title = policyDisplay(locale, category.display, "label", category.label ?? copy.categoryNames[category.category - 1]);
+        const title = policyDisplay(locale, category.display, "label",
+          category.label ?? copy.categoryNames[category.category - 1] ?? `${copy.category} ${category.category}`);
         const hasRows = category.sections.length > 0;
         const isOpen = hasRows && expanded.includes(category.category);
         const toggle = () => setExpanded(old => old.includes(category.category) ? old.filter(id => id !== category.category) : [...old, category.category]);
@@ -175,6 +176,49 @@ function ScoreTable({ score, locale }: { score: PolicySummary; locale: Participa
   </div>;
 }
 
+type FinalAggregates = NonNullable<PolicySummary["finalAggregates"]>;
+type FinalAggregate = FinalAggregates["degree"];
+const coverageGaps = ["ongoing", "ended_pending", "missing_term", "unavailable"] as const;
+
+function FinalAggregateCard({ title, value, locale }: {
+  title: string; value?: FinalAggregate; locale: ParticipationLocale;
+}) {
+  const m = aggregateScoreMessages[locale];
+  const status = value?.status ?? "unavailable";
+  const numerator = Number(value?.mean?.numerator);
+  const denominator = Number(value?.mean?.denominator);
+  const average = value?.mean && value.scale && (status === "complete" || status === "incomplete") &&
+    Number.isSafeInteger(numerator) && Number.isSafeInteger(denominator) && denominator > 0 &&
+    denominator === value.assessedSemesters ? numerator / denominator : null;
+  const display = average !== null && value?.scale && average >= value.scale.minimum && average <= value.scale.maximum
+    ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(average) + " / " + points(value.scale.maximum, locale)
+    : null;
+  return <SurfaceCard className="space-y-2 border border-divider p-4">
+    <h3 className="text-sm font-semibold text-heading">{title}</h3>
+    <p className="text-sm text-text-muted">{m[status]}</p>
+    {display !== null && <p className="text-xl font-semibold tabular-nums text-heading">{display}</p>}
+    {value && <p className="text-sm text-text-muted">{m.assessed}: {value.assessedSemesters}</p>}
+    {value && coverageGaps.map(gap => {
+      const count = value.coverage.filter(term => term.status === gap).length;
+      return count > 0 && <p key={gap} className="text-sm text-text-muted">{m.gaps[gap]}: {count}</p>;
+    })}
+    {value?.reason === "incompatible_scales" && <p className="text-sm text-text-muted">{m.incompatible}</p>}
+  </SurfaceCard>;
+}
+
+function FinalAggregateResults({ aggregates, locale }: { aggregates?: FinalAggregates; locale: ParticipationLocale }) {
+  const m = aggregateScoreMessages[locale];
+  const id = useId();
+  return <section aria-labelledby={id} className="space-y-2">
+    <h2 id={id} className="text-lg font-semibold text-heading">{m.title}</h2>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <FinalAggregateCard title={m.annual + (aggregates?.academicYear ? " · " + aggregates.academicYear : "")}
+        value={aggregates?.annual} locale={locale}/>
+      <FinalAggregateCard title={m.degree} value={aggregates?.degree} locale={locale}/>
+    </div>
+  </section>;
+}
+
 export function TrainingScoresView({ language }: { language?: string }) {
   const { user } = useAuth();
   const locale = participationLocale(language);
@@ -183,9 +227,12 @@ export function TrainingScoresView({ language }: { language?: string }) {
   const semesters = useAsyncResource(trainingScoresApi.semesters, []);
   const current = useAsyncResource(trainingScoresApi.currentPolicySummary, []);
   const semesterId = selectedId ?? current.data?.semesterId ?? "";
-  const selectedSummary = useAsyncResource(() => trainingScoresApi.policySummary(semesterId), [semesterId], selectedId !== null && !!semesterId);
-  const summary = selectedId === null ? current : selectedSummary;
-  const score = summary.data;
+  // The current endpoint resolves the default term; only the selected-term endpoint accepts aggregate options.
+  const selectedSummary = useAsyncResource(() => trainingScoresApi.policySummary(semesterId, true), [semesterId], !!semesterId);
+  const summary = semesterId ? selectedSummary : current;
+  const score = summary.data?.semesterId === semesterId ? summary.data : null;
+  const provisional = score?.provisionalTotal != null;
+  const displayedTotal = score?.provisionalTotal ?? (score?.classificationStatus === "requires_review" ? null : score?.total) ?? null;
   const terms = semesters.data ?? [];
   const term = terms.find(item => item.semesterId === semesterId);
   const years = [...new Set(terms.map(item => item.academicYear))].sort().reverse();
@@ -212,23 +259,40 @@ export function TrainingScoresView({ language }: { language?: string }) {
           <Select value={year} disabled={!years.length} placeholder={m.select}
             options={years.map(value => ({value, label: value}))} onChange={event => selectYear(event.target.value)}/>
         </label>
-        <div className="pt-6"><AppealButton key={semesterId} semesterId={semesterId} locale={locale}/></div>
+        {score?.resultStage !== "final" &&
+          <div className="pt-6"><AppealButton key={semesterId} semesterId={semesterId} locale={locale}/></div>}
       </div>
     </header>
     <ResourceNotice resource={semesters} loading={m.loadingTerms} m={m}/>
     {semesters.data?.length === 0 && <EmptyState title={m.noTerms}/>}
     {selectedId === null && current.status === "error" && isApiError(current.error) && current.error.status === 404 ?
       <Alert variant="warning">{c.noCurrent}</Alert> : <ResourceNotice resource={summary} loading={m.loadingScores} m={m}/>}
+    {score && <FinalAggregateResults aggregates={score.finalAggregates} locale={locale}/>}
     {score && <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
       <SurfaceCard className="space-y-4 border border-divider p-4">
         {user && <div className="space-y-1 border-b border-divider pb-3"><p className="break-words font-semibold text-heading">{user.fullName}</p>
           <p className="text-sm text-text-muted">{m.studentNumber} {user.studentNumber ?? m.unknown}</p></div>}
-        <div role="status"><h2 className="text-sm font-semibold text-text-muted">{m.total}</h2>
-          <p className="text-2xl font-semibold tabular-nums text-heading">{score.total === null ? m.totalUnavailable : points(score.total, locale) + " / 100"}</p>
+        <div role="status"><h2 className="text-sm font-semibold text-text-muted">{
+          score.resultStage === "final" ? copy.final
+            : provisional ? copy.provisional : displayedTotal !== null ? copy.liveScore : m.total
+        }</h2>
+          <p className="text-2xl font-semibold tabular-nums text-heading">{displayedTotal === null ? m.totalUnavailable :
+            points(displayedTotal, locale) + (score.maximum == null ? "" : " / " + points(score.maximum, locale))}</p>
+          {score.confirmedZero && <p className="text-sm text-text-muted">{copy.effects.confirmed_zero}</p>}
+          {(score.resultStage === "preliminary" || score.resultStage === "pending_finalization") &&
+            <p className="text-sm text-text-muted">{copy[score.resultStage]}</p>}
+          {score.resultStage === "preliminary" && score.feedbackUntil && <p className="text-sm text-text-muted">
+            {copy.feedbackUntil} <time dateTime={score.feedbackUntil}>{new Intl.DateTimeFormat(locale,{
+              dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh",
+            }).format(new Date(score.feedbackUntil))}</time>
+          </p>}
           {!!score.semesterCapExcess && <p className="text-sm text-text-muted">{copy.excess}: {points(score.semesterCapExcess, locale)}</p>}
         </div>
         <div className="border-t border-divider pt-3"><h2 className="text-sm font-semibold text-text-muted">{copy.classification}</h2>
-          <p className="font-semibold text-heading">{score.classification ? copy.grades[score.classification] : copy.classificationStates[score.classificationStatus]}</p></div>
+          <p className="font-semibold text-heading">{score.classification
+            ? policyDisplay(locale, score.classificationDisplay, "label",
+              (copy.grades as Record<string, string>)[score.classification] ?? score.classification)
+            : copy.classificationStates[score.classificationStatus]}</p></div>
       </SurfaceCard>
       <div className="min-w-0 space-y-3">
         <h2 className="text-lg font-semibold">{copy.categories}</h2>

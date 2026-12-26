@@ -39,6 +39,7 @@ function send(res: Response, out: ActivityResult, success: number): void {
 		case 'invalid_transition': return problem(res, 409, 'INVALID_TRANSITION', `This activity is ${out.status}; it cannot move to that state`, { allowed: out.allowed });
 		case 'closed': return fail(res, 409, 'ACTIVITY_CLOSED', `A ${out.status} activity can no longer be changed`);
 		case 'session_in_use': return fail(res, 409, 'INVALID_STATE', 'A session that already has attendance cannot be removed');
+		case 'scoring_semester_bound': return fail(res, 409, 'INVALID_STATE', 'The designated semester is locked by the published scoring policy');
 		case 'eligibility_change_blocked':
 			return problem(res, 409, 'ELIGIBILITY_CHANGE_BLOCKED', 'Faculty or enrollment-year eligibility cannot change while registrations exist', {
 				activeRegistrationCount: out.activeRegistrationCount

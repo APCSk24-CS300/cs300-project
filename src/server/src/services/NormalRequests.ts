@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { readRequestActor, requestUnavailable, requireRequestActor } from '../middleware/RequireRequestAccess.ts';
 import { semesterName } from '../repositories/AdminLookupRepository.ts';
 import { readManagedRequest, currentRequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readDeclarativeWorkflowPolicy, readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { readTrainingEvidenceForStudents } from '../repositories/TrainingEvidenceRepository.ts';
 import { readOwnedScoreProof } from '../repositories/OwnedTrainingPolicyScoreRepository.ts';
 import { hasCompleteScoringInventory, hasScoringRoutine } from '../repositories/ScoringInventory.ts';
@@ -14,9 +14,11 @@ import { AppealFilingService, readActivityAppealResult, type AppealAuthority } f
 import { FacultyAppealWindowService } from './FacultyAppealWindowService.ts';
 import type { FacultyAuthority } from './FacultyAuthority.ts';
 import { RecognitionFilingService, recognitionReferencesFromCurrentPolicy } from './RecognitionFilingService.ts';
-import { RecognitionApproval, type RecognitionApprovalAuthority } from './RecognitionApproval.ts';
-import { NonActivityAppealApproval, nonActivityResultRef } from './NonActivityAppealApproval.ts';
-import { reviewedEvidencePublication } from './TrainingAssessmentPublisher.ts';
+import { isInternalRecognitionSubject, RecognitionApproval, type RecognitionApprovalAuthority } from './RecognitionApproval.ts';
+import { declarativeNonActivityRecord, NonActivityAppealApproval, nonActivityResultRef, nonActivityRevisionRef, nonActivityRules } from './NonActivityAppealApproval.ts';
+import { hasCertifiedSchoolMembership, readDeclarativeScoreEntitlements } from './DeclarativeTrainingScore.ts';
+import { schoolWidePopulation } from './TrainingPolicyDeclarativeModel.ts';
+import { assessmentContextSubject, isManualAssessment, readCurrentAssessment, reviewedEvidencePublication } from './TrainingAssessmentPublisher.ts';
 import { RequestAssignmentService } from './RequestAssignmentService.ts';
 import { RequestEvidenceService } from './RequestEvidenceService.ts';
 import { createRequestNoticeAccess } from './RequestNotificationAccess.ts';
@@ -30,6 +32,22 @@ async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
 	const { actor,studentId,semesterId,subjectRef } = input;
 	const fact = await faculty.semesterFaculty(db,studentId,semesterId);
 	if (fact.kind !== 'verified' || (await faculty.facultyGrant(db,actor,fact.facultyId,'score.submit')).kind !== 'allowed') return null;
+	const bound = await readDeclarativeWorkflowPolicy(db,semesterId);
+	if (bound) {
+		if (bound.kind !== 'resolved') return null;
+		if (subjectRef === assessmentContextSubject) return { facultyId:fact.facultyId,group:assessmentContextSubject,
+			ruleKeys:[],revision:JSON.stringify([fact.revision,subjectRef]) };
+		const occurrence = subjectRef.startsWith('occurrence:') ? (await readTrainingEvidenceForStudents(db,semesterId,[studentId]))
+			.find(row => row.occurrenceRef && subjectRef === `occurrence:${row.recordId}`) : undefined;
+		const newOccurrence = subjectRef.startsWith('achievement:');
+		const group = occurrence?.group ?? (newOccurrence ? subjectRef.slice(12) : subjectRef.startsWith('assessment:') ? subjectRef.slice(11) : undefined);
+		if (!group) return null;
+		const ruleKeys = nonActivityRules(bound,group).filter(item => item.group.scope === (occurrence || newOccurrence ? 'occurrence' : 'semester'))
+			.map(item => item.rule.ruleKey);
+		if (!ruleKeys.length) return null;
+		return { facultyId:fact.facultyId,group,occurrenceRef:occurrence?.occurrenceRef ?? undefined,newOccurrence,
+			ruleKeys,revision:JSON.stringify([fact.revision,subjectRef,occurrence?.revision ?? null]) };
+	}
 	const policy = await readHistoricalTrainingPolicy(db,semesterId);
 	if (policy.kind !== 'resolved' || !await hasCompleteScoringInventory(db,[studentId],
 		['TrainingEvidenceState','TrainingEvidenceEvent','TrainingEvidenceReview','TrainingPolicyEvidence'])) return null;
@@ -51,7 +69,41 @@ async function nonActivitySubject(faculty: FacultyAuthority, db: PoolClient,
 	};
 }
 
-async function subjects(db: PoolClient, actor: string, semester: string, includeDisplay: boolean): ReturnType<AppealAuthority['subjects']> {
+export async function readNonActivityAppealSubjects(db: PoolClient, actor: string, semester: string, includeDisplay: boolean): ReturnType<AppealAuthority['subjects']> {
+	const bound = await readDeclarativeWorkflowPolicy(db,semester);
+	if (bound) {
+		if (bound.kind !== 'resolved') return null;
+		if (bound.binding.populationRef === schoolWidePopulation && !await hasCertifiedSchoolMembership(db,actor,semester)) return null;
+		const selections:NonNullable<Awaited<ReturnType<AppealAuthority['subjects']>>> = [];
+		const status = await readCurrentAssessment(db,actor,semester);
+		if (status && isManualAssessment(status)) selections.push({
+			subject:{ subjectRef:assessmentContextSubject,label:'Scoring assessment context',kind:'status' },
+			record:{ state:'recorded',ref:assessmentContextSubject,revision:status.verifiedAt },
+			disputedRevisionRef:assessmentContextSubject+':'+status.verifiedAt,
+		});
+		const result = await readDeclarativeScoreEntitlements(db,bound,actor,semester);
+		if (result.kind !== 'resolved') return selections.length ? selections : null;
+		const records = await readTrainingEvidenceForStudents(db,semester,[actor]);
+		const text = includeDisplay ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
+		const groups = new Map(nonActivityRules(bound).map(item => [item.group.key,item]));
+		for (const [key,item] of groups) {
+			const label = item.rule.metadata.description ?? key;
+			const display = text?.display('scoring_group',key) ?? text?.display('rule',item.rule.ruleKey);
+			const add = (subjectRef:string,kind:'semester_assessment'|'occurrence',current?:typeof records[number]) => {
+				const record = declarativeNonActivityRecord(bound,current,result.resolution);
+				if (item.group.assessment?.measurement && record.state === 'missing') return;
+				selections.push({ subject:{ subjectRef,kind,label,display },record,
+					...(current && record.state === 'recorded' && { disputedRevisionRef:nonActivityRevisionRef(current) }) });
+			};
+			if (item.group.scope === 'semester') {
+				add(`assessment:${key}`,'semester_assessment',records.find(row => row.group === key && row.occurrenceRef === null));
+			} else {
+				add(`achievement:${key}`,'occurrence');
+				for (const row of records.filter(row => row.group === key && row.occurrenceRef !== null)) add(`occurrence:${row.recordId}`,'occurrence',row);
+			}
+		}
+		return selections;
+	}
 	const policy = await readHistoricalTrainingPolicy(db,semester);
 	if (policy.kind !== 'resolved') return null;
 	if (await hasScoringRoutine(db,'public.phase_d_score_inventory_reference(text)') &&
@@ -108,7 +160,7 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 	const evidence = new RequestEvidenceService(runtime,undefined,true);
 	const filing = new RecognitionFilingService(runtime,{
 		references:recognitionReferencesFromCurrentPolicy,
-		verifySubject:async () => 'eligible',
+		verifySubject:async (db,_actor,{ subject }) => await isInternalRecognitionSubject(db,subject) ? 'internal' : 'eligible',
 	},signingKey,routeInitial);
 	const appeals = new AppealFilingService(pool,windows,{
 		activityResult:readActivityAppealResult,
@@ -121,7 +173,7 @@ export function normalRequests(pool: Pool, runtime: Pool, faculty: FacultyAuthor
 				requireRequestActor(await readRequestActor(db,student),'student','appeal.submit');
 				if (!await bindPrivateScoringScope(db,{ operation:'student_subject',actor:student,student,semester:term })) return null;
 			}
-			return subjects(db,student,term,includeDisplay);
+			return readNonActivityAppealSubjects(db,student,term,includeDisplay);
 		},
 	},signingKey,routeInitial);
 	const edit = new RequestEditContext(windows,signingKey);

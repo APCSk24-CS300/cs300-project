@@ -4,7 +4,7 @@ import { delay, http } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { server } from "@/mocks/node";
 import { setTokenProvider } from "@/libs/api-client";
-import { readDb } from "@/mocks/db/store";
+import { readDb, updateDb } from "@/mocks/db/store";
 import { resetAttendanceListMock } from "@/mocks/handlers/function7-attendance-lists";
 import { issueToken } from "@/mocks/utils/token";
 import { AttendanceActivityView, AttendanceResultView } from "./AttendanceResultView";
@@ -26,6 +26,7 @@ const sessionId = "810";
 const navigation = readAttendanceQuery({}, "en");
 const m = attendanceB2.en;
 const api = "http://localhost:8080/api/v1/manager/attendance-result";
+const scoringPath = (id: string) => `http://localhost:8080/api/v1/manager/activities/${id}/training-policy`;
 const names = () => ["Student One", "Student Two"];
 const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
@@ -120,6 +121,84 @@ it("shows unconfirmed eligibility and confirmation blockers from the revised pro
   expect(screen.getByText(m.deadline)).toBeVisible();
   expect(screen.getByText(m.overdue)).toBeVisible();
   expect(button("Confirm participation")).toBeDisabled();
+});
+
+it("reads the UC18 binding without publishing and refreshes the proposal before confirmation", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_MODE", "real");
+  const id = "UC21-B2-WORKSHOP";
+  const activity = (await attendanceApi.activity(id)).activity;
+  const publications: unknown[] = [];
+  const activityWrites: string[] = [];
+  const confirmations: (string | null)[] = [];
+  let published = false;
+  let releaseProposal!: () => void;
+  const refreshed = new Promise<void>(resolve => { releaseProposal = resolve; });
+  server.use(
+    http.post(scoringPath(id), async ({ request }) => {
+      publications.push(await request.json());
+      return Response.json({ success: false }, { status: 409 });
+    }),
+    http.post("http://localhost:8080/api/v1/manager/activities", () => { activityWrites.push("create"); return Response.error(); }),
+    http.patch(`http://localhost:8080/api/v1/manager/activities/${id}`, () => { activityWrites.push("edit"); return Response.error(); }),
+    http.post(`http://localhost:8080/api/v1/manager/activities/${id}/publish`, () => { activityWrites.push("publish"); return Response.error(); }),
+    http.get(scoringPath(id), () => Response.json({ success: true, data: published ? {
+      state: "bound", binding: { semesterId: "20261", mode: "required_numeric_base", ruleKey: "3.1.workshop",
+        publicationRef: "fixture-receipt", publishedAt: "2026-12-01T00:00:00Z" },
+    } : { state: "closed" } })),
+    http.get(api + `/activities/${id}/proposal`, async () => {
+      const bound = published;
+      if (bound) await refreshed;
+      return Response.json({ success: true, data: { activity, hasProposal: true, canConfirm: bound,
+        blockers: bound ? [] : ["SCORING_CONFIGURATION_REQUIRED"], participantCount: 0, addedCount: 0, removedCount: 0,
+        unchangedCount: 0, items: [], pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 },
+      } }, { headers: { ETag: bound ? '"after-scoring"' : '"before-scoring"' } });
+    }),
+    http.post(api + `/activities/${id}/versions`, ({ request }) => {
+      confirmations.push(request.headers.get("If-Match"));
+      return Response.json({ success: false }, { status: 409 });
+    }),
+  );
+  render(<AttendanceActivityView activityId={id} navigation={navigation} />);
+  const policy = within(await screen.findByRole("region", { name: "Activity scoring policy" }));
+  expect(await policy.findByText(/Scoring is configured when the Activity is published/)).toBeVisible();
+  expect(policy.queryByLabelText("Scoring mode")).toBeNull();
+  expect(policy.queryByRole("button", { name: "Publish scoring policy" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Confirm participation" })).toBeDisabled();
+  // Simulate the owner completing publication, not a UC21 write.
+  published = true;
+  fireEvent.click(policy.getByRole("button"));
+  try {
+    expect(await policy.findByText(/Published and locked/)).toBeVisible();
+    expect(screen.queryByRole<HTMLButtonElement>("button", { name: "Confirm participation" })?.disabled ?? true).toBe(true);
+    expect(confirmations).toEqual([]);
+  } finally { releaseProposal(); }
+  await waitFor(() => expect(button("Confirm participation")).toBeEnabled());
+  click("Confirm participation");
+  click("Publish official result");
+  await waitFor(() => expect(confirmations).toEqual(['"after-scoring"']));
+  expect(publications).toEqual([]);
+  expect(activityWrites).toEqual([]);
+});
+
+it.each(["available", "closed", "save_required", "unavailable"])("does not offer publication for an unbound %s policy", async state => {
+  server.use(http.get(scoringPath(activityId), () => Response.json({ success: true, data: {
+    state, semesterId: "20261", semesterName: "Q3/2026", policyKey: "fixture",
+    interpretationRevision: "fixture", suggestedRuleKeys: ["3.1.a"], tuples: [],
+    rules: [{ ruleKey: "3.1.a", points: 5 }],
+  } })));
+  render(<AttendanceActivityView activityId={activityId} navigation={navigation} />);
+  const policy = within(await screen.findByRole("region", { name: "Activity scoring policy" }));
+  expect(await policy.findByText(/Scoring is configured when the Activity is published/)).toBeVisible();
+  expect(policy.queryByRole("combobox")).toBeNull();
+  expect(policy.queryByRole("button", { name: "Publish scoring policy" })).toBeNull();
+});
+
+it("preserves the policy read restriction for a manager with attendance permission alone", async () => {
+  updateDb(db => {
+    db.userPermissions = { ...db.userPermissions, "user-002": ["attendance.record"] };
+  });
+  expect(await attendanceApi.activity("UC21-B2-WORKSHOP")).toBeDefined();
+  await expect(attendanceApi.scoringOptions("UC21-B2-WORKSHOP")).rejects.toMatchObject({ status: 403 });
 });
 
 it("retries the same conditional confirmation after an uncertain result and requires a fresh review after 412", async () => {
@@ -332,6 +411,9 @@ it("clears selected attendees when changing pages and removes only the visible p
     operation: "create", registrationIds: Array.from({ length: 12 }, (_, index) => String(index + 20)),
   });
   await attendanceApi.confirm(draft, { confirmed: true });
+  const initial = (await attendanceApi.snapshot(id, "820")).data.items;
+  const expectedRemaining = initial.slice(0, 10).map(row => row.student.registrationId).sort();
+  expect(expectedRemaining).toHaveLength(10);
   render(<AttendanceSessionView activityId={id} sessionId="820" navigation={navigation} />);
   const heading = await screen.findByRole("heading", { name: m.attendees });
   const tableSection = within(heading.closest("section")!);
@@ -344,7 +426,8 @@ it("clears selected attendees when changing pages and removes only the visible p
   await review();
   fireEvent.click(screen.getByRole("checkbox", { name: m.acknowledge }));
   await submit();
-  expect((await attendanceApi.snapshot(id, "820")).data.items).toHaveLength(10);
+  const remaining = (await attendanceApi.snapshot(id, "820")).data.items;
+  expect(remaining.map(row => row.student.registrationId).sort()).toEqual(expectedRemaining);
 });
 
 

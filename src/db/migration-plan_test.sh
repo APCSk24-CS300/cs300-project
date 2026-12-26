@@ -44,12 +44,12 @@ history() {
     done
 }
 
-# Student.program_id (D3.2-v15, specs/011-admin-reference-data) is set for demo students by the plan itself; it is not
+# Student.program_id (D3.2-v15, specs/020-admin-reference-data) is set for demo students by the plan itself; it is not
 # Function 7 data, so it is left out of the snapshot.
 snapshot() {
     sql -c 'SELECT md5(concat(
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key) FROM "TrainingPolicy" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
-      (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, section_key) FROM "TrainingPolicySection" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
+      (SELECT jsonb_agg(to_jsonb(p) - '\''publication_receipt'\'' ORDER BY policy_key) FROM "TrainingPolicy" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
+      (SELECT jsonb_agg(to_jsonb(p) - '\''storage_profile'\'' ORDER BY policy_key, section_key) FROM "TrainingPolicySection" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY policy_key, rule_key) FROM "TrainingPolicyRule" p WHERE policy_key='\''hcmus-1028-2020-v1'\''),
       (SELECT jsonb_agg(to_jsonb(p) ORDER BY evidence_id) FROM "TrainingPolicyEvidence" p),
       (SELECT jsonb_agg(to_jsonb(p) - '\''handbook_status'\'' ORDER BY student_user_id, semester_id) FROM "TrainingAssessmentContext" p),
@@ -80,33 +80,51 @@ assert_replay() {
     checksum="SELECT md5(concat(string_agg(name || applied_at::text, ',' ORDER BY name),
         (SELECT string_agg(version || completed_at::text, ',' ORDER BY version) FROM numbered_migration_plans))) FROM schema_migrations"
     before_replay=$(sql -c "$checksum")
+    protected_before_replay=$(snapshot)
     plan
     [ "$before_replay" = "$(sql -c "$checksum")" ]
+    [ "$protected_before_replay" = "$(snapshot)" ]
 }
 
 assert_extensions() {
-    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v14' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v1[4-9]$' AND completed_at IS NOT NULL) = 6"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v20' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v21' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v22' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v23' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v24' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v25' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v26' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v27' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN (
       '039_ai_activity_policy_binding','040_activity_published_points','041_ai_handbook_policy_knowledge',
       '042_ai_confirmed_section_policy','039_private_scoring_rls_reconciliation','043_backend_rbac_authority',
       '044_scoring_policy_activation','045_shared_publisher_runtime','046_shared_requests_runtime',
-      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory')) = 11"
+      '043_required_topic_ab_sessions','044_set_policy_topic_ab_mandatory',
+      '047_trusted_training_policy_publication','048_rule_bound_training_evidence','049_f7_declarative_scoring_effects',
+      '050_c4_request_scoring_effects','052_training_score_lifecycle','053_complete_training_score_lifecycle',
+      '054_verification_notice_runtime','055_evidence_cleanup_writer_barrier')) = 19"
     sql -f "$root/private-scoring-rls-reconciliation_test.sql"
-    # D3.2-v15: admin reference data (specs/011-admin-reference-data).
-    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v15' AND completed_at IS NOT NULL) = 1"
+    # D3.2-v15: admin reference data (specs/020-admin-reference-data).
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('047_reference_programs_calendars',
       '048_reference_locations','049_reference_organizations','050_reference_seed','051_reference_backfill')) = 5"
+    assert_sql "NOT EXISTS (SELECT FROM \"ActivitySchedule\" s JOIN \"Activity\" a USING (activity_id)
+      WHERE a.topic IN ('a','b') AND s.is_mandatory IS DISTINCT FROM true)"
     sql -f "$root/reference_data_test.sql"
-    # D3.2-v16: AI flag review (specs/003 FR-032, FR-033).
+    # D3.2-v16: AI flag review (specs/005 FR-032, FR-033).
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v16' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name IN ('052_ai_flag_history','053_ai_admin_monitoring')) = 2"
-    # D3.2-v17: student assistant lookups (specs/003 FR-010, FR-013).
+    # D3.2-v17: student assistant lookups (specs/005 FR-010, FR-013).
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v17' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '054_ai_student_lookups') = 1"
-    # D3.2-v18: student usage bars (specs/003 FR-018).
+    # D3.2-v18: student usage bars (specs/005 FR-018).
     assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v18' AND completed_at IS NOT NULL) = 1"
     assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '055_ai_student_limits') = 1"
     assert_sql "NOT EXISTS (SELECT FROM \"SystemSetting\" WHERE (setting_key, setting_value) IN (('ai.limit.5h.student','40000'),('ai.limit.week.student','200000')))"
+    # D3.2-v19: accent-insensitive Activity Discovery search (#186).
+    assert_sql "(SELECT count(*) FROM numbered_migration_plans WHERE version='d3.2-v19' AND completed_at IS NOT NULL) = 1"
+    assert_sql "(SELECT count(*) FROM schema_migrations WHERE name = '056_activity_discovery_fold') = 1"
+    assert_sql "discovery_fold('Ngày hội đổi mới') = 'ngay hoi doi moi'"
 }
 
 history dev
@@ -234,7 +252,7 @@ CREATE TABLE d31_shared_receipts AS
 SELECT 'd3.2-v' || (substring(version FROM '[0-9]+$')::int - 3) AS version,
   origin, ai_enabled, completed_at, dispositions
 FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v(9|1[0-3])$';
-DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-6])$';
+DELETE FROM numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|1[0-9]|2[0-7])$';
 INSERT INTO numbered_migration_plans SELECT * FROM d31_shared_receipts;
 DELETE FROM schema_migrations WHERE name IN ('039_ai_activity_policy_binding','040_activity_published_points',
   '041_ai_handbook_policy_knowledge','042_ai_confirmed_section_policy');
@@ -247,4 +265,18 @@ assert_sql "NOT EXISTS (SELECT replace(version, 'd3.2-v', 'd3.2-shared-v'),
   EXCEPT SELECT * FROM numbered_migration_plans)"
 assert_extensions
 assert_replay
+# A policy with the expected inventory and role but an unscoped predicate must fail verification.
+restore_policy=$(sql <<'SQL'
+SELECT format('ALTER POLICY %I ON %s USING (%s)',polname,polrelid::regclass,pg_get_expr(polqual,polrelid))
+FROM pg_policy WHERE polrelid='public."TrainingAssessmentContext"'::regclass
+  AND polname='declarative_assessment_context_read';
+SQL
+)
+sql -c 'ALTER POLICY declarative_assessment_context_read ON "TrainingAssessmentContext" USING (true)'
+if plan verify > "$failure_log" 2>&1; then
+    echo 'Unscoped assessment-context policy was accepted' >&2; exit 1
+fi
+grep -F 'Unexpected declarative assessment-context read authorization' "$failure_log"
+sql -c "$restore_policy"
+plan verify
 echo 'Disposable dev, F7/F10 and Shared Runtime upgrade checks passed'

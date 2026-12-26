@@ -4,11 +4,14 @@ import type {
 	NotificationPage,
 	NotificationView,
 	NotificationDeliveryView,
+	ClaimedNotificationDelivery,
+	EmailDeliveryResult,
 	QueueNotificationInput
 } from '../types/Notification.ts';
 import type { EmailDeliveryClient } from '../clients/EmailClient.ts';
+import type { RegisteredReminderEmailClient } from '../clients/RegisteredReminderEmailClient.ts';
 import type { RequestNoticeAccess } from './RequestNotificationAccess.ts';
-import { isManagedRequestNotice } from '../helper/notificationNotices.ts';
+import { isManagedRequestNotice, isVerificationDeadlineNotice } from '../helper/notificationNotices.ts';
 import {
 	applyPatch,
 	defaultPreferences,
@@ -32,7 +35,8 @@ export class NotificationService {
 		store: NotificationStore,
 		emailClient?: EmailDeliveryClient,
 		preferences?: NotificationPreferenceStore,
-		private readonly requestAccess?: RequestNoticeAccess
+		private readonly requestAccess?: RequestNoticeAccess,
+		private readonly reminderEmail?: RegisteredReminderEmailClient
 	) {
 		this.store = store;
 		this.emailClient = emailClient;
@@ -96,15 +100,27 @@ export class NotificationService {
 		if (managed && (!this.canSendRequests() || !await this.requestGrant(notificationId,recipientUserId,'email'))) return { kind:'not_found' };
 		if (item.delivery.status === 'sent') return { kind: 'delivery_sent' };
 		if (item.delivery.status === 'exhausted' || item.delivery.attemptCount >= 3) return { kind: 'delivery_exhausted' };
+		if (item.eventKey?.startsWith('activity_reminder:') && this.reminderEmail?.testRecipient) {
+			const recipient = await this.store.getRegisteredReminderRecipient?.(notificationId, recipientUserId);
+			if (recipient?.email.toLowerCase() !== this.reminderEmail.testRecipient) return { kind: 'not_found' };
+		}
 		const attempt = await this.store.claimOwnedEmailDelivery(recipientUserId,notificationId,managed);
 		if (!attempt) return { kind: 'delivery_in_progress' };
 		return await this.dispatch(attempt) ?? { kind:'not_found' };
 	}
 
 	async processPendingEmailDeliveries(limit = 100): Promise<number> {
-		const attempts = await this.store.claimPendingEmailDeliveries(limit,this.canSendRequests());
-		await Promise.all(attempts.map(attempt => this.dispatch(attempt)));
-		return attempts.length;
+		const reminderEmail = this.reminderEmail?.available() ? this.reminderEmail : null;
+		const sendWebhook = this.emailClient && (this.emailClient.available?.() ?? true);
+		const webhook = sendWebhook
+			? await this.store.claimPendingEmailDeliveries(limit, this.canSendRequests(),
+				reminderEmail || this.reminderEmail?.testRecipient ? 'other' : 'all')
+			: [];
+		const reminders = reminderEmail
+			? await this.store.claimPendingEmailDeliveries(Math.min(limit, 5), false, 'registered-reminders', reminderEmail.testRecipient)
+			: [];
+		await Promise.all([...webhook, ...reminders].map(attempt => this.dispatch(attempt)));
+		return webhook.length + reminders.length;
 	}
 
 	async queueDueActivityReminders(now = new Date()): Promise<number> {
@@ -123,16 +139,32 @@ export class NotificationService {
 		catch { return null; }
 	}
 
-	private async dispatch(attempt: import('../types/Notification.ts').ClaimedNotificationDelivery): Promise<NotificationDeliveryView | null> {
+	private async sendRegisteredReminder(attempt: ClaimedNotificationDelivery, client: RegisteredReminderEmailClient): Promise<EmailDeliveryResult> {
+		try {
+			const recipient = await this.store.getRegisteredReminderRecipient?.(attempt.notificationId, attempt.recipientUserId);
+			const { inApp, email } = (await this.getPreferences(attempt.recipientUserId)).matrix.activity_reminder;
+			if (!recipient || !inApp || !email) {
+				return { sent: false, error: 'Registration or reminder preference no longer eligible', retryable: false };
+			}
+			return await client.send(attempt.notificationId, recipient);
+		} catch {
+			return { sent: false, error: 'Could not verify the reminder recipient' };
+		}
+	}
+
+	private async dispatch(attempt: ClaimedNotificationDelivery): Promise<NotificationDeliveryView | null> {
 		const managed = isManagedRequestNotice(attempt.eventKey);
 		if (managed && (!this.canSendRequests() || !await this.requestGrant(attempt.notificationId,attempt.recipientUserId,'email'))) {
 			await this.store.deferRequestEmailAttempt?.(attempt.notificationId,attempt.claimToken);
 			return null;
 		}
-		const result = this.emailClient
-			? await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message,
-				...(managed && { idempotencyKey:'notification-email:'+attempt.notificationId }) })
-			: { sent: false, error: 'External Email Service is not configured' };
+		let result: EmailDeliveryResult = { sent: false, error: 'External Email Service is not configured' };
+		if (attempt.eventKey?.startsWith('activity_reminder:') && this.reminderEmail?.available()) {
+			result = await this.sendRegisteredReminder(attempt, this.reminderEmail);
+		} else if (this.emailClient) {
+			result = await this.emailClient.send({ recipientUserId: attempt.recipientUserId, message: attempt.message,
+				...((managed || isVerificationDeadlineNotice(attempt.type)) && { idempotencyKey:'notification-email:'+attempt.notificationId }) });
+		}
 		const delivery = await this.store.finishEmailAttempt(attempt.notificationId,attempt.claimToken,
 			managed && !result.sent ? { sent:false,error:'External Email Service failed' } : result);
 		if (!delivery) throw new Error('Notification delivery claim expired before it could be completed');
@@ -147,6 +179,11 @@ export class NotificationService {
 			return { available:!!target,href:target?.href ?? null };
 		}
 		if (!item.targetType || !item.targetId) return { available: false, href: null };
+		if (item.targetType === 'activity' && isVerificationDeadlineNotice(item.type)) {
+			const available = role === 'manager' && item.targetId === item.activityId &&
+				await this.store.resolveVerificationActivity?.(recipientUserId, item.targetId) === true;
+			return { available, href: available ? `/manager/attendance-result/activities/${encodeURIComponent(item.targetId)}` : null };
+		}
 		if (!await this.store.resolveTarget(recipientUserId, item.targetType, item.targetId)) return { available: false, href: null };
 		if (['activity', 'announcement'].includes(item.targetType)) {
 			return { available: true, href: role === 'student' ? `/student/activities/${encodeURIComponent(item.targetId)}` : `/manager/activities/${encodeURIComponent(item.targetId)}` };

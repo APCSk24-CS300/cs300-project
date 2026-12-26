@@ -29,7 +29,7 @@ CREATE TEMP TABLE release_plan (
   digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$')
 );
 \copy release_plan(name,phase,origins,digest) FROM 'plan.tsv' WITH (FORMAT text, DELIMITER '|')
-CREATE TEMP TABLE release_ledger (name text PRIMARY KEY);
+CREATE TEMP TABLE release_ledger (name text PRIMARY KEY, applied_at timestamptz);
 CREATE TEMP TABLE release_context (stage text NOT NULL, origin text, ai_enabled boolean);
 INSERT INTO release_context VALUES (:'plan_stage');
 
@@ -37,19 +37,50 @@ SELECT to_regclass('public.schema_migrations') IS NOT NULL AS existing_ledger,
   to_regclass('public.numbered_migration_plans') IS NOT NULL AS existing_release,
   :'plan_mode' = 'apply' AND :'plan_stage' = 'all' AS save_release \gset
 \if :existing_ledger
-INSERT INTO release_ledger SELECT name FROM public.schema_migrations;
+INSERT INTO release_ledger SELECT name, applied_at FROM public.schema_migrations;
 \endif
 \if :existing_release
 DO $receipt$
 BEGIN
   IF NOT EXISTS (SELECT FROM public.numbered_migration_plans WHERE version = 'd3.1-v1')
     OR EXISTS (SELECT FROM public.numbered_migration_plans
-      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-8])$'
+      WHERE version <> 'd3.1-v1' AND version !~ '^d3[.]2-v([2-9]|1[0-9]|2[0-7])$'
         AND version !~ '^d3[.]2-shared-v([6-9]|10)$') THEN
     RAISE EXCEPTION 'Unsupported numbered migration plan history';
   END IF;
 END
 $receipt$;
+
+-- Both forks used v14 and v15. Admit a receipt only when the canonical SQL
+-- for that version is already recorded and predates its completion.
+DO $release_lineage$
+BEGIN
+  IF EXISTS (
+    SELECT FROM (VALUES
+      (14,'043_required_topic_ab_sessions'), (14,'044_set_policy_topic_ab_mandatory'),
+      (15,'047_reference_programs_calendars'), (15,'048_reference_locations'),
+      (15,'049_reference_organizations'), (15,'050_reference_seed'), (15,'051_reference_backfill'),
+      (16,'052_ai_flag_history'), (16,'053_ai_admin_monitoring'),
+      (17,'054_ai_student_lookups'),
+      (18,'055_ai_student_limits'),
+      (19,'056_activity_discovery_fold'),
+      (20,'047_trusted_training_policy_publication'), (21,'048_rule_bound_training_evidence'),
+      (22,'049_f7_declarative_scoring_effects'), (23,'050_c4_request_scoring_effects'),
+      (24,'052_training_score_lifecycle'), (25,'053_complete_training_score_lifecycle'),
+      (26,'054_verification_notice_runtime'), (27,'055_evidence_cleanup_writer_barrier')
+    ) AS release(version,name)
+    JOIN public.numbered_migration_plans receipt ON receipt.version = 'd3.2-v' || release.version
+    LEFT JOIN public.numbered_migration_plans prior ON prior.version = 'd3.2-v' || (release.version - 1)
+    LEFT JOIN release_ledger applied USING (name)
+    WHERE applied.applied_at IS NULL OR receipt.completed_at IS NULL OR prior.completed_at IS NULL
+      OR applied.applied_at > receipt.completed_at OR prior.completed_at > receipt.completed_at
+      OR (receipt.origin,receipt.ai_enabled,receipt.dispositions)
+        IS DISTINCT FROM (prior.origin,prior.ai_enabled,prior.dispositions)
+  ) THEN
+    RAISE EXCEPTION 'Incompatible numbered release receipt or forked v14-v27 history';
+  END IF;
+END
+$release_lineage$;
 UPDATE release_context c SET origin = r.origin, ai_enabled = r.ai_enabled
   FROM public.numbered_migration_plans r WHERE r.version = 'd3.1-v1';
 \endif
@@ -134,6 +165,11 @@ BEGIN
   IF gap THEN
     RAISE EXCEPTION 'Numbered release history has a gap in the planned execution order';
   END IF;
+  IF EXISTS (SELECT FROM release_ledger dev CROSS JOIN release_ledger scoring
+    WHERE dev.name = '056_activity_discovery_fold' AND scoring.name = '047_trusted_training_policy_publication'
+      AND scoring.applied_at < dev.applied_at) THEN
+    RAISE EXCEPTION 'Forked numbered migration history: scoring predates dev Discovery';
+  END IF;
 END
 $baseline$;
 
@@ -186,8 +222,14 @@ BEGIN
   END IF;
   IF (SELECT definition FROM public."TrainingPolicy" WHERE policy_key = key) IS DISTINCT FROM
     (SELECT definition FROM expected_policy WHERE policy_key = key)
-    OR EXISTS ((SELECT * FROM expected_section EXCEPT SELECT * FROM public."TrainingPolicySection" WHERE policy_key = key)
-      UNION ALL (SELECT * FROM public."TrainingPolicySection" WHERE policy_key = key EXCEPT SELECT * FROM expected_section))
+    OR EXISTS (SELECT FROM public."TrainingPolicy" p WHERE p.policy_key = key
+      AND to_jsonb(p)->>'publication_receipt' IS NOT NULL)
+    OR EXISTS (SELECT FROM public."TrainingPolicySection" s WHERE s.policy_key = key
+      AND coalesce(to_jsonb(s)->>'storage_profile','0') <> '0')
+    OR EXISTS ((SELECT * FROM expected_section EXCEPT SELECT policy_key,section_key,category
+        FROM public."TrainingPolicySection" WHERE policy_key = key)
+      UNION ALL (SELECT policy_key,section_key,category FROM public."TrainingPolicySection" WHERE policy_key = key
+        EXCEPT SELECT * FROM expected_section))
     OR EXISTS ((SELECT * FROM expected_rule EXCEPT SELECT * FROM public."TrainingPolicyRule" WHERE policy_key = key)
       UNION ALL (SELECT * FROM public."TrainingPolicyRule" WHERE policy_key = key EXCEPT SELECT * FROM expected_rule)) THEN
     RAISE EXCEPTION 'The existing immutable 019 policy catalogue differs from its pinned reference';
@@ -220,7 +262,7 @@ BEGIN
   IF EXISTS (SELECT FROM release_ledger WHERE name = '039_private_scoring_rls_reconciliation')
     AND NOT EXISTS (SELECT FROM release_ledger WHERE name = '042_ai_confirmed_section_policy')
     AND EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-v([6-9]|10)$') THEN
-    IF EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-(shared-v|v1[1-3]$)')
+    IF EXISTS (SELECT FROM public.numbered_migration_plans WHERE version ~ '^d3[.]2-(shared-v|v1[1-9]$)')
       OR EXISTS (
         SELECT FROM (VALUES (6,'039_private_scoring_rls_reconciliation'), (7,'043_backend_rbac_authority'),
           (8,'044_scoring_policy_activation'), (9,'045_shared_publisher_runtime'),

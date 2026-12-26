@@ -7,11 +7,17 @@ import {
 	readActivityTrainingEvidence, readTrainingEvidenceForStudents, type CurrentTrainingEvidence, type EvidenceReviewRow,
 	type EvidenceScope, type StoredEvidenceReview,
 } from '../repositories/TrainingEvidenceRepository.ts';
-import { readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
+import { readDeclarativeWorkflowPolicy, readHistoricalTrainingPolicy } from '../repositories/TrainingPolicyRepository.ts';
 import { activityAwardIssues, activityAwardRule, authorizeActivityAwards, readActivityAwardScope } from './ActivityAwardEligibility.ts';
-import { Function7Error, requireActor } from './Function7Access.ts';
+import { attendanceAccess, Function7Error, missing, requireActor } from './Function7Access.ts';
 import { authorizeTrainingEvidenceFaculty, trainingEvidenceFacultyMemberships } from './TrainingEvidenceFaculty.ts';
 import { TrainingEvidenceLifecycle, type EvidenceDependencies } from './TrainingEvidenceLifecycle.ts';
+import { workflowProofPredicates, type BoundEvidencePolicy, type PolicyProofInput } from './TrainingEvidenceProof.ts';
+import type { ReviewedEvidenceRow } from '../repositories/TrainingEvidenceRepository.ts';
+import type { PolicyLane } from './TrainingPolicyDeclarativeModel.ts';
+import { allowsDeclarativePolicyLane, selectBand } from './TrainingPolicyDeclarativeEvaluation.ts';
+import { courseFeedbackFacts, policyFactDefinition } from './TrainingPolicyFacts.ts';
+import { canonicalPolicyJson } from './TrainingPolicyJson.ts';
 import { evaluateTrainingPolicy, validateTrainingPolicyEntry, type EffectivePolicyInput, type PolicyEntry } from './TrainingPolicyEvaluator.ts';
 import { findEvidenceOccurrenceConflicts } from './TrainingEvidenceOccurrence.ts';
 import { isCanonicalAchievement, isOccurrenceDisplayCode, reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
@@ -33,6 +39,7 @@ export interface Input {
 	expectedRevision?: number;
 	reason?: string;
 	value?: Value;
+	policyProof?: PolicyProofInput;
 }
 
 interface DraftInput { rowId: string; inputRows: number[]; raw: unknown; excluded?: boolean }
@@ -57,7 +64,7 @@ export interface EvidenceReviewOptions extends EvidenceDependencies {
 
 export const evidenceUploadLimits = { maxBytes: 2 * 1024 * 1024, maxRows: 5000, maxColumns: 20, maxExpandedBytes: 16 * 1024 * 1024 };
 export const evidenceHeaders = ['studentNumber', 'groupKey', 'sourceReference', 'occurrenceRef', 'action', 'recordId', 'expectedRevision',
-	'kind', 'ruleKey', 'points', 'measurement', 'status', 'reason'] as const;
+	'kind', 'ruleKey', 'points', 'measurement', 'status', 'reason', 'policyProof'] as const;
 const forbidden = (message: string) => new Function7Error(400, 'VALIDATION_FAILED', message);
 const isText = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 500;
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -79,11 +86,17 @@ export async function parseEvidenceUpload(name: string, bytes: Buffer) {
 	return parsed.records.map(row => {
 		const kind = row.kind || (row.rulekey ? 'rule' : row.points ? 'points' :
 			row.measurement ? 'measurement' : row.status ? 'status' : undefined);
+		let policyProof:unknown;
+		if (row.policyproof) {
+			try { policyProof = JSON.parse(row.policyproof); }
+			catch { policyProof = row.policyproof; }
+		}
 		return {
 			studentNumber: row.studentnumber, groupKey: row.groupkey || undefined, action: row.action || undefined,
 			occurrenceRef: row.occurrenceref || row.occurrence_ref || undefined,
 			sourceReference: row.sourcereference || row.source_reference || undefined, recordId: row.recordid || undefined,
 			expectedRevision: integer(row.expectedrevision), reason: row.reason || undefined,
+			...(row.policyproof && { policyProof }),
 			value: kind ? { kind, ...(row.rulekey && { ruleKey: row.rulekey }),
 				...(row.points && { points: integer(row.points) }),
 				...(row.measurement && { measurement: /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(row.measurement) ? Number(row.measurement) : row.measurement }),
@@ -170,11 +183,116 @@ export const evidenceRecord = (row: CurrentTrainingEvidence) => ({
 	recordId:row.recordId, revision:row.revision, studentNumber:row.studentId, groupKey:row.group, occurrenceRef:row.occurrenceRef,
 	...(row.activityId === null && { occurrenceCode:occurrenceCode(row.semesterId,row.studentId,row.group,row.occurrenceRef) }),
 	state:row.status, rawPoints:stringPoints(row.points), ...(row.entry && { value:wireValue(row.entry) }),
+	...(row.entry?.kind === 'fact_attestation' && { eligibility:row.entry.outcome }),
+	...(row.entry && 'policyProof' in row.entry && { policyProof:row.entry.policyProof }),
+	...(row.previousProof && { policyProof:row.previousProof }),
 });
 const identity = (student: string, group: string, ref: string | null | undefined) => JSON.stringify([student,group,ref ?? null]);
 const issue = (code: string, message: string) => ({ code, message });
 const issueItem = (row: ReviewItem, disposition: 'conflict'|'invalid', code: string, message: string) =>
 	Object.assign(row, { disposition, issues:[issue(code,message)] });
+
+async function prepareProofDraft(db:PoolClient,actor:string,scope:Scope,bound:BoundEvidencePolicy,lane:PolicyLane,inputs:DraftInput[],
+	provider:EvidenceReviewOptions['faculty'],prepare:(row:EvidenceReviewRow)=>Promise<ReviewedEvidenceRow>) {
+	const ids = [...new Set(inputs.flatMap(item => {
+		const student = object(item.raw)?.studentNumber;
+		return !item.excluded && isText(student) ? [student.trim()] : [];
+	}))].sort();
+	const faculty = scope.kind === 'faculty' ? await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds:ids },provider) : null;
+	const authorized = scope.kind === 'faculty' ? ids.filter(id => faculty?.memberships.get(id) === scope.facultyId) : ids;
+	if (faculty) await bindF7ScoringSubjects(db,authorized,'staff_scoring',actor);
+	const records = scope.kind === 'activity' ? await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId,undefined,false,lane === 'base_activity') :
+		await readTrainingEvidenceForStudents(db,scope.semesterId,authorized);
+	const items:ReviewItem[] = [];
+	const rows = new Map<string,ReviewedEvidenceRow>();
+	const conflicted = new Set<string>();
+	for (const source of inputs) {
+		const { rowId,inputRows } = source;
+		const item:ReviewItem = { rowId,inputRows,disposition:'ready',proposedPoints:null,deltaPoints:null,issues:[] };
+		items.push(item);
+		if (source.excluded) { item.disposition = 'excluded'; continue; }
+		const input = object(source.raw);
+		if (!input || Object.keys(input).some(key => input[key] !== undefined &&
+			!['studentNumber','groupKey','action','recordId','expectedRevision','occurrenceRef','reason','policyProof','value'].includes(key)) ||
+			(input.action !== undefined && !['record','correct','revoke'].includes(String(input.action))) ||
+			!isText(input.studentNumber) || !isText(input.reason)) {
+			issueItem(item,'invalid','INVALID_INPUT','Supply a student, reviewed source and reason'); continue;
+		}
+		const studentId = input.studentNumber.trim();
+		if (!authorized.includes(studentId)) {
+			issueItem(item,'invalid','FACULTY_EVIDENCE_UNAVAILABLE','Student membership is unavailable in this faculty scope'); continue;
+		}
+		const action = (input.action ?? 'record') as Input['action'];
+		const current = action === 'record' ? undefined : records.find(row => row.recordId === input.recordId && row.studentId === studentId);
+		if (action !== 'record' && (!current || current.revision !== input.expectedRevision ||
+			input.groupKey !== undefined && input.groupKey !== current.group ||
+			input.occurrenceRef !== undefined && input.occurrenceRef !== current.occurrenceRef) ||
+			action === 'record' && (input.recordId !== undefined || input.expectedRevision !== undefined && input.expectedRevision !== 0)) {
+			issueItem(item,'conflict','STALE_EVIDENCE','Review the exact record and revision'); continue;
+		}
+		if (current) item.before = evidenceRecord(current);
+		const priorProof = current?.entry && 'policyProof' in current.entry ? current.entry.policyProof : current?.previousProof;
+		if (action === 'revoke' && current?.status === 'revoked') { item.disposition = 'unchanged'; continue; }
+		let proof = object(input.policyProof) as unknown as PolicyProofInput | null;
+		if (action === 'revoke' && priorProof) {
+			const { version:_version,studentId:_student,semesterId:_term,activityId:_activity,review:_review,...saved } = priorProof;
+			proof = saved;
+		}
+		const value = object(input.value);
+		if (!proof || proof.lane !== lane || value && (value.kind !== 'rule' || value.ruleKey !== proof.ruleKey || Object.keys(value).length !== 2)) {
+			issueItem(item,'invalid','STRUCTURED_PROOF_REQUIRED','Use the structured proof and a policy rule'); continue;
+		}
+		const policy = bound.compiled.interpretation;
+		const capability = policy.rules[proof.ruleKey];
+		const group = capability?.group.key;
+		const ref = proof.unit?.kind === 'occurrence' ? proof.unit.occurrenceRef : undefined;
+		if (!group || (input.groupKey !== undefined && input.groupKey !== group) ||
+			(input.occurrenceRef !== undefined && input.occurrenceRef !== ref) ||
+			(current && (current.group !== group || current.occurrenceRef !== (ref ?? null) || priorProof && priorProof.lane !== lane))) {
+			issueItem(item,'invalid','INVALID_POLICY_VALUE','The verified rule and occurrence must match the evidence identity'); continue;
+		}
+		if (group === '2.2' && lane === 'base_activity' && action !== 'revoke' && object(proof.facts)) {
+			const band = selectBand(policy,group,courseFeedbackFacts(proof.facts));
+			if ('capability' in band) proof = { ...proof,ruleKey:band.capability.rule.ruleKey };
+		}
+		const key = identity(studentId,group,ref);
+		if (action === 'record' && records.some(record => identity(record.studentId,record.group,record.occurrenceRef) === key)) {
+			const before = records.find(record => identity(record.studentId,record.group,record.occurrenceRef) === key)!;
+			item.before = evidenceRecord(before);
+			issueItem(item,'conflict','EXISTING_EVIDENCE','Use a reviewed correction for this occurrence'); continue;
+		}
+		const base = { rowId,inputRows,studentId,group,occurrenceRef:ref,expectedRevision:current?.revision ?? 0,
+			reason:input.reason.trim(),policyProofInput:proof };
+		item.input = { studentNumber:studentId,groupKey:group,action,occurrenceRef:ref,reason:base.reason,policyProof:proof,
+			...(current && { recordId:current.recordId,expectedRevision:current.revision }) };
+		try {
+			const row = await prepare(action === 'revoke' ? { ...base,operation:'revoke' } : {
+				...base,operation:action === 'correct' ? 'correct' : 'confirm',entry:{ kind:'rule',ruleKey:proof.ruleKey },
+			});
+			item.proposedPoints = stringPoints(row.points);
+			item.deltaPoints = String((row.points ?? 0) - (current?.points ?? 0));
+			if (row.entry?.kind === 'fact_attestation') item.issues.push(issue('POLICY_PROOF_' + row.entry.outcome.toUpperCase(),row.entry.outcome));
+			const existing = rows.get(key);
+			if (existing) {
+				const comparable = ({ rowId:_id,inputRows:_refs,...intent }:EvidenceReviewRow) => intent;
+				if (canonicalPolicyJson(comparable(existing.row)) === canonicalPolicyJson(comparable(row.row))) {
+					existing.row.inputRows = [...existing.row.inputRows,...inputRows];
+					items.find(candidate => candidate.rowId === existing.row.rowId)!.inputRows = [...existing.row.inputRows];
+					item.disposition = 'duplicate';
+				} else {
+					conflicted.add(key);
+					issueItem(items.find(candidate => candidate.rowId === existing.row.rowId)!,'conflict','CONFLICTING_EVIDENCE','Repair overlapping inputs');
+					issueItem(item,'conflict','CONFLICTING_EVIDENCE','Repair overlapping inputs');
+				}
+			} else rows.set(key,row);
+		} catch (error) {
+			if (!(error instanceof Function7Error) || error.status !== 422) throw error;
+			issueItem(item,'invalid','INVALID_POLICY_PROOF',error.message);
+		}
+	}
+	return { rows:[...rows].filter(([key]) => !conflicted.has(key)).map(([,row]) => row),
+		fence:faculty?.fence ?? '',payload:{ inputs,items } satisfies Draft };
+}
 
 async function prepareDraft(db: PoolClient, actor: string, scope: Scope, policy: PolicyInterpretation, inputs: DraftInput[],
 	provider: EvidenceReviewOptions['faculty']) {
@@ -364,10 +482,53 @@ export class TrainingEvidenceReviewService {
 		return withTransaction(this.pool,async db => (await readActivityAwardScope(db,actor,activityId,false)).scope);
 	}
 
-	async listOptions(actor: string, scope: Scope) {
+	async activityProofScope(actor: string, activityId: string): Promise<Extract<Scope, { kind:'activity' }>> {
+		return withTransaction(this.pool, async db => {
+			const head = await attendanceAccess(db, actor, activityId, false, 'score.submit');
+			if (head.officeOverride || head.status !== 'completed') return missing();
+			const { rows: [activity] } = await db.query<{ semesterId: string | null }>(
+				'SELECT scoring_semester_id::text AS "semesterId" FROM "Activity" WHERE activity_id=$1', [activityId]);
+			if (!activity?.semesterId) throw forbidden('The Activity scoring semester is unavailable');
+			return { kind:'activity', activityId, semesterId:activity.semesterId };
+		});
+	}
+
+	async listOptions(actor: string, scope: Scope, lane:PolicyLane = scope.kind === 'activity' ? 'reviewed_activity' : 'non_activity') {
 		return withTransaction(this.pool,async db => {
-			const activity = scope.kind === 'activity' ? await readActivityAwardScope(db,actor,scope.activityId,false) : null;
+			const activity = scope.kind === 'activity' && lane !== 'base_activity' ? await readActivityAwardScope(db,actor,scope.activityId,false) : null;
+			if (scope.kind === 'activity' && lane === 'base_activity') await attendanceAccess(db,actor,scope.activityId,false,'score.submit');
 			if (scope.kind === 'faculty') await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
+			const bound = await readDeclarativeWorkflowPolicy(db,scope.semesterId);
+			if (bound?.kind === 'resolved') {
+				const policy = bound.compiled.interpretation;
+				const display = await new TrainingPolicyTextRepository(db).load(policy.policyKey);
+				const baseRule = scope.kind === 'activity' && lane === 'base_activity' ? (await db.query<{ rule:string|null }>(
+					`SELECT base_rule_key AS rule FROM "ActivityTrainingPolicy" WHERE activity_id=$1 AND policy_key=$2`,[scope.activityId,policy.policyKey])).rows[0]?.rule : null;
+				const groups = Object.values(policy.groups).flatMap(group => {
+					if (!group || (scope.kind === 'faculty' && (group.key === '2.2') !== (lane === 'base_activity'))) return [];
+					const rules = (policy.rulesByGroup[group.key] ?? []).filter(option => allowsDeclarativePolicyLane(policy,option,lane))
+						.filter(({ rule,baseProjection }) => rule.metadata.scoring.eligibility !== 'review_required' &&
+						(scope.kind !== 'activity' || group.scope === 'occurrence' && rule.metadata.points >= 0 &&
+							(lane !== 'base_activity' || (baseProjection === 'native_occurrence' || baseProjection === 'semester_assessment') && rule.ruleKey === baseRule)));
+					if (!rules.length) return [];
+					return [{ groupKey:group.key,sectionKey:group.sectionKey,category:rules[0].category,display:display.display('scoring_group',group.key),
+						identity:group.scope === 'occurrence' ? 'occurrence' : 'semester_assessment',occurrenceKind:group.occurrenceKind,
+						awardEffect:rules.length > 1 ? 'replacement' : 'contribution',requiresOccurrenceRef:group.scope === 'occurrence',
+						requiresVerificationBasis:true,allowedStatuses:[],allowedPoints:[],
+						rules:rules.map(({ rule }) => {
+							const ids = group.key === '2.2' ? ['academic.registeredCourses','academic.completedCourseFeedback','academic.finalYear','academic.programFeedbackCompleted'] :
+								[...(rule.metadata.scoring.allOf ?? []),...(group.assessment?.appliesWhen ?? []),...workflowProofPredicates(rule.ruleKey,lane)].map(fact => fact.fact);
+							if (group.key !== '2.2' && group.assessment?.measurement) ids.push(group.assessment.measurement.fact);
+							const proofFacts = [...new Set(ids)].filter(id => !['participation.officialEligible','participation.requiredSessionsMet'].includes(id))
+								.map(id => ({ id,...policyFactDefinition(id) }));
+							return { ruleKey:rule.ruleKey,label:rule.metadata.description,display:display.display('rule',rule.ruleKey),
+								fixedPoints:rule.metadata.points,minimumPoints:null,maximumPoints:null,proofFacts };
+						}) }];
+				});
+				return { policyKey:policy.policyKey,interpretationRevision:policy.revision,semesterId:scope.semesterId,groups,
+					proof:{ lane,packageDigest:bound.compiled.digest,populationRef:bound.binding.populationRef } };
+			}
+			if (bound || lane === 'base_activity') throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','The declarative policy is unavailable');
 			const result=await readHistoricalTrainingPolicy(db,scope.semesterId);
 			if (result.kind !== 'resolved') throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
 			const text = await new TrainingPolicyTextRepository(db).load(result.binding.policyKey);
@@ -398,15 +559,21 @@ export class TrainingEvidenceReviewService {
 		});
 	}
 
-	async records(actor:string,scope:Scope,page:number,limit:number,studentNumber?:string) {
+	async records(actor:string,scope:Scope,page:number,limit:number,studentNumber?:string,lane?:PolicyLane) {
 		return withTransaction(this.pool,async db => {
-			if (scope.kind === 'activity') await readActivityAwardScope(db,actor,scope.activityId,false);
+			if (scope.kind === 'activity') {
+				if (lane === 'base_activity') await attendanceAccess(db,actor,scope.activityId,false,'score.submit');
+				else await readActivityAwardScope(db,actor,scope.activityId,false);
+			}
 			else await authorizeTrainingEvidenceFaculty(db,{ actor,...scope,studentIds:[] },this.options.faculty);
-			if ((await readHistoricalTrainingPolicy(db,scope.semesterId)).kind !== 'resolved') {
+			const bound = await readDeclarativeWorkflowPolicy(db,scope.semesterId);
+			if (bound?.kind !== 'resolved' && (bound || (await readHistoricalTrainingPolicy(db,scope.semesterId)).kind !== 'resolved')) {
 				throw new Function7Error(503,'SCORING_CONFIGURATION_REQUIRED','Historical policy is unavailable');
 			}
 			if (scope.kind === 'activity') {
-				const records = await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId,studentNumber);
+				const records = (await readActivityTrainingEvidence(db,scope.activityId,scope.semesterId,studentNumber,false,lane === 'base_activity'))
+					.filter(record => lane !== 'base_activity' || record.previousProof?.lane === lane ||
+						record.entry && 'policyProof' in record.entry && record.entry.policyProof?.lane === lane);
 				return { items:records.slice((page-1)*limit,page*limit).map(evidenceRecord),
 					pagination:{ page,limit,totalItems:records.length,totalPages:Math.max(1,Math.ceil(records.length/limit)) } };
 			}
@@ -416,23 +583,32 @@ export class TrainingEvidenceReviewService {
 			const { memberships }=await trainingEvidenceFacultyMemberships(db,{ actor,...scope,studentIds:ids },this.options.faculty);
 			const authorized=ids.filter(id=>memberships.get(id)===scope.facultyId);
             await bindF7ScoringSubjects(db,authorized,'staff_scoring',actor);
-            const result=await readTrainingEvidenceForStudents(db,scope.semesterId,authorized);
+			const result=(await readTrainingEvidenceForStudents(db,scope.semesterId,authorized))
+				.filter(record => !bound || (record.group === '2.2') === (lane === 'base_activity'));
 			return { items:result.slice((page-1)*limit,page*limit).map(evidenceRecord),
 				pagination:{ page,limit,totalItems:result.length,totalPages:Math.max(1,Math.ceil(result.length/limit)) } };
 		});
 	}
 
-	async create(actor:string,scope:Scope,raw:unknown[]) {
+	async create(actor:string,scope:Scope,raw:unknown[],lane?:PolicyLane) {
 		if (!raw.length || raw.length > evidenceUploadLimits.maxRows) throw forbidden('Provide between 1 and 5000 review rows');
-		return this.present(await this.lifecycle.preparedReview(actor,{ operation:'create',scope,
-			build:(db,_scope,policy)=>prepareDraft(db,actor,scope,policy,raw.map((value,index)=>({
-				rowId:String(index+1),inputRows:[index+1],raw:value,
-			})),this.options.faculty) }));
+		const selectedLane = lane ?? (scope.kind === 'activity' ? 'reviewed_activity' :
+			raw.every(value => object(object(value)?.policyProof)?.lane === 'base_activity') ? 'base_activity' : 'non_activity');
+		const inputs = raw.map((value,index) => ({ rowId:String(index+1),inputRows:[index+1],raw:value }));
+		return this.present(await this.lifecycle.preparedReview(actor,{ operation:'create',scope,lane:selectedLane,
+			build:(db,_scope,policy)=>prepareDraft(db,actor,scope,policy,inputs,this.options.faculty),
+			proof:(db,_scope,bound,_prior,prepare)=>prepareProofDraft(db,actor,scope,bound,selectedLane,inputs,this.options.faculty,prepare),
+		}));
 	}
 
-	publishAssessment(input: Parameters<TrainingAssessmentPublisher['publish']>[0]) {
+	publishAssessment(input: Parameters<TrainingAssessmentPublisher['publish']>[0], key?:string) {
 		if (!this.options.assessment) throw new Function7Error(503, 'EVIDENCE_WRITER_UNAVAILABLE', 'The assessment writer is unavailable');
-		return this.options.assessment.publish(input);
+		return this.options.assessment.publish(input,key);
+	}
+
+	readAssessment(input: Parameters<TrainingAssessmentPublisher['read']>[0]) {
+		if (!this.options.assessment) throw new Function7Error(503,'EVIDENCE_WRITER_UNAVAILABLE','The assessment writer is unavailable');
+		return this.options.assessment.read(input);
 	}
 
 	async get(actor:string,reviewId:string) {
@@ -440,14 +616,16 @@ export class TrainingEvidenceReviewService {
 	}
 
 	async repair(actor:string,reviewId:string,revision:number,edits:ReadonlyMap<string,unknown>,exclusions:ReadonlySet<string>) {
+		const nextInputs = (prior:unknown) => {
+			const { inputs } = prior as Draft;
+			for (const id of [...edits.keys(),...exclusions]) if (!inputs.some(row=>row.rowId===id)) throw forbidden('Unknown review row');
+			return inputs.map(row=>({ ...row,raw:edits.has(row.rowId) ? edits.get(row.rowId) : row.raw,
+				excluded:exclusions.has(row.rowId) || (!edits.has(row.rowId) && row.excluded) }));
+		};
 		return this.present(await this.lifecycle.preparedReview(actor,{ operation:'repair',reviewId,revision,
-			build:(db,scope,policy,prior)=>{
-				const { inputs }=prior as Draft;
-				for (const id of [...edits.keys(),...exclusions]) if (!inputs.some(row=>row.rowId===id)) throw forbidden('Unknown review row');
-				const next=inputs.map(row=>({ ...row,raw:edits.has(row.rowId) ? edits.get(row.rowId) : row.raw,
-					excluded:exclusions.has(row.rowId) || (!edits.has(row.rowId) && row.excluded) }));
-				return prepareDraft(db,actor,scope as Scope,policy,next,this.options.faculty);
-			} }));
+			build:(db,scope,policy,prior)=>prepareDraft(db,actor,scope,policy,nextInputs(prior),this.options.faculty),
+			proof:(db,scope,bound,prior,prepare)=>prepareProofDraft(db,actor,scope,bound,(prior as { lane:PolicyLane }).lane,
+				nextInputs(prior),this.options.faculty,prepare) }));
 	}
 
 	async cancel(actor:string,reviewId:string,revision:number) {
@@ -462,9 +640,21 @@ export class TrainingEvidenceReviewService {
 	}
 
 	private present(review:StoredEvidenceReview) {
-		return { previewId:review.reviewId,scope:scopeFields(review.scope as Scope),revision:review.revision,policyKey:review.policyKey,
+		const draft = review.prepared as (Draft & { lane?:PolicyLane }) | null;
+		const scope = scopeFields(review.scope);
+		const kind = draft?.lane === 'base_activity' ? (review.scope.kind === 'activity' ? 'base_activity' : 'semester_base') : scope.kind;
+		const byId = new Map(review.rows.map(item => [item.row.rowId,item]));
+		return { previewId:review.reviewId,scope:{ ...scope,kind },revision:review.revision,policyKey:review.policyKey,
 			interpretationRevision:review.interpretationRevision,expiresAt:new Date(review.expiresAt).toISOString(),
 			status:review.receipt ? 'confirmed' : review.cancelled ? 'cancelled' : review.expired ? 'expired' : 'open',
-			items:(review.prepared as Draft).items };
+			items:draft ? draft.items.map(item => {
+				const comparison = byId.get(item.rowId)?.comparison;
+				return comparison?.reason ? { ...item,disposition:'conflict',issues:[...item.issues,issue('ENTITLEMENT_REVIEW_REQUIRED',comparison.reason)] } : item;
+			}) : review.rows.map(item => ({
+				rowId:item.row.rowId, inputRows:item.row.inputRows, proposedPoints:stringPoints(item.points),
+				deltaPoints:null, disposition:item.comparison?.reason ? 'conflict' : 'ready',
+				issues:item.comparison?.reason ? [{ code:'ENTITLEMENT_REVIEW_REQUIRED', message:item.comparison.reason }] : [],
+				policyProof:item.policyProof,
+			})) };
 	}
 }

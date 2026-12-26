@@ -13,8 +13,10 @@ export const trainingScoresApi = {
   async currentPolicySummary() {
     return unwrap(await api.get<OwnedSummary>("/training-scores/me/current-policy-summary"));
   },
-  async policySummary(semesterId: string) {
-    return unwrap(await api.get<OwnedSummary>("/training-scores/me/policy-summary?" + new URLSearchParams({ semesterId })));
+  async policySummary(semesterId: string, includeFinalAggregates = false) {
+    const query = new URLSearchParams({ semesterId });
+    if (includeFinalAggregates) query.set("includeFinalAggregates", "true");
+    return unwrap(await api.get<OwnedSummary>("/training-scores/me/policy-summary?" + query));
   },
   async policyDetail(semesterId: string, category: number, sectionKey: string, ruleKey: string, page: number) {
     const query = new URLSearchParams({ semesterId, category:String(category), page:String(page) });

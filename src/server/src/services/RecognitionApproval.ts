@@ -3,19 +3,23 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { RequestError } from '../middleware/RequireRequestAccess.ts';
 import { hasCompatibleLegacyAward, readRecognitionScoreTuple } from '../repositories/LegacyScoringConfiguration.ts';
+import { readDeclarativeScoreProjection } from '../repositories/DeclarativeScoreProjection.ts';
 import { hasCompleteScoringInventory } from '../repositories/ScoringInventory.ts';
-import { readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
+import { readDeclarativeWorkflowPolicy, readHistoricalTrainingPolicy, trainingPolicyRetiredForWrites } from '../repositories/TrainingPolicyRepository.ts';
 import { verifiedPolicyOccurrenceInSemester } from '../repositories/SemesterRepository.ts';
 import { requestFingerprint, type ManagedRequest, type RequestAssignment } from '../repositories/RequestWorkflowRepository.ts';
 import { requireCurrentDecisionEvidence } from './RequestEvidenceService.ts';
 import { invalidRequest, type RequestSchemas } from './RequestInputs.ts';
-import { lockTrainingPolicyOccurrences, readRecognitionOccurrenceComparison } from './TrainingEvidenceOccurrence.ts';
+import { lockTrainingPolicyOccurrences, readRecognitionOccurrenceComparison, readTrainingPolicyEntitlements } from './TrainingEvidenceOccurrence.ts';
+import { policyProofContext, verifyReviewedPolicyProof, policyProofFactControls, type BoundEvidencePolicy } from './TrainingEvidenceProof.ts';
+import { Function7Error } from './Function7Access.ts';
 import { validateTrainingPolicyEntry } from './TrainingPolicyEvaluator.ts';
 import { conflictsOnPolicyOccurrence, policyOccurrenceEntitlementRef, policyOccurrenceKey, reviewedOccurrenceRef } from './TrainingPolicyOccurrence.ts';
 
 export type RecognitionCommand = Omit<RequestSchemas['ApproveRecognition'],'action'|'type'> & {
 	kind:'approve'; recognition:true;
 };
+export type RecognitionReview = Pick<RecognitionCommand,'rule'|'occurrenceVerification'|'evidenceIds'|'recognitionProof'|'requestedPoints'>;
 type Authorization = {
 	occurrenceRef:string; occurredAt:string; revision:string;
 	/** Compatibility projection only; the filed category is the shared ActivityCategory ID. */
@@ -37,7 +41,21 @@ const normalizedRef = (value: string, maximum: number) =>
 	value.length > 0 && value.length <= maximum && value.trim() === value && !value.includes('\0');
 const decimalId = (value: string) => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
 
-function actualInstant(value: string | undefined) {
+export function declarativeRecognitionRules(compiled: BoundEvidencePolicy['compiled']) {
+	return Object.values(compiled.interpretation.rules).filter(capability => capability !== undefined).filter(({ group,rule,category }) =>
+		group.scope === 'occurrence' && rule.metadata.points > 0 &&
+		compiled.interpretation.categoriesById[category]?.polarity === 'award' &&
+		rule.metadata.scoring.calculation === 'fixed_integer' && rule.metadata.scoring.eligibility !== 'review_required' &&
+		rule.metadata.scoring.allowedLanes.includes('recognition'));
+}
+
+export async function isInternalRecognitionSubject(db: PoolClient, subject: string, occurrenceRef?: string) {
+	const { rows:[row] } = await db.query<{ internal:boolean }>(`SELECT EXISTS (SELECT FROM "Activity"
+		WHERE activity_id=$1 OR activity_id=$2 OR lower(btrim(title))=lower(btrim($1))) AS internal`,[subject,occurrenceRef ?? null]);
+	return row.internal;
+}
+
+export function actualInstant(value: string | undefined) {
 	if (!value || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/i.test(value)) return;
 	const local = Date.parse(value.slice(0,19)+'Z');
 	const instant = Date.parse(value);
@@ -79,8 +97,82 @@ export class RecognitionApproval {
 		const ref = target.source?.occurrenceRef ?? reviewedOccurrenceRef(command.occurrenceVerification.sourceReference);
 		if (!ref) return invalidRequest('Provide the verified issuer and achievement reference');
 		const key = policyOccurrenceKey(head.ownerId,ref);
-		await lockTrainingPolicyOccurrences(db,[key]);
+		await lockTrainingPolicyOccurrences(db,[key,JSON.stringify([head.ownerId,'declarative-evidence']),
+			JSON.stringify([head.ownerId,String(head.semesterId),'declarative-evidence'])]);
 		return key;
+	}
+
+	private async declarativeContext(db:PoolClient, head:ManagedRequest, assignment:RequestAssignment, bound:BoundEvidencePolicy) {
+		if (head.status !== 'under_review' && head.status !== 'additional_information_required' ||
+			await trainingPolicyRetiredForWrites(db,bound.binding.policyKey)) return;
+		const target = await this.target(db,head,assignment);
+		if (!target || await isInternalRecognitionSubject(db,target.filed.subject)) return;
+		const choices = declarativeRecognitionRules(bound.compiled).filter(({ rule }) =>
+			!target.source || target.source.choices.some(choice => choice.ruleKey === rule.ruleKey));
+		return { ...target,choices };
+	}
+
+	private async selectProof(db:PoolClient, head:ManagedRequest, assignment:RequestAssignment, bound:BoundEvidencePolicy,
+		command:RecognitionReview, lock?:string) {
+		const ready = await this.declarativeContext(db,head,assignment,bound);
+		if (!ready) throw blocked();
+		const { source,filed } = ready;
+		const { binding } = bound;
+		const { semesterId } = binding;
+		const { ruleKey } = command.rule;
+		const capability = ready.choices.find(item => item.rule.ruleKey === ruleKey);
+		const occurrence = actualInstant(command.occurrenceVerification.occurredAt);
+		const occurrenceRef = source?.occurrenceRef ?? reviewedOccurrenceRef(command.occurrenceVerification.sourceReference);
+		const review = command.recognitionProof;
+		if (!capability || command.rule.policyKey !== binding.policyKey || !occurrence || !occurrenceRef ||
+			source && occurrence !== actualInstant(source.occurredAt) || review?.externalSubjectVerified !== true || review.eligible !== true ||
+			!command.evidenceIds.includes(review.evidenceId)) return invalidRequest('Verify the external occurrence, rule and current evidence');
+		if (lock !== undefined && lock !== policyOccurrenceKey(head.ownerId,occurrenceRef)) throw stale();
+		if (await isInternalRecognitionSubject(db,filed.subject,occurrenceRef)) return invalidRequest('Use a score appeal for an internal Activity');
+		const facts = { ...review.facts };
+		const firstRound = command.occurrenceVerification.firstRoundCompleted;
+		if (firstRound !== undefined) {
+			const fact = facts['competition.firstRoundCompleted'];
+			if (fact && fact.value !== firstRound) return invalidRequest('Resolve the first-round evidence');
+			facts['competition.firstRoundCompleted'] = { status:'verified', value:firstRound };
+		}
+		const achievementRef = review.achievementReference ? reviewedOccurrenceRef(review.achievementReference) : occurrenceRef;
+		if (!achievementRef) return invalidRequest('Supply a verified achievement reference');
+		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
+		const proof = await verifyReviewedPolicyProof(db,{
+			ruleKey,packageDigest:bound.compiled.digest,populationRef:binding.populationRef,lane:'recognition',eligible:true,
+			unit:{ kind:'occurrence',occurrenceKind:capability.group.occurrenceKind!,occurrenceRef },achievementRef,occurredAt:occurrence,
+			source:{ kind:'request_evidence',evidenceId:review.evidenceId,revision:String(head.revision),requestId:head.id },
+			facts: facts as Parameters<typeof verifyReviewedPolicyProof>[1]['facts'],
+		},bound,{ studentId:head.ownerId,semesterId,activityId:null,lane:'recognition',reviewId:head.id,
+			reviewRevision:head.revision,actor:assignment.managerId },head).catch(error => {
+			if (error instanceof Function7Error) return invalidRequest('Supply valid rule facts and verify the applicable occurrence instant');
+			throw error;
+		});
+		const candidate = { id:'recognition-proposal',sourceRef:'request:'+head.id,sourceRevision:String(head.revision),
+			ruleKey,activityId:null,achievementRef,context:policyProofContext(proof) };
+		const comparison = await readTrainingPolicyEntitlements(db,bound,head.ownerId,{ kind:'read',semesterId },[],undefined,{ candidate });
+		if (comparison.kind !== 'resolved') throw blocked();
+		const outcome = comparison.outcomes.find(item => item.id === candidate.id);
+		if (outcome?.state !== 'effective' || outcome.points === null) {
+			throw new RequestError(409,'ENTITLEMENT_CONFLICT','The verified rule is ineligible or conflicts with an existing entitlement');
+		}
+		const points = outcome.points;
+		if (command.requestedPoints !== undefined && command.requestedPoints !== points) return invalidRequest('Use the policy award amount');
+		const choice = await readDeclarativeScoreProjection(db,bound,ruleKey,'recognition',points,true);
+		if (!choice) throw blocked();
+		const fingerprint = requestFingerprint([head.id,head.version,head.revision,assignment,binding,ready.filed,source?.revision,
+			proof,command.occurrenceVerification.verificationBasis,[...command.evidenceIds].sort(),comparison.comparison,comparison.outcomes,choice,points]);
+		const token = createHmac('sha256',this.signingKey).update('recognition-proof:'+fingerprint).digest('base64url');
+		return { source,filed,binding,semesterId,occurrence,occurrenceRef,points,choice,token,proof,comparison:comparison.comparison,
+			entitlementRef:policyOccurrenceEntitlementRef(head.ownerId,occurrenceRef,capability.group.key) };
+	}
+
+	async preview(db:PoolClient, head:ManagedRequest, assignment:RequestAssignment, command:RecognitionReview) {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound?.kind !== 'resolved') throw blocked();
+		const selected = await this.selectProof(db,head,assignment,bound,command);
+		return { decisionToken:selected.token,points:selected.points };
 	}
 
 	private async compare(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, heldKey?: string) {
@@ -117,7 +209,25 @@ export class RecognitionApproval {
 		return { ...target,token,historical,claims,choices,semesterId };
 	}
 
-	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, includeDisplay = true) {
+	async review(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, includeDisplay = true): Promise<Pick<RequestSchemas['ReviewContext'],
+		'blockerCodes'|'duplicateReview'|'decisionToken'|'recognitionProofRequired'|'policyChoices'>> {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound) {
+			if (bound.kind !== 'resolved') return { blockerCodes:['SCORING_CONFIGURATION_REQUIRED'],recognitionProofRequired:true,
+				duplicateReview:{ priorResults:[],comparators:'essential_unavailable' as const } };
+			const ready = await this.declarativeContext(db,head,assignment,bound);
+			const choices: ReturnType<typeof declarativeRecognitionRules> = [];
+			for (const candidate of ready?.choices ?? []) {
+				const { rule } = candidate;
+				if (await readDeclarativeScoreProjection(db,bound,rule.ruleKey,'recognition',rule.metadata.points,false)) choices.push(candidate);
+			}
+			const text = ready && includeDisplay ? await new TrainingPolicyTextRepository(db).load(bound.binding.policyKey) : undefined;
+			return { blockerCodes:choices.length ? [] : ['SCORING_CONFIGURATION_REQUIRED'],recognitionProofRequired:true,
+				duplicateReview:{ priorResults:[],comparators:'essential_unavailable' as const },
+				policyChoices:choices.map(({ rule }) => ({ rule:{ policyKey:bound.compiled.policyKey,ruleKey:rule.ruleKey },
+					semesterId:String(head.semesterId),label:rule.metadata.description ?? rule.ruleKey,display:text?.display('rule',rule.ruleKey),
+					proofFacts:policyProofFactControls(rule,'recognition') })) };
+		}
 		const context = await this.compare(db,head,assignment);
 		const text = context && includeDisplay ? await new TrainingPolicyTextRepository(db).load(context.historical.binding.policyKey) : undefined;
 		return {
@@ -132,6 +242,14 @@ export class RecognitionApproval {
 	}
 
 	async decide(db: PoolClient, head: ManagedRequest, assignment: RequestAssignment, command: RecognitionCommand, heldKey: string) {
+		const bound = await readDeclarativeWorkflowPolicy(db,String(head.semesterId));
+		if (bound) {
+			if (bound.kind !== 'resolved') throw stale();
+			const selected = await this.selectProof(db,head,assignment,bound,command,heldKey);
+			const supplied = Buffer.from(command.decisionToken);
+			if (supplied.length !== selected.token.length || !timingSafeEqual(supplied,Buffer.from(selected.token))) throw stale();
+			return this.materialize(db,head,assignment,command,selected,{ policyProof:selected.proof,comparison:selected.comparison });
+		}
 		const ready = await this.compare(db,head,assignment,heldKey);
 		const supplied = Buffer.from(command.decisionToken);
 		if (!ready || supplied.length !== ready.token.length || !timingSafeEqual(supplied,Buffer.from(ready.token))) throw stale();
@@ -169,6 +287,17 @@ export class RecognitionApproval {
 		await requireCurrentDecisionEvidence(db,head,command.evidenceIds);
 		const choice = selected ?? await readRecognitionScoreTuple(db,semesterId,entry.points);
 		if (!choice || selected && !await hasCompatibleLegacyAward(db, { ...choice, semesterId, points:entry.points })) throw blocked();
+		return this.materialize(db,head,assignment,command,{ source,filed,binding,semesterId,occurrence,occurrenceRef,
+			entitlementRef,choice,points:entry.points },{ requiredSessionsMet,firstRoundCompleted });
+	}
+
+	private async materialize(db:PoolClient,head:ManagedRequest,assignment:RequestAssignment,command:RecognitionCommand, selected:{
+		source?:Authorization; filed:FiledRecognition; binding:Pick<BoundEvidencePolicy['binding'],'policyKey'|'interpretationRevision'|'approvalRef'>;
+		semesterId:string; occurrence:string; occurrenceRef:string; entitlementRef:string; points:number;
+		choice:{ criterionId:string; policyVersionId:string };
+	}, lineage:{ requiredSessionsMet?:boolean; firstRoundCompleted?:boolean; policyProof?:unknown; comparison?:string }) {
+		const { source,filed,binding,semesterId,occurrence,occurrenceRef,entitlementRef,choice,points } = selected;
+		const { ruleKey } = command.rule;
 		const { rows:[effect] } = await db.query<{ appealId:string; recognitionId:string; scoreId:string }>(`
 			WITH approval AS (
 				INSERT INTO "Appeal" (submitted_by_user_id,type,description,status,assigned_to_user_id,reviewed_by_user_id,response,submitted_at,reviewed_at)
@@ -187,7 +316,7 @@ export class RecognitionApproval {
 			SELECT appeal_id::text AS "appealId",recognition_id::text AS "recognitionId",score_id::text AS "scoreId"
 			FROM scored JOIN recognized USING(recognition_id)`,
 		[head.ownerId,filed.description,assignment.managerId,head.submittedAt,filed.subject,occurrence,source?.legacyCategory ?? 'other',
-			semesterId,choice.criterionId,choice.policyVersionId,entry.points]);
+			semesterId,choice.criterionId,choice.policyVersionId,points]);
 		await db.query(`INSERT INTO "RecognitionEntitlement"
 			(score_id,student_id,occurrence_ref,entitlement_ref,policy_key,interpretation_revision,rule_key)
 		VALUES ($1,$2,$3,$4,$5,$6,$7)`,[effect.scoreId,head.ownerId,occurrenceRef,entitlementRef,
@@ -196,8 +325,7 @@ export class RecognitionApproval {
 			effectRef:'recognition:'+effect.recognitionId,basis:{ ...effect,semesterId,occurrenceRef,
 				entitlementRef,occurrenceVerification:command.occurrenceVerification,authorityRevision:source?.revision ?? String(head.revision),
 				interpretationRevision:binding.interpretationRevision,policyApprovalRef:binding.approvalRef,rule:command.rule,
-				requiredSessionsMet, firstRoundCompleted,
-				originalProposal:filed.originalProposal,proposal:filed.proposal,requestedPoints:command.requestedPoints,points:entry.points,
+				...lineage,originalProposal:filed.originalProposal,proposal:filed.proposal,requestedPoints:command.requestedPoints,points,
 				evidenceIds:command.evidenceIds,verificationBasis:command.verificationBasis,
 				entitlementBasis:command.entitlementBasis,ruleSelectionBasis:command.ruleSelectionBasis } };
 	}

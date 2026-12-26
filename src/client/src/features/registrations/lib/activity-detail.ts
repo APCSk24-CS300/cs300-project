@@ -81,6 +81,7 @@ export interface ActivityDetailPageModel {
   topic: "a" | "b" | "neither" | null;
   score: { basePoints: number; criterion: string } | null;
   announcements: { id: string; title: string; body: string; publishedAt: Date }[];
+  files: { id: string; name: string; sizeBytes: number }[];
 }
 
 const ACTIVE: readonly string[] = ["confirmed", "waitlisted", "pending_approval"];
@@ -147,6 +148,7 @@ export function toActivityDetailModel(detail: ActivityRegistrationDetail): Activ
     topic: detail.topic ?? null,
     score: detail.score ? { basePoints: detail.score.basePoints, criterion: detail.score.criterion } : null,
     announcements: detail.announcements ?? [],
+    files: (detail.files ?? []).map((f) => ({ id: f.attachmentId, name: f.fileName, sizeBytes: f.sizeBytes })),
   };
 }
 

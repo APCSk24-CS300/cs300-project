@@ -20,14 +20,16 @@ function entry(id: string, title: string, outcome: Detail["outcome"], extra: Par
   return {
     registrationId: id, activity: { activityId: `HISTORY-${id}`, title, completedAt, scoringSemesterId: "20261" },
     semesterIds: ["20261"], outcome, corrected: false, deadlineAt: "2026-12-09T03:00:00.000Z",
-    verifiedAt: outcome === "verified" ? completedAt : null, integrityIssue: null,
+    verifiedAt: outcome === "verified" ? completedAt : null, integrityIssue: null, officialVersion: null,
     attendance: { countedSessions: outcome === "not_eligible" ? 0 : 1, minimumAttendedSessions: 1 }, ...extra,
   };
 }
 
 const ownFixture = [
   entry("106", "Research skills workshop", "pending_verification"),
-  entry("104", "Community service day", "verified"),
+  entry("104", "Community service day", "verified", {
+    officialVersion: { version: 1, confirmedAt: "2026-12-05T03:00:00.000Z", state: "pending_reconfirmation" },
+  }),
   entry("103", "Campus cleanup", "not_eligible", { corrected: true }),
   entry("102", "Mentoring programme", null, { integrityIssue: "MISSING_VERIFIED_PARTICIPATION" }),
   entry("101", "Open participation week", null, { dependencyCode: "ATTENDANCE_EVIDENCE_UNAVAILABLE",
@@ -71,9 +73,7 @@ export const function7HistoryHandlers = [
     const rows = historyFor(user.id).filter(row => (!semester || row.semesterIds.includes(semester)) &&
       (!activity || row.activity.activityId === activity));
     const items = rows.slice((page - 1) * limit, page * limit).map(
-      ({ registrationId, activity, semesterIds, outcome, corrected, deadlineAt, verifiedAt, integrityIssue, dependencyCode }) => ({
-        registrationId, activity, semesterIds, outcome, corrected, deadlineAt, verifiedAt, integrityIssue, dependencyCode,
-      }));
+      ({ attendance: _attendance, ...item }) => item);
     return ok({ items, pagination: { page, limit, totalItems: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit)) } }, 200, headers);
   })),
   http.get(apiUrl(`${listPath}/:registrationId`), student(({ params, request }, { user }) => {

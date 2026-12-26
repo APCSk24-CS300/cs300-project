@@ -5,6 +5,18 @@ import { SemesterPolicyPublisher } from '../services/SemesterPolicyPublisher.ts'
 import { normalRequests } from '../services/NormalRequests.ts';
 import DbConnection from './db.ts';
 
+/** Match the effective and session role contract used by private scoring scopes. */
+export async function verifyRestrictedRuntime() {
+	try {
+		const { rows:[identity] } = await DbConnection.pool.query<{ role: string; sessionRole: string }>(`
+			SELECT current_user AS role, session_user AS "sessionRole"`);
+		return identity?.role === 'app_runtime' && identity.sessionRole === identity.role;
+	} catch (error) {
+		console.error('[DB] Restricted runtime verification failed', error instanceof Error ? error.name : 'unknown');
+		return false;
+	}
+}
+
 const officeId = process.env.STUDENT_AFFAIRS_OFFICE_ID?.trim();
 export const facultyAuthority = officeId ? new FacultyAuthority(officeId) : undefined;
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { ActivityRegistrationView } from "@/features/registrations/components/ActivityRegistrationView";
 import { ManagerRegistrationsView } from "@/features/registrations/components/ManagerRegistrationsView";
 import { MyRegistrationsView } from "@/features/registrations/components/MyRegistrationsView";
@@ -8,6 +9,8 @@ import { OpenActivitiesView } from "@/features/registrations/components/OpenActi
 import { REGISTRATION_CONTENT } from "@/features/registrations/config/content";
 import { RealRegistrationService, type RegistrationService } from "@/features/registrations/services/registration.service";
 import { readRegistrationDb, resetRegistrationDb, updateRegistrationDb } from "@/mocks/db/registration-store";
+import { server } from "@/mocks/node";
+import { apiUrl } from "@/mocks/utils/shape";
 import { expectNoA11yViolations, renderWithProviders, signInAs } from "../../../../tests/test-utils";
 
 /**
@@ -139,6 +142,7 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
     const first = renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" />);
     expect(await screen.findByText("Community Service")).toBeInTheDocument();
     expect(screen.getByText("Enabled when full")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Files" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Registration" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Follow/ })).not.toBeInTheDocument();
     first.unmount();
@@ -166,6 +170,27 @@ describe("ActivityRegistrationView (UC-10, UC-13)", () => {
     expect(screen.getByRole("button", { name: "Extra information" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", expect.stringContaining(encodeURIComponent("Linh Trung campus, Room A12")));
     await expectNoA11yViolations(container);
+  });
+
+  it("lists the files of the activity, downloads one by its name and reports a failed download", async () => {
+    signInAs(STUDENT);
+    const real = new RealRegistrationService();
+    const service = failing({ getActivity: async (id) => ({ ...(await real.getActivity(id)), files: [{ attachmentId: "800", fileName: "rules.pdf", sizeBytes: 2048 }] }) });
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:rules");
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+    server.use(http.get(apiUrl("/activities/:activityId/attachments/:attachmentId"), () => new HttpResponse(new Uint8Array([1]), { headers: { "Content-Type": "application/pdf" } })));
+    renderWithProviders(<ActivityRegistrationView activityId="ACT-M01" service={service} />);
+    const button = await screen.findByRole("button", { name: "Download rules.pdf" });
+    await userEvent.click(button);
+    await waitFor(() => expect(saved).toEqual(["rules.pdf"]));
+    server.use(http.get(apiUrl("/activities/:activityId/attachments/:attachmentId"), () => HttpResponse.json({ success: false, code: "NOT_FOUND", message: "No", errors: [] }, { status: 404 })));
+    await userEvent.click(button);
+    expect(await screen.findByText("Could not download the file. Please try again.")).toBeInTheDocument();
+    create.mockRestore();
+    revoke.mockRestore();
+    click.mockRestore();
   });
 
   it("shows pending approval, no seat limit, no schedule, few places and a cancelled activity from the detail response", async () => {
@@ -220,6 +245,17 @@ describe("MyRegistrationsView (UC-11, UC-12, UC-13 A7)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel registration for English Speaking Club" })).not.toBeInTheDocument());
   });
 
+  it("keeping the registration in the confirmation dialog changes nothing (UC-11 A1)", async () => {
+    signInAs(STUDENT);
+    renderWithProviders(<MyRegistrationsView />);
+    const before = readRegistrationDb().registrations.map((r) => [r.id, r.status]);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel registration for English Speaking Club" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(readRegistrationDb().registrations.map((r) => [r.id, r.status])).toEqual(before);
+    expect(screen.getByRole("button", { name: "Cancel registration for English Speaking Club" })).toBeInTheDocument();
+  });
+
   it("leaves the waiting list", async () => {
     signInAs(STUDENT);
     renderWithProviders(<MyRegistrationsView />);
@@ -265,6 +301,16 @@ describe("ManagerRegistrationsView (UC-14)", () => {
     expect(await screen.findByText(/Hoàng Gia Bảo's registration was cancelled/)).toBeInTheDocument();
     expect(screen.getByText(/1 student\(s\) on the waiting list were confirmed/)).toBeInTheDocument();
     expect(readRegistrationDb().audit).toEqual([expect.objectContaining({ action: "registration.cancel", reason: "Student asked by email" })]);
+  });
+
+  it("shows a retryable error when the assigned activities cannot load (SC-005)", async () => {
+    signInAs(MANAGER);
+    const listManagedActivities = vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce([]);
+    renderWithProviders(<ManagerRegistrationsView service={failing({ listManagedActivities })} />);
+    expect(await screen.findByText(REGISTRATION_CONTENT.manager.errorTitle)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: REGISTRATION_CONTENT.retry }));
+    expect(await screen.findByText(REGISTRATION_CONTENT.manager.noActivitiesTitle)).toBeInTheDocument();
+    expect(listManagedActivities).toHaveBeenCalledTimes(2);
   });
 
   it("shows an empty state when the manager has no activities", async () => {

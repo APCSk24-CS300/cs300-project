@@ -29,13 +29,13 @@ flowchart LR
 
     university["University Services<br/>(External linked websites)"]
     ai["External AI API<br/>(Google Gemini)"]
-    notifications["External Service<br/>(Planned: notification provider TBD)"]
+    notifications["External Email Webhook<br/>(EXTERNAL_EMAIL_SERVICE_URL)"]
 
     user -->|"HTTPS"| web
     web -.->|"HTTPS hyperlinks"| university
     api -->|"PostgreSQL / TLS"| db
     api -->|"REST / JSON / HTTPS"| ai
-    api -.->|"Notifications"| notifications
+    api -.->|"POST + idempotency-key"| notifications
 
     classDef person fill:#E8F1FD,stroke:#2864A0,color:#18385B,stroke-width:1.5px;
     classDef component fill:#176B91,stroke:#104D68,color:#FFFFFF,stroke-width:1.5px;
@@ -54,4 +54,6 @@ The diagram shows the target Vercel deployment for myHCMUS. Users access the Nex
 
 The API connects to the provider-managed PostgreSQL database over TLS through a pooled endpoint. The database is provisioned through a Vercel Marketplace integration, with its connection string supplied to the API through environment variables. Docker Compose and its database volume remain part of local development.
 
-The backend calls Google Gemini through its REST API for AI assistant requests. The notification service is shown as planned, with its provider still to be selected. University Services are reached through HTTPS hyperlinks only; they are not direct API or database integrations.
+The backend calls Google Gemini through its REST API for AI assistant requests. Email notifications are dispatched via `ExternalEmailClient` (`src/server/src/clients/EmailClient.ts`) over HTTPS to the configured `EXTERNAL_EMAIL_SERVICE_URL` webhook with an `idempotency-key` header and 30-second timeout, driven by in-process background workers (`notificationDeliveryWorker.ts` and `notificationReminders.ts`). Uploaded avatars persist on `/app/data/avatars` (declared as a volume in `src/server/Dockerfile`). University Services are reached through HTTPS hyperlinks only; they are not direct API or database integrations.
+
+*Verified against `dev` on 22/12/2026 (`src/client/package.json`: Next.js `16.4.6`, React `19.3.0`; `src/server/package.json`: Express `^5.2.1`; `src/server/Dockerfile`: `node:22`; `src/docker-compose.yml`, `src/docker-compose.hosted.yml`).*

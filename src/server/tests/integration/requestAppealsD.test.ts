@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
+import type { PoolClient } from 'pg';
+import { withTransaction } from '../../src/repositories/AdminAudit.ts';
+import { FacultyAppealWindowService } from '../../src/services/FacultyAppealWindowService.ts';
 import { applyRequestsMigration, requestsDatabaseUrl, requestsFixture } from '../helpers/requestsPostgres.ts';
 import { requestRecognitionHttp } from '../helpers/requestRecognitionHttp.ts';
 
@@ -45,7 +48,10 @@ test('UC-26 distinguishes first publication, unavailability and a published inel
 	const id=filed.original.requestId;
 	assert.match(id,/^m-/);
 	assert.equal(filed.current.status,'pending_review');
-	assert.equal((await http.json('/requests',201,request)).data.replayed,true);
+	const replay=(await http.json('/requests',201,request)).data;
+	assert.equal(replay.replayed,true);
+	assert.deepEqual(replay.original,filed.original);
+	assert.deepEqual((await http.json('/requests',200)).data.items.map((item:{requestId:string})=>item.requestId),[id]);
 	assert.equal((await http.json('/requests/'+id,200)).data.subjectDetails.registrationId,'1');
 	assert.equal((await http.json(activityOptions,200)).data.potentialMatches[0].requestId,id);
 	assert.equal((await pool.query('SELECT count(*) FROM "TrainingScore"')).rows[0].count,'0');
@@ -70,7 +76,8 @@ test('UC-33 files missing, correction and revocation claims with owned logical s
 	const filedIds = new Set<string>();
 	for (const [subject,claim] of [['occurrence','missing'],['assessment','incorrect'],['assessment','revoke']]) {
 		const context=(await http.json(policyOptions(subject),200)).data;
-		if (subject === 'occurrence') assert.deepEqual(context.policySubjects.find(item=>item.subjectRef==='fixture:occurrence').display,display);
+		if (subject === 'occurrence') assert.deepEqual(
+			context.policySubjects.find((item: { subjectRef: string }) => item.subjectRef === 'fixture:occurrence').display,display);
 		const draftKey='draft-'+claim;
 		const input={type:'non_activity_score_appeal',semesterId:'1',policySubjectRef:'fixture:'+subject,claim,
 			draftKey,contextToken:context.contextToken,description:'One policy subject',uploadHandles:[await http.stage(draftKey)]};
@@ -233,4 +240,47 @@ test('faculty window is unconfigured until initial save, rejects a future filing
 		await http.json('/requests',412,write({type:'activity_score_appeal',activityId:'F7-ACT',draftKey,
 			contextToken:context.contextToken,description:'Attempt with stale window',uploadHandles:[upload]}));
 		assert.equal((await http.json('/requests',200)).data.items.length,0);
+	});
+
+test('manual appeal windows include opening and exclude closing at Vietnam local midnight for each faculty scope',
+	{skip:!requestsDatabaseUrl}, async t => {
+		const { pool, close } = await requestsFixture();
+		t.after(close);
+		await applyRequestsMigration(pool);
+		await pool.query(`
+			INSERT INTO "Faculty" (faculty_id,code,name) VALUES ('HIST','HIST','Historical faculty');
+			INSERT INTO "FacultyAppealWindow" (faculty_id,scoring_semester_id,opens_at,closes_at,updated_by_user_id,version)
+			VALUES ('F7',1,'2027-01-08T00:00:00+07:00','2027-01-09T00:00:00+07:00','f7-manager',2),
+				('HIST',1,'2027-01-09T00:00:00+07:00','2027-01-10T00:00:00+07:00','f7-manager',4)`);
+		const windows = new FacultyAppealWindowService(pool,{
+			currentFaculty:async () => 'F7',
+			semesterFaculty:async () => 'HIST',
+			options:async () => null,
+			manage:async () => 'denied',
+		});
+
+		await withTransaction(pool,async db => {
+			for (const [instant,current,historical] of [
+				['2027-01-07T16:59:59.999999Z','closed','closed'],
+				['2027-01-07T17:00:00Z','ready','closed'],
+				['2027-01-08T16:59:59.999999Z','ready','closed'],
+				['2027-01-08T17:00:00Z','closed','ready'],
+				['2027-01-09T17:00:00Z','closed','closed'],
+			]) {
+				// Run the normal PostgreSQL predicate and locks with an exact fixture clock.
+				let windowReads = 0;
+				const clock = { query: (sql: string, params: unknown[]) => {
+					if (sql.includes('"FacultyAppealWindow"')) windowReads++;
+					return sql.includes('clock_timestamp()')
+						? db.query(sql.replace('clock_timestamp()', '$3::timestamptz'), [...params,instant])
+						: db.query(sql,params);
+				} } as unknown as PoolClient;
+				const activity = await windows.student(clock,'f7-s1','1','current',true);
+				const assessment = await windows.student(clock,'f7-s1','1','scoring_semester',true);
+				assert.deepEqual([activity.state,activity.window.facultyId,activity.window.version],[current,'F7',2],instant);
+				assert.deepEqual([assessment.state,assessment.window.facultyId,assessment.window.version],[historical,'HIST',4],instant);
+				assert.equal((await windows.student(clock,'f7-s1','2','current')).state,'unconfigured');
+				assert.equal(windowReads,3);
+			}
+		});
 	});

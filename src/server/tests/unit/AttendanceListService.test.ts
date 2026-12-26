@@ -15,7 +15,14 @@ test('an excluded invalid file cannot replace a saved list with zero valid rows'
 	assert.equal(review.counts.excluded, 1);
 	assert.equal(review.requiresDestructiveAcknowledgement, true);
 	assert.equal(review.requiresReason, true);
-	assert.equal(reviewAttendanceList(session, roster, [], 'replace', true, 'manual').canSave, true);
+	const manual = reviewAttendanceList(session, roster, [], 'replace', true, 'manual');
+	assert.equal(manual.canSave, true);
+	assert.deepEqual(manual.final, []);
+	assert.deepEqual(manual.removed.map(student => student.registrationId), ['1']);
+	assert.equal(manual.counts.removed, 1);
+	assert.equal(manual.counts.finalCount, 0);
+	assert.equal(manual.requiresDestructiveAcknowledgement, true);
+	assert.equal(manual.requiresReason, true);
 });
 
 test('duplicate matched IDs are counted once without adding an existing attendee', () => {

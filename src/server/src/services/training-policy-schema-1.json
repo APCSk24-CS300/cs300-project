@@ -1,0 +1,684 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:myhcmus:training-policy-schema-1",
+  "title": "myHCMUS canonical declarative training policy package",
+  "description": "Closed R1B declarative training policy shape with v3 extensions. Registered predicate types and declared scopes are enforced by semantic validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "definition": {
+      "$ref": "#/$defs/definition"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/section"
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "minItems": 1,
+      "maxItems": 512
+    }
+  },
+  "required": ["definition", "sections", "rules"],
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "termId": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,9}$",
+      "maxLength": 10,
+      "description": "Exact Semester.semester_id as canonical decimal text; semantic validator also checks int32 and approved calendar."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^(?:0|-?(?:[1-9][0-9]{0,8}(?:\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$",
+      "maxLength": 17
+    },
+    "signedPoints": {
+      "type": "integer",
+      "minimum": -999999,
+      "maximum": 999999
+    },
+    "awardPoints": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "categoryId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documentRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "interpretationRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "sourceDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": ["documentRef", "interpretationRef"]
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/categoryId"
+        },
+        "order": {
+          "$ref": "#/$defs/order"
+        },
+        "polarity": {
+          "enum": ["award", "deduction"]
+        },
+        "cap": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/awardPoints"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["category", "order", "polarity", "cap"]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sectionKey": {
+          "$ref": "#/$defs/key"
+        },
+        "category": {
+          "$ref": "#/$defs/categoryId"
+        }
+      },
+      "required": ["sectionKey", "category"]
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/decimal"
+        },
+        "upper": {
+          "$ref": "#/$defs/decimal"
+        },
+        "lowerInclusive": {
+          "type": "boolean"
+        },
+        "upperInclusive": {
+          "type": "boolean"
+        }
+      },
+      "required": ["lower", "upper", "lowerInclusive", "upperInclusive"]
+    },
+    "predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "op": {
+          "enum": ["eq", "in", "lt", "lte", "gt", "gte"]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "maxLength": 100
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "minItems": 1,
+              "maxItems": 11,
+              "uniqueItems": true
+            }
+          ]
+        }
+      },
+      "required": ["fact", "op", "value"]
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/predicate"
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxOccurrences": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "maxPoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999
+        }
+      },
+      "required": [],
+      "minProperties": 1
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fact": {
+          "enum": ["academic.gpa", "academic.gpaImprovement", "academic.courseFeedbackRatio"]
+        },
+        "unit": {
+          "enum": ["grade_0_10", "grade_delta", "ratio"]
+        },
+        "domain": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minimum": {
+              "$ref": "#/$defs/decimal"
+            },
+            "maximum": {
+              "$ref": "#/$defs/decimal"
+            }
+          },
+          "required": ["minimum", "maximum"]
+        }
+      },
+      "required": ["fact", "unit", "domain"]
+    },
+    "assessmentGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "confirmation": {
+          "enum": ["fact_only", "allow_attested_zero"],
+          "default": "fact_only"
+        },
+        "appliesWhen": {
+          "$ref": "#/$defs/conditions"
+        },
+        "measurement": {
+          "$ref": "#/$defs/measurement"
+        }
+      },
+      "required": []
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "sectionKey": {
+          "$ref": "#/$defs/key"
+        },
+        "scope": {
+          "enum": ["semester", "occurrence"]
+        },
+        "occurrenceKind": {
+          "enum": ["activity", "competition", "program", "donation", "health_title", "prize", "certification", "service", "survey", "publication", "orientation_round", "disciplinary_decision", "reviewed_occurrence", "round", "project"]
+        },
+        "outcome": {
+          "enum": ["single", "highest"]
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "assessment": {
+          "$ref": "#/$defs/assessmentGroup"
+        }
+      },
+      "required": ["key", "sectionKey", "scope", "outcome"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "occurrence"
+              }
+            },
+            "required": ["scope"]
+          },
+          "then": {
+            "required": ["occurrenceKind"],
+            "not": {
+              "required": ["assessment"]
+            }
+          },
+          "else": {
+            "not": {
+              "required": ["occurrenceKind"]
+            },
+            "properties": {
+              "outcome": {
+                "const": "single"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "$ref": "#/$defs/key"
+        },
+        "calculation": {
+          "enum": ["fixed_integer", "measurement_band"]
+        },
+        "measurement": {
+          "$ref": "#/$defs/band"
+        },
+        "eligibility": {
+          "enum": ["reviewed", "review_required"],
+          "default": "reviewed"
+        },
+        "allowedLanes": {
+          "type": "array",
+          "items": {
+            "enum": ["base_activity", "reviewed_activity", "non_activity", "recognition"]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "allOf": {
+          "$ref": "#/$defs/conditions"
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "tieOrder": {
+          "$ref": "#/$defs/order"
+        },
+        "attestationRequired": {
+          "type": "boolean",
+          "default": false
+        },
+        "baseEligibility": {
+          "const": "official_activity"
+        }
+      },
+      "required": ["group", "calculation", "allowedLanes"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "calculation": {
+                "const": "measurement_band"
+              }
+            },
+            "required": ["calculation"]
+          },
+          "then": {
+            "required": ["measurement"]
+          },
+          "else": {
+            "not": {
+              "required": ["measurement"]
+            }
+          }
+        }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ruleKey": {
+          "$ref": "#/$defs/key"
+        },
+        "sectionKey": {
+          "$ref": "#/$defs/key"
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/key"
+            },
+            "section": {
+              "$ref": "#/$defs/key"
+            },
+            "points": {
+              "$ref": "#/$defs/signedPoints"
+            },
+            "scoring": {
+              "$ref": "#/$defs/scoring"
+            },
+            "description": {
+              "$ref": "#/$defs/text"
+            },
+            "sourceFrequency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "required": ["id", "section", "points", "scoring"]
+        }
+      },
+      "required": ["ruleKey", "sectionKey", "metadata"]
+    },
+    "grade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gradeKey": {
+          "$ref": "#/$defs/key"
+        },
+        "minimumInclusive": {
+          "$ref": "#/$defs/awardPoints"
+        }
+      },
+      "required": ["gradeKey", "minimumInclusive"]
+    },
+    "ceiling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "discipline": {
+          "enum": ["reprimand", "warning"]
+        },
+        "gradeKey": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "required": ["discipline", "gradeKey"]
+    },
+    "assessmentPredicate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/predicate"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "fact": {
+              "enum": ["assessment.discipline", "assessment.suspended", "assessment.expelled", "assessment.specialStatus"]
+            }
+          },
+          "required": ["fact"]
+        }
+      ]
+    },
+    "exception": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assessmentPredicate"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "outcome": {
+          "enum": ["fixed_total", "not_assessed", "requires_review"]
+        },
+        "points": {
+          "$ref": "#/$defs/awardPoints"
+        }
+      },
+      "required": ["key", "when", "outcome"],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "fixed_total"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["points"]
+          },
+          "else": {
+            "not": {
+              "required": ["points"]
+            }
+          }
+        }
+      ]
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minimum": {
+          "$ref": "#/$defs/awardPoints"
+        },
+        "maximum": {
+          "$ref": "#/$defs/awardPoints"
+        },
+        "gradeBands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grade"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "ceilings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ceiling"
+          },
+          "minItems": 0,
+          "maxItems": 2,
+          "default": []
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/exception"
+          },
+          "minItems": 0,
+          "maxItems": 24,
+          "default": []
+        },
+        "aggregation": {
+          "enum": ["none", "assessed_semester_mean"],
+          "default": "none"
+        }
+      },
+      "required": ["minimum", "maximum", "gradeBands"]
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": ["allow", "exclusive", "priority", "requires", "review"]
+        },
+        "sourceGroup": {
+          "$ref": "#/$defs/key"
+        },
+        "targetGroup": {
+          "$ref": "#/$defs/key"
+        },
+        "scope": {
+          "enum": ["same_activity", "same_occurrence", "same_achievement", "same_semester"]
+        }
+      },
+      "required": ["op", "sourceGroup", "targetGroup", "scope"]
+    },
+    "localeLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": ["label"]
+    },
+    "localization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["category", "section", "rule", "scoring_group", "grade"]
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "vi": {
+          "$ref": "#/$defs/localeLabel"
+        },
+        "en": {
+          "$ref": "#/$defs/localeLabel"
+        }
+      },
+      "required": ["kind", "key", "vi", "en"]
+    },
+    "definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/key"
+        },
+        "schemaVersion": {
+          "const": "training-policy-schema-1"
+        },
+        "evaluator": {
+          "const": "training-policy-declarative-1"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "populationRef": {
+          "enum": ["standard-full-time", "school-wide"]
+        },
+        "effectiveFromSemesterId": {
+          "$ref": "#/$defs/termId"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/category"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "assessment": {
+          "$ref": "#/$defs/assessment"
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relation"
+          },
+          "minItems": 0,
+          "maxItems": 512,
+          "default": []
+        },
+        "localization": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/localization"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        }
+      },
+      "required": ["id", "schemaVersion", "evaluator", "source", "populationRef", "effectiveFromSemesterId", "categories", "groups", "assessment", "localization"]
+    }
+  }
+}

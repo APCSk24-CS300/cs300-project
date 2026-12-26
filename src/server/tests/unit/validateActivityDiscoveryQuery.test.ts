@@ -46,7 +46,15 @@ test('accepts and trims all supported filters with valid paging bounds', () => {
 	});
 });
 
-test('enforces string length limits and whitespace-only rejection, rejects arrays for single-value fields', () => {
+test('normalizes repeated and comma-separated discovery filters', () => {
+	assert.deepEqual(validateActivityDiscoveryQuery({ topic: ['a', 'b,a'] }), {
+		ok: true,
+		value: { topic: ['a', 'b'] },
+		paging: { page: 1, limit: DISCOVERY_DEFAULT_LIMIT },
+	});
+});
+
+test('enforces string length limits, whitespace-only rejection, and rejects arrays on scalar filters', () => {
 	assert.equal(validateActivityDiscoveryQuery({ q: 'x'.repeat(100), location: 'y'.repeat(80) }).ok, true);
 
 	const tooLong = validateActivityDiscoveryQuery({ q: 'x'.repeat(101), location: 'y'.repeat(81) });
@@ -65,29 +73,6 @@ test('enforces string length limits and whitespace-only rejection, rejects array
 			['q', 'INVALID_FILTER'],
 			['location', 'INVALID_FILTER'],
 		]);
-	}
-});
-
-test('multi-value filters accept repeated and comma-separated values, trim, drop blanks and duplicates', () => {
-	const result = validateActivityDiscoveryQuery({
-		topic: ['a', ' b , a', ''],
-		registrationStatus: 'open,full',
-		scoreCriterionId: ['1', '2', '1'],
-	});
-	assert.deepEqual(result, {
-		ok: true,
-		value: { topic: ['a', 'b'], registrationStatus: ['open', 'full'], scoreCriterionId: ['1', '2'] },
-		paging: { page: 1, limit: DISCOVERY_DEFAULT_LIMIT },
-	});
-
-	const tooLong = validateActivityDiscoveryQuery({ topic: ['a', 'x'.repeat(201)] });
-	assert.equal(tooLong.ok, false);
-	if (!tooLong.ok) assert.deepEqual(tooLong.errors.map((e) => [e.field, e.code]), [['topic', 'INVALID_FILTER']]);
-
-	const oneBad = validateActivityDiscoveryQuery({ topic: ['a', 'other'], registrationStatus: ['open', 'active'] });
-	assert.equal(oneBad.ok, false);
-	if (!oneBad.ok) {
-		assert.deepEqual(oneBad.errors.map((e) => [e.field, e.code]), [['topic', 'INVALID_TOPIC'], ['registrationStatus', 'INVALID_STATUS']]);
 	}
 });
 

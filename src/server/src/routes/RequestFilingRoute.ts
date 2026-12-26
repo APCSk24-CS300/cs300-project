@@ -6,6 +6,10 @@ import { RecognitionInputError, type RecognitionFilingService } from '../service
 import type { AppealFilingService } from '../services/AppealFilingService.ts';
 
 export function requestResponseError(res: Response, error: unknown) {
+	const constraint = (error as { constraint?: string } | null)?.constraint;
+	if (constraint === 'p1_activity_closed' || constraint === 'd2b_score_final') {
+		return fail(res,409,'INVALID_STATE','The scoring outcome is final');
+	}
 	if (!(error instanceof RequestError)) return fail(res, 500, 'INTERNAL_ERROR', 'The request operation failed');
 	const fields = error instanceof RecognitionInputError ? [{ field: error.field, code: error.code, message: error.message }] : undefined;
 	return fail(res, error.status, error.code, error.message, fields);

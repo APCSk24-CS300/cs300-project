@@ -7,6 +7,9 @@ import { currentSemesterCandidates, resolveCurrentSemester, semesterSourceUnavai
 import { readOwnedTrainingPolicySnapshot } from './OwnedTrainingPolicyScoreRepository.ts';
 import { evaluateOwnedTrainingPolicy } from '../services/OwnedTrainingPolicyScore.ts';
 import { readRequestScoringContext } from '../services/RequestScoringContext.ts';
+import { compileTrainingPolicy } from '../services/TrainingPolicyCompiler.ts';
+import { declarativePolicyCanonicalization, declarativePolicyEvaluator, declarativePolicySchema } from '../services/TrainingPolicyDeclarativeModel.ts';
+import { canonicalPolicyJson, comparePolicyText } from '../services/TrainingPolicyJson.ts';
 
 export const TRAINING_POLICY_KEY = legacyPolicyKey;
 
@@ -83,6 +86,118 @@ export async function readTrainingPolicyMetadata(db: Pick<PoolClient, 'query'>, 
 	const { rows: [row] } = await db.query<{ metadata: PolicyMetadata }>(`
 		SELECT ${metadataProjection} AS metadata FROM "TrainingPolicy" p WHERE p.policy_key=$1`, [key]);
 	return row?.metadata ?? null;
+}
+
+export interface PolicyPublicationReceipt {
+	approvalAuthorityRef: string;
+	approvalRef: string;
+	approvedByUserId: string;
+	approvedAt: string;
+	policyKey: string;
+	packageDigest: string;
+	schemaVersion: string;
+	evaluator: string;
+	populationRef: string;
+	effectiveFromSemesterId: string;
+	designatedSemesterId?: string;
+	canonicalization: string;
+	publicationRef: string;
+	publishedByUserId: string;
+	publishedAt: string;
+}
+
+interface DeclarativeBindingReceipt {
+	semesterId: string;
+	policyKey: string;
+	interpretationRevision: string;
+	packageDigest: string;
+	populationRef: string;
+	publicationRef: string;
+	approvedByUserId: string;
+	approvalRef: string;
+	assignedByUserId: string;
+	bindingRef: string;
+	boundAt: string;
+	mode: 'current' | 'prospective';
+	/** Optional DB03 authorization carried by the protected semester seal. */
+	db03Projections?: unknown;
+}
+
+const policySemesterId = (value: unknown): value is string =>
+	typeof value === 'string' && /^[1-9]\d{0,9}$/.test(value) && Number(value) <= 2147483647;
+const policyReference = (value: unknown): value is string =>
+	typeof value === 'string' && value.length <= 500 && !!value.trim() &&
+	value === value.trim() && !/[\0\uD800-\uDFFF]/u.test(value);
+const policyInstant = (value: unknown): value is string => typeof value === 'string' &&
+	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+	Number.isFinite(Date.parse(value));
+
+type AdmittedPolicyRow = {
+	key: string;
+	receipt: PolicyPublicationReceipt;
+	metadata: PolicyMetadata;
+	storageValid: boolean;
+	binding: DeclarativeBindingReceipt | null;
+};
+const admittedProjection = `p.policy_key AS key, p.publication_receipt AS receipt, ${metadataProjection} AS metadata,
+	NOT EXISTS (SELECT FROM "TrainingPolicySection" WHERE policy_key = p.policy_key AND storage_profile <> 1)
+		AS "storageValid"`;
+
+/** Verify the sealed storage representation, including values that canonicalization would normalize away. */
+function reconstructAdmittedTrainingPolicy(row: AdmittedPolicyRow) {
+	const { key, metadata, receipt } = row;
+	if (!row.storageValid || !metadata || !Array.isArray(metadata.sections) || !Array.isArray(metadata.rules) ||
+		!receipt || receipt.canonicalization !== declarativePolicyCanonicalization ||
+		receipt.evaluator !== declarativePolicyEvaluator || receipt.schemaVersion !== declarativePolicySchema ||
+		key !== receipt.policyKey ||
+		![receipt.approvalRef, receipt.approvalAuthorityRef, receipt.approvedByUserId,
+			receipt.publicationRef, receipt.publishedByUserId].every(policyReference) ||
+		!policyInstant(receipt.approvedAt) || !policyInstant(receipt.publishedAt) ||
+		(receipt.designatedSemesterId !== undefined && !policySemesterId(receipt.designatedSemesterId)) ||
+		Date.parse(receipt.approvedAt) > Date.parse(receipt.publishedAt)) return null;
+	const canonical = canonicalPolicyJson({
+		definition: metadata.definition,
+		sections: [...metadata.sections].sort((a, b) => comparePolicyText(a.sectionKey, b.sectionKey)),
+		rules: [...metadata.rules].sort((a, b) => comparePolicyText(a.ruleKey, b.ruleKey)),
+	});
+	const bytes = Buffer.from(canonical, 'utf8');
+	const compiled = compileTrainingPolicy(bytes, receipt.schemaVersion);
+	if (compiled.status !== 'valid' || compiled.policyKey !== key || compiled.digest !== receipt.packageDigest ||
+		compiled.scope.populationRef !== receipt.populationRef ||
+		compiled.scope.effectiveFromSemesterId !== receipt.effectiveFromSemesterId ||
+		!bytes.equals(compiled.canonicalBytes)) return null;
+	return { receipt, compiled };
+}
+
+/** Score readers supply certified applicability. Scoped review callers can discover the sealed configuration. */
+export async function readBoundDeclarativeTrainingPolicy(db: Pick<PoolClient, 'query'>, semesterId: string, populationRef?: string) {
+	if (!policySemesterId(semesterId) || populationRef !== undefined && !policyReference(populationRef)) return { kind: 'unavailable', reason: 'incompatible' } as const;
+	const { rows: [row] } = await db.query<AdmittedPolicyRow>(`
+		SELECT ${admittedProjection}, public.read_training_policy_binding_seal_v1(b.semester_id) AS binding
+		FROM "SemesterTrainingPolicy" b JOIN "TrainingPolicy" p USING (policy_key)
+		WHERE b.semester_id = $1 AND p.definition->>'evaluator' = $2 AND p.publication_receipt IS NOT NULL`, [semesterId, declarativePolicyEvaluator]);
+	if (!row) return { kind: 'unavailable', reason: 'missing' } as const;
+	const admitted = reconstructAdmittedTrainingPolicy(row);
+	const binding = row.binding;
+	if (!admitted || !binding || binding.semesterId !== semesterId ||
+		(populationRef !== undefined && binding.populationRef !== populationRef) ||
+		admitted.receipt.populationRef !== binding.populationRef || binding.packageDigest !== admitted.compiled.digest ||
+		binding.policyKey !== admitted.compiled.policyKey || binding.interpretationRevision !== admitted.compiled.evaluator ||
+		binding.publicationRef !== admitted.receipt.publicationRef ||
+		binding.approvalRef !== admitted.receipt.approvalRef || binding.approvedByUserId !== admitted.receipt.approvedByUserId ||
+		(admitted.receipt.designatedSemesterId && admitted.receipt.designatedSemesterId !== semesterId)) {
+		return { kind: 'unavailable', reason: 'incompatible' } as const;
+	}
+	return { kind: 'resolved', profile: 'declarative', binding, ...admitted } as const;
+}
+
+/** Used after the Manager's Activity or faculty scope has been checked. */
+export async function readDeclarativeWorkflowPolicy(db: Pick<PoolClient, 'query'>, semesterId: string) {
+	const { rows: [profile] } = await db.query<{ enabled: boolean }>(`SELECT EXISTS (
+		SELECT FROM "SemesterTrainingPolicy" b JOIN "TrainingPolicy" p USING (policy_key)
+		WHERE b.semester_id=$1 AND (b.interpretation_revision=$2 OR p.definition->>'evaluator'=$2
+			OR to_jsonb(p)->>'publication_receipt' IS NOT NULL)) AS enabled`, [semesterId, declarativePolicyEvaluator]);
+	return profile?.enabled ? readBoundDeclarativeTrainingPolicy(db, semesterId) : null;
 }
 
 const termPolicyProjection = `

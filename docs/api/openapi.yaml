@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: myHCMUS API
   version: 1.16.2
-  description: 'FE-oriented API contract for three functional groups: Profile Management (UC-03), University Services Hub (UC-07) and System Administration (UC-29, UC-30, UC-31), plus the manager Activity Management area (UC-18, UC-19, UC-20, added in 1.5.0).
+  description: 'FE-oriented API contract for the myHCMUS web client: session (UC-01, UC-02), Profile Management (UC-03), University Services Hub (UC-07), System Administration (UC-29, UC-30, UC-31), manager Activity Management (UC-18, UC-19, UC-20), Activity Discovery, Registration and Calendar (UC-04..UC-16), notifications (UC-17), attendance, participation and training scores (UC-21..UC-24), Requests (UC-25..UC-28) and the AI Student Assistant (UC-06).
 
 
     Each user has exactly one role: student, manager, or administrator. Manager actions also require the relevant organization, activity, or request assignment.
@@ -22,22 +22,25 @@ info:
 
     - Accounts, categories, criteria and service links are deactivated, never physically deleted.
 
-    - Function 7 attendance, participation and planned policy scoring operations are defined here. Existing criterion paths retain their published semantics. Planned operations require applicable owner integrations before enablement. Recognition, Appeals and remediation remain with Requests.
+    - Function 7 attendance, participation and policy scoring contracts are defined here. Implementation status describes route implementation, not deployment readiness. Implemented operations still require live authority and data providers; conditional operations additionally require the applicable runtime service or feature flag. Retired operations are retained only for compatibility and do not support new writes. Planned legacy contracts are not evidence of a mounted runtime operation. Recognition, Appeals and remediation remain with Requests.
 
 
-    - Requests defines planned Student filing and tracking, assigned Manager review, Student Affairs window configuration, and separately authorized Administrator routing. All 18 operations require server implementation before client wiring. Live activation requires verified authority and data providers. Requests errors use the shared ErrorResponse and emit success false with a nonempty stable code, a nonempty safe message and optional field errors. Conceal a foreign or no-longer-visible request or file with NOT_FOUND. Reusing an idempotency key for a different operation returns 409 IDEMPOTENCY_CONFLICT. For exact retries recheck live authority, then recover the committed result before stale or consumed-stage checks. Refresh after 412 PRECONDITION_FAILED. Missing required preconditions return 428 PRECONDITION_REQUIRED. Known window restrictions return 409 APPEAL_WINDOW_CLOSED or APPEAL_WINDOW_NOT_CONFIGURED. Authorized unavailable evidence or expired staging returns 410 EVIDENCE_UNAVAILABLE. Upload failures distinguish 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE and invalid file content. An unavailable source and a verified empty result remain distinct. Scoring dependencies that cannot be verified block the affected operation or effect with SCORING_CONFIGURATION_REQUIRED, a safe DATA_INTEGRITY_VIOLATION, or SERVICE_UNAVAILABLE as appropriate.
+    - Requests defines Student filing and tracking, assigned Manager review, Student Affairs window configuration, and separately authorized Administrator routing. Implemented Request routes still require the applicable runtime services and live authority; the contract alone is not proof of deployment readiness. Live activation requires verified authority and data providers. Requests errors use the shared ErrorResponse and emit success false with a nonempty stable code, a nonempty safe message and optional field errors. Conceal a foreign or no-longer-visible request or file with NOT_FOUND. Reusing an idempotency key for a different operation returns 409 IDEMPOTENCY_CONFLICT. For exact retries recheck live authority, then recover the committed result before stale or consumed-stage checks. Refresh after 412 PRECONDITION_FAILED. Missing required preconditions return 428 PRECONDITION_REQUIRED. Known window restrictions return 409 APPEAL_WINDOW_CLOSED or APPEAL_WINDOW_NOT_CONFIGURED. Authorized unavailable evidence or expired staging returns 410 EVIDENCE_UNAVAILABLE. Upload failures distinguish 413 FILE_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE and invalid file content. An unavailable source and a verified empty result remain distinct. Scoring dependencies that cannot be verified block the affected operation or effect with SCORING_CONFIGURATION_REQUIRED, a safe DATA_INTEGRITY_VIOLATION, or SERVICE_UNAVAILABLE as appropriate.
 
-    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).'
+    - Administration permissions are checked by the server on every request, from the database, for the account''s single role: `users.manage` (users, faculties, user imports), `roles.manage` (roles and permissions), `criteria.manage` (categories, criteria, policy versions, configuration imports), `audit.read` (audit logs) and `reports.view` (reports). A caller without the permission gets `403 FORBIDDEN`. `403 ACCOUNT_DISABLED` is returned by administration operations and by sign-in for a deactivated account. It also includes Activity Discovery (UC-04/UC-05), Activity Registration (UC-10..UC-14), Calendar Management (UC-15/UC-16), and the AI Student Assistant (UC-06).
+
+
+    - Out of contract: operational endpoints `GET /` and `GET /health`, the `/api/v1/ai` alias of the AI routes, and the deprecated legacy `/api/auth/*` routes. Do not build new features on them.'
 
 servers:
 - url: http://localhost:8080/api/v1
   description: Local development server
 tags:
 - name: Participation and Training Scores
-  description: Planned Function 7 wire contracts.
+  description: Function 7 wire contracts, including conditional and historical compatibility operations.
 - name: Attendance & Result
 - name: Authentication & Session
-  description: Current session context (login/logout pending API-GAP-002).
+  description: Sign in, current session context and sign out (UC-01, UC-02).
 - name: Profile
   description: Current user's personal and academic profile (UC-03).
 - name: University Services Hub
@@ -59,9 +62,9 @@ tags:
 - name: Admin - Audit Logs
   description: Read-only audit history (NFR-SEC-06).
 - name: Admin - AI Flags
-  description: Review questions the AI assistant blocked and saved (specs/003 FR-033).
+  description: Review questions the AI assistant blocked and saved (specs/005 FR-033).
 - name: Admin - AI Monitoring
-  description: AI usage, request metadata, settings and per-user limits (specs/003 FR-025 to FR-027).
+  description: AI usage, request metadata, settings and per-user limits (specs/005 FR-025 to FR-027).
 - name: Admin - Reports
   description: Administrative reports and statistics (UC-31).
 - name: Manager - Activities
@@ -69,7 +72,7 @@ tags:
 - name: Manager - Announcements
   description: Activity announcements and their notifications (UC-19).
 - name: Manager - Attachments
-  description: Files and inline images of an activity, and the student download (UC-18, spec 007).
+  description: Files and inline images of an activity, and the student download (UC-18, spec 011).
 - name: Manager - Reports
   description: Activity statistics, reports and CSV/PDF export for managers (UC-20).
 - name: Manager - Imports
@@ -87,7 +90,7 @@ tags:
 - name: Notifications
   description: Receive, list and read activity notifications (UC-17).
 - name: Requests
-  description: Planned Function 10 contracts for UC-25, UC-26, UC-27, UC-28 and UC-33.
+  description: Function 10 contracts for UC-25, UC-26, UC-27, UC-28 and UC-33.
 security:
 - bearerAuth: []
 paths:
@@ -331,7 +334,7 @@ paths:
         - Participation and Training Scores
       operationId: listNonActivityScoreFaculties
       description: UC-22, FR-009, FR-018. Requires score.submit and active explicit Student Affairs faculty assignment.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - bearerAuth: []
       responses:
@@ -387,7 +390,7 @@ paths:
         - Participation and Training Scores
       operationId: listNonActivityScoreSemesters
       description: UC-22, FR-009, FR-018. Requires score.submit and assignment to the selected faculty.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - bearerAuth: []
       parameters:
@@ -453,8 +456,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: listNonActivityScoreCriteria
-      description: UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009–012, FR-022. Requires score.submit and faculty assignment. Returns approved choices for the selected semester. Superseded by `GET /manager/training-score-evidence/options`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -538,8 +541,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: createNonActivityScorePreview
-      description: UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009–014, FR-018–022. Requires score.submit and faculty assignment. CSV/XLSX columns are studentNumber, criterionId and occurrenceCount. Superseded by `POST /manager/training-score-evidence/previews`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       requestBody:
@@ -628,8 +631,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: getNonActivityScorePreview
-      description: UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty.
-      x-implementation-status: planned
+      description: 'UC-22, FR-012, FR-020. Creator-only preview within a currently assigned faculty. Superseded by `GET /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -695,8 +698,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: repairNonActivityScorePreview
-      description: UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups.
-      x-implementation-status: planned
+      description: 'UC-22, FR-010–012, FR-019. Repair or exclude rows and recompute effective groups. Superseded by `PATCH /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -768,8 +771,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: cancelNonActivityScorePreview
-      description: UC-22, FR-013, FR-019. Cancel a scoped preview without score writes.
-      x-implementation-status: planned
+      description: 'UC-22, FR-013, FR-019. Cancel a scoped preview without score writes. Superseded by `DELETE /manager/training-score-evidence/previews/{previewId}`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -840,8 +843,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: confirmNonActivityScorePreview
-      description: UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt.
-      x-implementation-status: planned
+      description: 'UC-22, FR-009, FR-011–014, FR-018–020. Confirm explicit effective row IDs with acknowledgements exactly matching selected reductions and a reason. Identical retries return the stored receipt. Superseded by `POST /manager/training-score-evidence/previews/{previewId}/confirm`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1106,8 +1109,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: getOwnTrainingScores
-      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states.
-      x-implementation-status: planned
+      description: 'UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Withhold affected totals in unavailable or integrity states. Superseded by `GET /training-scores/me/current-policy-summary` and `GET /training-scores/me/policy-summary`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1181,8 +1184,8 @@ paths:
       tags:
         - Participation and Training Scores
       operationId: listOwnScoreContributions
-      description: UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending.
-      x-implementation-status: planned
+      description: 'UC-24, FR-014, FR-016–018, FR-020–022. Requires active student and score.read_own. Sort by occurredAt and source ID descending. Superseded by `GET /training-scores/me/policy-contributions`; not served.'
+      deprecated: true
       security:
         - bearerAuth: []
       parameters:
@@ -1749,9 +1752,40 @@ paths:
         "503":
           $ref: "#/components/responses/Function7Error503"
   /manager/activities/{activityId}/training-policy:
+    get:
+      operationId: getActivityTrainingPolicyOptions
+      x-implementation-status: conditional
+      description: Read publication options or the immutable receipt for the saved Activity and its designated scoring semester.
+      tags: [Attendance & Result]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: activityId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Publication options, unavailable state, or bound receipt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ActivityTrainingPolicyOptions"
+        "401":
+          $ref: "#/components/responses/Function7Error401"
+        "403":
+          $ref: "#/components/responses/Function7Error403"
+        "404":
+          $ref: "#/components/responses/Function7Error404"
     post:
       operationId: publishActivityTrainingPolicy
-      description: Publish the designated semester's Activity scoring mode as its assigned organizer. An exact replay returns the same publication.
+      x-implementation-status: retired
+      deprecated: true
+      description: Standalone scoring publication is retired. Authorized calls with a JSON body return INVALID_STATE. The Activity owner must publish scoring within the Activity publication transaction.
       tags:
         - Attendance & Result
       security:
@@ -1792,20 +1826,6 @@ paths:
                       - required: [policyVersionId]
                       - required: [criterionId]
       responses:
-        "200":
-          description: Activity policy publication recorded.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: object
-                    required: [activityId, publicationRef]
-                    properties:
-                      activityId: { type: string }
-                      publicationRef: { type: string }
         "400":
           $ref: "#/components/responses/Function7Error400"
         "401":
@@ -1909,6 +1929,84 @@ paths:
           $ref: "#/components/responses/Function7Error500"
         "503":
           $ref: "#/components/responses/Function7Error503"
+  /auth/login:
+    post:
+      tags:
+      - Authentication & Session
+      summary: Sign in
+      description: 'UC-01. Exchanges an email and password for a bearer token (HS256 JWT, valid for 1 hour, no refresh token). The client keeps the token in the browser, calls `GET /auth/me` for the role, permissions and `mustChangePassword`, and sends the token as `Authorization: Bearer`. This is the only operation that needs no token besides `GET /activities/landing`. The legacy `/api/auth/*` routes are deprecated and are not part of this contract. Closes API-GAP-002.'
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Signed in. The response is not cacheable (header `Cache-Control` is `no-store`).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    required:
+                    - token
+                    - expiresAt
+                    properties:
+                      token:
+                        type: string
+                        description: Bearer token (JWT). `sub` is the account id.
+                      expiresAt:
+                        type: string
+                        format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Email or password is incorrect (`INVALID_CREDENTIALS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The account is deactivated (`ACCOUNT_DISABLED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /auth/logout:
+    post:
+      tags:
+      - Authentication & Session
+      summary: Sign out
+      description: UC-02. Acknowledges the sign-out. The server keeps no token store, so the token is not revoked and simply expires; the client discards it and the session hint.
+      operationId: logout
+      responses:
+        '200':
+          $ref: '#/components/responses/MessageSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/me:
     get:
       tags:
@@ -2636,7 +2734,7 @@ paths:
       tags:
       - Admin - Roles & Permissions
       summary: Get the permissions of one account
-      description: UC-29, spec 008. Requires `users.manage` or `roles.manage`.
+      description: UC-29, spec 013. Requires `users.manage` or `roles.manage`.
       operationId: getAccountPermissions
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -2660,7 +2758,7 @@ paths:
       tags:
       - Admin - Roles & Permissions
       summary: Replace the permissions of one account
-      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
+      description: UC-29, spec 013. Requires `roles.manage`, and `administrators.manage` for an administrator account. Affects only this account, from its next request. Nobody can change their own permissions. Audited with the codes before and after.
       operationId: replaceAccountPermissions
       parameters:
       - $ref: '#/components/parameters/UserId'
@@ -3006,7 +3104,7 @@ paths:
       tags:
       - Admin - Roles & Permissions
       summary: Preview applying a role default to existing accounts
-      description: UC-29, spec 008. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
+      description: UC-29, spec 013. Requires `roles.manage`, and `administrators.manage` for the administrator role. Lists every account of the role, except the caller, whose set would change.
       operationId: previewDefaultApplication
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -3034,7 +3132,7 @@ paths:
       tags:
       - Admin - Roles & Permissions
       summary: Apply a role default to existing accounts
-      description: UC-29, spec 008. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
+      description: UC-29, spec 013. Applies the default to exactly the previewed accounts, all or nothing, with one audit entry per account. `If-Match` carries the role version of the preview; if the role or the list changed, 412. Administrator accounts keep `administrators.manage` as they have it.
       operationId: applyRoleDefault
       parameters:
       - $ref: '#/components/parameters/RoleId'
@@ -3325,7 +3423,7 @@ paths:
       tags:
       - Admin - Organizations
       summary: List organization memberships
-      description: UC-29, spec 007 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
+      description: UC-29, spec 011 (implemented). Requires `users.manage`. Active memberships by default; `includeEnded=true` adds ended ones. 404 when the organization does not exist.
       operationId: listOrganizationMembers
       parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -3424,13 +3522,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      description: UC-29, spec 007 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
+      description: UC-29, spec 011 (implemented). Requires `users.manage`. The user must have the manager role (400 `ROLE_POLICY_VIOLATION`), `scopeLevel` must match the organization type (400 `VALIDATION_FAILED`), an unknown user is 400 `VALIDATION_FAILED` on `userId`, an unknown organization is 404 and a second active membership of the same user in the organization is 409 `DUPLICATE_VALUE`. The scope applies from the manager's next request. Audited as `organization.member_assign`.
   /admin/organizations/{organizationId}/members/{membershipId}:
     patch:
       tags:
       - Admin - Organizations
       summary: End an organization membership
-      description: UC-29, spec 007 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
+      description: UC-29, spec 011 (implemented). Requires `users.manage`. Sets endsAt (not before the start). Ended memberships are kept as history and no longer grant management scope from the next request. 404 when the membership is not in this organization, 409 `INVALID_STATE` when it has already ended. Audited as `organization.member_end`.
       operationId: endOrganizationMembership
       parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -5530,7 +5628,7 @@ paths:
       tags:
       - Admin - AI Flags
       summary: List flagged AI requests
-      description: The review queue (specs/003 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
+      description: The review queue (specs/005 FR-033, design 7.3), newest first. Questions the input classifier blocked as an injection attempt or a request for another person's data, saved with emails, phone numbers and student ids removed and deleted after 30 days. Requires `ai.flags.review`.
       operationId: listAiFlags
       parameters:
       - $ref: '#/components/parameters/Page'
@@ -5673,7 +5771,7 @@ paths:
       tags:
       - Admin - AI Monitoring
       summary: AI usage totals
-      description: 'Requests, users, tokens, estimated cost, blocked questions, outcomes and response times for the range, and this months cost against the monthly budget (specs/003 FR-025). Requires `ai.usage.read`. Added in 1.15.0.'
+      description: 'Requests, users, tokens, estimated cost, blocked questions, outcomes and response times for the range, and this months cost against the monthly budget (specs/005 FR-025). Requires `ai.usage.read`. Added in 1.15.0.'
       operationId: getAiUsageSummary
       parameters:
       - name: from
@@ -6243,6 +6341,53 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /admin/training-assessments/{studentId}/{semesterId}:
+    get:
+      tags:
+      - Admin - Reports
+      summary: Preview a student's reviewed training-score evidence
+      description: Read-only preview of the assessment built from reviewed evidence for one student and semester. Requires `reports.view`. It never accepts browser-submitted points. `409 ASSESSMENT_REVIEW_REQUIRED` means the assessment is unavailable or its evidence needs review. The result shape is defined by the server and is not yet modelled here.
+      operationId: previewTrainingAssessment
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+      - name: semesterId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^\d{1,9}$
+      responses:
+        '200':
+          description: Assessment preview.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /admin/reports/activities:
     get:
       tags:
@@ -6509,7 +6654,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), or a session that already has attendance would be removed (`INVALID_STATE`).
+          description: Capacity is below the confirmed count (`CAPACITY_CONFIRMATION_REQUIRED`, with `confirmedCount` and `excessCount`), the activity is completed or cancelled (`ACTIVITY_CLOSED`), a session with attendance would be removed, or a published scoring policy locks the designated semester (`INVALID_STATE`).
           content:
             application/json:
               schema:
@@ -6639,7 +6784,7 @@ paths:
       summary: Read the change history of an activity
       operationId: listManagerActivityHistory
       description: >-
-        UC-18, spec 007 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read,
+        UC-18, spec 011 FR-057 and FR-058. Requires `activity.manage`. A manager whose scope contains the owning organization may read,
         with or without an ActivityManage link. Every audited change of the activity and of its announcements, newest first; refused
         attempts are not changes and are not listed. `actorScope` is `faculty` or `office` when the change came from a parent scope,
         that is when the owning organization is below the actor's own; it is null for a change from the activity's own scope.
@@ -7093,7 +7238,7 @@ paths:
       - Manager - Lookups
       summary: List the training policy sections for the activity form
       operationId: listManagerTrainingSections
-      description: UC-18 step 2 (scoring criteria). Requires `activity.manage`. The 29 sections of the current training policy (`TrainingPolicySection` with the titles of `TrainingPolicySectionText`), in section order. A section is a proposed policy relationship of an activity, not a point award (docs/assets/training-score-policy.md section 12). Added in 1.10.0 (spec 010).
+      description: UC-18 step 2 (scoring criteria). Requires `activity.manage`. The 29 sections of the current training policy (`TrainingPolicySection` with the titles of `TrainingPolicySectionText`), in section order. A section is a proposed policy relationship of an activity, not a point award (docs/assets/training-score-policy.md section 12). Added in 1.10.0 (spec 019).
       responses:
         '200':
           description: Sections retrieved.
@@ -7111,7 +7256,7 @@ paths:
       - Manager - Lookups
       summary: Ask the AI for the 3 sections that best match an activity description
       operationId: suggestManagerTrainingSections
-      description: 'UC-18 step 2 with the AI assistant (spec 010, ai-chatbot-design 6.2 `suggest_score_criterion`). Requires both `activity.manage` and `ai.chat.manager_tools`. The server embeds the description, finds the closest policy sections in the knowledge index (pgvector, cosine distance, at most 6 candidates) and asks the model to pick at most 3 of those candidates with a short reason. The model can only choose among retrieved sections; anything else is dropped. When the model cannot be reached the retrieval ranking is returned with `grounded: false` and rule-based reasons. Nothing is saved: the manager picks a section, which is stored as `proposed` with the activity. At most 5 requests per minute per user. Check order: method, token, active account, permissions, content type, rate limit, validation, kill switch (`ai.enabled`).'
+      description: 'UC-18 step 2 with the AI assistant (spec 019, ai-chatbot-design 6.2 `suggest_score_criterion`). Requires both `activity.manage` and `ai.chat.manager_tools`. The server embeds the description, finds the closest policy sections in the knowledge index (pgvector, cosine distance, at most 6 candidates) and asks the model to pick at most 3 of those candidates with a short reason. The model can only choose among retrieved sections; anything else is dropped. When the model cannot be reached the retrieval ranking is returned with `grounded: false` and rule-based reasons. Nothing is saved: the manager picks a section, which is stored as `proposed` with the activity. At most 5 requests per minute per user. Check order: method, token, active account, permissions, content type, rate limit, validation, kill switch (`ai.enabled`).'
       requestBody:
         required: true
         content:
@@ -7182,7 +7327,7 @@ paths:
       - Manager - Attachments
       summary: List the attachments of an activity
       operationId: listManagerAttachments
-      description: 'UC-18, spec 007 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity''s organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller''s scope), state.'
+      description: 'UC-18, spec 011 D-050, D-051. Requires `activity.manage`; managers whose scope contains the activity''s organization may read, in any status. `files` are the downloadable files, `inlineImages` the images used inside rich text (D-073). Deleted attachments are never listed. Check order: method, token, active account, permission, scope (404 outside the caller''s scope), state.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       responses:
@@ -7203,7 +7348,7 @@ paths:
       - Manager - Attachments
       summary: Upload an attachment to an activity
       operationId: uploadManagerAttachment
-      description: 'UC-18, spec 007 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
+      description: 'UC-18, spec 011 D-050, D-063, D-077. Requires `activity.manage` and the ActivityManage link (or an office scope; a change from a parent scope is marked in the audit entry (see the history operation)). Multipart with one `file` part (PDF, PNG, JPEG or WEBP, at most 10 MB; the type is decided from the file signature and must agree with the declared type) and an optional `inline` field (`true` for an image used inside rich text, which must be PNG, JPEG or WEBP). Each activity holds at most 10 downloadable files and, separately, 20 inline images (`409 ATTACHMENT_LIMIT`). Only while the activity is Draft, Published or Ongoing (`409 INVALID_STATE` otherwise). Audited as `activity.attachment_upload`; no notices are sent.'
       parameters:
       - $ref: '#/components/parameters/ActivityId'
       requestBody:
@@ -7717,6 +7862,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AiServiceError'
+  /activities/landing:
+    get:
+      tags:
+      - Activity Discovery
+      summary: Landing page activity highlights
+      description: 'Public (no token). Up to five activities with a start and end time for the landing page, split into `featured` (the first two) and `upcoming` (the rest). The envelope has `data` only, and card fields use snake_case (`image_url`, `start_time`, `end_time`, `registration_status`); `registration_status` is `closed` when the activity is full. Used by the landing page of the client.'
+      operationId: getLandingActivities
+      security: []
+      responses:
+        '200':
+          description: Landing highlights.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - featured
+                    - upcoming
+                    properties:
+                      featured:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LandingActivityCard'
+                      upcoming:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LandingActivityCard'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /activities/open:
     get:
       tags:
@@ -8633,7 +8812,7 @@ paths:
       tags: [ Attendance & Result ]
       operationId: getActivityParticipationProposal
       description: UC-21, FR-004–007/018–020. Requires attendance.record and authorized manager activity scope. A single strong ETag covers all actual sessions, saved-list revisions and members, participant and registration identities, qualifying associations, completion and threshold, latest official version, policy and award inputs across all pages. Identity changes with unchanged counts still change the ETag.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8680,7 +8859,7 @@ paths:
       tags: [ Attendance & Result ]
       operationId: listParticipationListVersions
       description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. List official versions newest first. Include empty versions.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8723,7 +8902,7 @@ paths:
       tags: [ Attendance & Result ]
       operationId: confirmParticipationListVersion
       description: UC-21, FR-004–007/017–020/022. Requires attendance.record and authorized manager activity scope. Under lock, a new request returns 428 without If-Match, 412 for a proposal ETag mismatch, and 409 if the ETag matches but a business prerequisite is unmet. Exact authorized replay returns its original committed result even if the latest version changed.
-      x-implementation-status: planned
+      x-implementation-status: conditional
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8774,7 +8953,7 @@ paths:
       tags: [ Attendance & Result ]
       operationId: getParticipationListVersion
       description: UC-21, FR-006/007/018/020. Requires attendance.record and authorized manager activity scope. Read the immutable version and its participant page within activity scope.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - { bearerAuth: [] }
       parameters:
@@ -8865,7 +9044,7 @@ paths:
       tags: [ Attendance & Result ]
       operationId: exportLatestParticipationList
       description: UC-21, FR-008/018/021. Requires attendance.record and authorized manager activity scope. Export only the latest official version, including during Pending Reconfirmation. Return 409 INVALID_STATE until a version is available.
-      x-implementation-status: planned
+      x-implementation-status: implemented
       security:
         - { bearerAuth: [] }
       parameters:
@@ -9072,13 +9251,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /manager/training-score-evidence/activities/{activityId}/finalization:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: ["Participation and Training Scores"]
+      operationId: reviewActivityScoreFinalization
+      x-implementation-status: conditional
+      summary: Review material outcomes for Activity score finalization
+      description: Requires effective score.submit and authorized Activity scope. Mounted only when verification is available and TRAINING_SCORE_ACTIVITY_CLOSURE_ENABLED is true.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/F7ActivityScoreFinalizationResponse" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
+    post:
+      tags: ["Participation and Training Scores"]
+      operationId: finalizeActivityScores
+      x-implementation-status: conditional
+      summary: Finalize all reviewed scoring outcomes for an Activity
+      description: Requires effective score.submit and an assigned Manager in the Activity's authorized scope. Finalization is irreversible in this version. Mounted only when verification is available and TRAINING_SCORE_ACTIVITY_CLOSURE_ENABLED is true.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [confirmed, noAwardStudents]
+              properties:
+                confirmed: { type: boolean, enum: [true] }
+                noAwardStudents:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/F7ActivityScoreFinalizationResponse" }
+        "400": { $ref: "#/components/responses/Function7Error400" }
+        "401": { $ref: "#/components/responses/Function7Error401" }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "404": { $ref: "#/components/responses/Function7Error404" }
+        "409": { $ref: "#/components/responses/Function7Error409" }
+        "412": { $ref: "#/components/responses/Function7Error412" }
+        "413": { $ref: "#/components/responses/Function7Error413" }
+        "415": { $ref: "#/components/responses/Function7Error415" }
+        "422": { $ref: "#/components/responses/Function7Error422" }
+        "428": { $ref: "#/components/responses/Function7Error428" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
   /manager/training-score-evidence/options:
     get:
       tags: ["Participation and Training Scores"]
       operationId: "listTrainingScoreEvidenceOptions"
       summary: "List policy evidence input options"
       description: "Supply facultyId and semesterId for non_activity or activityId for additional_award. Requires live score.submit and authoritative faculty scope or authorized activity scope and an existing official result, respectively."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9089,7 +9328,7 @@ paths:
           required: true
           schema:
             type: "string"
-            enum: ["non_activity","additional_award"]
+            enum: ["non_activity","additional_award","base_activity","semester_base"]
         -
           name: "facultyId"
           in: "query"
@@ -9138,7 +9377,7 @@ paths:
       operationId: "listTrainingScoreEvidenceRecords"
       summary: "List effective policy evidence records"
       description: "Uses the same scope as the options operation. Returns current records and revisions for reviewed correction or revocation."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9149,7 +9388,7 @@ paths:
           required: true
           schema:
             type: "string"
-            enum: ["non_activity","additional_award"]
+            enum: ["non_activity","additional_award","base_activity","semester_base"]
         -
           name: "facultyId"
           in: "query"
@@ -9314,11 +9553,42 @@ paths:
         "409": { description: Ineligible semester, unresolved approval or existing binding }
         "503": { description: No verified approval source is available }
   /manager/training-score-evidence/assessment-context:
+    get:
+      operationId: readTrainingAssessmentContext
+      summary: Read the student assessment context in the selected faculty and semester
+      tags: [Participation and Training Scores]
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [non_activity] } }
+        - { name: facultyId, in: query, required: true, schema: { type: string } }
+        - { name: semesterId, in: query, required: true, schema: { type: string } }
+        - { name: studentNumber, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Verified assessment facts and current revision, or an absent context
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    nullable: true
+                    allOf:
+                      - $ref: "#/components/schemas/AssessmentFacts"
+                      - type: object
+                        required: [verifiedAt, editable]
+                        properties:
+                          verifiedAt: { type: string, format: date-time }
+                          editable: { type: boolean }
+        "403": { $ref: "#/components/responses/Function7Error403" }
+        "503": { $ref: "#/components/responses/Function7Error503" }
     post:
       tags: ["Participation and Training Scores"]
       operationId: "publishTrainingAssessmentContext"
       summary: "Publish reviewed classification facts"
       description: "UC-22. Requires live score.submit and certified scope for the student's scoring semester. Send null expectedVerifiedAt for initialization or the current stamp for a correction. The authorized Manager, database time and internal audit supply the provenance."
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -9360,8 +9630,8 @@ paths:
       tags: ["Participation and Training Scores"]
       operationId: "createTrainingScoreEvidencePreview"
       summary: "Create a policy evidence preview"
-      description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. Preview makes no score writes."
-      x-implementation-status: "planned"
+      description: "Review up to 5,000 manual or file rows. Use one CSV/XLSX file up to 2 MiB. Points, supported measurements and outcomes are validated against the selected semester policy. The authorized Manager's confirmed review supplies provenance. Identical logical inputs share one effective row. Conflicts require repair or exclusion. For rule-bound policies, send the structured policyProof for each JSON row or as JSON in the policyProof spreadsheet column. Preview makes no score writes."
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9389,7 +9659,7 @@ paths:
               properties:
                 kind:
                   type: "string"
-                  enum: ["non_activity","additional_award"]
+                  enum: ["non_activity","additional_award","base_activity","semester_base"]
                 facultyId:
                   type: "string"
                   minLength: 1
@@ -9442,7 +9712,7 @@ paths:
       operationId: "getTrainingScoreEvidencePreview"
       summary: "Read a policy evidence preview"
       description: "Returns the creator's scoped preview and its current ETag."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9485,7 +9755,7 @@ paths:
       operationId: "repairTrainingScoreEvidencePreview"
       summary: "Repair or exclude policy evidence rows"
       description: "Revalidate and recompute the affected effective rows."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9544,7 +9814,7 @@ paths:
       operationId: "cancelTrainingScoreEvidencePreview"
       summary: "Cancel a policy evidence preview"
       description: "Close the selected revision without score effects."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9582,7 +9852,7 @@ paths:
       operationId: "confirmTrainingScoreEvidencePreview"
       summary: "Confirm reviewed policy evidence"
       description: "Revalidate authority, inputs, policy, revisions and applicability in the write transaction. Exact authorized replay returns its original receipt. Additional awards require an existing official participation version and leave it unchanged."
-      x-implementation-status: "planned"
+      x-implementation-status: implemented
       security:
         -
           bearerAuth: []
@@ -9679,6 +9949,10 @@ paths:
           schema:
             type: "string"
             minLength: 1
+        - in: query
+          name: includeFinalAggregates
+          description: Include annual and degree coverage from official results in this summary.
+          schema: { type: boolean, enum: [true] }
       responses:
         "200":
           description: "Owned score summary."
@@ -9723,7 +9997,7 @@ paths:
           schema:
             type: "integer"
             minimum: 1
-            maximum: 6
+            maximum: 32767
         -
           name: "sectionKey"
           in: "query"
@@ -9754,7 +10028,7 @@ paths:
                     enum: [true]
                   data:
                     type: "object"
-                    required: ["semesterId","policyKey","interpretationRevision","status","reasonCodes","items","pagination"]
+                    required: ["semesterId","policyKey","interpretationRevision","resultStage","status","reasonCodes","items","pagination"]
                     properties:
                       semesterId:
                         type: "string"
@@ -9765,6 +10039,8 @@ paths:
                       interpretationRevision:
                         type: "string"
                         nullable: true
+                      resultStage:
+                        $ref: "#/components/schemas/F7PolicyScoreResultStage"
                       status:
                         type: "string"
                         enum: ["available","no_records","incomplete","unavailable","integrity_exception","not_assessed"]
@@ -9880,7 +10156,7 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Return only owned choices and scoped options. Separate a verified empty result from unavailable term, category, faculty, window or historical scoring context. UC-26 requires a first official result and a numeric ordinary base-award subject. UC-33 requires an authorized historical subject provider.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/evidence-uploads:
     post:
       operationId: stageRequestEvidence
@@ -9973,7 +10249,7 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Validate one private PDF, JPEG or PNG of 1 to 10,485,760 bytes. Bind the opaque handle to the caller and the intended draft, revision or reply. Return safe metadata without a public URL. Expired or unavailable authorized staging returns 410.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests:
     get:
       operationId: listMyRequests
@@ -10033,7 +10309,7 @@ paths:
       tags:
         - Requests
       description: Student owner with effective read authority. List owned legacy and managed requests with explicit availability and a stable newest-first order.
-      x-implementation-status: planned
+      x-implementation-status: implemented
     post:
       operationId: createRequest
       summary: Confirm a new student request
@@ -10112,7 +10388,7 @@ paths:
       tags:
         - Requests
       description: Student with effective filing authority. Recheck the context token and consume the private stages only on commit. Return 201 and Location. Known-empty routing commits Pending Assignment. Unavailable routing returns 503 before any write. An otherwise eligible UC-26 filing may follow a published ineligible result. Approval still requires official eligibility and valid Participation.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/{requestId}:
     get:
       operationId: getMyRequest
@@ -10163,7 +10439,7 @@ paths:
       tags:
         - Requests
       description: Student owner with effective read authority. Include authorized status, version, history, prompts and evidence metadata. Legacy detail is a read-only projection and may carry indeterminate managed fields.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/{requestId}/revisions:
     post:
       operationId: reviseRequest
@@ -10248,7 +10524,7 @@ paths:
       tags:
         - Requests
       description: Student owner with effective edit authority. Keep the immutable subject and owner. Save an append-only revision using the current request version and applicable appeal window and context.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/{requestId}/replies:
     post:
       operationId: replyToRequestPrompt
@@ -10333,7 +10609,7 @@ paths:
       tags:
         - Requests
       description: Student owner with effective reply authority. Reply to the outstanding prompt on the same request, including while unassigned or after the filing period closes. Check the current version and preserve prior revisions.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/{requestId}/withdrawal:
     post:
       operationId: withdrawRequest
@@ -10416,7 +10692,7 @@ paths:
       tags:
         - Requests
       description: Student owner with effective withdrawal authority. Closing the filing window leaves withdrawal available for unresolved requests. Require explicit confirmation and the current version.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /requests/{requestId}/evidence/{evidenceId}:
     get:
       operationId: getRequestEvidence
@@ -10511,7 +10787,7 @@ paths:
       tags:
         - Requests
       description: The student owner and currently authorized reviewer can access the applicable submitted revision. Former assignment and Administrator status alone confer no access. Staff access to terminal or historical evidence requires explicit historical authority. Serve private no-store binary or scoped metadata. Foreign evidence returns 404, authorized unavailable bytes return 410, and an unavailable authority check returns 503.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /manager/appeals:
     get:
       operationId: listAssignedRequests
@@ -10561,7 +10837,7 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and live eligible assignment to each returned case. Include the scoped student reference and current strong request ETag.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /manager/appeals/{requestId}/open:
     post:
       operationId: openAssignedRequest
@@ -10644,7 +10920,7 @@ paths:
       description: Manager with effective review permission and a live eligible assignment. Obtain If-Match from the queue or review-context?view=open. Authorized exact retries yield a live detail, refresh-required summary, or closed summary. A lost assignment or permission yields a scoped error.
       tags:
         - Requests
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /manager/appeals/{requestId}/review-context:
     get:
       operationId: getAssignedRequestReviewContext
@@ -10716,7 +10992,65 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and a live eligible assignment. View open returns only the authorized version and ETag. View review requires an open case and returns scoped context. An essential inaccessible comparator produces only a generic blocker. Withhold a decision token when its prerequisites cannot be verified.
-      x-implementation-status: planned
+      x-implementation-status: implemented
+    post:
+      operationId: previewRecognitionProof
+      x-implementation-status: implemented
+      summary: Compare verified Recognition or Non-Activity Appeal proof against the current entitlement inventory
+      tags: [Requests]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RequestId"
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/RecognitionProofReview"
+                - $ref: "#/components/schemas/NonActivityProofReview"
+      responses:
+        "200":
+          description: Exact decision token and policy-derived award for the verified proof
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    $ref: "#/components/schemas/RecognitionProofResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/StalePrecondition"
+        "422":
+          $ref: "#/components/responses/InvalidSemantics"
+        "428":
+          $ref: "#/components/responses/MissingPrecondition"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /manager/appeals/{requestId}/actions:
     post:
       operationId: actOnAssignedRequest
@@ -10807,7 +11141,7 @@ paths:
       tags:
         - Requests
       description: Manager with effective review permission and a live eligible assignment. Approval and Already reflected require the current decision token and verified source context. UC-25 requires approved Recognition lineage and historical policy mapping. UC-26 requires official eligibility, valid Participation and a compatible base-claim and Appeal effect. UC-33 requires historical faculty authority and a caller-owned UC-22 writer. Use 409 for known conflicts or unmet prerequisites, 412 for stale sources or revisions, and 503 for unavailable authority or sources. Unsupported scoring effects leave the request unchanged.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /manager/appeal-windows:
     get:
       operationId: getAppealWindowOptions
@@ -10849,7 +11183,7 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window-configuring authority for each returned faculty. Return an empty set only when scope is known. Unavailable authority or term data returns 503.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /manager/appeal-windows/{facultyId}/{semesterId}:
     get:
       operationId: getFacultyAppealWindow
@@ -10907,7 +11241,7 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Version 0 represents a verified unconfigured window.
-      x-implementation-status: planned
+      x-implementation-status: implemented
     put:
       operationId: saveFacultyAppealWindow
       summary: Create or update the scoped window
@@ -10989,7 +11323,7 @@ paths:
       tags:
         - Requests
       description: Student Affairs Office Manager with effective window authority for this faculty and applicable semester. Require expectedVersion, with 0 for initial configuration. Accept explicit +07:00 instants with opening before closing and audit the versioned write.
-      x-implementation-status: planned
+      x-implementation-status: implemented
   /lookups/programs:
     get:
       tags:
@@ -11373,7 +11707,7 @@ components:
           properties:
             kind:
               type: "string"
-              enum: ["non_activity"]
+              enum: ["non_activity","semester_base"]
             facultyId:
               type: "string"
               minLength: 1
@@ -11386,10 +11720,49 @@ components:
           properties:
             kind:
               type: "string"
-              enum: ["additional_award"]
+              enum: ["additional_award","base_activity"]
             activityId:
               type: "string"
               minLength: 1
+    F7ManagerPolicyProof:
+      type: object
+      required: [ruleKey, packageDigest, populationRef, lane, unit, source, facts, eligible]
+      properties:
+        ruleKey: { type: string }
+        packageDigest: { type: string }
+        populationRef: { type: string }
+        lane: { type: string, enum: [base_activity, reviewed_activity, non_activity] }
+        source:
+          type: object
+          required: [kind, evidenceId, revision]
+          properties:
+            kind: { type: string, enum: [manager_review] }
+            evidenceId: { type: string }
+            revision: { type: string }
+        unit:
+          oneOf:
+            - type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [semester] }
+            - type: object
+              required: [kind, occurrenceKind, occurrenceRef]
+              properties:
+                kind: { type: string, enum: [occurrence] }
+                occurrenceKind: { type: string }
+                occurrenceRef: { type: string }
+        achievementRef: { type: string }
+        occurredAt: { type: string, format: date-time }
+        eligible: { type: boolean, nullable: true }
+        facts:
+          type: object
+          additionalProperties:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [verified, unknown, non_applicable, conflict] }
+              value:
+                oneOf: [{type: boolean}, {type: integer}, {type: string}]
     F7PolicyEvidenceValue:
       oneOf:
         -
@@ -11443,7 +11816,7 @@ components:
       description: "The selected group determines allowed shapes. The points shape is valid only when it resolves to one permitted outcome, or to an explicitly supported zero without a published rule."
     F7PolicyEvidenceInput:
       type: "object"
-      description: "Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Record and correct require value. Revoke omits it."
+      description: "Semester assessments resolve by student, scoring semester and policy group. For new repeatable non-activity entries, supply the verified issuer and official reference in sourceReference and the verification basis in reason. The server resolves the canonical occurrence and generates its display code. Legacy occurrenceRef inputs remain supported. Additional Awards use the scoped activity and require an eligibility attestation. Use recordId, expectedRevision and reason for correction and revocation. Archived record and correct use value. Rule-bound record and correct use policyProof and omit points. A correction or revocation uses the exact current record and revision."
       required: ["studentNumber"]
       properties:
         studentNumber:
@@ -11472,15 +11845,39 @@ components:
         expectedRevision:
           type: "integer"
           minimum: 1
+        policyProof: { $ref: "#/components/schemas/F7ManagerPolicyProof" }
         value:
           $ref: "#/components/schemas/F7PolicyEvidenceValue"
         reason:
           type: "string"
           minLength: 1
+    F7ActivityScoreFinalization:
+      type: object
+      required: [status, officialVersion, semesterId]
+      properties:
+        status: { type: string, enum: [ready, held, not_required, closed] }
+        officialVersion: { type: integer }
+        semesterId: { type: integer }
+        closedAt: { type: string, format: date-time }
+        reviewToken: { type: string }
+        subjects:
+          type: array
+          items:
+            type: object
+            required: [studentId, status, feedbackUntil]
+            properties:
+              studentId: { type: string }
+              status:
+                type: string
+                enum: [reviewed_award, requires_no_award_confirmation, feedback_pending, request_pending, outcome_unavailable]
+              feedbackUntil: { type: [string, "null"], format: date-time }
     F7PolicyEvidenceOptions:
       type: "object"
       required: ["policyKey","interpretationRevision","semesterId","groups"]
       properties:
+        activityFinalizationAvailable:
+          type: boolean
+          description: "Activity scoring finalization is enabled for this authorized Activity scope."
         policyKey:
           type: "string"
           minLength: 1
@@ -11490,6 +11887,13 @@ components:
         semesterId:
           type: "string"
           minLength: 1
+        proof:
+          type: object
+          required: [lane, packageDigest, populationRef]
+          properties:
+            lane: { type: string, enum: [base_activity, reviewed_activity, non_activity] }
+            packageDigest: { type: string }
+            populationRef: { type: string }
         groups:
           type: "array"
           items:
@@ -11504,6 +11908,7 @@ components:
                 type: "string"
                 minLength: 1
               category: { type: integer, minimum: 1, maximum: 6 }
+              occurrenceKind: { type: string }
               identity:
                 type: "string"
                 enum: ["occurrence","semester_assessment","activity_group"]
@@ -11541,6 +11946,15 @@ components:
                   type: "object"
                   required: ["ruleKey","label","fixedPoints","minimumPoints","maximumPoints"]
                   properties:
+                    proofFacts:
+                      type: array
+                      items:
+                        type: object
+                        required: [id, type]
+                        properties:
+                          id: { type: string }
+                          type: { type: string, enum: [boolean, enum, integer, decimal] }
+                          values: { type: array, items: { type: string } }
                     display: { $ref: "#/components/schemas/PolicyDisplayText" }
                     ruleKey:
                       type: "string"
@@ -11584,6 +11998,8 @@ components:
           type: "string"
           enum: ["confirmed","unknown","revoked"]
         value: { $ref: "#/components/schemas/F7PolicyEvidenceValue" }
+        eligibility: { type: string }
+        policyProof: { $ref: "#/components/schemas/F7ManagerPolicyProof" }
         rawPoints:
           type: "string"
           description: "Exact signed decimal amount encoded as a string."
@@ -11732,9 +12148,45 @@ components:
       properties:
         label: { type: string, minLength: 1 }
         description: { type: string, nullable: true }
+    F7PolicyScoreResultStage:
+      type: "string"
+      enum: ["live", "preliminary", "pending_finalization", "final"]
+      description: "Publication status. Scores are calculated live until an immutable final result is available."
+    F7FinalScoreAggregate:
+      type: object
+      required: [status, mean, scale, coverage, assessedSemesters, reason]
+      properties:
+        status: { type: string, enum: [complete, incomplete, unavailable, no_assessed_terms] }
+        mean:
+          type: object
+          nullable: true
+          description: Exact mean over available final results. Incomplete coverage can yield a partial mean.
+          required: [numerator, denominator]
+          properties:
+            numerator: { type: string }
+            denominator: { type: string }
+        scale:
+          type: object
+          nullable: true
+          required: [ref, minimum, maximum]
+          properties:
+            ref: { type: string }
+            minimum: { type: integer }
+            maximum: { type: integer }
+        coverage:
+          type: array
+          items:
+            type: object
+            required: [termRef, semesterId, status]
+            properties:
+              termRef: { type: string }
+              semesterId: { type: string, nullable: true }
+              status: { type: string, enum: [assessed, not_assessed, ended_pending, missing_term, unavailable, ongoing, upcoming] }
+        assessedSemesters: { type: integer, minimum: 0 }
+        reason: { type: string, nullable: true }
     F7PolicyScoreSummary:
       type: "object"
-      required: ["semesterId","policyKey","interpretationRevision","status","total","semesterCapExcess","classificationStatus","classification","categories","reasonCodes"]
+      required: ["semesterId","policyKey","interpretationRevision","resultStage","status","total","provisionalTotal","confirmedZero","minimum","maximum","semesterCapExcess","classificationStatus","classification","categories","reasonCodes"]
       properties:
         semesterId:
           type: "string"
@@ -11745,6 +12197,23 @@ components:
         interpretationRevision:
           type: "string"
           nullable: true
+        resultStage:
+          $ref: "#/components/schemas/F7PolicyScoreResultStage"
+        publishedAt:
+          type: string
+          format: date-time
+        feedbackUntil:
+          type: string
+          format: date-time
+        finalAggregates:
+          type: object
+          required: [academicYear, degree]
+          properties:
+            academicYear: { type: string, nullable: true }
+            annual:
+              $ref: "#/components/schemas/F7FinalScoreAggregate"
+            degree:
+              $ref: "#/components/schemas/F7FinalScoreAggregate"
         status:
           type: "string"
           enum: ["available","no_records","incomplete","unavailable","integrity_exception","not_assessed"]
@@ -11752,7 +12221,19 @@ components:
           type: "integer"
           nullable: true
           minimum: 0
-          maximum: 100
+          maximum: 999999
+          description: "Assessed total for declarative policies. Historical policies retain their existing total, which is provisional when provisionalTotal is populated."
+        provisionalTotal:
+          type: "integer"
+          nullable: true
+          minimum: 0
+          maximum: 999999
+          description: "Bounded subtotal of verified evidence while assessment is incomplete. This value carries no grade or finality."
+        confirmedZero:
+          type: "boolean"
+          description: "The assessed total is a confirmed zero."
+        minimum: { type: integer, minimum: 0, maximum: 999999, nullable: true }
+        maximum: { type: integer, minimum: 0, maximum: 999999, nullable: true }
         semesterCapExcess:
           type: "integer"
           nullable: true
@@ -11763,7 +12244,9 @@ components:
         classification:
           type: "string"
           nullable: true
-          enum: ["excellent","good","fairly_good","average","weak","poor",null]
+          minLength: 1
+          maxLength: 100
+        classificationDisplay: { $ref: "#/components/schemas/PolicyDisplayText" }
         categories:
           type: "array"
           items:
@@ -11771,7 +12254,7 @@ components:
             required: ["category","maximum","rawPoints","effectivePoints","reasonCodes","sections"]
             properties:
               display: { $ref: "#/components/schemas/PolicyDisplayText" }
-              category: { type: integer, minimum: 1, maximum: 6 }
+              category: { type: integer, minimum: 1, maximum: 32767 }
               maximum:
                 type: "integer"
                 nullable: true
@@ -11859,7 +12342,7 @@ components:
         contributionId:
           type: "string"
           minLength: 1
-        category: { type: integer, minimum: 1, maximum: 6 }
+        category: { type: integer, minimum: 1, maximum: 32767 }
         sectionKey:
           type: "string"
           minLength: 1
@@ -12378,6 +12861,102 @@ components:
         - previewId
         - confirmedAt
         - resultRows
+    ActivityTrainingPolicyOptions:
+      oneOf:
+        - type: object
+          required: [state]
+          properties:
+            state: { type: string, enum: [closed, save_required, unavailable] }
+        - type: object
+          required: [state, binding]
+          properties:
+            state: { type: string, enum: [bound] }
+            binding:
+              type: object
+              required: [semesterId, mode, ruleKey, publicationRef, publishedAt]
+              properties:
+                activityId: { type: string }
+                semesterId: { type: string }
+                policyKey: { type: string }
+                interpretationRevision: { type: string }
+                mode: { type: string, enum: [required_numeric_base, participation_only, outcome_deferred] }
+                ruleKey: { type: string, nullable: true }
+                publicationRef: { type: string }
+                publishedAt: { type: string, format: date-time }
+        - type: object
+          required: [state, semesterId, semesterName, policyKey, interpretationRevision, rules, suggestedRuleKeys, tuples]
+          properties:
+            state: { type: string, enum: [available] }
+            semesterId: { type: string }
+            semesterName: { type: string }
+            activityVersion: { type: integer }
+            policyKey: { type: string }
+            interpretationRevision: { type: string }
+            packageDigest: { type: string, pattern: '^[a-f0-9]{64}$' }
+            rules:
+              type: array
+              items:
+                type: object
+                required: [ruleKey, points]
+                properties:
+                  ruleKey: { type: string }
+                  sectionKey: { type: string }
+                  points: { type: number }
+                  vi:
+                    $ref: "#/components/schemas/ActivityTrainingPolicyRuleLabel"
+                  en:
+                    $ref: "#/components/schemas/ActivityTrainingPolicyRuleLabel"
+            sections:
+              type: array
+              items:
+                type: object
+                required: [sectionKey, category, ruleKeys]
+                properties:
+                  sectionKey: { type: string }
+                  category: { type: integer }
+                  ruleKeys:
+                    type: array
+                    items: { type: string }
+                  vi:
+                    $ref: "#/components/schemas/ActivityTrainingPolicyRuleLabel"
+                  en:
+                    $ref: "#/components/schemas/ActivityTrainingPolicyRuleLabel"
+            noBaseModes:
+              type: array
+              items: { type: string, enum: [participation_only, outcome_deferred] }
+            suggestedRuleKeys:
+              description: Base rules in the saved Activity section for this exact designated policy. Suggestions carry no publication authority.
+              type: array
+              uniqueItems: true
+              items: { type: string }
+            tuples:
+              deprecated: true
+              description: Always empty. DB03 tuple identifiers are internal.
+              type: array
+              items:
+                type: object
+                required: [ruleKey, criterionId, policyVersionId, name, code, version]
+                properties:
+                  ruleKey: { type: string }
+                  criterionId: { type: string }
+                  policyVersionId: { type: string }
+                  name: { type: string }
+                  code: { type: string }
+                  version: { type: integer }
+    ActivityTrainingPolicyRuleLabel:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string }
+        description: { type: string }
+    ParticipationHistoryOfficialVersion:
+      type: object
+      nullable: true
+      required: [version, confirmedAt, state]
+      properties:
+        version: { type: integer, minimum: 1 }
+        confirmedAt: { type: string, format: date-time }
+        state: { type: string, enum: [current, pending_reconfirmation, unavailable] }
     ParticipationHistoryItem:
       type: object
       additionalProperties: false
@@ -12409,6 +12988,8 @@ components:
           type: string
           format: date-time
           nullable: true
+        officialVersion:
+          $ref: "#/components/schemas/ParticipationHistoryOfficialVersion"
         integrityIssue:
           type: string
           nullable: true
@@ -12422,6 +13003,7 @@ components:
         - corrected
         - verifiedAt
         - deadlineAt
+        - officialVersion
         - integrityIssue
     ParticipationHistoryDetail:
       type: object
@@ -12454,6 +13036,8 @@ components:
           type: string
           format: date-time
           nullable: true
+        officialVersion:
+          $ref: "#/components/schemas/ParticipationHistoryOfficialVersion"
         integrityIssue:
           type: string
           nullable: true
@@ -12488,6 +13072,7 @@ components:
         - deadlineAt
         - integrityIssue
         - attendance
+        - officialVersion
     CriterionSummary:
       type: object
       additionalProperties: false
@@ -14072,7 +14657,7 @@ components:
         parentOrganizationId:
           type: string
           nullable: true
-          description: The organization above this one in the organization tree; null at the top. Changed by PATCH /admin/organizations/{organizationId} (1.14.0; before, read only, spec 007 D-065, D-083).
+          description: The organization above this one in the organization tree; null at the top. Changed by PATCH /admin/organizations/{organizationId} (1.14.0; before, read only, spec 011 D-065, D-083).
         code:
           type: string
           nullable: true
@@ -14103,7 +14688,7 @@ components:
         userFullName:
           type: string
           readOnly: true
-          description: The member's full name (spec 007, shown on the Organization managers screen).
+          description: The member's full name (spec 011, shown on the Organization managers screen).
         responsibility:
           type: string
         scopeLevel:
@@ -14113,7 +14698,7 @@ components:
           - club
           - faculty
           - office
-          description: What the membership lets a manager manage (spec 007 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
+          description: What the membership lets a manager manage (spec 011 D-053, D-055). `club` covers the organization, `faculty` the organization and every organization below it, `office` every organization. Null (older rows) grants no management scope.
         startsAt:
           type: string
           format: date-time
@@ -14123,6 +14708,39 @@ components:
           nullable: true
         isActive:
           type: boolean
+    LandingActivityCard:
+      type: object
+      required:
+      - id
+      - title
+      - categories
+      - start_time
+      - end_time
+      - registration_status
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        image_url:
+          type: string
+          nullable: true
+        categories:
+          type: array
+          items:
+            type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        location:
+          type: string
+          nullable: true
+        registration_status:
+          type: string
+          description: Registration state of the activity; `closed` also covers a full activity.
     CurrentUserContextResponse:
       type: object
       required:
@@ -14708,7 +15326,7 @@ components:
                 $ref: '#/components/schemas/ActivityAttachment'
     RichDocument:
       type: object
-      description: 'A Tiptap (ProseMirror) JSON document (spec 007 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
+      description: 'A Tiptap (ProseMirror) JSON document (spec 011 D-046 to D-048, D-076). Allowed nodes: `doc`, `paragraph`, `heading` (`attrs.level` 1, 2 or 3), `bulletList`, `orderedList`, `listItem`, `text`, `hardBreak`, `horizontalRule` (top level only), `image` (`attrs.attachmentId` of an inline image of the same activity, optional `attrs.alt`; no URL). Allowed marks: `bold`, `italic`, `underline`, `strike`, `link` (`attrs.href`, absolute https only), `textColor` (`attrs.color`, one of the eight palette keys of D-091; never a free colour value). A `paragraph` or `heading` outside a list may carry `attrs.textAlign` (`left`, `center`, `right` or `justify`; D-096), and an `image` may carry `left`, `center` or `right` (D-097). Anything else is refused. At most 100 KB of JSON and 10 levels deep.'
       required:
       - type
       - content
@@ -14978,14 +15596,14 @@ components:
           allOf:
           - $ref: '#/components/schemas/ActivityTrainingSection'
           nullable: true
-          description: The proposed training policy section (spec 010); null when none was chosen.
+          description: The proposed training policy section (spec 019); null when none was chosen.
         notifications:
           allOf:
           - $ref: '#/components/schemas/NotificationOutcome'
           nullable: true
     ActivityTrainingSection:
       type: object
-      description: The training policy section proposed for an activity (spec 010). A relationship, not a point award; `classification` is `proposed` when a manager chose it and `confirmed` after a Student Affairs review.
+      description: The training policy section proposed for an activity (spec 019). A relationship, not a point award; `classification` is `proposed` when a manager chose it and `confirmed` after a Student Affairs review.
       required:
       - policyKey
       - sectionKey
@@ -15181,7 +15799,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
-          description: The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
+          description: The description as a rich document (spec 011 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
         organizationId:
           type: string
         categoryId:
@@ -15236,7 +15854,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/RichDocument'
           nullable: true
-          description: The description as a rich document (spec 007 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
+          description: The description as a rich document (spec 011 D-046). Send this or `description`, not both. The server checks the whole document and refuses it with 400 `VALIDATION_FAILED` naming the path; it never strips anything. The plain-text `description` is written by the server from the document.
         categoryId:
           type: string
         topic:
@@ -15369,7 +15987,7 @@ components:
           nullable: true
     ActivityAnnouncementInput:
       type: object
-      description: The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 007 D-046) are required and must not be blank. Sending both is refused.
+      description: The title and one of `message` (plain text) or `bodyDoc` (rich document, spec 011 D-046) are required and must not be blank. Sending both is refused.
       required:
       - title
       properties:
@@ -16312,7 +16930,7 @@ components:
           maxLength: 2000
         signature:
           type: string
-          description: Required on every `assistant` turn (specs/003 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`.
+          description: Required on every `assistant` turn (specs/005 R6). The `signature` the server returned with that reply, unchanged; a missing or wrong one is `400 history[i].signature is invalid`.
         activity_ids:
           type: array
           maxItems: 15
@@ -16369,7 +16987,7 @@ components:
           description: Id of the usage log row, for support.
         signature:
           type: string
-          description: Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/003 R6).
+          description: Present on every `200`. Send it back unchanged with this reply when it is a `history` turn (specs/005 R6).
         activity_ids:
           type: array
           items:
@@ -16470,7 +17088,7 @@ components:
             own sections, never from the reply's wording.
     AiActivityRecommendation:
       type: object
-      description: Why recommend_activities picked the activity (specs/003 contracts/ai-chat-api.md, "Ranking"). About 70%
+      description: Why recommend_activities picked the activity (specs/005 contracts/ai-chat-api.md, "Ranking"). About 70%
         of a ranked list targets the score sections the student is missing points in, the rest their preferred categories
         (chosen interests and categories joined at least twice), or random activities without preferences. The client shows
         its own translation of the line; `text` is the English line.
@@ -18063,6 +18681,13 @@ components:
         difference: { type: string, enum: [ added, removed, unchanged ] }
         proposedAttendedCount: { type: integer, minimum: 0, nullable: true }
         confirmedAttendedCount: { type: integer, minimum: 0, nullable: true }
+        score:
+          type: object
+          required: [state, points]
+          properties:
+            state: { type: string, enum: [effective, held, ineligible, not_applicable, suppressed, duplicate] }
+            points: { type: integer, nullable: true }
+            reason: { type: string }
     UC21Proposal:
       type: object
       required: [ activity, hasProposal, canConfirm, blockers, participantCount, addedCount, removedCount, unchangedCount, items, pagination ]
@@ -18070,6 +18695,7 @@ components:
         activity: { $ref: "#/components/schemas/UC21ActivitySummary" }
         hasProposal: { type: boolean }
         canConfirm: { type: boolean }
+        ruleBoundScoring: { type: boolean }
         scoringMode:
           type: string
           enum: [ required_numeric_base, participation_only, outcome_deferred ]
@@ -18979,6 +19605,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HistoricalRuleOption"
+        recognitionProofRequired:
+          type: boolean
+        nonActivityProofRequired:
+          type: boolean
+        assessmentContext:
+          $ref: "#/components/schemas/AssessmentFacts"
         officialResultVersion:
           type: string
           pattern: ^[1-9][0-9]*$
@@ -19020,6 +19652,118 @@ components:
       required:
         - action
         - note
+    RecognitionProof:
+      type: object
+      additionalProperties: false
+      required: [evidenceId, externalSubjectVerified, eligible, facts]
+      properties:
+        evidenceId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        externalSubjectVerified:
+          type: boolean
+          enum: [true]
+        eligible:
+          type: boolean
+          enum: [true]
+        achievementReference:
+          type: string
+          maxLength: 200
+        facts:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [status, value]
+            properties:
+              status:
+                type: string
+                enum: [verified]
+              value:
+                oneOf:
+                  - type: boolean
+                  - type: integer
+                  - type: string
+    RecognitionProofReview:
+      type: object
+      additionalProperties: false
+      required: [rule, evidenceIds, occurrenceVerification, recognitionProof]
+      properties:
+        rule:
+          $ref: "#/components/schemas/PolicyRuleRef"
+        evidenceIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+        occurrenceVerification:
+          $ref: "#/components/schemas/VerifiedOccurrence"
+        recognitionProof:
+          $ref: "#/components/schemas/RecognitionProof"
+    RecognitionProofResult:
+      type: object
+      additionalProperties: false
+      required: [decisionToken, points]
+      properties:
+        decisionToken:
+          type: string
+          minLength: 1
+        points:
+          type: integer
+          nullable: true
+        relatedResultRef:
+          type: string
+    NonActivityProofReview:
+      type: object
+      additionalProperties: false
+      required: [recordChange, verificationBasis, evidenceIds]
+      properties:
+        recordChange:
+          $ref: "#/components/schemas/UC22RecordChange"
+        verificationBasis:
+          type: string
+          minLength: 1
+        evidenceIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[1-9][0-9]*$
+    NonActivityProof:
+      type: object
+      additionalProperties: false
+      required: [evidenceId, eligible, facts]
+      properties:
+        evidenceId:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        eligible:
+          type: boolean
+          enum: [true]
+        occurredAt:
+          type: string
+          format: date-time
+        achievementReference:
+          type: string
+          maxLength: 200
+        facts:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [status, value]
+            properties:
+              status:
+                type: string
+                enum: [verified]
+              value:
+                oneOf:
+                  - type: boolean
+                  - type: integer
+                  - type: string
     ApproveRecognition:
       type: object
       additionalProperties: false
@@ -19055,6 +19799,8 @@ components:
           minLength: 1
         occurrenceVerification:
           $ref: "#/components/schemas/VerifiedOccurrence"
+        recognitionProof:
+          $ref: "#/components/schemas/RecognitionProof"
         entitlementBasis:
           type: string
           minLength: 1
@@ -19865,6 +20611,22 @@ components:
       type: object
       additionalProperties: false
       properties:
+        proofFacts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, type]
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum: [boolean, enum, integer, decimal]
+              values:
+                type: array
+                items:
+                  type: string
         rule:
           $ref: "#/components/schemas/PolicyRuleRef"
         semesterId:
@@ -19984,6 +20746,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/UC22RuleValue"
             - $ref: "#/components/schemas/UC22StatusValue"
+            - $ref: "#/components/schemas/UC22AssessmentValue"
         occurrenceBasis:
           type: string
           minLength: 1
@@ -19998,6 +20761,8 @@ components:
         firstRoundCompleted:
           type: boolean
           description: Verified first-round completion for a handbook competition rule.
+        policyProof:
+          $ref: "#/components/schemas/NonActivityProof"
       required:
         - operation
         - value
@@ -20009,8 +20774,38 @@ components:
           type: string
           enum:
             - revoke
+        policyProof:
+          $ref: "#/components/schemas/NonActivityProof"
       required:
         - operation
+    AssessmentFacts:
+      type: object
+      additionalProperties: false
+      required: [discipline, disability, suspended, expelled, handbookStatus]
+      properties:
+        discipline:
+          type: string
+          enum: [none, reprimand, warning]
+        disability:
+          type: boolean
+        suspended:
+          type: boolean
+        expelled:
+          type: boolean
+        handbookStatus:
+          type: string
+          nullable: true
+          enum: [temporary_leave, within_training_period_no_registered_courses, completed_program_awaiting_graduation_eligibility, requires_review, null]
+    UC22AssessmentValue:
+      type: object
+      additionalProperties: false
+      required: [kind, facts]
+      properties:
+        kind:
+          type: string
+          enum: [assessment_context]
+        facts:
+          $ref: "#/components/schemas/AssessmentFacts"
     UC22RuleValue:
       type: object
       additionalProperties: false
@@ -20043,7 +20838,7 @@ components:
         - statusValueRef
     Program:
       type: object
-      description: A study program (specs/011).
+      description: A study program (specs/020).
       required:
       - programId
       - code
@@ -21406,6 +22201,16 @@ components:
           type: boolean
           description: 'False: the room was deactivated after the session was planned.'
   responses:
+    F7ActivityScoreFinalizationResponse:
+      description: "The reviewed Activity inventory or immutable closure receipt."
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: { type: boolean, enum: [true] }
+              data: { $ref: "#/components/schemas/F7ActivityScoreFinalization" }
     Function7Error400:
       description: VALIDATION_FAILED or UNSUPPORTED_FILE.
       content:

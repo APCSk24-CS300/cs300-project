@@ -1,7 +1,9 @@
 # myHCMUS — Use-Case Model 
 
-Workers: Phạm Vân Trang
-Reviewers: Nguyễn Khang Thịnh
+Workers: Phạm Vân Trang  
+Reviewers: Nguyễn Khang Thịnh  
+Editor: Phạm Vân Trang  
+
 
 ## 1. Modeling Principles
 
@@ -119,16 +121,20 @@ systemBoundary "myHCMUS — Activity, Attendance, and Training-Score Management"
   UC20("UC-20: View activity statistics and reports")
   UC21("UC-21: Manage participation records")
   UC22("UC-22: Manage non-activity training scores")
+  UC34("UC-34: Record attendance via QR code")
   UC23("UC-23: View participation history")
   UC24("UC-24: View training scores")
 end
-Student -- UC23
-Student -- UC24
 Manager -- UC18
 Manager -- UC19
 Manager -- UC20
 Manager -- UC21
 Manager -- UC22
+Manager -- UC34
+Student -- UC34
+Student -- UC23
+Student -- UC24
+
 
 ```
 
@@ -147,15 +153,17 @@ actor Admin("University Administrator")
 systemBoundary "myHCMUS — Activity Recognition, Appeals, and Administration"
   UC25("UC-25: Submit activity recognition request")
   UC26("UC-26: Appeal participation record or score")
-  UC27("UC-27: Track submitted requests")
+  UC33("UC-33: Appeal non-activity training score")
+  UC27("UC-27: Manage submitted requests and appeals")
   UC28("UC-28: Review and resolve requests")
-  UC29("UC-29: Manage users and permissions")
+  UC29("UC-29: Manage users and permissions") 
   UC30("UC-30: Configure criteria and categories")
   UC31("UC-31: View system reports")
 end
 Student -- UC25
 Student -- UC26
 Student -- UC27
+Student -- UC33
 Manager -- UC28
 Admin -- UC29
 Admin -- UC30
@@ -189,10 +197,12 @@ Admin -- UC31
 | UC-20 | View activity statistics and reports | Activity Management | Activity Manager |
 | UC-21 | Manage participation records | Participation and Training-Score Management | Activity Manager |
 | UC-22 | Manage non-activity training scores | Participation and Training-Score Management | Authorized Student Affairs Office Manager |
+| UC-34 | Record attendance via QR code | Participation and Training-Score Management | Student | 
 | UC-23 | View participation history | Participation and Training-Score Management | Student |
 | UC-24 | View training scores | Participation and Training-Score Management | Student |
 | UC-25 | Submit activity recognition request | Requests System | Student |
 | UC-26 | Appeal participation record or score | Requests System | Student |
+| UC-33 | Appeal non-activity training score | Requests System | Student |
 | UC-27 | Track submitted requests | Requests System | Student |
 | UC-28 | Review and resolve requests | Requests System | Activity Manager |
 | UC-29 | Manage users and permissions | System Administration / NFR-COM-04 | University Administrator |
@@ -208,13 +218,13 @@ Admin -- UC31
 | 1. Authentication | UC-01, UC-02 |
 | 2. Profile Management | UC-03 |
 | 3. Activity Discovery | UC-04, UC-05 |
-| 4. Activity Registration Management | UC-10–UC-14 |
-| 5. Activity Management | UC-18–UC-20 |
-| 6. Participation and Training-Score Management | UC-21–UC-24 |
+| 4. Activity Registration Management | UC-10-UC-14 |
+| 5. Activity Management | UC-18-UC-20 |
+| 6. Participation and Training-Score Management | UC-21-UC-24, UC-34 |
 | 7. Calendar Management | UC-15, UC-16 |
 | 8. Notification Management | UC-17 |
-| 9. Requests System | UC-25–UC-28 |
-| 10. System Administration | UC-29–UC-31 |
+| 9. Requests System | UC-25-UC-28, UC-33 |
+| 10. System Administration | UC-29-UC-31 |
 | 11. University Services Hub | UC-07 |
 | 12. AI Student Assistant | UC-06 |
 | 13. Homepage and Overview | UC-32 |

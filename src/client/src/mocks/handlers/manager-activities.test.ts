@@ -106,7 +106,7 @@ describe("manager activities mock (UC-18), same rules as the server", () => {
     expect(ensureManager(readDb()).activities.find((a) => a.activityId === "ACT-DRAFT")!.status).toBe("draft");
     expect((await write("PATCH", "/manager/activities/ACT-DRAFT", M1, PUBLISHABLE, 1)).status).toBe(200);
     expect((await call("GET", "/activities/ACT-DRAFT", "student1@example.invalid")).status).toBe(404);
-    const done = await write("POST", "/manager/activities/ACT-DRAFT/publish", M1, undefined, 2);
+    const done = await write("POST", "/manager/activities/ACT-DRAFT/publish", M1, { semesterId: '1', policyKey: 'fixture', interpretationRevision: 'v1', packageDigest: 'a'.repeat(64), mode: 'participation_only', publicationRef: 'fixture-1', reason: 'Test publication' }, 2);
     expect(done.body.data.status).toBe("published");
     expect((await call("GET", "/activities/ACT-DRAFT", "student1@example.invalid")).status).toBe(200);
   });

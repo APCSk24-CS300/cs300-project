@@ -21,3 +21,9 @@ test('revised history withholds live attendance and prefers official evidence', 
 	assert.equal(review({ ...official, official: { evaluated: false, eligible: false, attended: 0 } }).dependencyCode,
 		'ATTENDANCE_EVIDENCE_UNAVAILABLE');
 });
+
+test('scheduled intervals are separate from completion and verification',()=>{
+ const scheduleTimes=[{sessionId:'2',startsAt:'2026-11-01T09:00:00Z',endsAt:'2026-11-01T10:00:00Z'}];
+ assert.deepEqual(review({...row,scheduleTimes}).scheduleTimes,scheduleTimes);
+ assert.equal(review({...row,scheduleTimes}).outcome,'pending_verification');
+});

@@ -11,6 +11,7 @@ import type {
 	EmailDeliveryResult,
 	EmailDeliveryScope,
 	RegisteredReminderRecipient,
+	RegistrationConfirmationRecipient,
 	QueueNotificationInput,
 	NotificationTargetType
 } from '../types/Notification.ts';
@@ -78,6 +79,7 @@ const SELECT_NOTIFICATIONS = `
 	LEFT JOIN "NotificationDelivery" d ON d.notification_id=n.notification_id AND d.channel='email'`;
 const managedNotice = `coalesce(n.event_key ~ '${managedRequestNoticePattern}',false)`;
 const registeredReminder = `starts_with(coalesce(n.event_key,''), 'activity_reminder:')`;
+const registeredActivityEmail = `(n.type='registration_confirmed' OR ${registeredReminder})`;
 
 export class NotificationRepository implements NotificationStore {
 	private readonly pool: Pool;
@@ -167,7 +169,7 @@ export class NotificationRepository implements NotificationStore {
 				 SELECT d.delivery_id FROM "NotificationDelivery" d JOIN "Notification" n USING (notification_id)
 				 WHERE d.channel='email' AND d.status IN ('pending','retrying') AND d.attempt_count<3
 				   AND (d.claimed_until IS NULL OR d.claimed_until<=CURRENT_TIMESTAMP)
-				   AND ($3 = 'all' OR (${registeredReminder} = ($3 = 'registered-reminders')))
+				   AND ($3 = 'all' OR (${registeredActivityEmail} = ($3 = 'registered-activities')))
 				   AND ($4::text IS NULL OR EXISTS (
 				     SELECT 1 FROM "User" u WHERE u.user_id=n.recipient_user_id AND lower(u.email)=$4
 				   ))
@@ -187,6 +189,27 @@ export class NotificationRepository implements NotificationStore {
 			[Math.max(1, Math.min(500, limit)),includeManagedRequests,scope,testRecipient ?? null]
 		);
 		return rows;
+	}
+
+	async getRegistrationConfirmationRecipient(notificationId: string, recipientUserId: string): Promise<RegistrationConfirmationRecipient | null> {
+		const { rows } = await this.pool.query<RegistrationConfirmationRecipient>(
+			`SELECT u.email, a.title, n.created_at AS "queuedAt"
+			 FROM "Notification" n
+			 JOIN "User" u ON u.user_id = n.recipient_user_id
+			 JOIN "Activity" a ON a.activity_id = n.activity_id
+			 WHERE n.notification_id=$1::bigint AND n.recipient_user_id=$2 AND u.is_active IS TRUE
+			   AND n.type='registration_confirmed'
+			   AND EXISTS (
+			     SELECT 1 FROM "Registration" r
+			     WHERE r.activity_id=a.activity_id AND r.user_id=u.user_id AND r.status='confirmed'
+			       AND n.event_key IN (
+			         'registration_confirmed:' || r.registration_id::text,
+			         'registration_confirmed:' || a.activity_id || ':' || u.user_id
+			       )
+			   )`,
+			[notificationId, recipientUserId]
+		);
+		return rows[0] ?? null;
 	}
 
 	async getRegisteredReminderRecipient(notificationId: string, recipientUserId: string): Promise<RegisteredReminderRecipient | null> {

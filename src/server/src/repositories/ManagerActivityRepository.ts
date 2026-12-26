@@ -1,3 +1,5 @@
+import { publishActivityWithScoring, type ActivityScoringPublication } from '../services/ActivityPolicyPublisher.ts';
+import type { PublicationCheck, PublicationOutcome } from '../types/ManagerActivity.ts';
 import { SESSION_ROOM_COLUMNS, SESSION_ROOM_JOINS, sessionRoom } from '../helper/sessionRoom.ts';
 import type { SessionRoomRow } from '../helper/sessionRoom.ts';
 import { randomUUID } from 'node:crypto';
@@ -118,8 +120,8 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		this.pool = pool;
 	}
 
-	async semesters(): Promise<SemesterRef[]> {
-		const { rows } = await this.pool.query<{ id: string, starts_at: string }>(`SELECT semester_id::text AS id, to_char(starts_at, 'YYYY-MM-DD') AS starts_at FROM "Semester" ORDER BY starts_at`);
+	async semesters(db: Queryable = this.pool): Promise<SemesterRef[]> {
+		const { rows } = await db.query<{ id: string, starts_at: string }>(`SELECT semester_id::text AS id, to_char(starts_at, 'YYYY-MM-DD') AS starts_at FROM "Semester" ORDER BY starts_at`);
 		return rows.map(r => ({ id: r.id, startsAt: r.starts_at }));
 	}
 
@@ -504,25 +506,53 @@ export class ManagerActivityRepository implements ManagerActivityStore {
 		});
 	}
 
-	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
-		return withTransaction(this.pool, async (client): Promise<TransitionOutcome> => {
-			const before = await this.load(client, activityId, actorUserId, true);
-			if (!before) return { kind: 'not_found' };
-			if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
-			if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
-			const transition = await client.query<{ transitioned_at: string }>(
-				`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
-				 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
-				[activityId, to]);
-			const after = (await this.load(client, activityId, actorUserId))!;
-			const origin = await originForActivity(client, actorUserId, activityId);
-			await writeAudit(client, {
-				actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
-				reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,
-					...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
+	async publish(input: ActivityScoringPublication, check: PublicationCheck): Promise<PublicationOutcome> {
+		const { activityId, actor, expectedActivityVersion } = input;
+		return withTransaction(this.pool, async (client): Promise<PublicationOutcome> => {
+			const current = await this.load(client, activityId, actor, true);
+			if (!current) return { kind: 'not_found' };
+			const scope = await ManagerActivityRepository.readScope(client, actor);
+			if (!scope.organizationIds.includes(current.organizationId)) return { kind: 'not_found' };
+			if (!current.canManage) return { kind: 'forbidden' };
+			if (current.status === 'draft') {
+				if (current.version !== expectedActivityVersion) return { kind: 'precondition_failed', current };
+				const errors = check(current, await this.semesters(client));
+				if (errors.length) return { kind: 'not_publishable', errors };
+			}
+			// Exact retries skip the callback. Read the current representation under the same lock.
+			await publishActivityWithScoring(client, input, async db => {
+				const result = await this.transitionIn(db, activityId, 'published', expectedActivityVersion, actor);
+				if (result.kind !== 'ok') throw new Error('Locked Activity transition failed');
 			});
-			return { kind: 'ok', activity: after, previous: before.status };
+			return { kind: 'ok', activity: (await this.load(client, activityId, actor))!, previous: 'draft' };
 		});
+	}
+
+	async transition(activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+		if (to === 'published') {
+			const current = await this.find(activityId, actorUserId);
+			return current ? { kind: 'invalid_transition', status: current.status } : { kind: 'not_found' };
+		}
+		return withTransaction(this.pool, client => this.transitionIn(client, activityId, to, expectedVersion, actorUserId));
+	}
+
+	private async transitionIn(client: PoolClient, activityId: string, to: ActivityStatus, expectedVersion: number | null, actorUserId: string): Promise<TransitionOutcome> {
+		const before = await this.load(client, activityId, actorUserId, true);
+		if (!before) return { kind: 'not_found' };
+		if (expectedVersion !== null && expectedVersion !== before.version) return { kind: 'precondition_failed', current: before };
+		if (!canTransition(before.status, to)) return { kind: 'invalid_transition', status: before.status };
+		const transition = await client.query<{ transitioned_at: string }>(
+			`UPDATE "Activity" SET status = $2, version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE activity_id = $1
+			 RETURNING to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS transitioned_at`,
+			[activityId, to]);
+		const after = (await this.load(client, activityId, actorUserId))!;
+		const origin = await originForActivity(client, actorUserId, activityId);
+		await writeAudit(client, {
+			actorUserId, entityType: 'Activity', entityId: activityId, action: to === 'published' ? 'activity.publish' : 'activity.transition',
+			reason: `Status ${before.status} to ${to}`, before: { status: before.status }, after: { status: to, ...origin,
+				...(to === 'completed' ? { completedAt: transition.rows[0].transitioned_at } : {}) }
+		});
+		return { kind: 'ok', activity: after, previous: before.status };
 	}
 
 	async recipients(activityId: string): Promise<string[]> {

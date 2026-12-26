@@ -28,10 +28,15 @@ const stopTrainingScoreLifecycle = verifiedRestrictedRuntime && process.env.TRAI
 	? startTrainingScoreLifecycle(DbConnection.pool) : undefined;
 const stopRequestAssignment = requestRuntime && startRequestAssignmentWorker(requestRuntime.assignment,30_000,50,
 	error => console.error('[REQUESTS] Assignment worker failed',error instanceof Error ? error.name : 'unknown'));
+const activityEmailClient = new RegisteredReminderEmailClient();
+const externalEmailClient = new ExternalEmailClient();
+if (!activityEmailClient.available() && !externalEmailClient.available()) {
+	console.warn('[NOTIFICATION] Activity email delivery is disabled because no email provider is configured');
+}
 const notificationService = new NotificationService(
-	new NotificationRepository(DbConnection.pool), new ExternalEmailClient(),
+	new NotificationRepository(DbConnection.pool), externalEmailClient,
 	new NotificationPreferenceRepository(DbConnection.pool), requestRuntime?.noticeAccess,
-	new RegisteredReminderEmailClient()
+	activityEmailClient
 );
 const stopNotificationDeliveryWorker = startNotificationDeliveryWorker(notificationService);
 // Deletes AI flags older than 30 days (specs/005 FR-032), now and every 24 hours.

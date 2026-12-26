@@ -42,6 +42,12 @@ test('v26 pins the same verification notice migration for numbered and hosted da
 	assert.equal(hosted.replaceAll('\r\n','\n'), numbered.replaceAll('\r\n','\n'));
 });
 
+test('v28 ships the same student semester reader to hosted databases', async () => {
+	const name = '057_student_semester_references.sql';
+	assert.deepEqual(await readFile(new URL('migrations/' + name, db)),
+		await readFile(new URL('../supabase/migrations/20261222160000_' + name, db)));
+});
+
 test('v27 pins the same evidence cleanup grant for numbered and hosted databases', async () => {
 	const name = '055_evidence_cleanup_writer_barrier.sql';
 	const [numbered, hosted] = await Promise.all([
@@ -102,9 +108,10 @@ test('the fresh and populated plans order dependencies and exclude the reviewed 
 		['053_complete_training_score_lifecycle'],
 		['054_verification_notice_runtime'],
 		['055_evidence_cleanup_writer_barrier'],
+		['057_student_semester_references'],
 	];
-	assert.equal(manifests.length, 27);
-	assert.equal(plan.length, 85);
+	assert.equal(manifests.length, 28);
+	assert.equal(plan.length, 86);
 	assertOrder(['035_scoped_private_scoring', '036_uc21_snapshot_session_eligibility',
 		'037_handbook_training_policy', '038_handbook_policy_localization', '039_private_scoring_rls_reconciliation',
 		'043_backend_rbac_authority', '044_scoring_policy_activation', '045_shared_publisher_runtime',
@@ -172,7 +179,7 @@ test('050 preserves deferred Request lineage on both tracks and admits v23 recei
 	assert.match(numbered,/Declarative Non-Activity Appeal requires exact UC-22 evidence lineage/);
 	assert.match(numbered,/s\.group_key<>'2\.2'/);
 	assert.match(await readFile(new URL('migrate.sh',db),'utf8'),/migration-plan-v23\.tsv/);
-	assert.match(await readFile(new URL('migration-plan-preflight.sql',db),'utf8'),/2\[0-7\]/);
+	assert.match(await readFile(new URL('migration-plan-preflight.sql',db),'utf8'),/2\[0-8\]/);
 	assert.match(await readFile(new URL('migration-plan-extension.sql',db),'utf8'),/d3\.2-v23/);
 });
 

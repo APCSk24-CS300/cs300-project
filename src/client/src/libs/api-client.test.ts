@@ -11,7 +11,7 @@ import {
   unwrapServiceResponse,
   versionFromEtag,
 } from "./api-client";
-import { apiUrl } from "@/mocks/utils/shape";
+import { getApiMode } from "./service-mode";
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -30,12 +30,12 @@ describe("api client", () => {
     setPasswordChangeRequiredHandler(null);
   });
 
-  it("uses the preview origin for production mock requests and handlers", () => {
+  it("uses the real backend proxy in production even with a stale mock setting", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PUBLIC_API_MODE", "mock");
-    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://localhost:8080/api/v1");
-    expect(getApiBaseUrl()).toBe(`${window.location.origin}/api/v1`);
-    expect(apiUrl("/auth/login")).toBe(`${window.location.origin}/api/v1/auth/login`);
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", undefined);
+    expect(getApiMode()).toBe("real");
+    expect(getApiBaseUrl()).toBe("/api/backend");
   });
 
   it("forwards an abort signal to fetch and returns parsed JSON", async () => {

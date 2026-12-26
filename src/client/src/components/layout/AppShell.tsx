@@ -101,7 +101,7 @@ export function AppShell({
               id={navId}
               aria-label={t("mainNav")}
               className={cn(
-                "group/nav w-72 shrink-0 rounded-card border border-divider bg-surface p-3.5 shadow-card",
+                "group/nav w-64 shrink-0 rounded-card border border-divider bg-surface p-3 shadow-card",
                 "app-drawer lg:sticky lg:top-22 lg:z-20 lg:block lg:self-start",
                 // The rail narrows smoothly; no transition until the stored choice is known, so it never animates on load.
                 ready && "lg:transition-[width,padding] lg:duration-(--duration-slow) lg:ease-(--ease-out) motion-reduce:lg:transition-none",

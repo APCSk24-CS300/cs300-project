@@ -981,5 +981,30 @@ BEGIN
  END IF;
 END $evidence_cleanup_writer_barrier_receipt$;
 
+DO $student_semester_references$
+BEGIN
+ IF NOT has_function_privilege('app_runtime','public.student_semester_references(text)','EXECUTE')
+    OR EXISTS (SELECT FROM pg_proc p, aclexplode(p.proacl) acl
+      WHERE p.oid='public.student_semester_references(text)'::regprocedure AND acl.grantee=0)
+    OR has_table_privilege('app_runtime','public."TermSemesterMapping"','SELECT')
+    OR has_table_privilege('app_runtime','public."TrainingScoreStudentTerm"','SELECT') THEN
+   RAISE EXCEPTION 'Student semester reference privileges are incompatible';
+ END IF;
+END $student_semester_references$;
+\if :complete_release
+INSERT INTO public.numbered_migration_plans(version,origin,ai_enabled,completed_at,dispositions)
+ SELECT 'd3.2-v28',origin,ai_enabled,statement_timestamp(),dispositions FROM public.numbered_migration_plans
+ WHERE version='d3.2-v27' ON CONFLICT (version) DO NOTHING;
+\endif
+DO $student_semester_references_receipt$
+BEGIN
+ IF NOT EXISTS (SELECT FROM public.numbered_migration_plans current_plan
+  JOIN public.numbered_migration_plans prior ON prior.version='d3.2-v27'
+  WHERE current_plan.version='d3.2-v28' AND current_plan.completed_at>=prior.completed_at
+  AND (current_plan.origin,current_plan.ai_enabled,current_plan.dispositions)=(prior.origin,prior.ai_enabled,prior.dispositions)) THEN
+   RAISE EXCEPTION 'Student semester references release receipt is missing or incompatible';
+ END IF;
+END $student_semester_references_receipt$;
+
 SELECT p.version, p.origin, (SELECT count(*) FROM release_ledger) AS applied, p.dispositions
-FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v27';
+FROM public.numbered_migration_plans p WHERE p.version = 'd3.2-v28';

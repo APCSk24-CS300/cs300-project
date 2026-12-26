@@ -2,7 +2,7 @@ import { useMessages } from "next-intl";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { NAVIGATION, flattenNav } from "@/libs/navigation";
+import { navigationForRole, flattenNav } from "@/libs/navigation";
 import { DASHBOARD_SECTIONS } from "@/features/dashboard/config/dashboard-sections";
 import type { DashboardUser } from "@/features/dashboard/types";
 import { AccountDetailsCard } from "@/features/dashboard/components/AccountDetailsCard";
@@ -27,7 +27,7 @@ const OVERVIEW_ACTIONS: Record<string, { destination: string; label: "calendar" 
 export function RoleDashboard({ user }: { user: DashboardUser }) {
   const t = useTranslations("dashboard.home");
   const tAction = useTranslations("dashboard.actions");
-  const shortcuts = flattenNav(NAVIGATION[user.role]).filter((item) => item.id !== "dashboard" && item.id !== "settings");
+  const shortcuts = flattenNav(navigationForRole(user.role, false, user.permissions ?? [])).filter((item) => item.id !== "dashboard" && item.id !== "settings");
   const sections = DASHBOARD_SECTIONS[user.role];
   const words = useMessages().dashboard.sections[user.role] as Record<string, { title: string; description: string }>;
 
@@ -51,18 +51,18 @@ export function RoleDashboard({ user }: { user: DashboardUser }) {
         : t("subtitleAdmin");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader title={t("title")} description={t("welcome", { name: user.fullName })} actions={actions} />
       <AccountDetailsCard user={user} />
 
       {user.role === "administrator" ? <AdminInsightsSection /> : null}
 
       <section aria-labelledby="overview-heading">
-        <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="overview-heading" className="text-xl font-semibold text-heading">{t("overview")}</h2>
-          <span className="text-sm text-text-muted">{overviewSubtitle}</span>
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="overview-heading" className="text-lg font-semibold text-heading">{t("overview")}</h2>
+          <span className="text-xs text-text-muted sm:text-sm">{overviewSubtitle}</span>
         </div>
-        <div className="stagger grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {sections.map((section) => {
             const action: (typeof OVERVIEW_ACTIONS)[string] | undefined = user.role === "manager" && section.id === "upcoming"
               ? { destination: "activities", label: "manageActivities" }

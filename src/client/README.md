@@ -9,8 +9,9 @@ npx msw init public             # only if public/mockServiceWorker.js is missing
 npm run dev
 ```
 
-- **Mock mode (default)**: all API calls are answered by the MSW handlers in `src/mocks/`, with data kept in the browser's local storage. Sign in with `student1@example.invalid`, `manager1@example.invalid` or `admin@example.invalid` and the password `demo2026`. Use `__myhcmusMock.reset()` in the console to reset the data.
+- **Local mock mode (development default)**: all API calls are answered by the MSW handlers in `src/mocks/`, with data kept in the browser's local storage. Sign in with `student1@example.invalid`, `manager1@example.invalid` or `admin@example.invalid` and the password `demo2026`. Use `__myhcmusMock.reset()` in the console to reset the data.
 - **Real backend**: set `NEXT_PUBLIC_API_MODE=real` and point `NEXT_PUBLIC_API_BASE_URL` at the backend. No code changes are needed. Some operations still wait for backend agreement: see `specs/003-auth-dashboard-admin-users/docs-changes.md`.
+- **Production** uses the real backend through `/api/backend` by default. Set `BACKEND_API_URL` to the hosted API base URL.
 - **API types**: run `npm run gen:api` after `docs/api/openapi.yaml` changes. It regenerates `src/types/openapi.gen.ts`.
 - **Quality gates**: `npm run lint`, `npm run test` and `npm run build`.
 

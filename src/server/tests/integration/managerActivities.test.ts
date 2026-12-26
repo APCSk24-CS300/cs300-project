@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 process.env.JWT_SECRET = 'manager-activities-test-secret';
 const jwt = (await import('jsonwebtoken')).default;
 const { createApp } = await import('../../src/app.ts');
-const { ManagerWorld } = await import('../helpers/managerWorld.ts');
+const { ManagerWorld, publicationFixture } = await import('../helpers/managerWorld.ts');
 const { assertMatchesContract } = await import('../helpers/openapiContract.ts');
 
 let world: InstanceType<typeof ManagerWorld>;
@@ -261,28 +261,39 @@ test('a notice failure never undoes the change and is reported', async () => {
 });
 
 test('publish: an incomplete draft is refused with the reasons and stays a draft; a complete one is published', async () => {
-	const refused = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', undefined, 1);
+	const path = '/manager/activities/ACT-DRAFT/publish';
+	assert.equal((await write('POST', path, 'M1', undefined, 1)).status, 415);
+	for (const invalid of [{}, { ...publicationFixture, points: 10 }, { ...publicationFixture, packageDigest: 'bad' }, { ...publicationFixture, actor: 'M2' },
+		{ ...publicationFixture, mode: 'required_numeric_base' }, { ...publicationFixture, ruleKey: 'extra' }]) {
+		assert.equal((await write('POST', path, 'M1', invalid, 1)).status, 422);
+	}
+	const refused = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', publicationFixture, 1);
 	assert.equal(refused.status, 422);
 	assert.equal(refused.body.code, 'NOT_PUBLISHABLE');
 	assert.deepEqual(refused.body.errors.map((e: any) => e.field).sort(), ['categoryId', 'description', 'registrationClosesAt', 'registrationOpensAt', 'scoringSemesterId', 'semesterId', 'sessions']);
 	assert.equal(world.activities.get('ACT-DRAFT')!.status, 'draft');
 	assert.equal(world.activities.get('ACT-DRAFT')!.version, 1);
-	assert.equal((await call('POST', '/manager/activities/ACT-DRAFT/publish', 'M1')).status, 428);
+	assert.equal((await call('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', publicationFixture)).status, 428);
 	assert.equal((await write('PATCH', '/manager/activities/ACT-DRAFT', 'M1', PUBLISHABLE, 1)).status, 200);
 	assert.equal((await call('GET', '/activities/ACT-DRAFT', 'S1')).status, 404, 'still a draft');
-	const done = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', undefined, 2);
+	assert.equal((await write('POST', path, 'M1', publicationFixture, 1)).status, 412);
+	const done = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', publicationFixture, 2);
 	assert.equal(done.status, 200);
 	assert.equal(done.body.data.status, 'published');
 	assert.ok(world.audit.some(a => a.action === 'activity.publish' && a.entityId === 'ACT-DRAFT'));
 	assert.equal((await call('GET', '/activities/ACT-DRAFT', 'S1')).status, 200, 'published and visible');
-	const again = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', undefined, 3);
+	const replay = await write('POST', path, 'M1', publicationFixture, 2);
+	assert.equal(replay.etag, done.etag);
+	assert.equal(replay.status, 200);
+	assert.equal(world.audit.filter(a => a.action === 'activity.publish' && a.entityId === 'ACT-DRAFT').length, 1);
+	const again = await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M1', publicationFixture, 3);
 	assert.equal(again.status, 409);
 	assert.equal(again.body.code, 'INVALID_TRANSITION');
 });
 
 test('publish needs the ActivityManage link: M2 gets 403, M3 gets 404', async () => {
-	assert.equal((await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M2', undefined, 1)).status, 403);
-	assert.equal((await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M3', undefined, 1)).status, 404);
+	assert.equal((await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M2', publicationFixture, 1)).status, 403);
+	assert.equal((await write('POST', '/manager/activities/ACT-DRAFT/publish', 'M3', publicationFixture, 1)).status, 404);
 	assert.equal(world.activities.get('ACT-DRAFT')!.status, 'draft');
 });
 

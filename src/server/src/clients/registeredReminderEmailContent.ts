@@ -79,3 +79,14 @@ export function registeredReminderEmailContent(title: string, startsAt: Date, ap
 
 	return { subject, text, html };
 }
+
+export function registrationConfirmationEmailContent(title: string, appUrl?: string) {
+	const subject = 'myHCMUS registration confirmed: ' + title.replace(/[\r\n]+/g, ' ').slice(0, 160);
+	const url = registrationsUrl(appUrl);
+	const text = [
+		'Your registration is confirmed.',
+		title,
+		url ? `View My Registrations: ${url}` : 'Open My Registrations in myHCMUS to review your activity.'
+	].join('\n\n');
+	return { subject, text };
+}

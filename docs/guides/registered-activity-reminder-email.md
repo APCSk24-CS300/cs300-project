@@ -2,7 +2,7 @@
 
 Students can enable **Activity reminders → Email** in Notification Preferences. A confirmed registration becomes eligible when the activity starts within 72 hours. The app verifies the registration, account status, event timing and preferences again before contacting the sender. The same notification is used for email retries.
 
-Set `RESEND_API_KEY` and `ACTIVITY_REMINDER_EMAIL_FROM` in the backend environment. Use a sender authorized in Resend. The Resend test domain can send to the email address associated with that Resend account. For previews, set `ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT` to the demo mailbox to limit email delivery to that address. A preview should use its own test data, or its own clearly identified test activity and account in the shared database.
+Set `RESEND_API_KEY` and `ACTIVITY_REMINDER_EMAIL_FROM` in the backend environment. Use a sender authorized in Resend. The Resend test domain can send to the email address associated with that Resend account. For rehearsals, use an isolated database and set `ACTIVITY_REMINDER_EMAIL_TEST_RECIPIENT` to the rehearsal mailbox to limit email delivery to that address.
 
 Set `ACTIVITY_REMINDER_APP_URL` to the HTTPS frontend URL to enable the **View My Registrations** link in the HTML and plain-text versions.
 
@@ -34,9 +34,3 @@ On 25 December 2026, the local app confirmed registration `7` for activity `ACT-
 
 - **Subject** — `myHCMUS reminder: DEMO · Registered activity email reminder · 011520`
 - **Delivery verification** — The sending-only key could submit the reminder. Confirm its final delivery event in the Resend dashboard or open the matching message in the recipient inbox.
-
-## Hosted preview
-
-The [hosted preview](https://cs300-email-demo.onrender.com) uses the existing Supabase activity data and deploys the feature branch at `a19575f4`. The [presentation activity](https://cs300-email-demo.onrender.com/student/activities/ADDITIONAL-02) is **An toàn số và bảo vệ dữ liệu cá nhân**. Its registration was open and the demo student was eligible at verification. Registration closes on 26 December 2026 at 14:00 Vietnam time.
-
-On 25 December 2026, the hosted rehearsal confirmed registration `15` for `ADDITIONAL-03` (**Sơ cấp cứu trong môi trường học đường**). Resend accepted reminder `22` at **17:37:39 Vietnam time** on the second attempt. The hosted frontend returned the same registration and reminder state, and the presentation activity was still available for a fresh registration.

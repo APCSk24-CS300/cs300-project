@@ -23,11 +23,11 @@ describe('NotificationDetail', () => {
 	beforeEach(() => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValue({ available: false, href: null });
 	});
-	it('shows target context and a disabled retry after delivery exhaustion', async () => {
+	it('hides the internal activity ID and disables retry after delivery exhaustion', async () => {
 		render(<NotificationDetail item={item} onChanged={vi.fn()} />);
 		await screen.findByText('Related context is no longer available.');
-		expect(screen.getByText('Related activity')).toBeTruthy();
-		expect(screen.getByText('activity #ACT-1')).toBeTruthy();
+		expect(screen.queryByText('Related activity')).toBeNull();
+		expect(screen.queryByText(/#ACT-1/)).toBeNull();
 		expect(screen.getByRole('button', { name: 'Retry email delivery' })).toBeDisabled();
 	});
 
@@ -38,7 +38,8 @@ describe('NotificationDetail', () => {
 
 	it('links to context only after the server confirms it is available', async () => {
 		vi.mocked(notificationService.resolveTarget).mockResolvedValueOnce({ available: true, href: '/student/activities/ACT-1' });
-		render(<NotificationDetail item={item} onChanged={vi.fn()} />);
+		render(<NotificationDetail item={{ ...item, message: 'Registration for the Research Workshop is confirmed.' }} onChanged={vi.fn()} />);
+		expect(screen.getByText('Research Workshop')).toBeTruthy();
 		expect(await screen.findByRole('link', { name: 'View activity' })).toHaveAttribute('href', '/student/activities/ACT-1');
 	});
 

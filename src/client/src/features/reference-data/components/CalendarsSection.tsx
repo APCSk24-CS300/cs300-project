@@ -2,9 +2,11 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { CopyIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -82,8 +84,8 @@ export function CalendarsSection({ year, onNotice }: { year: AcademicYear; onNot
       key: "actions", header: t("common.actions"), className: "text-right whitespace-nowrap",
       cell: (x) => (
         <div className="flex flex-nowrap justify-end gap-2">
-          <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "term", calendar, term: x, mode: "edit" })} aria-label={`${t("common.edit")} ${x.code}`}>{t("common.edit")}</Button>
-          <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ kind: "term", calendar, term: x })} aria-label={`${t("common.remove")} ${x.code}`}>{t("common.remove")}</Button>
+          <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${t("common.edit")} ${x.code}`} onClick={() => setDialog({ kind: "term", calendar, term: x, mode: "edit" })} />
+          <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${t("common.remove")} ${x.code}`} onClick={() => setRemoving({ kind: "term", calendar, term: x })} />
         </div>
       ),
     },
@@ -112,9 +114,9 @@ export function CalendarsSection({ year, onNotice }: { year: AcademicYear; onNot
               {!calendar.isActive ? <p className="text-xs text-text-muted">{t("calendars.draftHint")}</p> : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "calendar", mode: "edit", calendar, initial: formOf(calendar) })}>{t("common.edit")}</Button>
-              <Button size="sm" variant="outline" onClick={() => copyToNextYear(calendar)} isLoading={change.pending} aria-label={`${t("calendars.copyNext")}: ${calendar.code}`}>{t("calendars.copyNext")}</Button>
-              <Button size="sm" variant="dangerOutline" onClick={() => setRemoving({ kind: "calendar", calendar })} aria-label={`${t("common.remove")} ${calendar.code}`}>{t("common.remove")}</Button>
+              <IconButton size="sm" variant="outline" icon={PencilSimpleIcon} label={`${t("common.edit")} ${calendar.code}`} onClick={() => setDialog({ kind: "calendar", mode: "edit", calendar, initial: formOf(calendar) })} />
+              <IconButton size="sm" variant="outline" icon={CopyIcon} label={`${t("calendars.copyNext")}: ${calendar.code}`} onClick={() => copyToNextYear(calendar)} isLoading={change.pending} />
+              <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${t("common.remove")} ${calendar.code}`} onClick={() => setRemoving({ kind: "calendar", calendar })} />
             </div>
           </div>
           {calendar.terms.length > 0 ? <CalendarTimeline calendar={calendar} year={year} /> : null}

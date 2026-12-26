@@ -2,8 +2,10 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { TrashIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { IconButton } from "@/components/ui/IconButton";
 import { FormField } from "@/components/ui/FormField";
 import { Select } from "@/components/ui/Select";
 import { TextInput } from "@/components/ui/TextInput";
@@ -164,7 +166,7 @@ export function CalendarDialog({ mode, calendar, initial, year, onClose, onSaved
               <div key={i} className="flex flex-col gap-3 rounded-xl border border-divider p-4" role="group" aria-label={`${t("calendars.term.code")} ${term.code}`}>
                 <TermFields value={term} onChange={(next) => setTerm(i, next)} error={(f) => error(`terms[${i}].${f}`)} />
                 <div>
-                  <Button size="sm" variant="dangerOutline" onClick={() => setForm({ ...form, terms: form.terms.filter((_, j) => j !== i) })}>{t("common.remove")} {term.code}</Button>
+                  <IconButton size="sm" variant="dangerOutline" icon={TrashIcon} label={`${t("common.remove")} ${term.code}`} onClick={() => setForm({ ...form, terms: form.terms.filter((_, j) => j !== i) })} />
                 </div>
               </div>
             ))}

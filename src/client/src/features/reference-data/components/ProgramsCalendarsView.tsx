@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { ForbiddenView } from "@/components/layout/ForbiddenView";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -105,8 +107,8 @@ export function ProgramsCalendarsView() {
             </FormField>
           ) : null}
           <Button size="sm" onClick={() => setYearDialog({ year: null })}>{t("years.add")}</Button>
-          {year ? <Button size="sm" variant="outline" onClick={() => setYearDialog({ year })}>{t("common.edit")} {year.code}</Button> : null}
-          {year ? <Button size="sm" variant="dangerOutline" onClick={() => setRemoving(year)}>{t("common.remove")} {year.code}</Button> : null}
+          {year ? <IconButton size="md" variant="outline" icon={PencilSimpleIcon} label={`${t("common.edit")} ${year.code}`} onClick={() => setYearDialog({ year })} /> : null}
+          {year ? <IconButton size="md" variant="dangerOutline" icon={TrashIcon} label={`${t("common.remove")} ${year.code}`} onClick={() => setRemoving(year)} /> : null}
         </div>
         {year ? <p className="text-sm text-text-muted">{formatDay(year.startDate, "vi")} – {formatDay(year.endDate, "vi")}</p> : null}
       </section>

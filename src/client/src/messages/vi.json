@@ -3981,6 +3981,8 @@
       "type": "Loại",
       "capacity": "Sức chứa",
       "accessible": "Có lối đi không bậc thang",
+      "floor": "Tầng",
+      "floorHint": "Không bắt buộc, ví dụ 1, Trệt hoặc B1. Để trống nếu chưa rõ: hệ thống không tự đoán tầng từ mã phòng.",
       "openInMaps": "Mở trong Bản đồ",
       "openInMapsFor": "Mở {name} trong Bản đồ",
       "roomTypes": {

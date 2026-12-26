@@ -4061,6 +4061,8 @@
       "type": "Type",
       "capacity": "Capacity",
       "accessible": "Step-free access",
+      "floor": "Floor",
+      "floorHint": "Optional, for example 1, Ground or B1. Leave it empty if unknown: the floor is never guessed from the room code.",
       "openInMaps": "Open in Maps",
       "openInMapsFor": "Open {name} in Maps",
       "roomTypes": {

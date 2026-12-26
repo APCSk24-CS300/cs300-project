@@ -37,8 +37,10 @@ export const NOTIFICATION_KINDS: Record<NotificationKind, KindConfig> = {
 
 const BY_TYPE: Record<string, NotificationKind> = {
 	registration_confirmed: 'confirmed',
+	registration_promoted: 'confirmed',
 	registration_cancelled: 'cancelled',
 	registration_rejected: 'cancelled',
+	registration_waitlisted: 'update',
 	activity_cancelled: 'cancelled',
 	activity_capacity_cancelled: 'cancelled',
 	activity_reminder: 'reminder',
@@ -53,17 +55,19 @@ const BY_TYPE: Record<string, NotificationKind> = {
 	request_assigned: 'update',
 	request_updated: 'update',
 	training_score_preliminary: 'system',
-	training_score_final: 'system'
+	training_score_final: 'system',
+	ai_flag_created: 'system'
 };
 
 /** The API gives a type code and free text; an unknown code falls back to what the text says, then to "system". */
 export function kindOf(item: Pick<NotificationItem, 'type' | 'message'>): NotificationKind {
-	const known = BY_TYPE[item.type];
+	const known = BY_TYPE[item.type] ?? BY_TYPE[item.type.replaceAll('.', '_')];
 	if (known) return known;
 	const text = item.message.toLowerCase();
-	if (/\b(cancel|cancelled|canceled|reject|rejected)\b/.test(text)) return 'cancelled';
-	if (/\b(confirm|confirmed)\b/.test(text)) return 'confirmed';
-	if (/\b(reminder|starts? soon|starting soon)\b/.test(text)) return 'reminder';
+	if (/\b(cancel|cancelled|canceled|reject|rejected)\b|đã bị hủy|đã hủy|bị từ chối/.test(text)) return 'cancelled';
+	if (/\b(confirm|confirmed|promoted)\b|đã được xác nhận|đã xác nhận/.test(text)) return 'confirmed';
+	if (/\b(reminder|starts? soon|starting soon)\b|nhắc nhở|sắp bắt đầu|sắp diễn ra/.test(text)) return 'reminder';
+	if (/thay đổi lịch|đổi lịch|danh sách chờ/.test(text)) return 'update';
 	return 'system';
 }
 
@@ -78,11 +82,14 @@ export function splitReason(message: string): { body: string; reason: string | n
 	return { body: match[1]!.trim() || message, reason: match[2]!.trim() };
 }
 
-/** The API has no activity title; it is read from the text when the text names it ("registration for the X is …"). */
+/** The API has no activity title; read it from quoted Vietnamese/English text or English registration wording, skipping raw IDs. */
 export function activityTitleOf(message: string): string | null {
-	const match = /\bfor (?:the )?(.+?)(?: (?:is|was|has|have|will|starts?|begins?)\b|[.:,]|$)/i.exec(message);
-	const title = match?.[1]?.trim();
-	return title && title.length > 2 ? title : null;
+	const quoted = /[“"]([^“”"]{3,})[”"]/.exec(message)?.[1]?.trim();
+	const english = /\bfor (?:the )?(.+?)(?: (?:is|was|has|have|will|starts?|begins?)\b|[.:,]|$)/i.exec(message)?.[1]?.trim();
+	const title = quoted ?? english;
+	if (!title || title.length <= 2) return null;
+	if (/^(REG|ACT|APP)-[A-Z0-9-]+$/i.test(title)) return null;
+	return title;
 }
 
 export function isUnread(item: Pick<NotificationItem, 'readAt'>): boolean {

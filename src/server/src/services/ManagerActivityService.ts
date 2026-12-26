@@ -1,3 +1,5 @@
+import { Function7Error } from './Function7Access.ts';
+import { validateActivityPublication, type ActivityScoringPublication } from './ActivityPolicyPublisher.ts';
 import { allowedTransitions, computeCancellationDeadline, publishReadiness, validateDraft } from '../helper/activityRules.ts';
 import { NOTICE_TYPES, noticeMessage, type NoticeType } from '../helper/activityNotices.ts';
 import { readRichField } from '../helper/richText.ts';
@@ -210,15 +212,32 @@ export class ManagerActivityService {
 		return { kind: 'ok', activity: out.activity, notifications: combine(await Promise.all(notices)) };
 	}
 
-	async publish(activityId: string, version: number | null, actor: ActorContext): Promise<ActivityResult> {
+	async publish(activityId: string, version: number, actor: ActorContext, body: unknown): Promise<ActivityResult> {
 		const scope = await this.scoped(activityId, actor, true, 'activity.publish');
 		if (scope.kind !== 'ok') return scope;
-		const current = scope.activity;
-		if (current.status !== 'draft') return { kind: 'invalid_transition', status: current.status, allowed: allowedTransitions(current.status) };
-		if (version !== null && version !== current.version) return { kind: 'precondition_failed', current };
-		const errors = publishReadiness(toDraft(current) as ActivityDraft & Record<string, unknown>, await this.context());
-		if (errors.length > 0) return { kind: 'not_publishable', errors };
-		const out = await this.store.transition(activityId, 'published', version, actor.actorUserId);
+		const fields = ['semesterId', 'policyKey', 'interpretationRevision', 'packageDigest', 'mode', 'publicationRef', 'reason'];
+		if (isRecord(body) && body.mode === 'required_numeric_base') fields.push('ruleKey');
+		if (!isRecord(body) || Object.keys(body).length !== fields.length ||
+			!fields.every(key => Object.hasOwn(body, key) && typeof body[key] === 'string') ||
+			(body.mode !== 'required_numeric_base' && body.mode !== 'participation_only' && body.mode !== 'outcome_deferred')) {
+			throw new Function7Error(422, 'VALIDATION_FAILED', 'Supply an explicit scoring selection and only the publication fields');
+		}
+		const input: ActivityScoringPublication = {
+			actor: actor.actorUserId, activityId, expectedActivityVersion: version,
+			semesterId: String(body.semesterId), policyKey: String(body.policyKey),
+			interpretationRevision: String(body.interpretationRevision), packageDigest: String(body.packageDigest),
+			publicationRef: String(body.publicationRef), reason: String(body.reason),
+			...(body.mode === 'required_numeric_base'
+				? { mode: 'required_numeric_base', ruleKey: String(body.ruleKey) }
+				: { mode: body.mode })
+		};
+		if (scope.activity.status === 'draft' && input.mode === 'outcome_deferred') {
+			throw new Function7Error(422, 'VALIDATION_FAILED', 'Select a Base rule or no participation points');
+		}
+		validateActivityPublication(input);
+		const out = await this.store.publish(input, (current, semesters) =>
+			publishReadiness(toDraft(current) as ActivityDraft & Record<string, unknown>, { semesters }));
+		if (out.kind === 'not_publishable' || out.kind === 'forbidden') return out;
 		return this.afterTransition(out, activityId);
 	}
 

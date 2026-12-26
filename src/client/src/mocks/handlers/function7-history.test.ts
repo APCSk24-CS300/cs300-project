@@ -25,6 +25,11 @@ it("serves scoped list, detail and semester contracts", async () => {
   expect(filtered.items[0].semesterIds).toContain("20262");
   const detail = await get("/participation/me/102", 200, "user-001");
   expect(detail).toMatchObject({ outcome: null, verifiedAt: null, integrityIssue: "MISSING_VERIFIED_PARTICIPATION" });
+  const searched = await get("/participation/me?q=sinh%20hoat&semesterIds=20261,20262",200,"user-001");
+  expect(searched.items).toHaveLength(1);
+  expect(searched.items[0].activity.activityId).toBe("HISTORY-104");
+  expect(searched.items[0].scheduleTimes).toHaveLength(1);
+  await get("/participation/me?semesterId=20261&semesterIds=20262",400,"user-001");
   const semesters = await get("/training-scores/me/semesters?academicYear=2026-2027", 200, "user-001");
   expect(semesters.items).toHaveLength(2);
 });

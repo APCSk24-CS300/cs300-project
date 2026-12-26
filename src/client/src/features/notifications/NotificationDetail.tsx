@@ -41,6 +41,8 @@ export function NotificationDetail({
 	const { Icon, tint } = NOTIFICATION_KINDS[kind];
 	const { body, reason } = splitReason(item.message);
 	const hasTarget = Boolean(item.targetType && item.targetId);
+	const requestNotice = ["request_submitted","request_decision","request_assigned","request_updated"].includes(item.type);
+	const verificationNotice = ["participation_verification_reminder","participation_verification_overdue"].includes(item.type);
 
 	useEffect(() => {
 		let active = true;
@@ -90,7 +92,7 @@ export function NotificationDetail({
 
 			{hasTarget ? (
 				<div className="mt-5 rounded-xl border border-divider bg-surface-muted/60 p-3.5">
-					<p className="text-xs font-bold uppercase tracking-wider text-text-muted">{t('detail.relatedActivity')}</p>
+					<p className="text-xs font-bold uppercase tracking-wider text-text-muted">{requestNotice ? (text.locale === "vi" ? "Yêu cầu liên quan" : "Related request") : t('detail.relatedActivity')}</p>
 					<div className="mt-1.5 flex items-center justify-between gap-3">
 						<p className="min-w-0 truncate text-sm font-semibold text-heading">
 							{activityTitleOf(item.message) ?? `${item.targetType!.replace('_', ' ')} #${item.targetId}`}
@@ -111,7 +113,7 @@ export function NotificationDetail({
 
 			<div className="mt-5 flex flex-wrap gap-2.5">
 				{targetStatus === 'ready' && targetResolution?.available && targetResolution.href ? (
-					<Button href={targetResolution.href} variant="primary">{t('detail.viewActivity')}</Button>
+					<Button href={targetResolution.href} variant="primary">{requestNotice ? (text.locale === "vi" ? "Xem yêu cầu" : "View request") : verificationNotice ? (text.locale === "vi" ? "Xem điểm danh và kết quả" : "View attendance and results") : t('detail.viewActivity')}</Button>
 				) : null}
 				{item.type === AI_FLAG_NOTICE_TYPE ? <Button href={AI_FLAGS_HREF} variant="primary">{t('detail.openAiFlags')}</Button> : null}
 				{registrationsHref ? <Button href={registrationsHref} variant="outline">{t('detail.myRegistrations')}</Button> : null}

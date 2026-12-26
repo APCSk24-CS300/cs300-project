@@ -51,7 +51,9 @@ const BY_TYPE: Record<string, NotificationKind> = {
 	request_submitted: 'update',
 	request_decision: 'update',
 	request_assigned: 'update',
-	request_updated: 'update'
+	request_updated: 'update',
+	training_score_preliminary: 'system',
+	training_score_final: 'system'
 };
 
 /** The API gives a type code and free text; an unknown code falls back to what the text says, then to "system". */

@@ -29,6 +29,15 @@ const user = (role: RoleCode) => ({
 });
 
 describe("RoleDashboard (UC-32, FR-025)", () => {
+  it("uses the same authorized scoring shortcut as the sidebar, without the stale upcoming card", async () => {
+    vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
+    vi.spyOn(trainingScoresApi, "currentPolicySummary").mockResolvedValue(score("available", 0));
+    render(<RoleDashboard user={{...user("student"), permissions:["score.read_own"]}} />);
+    const shortcuts = within(screen.getByRole("region", { name: "Shortcuts" }));
+    expect(shortcuts.getByRole("link", { name: "My Training Scores" })).toHaveAttribute("href", "/student/training-scores");
+    expect(shortcuts.queryByText("DRS Management")).not.toBeInTheDocument();
+    await screen.findByText("0 / 100");
+  });
   it("localizes the overview and student summary on a global language change", async () => {
     vi.spyOn(registrationService, "listMyRegistrations").mockResolvedValue([]);
     render(<RoleDashboard user={user("student")} />);

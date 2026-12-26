@@ -3,7 +3,6 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SurfaceCard } from "@/components/ui/SurfaceCard";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { participationInstant, type ParticipationLocale } from "../participation-shared/locale";
 import { attendanceApi } from "./attendance-api";
@@ -20,8 +19,8 @@ export function AttendanceHistory({ activityId, locale }: { activityId: string; 
   const data = history.data;
   const entries = data?.items ?? [];
 
-  return <SurfaceCard className="space-y-3 p-5">
-    <Button variant="activity" aria-expanded={open} aria-controls={open ? panelId : undefined}
+  return <div className="space-y-3 border-t border-divider pt-4">
+    <Button className="!rounded-md" variant="outline" aria-expanded={open} aria-controls={open ? panelId : undefined}
       onClick={() => setOpen(value => !value)}>{m.history}</Button>
     {open && <section id={panelId} aria-label={m.history} className="space-y-3">
       <AttendanceResource resource={history} copy={m}>
@@ -64,5 +63,5 @@ export function AttendanceHistory({ activityId, locale }: { activityId: string; 
           totalPages={data.pagination.totalPages} onChange={setPage} />}
       </AttendanceResource>
     </section>}
-  </SurfaceCard>;
+  </div>;
 }

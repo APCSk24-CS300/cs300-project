@@ -64,8 +64,13 @@ export function NavItemIcon({ id, className = "size-4 shrink-0" }: { id: string;
           <path strokeLinecap="round" d="M6.5 2v3.5M13.5 2v3.5M2.5 8h15" />
         </svg>
       );
-    case "registrations":
     case "participation-history":
+      return (
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden="true" className={className}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a7 7 0 1 1 2 6M3 4v5h5M10 6v4l3 2" />
+        </svg>
+      );
+    case "registrations":
     case "non-activity-training-scores":
     case "attendance":
       return (

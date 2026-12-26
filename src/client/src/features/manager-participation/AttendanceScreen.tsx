@@ -1,6 +1,5 @@
 "use client";
 
-import { useChangeLocale } from "@/i18n/useChangeLocale";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -8,19 +7,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { isApiError } from "@/libs/api-client";
 import type { Resource } from "@/hooks/useAsyncResource";
 import { participationInstant, type ParticipationLocale } from "../participation-shared/locale";
-import type { AttendanceNavigation } from "./attendance-navigation";
 import { AttendanceSnapshotChanged, type AttendanceSummary } from "./attendance-api";
 import { attendanceB2, type AttendanceCopy } from "./attendance-b2-messages";
 
 export const attendanceLink = "font-medium text-primary underline underline-offset-4 focus-visible:outline-2";
-export function AttendanceLanguage({ navigation }: { navigation: AttendanceNavigation }) {
-  const change = useChangeLocale();
-  const locale = navigation.locale === "vi" ? "en" : "vi";
-  return <button type="button" className={attendanceLink} onClick={() => change(locale)} lang={locale}>
-    {locale === "en" ? "English" : "Tiếng Việt"}
-  </button>;
-}
-
 export function isAttendanceStale(error: unknown) {
   return error instanceof AttendanceSnapshotChanged || (isApiError(error) &&
     (error.status === 412 || error.status === 428 || ["STALE_PREVIEW", "IMPORT_EXPIRED", "ALREADY_CONFIRMED"].includes(error.code)));

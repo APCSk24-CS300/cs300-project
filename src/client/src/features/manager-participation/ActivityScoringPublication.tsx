@@ -27,18 +27,20 @@ export function ActivityScoringPublication({ activityId, locale, onRefreshPropos
   }
 
   return (
-    <section className="mt-6 rounded-lg border border-divider p-6" aria-label={t("title")}>
-      <h2 className="text-lg font-semibold text-heading">{t("title")}</h2>
+    <section className="space-y-1 rounded-lg border border-divider bg-surface-muted/30 px-4 py-3" aria-label={t("title")}>
+      <h3 className="text-sm font-semibold text-text-muted">{locale === "vi" ? "Tiêu chí áp dụng" : "Applied criterion"}</h3>
       {resource.status === "loading" && <p role="status">{t("loading")}</p>}
       {resource.status === "forbidden" && <p>{t("forbidden")}</p>}
       {resource.status === "error" && <p role="alert">{t("lookupFailed")}</p>}
-      {options?.state === "bound" && <p role="status">{t("bound", {
-        mode: t(options.binding.mode), reference: options.binding.publicationRef,
-      })}{options.binding.ruleKey && ` · ${options.binding.ruleKey}`}</p>}
+      {options?.state === "bound" && <p role="status" className="font-medium text-heading">{options.binding.mode === "required_numeric_base"
+        ? options.ruleDisplay?.[locale]?.label && options.criterionCode
+          ? `${options.criterionCode} – ${options.ruleDisplay[locale].label}`
+          : (locale === "vi" ? "Chưa có tên tiêu chí" : "Criterion name unavailable")
+        : t(options.binding.mode)}</p>}
       {options && options.state !== "available" && options.state !== "bound" && <p>{t(options.state)}</p>}
       {options && options.state !== "bound" && <p className="text-sm text-text-muted">{ownerNote}</p>}
-      {resource.status !== "forbidden" && resource.status !== "loading" &&
-        <Button type="button" size="sm" variant="ghost" onClick={reload}>{t("reload")}</Button>}
+      {resource.status !== "forbidden" && resource.status !== "loading" && (options?.state !== "bound" || (options.binding.mode === "required_numeric_base" && !options.ruleDisplay)) &&
+        <Button type="button" size="sm" className="!rounded-md" variant="ghost" onClick={reload}>{t("reload")}</Button>}
     </section>
   );
 }

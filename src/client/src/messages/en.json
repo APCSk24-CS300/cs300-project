@@ -2040,6 +2040,13 @@
       "room": "Room",
       "roomHint": "Choose a room; its campus, building and name are written as the location.",
       "noRoom": "No room (use the free text below)",
+      "campus": "Campus",
+      "chooseCampus": "Choose a campus",
+      "chooseRoom": "Choose a room",
+      "searchRooms": "Search rooms by name or code",
+      "noMatchingRooms": "No matching rooms",
+      "otherLocation": "Other (enter manually)",
+      "savedRoomUnavailable": "{room} (unavailable)",
       "programs": "Programs",
       "everyProgram": "Leave all unticked to allow every program."
     },
@@ -2466,6 +2473,18 @@
     }
   },
   "discovery": {
+    "categoryNames": {
+      "academic": "Academic Workshop",
+      "arts": "Arts and Creativity",
+      "career": "Career Development",
+      "community": "Community Service",
+      "culture": "Cultural Event",
+      "environment": "Environmental Sustainability",
+      "health": "Health and Wellbeing",
+      "leadership": "Leadership and Personal Development",
+      "sports": "Sports and Recreation",
+      "technology": "Technology and Innovation"
+    },
     "countMore": "{count}+ activities",
     "loadMore": "Load more activities",
     "loadMoreFailed": "More activities could not be loaded. Try again.",

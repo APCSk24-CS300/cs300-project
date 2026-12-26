@@ -2040,6 +2040,13 @@
       "room": "Phòng",
       "roomHint": "Chọn phòng; cơ sở, tòa nhà và tên phòng sẽ được ghi làm địa điểm.",
       "noRoom": "Không chọn phòng (dùng ô nhập tự do bên dưới)",
+      "campus": "Cơ sở",
+      "chooseCampus": "Chọn cơ sở",
+      "chooseRoom": "Chọn phòng",
+      "searchRooms": "Tìm phòng theo tên hoặc mã",
+      "noMatchingRooms": "Không có phòng phù hợp",
+      "otherLocation": "Khác (nhập trực tiếp)",
+      "savedRoomUnavailable": "{room} (không khả dụng)",
       "programs": "Chương trình",
       "everyProgram": "Không chọn gì để cho phép mọi chương trình."
     },
@@ -2466,6 +2473,18 @@
     }
   },
   "discovery": {
+    "categoryNames": {
+      "academic": "Hội thảo học thuật",
+      "arts": "Nghệ thuật và sáng tạo",
+      "career": "Phát triển nghề nghiệp",
+      "community": "Phục vụ cộng đồng",
+      "culture": "Sự kiện văn hóa",
+      "environment": "Phát triển bền vững môi trường",
+      "health": "Sức khỏe và đời sống",
+      "leadership": "Lãnh đạo và phát triển bản thân",
+      "sports": "Thể thao và giải trí",
+      "technology": "Công nghệ và đổi mới sáng tạo"
+    },
     "countMore": "{count}+ hoạt động",
     "loadMore": "Xem thêm hoạt động",
     "loadMoreFailed": "Không tải thêm được hoạt động. Vui lòng thử lại.",

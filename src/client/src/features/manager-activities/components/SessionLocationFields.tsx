@@ -29,7 +29,7 @@ export function SessionLocationFields({ form, index, campuses, savedRoom, roomEr
   const selectedCampusId = campusId || (roomId && campuses.find((c) => c.buildings.some((b) => b.rooms.some((r) => r.roomId === roomId)))?.campusId) || "";
   const campus = campuses.find((c) => c.campusId === selectedCampusId);
   const campusOptions = campuses.map((c) => ({ value: c.campusId, label: c.name }));
-  if (selectedCampusId && !campus && savedRoom?.campusId === selectedCampusId && savedRoom.roomId === roomId) {
+  if (selectedCampusId && !campus && savedRoom && savedRoom.campusId === selectedCampusId && savedRoom.roomId === roomId) {
     campusOptions.unshift({ value: selectedCampusId, label: savedRoom.campusName });
   }
 

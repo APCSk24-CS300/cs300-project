@@ -93,6 +93,12 @@ describe("ActivityDetailView and the activity form (UC-18)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add a session" }));
     fireEvent.change(field(/^Starts/), { target: { value: "2026-12-20T12:00" } });
     fireEvent.change(field(/^Ends/), { target: { value: "2026-12-20T09:00" } });
+    // UI-019: the place is checked before sending, so give one; the reversed times are left for the server to refuse
+    const rooms = screen.getAllByLabelText("Room");
+    await userEvent.click(rooms[rooms.length - 1]!);
+    await userEvent.click(screen.getByRole("button", { name: "Other" }));
+    const places = screen.getAllByLabelText(/^Location/);
+    await userEvent.type(places[places.length - 1]!, "Hall B");
     await userEvent.type(field(/^Title/), " renamed");
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("The end must be after the start")).toBeInTheDocument();

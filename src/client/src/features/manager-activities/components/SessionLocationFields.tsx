@@ -142,8 +142,21 @@ function RoomPicker({ buildings, roomId, other, savedLabel, onChoose, "aria-desc
               {groups.map((b) => (
                 <details key={`${b.buildingId}:${Boolean(query)}`} open={Boolean(query) || b.rooms.some((r) => r.roomId === roomId)}>
                   <summary className="cursor-pointer rounded-lg px-3 py-2 font-medium text-heading">{b.name}</summary>
+                  {/* UI-019: Building → Floor → Room. A room without a floor stays directly under its building; no floor is guessed. */}
+                  {byFloor(b.rooms).floors.map(({ floor, rooms }) => (
+                    <details key={`${b.buildingId}:${floor}:${Boolean(query)}`} className="ml-3" open={Boolean(query) || rooms.some((r) => r.roomId === roomId)}>
+                      <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium text-heading">{t("floorLabel", { floor })}</summary>
+                      <ul className="ml-3">
+                        {rooms.map((r) => (
+                          <li key={r.roomId}>
+                            <button type="button" aria-pressed={r.roomId === roomId} className={choiceClass} onClick={() => choose(r.roomId)}>{roomLabel(r)}</button>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ))}
                   <ul className="ml-3">
-                    {b.rooms.map((r) => (
+                    {byFloor(b.rooms).unplaced.map((r) => (
                       <li key={r.roomId}>
                         <button type="button" aria-pressed={r.roomId === roomId} className={choiceClass} onClick={() => choose(r.roomId)}>{roomLabel(r)}</button>
                       </li>
@@ -163,3 +176,18 @@ function RoomPicker({ buildings, roomId, other, savedLabel, onChoose, "aria-desc
 
 const choiceClass = "w-full rounded-lg px-3 py-2 text-left text-sm text-heading hover:bg-surface-muted aria-pressed:bg-surface-muted aria-pressed:font-semibold";
 const roomLabel = ({ code, name }: { code: string; name: string }) => name === code ? code : `${code} · ${name}`;
+
+type Room = LookupCampus["buildings"][number]["rooms"][number];
+const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+/** The rooms of a building by floor (in natural order: 2 before 10), and the rooms that have no floor. */
+export function byFloor(rooms: Room[]): { floors: { floor: string; rooms: Room[] }[]; unplaced: Room[] } {
+  const floors = new Map<string, Room[]>();
+  const unplaced: Room[] = [];
+  for (const room of rooms) {
+    const floor = room.floor?.trim();
+    if (floor) floors.set(floor, [...(floors.get(floor) ?? []), room]);
+    else unplaced.push(room);
+  }
+  return { floors: [...floors.entries()].sort(([a], [b]) => natural(a, b)).map(([floor, list]) => ({ floor, rooms: list })), unplaced };
+}

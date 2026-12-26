@@ -22,6 +22,7 @@ import { isApiError } from "@/libs/api-client";
 import { toUserMessage } from "@/libs/error-messages";
 import { formatQuarterName } from "@/libs/semester";
 import { DescriptionField } from "@/features/manager-activities/components/DescriptionField";
+import { SessionLocationFields } from "@/features/manager-activities/components/SessionLocationFields";
 import { TrainingSectionField } from "@/features/manager-activities/components/TrainingSectionField";
 import { useActivityLookups } from "@/features/manager-activities/hooks/useManagerActivities";
 import { useInlineImages } from "@/features/manager-activities/hooks/useInlineImages";
@@ -161,7 +162,6 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
     return <ErrorState className="min-h-0" title={t("loadFailed")} description={toUserMessage(lookups.error, "load")} onRetry={lookups.retry} />;
   }
   const { organizations, faculties, categories, semesters, campuses, programs } = lookups.data;
-  const roomOptions = campuses.flatMap((c) => c.buildings.flatMap((b) => b.rooms.map((r) => ({ value: r.roomId, label: `${c.name} › ${b.name} › ${r.name}` }))));
   const err = (name: string) => (errors as Record<string, { message?: string } | undefined>)[name]?.message;
   const sessionErr = (i: number, name: string) => (errors.sessions?.[i] as Record<string, { message?: string }> | undefined)?.[name]?.message;
 
@@ -334,17 +334,16 @@ export function ActivityForm({ activity, readOnly = false, onSaved, onReload, fi
                 <FormField label={t("sessionCapacity")} size="comfortable" hint={t("optional")} error={sessionErr(i, "capacity")}>
                   <TextInput {...register(`sessions.${i}.capacity` as const)} inputMode="numeric" />
                 </FormField>
-                {roomOptions.length > 0 ? (
-                  <FormField label={t("room")} size="comfortable" hint={t("roomHint")} error={sessionErr(i, "roomId")}>
-                    <Select {...register(`sessions.${i}.roomId` as const)} placeholder={t("noRoom")} options={roomOptions} />
-                  </FormField>
-                ) : null}
-                <FormField label={t("location")} size="comfortable" hint={t("locationHint")} error={sessionErr(i, "location")}>
-                  <TextInput {...register(`sessions.${i}.location` as const)} />
-                </FormField>
-                <FormField label={t("link")} size="comfortable" hint={t("linkHint")} error={sessionErr(i, "accessLink")}>
-                  <TextInput {...register(`sessions.${i}.accessLink` as const)} type="url" />
-                </FormField>
+                {/* UI-019: offline and hybrid sessions take a campus and a room (or a typed place); online and hybrid ones a link. */}
+                <SessionLocationFields
+                  form={form}
+                  index={i}
+                  campuses={campuses}
+                  savedRoom={current?.activity.sessions.find((s) => s.sessionId === field.sessionId)?.room}
+                  roomError={sessionErr(i, "roomId")}
+                  locationError={sessionErr(i, "location")}
+                  linkError={sessionErr(i, "accessLink")}
+                />
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
                 <input type="checkbox" className="size-4 accent-primary" {...register(`sessions.${i}.mandatory` as const)} />

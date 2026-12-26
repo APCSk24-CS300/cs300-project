@@ -130,6 +130,8 @@ export function activityView(m: MockManager, a: MockActivity, viewerId: string) 
   delete rest.wasPublished;
   return {
     ...rest,
+    // as the server: each session carries its structured room (SessionRoom), also when the room was deactivated later
+    sessions: a.sessions.map((s) => ({ ...structuredClone(s), roomId: s.roomId ?? null, room: mockRoom(s.roomId)?.room ?? null })),
     descriptionDoc: a.descriptionDoc ?? (a.description ? textToDoc(a.description) : null),
     ...attachmentLists(m, a.activityId),
     confirmedCount: confirmedOf(m, a.activityId),
